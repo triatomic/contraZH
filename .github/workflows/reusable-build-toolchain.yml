@@ -1,6 +1,8 @@
 name: Build Toolchain
 
-# No permissions here - callers grant contents: read.
+# WARNING: Do not declare permissions in this reusable workflow.
+# Declare the required permissions in each calling job:
+#   contents: read - required for all builds.
 
 on:
   workflow_call:
