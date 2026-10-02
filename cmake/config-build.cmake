@@ -16,6 +16,7 @@ option(RTS_GENERALS_ONLINE_DETERMINISTIC_MATH "Use GameMath in the Generals Onli
 option(RTS_ENABLE_WORLDBUILDER_QT "Build WorldBuilder with an embedded Qt event loop (experimental Phase 1 Qt migration)." OFF)
 option(RTS_BUILD_OPTION_GAME_MCP "Build the game with the MCP bridge that tools can drive it through (-mcp)." ON)
 option(RTS_BUILD_OPTION_VOICE_CHAT "Build peer to peer voice chat for LAN and online games (fetches Opus)." ON)
+cmake_dependent_option(RTS_BUILD_OPTION_TESTS "Build the unit tests." OFF "NOT IS_VS6_BUILD" OFF)
 
 if(NOT RTS_BUILD_ZEROHOUR AND NOT RTS_BUILD_GENERALS)
     set(RTS_BUILD_ZEROHOUR TRUE)
@@ -51,6 +52,7 @@ add_feature_info(GeneralsOnline60Hz RTS_GENERALS_ONLINE_60HZ "Running the Genera
 add_feature_info(GeneralsOnlineDeterministicMath RTS_GENERALS_ONLINE_DETERMINISTIC_MATH "Using GameMath in the Generals Online build")
 add_feature_info(GameMcp RTS_BUILD_OPTION_GAME_MCP "Building the game with the MCP bridge")
 add_feature_info(VoiceChat RTS_BUILD_OPTION_VOICE_CHAT "Building peer to peer voice chat")
+add_feature_info(Tests RTS_BUILD_OPTION_TESTS "Building the unit tests")
 
 set(RTS_BUILD_OUTPUT_SUFFIX "" CACHE STRING "Suffix appended to output names of installable targets")
 
