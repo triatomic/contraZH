@@ -38,12 +38,14 @@ jobs:
               - 'GeneralsMD/**'
             shared:
               - '.github/workflows/**'
+              - 'Benchmarks/**'
               - 'CMakeLists.txt'
               - 'CMakePresets.json'
               - 'cmake/**'
               - 'Core/**'
               - 'Dependencies/**'
               - 'GenOnline/**'
+              - 'tests/**'
               - 'triplets/**'
               - 'vcpkg.json'
 
@@ -88,4 +90,6 @@ jobs:
       preset: ${{ matrix.preset }}
       tools: ${{ matrix.tools }}
       extras: ${{ matrix.extras }}
+      tests: ${{ startsWith(matrix.preset, 'win32') }}
+      benchmarks: ${{ matrix.preset == 'win32' }}
     secrets: inherit
