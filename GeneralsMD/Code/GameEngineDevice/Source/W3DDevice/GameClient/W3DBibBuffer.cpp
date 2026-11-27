@@ -432,11 +432,11 @@ void W3DBibBuffer::renderBibs()
 	Renderer::Apply_Render_State_Changes();
 	const Bool tinted = W3DShaderManager::setLightingModifierTint(1);
 	if (m_curNumNormalBibIndices) {
-		DX8Wrapper::Set_Texture(0,m_bibTexture);
+		Renderer::Set_Texture(0,m_bibTexture);
 		DX8Wrapper::Draw_Triangles(	0, m_curNumNormalBibIndices/3, 0,	m_curNumNormalBibVertex);
 	}
 	if (m_curNumBibIndices>m_curNumNormalBibIndices) {
-		DX8Wrapper::Set_Texture(0,m_highlightBibTexture);
+		Renderer::Set_Texture(0,m_highlightBibTexture);
 		DX8Wrapper::Draw_Triangles(	m_curNumNormalBibIndices, (m_curNumBibIndices-m_curNumNormalBibIndices)/3,
 						m_curNumNormalBibVertex,	m_curNumBibVertices-m_curNumNormalBibVertex);
 	}
