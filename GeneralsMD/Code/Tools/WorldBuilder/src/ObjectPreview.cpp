@@ -49,6 +49,7 @@
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"	// W3DModelDrawModuleData (per-module walk)
 #include "W3DDevice/GameClient/Module/W3DTreeDraw.h"		// W3DTreeDrawModuleData (tree fallback)
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WWLib/TARGA.h"
 
 /////////////////////////////////////////////////////////////////////////////
@@ -296,7 +297,7 @@ static UnsignedByte * generatePreview( const ThingTemplate *tt, Int renderSize =
 			}
 
 			// Set the render target with its paired depth buffer
-			DX8Wrapper::Set_Render_Target_With_Z(objectTexture, objectDepth);
+			Renderer::Set_Render_Target_With_Z(objectTexture, objectDepth);
 
 			// create the camera
 			Bool orthoCamera = false;
@@ -328,7 +329,7 @@ static UnsignedByte * generatePreview( const ThingTemplate *tt, Int renderSize =
 			}
 
 			// Change the rendertarget back to the main backbuffer
-			DX8Wrapper::Set_Render_Target((IDirect3DSurface8 *)nullptr);
+			Renderer::Set_Default_Render_Target();
 
 			if (renderResult == WW3D_ERROR_OK)
 			{
