@@ -503,7 +503,7 @@ void SortingRendererClass::Insert_Triangles(
 	}
 
 	if (!WW3D::Is_Sorting_Enabled()) {
-		DX8Wrapper::Draw_Triangles(start_index,polygon_count,min_vertex_index,vertex_count);
+		Renderer::Draw_Triangles(start_index,polygon_count,min_vertex_index,vertex_count);
 		return;
 	}
 
@@ -989,8 +989,8 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 
 		// Set index buffer and render!
 
-		DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0); // Override with this buffer (do something to prevent need for this!)
-		DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access); // Override with this buffer (do something to prevent need for this!)
+		Renderer::Set_Index_Buffer(dyn_ib_access,0); // Override with this buffer (do something to prevent need for this!)
+		Renderer::Set_Vertex_Buffer(dyn_vb_access); // Override with this buffer (do something to prevent need for this!)
 
 		Renderer::Apply_Render_State_Changes();
 
@@ -1039,8 +1039,8 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 
 		// Render any remaining polygons...
 		if (count_to_render) {
-			DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0);
-			DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access);
+			Renderer::Set_Index_Buffer(dyn_ib_access,0);
+			Renderer::Set_Vertex_Buffer(dyn_vb_access);
 			Draw_Pool_Run(overlapping_nodes[node_id],start_index,count_to_render,first_vertex,end_vertex,tis + chunkOffset + start_index,tis + chunkEnd);
 		}
 
@@ -1188,8 +1188,8 @@ void SortingRendererClass::Flush()
 
 	Recycle_Nodes(object_list);
 
-	DX8Wrapper::Set_Index_Buffer(nullptr,0);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr,0);
+	Renderer::Set_Vertex_Buffer(nullptr);
 	total_sorting_vertices=0;
 
 	DynamicIBAccessClass::_Reset(false);

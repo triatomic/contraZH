@@ -950,8 +950,8 @@ void PointGroupClass::Render(RenderInfoClass &rinfo)
 			}
 		}
 
-		DX8Wrapper::Set_Index_Buffer (indexbuffer, 0);
-		DX8Wrapper::Set_Vertex_Buffer (PointVerts);
+		Renderer::Set_Index_Buffer (indexbuffer, 0);
+		Renderer::Set_Vertex_Buffer (PointVerts);
 
 		if ( sort )
 		{
@@ -964,10 +964,10 @@ void PointGroupClass::Render(RenderInfoClass &rinfo)
 			bool faded = false;
 			if (effects != 0)
 			{
-				DX8Wrapper::Apply_Render_State_Changes();
+				Renderer::Apply_Render_State_Changes();
 				faded = soft_hook->Begin(Shader, effects, EffectData);
 			}
-			DX8Wrapper::Draw_Triangles (0, delta / verticesperprimitive, 0, delta);
+			Renderer::Draw_Triangles (0, delta / verticesperprimitive, 0, delta);
 			if (faded)
 			{
 				soft_hook->End();
@@ -1886,8 +1886,8 @@ void PointGroupClass::RenderVolumeParticle(RenderInfoClass &rinfo, unsigned int 
 				}
 			}
 
-			DX8Wrapper::Set_Index_Buffer (indexbuffer, 0);
-			DX8Wrapper::Set_Vertex_Buffer (PointVerts);
+			Renderer::Set_Index_Buffer (indexbuffer, 0);
+			Renderer::Set_Vertex_Buffer (PointVerts);
 
 			/// @todo lorenzen sez: precompute these params, above
 
@@ -1895,7 +1895,7 @@ void PointGroupClass::RenderVolumeParticle(RenderInfoClass &rinfo, unsigned int 
 			if ( sort )
 					SortingRendererClass::Insert_Triangles (0, delta / verticesperprimitive, 0, delta);
 			else
-				DX8Wrapper::Draw_Triangles (0, delta / verticesperprimitive, 0, delta);
+				Renderer::Draw_Triangles (0, delta / verticesperprimitive, 0, delta);
 
 
 			current+=delta;
