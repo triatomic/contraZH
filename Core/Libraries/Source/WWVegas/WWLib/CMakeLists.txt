@@ -126,8 +126,6 @@ set(WWLIB_SRC
     trim.cpp
     trim.h
     uarray.h
-    utf8.cpp
-    utf8.h
     vector.cpp
     Vector.h
     widestring.cpp
@@ -166,11 +164,6 @@ if(NOT IS_VS6_BUILD)
         WBParallel.cpp
         WBParallel.h
     )
-endif()
-
-# GenOnline's UTF-8 conversion lives in Dependencies/ICU.
-if(RTS_BUILD_GENERALS_ONLINE)
-    list(REMOVE_ITEM WWLIB_SRC utf8.cpp utf8.h)
 endif()
 
 add_library(core_wwlib STATIC)

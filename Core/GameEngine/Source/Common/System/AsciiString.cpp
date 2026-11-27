@@ -45,11 +45,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/CriticalSection.h"
-#if defined(GENONLINE)
 #include "ICU/utf8.h"
-#else
-#include "WWLib/utf8.h"
-#endif
 
 #if defined(GENONLINE)
 #if defined(_WIN32) && !defined(WC_NO_BEST_FIT_CHARS)
@@ -345,7 +341,6 @@ void AsciiString::translate(const UnicodeString& stringSrc)
 	{
 		clear();
 	}
-#if defined(GENONLINE)
 	else if (dstLen >= static_cast<size_t>(MAX_LEN))
 	{
 		// UTF-8 can need up to three bytes per wide character, so the result can exceed MAX_LEN.
@@ -353,7 +348,6 @@ void AsciiString::translate(const UnicodeString& stringSrc)
 			MAX_LEN, static_cast<UnsignedInt>(dstLen)));
 		clear();
 	}
-#endif
 	else
 	{
 		ensureUniqueBufferOfSize((Int)dstLen + 1, false, nullptr, nullptr);

@@ -45,11 +45,9 @@
 #include "GameNetwork/LANAPI.h"						// for testing packet size
 #include "GameNetwork/LANAPICallbacks.h"	// for testing packet size
 #include "WWLib/strtok_r.h"
-#if defined(GENONLINE)
 #include "ICU/utf8.h"
+#if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
-#else
-#include "WWLib/utf8.h"
 #endif
 
 

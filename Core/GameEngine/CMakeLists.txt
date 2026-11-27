@@ -1276,11 +1276,9 @@ target_link_libraries(corei_gameengine_public INTERFACE
     core_compression
     core_minidumper
     #core_wwvegas
+    deps_icu
     d3d8lib
     deps_dbghelp
     gamespy::gamespy
     stlport
 )
-if(RTS_BUILD_GENERALS_ONLINE)
-    target_link_libraries(corei_gameengine_public INTERFACE deps_icu)
-endif()

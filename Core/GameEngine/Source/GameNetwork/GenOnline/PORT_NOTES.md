@@ -138,7 +138,7 @@ Adapted to the fork's code:
 - The Quick Options key on Insert (`6aae717e31`), as above.
 - The user data folder name from INI (`UserDataLeafName`, `GlobalData::BuildUserDataPath`) and the `Display_Windowed` startup override. The folder stays the registry's, with `-userDataLeaf`.
 - The button count clamp in `ControlBar.cpp`, the `GameWindowTransitions.cpp` style check, the wall clock frame counter in `GameClient.cpp`.
-- ICU: `cmake/icu.cmake`, `Dependencies/ICU` and the `deps_icu` link are configured only with `RTS_BUILD_GENERALS_ONLINE`, where `utf8.cpp` and `utf8.h` leave `WWLib`. The OFF build keeps its own UTF-8 sources.
+- ICU: `cmake/icu.cmake`, `Dependencies/ICU` and the `deps_icu` link serve both builds since the TheSuperHackers sync of 2026-12-14. `WWLib/utf8.cpp` and `utf8.h` are gone.
 - GenOnline dropped its Retail interface style (`isNotGenOnlineInterfaceFile`, `usesRetailInterface`), so those are gone on the `GENONLINE` side too.
 
 ## Not taken from rc.2
