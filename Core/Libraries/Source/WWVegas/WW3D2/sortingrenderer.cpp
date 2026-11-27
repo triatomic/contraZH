@@ -697,9 +697,9 @@ void SortingRendererClass::Insert_Billboards(const BillboardInstance *instances,
 
 static void Apply_Render_State(RenderStateStruct& render_state)
 {
-	DX8Wrapper::Set_Shader(render_state.shader);
+	Renderer::Set_Shader(render_state.shader);
 
-	DX8Wrapper::Set_Material(render_state.material);
+	Renderer::Set_Material(render_state.material);
 
 	for (int i=0;i<DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();++i)
 	{
@@ -992,7 +992,7 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 		DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0); // Override with this buffer (do something to prevent need for this!)
 		DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access); // Override with this buffer (do something to prevent need for this!)
 
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Apply_Render_State_Changes();
 
 #if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
 		Reset_Pool_Sprites();
