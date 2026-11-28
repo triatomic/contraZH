@@ -61,6 +61,12 @@
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameWindowManager.h"
 #endif
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The Report menu and the moderation helpers are only part of online builds.
+#include "GameClient/GadgetPushButton.h"
+#include "GameClient/GenOnlineMenus.h"
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#endif
 
 
 //-------------------------------------------------------------------------------------------------
@@ -91,6 +97,15 @@ static Int slotNumInRow[MAX_SLOTS];
 #if RTS_ZEROHOUR
 static NameKeyType buttonStanceID[MAX_SLOTS];
 static GameWindow *buttonStance[MAX_SLOTS] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+#endif
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 A Report control per row reports that player of an online game, retail layouts have none.
+static NameKeyType buttonReportID[MAX_SLOTS];
+static GameWindow *buttonReport[MAX_SLOTS] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+// GenOnline @feature arcticdolphin 28/11/2026 A Block control per row blocks that player of an online game.
+static NameKeyType buttonBlockID[MAX_SLOTS];
+static GameWindow *buttonBlock[MAX_SLOTS] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+static void refreshBlockLabels();
 #endif
 
 //-------------------------------------------------------------------------------------------------
@@ -238,6 +253,17 @@ static void grabWindowPointers()
 		staticTextStatus[i] = TheWindowManager->winGetWindowFromId(theWindow, staticTextStatusID[i]);
 		buttonMute[i] = TheWindowManager->winGetWindowFromId(theWindow, buttonMuteID[i]);
 		buttonUnMute[i] = TheWindowManager->winGetWindowFromId(theWindow, buttonUnMuteID[i]);
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The Report button of each row is looked up when the retail layout has one.
+		temp.format("Diplomacy.wnd:ButtonReport%d", i);
+		buttonReportID[i] = NAMEKEY(temp);
+		buttonReport[i] = TheWindowManager->winGetWindowFromId(theWindow, buttonReportID[i]);
+		if (buttonReport[i])
+			GadgetButtonSetText(buttonReport[i], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOReportPlayer", L"Report"));
+		temp.format("Diplomacy.wnd:ButtonBlock%d", i);
+		buttonBlockID[i] = NAMEKEY(temp);
+		buttonBlock[i] = TheWindowManager->winGetWindowFromId(theWindow, buttonBlockID[i]);
+#endif
 
 		slotNumInRow[i] = -1;
 
@@ -266,6 +292,11 @@ static void releaseWindowPointers()
 #if RTS_ZEROHOUR
 		buttonStance[i] = nullptr;
 #endif
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The Report button pointer is dropped with the other row windows.
+		buttonReport[i] = nullptr;
+		buttonBlock[i] = nullptr;
+#endif
 
 		slotNumInRow[i] = -1;
 	}
@@ -283,6 +314,10 @@ static void updateFunc( WindowLayout *layout, void *param )
 		if (theAnimateWindowManager->isFinished() && !wasFinished && theAnimateWindowManager->isReversed())
 			theWindow->winHide( TRUE );
 	}
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The Block labels follow the block list, which changes when the service answers.
+	refreshBlockLabels();
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -424,6 +459,10 @@ void ResetDiplomacy()
 		theLayout = nullptr;
 	}
 	theWindow = nullptr;
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 A reset closes the Report menu that belongs to the old rows.
+	GenOnlineCloseMatchReportMenu();
+#endif
 
 	delete theAnimateWindowManager;
 	theAnimateWindowManager = nullptr;
@@ -433,6 +472,10 @@ void ResetDiplomacy()
 // ------------------------------------------------------------------------------------------------
 void HideDiplomacy( Bool immediate )
 {
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 Hiding the diplomacy popup closes its Report menu.
+	GenOnlineCloseMatchReportMenu();
+#endif
 	releaseWindowPointers();
 	if (theWindow)
 	{
@@ -580,6 +623,22 @@ WindowMsgHandledType DiplomacySystem( GameWindow *window, UnsignedInt msg,
 					break;
 				}
 #endif
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 A click on the Report button opens the category menu under it.
+				if (controlID == buttonReportID[i] && slotNumInRow[i] >= 0)
+				{
+					Int x, y, width, height;
+					control->winGetScreenPosition(&x, &y);
+					control->winGetSize(&width, &height);
+					GenOnlineOpenMatchReportMenu(slotNumInRow[i], TheGameInfo->getConstSlot(slotNumInRow[i])->getName(), x, y + height);
+					break;
+				}
+				if (controlID == buttonBlockID[i] && slotNumInRow[i] >= 0)
+				{
+					ToggleMatchSlotBlock(slotNumInRow[i]);
+					break;
+				}
+#endif
 			}
 			break;
 
@@ -640,6 +699,17 @@ void PopulateInGameDiplomacyPopup()
 				if (buttonUnMute[rowNum])
 					buttonUnMute[rowNum]->winHide(TRUE);
 			}
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The Report button shows for a player the local player can report or take a staff action on.
+			if (buttonReport[rowNum])
+			{
+				const Bool hasStaffActions = StaffActionsForSlot(slotNum).Any();
+				GadgetButtonSetText(buttonReport[rowNum], hasStaffActions ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOStaffActions", L"Actions") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOReportPlayer", L"Report"));
+				buttonReport[rowNum]->winHide(!ShowsMatchReportForSlot(slotNum) && !hasStaffActions);
+			}
+			if (buttonBlock[rowNum])
+				buttonBlock[rowNum]->winHide(!ShowsMatchBlockForSlot(slotNum));
+#endif
 
 			Color playerColor = TheMultiplayerSettings->getColor(slot->getApparentColor())->getColor();
 			Color backColor = GameMakeColor(0, 0, 0, 255);
@@ -748,10 +818,41 @@ void PopulateInGameDiplomacyPopup()
 			buttonStance[rowNum]->winHide(TRUE);
 		}
 #endif
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 An unused row hides its Report and Block buttons.
+		if (buttonReport[rowNum])
+			buttonReport[rowNum]->winHide(TRUE);
+		if (buttonBlock[rowNum])
+			buttonBlock[rowNum]->winHide(TRUE);
+#endif
 
 		++rowNum;
 	}
 }
 
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The report refresh repopulates the popup when a report changes it.
+void GenOnlineRefreshDiplomacyReport()
+{
+	if (theWindow && !theWindow->winIsHidden())
+		PopulateInGameDiplomacyPopup();
+}
+
+static void refreshBlockLabels()
+{
+	if (theWindow == nullptr || theWindow->winIsHidden())
+		return;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		if (buttonBlock[i] == nullptr || slotNumInRow[i] < 0 || buttonBlock[i]->winIsHidden())
+			continue;
+		const Bool blocked = IsMatchSlotBlocked(slotNumInRow[i]);
+		const UnicodeString label = TheGameText->FETCH_OR_SUBSTITUTE(blocked ? "GUI:GOUnblock" : "GUI:GOBlock", GenOnlineRealtime::MatchBlockLabel(blocked));
+		if (label.compare(buttonBlock[i]->winGetText()) != 0)
+			GadgetButtonSetText(buttonBlock[i], label);
+	}
+}
+
+#endif
 
 

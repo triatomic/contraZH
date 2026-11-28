@@ -517,6 +517,10 @@ struct AuthSessionRequest : WireObject
 	uint32_t ini_crc = 0;
 	// -1 for none.
 	int anticheat_id = -1;
+	// Covers who hears each sound and whether the shroud mutes it, which the INI CRC leaves out.
+	uint32_t audio_crc = 0;
+	// File names only, the BIG files of the game folder that are not retail.
+	std::vector<std::string> data_archives;
 
 	template <class V> void Fields(V& v)
 	{
@@ -526,6 +530,8 @@ struct AuthSessionRequest : WireObject
 		v("exe_crc", exe_crc);
 		v("ini_crc", ini_crc);
 		v("anticheat_id", anticheat_id);
+		v("audio_crc", audio_crc);
+		v("data_archives", data_archives);
 	}
 };
 
@@ -542,27 +548,6 @@ struct AuthSessionResult : WireObject
 		v("display_name", display_name);
 		v("session_type", session_type);
 		v("ws_url", ws_url);
-	}
-};
-
-// An error of the game API. The spec form is error and params. Older services add a message, and put
-// the reason and expires_at of a play ban at the top level, where a null expires_at is permanent.
-// Callers read failures through ParseApiError of RealtimeRest.h, which accepts every shape.
-struct ApiError : WireObject
-{
-	std::optional<std::string> message;
-	std::string error;
-	std::optional<nlohmann::json> params;
-	std::optional<std::string> reason;
-	std::optional<Nullable<std::string> > expires_at;
-
-	template <class V> void Fields(V& v)
-	{
-		v("message", message);
-		v("error", error);
-		v("params", params);
-		v("reason", reason);
-		v("expires_at", expires_at);
 	}
 };
 

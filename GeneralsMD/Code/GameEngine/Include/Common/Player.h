@@ -398,7 +398,7 @@ public:
 	Bool hasRadar() const;///< A positive number of radar producers, plus my radar is not disabled
 #if defined(GENONLINE)
 	Int getRadarCount() const { return m_radarCount; }///< radar producers owned, whether or not the radar is powered
-	Int getRadarStateForStats() const;///< 0 none, 1 producers exist but the radar is off, 2 active; read-only
+	Int getRadarStateForStats() const;///< 0 none, 1 producers exist but the radar is off, 2 active, read only
 	Int getActiveBattlePlan() const;///< the BattlePlanStatus affecting my troops: first of bombardment, hold the line, search and destroy with a non-zero count
 #endif
 	Bool okToPlayRadarEdgeSound();///< just like it "sounds"

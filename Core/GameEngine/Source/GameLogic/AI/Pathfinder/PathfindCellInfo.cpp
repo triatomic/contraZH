@@ -20,9 +20,19 @@
 #include "GameLogic/Pathfinder/PathfindCell.h"
 #include "GameLogic/Pathfinder/PathfindCellInfo.h"
 
+#if defined(GENONLINE)
+#if RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
+constexpr const UnsignedInt CELL_INFOS_TO_ALLOCATE = 30000;
+#else
+// TheSuperHackers @tweak Mauller 21/11/2026 Increase pathfinding resources by a factor of 10.
+// Until we embed search info into the maps pathfindCells, this will help pathfinding succeed across large maps.
+constexpr const UnsignedInt CELL_INFOS_TO_ALLOCATE = 300000;
+#endif
+#else
 // TheSuperHackers @feature simonx645 16/11/2026 The pool's size, set when it is made: contraZH's 100,000 records, or
 // 150,000 with "pool" (GameLogic/PathTuning.h). A search that runs out of records fails, so the size changes routes.
 static UnsignedInt CELL_INFOS_TO_ALLOCATE = 100000;
+#endif
 
 PathfindCellInfo *PathfindCellInfo::s_infoArray = nullptr;
 PathfindCellInfo *PathfindCellInfo::s_firstFree = nullptr;
@@ -46,7 +56,9 @@ void PathfindCellInfo::forceCleanPathFindCellInfos()
 void PathfindCellInfo::allocateCellInfos()
 {
 	releaseCellInfos();
+#if !defined(GENONLINE)
 	CELL_INFOS_TO_ALLOCATE = PathTuning::Pool ? PathTuning::POOL_CELLS : 100000;
+#endif
 	s_infoArray = MSGNEW("PathfindCellInfo") PathfindCellInfo[CELL_INFOS_TO_ALLOCATE];	// pool[]ify
 	s_infoArray[CELL_INFOS_TO_ALLOCATE-1].m_pathParent = nullptr;
 	s_infoArray[CELL_INFOS_TO_ALLOCATE-1].m_isFree = true;

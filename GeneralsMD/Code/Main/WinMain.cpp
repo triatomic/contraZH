@@ -85,6 +85,7 @@
 #endif
 #if defined(GENONLINE)
 #include "../GenOnlineInit.h"
+#include "GameNetwork/GenOnline/GenOnlineClientFile.h"
 #endif
 
 
@@ -446,10 +447,6 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 				break;
 
 			//-------------------------------------------------------------------------
-#if defined(GENONLINE)
-		case WM_POWERBROADCAST:
-			switch (wParam)
-#else
 			case WM_POWERBROADCAST:
 				switch( wParam )
 				{
@@ -473,6 +470,18 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 				}
 				break;
 			//-------------------------------------------------------------------------
+#if defined(GENONLINE)
+			// Online sessions step frames from a timer during the Windows move, size and menu loops.
+		case WM_ENTERSIZEMOVE:
+			if (TheMouse != nullptr)
+				TheMouse->onWindowMoveSizeBegin();
+			// fall through
+		case WM_ENTERMENULOOP:
+			if (TheGameEngine != nullptr)
+				static_cast<Win32GameEngine*>(TheGameEngine)->releaseInputForModalLoop();
+			SetTimer(hWnd, NETWORK_TIMER_ID, NETWORK_TIMER_INTERVAL, nullptr);
+			break;
+#else
 			case WM_SYSCOMMAND:
 				// Prevent moving/sizing and power loss in fullscreen mode
 				switch( wParam & 0xFFF0 )
@@ -489,42 +498,9 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 						break;
 				}
 				break;
-
-			case WM_QUERYENDSESSION:
 #endif
-			{
+
 #if defined(GENONLINE)
-#ifndef PBT_APMQUERYSUSPEND
-#define PBT_APMQUERYSUSPEND 0x0000
-#endif
-			case PBT_APMQUERYSUSPEND:
-				// At this point, the app should save any data for open
-				// network connections, files, etc., and prepare to go into
-				// a suspended mode.
-				return TRUE;
-
-#ifndef PBT_APMRESUMESUSPEND
-#define PBT_APMRESUMESUSPEND 0x0007
-#endif
-			case PBT_APMRESUMESUSPEND:
-				// At this point, the app should recover any data, network
-				// connections, files, etc., and resume running from when
-				// the app was suspended.
-				return TRUE;
-			}
-			break;
-			//-------------------------------------------------------------------------
-			// Online sessions step frames from a timer during the Windows move, size and menu loops.
-		case WM_ENTERSIZEMOVE:
-			if (TheMouse != nullptr)
-				TheMouse->onWindowMoveSizeBegin();
-			// fall through
-		case WM_ENTERMENULOOP:
-			if (TheGameEngine != nullptr)
-				static_cast<Win32GameEngine*>(TheGameEngine)->releaseInputForModalLoop();
-			SetTimer(hWnd, NETWORK_TIMER_ID, NETWORK_TIMER_INTERVAL, nullptr);
-			break;
-
 		case WM_EXITSIZEMOVE:
 			if (TheMouse != nullptr)
 				TheMouse->onWindowMoveSizeEnd();
@@ -537,7 +513,11 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 
 		case WM_TIMER:
 			if (wParam == NETWORK_TIMER_ID)
+#else
+			case WM_QUERYENDSESSION:
+#endif
 			{
+#if defined(GENONLINE)
 				Win32GameEngine* pEngine = static_cast<Win32GameEngine*>(TheGameEngine);
 				if (pEngine == nullptr || !pEngine->stepFrameFromModalLoop())
 #else
@@ -1195,6 +1175,7 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 				DEV_BROADCAST_HDR* hdr = (DEV_BROADCAST_HDR*)lParam;
 				if (!hdr) {
 					break;
+				}
 #else
 				if (((UINT) wParam) == DBT_DEVICEREMOVEPENDING)
 				{
@@ -1202,6 +1183,7 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 					if (!hdr) {
 						break;
 					}
+#endif
 
 					if (hdr->dbch_devicetype != DBT_DEVTYP_VOLUME)  {
 						break;
@@ -1212,22 +1194,11 @@ LRESULT CALLBACK WndProc( HWND hWnd, UINT message,
 					// its done. I hate Windows. - jkmcd
 					DEV_BROADCAST_VOLUME *vol = (DEV_BROADCAST_VOLUME*) (hdr);
 
-					return TRUE;
-#endif
-				}
 #if defined(GENONLINE)
-
-				if (hdr->dbch_devicetype != DBT_DEVTYP_VOLUME) {
-					break;
-				}
-
-				// Lets discuss how Windows is a flaming pile of poo. I'm now casting the header
-				// directly into the structure, because its the one I want, and this is just how
-				// its done. I hate Windows. - jkmcd
-				DEV_BROADCAST_VOLUME* vol = (DEV_BROADCAST_VOLUME*)(hdr);
-
 				return TRUE;
 #else
+					return TRUE;
+				}
 				break;
 #endif
 			}
@@ -1519,7 +1490,13 @@ static void WriteGameCrashData(struct _EXCEPTION_POINTERS* e_info)
 	{
 		// Create both minimal and full memory dumps
 		TheMiniDumper->TriggerMiniDumpForException(e_info, DumpType_Minimal);
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 24/11/2026 A full dump holds the whole process memory and is only wanted in debug mode.
+		if (GenOnlineServicesManager::Settings.Debug_Enabled())
+			TheMiniDumper->TriggerMiniDumpForException(e_info, DumpType_Full);
+#else
 		TheMiniDumper->TriggerMiniDumpForException(e_info, DumpType_Full);
+#endif
 	}
 
 	MiniDumper::shutdownMiniDumper();
@@ -1651,7 +1628,15 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 
 #ifdef RTS_ENABLE_CRASHDUMP
 		// Initialize minidump facilities - requires TheGlobalData so performed after parseCommandLineForStartup
+#if defined(GENONLINE)
+		{
+			// GenOnline @tweak arcticdolphin 24/11/2026 Dumps go to the GenOnline root, Documents is often synced to the cloud.
+			const std::string dumpParent = GenOnlineClientFile::CrashDumpParentFolder();
+			MiniDumper::initMiniDumper(dumpParent.empty() ? TheGlobalData->getPath_UserData().str() : dumpParent.c_str(), 'Z');
+		}
+#else
 		MiniDumper::initMiniDumper(TheGlobalData->getPath_UserData().str(), 'Z');
+#endif
 #endif
 
 		// register windows class and create application window

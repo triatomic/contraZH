@@ -65,6 +65,6 @@ private:
 	uint8_t m_span;			///< How many sequence numbers of the window have been seen, at most 64.
 	int64_t m_lastFeedbackMs;
 
-	std::deque<Report> m_outgoing;	///< reports from the peer about our packets
-	std::deque<Report> m_incoming;	///< taken when we send our record
+	std::deque<Report> m_outgoing;	///< reports from the peer about the local packets
+	std::deque<Report> m_incoming;	///< taken when the local record goes out
 };

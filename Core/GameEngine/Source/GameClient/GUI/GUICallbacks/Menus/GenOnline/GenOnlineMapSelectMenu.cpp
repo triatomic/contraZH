@@ -93,13 +93,9 @@ static void NullifyControls(void)
 
 static const char *layoutFilename = "GameSpyGameOptionsMenu.wnd";
 static const char *parentName = "GameSpyGameOptionsMenuParent";
-// GenOnline @tweak arcticdolphin 08/11/2026 Rows stay visible behind the dialog. Only the preview hides, because it shares the marker list.
+// GenOnline @tweak arcticdolphin 26/11/2026 The whole screen stays visible behind the dialog. The setup preview leaves the shared markers to the dialog.
 static const char *gadgetsToHide[] =
 {
-	"MapWindow",
-	//"StaticTextGameName",
-	"StaticTextMapPreview",
-
 	nullptr
 };
 static const char *perPlayerGadgetsToHide[] =
@@ -294,9 +290,6 @@ static void applySelectedMap( AsciiString asciiMap )
 	TheGenOnlineGame->resetAccepted();
 	TheGenOnlineGame->resetStartSpots();
 
-	// TODO_GENONLINE:
-	//TheGameSpyInfo->setGameOptions();
-
 	GenOnlineDisplaySlotList();
 	GenOnlineDisplayGameOptions();
 
@@ -394,9 +387,11 @@ WindowMsgHandledType GenOnlineMapSelectMenuSystem( GameWindow *window, UnsignedI
 					int rowSelected = mData2;
 					if( rowSelected < 0 )
 					{
+						// An empty list leaves the preview blank instead of showing the unknown map image.
+						winMapPreview->winSetUserData(nullptr);
+						winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
 						positionStartSpots( AsciiString::TheEmptyString, buttonMapStartPosition, winMapPreview);
 						mapSelectList.refreshLegend( AsciiString::TheEmptyString );
-//						winMapPreview->winClearStatus(WIN_STATUS_IMAGE);
 						break;
 					}
 					winMapPreview->winSetStatus(WIN_STATUS_IMAGE);

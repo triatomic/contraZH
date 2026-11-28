@@ -1745,49 +1745,10 @@ GlobalData::GlobalData()
 	m_cameraZoomFactor = 0.5f;
 #endif
 
-#if defined(GENONLINE)
-#if defined(USE_MAULLER_ONEDRIVE_FIX)
 	// Set user data directory based on registry settings instead of INI parameters.
 	// This allows us to localize the leaf name.
 	m_userDataDir = BuildUserDataPathFromRegistry();
 	CreateDirectory(m_userDataDir.str(), nullptr);
-#else
-    // Set user data directory based on registry settings instead of INI parameters. This allows us to
-// localize the leaf name.
-    wchar_t temp[_MAX_PATH + 1];
-    AsciiString myDocumentsDirectory;
-    if (::SHGetSpecialFolderPathW(nullptr, temp, CSIDL_PERSONAL, true))
-        myDocumentsDirectory = widePathToFileApiPath(temp);
-
-    if (!myDocumentsDirectory.isEmpty())
-    {
-
-        if (myDocumentsDirectory.getCharAt(myDocumentsDirectory.getLength() - 1) != '\\')
-            myDocumentsDirectory.concat('\\');
-
-        AsciiString leafName;
-
-        if (!GetStringFromRegistry("", "UserDataLeafName", leafName))
-        {
-            // Use something, anything
-            // [MH] had to remove this, otherwise mapcache build step won't run... DEBUG_CRASH( ( "Could not find registry key UserDataLeafName; defaulting to \"Command and Conquer Generals Zero Hour Data\" " ) );
-            leafName = "Command and Conquer Generals Zero Hour Data";
-        }
-
-        myDocumentsDirectory.concat(leafName);
-        if (myDocumentsDirectory.getCharAt(myDocumentsDirectory.getLength() - 1) != '\\')
-            myDocumentsDirectory.concat('\\');
-
-        CreateDirectory(myDocumentsDirectory.str(), nullptr);
-        m_userDataDir = myDocumentsDirectory;
-    }
-#endif
-#else
-	// Set user data directory based on registry settings instead of INI parameters.
-	// This allows us to localize the leaf name.
-	m_userDataDir = BuildUserDataPathFromRegistry();
-	CreateDirectory(m_userDataDir.str(), nullptr);
-#endif
 
 	//-allAdvice feature
 	//m_allAdvice = FALSE;
@@ -2450,14 +2411,6 @@ UnsignedInt GlobalData::generateExeCRC()
 
 	DEBUG_LOG(("EXE+Version(%d.%d)+SCB CRC is 0x%8.8X", version >> 16, version & 0xffff, exeCRC.get()));
 
-#if defined(GENONLINE)
-	// the exe CRC this build is compatible with, set by RTS_EXE_CRC
-	if (RTS_EXE_CRC != 0)
-	{
-		DEBUG_LOG(("Exe CRC set to 0x%8.8X by RTS_EXE_CRC", (UnsignedInt)RTS_EXE_CRC));
-		return (UnsignedInt)RTS_EXE_CRC;
-	}
-#endif
 	return exeCRC.get();
 }
 

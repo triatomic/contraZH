@@ -41,7 +41,7 @@ struct StatsLobbyScreen
 	Int localSlot;
 	const char* blocked;	///< non-NULL: the screen ignores input right now, and why
 
-	GameWindow** comboPlayer;			///< MAX_SLOTS entries each; entries may be NULL
+	GameWindow** comboPlayer;			///< MAX_SLOTS entries each, entries may be NULL
 	GameWindow** comboColor;
 	GameWindow** comboTemplate;
 	GameWindow** comboTeam;

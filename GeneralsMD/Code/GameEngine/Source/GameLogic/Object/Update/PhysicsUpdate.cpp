@@ -415,23 +415,22 @@ void PhysicsBehavior::applyRandomRotation()
 
 	Real randomModifier;
 
-#if !defined(GENONLINE)
 	randomModifier = GameLogicRandomValue(-1.0f, 1.0f);
+#if defined(GENONLINE)
+	m_yawRate += (getPhysicsBehaviorModuleData()->m_shockMaxYaw / (Real)LOGICFRAMES_PER_BASEFRAME) * randomModifier;
+#else
 	m_yawRate += getPhysicsBehaviorModuleData()->m_shockMaxYaw * randomModifier;
 #endif
 
 	randomModifier = GameLogicRandomValue(-1.0f, 1.0f);
 #if defined(GENONLINE)
-	m_yawRate += (getPhysicsBehaviorModuleData()->m_shockMaxYaw / (Real)LOGICFRAMES_PER_BASEFRAME) * randomModifier;
+	m_pitchRate += (getPhysicsBehaviorModuleData()->m_shockMaxPitch / (Real)LOGICFRAMES_PER_BASEFRAME) * randomModifier;
 #else
 	m_pitchRate += getPhysicsBehaviorModuleData()->m_shockMaxPitch * randomModifier;
 #endif
 
 	randomModifier = GameLogicRandomValue(-1.0f, 1.0f);
 #if defined(GENONLINE)
-	m_pitchRate += (getPhysicsBehaviorModuleData()->m_shockMaxPitch / (Real)LOGICFRAMES_PER_BASEFRAME) * randomModifier;
-
-	randomModifier = GameLogicRandomValue(-1.0f, 1.0f);
 	m_rollRate += (getPhysicsBehaviorModuleData()->m_shockMaxRoll / (Real)LOGICFRAMES_PER_BASEFRAME) * randomModifier;
 #else
 	m_rollRate += getPhysicsBehaviorModuleData()->m_shockMaxRoll * randomModifier;

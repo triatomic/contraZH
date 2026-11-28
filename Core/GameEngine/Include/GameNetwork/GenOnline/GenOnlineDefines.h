@@ -6,9 +6,6 @@
 
 //#define WORLD_SERIES_CLIENT 1
 
-//#define USE_MAULLER_ONEDRIVE_FIX 1
-//#define USE_STUBBJAX_TRANSPORT_CONTAIN_FIX 1
-
 #include "GenOnlineForkPolicy.h"
 
 #if GENONLINE_FORK_NO_TEXTURE_FILTER_OPTIONS
@@ -47,6 +44,8 @@
 class AsciiString;
 class UnicodeString;
 void GenOnlineShowNotificationBox(AsciiString nick, UnicodeString message, bool bPlaySound = true);
+// A notification that opens the communicator on the conversation with the user when it is clicked.
+void GenOnlineShowCommunicatorNotice(long long peerUserID, UnicodeString message);
 
 #define ALLOW_NON_PROFILED_LOGIN 1
 

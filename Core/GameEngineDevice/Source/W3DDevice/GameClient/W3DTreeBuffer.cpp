@@ -923,9 +923,9 @@ void W3DTreeBuffer::updateVertexBuffer()
 		VertexFormatXYZNDUV1 *vb;
 		// Lock the buffers.
 #if defined(GENONLINE)
-#ifdef USE_STATIC
+	#ifdef USE_STATIC
 		DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_vertexTree[bNdx], 0);
-#else
+	#else
 		DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_vertexTree[bNdx], D3DLOCK_DISCARD);
 #endif
 		vb = (VertexFormatXYZNDUV1*)lockVtxBuffer.Get_Vertex_Array();

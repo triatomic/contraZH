@@ -1842,9 +1842,6 @@ void PartitionData::doCircleFill(
 
 	Int y = cellRadius - 1;
 	Int dec = 3 - 2*cellRadius;
-#if defined(GENONLINE)
-	for (Int x = 0; x < cellRadius; x++)
-#else
 
 #if RETAIL_COMPATIBLE_CRC
 	// Cell coverage diverges at radii >= 240 between algorithms.
@@ -1853,7 +1850,6 @@ void PartitionData::doCircleFill(
 	for (Int x = 0; x <= endRef; ++x)
 #else
 	for (Int x = 0; x <= y; ++x)
-#endif
 #endif
 	{
 		hLineCircle(cellCenterX - x, cellCenterX + x, cellCenterY + y);

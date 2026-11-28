@@ -3,8 +3,10 @@
 #include <set>
 #include <string>
 #include <vector>
+#include "GameNetwork/GenOnline/GenOnlineChatFilterList.h"
 #include "GameNetwork/GenOnline/ServiceEndpointPolicy.h"
 #include "GameNetwork/GenOnline/GenOnlineClientOptions.h"
+#include "GameNetwork/GenOnline/GenOnlinePluginRoles.h"
 
 class GenOnlineSettings
 {
@@ -64,12 +66,8 @@ public:
 
 	// the interface style (retail, refit, overhaul), read once at startup
 	const std::string& UI_Style() const { return m_UI_Style; }
-	// The external plugin that provides the anticheat, empty for the built-in GenOnline Anti-Cheat.
-	std::string GetAnticheatPlugin() const;
-	// The plugin transports tried in order after a direct connection fails and before Cloudflare TURN.
-	std::vector<std::string> GetTransportPlugins() const;
-	// The caster plugin, empty when the live stats readers and the stats export are off.
-	const std::string& GetCasterPlugin() const { return m_Plugin_Caster; }
+	// The plugins list in settings.client.json, empty when no plugin DLL loads and GenOnline Anti-Cheat is the anticheat.
+	const std::vector<GenOnlinePluginRoles::PluginEntry>& GetPlugins() const { return m_Plugins; }
 	bool Social_Notifications_FriendComesOnline_Menus() { return m_Social_Notification_FriendComesOnline_Menus; }
 	bool Social_Notifications_FriendComesOnline_Gameplay() { return m_Social_Notification_FriendComesOnline_Gameplay; }
 	bool Social_Notifications_FriendGoesOffline_Menus() { return m_Social_Notification_FriendGoesOffline_Menus; }
@@ -83,10 +81,23 @@ public:
 	void Social_SetPresenceStatus(const std::string& status);
 
 
-	bool Debug_VerboseLogging() const { return m_bVerbose; }
+	// Debug mode turns on verbose logs and full crash dumps.
+	bool Debug_Enabled() const { return m_bDebugMode; }
 	bool GetStatsExport() const { return m_bStatsExport; }
+	// True when the game serves the local API pipe to caster overlays and stats tools. Off by default.
+	bool GetLocalApiEnabled() const { return m_bLocalApiEnabled; }
 
 	int GetChatLifeSeconds() const { return std::max<int>(m_Chat_LifeSeconds, 10); }
+	// chat.filter_level of settings.client.json, standard when the key is missing or invalid.
+	GenOnlineChatFilterList::Level Chat_FilterLevel() const { return m_Chat_FilterLevel; }
+	void Chat_SetFilterLevel(GenOnlineChatFilterList::Level level)
+	{
+		if (level != m_Chat_FilterLevel)
+		{
+			m_Chat_FilterLevel = level;
+			Save();
+		}
+	}
 
 	void Initialize()
 	{
@@ -97,6 +108,7 @@ public:
 	// GenOnline @feature arcticdolphin 08/11/2026 Map select favourites, keyed by the lowercased portable map path.
 	bool Maps_IsFavourite(const std::string& portableMapPath) const;
 	void Maps_SetFavourite(const std::string& portableMapPath, bool bFavourite);
+	void Maps_PruneFavourites(const std::set<std::string>& existingPortableMapPaths); ///< drops the favourites of maps that no longer exist
 
 	// data.include of settings.client.json, the data pack paths with the first one winning. The game only reads it, the launcher writes it.
 	bool Data_HasInclude() const { return m_bDataInclude; }
@@ -108,8 +120,6 @@ public:
 	std::vector<std::string> Data_ExcludePaths() const;
 
 	ServiceConnectionSettings Network_GetConnectionSettings() const { std::lock_guard<std::mutex> lock(m_NetworkMutex); return m_ConnectionSettings; }
-	std::string Network_GetLastRoute() const { std::lock_guard<std::mutex> lock(m_NetworkMutex); return m_LastRoute; }
-	bool Network_SaveLastRoute(const std::string& host);
 	bool Network_SaveWindowsLogin(bool windowsLogin);
 	bool Network_SaveConnectionSettings(const ServiceConnectionSettings& settings, std::string& error);
 
@@ -136,14 +146,16 @@ private:
 
 	bool m_bInitialized = false;
 
-	bool m_bVerbose = false;
+	bool m_bDebugMode = false;
 	bool m_bStatsExport = false;
+	bool m_bLocalApiEnabled = false;
 
 	bool m_Render_LimitFramerate = true;
 	bool m_Render_AdaptiveQuality = true;
 	int m_Render_FramerateLimit_FPSVal = 60;
 	std::string m_UI_Style = "refit";
 	int m_Chat_LifeSeconds = 30;
+	GenOnlineChatFilterList::Level m_Chat_FilterLevel = GenOnlineChatFilterList::Level::Standard;
 
 	bool m_Social_Notification_FriendComesOnline_Menus = true;
 	bool m_Social_Notification_FriendComesOnline_Gameplay = true;
@@ -161,16 +173,14 @@ private:
 	std::vector<std::string> m_Data_Include;
 	std::vector<std::string> m_Data_Exclude;
 
-	// The default names GenOnline Anti-Cheat, GENONLINE_ANTICHEAT_PLUGIN_NAME.
-	std::vector<std::string> m_Plugins_Anticheat = { "genonline_anticheat" };
-	std::vector<std::string> m_Plugins_Transport;
-	std::string m_Plugin_Caster;
+	std::vector<GenOnlinePluginRoles::PluginEntry> m_Plugins;
 
 	mutable std::mutex m_NetworkMutex;
 	ServiceConnectionSettings m_ConnectionSettings;
-	std::string m_LastRoute;
 	// keeps keys this build does not know when a setting is saved mid-session
 	std::string m_PreservedJSON = "{}";
+	// the merged settings overlays of this launch, whose keys every save leaves out
+	std::string m_OverlayKeysJSON = "{}";
 	// %LOCALAPPDATA%\genonline\settings.client.json, written only when it exists with a schema_version this client knows
 	std::wstring m_ClientFilePath;
 	bool m_bClientFileWritable = false;

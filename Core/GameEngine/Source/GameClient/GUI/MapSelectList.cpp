@@ -50,6 +50,7 @@
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 static MapSelectList *s_activeList = nullptr;
 static GameWinInputFunc s_listboxInput = nullptr;
+static GameWinDrawFunc s_listboxDraw = nullptr;
 
 static const char *const s_sourceWindowNames[MAP_SOURCE_COUNT] =
 {
@@ -73,7 +74,6 @@ static const MapSelectHeader s_headers[MAP_SORT_COUNT] =
 	{ "ButtonHeaderMap", "GUI:GOHeaderMap", L"Map" },
 	{ "ButtonHeaderSize", "GUI:GOHeaderSize", L"Size" },
 };
-static const Int HEADER_ARROW_GAP = 3;
 
 // A playlist answer that arrives after its list closed or reopened is dropped.
 static UnsignedInt s_listGeneration = 0;
@@ -100,9 +100,11 @@ static std::vector<MapLegendItem> s_legendItems;
 // GenOnline @feature arcticdolphin 08/11/2026 Map count drawn right aligned on the inner right edge of the dialog.
 static DisplayString *s_countString = nullptr;
 
+// GenOnline @feature arcticdolphin 26/11/2026 An empty list says why it is empty in the middle of the list.
+static DisplayString *s_emptyString = nullptr;
+
 MapSelectFilter::MapSelectFilter()
 	: m_numPlayers(0)
-	, m_size(MAP_SIZE_ANY)
 	, m_source(MAP_SOURCE_ALL)
 	, m_sortColumn(MAP_SORT_PLAYERS)
 	, m_sortDescending(FALSE)
@@ -171,10 +173,8 @@ static UnicodeString sizeClassText( MapSelectSize size )
 			return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapSizeSmall", L"Small");
 		case MAP_SIZE_MEDIUM:
 			return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapSizeMedium", L"Medium");
-		case MAP_SIZE_LARGE:
-			return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapSizeLarge", L"Large");
 		default:
-			return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapAny", L"Any");
+			return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapSizeLarge", L"Large");
 	}
 }
 
@@ -266,6 +266,36 @@ static void drawMapCount( GameWindow *window, WinInstanceData *instData )
 	s_countString->draw(left, y + (height - textHeight) / 2, window->winGetEnabledTextColor(), window->winGetEnabledTextBorderColor());
 }
 
+static void clearEmptyString()
+{
+	if (s_emptyString != nullptr)
+		TheDisplayStringManager->freeDisplayString(s_emptyString);
+	s_emptyString = nullptr;
+}
+
+// The list draws as usual and an empty list adds its reason, wrapped and centred in the muted colour.
+static void drawMapSelectListbox( GameWindow *window, WinInstanceData *instData )
+{
+	if (s_listboxDraw != nullptr)
+		s_listboxDraw(window, instData);
+
+	if (s_emptyString == nullptr || s_activeList == nullptr || s_activeList->getListbox() != window || GadgetListBoxGetNumEntries(window) > 0)
+		return;
+
+	Int x, y, width, height;
+	window->winGetScreenPosition(&x, &y);
+	window->winGetSize(&width, &height);
+	const Int inset = GameWindowManager::winScaleLayoutSize(TEXT_X_OFFSET) * 2;
+	if (s_emptyString->getFont() != window->winGetFont())
+		s_emptyString->setFont(window->winGetFont());
+	s_emptyString->setWordWrap(max(1, width - inset * 2));
+	s_emptyString->setWordWrapCentered(TRUE);
+	Int textWidth = 0;
+	Int textHeight = 0;
+	s_emptyString->getSize(&textWidth, &textHeight);
+	s_emptyString->draw(x + (width - textWidth) / 2, y + (height - textHeight) / 2, detailColor(), GameMakeColor(0, 0, 0, 255));
+}
+
 struct MapSelectRowSort
 {
 	struct Entry
@@ -307,56 +337,18 @@ struct MapSelectRowSort
 	Bool m_descending;
 };
 
-// The label of a header button, in its window font without wrapping.
-static DisplayString *headerLabel( GameWindow *window )
-{
-	DisplayString *text = window->winGetInstanceData()->getTextDisplayString();
-	if (text == nullptr || text->getTextLength() == 0)
-		return nullptr;
-	if (text->getFont() != window->winGetFont())
-		text->setFont(window->winGetFont());
-	text->setWordWrap(0);
-	return text;
-}
-
-// A header button draws its label at the list text inset, in the hilite colour under the mouse, with the arrow of the active sort after it.
+// The headers draw like every other sortable list header. The map header spans the star column, so its label starts over the names.
 static void drawMapSelectHeader( GameWindow *window, WinInstanceData *instData )
 {
-	DisplayString *text = headerLabel(window);
-	if (text == nullptr)
+	GameWindow *listbox = s_activeList != nullptr ? s_activeList->getListbox() : nullptr;
+	if (listbox == nullptr)
 		return;
-
-	Color textColor = window->winGetEnabledTextColor();
-	Color dropColor = window->winGetEnabledTextBorderColor();
-	if (BitIsSet(instData->getState(), WIN_STATE_HILITED))
-	{
-		textColor = window->winGetHiliteTextColor();
-		dropColor = window->winGetHiliteTextBorderColor();
-	}
-
-	Int x, y, width, height, textWidth, textHeight;
+	Int x, y, width, height, listX, listY, listWidth, listHeight;
 	window->winGetScreenPosition(&x, &y);
 	window->winGetSize(&width, &height);
-	text->getSize(&textWidth, &textHeight);
-	IRegion2D clipRegion;
-	clipRegion.lo.x = x;
-	clipRegion.lo.y = y;
-	clipRegion.hi.x = x + width;
-	clipRegion.hi.y = y + height;
-	text->setClipRegion(&clipRegion);
-	const Int textX = x + GameWindowManager::winScaleLayoutSize(TEXT_X_OFFSET);
-	text->draw(textX, y + (height - textHeight) / 2, textColor, dropColor);
-
-	// The push button owns its user data, so the sort state comes from the list.
-	const Int arrow = s_activeList != nullptr ? s_activeList->getHeaderArrow(window) : 0;
-	const Image *image = arrow == 1 ? TheMappedImageCollection->findImageByName("ArrowUp") : (arrow == 2 ? TheMappedImageCollection->findImageByName("ArrowDown") : nullptr);
-	if (image != nullptr)
-	{
-		const Int size = min(textHeight, height);
-		const Int arrowX = textX + textWidth + GameWindowManager::winScaleLayoutSize(HEADER_ARROW_GAP);
-		if (arrowX + size <= x + width)
-			TheDisplay->drawImage(image, arrowX, y + (height - size) / 2, arrowX + size, y + (height - size) / 2 + size);
-	}
+	listbox->winGetScreenPosition(&listX, &listY);
+	listbox->winGetSize(&listWidth, &listHeight);
+	GadgetListBoxDrawHeaderCell(window, instData, s_activeList->getHeaderLabelInset(window), s_activeList->getHeaderArrow(window), x <= listX, x + width >= listX + listWidth);
 }
 
 // Moves a window to a screen position inside its parent.
@@ -438,7 +430,6 @@ MapSelectList::MapSelectList()
 	, m_listbox(nullptr)
 	, m_search(nullptr)
 	, m_players(nullptr)
-	, m_size(nullptr)
 	, m_count(nullptr)
 	, m_legend(nullptr)
 	, m_filter(nullptr)
@@ -483,7 +474,6 @@ void MapSelectList::init( GameWindow *parent, const char *layoutName, const MapS
 	m_listbox = findChild("ListboxMap");
 	m_search = findChild("TextEntryMapSearch");
 	m_players = findChild("ComboBoxMapPlayers");
-	m_size = findChild("ComboBoxMapSize");
 	m_count = findChild("StaticTextMapCount");
 	m_legend = findChild("StaticTextMapLegend");
 	for (Int i = 0; i < MAP_SOURCE_COUNT; ++i)
@@ -521,17 +511,6 @@ void MapSelectList::init( GameWindow *parent, const char *layoutName, const MapS
 		}
 	}
 
-	if (m_size)
-	{
-		GadgetComboBoxReset(m_size);
-		for (Int size = MAP_SIZE_ANY; size < MAP_SIZE_COUNT; ++size)
-		{
-			const UnicodeString text = (size == MAP_SIZE_ANY) ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapAnySize", L"Any size") : sizeClassText((MapSelectSize)size);
-			const Int index = GadgetComboBoxAddEntry(m_size, text, nameColor());
-			GadgetComboBoxSetItemData(m_size, index, (void *)size);
-		}
-	}
-
 	if (m_sources[MAP_SOURCE_ALL])
 		GadgetRadioSetText(m_sources[MAP_SOURCE_ALL], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsAll", L"All"));
 	if (m_sources[MAP_SOURCE_OFFICIAL])
@@ -544,7 +523,7 @@ void MapSelectList::init( GameWindow *parent, const char *layoutName, const MapS
 	if (m_sources[MAP_SOURCE_FAVOURITES])
 		GadgetRadioSetText(m_sources[MAP_SOURCE_FAVOURITES], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsFavourites", L"Favourites"));
 	if (m_sources[MAP_SOURCE_QUICKMATCH])
-		GadgetRadioSetText(m_sources[MAP_SOURCE_QUICKMATCH], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsQuickMatch", L"1v1 pool"));
+		GadgetRadioSetText(m_sources[MAP_SOURCE_QUICKMATCH], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsQuickMatch", L"QuickMatch"));
 	refreshQuickMatchPool();
 
 	// GenOnline @feature arcticdolphin 08/11/2026 The map select is a dialog with its own title.
@@ -568,6 +547,7 @@ void MapSelectList::init( GameWindow *parent, const char *layoutName, const MapS
 	if (m_count)
 		m_count->winSetDrawFunc(drawMapCount);
 
+	clearEmptyString();
 	if (m_listbox)
 	{
 		GameWinInputFunc current = m_listbox->winGetInputFunc();
@@ -576,8 +556,23 @@ void MapSelectList::init( GameWindow *parent, const char *layoutName, const MapS
 			s_listboxInput = current;
 			m_listbox->winSetInputFunc(mapSelectListboxInput);
 		}
+		GameWinDrawFunc currentDraw = m_listbox->winGetDrawFunc();
+		if (currentDraw != drawMapSelectListbox)
+		{
+			s_listboxDraw = currentDraw;
+			m_listbox->winSetDrawFunc(drawMapSelectListbox);
+		}
 	}
 	s_activeList = this;
+
+	// Favourites of maps that left the map folders drop out, unless the cache is empty and knows no maps at all.
+	if (TheMapCache && TheMapCache->begin() != TheMapCache->end())
+	{
+		std::set<std::string> existing;
+		for (MapCache::const_iterator it = TheMapCache->begin(); it != TheMapCache->end(); ++it)
+			existing.insert(std::string(getMapFavouriteKey(it->first).str()));
+		GenOnlineServicesManager::Settings.Maps_PruneFavourites(existing);
+	}
 
 	m_ignoreEvents = FALSE;
 
@@ -598,11 +593,11 @@ void MapSelectList::shutdown()
 	m_listbox = nullptr;
 	m_search = nullptr;
 	m_players = nullptr;
-	m_size = nullptr;
 	m_count = nullptr;
 	m_legend = nullptr;
 	clearLegendItems();
 	clearCountString();
+	clearEmptyString();
 	for (Int i = 0; i < MAP_SOURCE_COUNT; ++i)
 	{
 		m_sources[i] = nullptr;
@@ -617,30 +612,50 @@ void MapSelectList::shutdown()
 	m_quickMatchPool.clear();
 }
 
+Int MapSelectList::getHeaderLabelInset(const GameWindow *header) const
+{
+	if (m_listbox == nullptr || header == nullptr || header != m_headers[MAP_SORT_NAME])
+		return 0;
+	Int inset = 0;
+	for (Int c = 0; c < nameColumn(); ++c)
+		inset += GadgetListBoxGetColumnWidth(m_listbox, c);
+	return inset;
+}
+
+MapSelectSortColumn MapSelectList::sortColumn() const
+{
+	const Bool hasSizeColumn = m_listbox != nullptr && nameColumn() + 2 < GadgetListBoxGetNumColumns(m_listbox);
+	return m_filter->m_sortColumn == MAP_SORT_SIZE && !hasSizeColumn ? MAP_SORT_PLAYERS : m_filter->m_sortColumn;
+}
+
 Int MapSelectList::getHeaderArrow(const GameWindow *header) const
 {
-	if (m_filter == nullptr || header == nullptr || header != m_headers[m_filter->m_sortColumn])
+	if (m_filter == nullptr || header == nullptr || header != m_headers[sortColumn()])
 		return 0;
 	return m_filter->m_sortDescending ? 2 : 1;
 }
 
-// Snaps the header buttons onto the list columns as the engine sized them, a column the list lacks hides its header.
+// Snaps the header buttons onto the list top over the columns as the engine sized them, a column the list lacks hides its header.
+// The map header also covers the star and medal columns and the last header reaches over the scroll bar, so the strip spans the list.
 void MapSelectList::alignHeaders()
 {
 	if (!m_listbox)
 		return;
 
-	Int listX, listY;
+	Int listX, listY, listWidth, listHeight;
 	m_listbox->winGetScreenPosition(&listX, &listY);
-	const Int nameColumn = m_showMedals ? 2 : 1;
+	m_listbox->winGetSize(&listWidth, &listHeight);
 	const Int numColumns = GadgetListBoxGetNumColumns(m_listbox);
-	static const Int columnOffset[MAP_SORT_COUNT] = { 1, 0, 2 };
+	static const MapSelectSortColumn screenOrder[MAP_SORT_COUNT] = { MAP_SORT_NAME, MAP_SORT_PLAYERS, MAP_SORT_SIZE };
+	static const Int columnOffset[MAP_SORT_COUNT] = { 0, 1, 2 };
+	GameWindow *last = nullptr;
+	Int lastLeft = 0;
 	for (Int i = 0; i < MAP_SORT_COUNT; ++i)
 	{
-		GameWindow *header = m_headers[i];
+		GameWindow *header = m_headers[screenOrder[i]];
 		if (header == nullptr)
 			continue;
-		const Int column = nameColumn + columnOffset[i];
+		const Int column = nameColumn() + columnOffset[i];
 		const Int width = column < numColumns ? GadgetListBoxGetColumnWidth(m_listbox, column) : 0;
 		if (width <= 0)
 		{
@@ -650,11 +665,19 @@ void MapSelectList::alignHeaders()
 		Int left = 0;
 		for (Int c = 0; c < column; ++c)
 			left += GadgetListBoxGetColumnWidth(m_listbox, c);
-		Int headerX, headerY, headerWidth, headerHeight;
-		header->winGetScreenPosition(&headerX, &headerY);
+		const Int start = (screenOrder[i] == MAP_SORT_NAME) ? 0 : left;
+		Int headerWidth, headerHeight;
 		header->winGetSize(&headerWidth, &headerHeight);
-		setScreenPosition(header, listX + left, headerY);
-		header->winSetSize(width, headerHeight);
+		setScreenPosition(header, listX + start, listY - headerHeight);
+		header->winSetSize(left + width - start, headerHeight);
+		last = header;
+		lastLeft = start;
+	}
+	if (last != nullptr)
+	{
+		Int headerWidth, headerHeight;
+		last->winGetSize(&headerWidth, &headerHeight);
+		last->winSetSize(listWidth - lastLeft, headerHeight);
 	}
 }
 
@@ -708,9 +731,6 @@ void MapSelectList::syncControls()
 			pos = m_filter->m_numPlayers - 1;
 		GadgetComboBoxSetSelectedPos(m_players, pos);
 	}
-
-	if (m_size)
-		GadgetComboBoxSetSelectedPos(m_size, (Int)m_filter->m_size);
 
 	if (m_sources[m_filter->m_source])
 		GadgetRadioSetSelection(m_sources[m_filter->m_source], FALSE);
@@ -767,9 +787,6 @@ Bool MapSelectList::passesFilter( const AsciiString &path, const MapMetaData &ma
 	if (m_filter->m_numPlayers > 0 && mapData.m_numPlayers != m_filter->m_numPlayers)
 		return FALSE;
 
-	if (m_filter->m_size != MAP_SIZE_ANY && getMapSizeClass(mapData) != m_filter->m_size)
-		return FALSE;
-
 	if (!needle.isEmpty())
 	{
 		if (wcsstr(lowered(mapData.m_displayName).str(), needle.str()) == nullptr &&
@@ -815,6 +832,35 @@ void MapSelectList::updateCount( Int shown, Int total )
 	}
 }
 
+// The reason names the filter to clear, or the source that has no maps.
+void MapSelectList::updateEmptyText()
+{
+	if (!m_rows.empty())
+	{
+		clearEmptyString();
+		return;
+	}
+
+	UnicodeString text;
+	if (!m_filter->m_search.isEmpty() || m_filter->m_numPlayers > 0)
+		text = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsEmptyFilter", L"No maps match the search or the player count.");
+	else if (m_filter->m_source == MAP_SOURCE_FAVOURITES)
+		text = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsEmptyFavourites", L"No favourite maps yet. Click the star of a map or right click it to add it.");
+	else if (m_filter->m_source == MAP_SOURCE_QUICKMATCH)
+		text = m_quickMatchPool.empty()
+			? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsEmptyQuickMatchLoading", L"The QuickMatch maps are not loaded yet.")
+			: TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsEmptyQuickMatch", L"None of the QuickMatch maps are installed.");
+	else if (m_filter->m_source == MAP_SOURCE_USER)
+		text = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsEmptyUser", L"No user maps are installed.");
+	else
+		text = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapsEmpty", L"No maps found.");
+
+	if (s_emptyString == nullptr)
+		s_emptyString = TheDisplayStringManager->newDisplayString();
+	if (s_emptyString != nullptr)
+		s_emptyString->setText(text);
+}
+
 void MapSelectList::repopulate( const AsciiString &mapToSelect )
 {
 	if (!m_listbox || !m_filter || !TheMapCache)
@@ -857,7 +903,7 @@ void MapSelectList::repopulate( const AsciiString &mapToSelect )
 		entry.m_favourite = favourite;
 		entries.push_back(entry);
 	}
-	std::sort(entries.begin(), entries.end(), MapSelectRowSort(m_filter->m_sortColumn, m_filter->m_sortDescending));
+	std::sort(entries.begin(), entries.end(), MapSelectRowSort(sortColumn(), m_filter->m_sortDescending));
 
 	SkirmishBattleHonors *honors = m_showMedals ? new SkirmishBattleHonors : nullptr;
 
@@ -874,7 +920,7 @@ void MapSelectList::repopulate( const AsciiString &mapToSelect )
 	}
 	delete honors;
 
-	const Int nameColumn = m_showMedals ? 2 : 1;
+	const Int nameCol = nameColumn();
 	const Int numColumns = GadgetListBoxGetNumColumns(m_listbox);
 	Int selection = count > 0 ? 0 : -1;
 
@@ -899,18 +945,18 @@ void MapSelectList::repopulate( const AsciiString &mapToSelect )
 				GadgetListBoxSetItemData(m_listbox, (void *)m_rows[i].m_medal, index, 1);
 			}
 
-			if (nameColumn < numColumns)
-				GadgetListBoxAddEntryText(m_listbox, entry.m_name, nameColor(), index, nameColumn);
+			if (nameCol < numColumns)
+				GadgetListBoxAddEntryText(m_listbox, entry.m_name, nameColor(), index, nameCol);
 
-			if (nameColumn + 1 < numColumns)
+			if (nameCol + 1 < numColumns)
 			{
 				UnicodeString players;
 				players.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMapNumPlayers", L"%d players").str(), entry.m_numPlayers);
-				GadgetListBoxAddEntryText(m_listbox, players, detailColor(), index, nameColumn + 1);
+				GadgetListBoxAddEntryText(m_listbox, players, detailColor(), index, nameCol + 1);
 			}
 
-			if (nameColumn + 2 < numColumns)
-				GadgetListBoxAddEntryText(m_listbox, sizeClassText(getMapSizeClass(mapData)), detailColor(), index, nameColumn + 2);
+			if (nameCol + 2 < numColumns)
+				GadgetListBoxAddEntryText(m_listbox, sizeClassText(getMapSizeClass(mapData)), detailColor(), index, nameCol + 2);
 
 			// the row owns a stable copy of the map path, the cache may change while the list is up
 			GadgetListBoxSetItemData(m_listbox, (void *)m_rows[i].m_path.str(), index);
@@ -921,6 +967,7 @@ void MapSelectList::repopulate( const AsciiString &mapToSelect )
 	}
 
 	updateCount(count, total);
+	updateEmptyText();
 
 	GadgetListBoxSetSelected(m_listbox, selection);
 
@@ -964,17 +1011,13 @@ MapSelectMsgResult MapSelectList::handleSystemMessage( UnsignedInt msg, WindowMs
 
 		case GCM_SELECTED:
 		{
-			if (control != m_players && control != m_size)
+			if (control != m_players)
 				break;
 			Int pos = -1;
 			GadgetComboBoxGetSelectedPos(control, &pos);
 			if (pos < 0)
 				return MAP_SELECT_MSG_HANDLED;
-			const Int value = (Int)GadgetComboBoxGetItemData(control, pos);
-			if (control == m_players)
-				m_filter->m_numPlayers = value;
-			else
-				m_filter->m_size = (MapSelectSize)value;
+			m_filter->m_numPlayers = (Int)GadgetComboBoxGetItemData(control, pos);
 			repopulate(getSelectedMap());
 			return MAP_SELECT_MSG_HANDLED;
 		}
@@ -986,7 +1029,7 @@ MapSelectMsgResult MapSelectList::handleSystemMessage( UnsignedInt msg, WindowMs
 			{
 				if (control == m_headers[i] && m_headers[i] != nullptr)
 				{
-					if (m_filter->m_sortColumn == (MapSelectSortColumn)i)
+					if (sortColumn() == (MapSelectSortColumn)i)
 						m_filter->m_sortDescending = !m_filter->m_sortDescending;
 					else
 					{
@@ -1074,11 +1117,4 @@ AsciiString MapSelectList::getSelectedMap() const
 	Int selected = -1;
 	GadgetListBoxGetSelected(m_listbox, &selected);
 	return getMapAtRow(selected);
-}
-
-Int MapSelectList::getMedalAtRow( Int row ) const
-{
-	if (row < 0 || row >= (Int)m_rows.size())
-		return -1;
-	return m_rows[row].m_medal;
 }

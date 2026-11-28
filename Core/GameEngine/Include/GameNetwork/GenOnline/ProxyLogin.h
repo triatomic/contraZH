@@ -8,7 +8,6 @@ namespace ServiceConnection
 {
 struct ProxyRoute;
 
-bool IsProxyLoginOpen();
 // Worker threads hand work back to the main thread here, it runs once per frame from the game engine update
 void RunOnMainThread(std::function<void()> task);
 void PumpMainThreadTasks();
@@ -21,4 +20,5 @@ void RequestProxyLogin(const ProxyRoute& route, std::function<void(bool)> done);
 // Save: they passed, or the player chose to save anyway. KeepEditing: back to the options. Discard: leave the connection settings as they were.
 enum class AcceptChoice { Save, KeepEditing, Discard };
 void ShowAcceptTest(const ServiceConnectionSettings& settings, std::function<void(AcceptChoice)> decided);
+bool IsProxyLoginOpen();
 }

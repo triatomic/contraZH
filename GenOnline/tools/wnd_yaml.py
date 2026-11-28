@@ -1,7 +1,7 @@
 """Compile declarative YAML layout sources into .wnd window layouts.
 
 A source lives at GenOnline/tools/wnd_yaml/<archive path>.yaml (for example Window/Menus/OptionsMenu.yaml) and compiles
-to the .wnd at the same archive path. GenOnline/tools/go_wnd_layouts.py writes the compiled text unchanged, so a source
+to the .wnd at the same archive path. GenOnline/tools/genonline_wnd_layouts.py writes the compiled text unchanged, so a source
 carries the final kit colours, GO header templates and hover images. All rects are in 800x600 units.
 
 Source keys:
@@ -57,7 +57,7 @@ SOURCE_ROOT = HERE / "wnd_yaml"
 COMPONENTS = SOURCE_ROOT / "components"
 SCREEN = (0, 0, 800, 600)
 
-# WindowStatusNames in GameWindowManagerScript.cpp; STATUS flags are written in this order
+# WindowStatusNames in GameWindowManagerScript.cpp, STATUS flags are written in this order
 STATUS_FLAGS = (
     "ACTIVE", "TOGGLE", "DRAGABLE", "ENABLED", "HIDDEN", "ABOVE", "BELOW", "IMAGE", "TABSTOP", "NOINPUT", "NOFOCUS",
     "DESTROYED", "BORDER", "SMOOTH_TEXT", "ONE_LINE", "NO_FLUSH", "SEE_THRU", "RIGHT_CLICK", "WRAP_CENTERED",

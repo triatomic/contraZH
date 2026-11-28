@@ -170,6 +170,7 @@ public:
 	UnsignedInt getNextPacketRouterSlot(UnsignedInt playerID); ///< returns the packet router player that comes after the given player.
 #if defined(GENONLINE)
 	Int getCurrentSenderSlot() const { return m_currentSenderSlot; }
+	time_t getLastHeardTime(Int slot) const { return m_lastHeardMs[slot]; }	///< When the last packet of the player arrived, or 0 before the first one.
 #endif
 
 	Int getAverageFPS();
@@ -365,7 +366,7 @@ private:
 	RelayedWrapper m_relayedWrappers[MAX_SLOTS][RELAYED_WRAPPER_COUNT];
 	Int m_nextRelayedWrapper[MAX_SLOTS];
 	Int64 m_signerUserID[MAX_SLOTS];	///< The user id per slot, kept after the player leaves to verify its last frames.
-	UnsignedInt m_lastFrameInfoSent;	///< The last frame our frame info went out for, our data up to it is final.
+	UnsignedInt m_lastFrameInfoSent;	///< The last frame the local frame info went out for, the local data up to it is final.
 	void clearSignatureState(Bool releaseChats);
 	void requestPassedOnFrameAgain(Int slot, UnsignedInt frame, Int passedOnBy);
 	FrameSignature *findFrameSignature(Int slot, UnsignedInt frame);
@@ -441,7 +442,7 @@ public:
 	Int getRunAheadCap() const;	///< The run ahead cap in frames, input_delay.max_frames.
 	Bool acceptsRunAhead(Int runAhead) const;	///< An online match takes a run ahead between its floor and cap (0 only while alone).
 	Int computeStartRunAhead(Real roundTripMs, Bool oneWay) const;	///< The run ahead in frames estimateRunAheadMs asks for, between the floor and the cap.
-	Bool isDirectSendActive(Bool atStart = FALSE);		///< send.direct is on and every peer connection is up; atStart looks at the links right now and counts every peer in, before the match runs nobody is out
+	Bool isDirectSendActive(Bool atStart = FALSE);		///< send.direct is on and every peer connection is up, atStart looks at the links right now and counts every peer in, before the match runs nobody is out
 	Bool isLinkUp(Int slot);		///< The mesh connection to the slot is up, a pair that fell back to the packet router is not.
 	Bool usesOneWayRunAhead(Bool atStart = FALSE);	///< The controller is on and direct sending is active right now: a command travels one way, not through the router.
 	Bool usesOneWayRunAheadForUser(Int64 userID);	///< The same for the link to one user: its connection is up and direct sending is on.

@@ -32,7 +32,7 @@ struct NetworkSettings
 		struct Formula
 		{
 			int latency_window_ms = 0;  // in-band round trip averaging window in ms, 0 = since the last decision
-			int decrease_after_decisions = 20; // decisions in a row that must ask for less before the run ahead falls; 0 = follow at once (retail)
+			int decrease_after_decisions = 20; // decisions in a row that must ask for less before the run ahead falls, 0 = follow at once (retail)
 			bool repair_budget = true;  // add a send interval while a connection repeats commands
 		} formula;
 	} input_delay;

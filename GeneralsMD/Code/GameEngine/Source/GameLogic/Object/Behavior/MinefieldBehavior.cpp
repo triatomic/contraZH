@@ -300,13 +300,8 @@ void MinefieldBehavior::detonateOnce(const Coord3D& position)
 		desired = MIN_HEALTH;
 	
 	Real amount = health - desired;
-
-	if (amount > 0.0f)
-#endif
-	{
-#if defined(GENONLINE)
-		m_ignoreDamage = true;
 #else
+	{
 		TheGameLogic->destroyObject(getObject());
 	}
 	else
@@ -320,30 +315,13 @@ void MinefieldBehavior::detonateOnce(const Coord3D& position)
 		Real amount = health - desired;
 #endif
 
-#if defined(GENONLINE)
-		//body->internalChangeHealth(desired - health);
-		//can't use this, AutoHeal won't work unless we go thru normal damage stuff
-#else
 		if (amount > 0.0f)
 		{
 			m_ignoreDamage = true;
-#endif
 
-#if defined(GENONLINE)
-		DamageInfo extraDamageInfo;
-		extraDamageInfo.in.m_damageType = DAMAGE_UNRESISTABLE;
-		extraDamageInfo.in.m_deathType = DEATH_NONE;
-		extraDamageInfo.in.m_sourceID = getObject()->getID();
-		extraDamageInfo.in.m_amount = amount;
-		getObject()->attemptDamage(&extraDamageInfo);
-#else
 			//body->internalChangeHealth(desired - health);
 			//can't use this, AutoHeal won't work unless we go thru normal damage stuff
-#endif
 
-#if defined(GENONLINE)
-		m_ignoreDamage = false;
-#else
 			DamageInfo extraDamageInfo;
 			extraDamageInfo.in.m_damageType = DAMAGE_UNRESISTABLE;
 			extraDamageInfo.in.m_deathType = DEATH_NONE;
@@ -351,6 +329,9 @@ void MinefieldBehavior::detonateOnce(const Coord3D& position)
 			extraDamageInfo.in.m_amount = amount;
 			getObject()->attemptDamage(&extraDamageInfo);
 
+#if defined(GENONLINE)
+		m_ignoreDamage = false;
+#else
 			m_ignoreDamage = false;
 		}
 #endif

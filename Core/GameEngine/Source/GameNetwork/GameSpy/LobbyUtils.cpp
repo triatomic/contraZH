@@ -180,8 +180,6 @@ static const GameListHeader gameListHeaders[] =
 	{ "WOLCustomLobby.wnd:ButtonHeaderPing", COLUMN_PING, TRUE, GAMESORT_PING_ASCENDING, GAMESORT_PING_DESCENDING, "GUI:GOHeaderPing", L"Ping" },
 };
 static const Int GAME_LIST_HEADER_COUNT = ARRAY_SIZE(gameListHeaders);
-// GenOnline @tweak arcticdolphin 08/11/2026 Space between a header label and its sort triangle.
-static const Int HEADER_ARROW_GAP = 3;
 
 static NameKeyType gameListHeaderIDs[ARRAY_SIZE(gameListHeaders)];
 static GameWindow *gameListHeaderWindows[ARRAY_SIZE(gameListHeaders)];
@@ -209,34 +207,6 @@ static void setScreenPosition(GameWindow *window, Int x, Int y)
 	window->winSetPosition(x - parentX, y - parentY);
 }
 
-// GenOnline @tweak arcticdolphin 08/11/2026 The label of a sorting header button, in its window font without wrapping.
-static DisplayString *getHeaderButtonLabel(GameWindow *window)
-{
-	DisplayString *text = window->winGetInstanceData()->getTextDisplayString();
-	if (text == nullptr || text->getTextLength() == 0)
-		return nullptr;
-
-	GameFont *font = TheHeaderTemplateManager->getFontFromTemplate("GOLabelSmall");
-	if (font == nullptr)
-		font = window->winGetFont();
-	if (text->getFont() != font)
-		text->setFont(font);
-	text->setWordWrap(0);
-	return text;
-}
-
-// GenOnline @tweak arcticdolphin 22/11/2026 A small down or up triangle that marks the active sort column.
-static void drawSortTriangle(Int left, Int centerY, Bool pointsDown, Color color)
-{
-	const Int size = GameWindowManager::winScaleLayoutSize(4);
-	for (Int row = 0; row < size; ++row)
-	{
-		const Int half = pointsDown ? (size - 1 - row) : row;
-		const Int top = centerY - size / 2 + row;
-		TheWindowManager->winFillRect(color, 1.0f, left + size - 1 - half, top, left + size + half, top + 1);
-	}
-}
-
 // GenOnline @tweak arcticdolphin 22/11/2026 The game list header cell that currently sorts the list, or null.
 static const GameListHeader *activeSortHeader(GameWindow *window)
 {
@@ -249,38 +219,12 @@ static const GameListHeader *activeSortHeader(GameWindow *window)
 	return nullptr;
 }
 
-// GenOnline @tweak arcticdolphin 22/11/2026 Every header cell fills the same dark strip with one thin bottom line and a muted label, the active sort label is white with a triangle.
+// GenOnline @tweak arcticdolphin 26/11/2026 The header cells draw like every other sortable list header.
 static void drawGameListHeaderCell(GameWindow *window, WinInstanceData *instData)
 {
-	Int x, y, width, height, textWidth, textHeight;
-	window->winGetScreenPosition(&x, &y);
-	window->winGetSize(&width, &height);
-
-	const Int lineWidth = (std::min)(2, (std::max)(1, GadgetListBoxGetKitScrollLineWidth()));
-	TheWindowManager->winFillRect(GOUIColor(GOUICOLOR_FIELD_FILL, GameMakeColor(5, 7, 15, 255)), 1.0f, x, y, x + width, y + height);
-	// The list frame below draws the line that separates the header, so the strip only adds the top and the outer sides.
-	GadgetListBoxDrawKitLines(x, y, width, height, window == gameListHeaderWindows[0], TRUE, window == windowHeaderCorner, FALSE);
-
-	DisplayString *text = getHeaderButtonLabel(window);
-	if (text == nullptr)
-		return;
-
 	const GameListHeader *active = activeSortHeader(window);
-	Color textColor = GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255));
-	if (active != nullptr || BitIsSet(instData->getState(), WIN_STATE_HILITED))
-		textColor = GameMakeColor(255, 255, 255, 255);
-
-	text->getSize(&textWidth, &textHeight);
-	IRegion2D clipRegion;
-	clipRegion.lo.x = x;
-	clipRegion.lo.y = y;
-	clipRegion.hi.x = x + width;
-	clipRegion.hi.y = y + height;
-	text->setClipRegion(&clipRegion);
-	const Int textX = x + GameWindowManager::winScaleLayoutSize(TEXT_X_OFFSET);
-	text->draw(textX, y + (height - textHeight) / 2, textColor, GameMakeColor(0, 0, 0, 255));
-	if (active != nullptr)
-		drawSortTriangle(textX + textWidth + GameWindowManager::winScaleLayoutSize(HEADER_ARROW_GAP), y + (height - lineWidth) / 2, theGameSortType == active->descending, textColor);
+	const Int sort = active == nullptr ? 0 : (theGameSortType == active->descending ? 2 : 1);
+	GadgetListBoxDrawHeaderCell(window, instData, 0, sort, window == gameListHeaderWindows[0], window == windowHeaderCorner);
 }
 
 // GenOnline @feature arcticdolphin 22/11/2026 The empty search field shows its hint, kept as the window text that the entry field itself never draws.
@@ -645,11 +589,19 @@ static const Image *pingImages[3] = { nullptr, nullptr, nullptr };
 
 #if defined(GENONLINE)
 // GenOnline @tweak arcticdolphin 22/11/2026 Every list icon is scaled to the same box and the list centres it in its column.
+// GenOnline @tweak arcticdolphin 28/11/2026 The box fills the text row less a small margin, so the icons read at the size of the row.
 static void addListIcon(GameWindow *win, const Image *img, Int index, Int column)
 {
-	const Int box = GameWindowManager::winScaleLayoutSize(10);
+	const Int box = (std::max)(GameWindowManager::winScaleLayoutSize(10), TheWindowManager->winFontHeight(win->winGetFont()) - GameWindowManager::winScaleLayoutSize(3));
 	const Int side = (std::max)(1, (std::max)(img->getImageWidth(), img->getImageHeight()));
 	GadgetListBoxAddEntryImage(win, img, index, column, (std::max)(1, img->getImageWidth() * box / side), (std::max)(1, img->getImageHeight() * box / side));
+}
+
+// GenOnline @feature arcticdolphin 24/11/2026 The lobby symbols come from the GenOnline UI kit and the retail image is the fallback when the kit is left out.
+static const Image *findLobbySymbol(const char *genOnlineName, const char *retailName)
+{
+	const Image *img = TheMappedImageCollection->findImageByName(genOnlineName);
+	return img != nullptr ? img : TheMappedImageCollection->findImageByName(retailName);
 }
 
 // GenOnline @feature arcticdolphin 22/11/2026 The ping column draws five signal bars over the list, the latency per row index is kept here.
@@ -746,6 +698,13 @@ static void gameTooltip(GameWindow *window,
 
 	if (col == COLUMN_PING)
 	{
+#if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 28/11/2026 The ping tooltip tells a beacon measurement apart from a location estimate.
+		UnicodeString pingTooltip;
+		pingTooltip.format(L"%ls\n%d ms %ls", TheGameText->fetch("TOOLTIP:PingInfo").str(), lobbyEntry.latency, (lobbyEntry.latency_measured ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOPingMeasured", L"(measured)") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOPingEstimated", L"(estimated)")).str());
+		TheMouse->setCursorTooltip( pingTooltip, 10, nullptr, 2.0f );
+		return;
+#endif
 #if 0 //def DEBUG_LOGGING
 		UnicodeString s;
 		s.format(L"Ping is %d ms (cutoffs are %d ms and %d ms\n%hs local pings\n%hs remote pings",
@@ -1606,7 +1565,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 
 	if (bHasPassword)
 	{
-		const Image* img = TheMappedImageCollection->findImageByName("Password");
+		const Image* img = findLobbySymbol("GOLobbyIconPassword", "Password");
 		if (img)
 			addListIcon(win, img, index, COLUMN_PASSWORD);
 	}
@@ -1617,7 +1576,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 
 	if (bAllowSpectators)
 	{
-		const Image* img = TheMappedImageCollection->findImageByName("Observer");
+		const Image* img = findLobbySymbol("GOLobbyIconObserver", "Observer");
 		if (img)
 		{
 			addListIcon(win, img, index, COLUMN_OBSERVER);
@@ -1631,7 +1590,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 	if (bTrackStats)
 	{
 		// GenOnline @bugfix arcticdolphin 21/11/2026 The Generals retail images have no GoodStatsIcon and a missing image crashed the lobby list.
-		const Image* img = TheMappedImageCollection->findImageByName("GoodStatsIcon");
+		const Image* img = findLobbySymbol("GOLobbyIconStats", "GoodStatsIcon");
 		if (img)
 		{
 			addListIcon(win, img, index, COLUMN_USE_STATS);
@@ -1742,7 +1701,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 
 	if (game->getHasPassword())
 	{
-		const Image *img = TheMappedImageCollection->findImageByName("Password");
+		const Image *img = findLobbySymbol("GOLobbyIconPassword", "Password");
 		Int width = 10, height = 10;
 		if (img)
 		{
@@ -1758,7 +1717,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 
 	if (game->getAllowObservers())
 	{
-		const Image *img = TheMappedImageCollection->findImageByName("Observer");
+		const Image *img = findLobbySymbol("GOLobbyIconObserver", "Observer");
 		GadgetListBoxAddEntryImage(win, img, index, COLUMN_OBSERVER);
 	}
 	else
@@ -1770,7 +1729,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
   {
     if (game->getUseStats())
     {
-      if (const Image *img = TheMappedImageCollection->findImageByName("GoodStatsIcon"))
+      if (const Image *img = findLobbySymbol("GOLobbyIconStats", "GoodStatsIcon"))
       {
         GadgetListBoxAddEntryImage(win, img, index, COLUMN_USE_STATS, img->getImageHeight(), img->getImageWidth());
       }

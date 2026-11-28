@@ -54,6 +54,9 @@
 #include "Common/GameMemory.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/FunctionLexicon.h"
+#if defined(GENONLINE)
+#include "Common/GOUIColors.h"
+#endif
 #include "GameClient/Display.h"
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
@@ -1055,6 +1058,11 @@ static Bool parseTooltipText( const char *token, WinInstanceData *instData,
 	if(strlen( ptr ) == 1 )
 		return TRUE;
 	c = strtok( ptr, stringSeps );  // value
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 24/11/2026 An empty string leaves no token and crashed the layout parser.
+	if( c == nullptr )
+		return TRUE;
+#endif
 	if( strlen( c ) >= MAX_TEXT_LABEL )
 	{
 
@@ -1105,6 +1113,11 @@ static Bool parseText( const char *token, WinInstanceData *instData,
 		ptr++;
 	ptr++;  // skip the "
 	c = strtok( ptr, stringSeps );  // value
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 24/11/2026 An empty string leaves no token and crashed the layout parser.
+	if( c == nullptr )
+		return TRUE;
+#endif
 	if( strlen( c ) >= MAX_TEXT_LABEL )
 	{
 
@@ -1168,6 +1181,13 @@ static Bool parseTextColor( const char *token, WinInstanceData *instData,
 		c = strtok( nullptr, seps );  // value
 		scanUnsignedInt( c, a );
 		textData->color = GameMakeColor( r, g, b, a );
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 27/11/2026 The hover green and the disabled grey of the layouts show as those colours of the theme.
+		if( i == 2 && r == 186 && g == 255 && b == 12 )
+			textData->color = GOUIColor( GOUICOLOR_HILITE, textData->color );
+		else if( i == 1 && r == 133 && g == 137 && b == 197 )
+			textData->color = GOUIColor( GOUICOLOR_DISABLED, textData->color );
+#endif
 
 		// border color
 		c = strtok( nullptr, seps );  // label
@@ -1399,6 +1419,11 @@ static Bool parseDrawData( const char *token, WinInstanceData *instData,
 			drawData->image = TheMappedImageCollection->findImageByName( AsciiString( c ) );
 		else
 			drawData->image = nullptr;
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 27/11/2026 A hover image the installed art lacks falls back to the enabled image of its slot, so the control stays visible under the mouse in the Retail style.
+		if( drawData->image == nullptr && strcmp( c, "NoImage" ) != 0 && drawData == &instData->m_hiliteDrawData[ i ] )
+			drawData->image = instData->m_enabledDrawData[ i ].image;
+#endif
 		// COLOR: R G B A
 		c = strtok( nullptr, seps );  // label
 		c = strtok( nullptr, seps );  // value

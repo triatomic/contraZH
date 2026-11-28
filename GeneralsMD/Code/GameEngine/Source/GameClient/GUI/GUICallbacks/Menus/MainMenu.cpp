@@ -270,11 +270,7 @@ static void quitCallback()
 	}
 	if (TheGameLogic->isInGame())
 	{
-#if defined(GENONLINE)
-		TheMessageStream->appendMessage( GameMessage::MSG_CLEAR_GAME_DATA );
-#else
 		TheGameLogic->exitGame();
-#endif
 	}
 }
 
@@ -765,6 +761,10 @@ void DeclineResolution()
 
 		TheInGameUI->recreateControlBar();
 		TheShell->recreateWindowLayouts();
+#if defined(GENONLINE)
+		TheInGameUI->refreshCustomUiResources();
+		TheInGameUI->calcUnitInfoScaleFactor();
+#endif
 	}
 	else
 	{

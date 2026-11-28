@@ -138,7 +138,7 @@ struct QuitGameException {};
 
 #include "../GenOnlineDefines.h"
 #include "Common/LocalApiLive.h"
-#include "Common/StatsExporter.h"
+#include "Common/MatchEvents.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyRules.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 
@@ -1077,6 +1077,10 @@ static void populateRandomSideAndColor( GameInfo *game )
 		if (colorIdx < 0 || colorIdx >= TheMultiplayerSettings->getNumColors())
 		{
 			DEBUG_ASSERTCRASH(colorIdx == -1, ("Non-random bad color %d in slot %d", colorIdx, i));
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 24/11/2026 A color outside the palette is drawn at random like an unset color so a bad lobby value cannot crash the match start.
+			colorIdx = -1;
+#endif
 			while (colorIdx == -1)
 			{
 				colorIdx = GameLogicRandomValue(0, TheMultiplayerSettings->getNumColors()-1);
@@ -1303,6 +1307,11 @@ static void populateRandomStartPosition( GameInfo *game )
 
 		//choose a starting position
 		Int team = slot->getTeamNumber();
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 24/11/2026 A team outside the team table counts as no team so a bad lobby value cannot write past teamPosIdx.
+		if (team < 0 || team >= MAX_SLOTS)
+			team = -1;
+#endif
 		if( !hasStartSpotBeenPicked )
 		{
 			// We're the first real spot.  Pick randomly.
@@ -4844,12 +4853,8 @@ void GameLogic::update()
 	}
 
 #if defined(GENONLINE)
-	// live stats pipe sample (state at the end of the previous frame), an early-out while no reader is connected
-	LocalApiLiveUpdate();
-
-	// GenOnline @feature arcticdolphin 21/11/2026 Snapshot of the game being recorded, the headless replay simulation collects its own
-	if (TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_RECORD)
-		StatsExporterCollectSnapshot();
+	// GenOnline @feature arcticdolphin 26/11/2026 Live stats pipe sample and stats export snapshot of the state at the end of the previous frame
+	MatchEvents::frameSample();
 
 #endif
 	// Update the Recorder
@@ -6831,7 +6836,7 @@ static Bool isLobbyHostSender(Int playerIndex)
 	}
 
 	const GenOnlineGameSlot *slot = (const GenOnlineGameSlot *)TheGenOnlineGame->getConstSlot(slotIndex);
-	return slot != nullptr && slot->m_userID == pLobbyInterface->GetCurrentLobbyOwnerID();
+	return slot != nullptr && slot->m_userID == pLobbyInterface->GetCurrentLobby().owner;
 #else
 	(void)playerIndex;
 	return FALSE;

@@ -24,6 +24,8 @@
 
 #include "Common/NameKeyGenerator.h"
 #include "GameClient/Gadget.h"
+#include "GameClient/GadgetCheckBox.h"
+#include "GameClient/GameText.h"
 #include "GameClient/GadgetComboBox.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetStaticText.h"
@@ -167,11 +169,11 @@ static const char *networkEnvironment()
 	return GenOnlineServicesManager::EnvironmentName();
 }
 
-// the host the Automatic server choice uses, the route that worked last first
+// the host the Automatic server choice uses
 static std::string networkServerHost()
 {
 	ServiceConnectionSettings settings;
-	const auto routes = ServiceConnection::BootstrapRoutes(networkEnvironment(), settings, GenOnlineServicesManager::Settings.Network_GetLastRoute());
+	const auto routes = ServiceConnection::BootstrapRoutes(networkEnvironment(), settings);
 	if (routes.empty())
 	{
 		return std::string();
@@ -187,7 +189,7 @@ static void networkStartSystemLookup()
 	ServiceConnectionSettings system;
 	system.proxyMode = "automatic";
 	ServiceConnectionSettings selected = GenOnlineServicesManager::Settings.Network_GetConnectionSettings();
-	const auto routes = ServiceConnection::BootstrapRoutes(networkEnvironment(), selected, GenOnlineServicesManager::Settings.Network_GetLastRoute());
+	const auto routes = ServiceConnection::BootstrapRoutes(networkEnvironment(), selected);
 	networkSystemProxyText.clear();
 	networkSystemProxy = ServiceConnection::StartProxyResolution(system, routes.empty() ? std::string("https://api.generals.online/") : routes.front());
 }
@@ -450,8 +452,44 @@ static bool isNetworkControl(GameWindow *control, const char *name)
 	return control->winGetWindowId() == TheNameKeyGenerator->nameToKey(name);
 }
 
+// The combo box entries in the order of GenOnlineChatFilterList::Level, so an entry position is the level.
+static GameWindow *chatFilterCombo()
+{
+	return networkControl("OptionsMenu.wnd:ComboBoxChatFilter");
+}
+
+static void chatFilterSelect(GenOnlineChatFilterList::Level level)
+{
+	if (GameWindow *combo = chatFilterCombo())
+	{
+		GadgetComboBoxSetSelectedPos(combo, static_cast<Int>(level));
+	}
+}
+
+static void chatFilterInit()
+{
+	GameWindow *combo = chatFilterCombo();
+	if (combo == nullptr)
+	{
+		return;
+	}
+	if (GameWindow *label = networkControl("OptionsMenu.wnd:StaticTextChatFilter"))
+	{
+		GadgetStaticTextSetText(label, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatFilter", L"Chat filter"));
+	}
+	networkFillCombo(combo, {
+		TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatFilterOff", L"Off").str(),
+		TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatFilterExtreme", L"Extreme only").str(),
+		TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatFilterStandard", L"Standard").str(),
+		TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatFilterStrict", L"Strict").str() },
+		static_cast<Int>(GenOnlineServicesManager::Settings.Chat_FilterLevel()));
+	combo->winSetTooltip(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatFilterTooltip",
+		L"Hides words in text other players write. Extreme only hides slurs, Standard adds sexual words and insults, Strict adds all swearing. Your own text is never filtered."));
+}
+
 void GenOnlineOptionsMenuInit( Bool locked )
 {
+	chatFilterInit();
 	networkInit();
 	if (locked)
 	{
@@ -486,10 +524,24 @@ Bool GenOnlineOptionsMenuButtonSelected( GameWindow *control )
 
 Bool GenOnlineOptionsMenuAccept()
 {
-	return networkAccept();
+	if (!networkAccept())
+	{
+		return FALSE;
+	}
+	if (GameWindow *combo = chatFilterCombo())
+	{
+		Int selected = -1;
+		GadgetComboBoxGetSelectedPos(combo, &selected);
+		if (selected >= static_cast<Int>(GenOnlineChatFilterList::Level::Off) && selected <= static_cast<Int>(GenOnlineChatFilterList::Level::Strict))
+		{
+			GenOnlineServicesManager::Settings.Chat_SetFilterLevel(static_cast<GenOnlineChatFilterList::Level>(selected));
+		}
+	}
+	return TRUE;
 }
 
 void GenOnlineOptionsMenuDefaults()
 {
+	chatFilterSelect(GenOnlineChatFilterList::Level::Standard);
 	networkDefaults();
 }

@@ -5,11 +5,9 @@
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 #include "GameNetwork/GenOnline/GenOnlineInclude.h"
 #include "Common/LocalApiLive.h"
-#include "GameNetwork/GenOnline/NetworkPacket.h"
-#include "GameNetwork/GenOnline/NetworkBitstream.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeBadges.h"
 #include "GameNetwork/GenOnline/json.hpp"
-#include "GameNetwork/GenOnline/JsonHelpers.h"
 #include "GameNetwork/PeerTransport/PeerRouteLabel.h"
 #include "../GenOnlineInit.h"
 #include "../HTTP/HTTPManager.h"
@@ -17,6 +15,7 @@
 #include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include "GameClient/Shell.h"
+#include "GameLogic/GameLogic.h"
 
 // -----------------------------
 // Module info structure
@@ -316,7 +315,7 @@ void WebSocket::RegisterPeerHandlers()
 		});
 	m_pHubSession->On<ProbeRequestEvent>([this](const ProbeRequestEvent& event)
 		{
-			if (GenOnlineServicesManager::Settings.Debug_VerboseLogging())
+			if (GenOnlineServicesManager::Settings.Debug_Enabled())
 			{
 				NetworkLog(ELogVerbosity::LOG_RELEASE, "[PROBE] GOT PROBE REQUEST: %s!", event.url.c_str());
 			}
@@ -397,6 +396,7 @@ void WebSocket::HubTransportLost(const char* reason)
 void WebSocket::OnHubReady()
 {
 	EndReconnect();
+	m_firstLostAt = -1;
 	m_hubReconnectPolicy.Reset();
 	m_upgradeStandby.Reset();
 	m_bHubSessionRecoveryTried = false;
@@ -404,6 +404,11 @@ void WebSocket::OnHubReady()
 	// A new session has no transport list yet, so a failed send repeats on the next tick.
 	m_lastPeerTransports.reset();
 	SendPeerTransports(true);
+	// The transport list goes first because the hub picks the step of a pair from it.
+	for (const MeshReconnectPolicy::PendingSignallingRequests::Request& request : m_pendingSignallingRequests.Take())
+	{
+		FireRequestSignalling(request.first, request.second);
+	}
 	// Later connections restore their state from the snapshot events, so only the first one completes the login.
 	if (!m_bHubReadyOnce)
 	{
@@ -412,6 +417,11 @@ void WebSocket::OnHubReady()
 		{
 			m_fnWebsocketConnectedCallback();
 		}
+	}
+	else
+	{
+		// An appeal lift sends no realtime event, so the mute is read again after a reconnect.
+		RefreshOwnChatMute();
 	}
 }
 
@@ -495,10 +505,6 @@ void WebSocket::OnHubDisconnected(GenOnlineRealtime::DisconnectAction action, co
 	case GenOnlineRealtime::DisconnectAction::Reconnect:
 		BeginReconnect();
 		break;
-	case GenOnlineRealtime::DisconnectAction::ReconnectAfterKick:
-		BeginReconnect();
-		m_nextReconnectAttempt = NowMs() + GenOnlineRealtime::KICK_RECONNECT_DELAY_MS;
-		break;
 	case GenOnlineRealtime::DisconnectAction::ReconnectAfterSwitch:
 	{
 		const int64_t delayMs = GenOnlineRealtime::SwitchReconnectDelayMs(m_pHubSession->ServerSwitchingRetryAfterMs(), RealtimeReconnectRandom());
@@ -535,6 +541,12 @@ void WebSocket::OnHubDisconnected(GenOnlineRealtime::DisconnectAction action, co
 	case GenOnlineRealtime::DisconnectAction::ReturnToLogin:
 	default:
 		EndReconnect();
+		if (reason == "moderation.kicked")
+		{
+			// A closure without the kick notice still shows the kick dialog.
+			HandleModerationKick(std::string());
+			break;
+		}
 		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(reason == "moderation.banned" ? EGOTearDownReason::MODERATION_BAN : EGOTearDownReason::LOST_CONNECTION);
 		break;
 	}
@@ -544,7 +556,7 @@ void WebSocket::OnHubDisconnected(GenOnlineRealtime::DisconnectAction action, co
 static bool IsInLobbyHubMethod(const std::string& method)
 {
 	static const char* const METHODS[] = { "UpdateLobby", "SetLobbyPassword", "UpdateMySlot", "SetHasMap", "SetReady", "SetSlotState",
-		"UpdateSlots", "KickFromLobby", "BanFromLobby", "ForceReady", "StartGame", "BeginMeshCheck" };
+		"UpdateSlots", "KickFromLobby", "BanFromLobby", "InviteToLobby", "ForceReady", "StartGame", "BeginMeshCheck" };
 	for (const char* lobbyMethod : METHODS)
 	{
 		if (method == lobbyMethod)
@@ -704,6 +716,10 @@ void WebSocket::Connect(const char* url, std::function<void(void)> fnWebsocketCo
 	m_strWebsocketAddr = destination;
 	m_fnWebsocketConnectedCallback = fnWebsocketConnectedCallback;
 	m_proxySetupStarted = NowMs();
+	if (!m_bHubReadyOnce && m_firstConnectStarted == -1)
+	{
+		m_firstConnectStarted = m_proxySetupStarted;
+	}
 	m_proxyResolution.reset();
 	m_proxyPolicy = {};
 	m_proxyRoute = 0;
@@ -739,6 +755,10 @@ void WebSocket::ResumeAfterProxyLogin(bool loggedIn)
 		return;
 	}
 	m_proxySetupStarted = NowMs();
+	if (!m_bHubReadyOnce)
+	{
+		m_firstConnectStarted = m_proxySetupStarted;
+	}
 	StartResolvedConnection();
 }
 
@@ -1074,6 +1094,10 @@ void WebSocket::StartReconnect(int64_t delayMs, bool bSwitch)
 	m_numReconnectAttempts = 0;
 	m_reconnectAttemptStarted = -1;
 	m_reconnectStartTime = NowMs();
+	if (m_bHubReadyOnce && m_firstLostAt == -1)
+	{
+		m_firstLostAt = m_reconnectStartTime;
+	}
 	m_switchClosedAt = bSwitch ? m_reconnectStartTime : -1;
 	m_nextReconnectAttempt = m_reconnectStartTime + delayMs;
 }
@@ -1121,7 +1145,16 @@ void WebSocket::UpdateReconnect()
 		return;
 	}
 
-	// The hub keeps reconnecting for as long as the user stays logged in.
+	// A standby reconnect waits for the service to come back and a match keeps trying, any other reconnect gives up and signs out.
+	const bool bInMatch = TheGameLogic != nullptr && TheGameLogic->isInInternetGame();
+	if (m_bHubReadyOnce && !m_bStandbyReconnect && !bInMatch && m_firstLostAt != -1 && currTime - m_firstLostAt >= m_reconnectGiveUpTimeout)
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] No connection after %lld ms of reconnecting, signing out", static_cast<long long>(currTime - m_firstLostAt));
+		EndReconnect();
+		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::LOST_CONNECTION);
+		return;
+	}
+
 	if (currTime < m_nextReconnectAttempt)
 	{
 		return;
@@ -1140,30 +1173,20 @@ void WebSocket::Tick()
 		return;
 	}
 	// Main thread only, m_pCurlWS/m_bConnected are unlocked here.
+	if (!m_bHubReadyOnce && m_firstConnectStarted != -1 && NowMs() - m_firstConnectStarted >= m_firstReadyTimeout
+		&& !GenOnlineServicesManager::GetInstance()->IsPendingFullTeardown())
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] The first connection was not ready within %lld ms, failing the login", static_cast<long long>(m_firstReadyTimeout));
+		// A handshake still in flight must not complete the login the player already saw fail.
+		m_fnWebsocketConnectedCallback = nullptr;
+		m_firstConnectStarted = -1;
+		EndReconnect();
+		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::LOST_CONNECTION);
+	}
 	UpdateReconnect();
 	PollConnectionSetup();
 	SendPeerTransports(false);
 	TickStandbyHubCalls();
-
-	/*
-	if (strSignal.length() == 6)
-	{
-		for (int i = 0; i < 5000 - 6; ++i)
-		{
-			if (i == 5000 - 6 - 1)
-			{
-				strSignal += "+";
-			}
-			else
-			{
-				strSignal += i % 2 == 0 ? 'a' : 'b';
-			}
-		}
-	}
-
-	WebSocket* pWS = GenOnlineServicesManager::GetWebSocket();;
-	pWS->SendData_Signalling(strSignal);
-	*/
 
 	int64_t currTime = NowMs();
 
@@ -1208,6 +1231,7 @@ void WebSocket::Tick()
 						if (httpResponseCode == 407 && !m_bReconnecting && !m_proxyPrompted && m_proxyRoute < m_proxyPolicy.routes.size() && !m_proxyPolicy.routes[m_proxyRoute].direct)
 						{
 							m_proxyPrompted = true;
+							m_firstConnectStarted = -1;
 							ServiceConnection::RequestProxyLogin(m_proxyPolicy.routes[m_proxyRoute], [](bool loggedIn)
 							{
 								auto* manager = GenOnlineServicesManager::GetInstance();
@@ -1305,6 +1329,11 @@ void WebSocket::Tick()
 			break;
 		}
 	}
+
+	if (m_bConnected)
+	{
+		m_pHubSession->ExpireInvocations(NowMs());
+	}
 }
 
 // Reads and handles at most one frame, returns the curl_ws_recv result (CURL_LAST if nothing was read)
@@ -1326,7 +1355,7 @@ CURLcode WebSocket::ReceiveOneFrame()
 
 	if (ret == CURLE_OK)
 	{
-		if (GenOnlineServicesManager::Settings.Debug_VerboseLogging())
+		if (GenOnlineServicesManager::Settings.Debug_Enabled())
 		{
 			NetworkLog(ELogVerbosity::LOG_DEBUG, "Got websocket msg: %s", bufferThisRecv);
 		}
@@ -1506,12 +1535,16 @@ static NetworkRoomMember ToRoomMember(const GenOnlineRealtime::Member& member)
 	NetworkRoomMember roomMember;
 	roomMember.user_id = member.id;
 	roomMember.display_name = member.name;
+	roomMember.presence_status = member.status.value_or("");
+	GenOnlineRealtimeBridge::RememberMember(member);
 	// A badge lists the member with the staff, the local user counts as staff with a moderation permission.
 	GenOnlineAuthInterface* pAuth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 	int badgeColor = 0;
 	roomMember.m_bIsAdmin = pAuth != nullptr && pAuth->GetUserID() == member.id
 		? GenOnlineRealtimeBridge::HasModerationPermission()
 		: GenOnlineRealtimeBridge::BadgeColor(member.badges, badgeColor);
+	roomMember.m_roleTag = GenOnlineRealtimeBridge::BadgeTag(member.badges);
+	roomMember.m_bHasBadgeColor = GenOnlineRealtimeBridge::BadgeColor(member.badges, roomMember.m_badgeColor);
 	return roomMember;
 }
 
@@ -1538,9 +1571,52 @@ void GenOnlineRoomsInterface::SetRealtimeRooms(const std::vector<GenOnlineRealti
 	{
 		// Channel ids start at 0, so a parent_id of 0 names a real parent room.
 		const int parentRoomID = room.parent_id.isNull || room.parent_id.value < 0 ? -1 : static_cast<int>(room.parent_id.value);
-		m_vecRealtimeRooms.emplace_back(static_cast<int>(room.id), room.name,
-			room.show_all_matches ? ERoomFlags::ROOM_FLAGS_SHOW_ALL_MATCHES : ERoomFlags::ROOM_FLAGS_DEFAULT, parentRoomID);
+		m_vecRealtimeRooms.emplace_back(static_cast<int>(room.id), room.name, parentRoomID);
 	}
+}
+
+void GenOnlineRoomsInterface::OnRealtimeChannelsUpdate(const std::vector<GenOnlineRealtime::ChannelInfo>& rooms)
+{
+	SetRealtimeRooms(rooms);
+	// Only a room menu holds a room list.
+	if (m_vecRooms.empty())
+	{
+		return;
+	}
+	const int selectedRoomID = m_CurrentRoomIndex >= 0 && m_CurrentRoomIndex < (int)m_vecRooms.size() ? m_vecRooms[m_CurrentRoomIndex].GetRoomID() : -1;
+	m_vecRooms = m_vecRealtimeRooms;
+	m_CurrentRoomIndex = selectedRoomID < 0 ? -1 : GenOnlineRealtime::ChannelIndex(rooms, selectedRoomID);
+	if (m_PendingRoomChange.has_value())
+	{
+		m_PendingRoomChange->roomIndex = GenOnlineRealtime::ChannelIndex(rooms, m_PendingRoomChange->roomID);
+		if (m_PendingRoomChange->roomIndex < 0)
+		{
+			m_PendingRoomChange.reset();
+		}
+	}
+	m_bFetchHistoryOnNextMembers = m_EffectiveRoomID.has_value() && GenOnlineRealtime::ChannelIndex(rooms, *m_EffectiveRoomID) < 0;
+	if (m_RoomListChangedCallback != nullptr)
+	{
+		m_RoomListChangedCallback();
+	}
+}
+
+void GenOnlineRoomsInterface::FetchChannelHistory(const std::string& channelID)
+{
+	GenOnlineRealtime::GetHistoryRequest request;
+	request.channel_id = channelID;
+	request.limit = GenOnlineRealtime::CHANNEL_HISTORY_LIMIT;
+	InvokeRealtimeHub(request, [channelID](const GenOnlineRealtime::InvokeOutcome& outcome)
+		{
+			GenOnlineRoomsInterface* pRooms = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+			GenOnlineRealtime::GetHistoryResult result;
+			// Without a history the deadline of the chat releases the live messages.
+			if (pRooms == nullptr || !outcome.Data(result))
+			{
+				return;
+			}
+			pRooms->OnRealtimeChannelHistory(GenOnlineRealtime::HistoryOf(channelID, result));
+		});
 }
 
 void GenOnlineRoomsInterface::RefreshRoster()
@@ -1577,6 +1653,11 @@ void GenOnlineRoomsInterface::OnRealtimeChannelMembers(const GenOnlineRealtime::
 	// ChannelHistory follows for the channel actually joined, which a parent room resolves to.
 	m_ChannelChat.Start("channel:" + std::to_string(event.channel_id));
 	m_ChannelHistoryDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+	if (m_bFetchHistoryOnNextMembers)
+	{
+		m_bFetchHistoryOnNextMembers = false;
+		FetchChannelHistory(m_ChannelChat.ChannelID());
+	}
 	// Joining a parent room lands in its default child room, which completes the change too.
 	// A parent room stays the selected room while its chat runs in the default child room.
 	int selectedRoomIndex = roomIndex;
@@ -1684,7 +1765,9 @@ void GenOnlineRoomsInterface::OnRealtimeMentionCreate(const GenOnlineRealtime::M
 	{
 		return;
 	}
-	const UnicodeString text(from_utf8(GenOnlineRealtime::MentionNoticeText(event, m_vecRealtimeChannels)).c_str());
+	// A mention always comes from another player.
+	UnicodeString text(from_utf8(GenOnlineRealtime::MentionNoticeText(event, m_vecRealtimeChannels)).c_str());
+	FilterInboundChat(text, false);
 	GenOnlineLobbyInterface* pLobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	const bool bChatShown = ShellChatShown();
 	if (bChatShown && pLobby != nullptr && pLobby->IsInLobby() && pLobby->m_OnChatCallback != nullptr)
@@ -1751,8 +1834,9 @@ void GenOnlineRoomsInterface::ShowRoomChatLine(const GenOnlineRealtime::ChannelC
 		GetLocalTime(&systemTime);
 	}
 	UnicodeString unicodeStr;
+	const std::string authorName = GenOnlineRealtime::NameWithTag(GenOnlineRealtimeBridge::BadgeTag(message.author.badges), message.author.name);
 	unicodeStr.format(bAction ? L"[%2.2d:%2.2d] %s %s" : L"[%2.2d:%2.2d] %s: %s", systemTime.wHour, systemTime.wMinute,
-		from_utf8(message.author.name).c_str(), from_utf8(message.content).c_str());
+		from_utf8(authorName).c_str(), from_utf8(FilterInboundText(message.content, message.author.id)).c_str());
 	// An action keeps the emote colour, otherwise the first badge of the author colours the line.
 	Color color = DetermineColorForChatMessage(EChatMessageType::CHAT_MESSAGE_TYPE_NETWORK_ROOM, true, bAction, false, false);
 	int badgeColor = 0;

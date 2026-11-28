@@ -1,4 +1,4 @@
-"""Per-layout rect overrides for GenOnline/tools/go_wnd_layouts.py.
+"""Per-layout rect overrides for GenOnline/tools/genonline_wnd_layouts.py.
 
 FIXES maps a layout's archive path to {window NAME: (x0, y0, x1, y1)} in 800x600 units. The rects
 are absolute and applied after every rule; descendants move along, and the rules never move these
@@ -13,9 +13,10 @@ without a header (always for a 0% column), which widens the cell before it, the 
 cell; the rules never move them.
 """
 
-def _setup_rects():
+def _setup_rects(zero_hour=True):
     """Layout G2 of the online game setup screen: the player rows and the chat on the left, the Game panel on the right, the
-    buttons at the retail width. The icon cell is the ping window, the accept markers stay hidden, the kick and ban buttons sit right of the team."""
+    buttons at the retail width. The icon cell is the ping window, the accept markers stay hidden, the kick and ban buttons sit right of the team.
+    The Game panel holds a fixed grid of options and the status list under the map. Generals has no starting cash, superweapon or army controls."""
     p = "GameSpyGameOptionsMenu.wnd:"
     rects = {
         p + "StaticTextPlayers": (85, 85, 225, 109),
@@ -29,16 +30,23 @@ def _setup_rects():
         p + "ButtonBack": (581, 517, 753, 553),
         p + "PanelGame": (537, 85, 753, 511),
         p + "StaticTextMapPreview": (545, 89, 745, 109),
-        p + "MapWindow": (570, 113, 720, 263),
-        p + "TextEntryMapDisplay": (545, 269, 745, 297),
-        p + "ButtonSelectMap": (545, 303, 745, 327),
-        p + "StartingCashLabel": (545, 335, 645, 355),
-        p + "ComboBoxStartingCash": (649, 335, 745, 355),
-        p + "CheckboxLimitSuperweapons": (545, 361, 745, 381),
-        p + "CheckBoxUseStats": (545, 383, 745, 403),
-        p + "CheckBoxLimitArmies": (545, 405, 745, 425),
-        p + "ListboxInfo": (545, 431, 745, 503),
+        p + "ButtonEditLobby": (727, 48, 751, 72),
+        p + "MapWindow": (560, 113, 730, 283),
+        p + "TextEntryMapDisplay": (545, 286, 745, 310),
+        p + "ButtonSelectMap": (545, 313, 745, 337),
     }
+    # the options under SELECT MAP are a fixed grid of two columns, Generals keeps the camera height in the left one
+    left, right = (545, 643), (647, 745)
+    camera = left if not zero_hour else right
+    rects[p + "MaxCameraHeightLabel"] = (camera[0], 343, camera[1], 359)
+    rects[p + "ComboBoxMaxCameraHeight"] = (camera[0], 361, camera[1], 381)
+    if zero_hour:
+        rects[p + "StartingCashLabel"] = (left[0], 343, left[1], 359)
+        rects[p + "ComboBoxStartingCash"] = (left[0], 361, left[1], 381)
+        rects[p + "CheckboxLimitSuperweapons"] = (545, 387, 745, 405)
+        rects[p + "CheckBoxLimitArmies"] = (545, 407, 745, 425)
+    rects[p + "CheckBoxUseStats"] = (545, 387, 745, 405)
+    rects[p + "ListboxInfo"] = (545, 431, 745, 503)
     for i in range(8):
         top = 111 + i * 24
         rects[p + f"GenericPing{i}"] = (47, top, 81, top + 20)
@@ -53,7 +61,8 @@ def _setup_rects():
 
 
 # the Generals retail layout has none of the Zero Hour only controls, which the generator adds after the overrides
-_GENERALS_ADDED = {"CheckBoxUseStats", "CheckboxLimitSuperweapons", "CheckBoxLimitArmies", "ComboBoxStartingCash", "StartingCashLabel"}
+_GENERALS_ADDED = {"CheckBoxUseStats", "CheckboxLimitSuperweapons", "CheckBoxLimitArmies", "ComboBoxStartingCash", "StartingCashLabel",
+                   "MaxCameraHeightLabel", "ComboBoxMaxCameraHeight"}
 
 
 def _welcome_rects(zero_hour):
@@ -92,13 +101,20 @@ def _welcome_rects(zero_hour):
     return rects
 
 
+def _communicator_rects():
+    """The communicator: one window the code draws and moves above the communicator button of the dock when it opens,
+    so the layout only holds the window at its rect while no dock shows."""
+    return {"WOLBuddyOverlay.wnd:BuddyMenuParent": (331, 36, 759, 356)}
+
+
 FIXES = {
-    # the game speed slider rect reached 10 units below its row; centred on the row, its label and value box follow it
+    # the game speed slider rect reached 10 units below its row, centred on the row, its label and value box follow it
     "Window/Menus/SkirmishGameOptionsMenu.wnd": {
         "SkirmishGameOptionsMenu.wnd:SliderGameSpeed": (175, 335, 265, 362),
     },
     "Window/Menus/GameSpyGameOptionsMenu.wnd": _setup_rects(),
     "Window/Menus/WOLWelcomeMenu.wnd": _welcome_rects(True),
+    "Window/Menus/WOLBuddyOverlay.wnd": _communicator_rects(),
     # layout E: the games list runs the full height, the sidebar holds the players or game details panel under their header over the chat under its header, the chat entry and emote sit under the chat
     "Window/Menus/WOLCustomLobby.wnd": {
         "WOLCustomLobby.wnd:ParentGameListLarge": (47, 77, 531, 511),
@@ -113,21 +129,27 @@ FIXES = {
         "WOLCustomLobby.wnd:ParentGameDetails": (537, 77, 753, 315),
         "WOLCustomLobby.wnd:StaticTextDetailsName": (545, 93, 749, 109),
         "WOLCustomLobby.wnd:StaticTextDetailsHost": (545, 111, 749, 125),
-        "WOLCustomLobby.wnd:WindowDetailsMap": (545, 129, 749, 185),
-        "WOLCustomLobby.wnd:StaticTextDetailsMapName": (545, 187, 749, 201),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelPlayers": (545, 207, 637, 221),
-        "WOLCustomLobby.wnd:StaticTextDetailsValuePlayers": (641, 207, 749, 221),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelAnticheat": (545, 221, 637, 235),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueAnticheat": (655, 221, 749, 249),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelCash": (545, 249, 637, 263),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueCash": (641, 249, 749, 263),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelSuperweapons": (545, 263, 637, 277),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueSuperweapons": (641, 263, 749, 277),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelStats": (545, 277, 637, 291),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueStats": (641, 277, 749, 291),
-        "WOLCustomLobby.wnd:StaticTextDetailsLabelObservers": (545, 291, 637, 305),
-        "WOLCustomLobby.wnd:StaticTextDetailsValueObservers": (641, 291, 749, 305),
-        "WOLCustomLobby.wnd:WindowDetailsShield": (641, 221, 653, 233),
+        "WOLCustomLobby.wnd:WindowDetailsMap": (545, 129, 749, 171),
+        "WOLCustomLobby.wnd:StaticTextDetailsMapName": (545, 173, 749, 187),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelPlayers": (545, 189, 637, 203),
+        "WOLCustomLobby.wnd:StaticTextDetailsValuePlayers": (641, 189, 749, 203),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelAnticheat": (545, 203, 637, 217),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueAnticheat": (655, 203, 749, 217),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelCash": (545, 217, 637, 231),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueCash": (641, 217, 749, 231),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelSuperweapons": (545, 231, 637, 245),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueSuperweapons": (641, 231, 749, 245),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelCameraHeight": (545, 245, 637, 259),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueCameraHeight": (641, 245, 749, 259),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelStats": (545, 259, 637, 273),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueStats": (641, 259, 749, 273),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelObservers": (545, 273, 637, 287),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueObservers": (641, 273, 749, 287),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelAccess": (545, 287, 637, 301),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueAccess": (641, 287, 749, 301),
+        "WOLCustomLobby.wnd:StaticTextDetailsLabelArmies": (545, 301, 637, 315),
+        "WOLCustomLobby.wnd:StaticTextDetailsValueArmies": (641, 301, 749, 315),
+        "WOLCustomLobby.wnd:WindowDetailsShield": (641, 203, 653, 215),
     },
 }
 
@@ -135,7 +157,7 @@ FIXES = {
 # so the chat list shortens and the chat entry and the button row move up inside the frame
 GENERALS_FIXES = {
     "Window/Menus/WOLWelcomeMenu.wnd": _welcome_rects(False),
-    "Window/Menus/GameSpyGameOptionsMenu.wnd": {k: v for k, v in _setup_rects().items() if k.split(":")[-1] not in _GENERALS_ADDED},
+    "Window/Menus/GameSpyGameOptionsMenu.wnd": {k: v for k, v in _setup_rects(False).items() if k.split(":")[-1] not in _GENERALS_ADDED},
     "Window/Menus/ScoreScreen.wnd": {
         "ScoreScreen.wnd:ListboxChatWindowScoreScreen": (69, 387, 735, 480),
         "ScoreScreen.wnd:TextEntryChat": (68, 488, 696, 513),
@@ -147,7 +169,7 @@ GENERALS_FIXES = {
     },
 }
 
-# the communicator buttons the user section in the ruler strip replaces; they stay in the layouts for the code's lookups but never show
+# the communicator buttons the user section in the ruler strip replaces, they stay in the layouts for the code's lookups but never show
 HIDDEN_WINDOWS = {
     "Window/Menus/WOLWelcomeMenu.wnd": ("WOLWelcomeMenu.wnd:ButtonBuddies", "WOLWelcomeMenu.wnd:RankLine", "WOLWelcomeMenu.wnd:ProgressBarRank"),
     "Window/Menus/WOLQuickMatchMenu.wnd": ("WOLQuickMatchMenu.wnd:ButtonBuddies",),
@@ -167,20 +189,20 @@ HEADINGS = {
     },
 }
 
-# GO signs in on the GameSpy login screen; only the backdrop, the frame, the title and the GO sign-in panel show there
+# GO signs in on the GameSpy login screen, only the backdrop, the frame, the title and the GO sign-in panel show there
 BLANK_LAYOUTS = {
     "Window/Menus/GameSpyLoginProfile.wnd": (
         "GameSpyLoginProfile.wnd:Line",
-        # the GO sign-in panel (GenOnline/tools/wnd_sources); WOLLoginMenu.cpp shows the windows of each sign-in state
+        # the GO sign-in panel (GenOnline/tools/wnd_sources), WOLLoginMenu.cpp shows the windows of each sign-in state
         "GameSpyLoginProfile.wnd:StaticTextSignInStatus",
         "GameSpyLoginProfile.wnd:ButtonUseAnotherAccount",
         "GameSpyLoginProfile.wnd:ButtonCancel",
     ),
-    # retail only pushes the quick login; GO keeps it blank with its backdrop, without the W3DMainMenuDraw strip
+    # retail only pushes the quick login, GO keeps it blank with its backdrop, without the W3DMainMenuDraw strip
     "Window/Menus/GameSpyLoginQuick.wnd": ("GameSpyLoginQuick.wnd:WOLLoginMenuParent",),
 }
 
-# sort headers of the online game list; the columns follow the COLUMN_ enum in Core LobbyUtils.cpp
+# sort headers of the online game list, the columns follow the COLUMN_ enum in Core LobbyUtils.cpp
 LIST_HEADERS = {
     "Window/Menus/WOLCustomLobby.wnd": {
         "WOLCustomLobby.wnd:ListboxGamesLarge": {

@@ -155,6 +155,25 @@ std::wstring RootFolder()
 	return path;
 }
 
+std::string CrashDumpParentFolder()
+{
+	const std::wstring root = RootFolder();
+	if (root.empty())
+		return std::string();
+	const std::wstring folder = root + L"\\crashes\\";
+	CreateDirectoryW(root.c_str(), nullptr);
+	CreateDirectoryW(folder.c_str(), nullptr);
+
+	BOOL usedDefaultChar = FALSE;
+	const int size = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, folder.c_str(), -1, nullptr, 0, nullptr, &usedDefaultChar);
+	if (size <= 0 || usedDefaultChar)
+		return std::string();
+	std::string path(size, '\0');
+	WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, folder.c_str(), -1, &path[0], size, nullptr, &usedDefaultChar);
+	path.resize(size - 1);
+	return usedDefaultChar ? std::string() : path;
+}
+
 std::wstring DefaultPath()
 {
 	const std::wstring root = RootFolder();
@@ -173,6 +192,41 @@ nlohmann::json MergeOverlay(const nlohmann::json& base, const nlohmann::json& ov
 		merged[it.key()] = found == base.end() ? it.value() : MergeOverlay(*found, it.value());
 	}
 	return merged;
+}
+
+void RemoveOverlayKeys(nlohmann::json& settings, const nlohmann::json& overlay)
+{
+	if (!settings.is_object() || !overlay.is_object())
+		return;
+
+	for (auto it = overlay.begin(); it != overlay.end(); ++it)
+	{
+		const auto found = settings.find(it.key());
+		if (found == settings.end())
+			continue;
+		if (it.value().is_object() && found->is_object())
+			RemoveOverlayKeys(*found, it.value());
+		else
+			settings.erase(found);
+	}
+}
+
+void RestoreOverlayKeys(nlohmann::json& updated, const nlohmann::json& file, const nlohmann::json& overlay)
+{
+	if (!updated.is_object() || !overlay.is_object())
+		return;
+
+	for (auto it = overlay.begin(); it != overlay.end(); ++it)
+	{
+		const bool bFileHas = file.is_object() && file.contains(it.key());
+		const auto found = updated.find(it.key());
+		if (it.value().is_object() && found != updated.end() && found->is_object() && (!bFileHas || file[it.key()].is_object()))
+			RestoreOverlayKeys(*found, bFileHas ? file[it.key()] : nlohmann::json::object(), it.value());
+		else if (bFileHas)
+			updated[it.key()] = file[it.key()];
+		else if (found != updated.end())
+			updated.erase(found);
+	}
 }
 
 bool ParseOverlay(const std::string& value, nlohmann::json& overlay, std::string& reason)

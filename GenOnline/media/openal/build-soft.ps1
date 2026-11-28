@@ -33,7 +33,7 @@ if (!(Test-Path -LiteralPath $archive)) {
 if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $expected) {
     throw 'OpenAL Soft archive hash mismatch.'
 }
-# Prefer the Windows tar; an MSYS or Git tar earlier on PATH reads "D:" as a remote host
+# Prefer the Windows tar, an MSYS or Git tar earlier on PATH reads "D:" as a remote host
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 if (!(Test-Path -LiteralPath $tar)) { $tar = 'tar' }
 & $tar -xf $archive -C $root

@@ -87,6 +87,9 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/GadgetStaticText.h"
 #include "GameClient/View.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineDefines.h"
+#endif
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/Display.h"
 #include "GameClient/WindowLayout.h"
@@ -2864,11 +2867,19 @@ InGameUI::InGameUI()
 	m_observerStatsBold = TRUE;
 	m_observerStatsPosition.x = kHudAnchorX;
 	m_observerStatsPosition.y = kHudAnchorY;
+	m_observerStatsLineStep = 0;
 
 	// Observer notification overlay
 	m_observerNotificationString = nullptr;
 	m_observerNotificationPointSize = TheGlobalData->m_observerNotificationFontSize;
 	m_observerNotificationsHidden = false;
+	for (Int slotIndex = 0; slotIndex < MAX_SLOTS; ++slotIndex)
+	{
+		for (Int col = 0; col < numCols; ++col)
+		{
+			m_mapOverlayPlayerData[slotIndex].playerCellStrings[col] = nullptr;
+		}
+	}
 
 #if defined(GENONLINE)
 	m_colorGood = GameMakeColor(0, 255, 0, 150);
@@ -2935,6 +2946,11 @@ InGameUI::InGameUI()
 
 	m_soloNexusSelectedDrawableID = INVALID_DRAWABLE_ID;
 
+#if defined(GENONLINE)
+	m_unitInfoResolutionScaleFactor = 1.0f;
+	m_healthResolutionScaleFactor = 1.0f;
+
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3082,6 +3098,11 @@ void InGameUI::init()
 	setDrawRMBScrollAnchor(TheGlobalData->m_drawScrollAnchor);
 	setMoveRMBScrollAnchor(TheGlobalData->m_moveScrollAnchor);
 
+#if defined(GENONLINE)
+	// TheSuperHackers @todo implement option to retrieve user based scaling options
+	calcUnitInfoScaleFactor();
+
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3863,7 +3884,7 @@ void InGameUI::update()
 	UnsignedInt currLogicFrame = TheGameLogic->getFrame();
 #if defined(GENONLINE)
 
-	// GeneralsOnline NOTE: Increasing this, it's short + we increased framerate which is tied into the calc elsewhere
+	// GenOnline: Increasing this, it's short + we increased framerate which is tied into the calc elsewhere
 #if defined(GENONLINE)
 	const int messageTimeoutChat = GetOnlineGameHooks()->getChatMessageLifeSeconds() * LOGICFRAMES_PER_SECOND;
 	const int messageTimeoutStandard = (m_messageDelayMS / LOGICFRAMES_PER_SECOND / MSEC_PER_SECOND) * LOGICFRAMES_PER_BASEFRAME;
@@ -5139,15 +5160,44 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 					case GameMessage::MSG_DEFECTOR_HINT:
 						setMouseCursor( Mouse::DEFECTOR );
 						break;
-#if defined(GENONLINE)
 #ifdef ALLOW_SURRENDER
-		case GameMessage::MSG_PICK_UP_PRISONER_HINT:
-			setMouseCursor(Mouse::PICK_UP_PRISONER);
-			break;
+					case GameMessage::MSG_PICK_UP_PRISONER_HINT:
+						setMouseCursor( Mouse::PICK_UP_PRISONER );
+						break;
 #endif
+#if defined(GENONLINE)
 		case GameMessage::MSG_CAPTUREBUILDING_HINT:
 			setMouseCursor(Mouse::CAPTUREBUILDING);
+#else
+					case GameMessage::MSG_CAPTUREBUILDING_HINT:
+						setMouseCursor( Mouse::CAPTUREBUILDING );
+						break;
+					case GameMessage::MSG_HACK_HINT:
+						setMouseCursor( Mouse::HACK );
+						break;
+					case GameMessage::MSG_IMPOSSIBLE_ATTACK_HINT:
+						setMouseCursor( Mouse::GENERIC_INVALID );
+						break;
+					case GameMessage::MSG_SET_RALLY_POINT_HINT:
+						if ( !drawSelectable )
+							setMouseCursor( Mouse::SET_RALLY_POINT );
+						else
+							setMouseCursor( Mouse::SELECTING );
+						break;
+					case GameMessage::MSG_DO_SPECIAL_POWER_OVERRIDE_DESTINATION_HINT:
+						setMouseCursor( Mouse::PARTICLE_UPLINK_CANNON );
+						break;
+					case GameMessage::MSG_DO_SALVAGE_HINT:
+						setMouseCursor( Mouse::MOVETO );
+						break;
+					case GameMessage::MSG_DO_INVALID_HINT:
+						setMouseCursor( Mouse::GENERIC_INVALID );
+						break;
+				}
+			}
+#endif
 			break;
+#if defined(GENONLINE)
 		case GameMessage::MSG_HACK_HINT:
 			setMouseCursor(Mouse::HACK);
 			break;
@@ -5208,38 +5258,6 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 				m_pendingGUICommand->getCommandType() == GUI_COMMAND_SPECIAL_POWER ||
 				m_pendingGUICommand->getCommandType() == GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT)
 #else
-#ifdef ALLOW_SURRENDER
-					case GameMessage::MSG_PICK_UP_PRISONER_HINT:
-						setMouseCursor( Mouse::PICK_UP_PRISONER );
-						break;
-#endif
-					case GameMessage::MSG_CAPTUREBUILDING_HINT:
-						setMouseCursor( Mouse::CAPTUREBUILDING );
-						break;
-					case GameMessage::MSG_HACK_HINT:
-						setMouseCursor( Mouse::HACK );
-						break;
-					case GameMessage::MSG_IMPOSSIBLE_ATTACK_HINT:
-						setMouseCursor( Mouse::GENERIC_INVALID );
-						break;
-					case GameMessage::MSG_SET_RALLY_POINT_HINT:
-						if ( !drawSelectable )
-							setMouseCursor( Mouse::SET_RALLY_POINT );
-						else
-							setMouseCursor( Mouse::SELECTING );
-						break;
-					case GameMessage::MSG_DO_SPECIAL_POWER_OVERRIDE_DESTINATION_HINT:
-						setMouseCursor( Mouse::PARTICLE_UPLINK_CANNON );
-						break;
-					case GameMessage::MSG_DO_SALVAGE_HINT:
-						setMouseCursor( Mouse::MOVETO );
-						break;
-					case GameMessage::MSG_DO_INVALID_HINT:
-						setMouseCursor( Mouse::GENERIC_INVALID );
-						break;
-				}
-			}
-			break;
 		case MOUSEMODE_BUILD_PLACE:
 #endif
 			{
@@ -7900,26 +7918,18 @@ CanAttackResult InGameUI::getCanSelectedObjectsAttack( ActionType action, const 
 
 		switch( action )
 		{
-#if defined(GENONLINE)
-		case ACTIONTYPE_ATTACK_OBJECT:
-		{
-			//additionalChecking is TRUE only if force attack mode is on.
-			CanAttackResult result = TheActionManager->getCanAttackObject(other->getObject(), objectToInteractWith, CMD_FROM_PLAYER,
-				additionalChecking ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET);
-
-			if (result > bestResult)
-#else
 			case ACTIONTYPE_ATTACK_OBJECT:
-#endif
 			{
-#if defined(GENONLINE)
-				//Best result is used for the rule: SELECTION_ANY
-				bestResult = result;
-#else
 				//additionalChecking is TRUE only if force attack mode is on.
 				CanAttackResult result = 	TheActionManager->getCanAttackObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER,
 									additionalChecking ? ATTACK_NEW_TARGET_FORCED : ATTACK_NEW_TARGET );
 
+#if defined(GENONLINE)
+			if (result > bestResult)
+			{
+				//Best result is used for the rule: SELECTION_ANY
+				bestResult = result;
+#else
 				if( result > bestResult )
 				{
 					//Best result is used for the rule: SELECTION_ANY
@@ -8055,9 +8065,6 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 		case ACTIONTYPE_GET_HEALED_AT:
 			success = TheActionManager->canGetHealedAt(other->getObject(), objectToInteractWith, CMD_FROM_PLAYER);
 			if (success)
-			{
-				ContainModuleInterface* contain = objectToInteractWith->getContain();
-				if (contain && contain->isHealContain())
 #else
 			case ACTIONTYPE_NONE:
 				//However strange this might be, it is always possible to do "nothing"
@@ -8072,12 +8079,7 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 			case ACTIONTYPE_GET_HEALED_AT:
 				success = TheActionManager->canGetHealedAt( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
 				if( success )
-#endif
 				{
-#if defined(GENONLINE)
-					//This container is only used for the purposes of healing and we cannot
-					//enter it normally -- this is NOT a transport!
-#else
 					ContainModuleInterface *contain = objectToInteractWith->getContain();
 					if( contain && contain->isHealContain() )
 					{
@@ -8088,7 +8090,17 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 				}
 				break;
 			case ACTIONTYPE_REPAIR_OBJECT:
+#endif
 			{
+#if defined(GENONLINE)
+				ContainModuleInterface* contain = objectToInteractWith->getContain();
+				if (contain && contain->isHealContain())
+				{
+					//This container is only used for the purposes of healing and we cannot
+					//enter it normally -- this is NOT a transport!
+					success = false;
+				}
+#else
 				ObjectID currentRepairer = objectToInteractWith->getSoleHealingBenefactor();
 				success = ( TheActionManager->canRepairObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER ) &&
 										( currentRepairer == INVALID_ID || currentRepairer == other->getObject()->getID() ) );
@@ -8097,61 +8109,9 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 											// gets called from within the Dozer/WorkerAIUpdates' stateMachines as they continue the repair process.
 											// This remains true.
 				break;
+#endif
 			}
-			case ACTIONTYPE_RESUME_CONSTRUCTION:
-				success = TheActionManager->canResumeConstructionOf( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_COMBATDROP_INTO:
-				success = TheActionManager->canEnterObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, COMBATDROP_INTO );
-				break;
-			case ACTIONTYPE_ENTER_OBJECT:
-				//additionalChecking is TRUE only if we want to check if transport is full first.
-				success = TheActionManager->canEnterObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, additionalChecking ? CHECK_CAPACITY : DONT_CHECK_CAPACITY );
-				break;
-			case ACTIONTYPE_ATTACK_OBJECT:
-				DEBUG_CRASH( ("Called InGameUI::canSelectedObjectsDoAction() with ACTIONTYPE_ATTACK_OBJECT. You must use InGameUI::getCanSelectedObjectsAttack() instead.") );
-				return FALSE;
-			case ACTIONTYPE_HIJACK_VEHICLE:
-				success = TheActionManager->canHijackVehicle( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_SABOTAGE_BUILDING:
-				success = TheActionManager->canSabotageBuilding( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_CONVERT_OBJECT_TO_CARBOMB:
-				success = TheActionManager->canConvertObjectToCarBomb( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_CAPTURE_BUILDING:
-				success = TheActionManager->canCaptureBuilding( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_DISABLE_VEHICLE_VIA_HACKING:
-				success = TheActionManager->canDisableVehicleViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-#ifdef ALLOW_SURRENDER
-			case ACTIONTYPE_PICK_UP_PRISONER:
-				success = TheActionManager->canPickUpPrisoner( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-#endif
-			case ACTIONTYPE_STEAL_CASH_VIA_HACKING:
-				success = TheActionManager->canStealCashViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_DISABLE_BUILDING_VIA_HACKING:
-				success = TheActionManager->canDisableBuildingViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_MAKE_DEFECTOR:
-				success = TheActionManager->canMakeObjectDefector( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
-				break;
-			case ACTIONTYPE_SET_RALLY_POINT:
-			{
-				Object *obj = other->getObject();
-				if (!obj) {
-#endif
-					success = false;
-#if !defined(GENONLINE)
-					break;
-#endif
-				}
 #if defined(GENONLINE)
-			}
 			break;
 		case ACTIONTYPE_REPAIR_OBJECT:
 		{
@@ -8192,11 +8152,42 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 		case ACTIONTYPE_DISABLE_VEHICLE_VIA_HACKING:
 			success = TheActionManager->canDisableVehicleViaHacking(other->getObject(), objectToInteractWith, CMD_FROM_PLAYER);
 			break;
-#ifdef ALLOW_SURRENDER
-		case ACTIONTYPE_PICK_UP_PRISONER:
-			success = TheActionManager->canPickUpPrisoner(other->getObject(), objectToInteractWith, CMD_FROM_PLAYER);
-			break;
+#else
+			case ACTIONTYPE_RESUME_CONSTRUCTION:
+				success = TheActionManager->canResumeConstructionOf( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_COMBATDROP_INTO:
+				success = TheActionManager->canEnterObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, COMBATDROP_INTO );
+				break;
+			case ACTIONTYPE_ENTER_OBJECT:
+				//additionalChecking is TRUE only if we want to check if transport is full first.
+				success = TheActionManager->canEnterObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, additionalChecking ? CHECK_CAPACITY : DONT_CHECK_CAPACITY );
+				break;
+			case ACTIONTYPE_ATTACK_OBJECT:
+				DEBUG_CRASH( ("Called InGameUI::canSelectedObjectsDoAction() with ACTIONTYPE_ATTACK_OBJECT. You must use InGameUI::getCanSelectedObjectsAttack() instead.") );
+				return FALSE;
+			case ACTIONTYPE_HIJACK_VEHICLE:
+				success = TheActionManager->canHijackVehicle( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_SABOTAGE_BUILDING:
+				success = TheActionManager->canSabotageBuilding( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_CONVERT_OBJECT_TO_CARBOMB:
+				success = TheActionManager->canConvertObjectToCarBomb( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_CAPTURE_BUILDING:
+				success = TheActionManager->canCaptureBuilding( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_DISABLE_VEHICLE_VIA_HACKING:
+				success = TheActionManager->canDisableVehicleViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
 #endif
+#ifdef ALLOW_SURRENDER
+			case ACTIONTYPE_PICK_UP_PRISONER:
+				success = TheActionManager->canPickUpPrisoner( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+#endif
+#if defined(GENONLINE)
 		case ACTIONTYPE_STEAL_CASH_VIA_HACKING:
 			success = TheActionManager->canStealCashViaHacking(other->getObject(), objectToInteractWith, CMD_FROM_PLAYER);
 			break;
@@ -8212,6 +8203,22 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 			if (!obj) {
 				success = false;
 #else
+			case ACTIONTYPE_STEAL_CASH_VIA_HACKING:
+				success = TheActionManager->canStealCashViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_DISABLE_BUILDING_VIA_HACKING:
+				success = TheActionManager->canDisableBuildingViaHacking( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_MAKE_DEFECTOR:
+				success = TheActionManager->canMakeObjectDefector( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER );
+				break;
+			case ACTIONTYPE_SET_RALLY_POINT:
+			{
+				Object *obj = other->getObject();
+				if (!obj) {
+					success = false;
+					break;
+				}
 				success = (obj->isKindOf(KINDOF_AUTO_RALLYPOINT) && obj->isLocallyControlled());
 #endif
 				break;
@@ -10402,14 +10409,14 @@ WindowMsgHandledType IdleWorkerSystem( GameWindow *window, UnsignedInt msg,
 	switch( msg )
 	{
 		//---------------------------------------------------------------------------------------------
-#if defined(GENONLINE)
-	case GWM_INPUT_FOCUS:
-	{
-		// if we're givin the opportunity to take the keyboard focus we must say we don't want it
-		if (mData1 == TRUE)
-			*(Bool*)mData2 = FALSE;
-		break;
+		case GWM_INPUT_FOCUS:
+		{
+			// if we're givin the opportunity to take the keyboard focus we must say we don't want it
+			if( mData1 == TRUE )
+				*(Bool *)mData2 = FALSE;
+			break;
 
+#if defined(GENONLINE)
 	}
 	//---------------------------------------------------------------------------------------------
 	case GBM_SELECTED:
@@ -10418,25 +10425,14 @@ WindowMsgHandledType IdleWorkerSystem( GameWindow *window, UnsignedInt msg,
 		static NameKeyType buttonSelectID = NAMEKEY("IdleWorker.wnd:ButtonSelectNextIdleWorker");
 		if (control && control->winGetWindowId() == buttonSelectID)
 #else
-		case GWM_INPUT_FOCUS:
+		}
+		//---------------------------------------------------------------------------------------------
+		case GBM_SELECTED:
 #endif
 		{
 #if defined(GENONLINE)
 			TheInGameUI->selectNextIdleWorker();
 #else
-			// if we're givin the opportunity to take the keyboard focus we must say we don't want it
-			if( mData1 == TRUE )
-				*(Bool *)mData2 = FALSE;
-			break;
-
-#endif
-		}
-#if defined(GENONLINE)
-		break;
-#else
-		//---------------------------------------------------------------------------------------------
-		case GBM_SELECTED:
-		{
 			GameWindow *control = (GameWindow *)mData1;
 			static NameKeyType buttonSelectID = NAMEKEY( "IdleWorker.wnd:ButtonSelectNextIdleWorker" );
 			if (control && control->winGetWindowId() == buttonSelectID)
@@ -10444,13 +10440,24 @@ WindowMsgHandledType IdleWorkerSystem( GameWindow *window, UnsignedInt msg,
 				TheInGameUI->selectNextIdleWorker();
 			}
 			break;
+
+#endif
+		}
+#if defined(GENONLINE)
+		break;
 #endif
 
-		}
+#if defined(GENONLINE)
+	}
 
+	//---------------------------------------------------------------------------------------------
+	default:
+		return MSG_IGNORED;
+#else
 		//---------------------------------------------------------------------------------------------
 		default:
 			return MSG_IGNORED;
+#endif
 
 	}
 
@@ -10588,7 +10595,12 @@ void InGameUI::drawRenderFps(Int &x, Int &y)
 	}
 
 	UnsignedInt renderFpsLimit = RenderFpsPreset::UncappedFpsValue;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 27/11/2026 An online match caps the render rate without the player's limit flag.
+	if (TheFramePacer->isActualFramesPerSecondLimitEnabled())
+#else
 	if (TheGlobalData->m_useFpsLimit)
+#endif
 	{
 		renderFpsLimit = (UnsignedInt)TheFramePacer->getFramesPerSecondLimit();
 	}
@@ -10833,3 +10845,23 @@ const SpecialPowerTemplate* InGameUI::getTargetDesignatorPower()
 }
 // -------------
 // -------------
+#if defined(GENONLINE)
+
+void InGameUI::calcUnitInfoScaleFactor()
+{
+	m_unitInfoResolutionScaleFactor = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale());
+	m_healthResolutionScaleFactor = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale());
+}
+
+Real InGameUI::getUnitInfoScaleFactor()
+{
+	// GenOnline @bugfix arcticdolphin 28/11/2026 Unit information scales with the real camera height against the default camera height, so it follows zoom and the lobby camera height like the units it belongs to.
+	const Real cameraHeight = TheTacticalView != nullptr ? TheTacticalView->getCurrentHeightAboveGround() : 0.0f;
+	return cameraHeight > 0.0f ? m_unitInfoResolutionScaleFactor * GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM / cameraHeight : m_unitInfoResolutionScaleFactor;
+}
+
+Real InGameUI::getUnitHealthbarScaleFactor()
+{
+	return m_healthResolutionScaleFactor;
+}
+#endif

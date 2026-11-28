@@ -13,7 +13,8 @@ enum class ENetworkChannel : BYTE
 	NETWORK_CHANNEL_AC = 1,
 	NETWORK_CHANNEL_PING = 2,
 	NETWORK_CHANNEL_KEYS = 3,	// match signing keys, sent reliably
-	NETWORK_CHANNEL_START = 4	// lobby round trips to the router and its start run ahead back, sent reliably at match start
+	NETWORK_CHANNEL_START = 4,	// lobby round trips to the router and its start run ahead back, sent reliably at match start
+	NETWORK_CHANNEL_SELECT = 5	// the link that wins the race of a pair, sent reliably on that link
 };
 
 #define CHECK_MAIN_THREAD assert(std::this_thread::get_id() == GenOnlineServicesManager::g_MainThreadID);
@@ -86,8 +87,6 @@ static std::unordered_map<int, std::string> g_mapServiceIndexToPlayerTemplateStr
 #include <functional>
 
 #include "GameNetwork/GenOnline/GenOnlineDefines.h"
-#include "GameNetwork/GenOnline/NetworkPacket.h"
-#include "GameNetwork/GenOnline/NetworkBitstream.h"
 #include "GameNetwork/GenOnline/GenOnlineTypes.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 

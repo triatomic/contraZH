@@ -16,7 +16,7 @@ vcpkg_check_features(
 
 if("webrtc" IN_LIST FEATURES)
     # WebRTC's own source is the pinned googlesource snapshot GNS builds
-    # "webrtc-lite" from (not a full gclient checkout), and isn't fetchable as
+    # "webrtc-lite" from (not a full gclient checkout), and is not fetchable as
     # a normal vcpkg dependency, so pull it straight into GNS's expected
     # submodule layout.
     vcpkg_from_git(
@@ -52,7 +52,7 @@ else()
 endif()
 
 # Link the MSVC CRT statically when the CRT linkage is static.
-# Not used on non-MSVC platforms; listed in MAYBE_UNUSED_VARIABLES accordingly.
+# Not used on non-MSVC platforms, listed in MAYBE_UNUSED_VARIABLES accordingly.
 if("${VCPKG_CRT_LINKAGE}" STREQUAL "static")
     set(MSVC_CRT_STATIC ON)
 else()

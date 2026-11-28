@@ -67,6 +67,7 @@
 #endif
 #include "../GenOnlineInterfaces.h"
 #include "GameClient/GUI/ChatMentions.h"
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
 
 #include <algorithm>
 
@@ -1893,12 +1894,22 @@ void ConnectionManager::processDisconnectChat(NetDisconnectChatCommandMsg *msg)
 	if (playerID >= MAX_SLOTS) {
 		return;
 	}
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 An online game drops the disconnect window lines of a player the service lists as muted.
+	if (DropsIncomingMatchChatFromSlot((Int)playerID, playerID == m_localSlot)) {
+		return;
+	}
+#endif
 	if (playerID == m_localSlot) {
 		name = m_localUser->GetName();
 	} else if (isPlayerConnected(playerID)) {
 		name = m_connections[playerID]->getUser()->GetName();
 	}
 	unitext.format(L"[%ls] %ls", name.str(), msg->getText().str());
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 A line of another player follows the chat filter option.
+	FilterInboundChat(unitext, playerID == m_localSlot);
+#endif
 //	DEBUG_LOG(("ConnectionManager::processDisconnectChat - got message from player %d, message is %ls", playerID, unitext.str()));
 	TheDisconnectMenu->showChat(unitext); // <-- need to implement this
 }
@@ -1911,6 +1922,12 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 	if (playerID >= MAX_SLOTS) {
 		return;
 	}
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 An online game drops the lines of a player the service lists as muted.
+	if (DropsIncomingMatchChatFromSlot((Int)playerID, playerID == m_localSlot)) {
+		return;
+	}
+#endif
 	//DEBUG_LOG(("processChat(): playerID = %d", playerID));
 	if (playerID == m_localSlot) {
 		name = m_localUser->GetName();
@@ -1920,6 +1937,10 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 		//DEBUG_LOG(("connection is non-null, using %ls", name.str()));
 	}
 	unitext.format(L"[%ls] %ls", name.str(), msg->getText().str());
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 A line of another player follows the chat filter option.
+	FilterInboundChat(unitext, playerID == m_localSlot);
+#endif
 //	DEBUG_LOG(("ConnectionManager::processChat - got message from player %d (mask %8.8X), message is %ls", playerID, msg->getPlayerMask(), unitext.str()));
 
 	const Player *player = ThePlayerList->getPlayerFromSlotIndex(playerID);
@@ -2325,6 +2346,11 @@ void ConnectionManager::processAck(NetCommandMsg *msg) {
 PlayerLeaveCode ConnectionManager::processPlayerLeave(NetPlayerLeaveCommandMsg *msg) {
 	UnsignedByte playerID = msg->getLeavingPlayerID();
 #if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 24/11/2026 The leaving id comes from the packet and a player only ever sends its own leave.
+	if (playerID >= MAX_SLOTS || playerID != msg->getPlayerID()) {
+		return PLAYERLEAVECODE_UNKNOWN;
+	}
+
 	// the network layer carries quit and disconnect as the same synchronized leave command
 	LocalApiLivePlayerLeftSlot(playerID, "left");
 #endif
@@ -4372,6 +4398,14 @@ void ConnectionManager::sendChat(UnicodeString text, Int playerMask, UnsignedInt
 }
 
 void ConnectionManager::sendDisconnectChat(UnicodeString text) {
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 A moderator mute holds back the disconnect window lines of an online game.
+	const std::wstring blockedText = OwnMatchChatBlockedText();
+	if (!blockedText.empty()) {
+		TheDisconnectMenu->showChat(UnicodeString(blockedText.c_str()));
+		return;
+	}
+#endif
 	NetDisconnectChatCommandMsg *msg = newInstance(NetDisconnectChatCommandMsg);
 	msg->setPlayerID(m_localSlot);
 	if (DoesCommandRequireACommandID(msg->getNetCommandType())) {
@@ -4383,6 +4417,10 @@ void ConnectionManager::sendDisconnectChat(UnicodeString text) {
 	processDisconnectChat(msg);
 
 	msg->detach();
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 The service gets a copy of each disconnect window line, which goes to every other player.
+	MirrorMatchChatLine(text.str(), GenOnlineRealtime::MatchChatScope::Everyone, 0xff ^ (1 << m_localSlot));
+#endif
 }
 
 UnsignedShort ConnectionManager::sendFileAnnounce(AsciiString path, UnsignedByte playerMask)
@@ -4985,4 +5023,5 @@ Int ConnectionManager::getSlotOfAddress(UnsignedInt addr, UnsignedShort port) {
 	}
 	return -1;
 }
+
 #endif

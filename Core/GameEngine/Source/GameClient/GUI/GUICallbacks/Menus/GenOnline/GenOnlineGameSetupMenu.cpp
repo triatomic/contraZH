@@ -31,6 +31,7 @@
 
 #include "GameClient/GenOnlineChatWrap.h"
 #include "GameClient/GenOnlineMenus.h"
+#include "GameClient/GenOnlineMiniProfile.h"
 #include "GameClient/GenOnlineUserSection.h"
 
 #include "Common/GameEngine.h"
@@ -79,6 +80,7 @@
 #include <format>
 #include <cmath>
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
+#include "GameNetwork/GenOnline/GenOnlineOpenWindows.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyRules.h"
 #include "GameClient/Image.h"
@@ -251,7 +253,8 @@ struct IconCellState
 static IconCellState iconCellState[MAX_SLOTS];
 static const Image *iconCellShield = nullptr;
 static GameWindow *listboxInfo = nullptr;
-static const Int INFO_ROW_READY = 1;
+static const Int INFO_ROW_STATS = 0;
+static const Int INFO_ROW_READY = 2;
 static const Int INFO_COLUMN_LABEL = 0;
 static const Int INFO_COLUMN_ICON = 1;
 static const Int INFO_COLUMN_VALUE = 2;
@@ -261,6 +264,14 @@ static const Int INFO_ICON_EXTENT = 14;
 static void setInfoCell(Int row, Int column, const UnicodeString &text, Color color)
 {
 	GadgetListBoxAddEntryText(listboxInfo, text, color, row, column);
+}
+
+static void setStatsInfo(Bool recorded)
+{
+	if (listboxInfo != nullptr && GadgetListBoxGetNumEntries(listboxInfo) > INFO_ROW_STATS)
+	{
+		setInfoCell(INFO_ROW_STATS, INFO_COLUMN_VALUE, recorded ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSetupStatsRecorded", L"Recorded") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSetupStatsNotRecorded", L"Not recorded"), GameMakeColor(254, 254, 254, 255));
+	}
 }
 
 WindowLayout *GenOnlineMapSelectLayout = NULL;
@@ -300,6 +311,25 @@ void GenOnlinePopBackToLobby()
 void updateMapStartSpots( GameInfo *myGame, GameWindow *buttonMapStartPositions[], Bool onLoadScreen = FALSE );
 void positionStartSpots( GameInfo *myGame, GameWindow *buttonMapStartPositions[], GameWindow *mapWindow);
 void positionStartSpots(AsciiString mapName, GameWindow *buttonMapStartPositions[], GameWindow *mapWindow);
+// The map select dialog fills the shared marker lists for its own preview, so the setup preview behind it draws only the map image.
+static GameWinDrawFunc s_setupMapWindowDraw = nullptr;
+static void drawSetupMapWindow(GameWindow *window, WinInstanceData *instData)
+{
+	if (s_setupMapWindowDraw == nullptr)
+	{
+		return;
+	}
+	if (GenOnlineMapSelectLayout == nullptr)
+	{
+		s_setupMapWindowDraw(window, instData);
+		return;
+	}
+	TechAndSupplyImages markers;
+	std::swap(markers, TheSupplyAndTechImageLocations);
+	s_setupMapWindowDraw(window, instData);
+	std::swap(markers, TheSupplyAndTechImageLocations);
+}
+
 void GenOnlinePositionStartSpots()
 {
 	GameWindow *win = windowMap;
@@ -375,6 +405,11 @@ static void playerTooltip(GameWindow *window,
 													WinInstanceData *instData,
 													UnsignedInt mouse)
 {
+	// A combo box hands its tooltip to its edit box and drop-down button, so a child window stands for its combo box.
+	if (window != nullptr && window->winGetParent() != nullptr && BitIsSet(window->winGetParent()->winGetStyle(), GWS_COMBO_BOX))
+	{
+		window = window->winGetParent();
+	}
 	Int slotIdx = -1;
 	for (Int i=0; i<MAX_SLOTS; ++i)
 	{
@@ -384,124 +419,18 @@ static void playerTooltip(GameWindow *window,
 			break;
 		}
 	}
-	if (slotIdx < 0)
-	{
-		TheMouse->setCursorTooltip( UnicodeString::TheEmptyString, -1, NULL, 1.5f );
-		return;
-	}
-
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-	if (pLobbyInterface == nullptr)
+	GenOnlineGame* game = (slotIdx >= 0 && pLobbyInterface != nullptr) ? pLobbyInterface->GetCurrentGame() : nullptr;
+	GenOnlineGameSlot *slot = game != nullptr ? game->getGameSpySlot(slotIdx) : nullptr;
+	if (slot == nullptr || !slot->isHuman())
 	{
-		TheMouse->setCursorTooltip(UnicodeString::TheEmptyString, -1, NULL, 1.5f);
+		GenOnlineHidePlayerCard();
 		return;
 	}
 
-	GenOnlineGame* game = pLobbyInterface->GetCurrentGame();
-	if (!game)
-	{
-		TheMouse->setCursorTooltip( UnicodeString::TheEmptyString, -1, NULL, 1.5f );
-		return;
-	}
-
-	GenOnlineGameSlot *slot = game->getGameSpySlot(slotIdx);
-	if (!slot || !slot->isHuman())
-	{
-		TheMouse->setCursorTooltip( UnicodeString::TheEmptyString, -1, NULL, 1.5f );
-		return;
-	}
-
-	// for tooltip, we want:
-	// * player name
-	// * ping
-	// * locale
-	// * win/loss history
-	// * discons/desyncs as one var
-	// * favorite army
-	// in that order.  got it?  good.
-
-	UnicodeString uName = slot->getName();
-// 
-// 	AsciiString aName;
-// 	aName.translate(uName);
-// 	PlayerInfoMap::iterator pmIt = TheGameSpyInfo->getPlayerInfoMap()->find(aName);
-// 	if (pmIt == TheGameSpyInfo->getPlayerInfoMap()->end())
-// 	{
-// 		TheMouse->setCursorTooltip( uName, -1, NULL, 1.5f );
-// 		return;
-// 	}
-	//Int profileID = pmIt->second.m_profileID;
-
-	int64_t profileID = slot->m_userID;
-
-	//TheMouse->setCursorTooltip(UnicodeString(L"Retrieving User Stats..."), -1, NULL, 1.5f);
-
-	GenOnlineStatsInterface* pStatsInterface = GenOnlineServicesManager::GetInterface<GenOnlineStatsInterface>();
-	if (pStatsInterface == nullptr)
-	{
-		return;
-	}
-
-	pStatsInterface->findPlayerStatsByID(profileID, [=](bool bSuccess, PSPlayerStats stats)
-	{
-			if (stats.id == 0)
-			{
-				TheMouse->setCursorTooltip(uName, -1, NULL, 1.5f);
-				return;
-			}
-
-			Bool isLocalPlayer = slot == game->getGameSpySlot(game->getLocalSlotNum());
-
-			//AsciiString localeIdentifier;
-			//localeIdentifier.format("WOL:Locale%2.2d", stats.locale);
-			UnicodeString	playerInfo;
-			Int totalWins = 0, totalLosses = 0, totalDiscons = 0;
-			PerGeneralMap::iterator it;
-
-	for (it = stats.wins.begin(); it != stats.wins.end(); ++it)
-	{
-		totalWins += it->second;
-	}
-	for (it = stats.losses.begin(); it != stats.losses.end(); ++it)
-	{
-		totalLosses += it->second;
-	}
-	for (it = stats.discons.begin(); it != stats.discons.end(); ++it)
-	{
-		totalDiscons += it->second;
-	}
-	for (it = stats.desyncs.begin(); it != stats.desyncs.end(); ++it)
-	{
-		totalDiscons += it->second;
-	}
-	UnicodeString favoriteSide;
-	Int numGames = 0;
-	Int favorite = 0;
-	for(it = stats.games.begin(); it != stats.games.end(); ++it)
-	{
-		if (it->first == PLAYERTEMPLATE_OBSERVER) // not a real faction
-			continue;
-		if(it->second >= numGames)
-		{
-			numGames = it->second;
-			favorite = it->first;
-		}
-	}
-	if(numGames == 0)
-		favoriteSide = TheGameText->fetch("GUI:None");
-	else if( stats.gamesAsRandom >= numGames )
-		favoriteSide = TheGameText->fetch("GUI:Random");
-	else
-	{
-		const PlayerTemplate *fac = ThePlayerTemplateStore->getNthPlayerTemplate(favorite);
-		if (fac)
-		{
-			AsciiString side;
-			side.format("SIDE:%s", fac->getSide().str());
-
-					favoriteSide = TheGameText->fetch(side);
-				}
-			}
+	GenOnlinePlayerCardInfo info;
+	info.user = slot->m_userID;
+	info.name = slot->getName();
 
 	int64_t localPlayerID = -1;
 	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
@@ -510,142 +439,58 @@ static void playerTooltip(GameWindow *window,
 		localPlayerID = pAuthInterface->GetUserID();
 	}
 
-	bool bIsConnected = false;
-	int connectionBars = -1;
-	int connectionLatency = -1;
-	int connectionJitter = -1;
-	int connectionLossPct = -1;
-	int connectionDelayMs = -1;
-	std::string strConnectionType = "";
-
+	// The local player has no connection to itself, every other player shows how the mesh reaches it.
 	LobbyMemberEntry member = pLobbyInterface->GetRoomMemberFromID(slot->m_userID);
-
 	if (localPlayerID != slot->m_userID)
 	{
-		if (GenOnlineServicesManager::GetNetworkMesh() != nullptr)
+		PlayerConnection* pConnection = GenOnlineServicesManager::GetNetworkMesh() != nullptr ? GenOnlineServicesManager::GetNetworkMesh()->GetConnectionForUser(slot->m_userID) : nullptr;
+		if (pConnection != nullptr && pConnection->GetState() == EConnectionState::CONNECTED_DIRECT)
 		{
-			PlayerConnection* pConnection = GenOnlineServicesManager::GetNetworkMesh()->GetConnectionForUser(slot->m_userID);
-
-			if (pConnection != nullptr)
+			const int connectionBars = pConnection->ComputeConnectionRating();
+			int connectionLatency = pConnection->GetSeedLatency();
+			if (connectionLatency < 0)
 			{
-				strConnectionType = pConnection->GetRouteLabel();
-				if (pConnection->GetState() == EConnectionState::CONNECTED_DIRECT)
-				{
-					bIsConnected = true;
-				}
-				else
-				{
-					bIsConnected = false;
-				}
-				connectionBars = pConnection->ComputeConnectionRating();
-				connectionLatency = pConnection->GetSeedLatency();
-				if (connectionLatency < 0)
-				{
-					connectionLatency = pConnection->GetLatency();
-				}
-				connectionJitter = pConnection->GetJitter();
-				const float sustainedLoss = pConnection->GetSustainedLossPercent(60000);
-				connectionLossPct = (sustainedLoss >= 0.0f) ? static_cast<int>(sustainedLoss + 0.5f) : -1;
-				connectionDelayMs = (connectionBars > 0) ? pConnection->m_rating.delayMs : -1;
+				connectionLatency = pConnection->GetLatency();
 			}
-		}
-	}
-
-	if (localPlayerID == slot->m_userID)
-	{
-		// local user wont have a connection
-#if defined(WORLD_SERIES_CLIENT)
-		playerInfo.format(L"\nOverall Elo Rating: %d (in %d matches)\nWS Elo Rating: %d\nWins: %d\nLosses: %d\nDisconnects: %d\nFavorite Army: %s",
-			stats.elo_rating, stats.elo_num_matches, stats.monthly_elo_rating, totalWins, totalLosses, totalDiscons, favoriteSide.str());
-#else
-        playerInfo.format(L"\nOverall Elo Rating: %d (in %d matches)\nMonthly Elo Rating: %d\nWins: %d\nLosses: %d\nDisconnects: %d\nFavorite Army: %s",
-            stats.elo_rating, stats.elo_num_matches, stats.monthly_elo_rating, totalWins, totalLosses, totalDiscons, favoriteSide.str());
-#endif
-	}
-	else if (bIsConnected)
-	{
-		UnicodeString latencyStr, jitterStr, qualityStr, delayStr;
-		if (connectionLatency >= 0) latencyStr.format(L"%d ms", connectionLatency); else latencyStr = L"Unknown";
-		if (connectionDelayMs >= 0)
-		{
-			delayStr.format(L"%d ms", connectionDelayMs);
+			const int connectionJitter = pConnection->GetJitter();
+			const float sustainedLoss = pConnection->GetSustainedLossPercent(60000);
+			const int connectionLossPct = (sustainedLoss >= 0.0f) ? static_cast<int>(sustainedLoss + 0.5f) : -1;
+			const int connectionDelayMs = (connectionBars > 0) ? pConnection->m_rating.delayMs : -1;
+			auto milliseconds = [](int value)
+			{
+				UnicodeString text;
+				if (value >= 0)
+					text.format(L"%d ms", value);
+				else
+					text = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnknown", L"Unknown");
+				return text;
+			};
+			UnicodeString connected;
+			connected = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:GOConnectedRoute", L"Connected (%hs)", pConnection->GetRouteLabel().c_str());
+			UnicodeString loss;
+			if (connectionLossPct >= 0)
+				loss.format(L"%d%%", connectionLossPct);
+			else
+				loss = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnknown", L"Unknown");
+			info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOConnection", L"Connection"), connected });
+			info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOPingRoundTrip", L"Ping (round trip)"), milliseconds(connectionLatency) });
+			info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOPacketLoss", L"Packet loss"), loss });
+			info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOJitter", L"Jitter"), milliseconds(connectionJitter) });
+			info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOExpectedInputDelay", L"Expected input delay"), milliseconds(connectionDelayMs) });
 		}
 		else
 		{
-			delayStr = L"Unknown";
+			info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOConnection", L"Connection"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOConnecting", L"Connecting...") });
 		}
-		if (connectionJitter >= 0) jitterStr.format(L"%d ms", connectionJitter); else jitterStr = L"Unknown";
-		if (connectionLossPct >= 0) qualityStr.format(L"%d%%", connectionLossPct); else qualityStr = L"Unknown";
-
-#if defined(WORLD_SERIES_CLIENT)
-		playerInfo.format(L"\nConnection State: Connected (%hs)\nPing (round trip): %s\nPacket loss: %s\nJitter: %s\nExpected input delay: %s\nRegion: %hs\nOverall Elo Rating: %d (in %d matches)\nWS Elo Rating: %d\nWins: %d\nLosses: %d\nDisconnects: %d\nFavorite Army: %s",
-			strConnectionType.c_str(), latencyStr.str(), qualityStr.str(), jitterStr.str(), delayStr.str(),
-			member.region.c_str(), stats.elo_rating, stats.elo_num_matches, stats.monthly_elo_rating, totalWins, totalLosses, totalDiscons, favoriteSide.str());
-#else
-        playerInfo.format(L"\nConnection State: Connected (%hs)\nPing (round trip): %s\nPacket loss: %s\nJitter: %s\nExpected input delay: %s\nRegion: %hs\nOverall Elo Rating: %d (in %d matches)\nMonthly Elo Rating: %d\nWins: %d\nLosses: %d\nDisconnects: %d\nFavorite Army: %s",
-            strConnectionType.c_str(), latencyStr.str(), qualityStr.str(), jitterStr.str(), delayStr.str(),
-            member.region.c_str(), stats.elo_rating, stats.elo_num_matches, stats.monthly_elo_rating, totalWins, totalLosses, totalDiscons, favoriteSide.str());
-#endif
 	}
-	else
-	{
-#if defined(WORLD_SERIES_CLIENT)
-		playerInfo.format(L"\nConnection State: Connecting...\nRegion: %hs\nOverall Elo Rating: %d (in %d matches)\nWS Elo Rating: %d\nWins: %d\nLosses: %d\nDisconnects: %d\nFavorite Army: %s",
-			member.region.c_str(), stats.elo_rating, stats.elo_num_matches, stats.monthly_elo_rating, totalWins, totalLosses, totalDiscons, favoriteSide.str());
-#else
-        playerInfo.format(L"\nConnection State: Connecting...\nRegion: %hs\nOverall Elo Rating: %d (in %d matches)\nMonthly Elo Rating: %d\nWins: %d\nLosses: %d\nDisconnects: %d\nFavorite Army: %s",
-            member.region.c_str(), stats.elo_rating, stats.elo_num_matches, stats.monthly_elo_rating, totalWins, totalLosses, totalDiscons, favoriteSide.str());
-#endif
-	}
+	UnicodeString region;
+	region.format(L"%hs", member.region.c_str());
+	info.lines.push_back({ TheGameText->FETCH_OR_SUBSTITUTE("GUI:GORegion", L"Region"), region });
 
-			UnicodeString tooltip = UnicodeString::TheEmptyString;
-			if (isLocalPlayer)
-			{
-				tooltip.format(TheGameText->fetch("TOOLTIP:LocalPlayer"), uName.str());
-			}
-			else
-			{
-				// not us
-				// TODO_GENONLINE: Impl friends again
-				bool bIsFriend = false;
-				if (bIsFriend)
-				//if (TheGameSpyInfo->getBuddyMap()->find(profileID) != TheGameSpyInfo->getBuddyMap()->end())
-				{
-					// buddy
-					tooltip.format(TheGameText->FETCH_OR_SUBSTITUTE("TOOLTIP:GOFriendPlayer", L"Your friend %s"), uName.str());
-				}
-				else
-				{
-					if (profileID)
-					{
-						// non-buddy profiled player
-						tooltip.format(TheGameText->fetch("TOOLTIP:ProfiledPlayer"), uName.str());
-					}
-					else
-					{
-						// non-profiled player
-						tooltip.format(TheGameText->fetch("TOOLTIP:GenericPlayer"), uName.str());
-					}
-				}
-			}
-
-			tooltip.concat(playerInfo);
-
-			GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
-			if (pAuthInterface != nullptr && pRoomsInterface != nullptr)
-			{
-				NetworkRoomMember* localMember = pRoomsInterface->GetRoomMemberFromID(pAuthInterface->GetUserID());
-				if (localMember != nullptr && localMember->m_bIsAdmin)
-				{
-					UnicodeString idLine;
-					idLine.format(L"\n\nUser ID: %lld", slot->m_userID);
-					tooltip.concat(idLine);
-				}
-			}
-
-			TheMouse->setCursorTooltip(tooltip, -1, NULL, 1.5f); // the text and width are the only params used.  the others are the default values.
-
-	}, EStatsRequestPolicy::CACHED_ONLY);
+	Int left, top, width, height;
+	window->winGetScreenPosition(&left, &top);
+	window->winGetSize(&width, &height);
+	GenOnlineShowPlayerCard(info, left, top, left + width, top + height);
 }
 
 void GenOnlineGameAcceptTooltip(GameWindow *window, WinInstanceData *instData, UnsignedInt mouse)
@@ -703,13 +548,17 @@ static void handleColorSelection(int index)
 	GameWindow *combo = comboBoxColor[index];
 	Int color, selIndex;
 	GadgetComboBoxGetSelectedPos(combo, &selIndex);
+	// An empty selection has no item data, which would read as colour 0.
+	if (selIndex < 0)
+		return;
 	color = (Int)(intptr_t)GadgetComboBoxGetItemData(combo, selIndex);
 
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 
 	GenOnlineGame* myGame = pLobbyInterface == nullptr ? nullptr : pLobbyInterface->GetCurrentGame();
 
-	if (myGame)
+	// Leaving the lobby resets the combo boxes, which must not send a colour.
+	if (myGame && pLobbyInterface->IsInLobby())
 	{
 		GameSlot * slot = myGame->getSlot(index);
 		if (color == slot->getColor())
@@ -777,8 +626,8 @@ static void handlePlayerTemplateSelection(int index, bool bInitialSetup = false)
 			if (playerTemplate == slot->getPlayerTemplate())
 				return;
 
+			// The slot keeps the army the service holds until the service confirms the new one, as it does for the colour.
 			Int oldTemplate = slot->getPlayerTemplate();
-			slot->setPlayerTemplate(playerTemplate);
 
 			int updatedStartPos = slot->getStartPos();
 
@@ -1036,8 +885,6 @@ static void StartMatchWhenRosterMatches(Int refreshesDone)
 		}
 	}
 
-	// TODO_GENONLINE
-
 	GameWindow* buttonBuddy = TheWindowManager->winGetWindowFromId(NULL, NAMEKEY("GameSpyGameOptionsMenu.wnd:ButtonCommunicator"));
 	if (buttonBuddy)
 		buttonBuddy->winEnable(FALSE);
@@ -1058,11 +905,12 @@ struct ReasonText
 
 static const ReasonText START_REJECTED_TEXTS[] =
 {
-	{ "not_owner", "GO:StartRefusedNotOwner", L"The start was refused because you are no longer the host." },
-	{ "no_lobby", "GO:StartRefusedNoLobby", L"The start was refused because the lobby no longer exists." },
-	{ "already_started", "GO:StartRefusedAlreadyStarted", L"The match has already started." },
-	{ "not_ready", "GO:StartRefusedNotReady", L"The start was refused because not every player is ready." },
-	{ "mesh_incomplete", "GO:StartRefusedMeshIncomplete", L"The start was refused because not every player is connected." },
+	{ "lobby.not_host", "GO:StartRefusedNotOwner", L"The start was refused because you are no longer the host." },
+	{ "not_found", "GO:StartRefusedNoLobby", L"The start was refused because the lobby no longer exists." },
+	{ "lobby.not_member", "GO:StartRefusedNoLobby", L"The start was refused because the lobby no longer exists." },
+	{ "lobby.already_started", "GO:StartRefusedAlreadyStarted", L"The match has already started." },
+	{ "lobby.not_ready", "GO:StartRefusedNotReady", L"The start was refused because not every player is ready." },
+	{ "lobby.mesh_incomplete", "GO:StartRefusedMeshIncomplete", L"The start was refused because not every player is connected." },
 	{ nullptr, "GO:StartRefused", L"The start was refused by the service." }
 };
 
@@ -1452,6 +1300,221 @@ static void StartPressed()
 }
 
 
+static Bool syncingOptions = FALSE;
+static const Int CAMERA_HEIGHT_PRESETS[] = { GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM, 400, 500, 600, 800, 1000 };
+
+static GameWindow *buttonEditLobby = nullptr;
+static GameWindow *staticTextGameName = nullptr;
+// The observer setting the army lists were last filled for, or -1 before the first fill.
+static Int s_armyListsObservers = -1;
+static GameWindow *cameraHeightLabel = nullptr;
+static GameWindow *comboBoxCameraHeight = nullptr;
+
+// The slash commands and the edit popup change the lobby through the same functions. A null value keeps that setting.
+Bool GenOnlineApplyLobbyDetails(const UnicodeString *newName, const Bool *friendsOnly)
+{
+	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->CanChangeLobbySettings())
+	{
+		return FALSE;
+	}
+
+	const bool friends = friendsOnly != nullptr && *friendsOnly;
+	lobby->UpdateCurrentLobbyNameAndAccess(newName, friendsOnly != nullptr ? &friends : nullptr);
+	return TRUE;
+}
+
+static Bool applyLobbyAccess(Bool friendsOnly)
+{
+	return GenOnlineApplyLobbyDetails(nullptr, &friendsOnly);
+}
+
+static Bool applyMaxCameraHeight(Int height)
+{
+	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->IsHost() || height < GENONLINE_MIN_LOBBY_CAMERA_ZOOM || height > GENONLINE_MAX_LOBBY_CAMERA_ZOOM)
+	{
+		return FALSE;
+	}
+
+	GenOnlineServicesManager::Settings.Save_Camera_MaxHeight_WhenLobbyHost((float)height);
+	lobby->UpdateCurrentLobbyMaxCameraHeight((uint16_t)height);
+	return TRUE;
+}
+
+// A null password removes it. The service validates the owner too, so the client check only picks the message.
+LobbyPasswordResult GenOnlineChangeLobbyPassword(const UnicodeString *newPassword)
+{
+	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	GenOnlineAuthInterface *auth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+	std::shared_ptr<WebSocket> ws = GenOnlineServicesManager::GetWebSocket();
+	if (lobby == nullptr || auth == nullptr || ws == nullptr)
+	{
+		return LOBBY_PASSWORD_OFFLINE;
+	}
+
+	LobbyEntry &entry = lobby->GetCurrentLobby();
+	if (entry.owner != auth->GetUserID())
+	{
+		return LOBBY_PASSWORD_NOT_HOST;
+	}
+
+	if (newPassword == nullptr)
+	{
+		if (!entry.passworded)
+		{
+			return LOBBY_PASSWORD_NONE_SET;
+		}
+
+		ws->SendData_RemoveLobbyPassword();
+		return LOBBY_PASSWORD_APPLIED;
+	}
+
+	const std::wstring trimmed = GenOnlineTrimLobbyPassword(newPassword->str());
+	if (trimmed.empty() || trimmed.size() > GENONLINE_LOBBY_MAX_PASSWORD_LENGTH)
+	{
+		return LOBBY_PASSWORD_BAD_LENGTH;
+	}
+
+	UnicodeString password(trimmed.c_str());
+	ws->SendData_ChangeLobbyPassword(password);
+	return LOBBY_PASSWORD_APPLIED;
+}
+
+// The edit button in the screen header draws the pencil button of the UI kit.
+static void editLobbyButtonDraw(GameWindow *window, WinInstanceData *instData)
+{
+	Int x, y, width, height;
+	window->winGetScreenPosition(&x, &y);
+	window->winGetSize(&width, &height);
+
+	const char *imageName = "GOEditLobbyEnabled";
+	if (!BitIsSet(window->winGetStatus(), WIN_STATUS_ENABLED))
+	{
+		imageName = "GOEditLobbyDisabled";
+	}
+	else if (BitIsSet(instData->getState(), WIN_STATE_SELECTED))
+	{
+		imageName = "GOEditLobbyPushed";
+	}
+	else if (BitIsSet(instData->getState(), WIN_STATE_HILITED))
+	{
+		imageName = "GOEditLobbyHilite";
+	}
+
+	if (const Image *image = TheMappedImageCollection->findImageByName(imageName))
+	{
+		TheWindowManager->winDrawImage(image, x, y, x + width, y + height);
+	}
+}
+
+static void populateCameraHeightCombo(Int current)
+{
+	GadgetComboBoxReset(comboBoxCameraHeight);
+	Int selected = 0;
+	Bool currentAdded = FALSE;
+	auto add = [&](Int value)
+	{
+		UnicodeString text;
+		text.format(L"%d", value);
+		const Int index = GadgetComboBoxAddEntry(comboBoxCameraHeight, text, GameSpyColor[GSCOLOR_DEFAULT]);
+		GadgetComboBoxSetItemData(comboBoxCameraHeight, index, (void *)(intptr_t)value);
+		if (value == current)
+		{
+			selected = index;
+			currentAdded = TRUE;
+		}
+	};
+	for (Int preset : CAMERA_HEIGHT_PRESETS)
+	{
+		if (!currentAdded && current < preset)
+		{
+			add(current);
+		}
+		add(preset);
+	}
+	if (!currentAdded)
+	{
+		add(current);
+	}
+	GadgetComboBoxSetSelectedPos(comboBoxCameraHeight, selected, TRUE);
+}
+
+// Shows the lobby camera height in the combo, for the host and for everyone else.
+static void syncCameraHeight()
+{
+	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	if (lobby == nullptr || comboBoxCameraHeight == nullptr)
+	{
+		return;
+	}
+
+	const LobbyEntry &entry = lobby->GetCurrentLobby();
+	syncingOptions = TRUE;
+
+	Int selected = -1;
+	const Int height = entry.max_cam_height == 0 ? GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM : entry.max_cam_height;
+	GadgetComboBoxGetSelectedPos(comboBoxCameraHeight, &selected);
+	if (selected < 0 || (Int)(intptr_t)GadgetComboBoxGetItemData(comboBoxCameraHeight, selected) != height)
+	{
+		populateCameraHeightCombo(height);
+	}
+
+	syncingOptions = FALSE;
+}
+
+static void updateCameraHeightEnables(Bool canEdit)
+{
+	for (GameWindow *window : { cameraHeightLabel, comboBoxCameraHeight })
+	{
+		if (window != nullptr)
+		{
+			window->winEnable(canEdit);
+		}
+	}
+}
+
+static void handleCameraHeightSelection()
+{
+	Int selected = -1;
+	GadgetComboBoxGetSelectedPos(comboBoxCameraHeight, &selected);
+	if (selected >= 0)
+	{
+		applyMaxCameraHeight((Int)(intptr_t)GadgetComboBoxGetItemData(comboBoxCameraHeight, selected));
+	}
+}
+
+static void initCameraHeight()
+{
+	auto find = [](const char *name)
+	{
+		AsciiString full;
+		full.format("GameSpyGameOptionsMenu.wnd:%s", name);
+		return TheWindowManager->winGetWindowFromId(parentWOLGameSetup, TheNameKeyGenerator->nameToKey(full));
+	};
+	buttonEditLobby = find("ButtonEditLobby");
+	cameraHeightLabel = find("MaxCameraHeightLabel");
+	comboBoxCameraHeight = find("ComboBoxMaxCameraHeight");
+
+	// Layout text is a text label key, so plain label text is set here.
+	if (buttonEditLobby != nullptr)
+	{
+		buttonEditLobby->winSetText(UnicodeString::TheEmptyString);
+		buttonEditLobby->winSetDrawFunc(editLobbyButtonDraw);
+		buttonEditLobby->winSetTooltip(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineEditLobbyTooltip", L"Edit the lobby name, access and password"));
+	}
+	if (cameraHeightLabel != nullptr)
+	{
+		GadgetStaticTextSetText(cameraHeightLabel, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineCameraHeight", L"Camera height"));
+	}
+
+	if (comboBoxCameraHeight != nullptr)
+	{
+		populateCameraHeightCombo(GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM);
+	}
+	syncCameraHeight();
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Update options on screen */
 //-------------------------------------------------------------------------------------------------
@@ -1469,6 +1532,11 @@ void GenOnlineDisplayGameOptions()
 	}
 
 	ForkLobbyRulesRefresh();
+
+	if (staticTextGameName != nullptr)
+	{
+		GadgetStaticTextSetText(staticTextGameName, theGame->getGameName());
+	}
 
 	const GameSlot *localSlot = NULL;
 	if (theGame->getLocalSlotNum() >= 0)
@@ -1495,12 +1563,16 @@ void GenOnlineDisplayGameOptions()
   {
   	GadgetCheckBoxSetChecked(checkBoxUseStats, isUsingStats);
     checkBoxUseStats->winSetTooltip( GenOnlineUseStatsTooltip( isUsingStats ) );
+    setStatsInfo(isUsingStats);
   }
 
   Bool oldFactionsOnly = theGame->oldFactionsOnly();
-  if (GadgetCheckBoxIsChecked(checkBoxLimitArmies) != oldFactionsOnly)
+  const Bool factionsChanged = GadgetCheckBoxIsChecked(checkBoxLimitArmies) != oldFactionsOnly;
+  const Bool observersChanged = s_armyListsObservers != (theGame->getAllowObservers() ? 1 : 0);
+  if (factionsChanged || observersChanged)
   {
     GadgetCheckBoxSetChecked(checkBoxLimitArmies, oldFactionsOnly);
+    s_armyListsObservers = theGame->getAllowObservers() ? 1 : 0;
     // Repopulate the lists of available armies, since the old list is now wrong
     for (Int i = 0; i < MAX_SLOTS; i++)
     {
@@ -1534,6 +1606,8 @@ void GenOnlineDisplayGameOptions()
   }
 
   DEBUG_ASSERTCRASH( index < itemCount, ("Could not find new starting cash amount %d in list", theGame->getStartingCash().countMoney() ) );
+
+  syncCameraHeight();
 }
 
 
@@ -1585,7 +1659,7 @@ static void WOLRefreshConnectionIndicators(void)
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Draws the connection indicator: a spinner while connecting, a warning triangle on failure, else signal bars. */
+/** Draws the connection indicator: a spinner while connecting, the kit warning icon on failure, else signal bars. */
 //-------------------------------------------------------------------------------------------------
 static void WOLConnectionIndicatorDraw(GameWindow *window, WinInstanceData *instData)
 {
@@ -1614,7 +1688,7 @@ static void WOLConnectionIndicatorDraw(GameWindow *window, WinInstanceData *inst
     if (cell.ready)
         frameColor = GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(56, 224, 122, 255));
     else if (cell.human)
-        frameColor = GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 75, 255, 255));
+        frameColor = GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 55, 168, 255));
     TheWindowManager->winFillRect(frameColor, 1.0f, x, y, x + width, y + frameWidth);
     TheWindowManager->winFillRect(frameColor, 1.0f, x, y + height - frameWidth, x + width, y + height);
     TheWindowManager->winFillRect(frameColor, 1.0f, x, y + frameWidth, x + frameWidth, y + height - frameWidth);
@@ -1628,7 +1702,6 @@ static void WOLConnectionIndicatorDraw(GameWindow *window, WinInstanceData *inst
     const Int gap = (width - 2 * size) / 3;
     const Int left = x + 2 * gap + size;
     const Int top = y + (height - size) / 2;
-    const Real centerX = left + size * 0.5f;
     const Int state = connectionIndicatorState[slot];
 
     if (iconCellShield != nullptr)
@@ -1643,16 +1716,9 @@ static void WOLConnectionIndicatorDraw(GameWindow *window, WinInstanceData *inst
     }
     else if (state == CONNECTION_INDICATOR_WARNING)
     {
-        const Color amber = GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 190, 0, 255));
-        const Int apexY = top + (Int)(size * 0.1f);
-        const Int baseY = top + (Int)(size * 0.9f);
-        const Int baseLeft = left + (Int)(size * 0.05f);
-        const Int baseRight = left + (Int)(size * 0.95f);
-        TheDisplay->drawLine((Int)centerX, apexY, baseLeft, baseY, 1.5f, amber);
-        TheDisplay->drawLine((Int)centerX, apexY, baseRight, baseY, 1.5f, amber);
-        TheDisplay->drawLine(baseLeft, baseY, baseRight, baseY, 1.5f, amber);
-        TheDisplay->drawLine((Int)centerX, top + (Int)(size * 0.38f), (Int)centerX, top + (Int)(size * 0.66f), 2.0f, amber);
-        TheDisplay->drawFillRect((Int)centerX - 1, top + (Int)(size * 0.73f), 2, 2, amber);
+        // The kit glyph is white, so it takes the notice colour of the theme.
+        if (const Image *warning = TheMappedImageCollection->findImageByName("GOConnectionWarning"))
+            TheDisplay->drawImage(warning, left, top, left + size, top + size, GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 190, 0, 255)));
     }
     else
     {
@@ -1671,7 +1737,7 @@ static void RowButtonTooltip(GameWindow *window, WinInstanceData *instData, Unsi
 		}
 		if (banButton[i] == window)
 		{
-			TheMouse->setCursorTooltip(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSetupBanTooltip", L"Ban: removes the player and blocks them from rejoining this game"), -1, NULL);
+			TheMouse->setCursorTooltip(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSetupKeepOutTooltip", L"Keep out: removes the player and stops them rejoining this game"), -1, NULL);
 			return;
 		}
 	}
@@ -1693,7 +1759,16 @@ static void RowButtonDraw(GameWindow *window, WinInstanceData *instData)
 	window->winGetSize(&width, &height);
 
 	const Bool hovered = BitIsSet(instData->getState(), WIN_STATE_HILITED);
-	const Color color = hovered ? GameMakeColor(255, 255, 255, 255) : GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 75, 255, 255));
+
+	// The kick button shares the close button art of the UI kit and the keep out button has its own kit image.
+	const char *imageName = isBan ? (hovered ? "GOKeepOutHilite" : "GOKeepOutEnabled") : (hovered ? "XbuttonHilite" : "XbuttonEnabled");
+	if (const Image *image = TheMappedImageCollection->findImageByName(imageName))
+	{
+		TheWindowManager->winDrawImage(image, x, y, x + width, y + height);
+		return;
+	}
+
+	const Color color = hovered ? GameMakeColor(255, 255, 255, 255) : GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 55, 168, 255));
 	const Int frameWidth = (std::max)(1, GameWindowManager::winScaleLayoutSize(1));
 	TheWindowManager->winFillRect(color, 1.0f, x, y, x + width, y + frameWidth);
 	TheWindowManager->winFillRect(color, 1.0f, x, y + height - frameWidth, x + width, y + height);
@@ -1793,8 +1868,8 @@ static Bool handleRowButton(Int controlID)
 				return TRUE;
 
 			pendingBanUserID = slot->m_userID;
-			UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:GOSetupBanConfirm", L"Ban %ls from this game?", slot->getName().str());
-			MessageBoxYesNo(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSetupBanTitle", L"Ban Player"), body, banConfirmed, nullptr);
+			UnicodeString body = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GUI:GOSetupKeepOutConfirm", L"Keep %ls out of this game?", slot->getName().str());
+			MessageBoxYesNo(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSetupKeepOutTitle", L"Keep Player Out"), body, banConfirmed, nullptr);
 			return TRUE;
 		}
 	}
@@ -1828,9 +1903,6 @@ static void updateReadyInfo(GenOnlineGame *game)
 
 void GenOnlineDisplaySlotList(void)
 {
-    // TODO_GENONLINE
-    //if (!parentWOLGameSetup || !TheGameSpyInfo->getCurrentStagingRoom())
-    //	return;
 
     GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
     GenOnlineGame* game = pLobbyInterface == nullptr ? nullptr : pLobbyInterface->GetCurrentGame();
@@ -1963,6 +2035,7 @@ void GenOnlineInitGameGadgets()
   checkBoxLimitArmies->winEnable( false );
   // Ditto use stats
   checkBoxUseStats->winEnable( false );
+  checkBoxUseStats->winHide( TRUE );
 
   Int isUsingStats = theGameInfo->getUseStats();
 
@@ -1999,11 +2072,16 @@ void GenOnlineInitGameGadgets()
 #endif
 
 	windowMap->winSetTooltipFunc(MapSelectorTooltip);
-
-	GameWindow *staticTextTitle = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, staticTextTitleID );
-	if (staticTextTitle)
+	if (windowMap->winGetDrawFunc() != drawSetupMapWindow)
 	{
-		GadgetStaticTextSetText(staticTextTitle, theGameInfo->getGameName());
+		s_setupMapWindowDraw = windowMap->winGetDrawFunc();
+		windowMap->winSetDrawFunc(drawSetupMapWindow);
+	}
+
+	staticTextGameName = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, staticTextTitleID );
+	if (staticTextGameName)
+	{
+		GadgetStaticTextSetText(staticTextGameName, theGameInfo->getGameName());
 	}
 
 	// GenOnline @feature arcticdolphin 22/11/2026 The Game panel header and its info block replace the title shield.
@@ -2030,6 +2108,8 @@ void GenOnlineInitGameGadgets()
 		{
 			const Color labelColor = GameMakeColor(170, 178, 205, 255);
 			const Color valueColor = GameMakeColor(254, 254, 254, 255);
+			GadgetListBoxAddEntryText(listboxInfo, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSetupStats", L"Stats"), labelColor, -1, INFO_COLUMN_LABEL);
+			setStatsInfo(theGameInfo->getUseStats());
 			const Int anticheatRow = GadgetListBoxAddEntryText(listboxInfo, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSetupAnticheat", L"Anti-cheat"), labelColor, -1, INFO_COLUMN_LABEL);
 			if (shieldImage != nullptr)
 			{
@@ -2040,6 +2120,8 @@ void GenOnlineInitGameGadgets()
 			setInfoCell(readyRow, INFO_COLUMN_VALUE, UnicodeString(L" "), valueColor);
 		}
 	}
+
+	initCameraHeight();
 
 	if (!theGameInfo)
 	{
@@ -2138,11 +2220,6 @@ void GenOnlineInitGameGadgets()
 		banButton[i]->winSetDrawFunc(RowButtonDraw);
 		banButton[i]->winHide(TRUE);
 
-//		tmpString.format("GameSpyGameOptionsMenu.wnd:ButtonStartPosition%d", i);
-//		buttonStartPositionID[i] = TheNameKeyGenerator->nameToKey( tmpString );
-//		buttonStartPosition[i] = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, buttonStartPositionID[i] );
-//		DEBUG_ASSERTCRASH(buttonStartPosition[i], ("Could not find the ButtonStartPosition[%d]",i ));
-
 		tmpString.format("GameSpyGameOptionsMenu.wnd:ButtonMapStartPosition%d", i);
 		buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey( tmpString );
 		buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, buttonMapStartPositionID[i] );
@@ -2164,14 +2241,14 @@ void GenOnlineInitGameGadgets()
 	}
 		//GadgetButtonSetEnabledColor(buttonAccept[0], GameSpyColor[GSCOLOR_ACCEPT_TRUE]);
 
-		// TODO_GENONLINE: Where does this happen in the normal game?
 	for (Int i = 0; i < MAX_SLOTS; i++)
 	{
-		PopulatePlayerTemplateComboBox(i, comboBoxPlayerTemplate, theGameInfo, TRUE);
+		PopulatePlayerTemplateComboBox(i, comboBoxPlayerTemplate, theGameInfo, theGameInfo->getAllowObservers());
 
 		// Make sure selections are up to date on all machines
 		handlePlayerTemplateSelection(i, true);
 	}
+	s_armyListsObservers = theGameInfo->getAllowObservers() ? 1 : 0;
 }
 
 void GenOnlineDeinitGameGadgets()
@@ -2179,6 +2256,11 @@ void GenOnlineDeinitGameGadgets()
 	// The layout destroys these windows.
 	listboxInfo = nullptr;
 	iconCellShield = nullptr;
+	buttonEditLobby = nullptr;
+	staticTextGameName = nullptr;
+	s_armyListsObservers = -1;
+	cameraHeightLabel = nullptr;
+	comboBoxCameraHeight = nullptr;
 	parentWOLGameSetup = nullptr;
 	buttonChat = nullptr;
 	buttonSelectMap = nullptr;
@@ -2443,32 +2525,11 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 
 		// check if we were disconnected
 
-		// TODO_GENONLINE: Handle disconnected
-		/*
-		Int disconReason;
-		if (TheGameSpyInfo->isDisconnectedAfterGameStart(&disconReason))
-		{
-			AsciiString disconMunkee;
-			disconMunkee.format("GUI:GSDisconReason%d", disconReason);
-			UnicodeString title, body;
-			title = TheGameText->fetch( "GUI:GSErrorTitle" );
-			body = TheGameText->fetch( disconMunkee );
-			GameSpyCloseAllOverlays();
-			GSMessageBoxOk( title, body );
-			TheGameSpyInfo->reset();
-			DEBUG_LOG(("WOLGameSetupMenuInit() - game was in progress, and we were disconnected, so pop immediate back to main menu"));
-			TheShell->popImmediate();
-			return;
-		}
-		*/
-
 		// If we init while the game is in progress, we are really returning to the menu
 		// after the game.  So, we pop the menu and go back to the lobby.  Whee!
 		DEBUG_LOG(("WOLGameSetupMenuInit() - game was in progress, so pop immediate back to lobby"));
 		TheShell->popImmediate();
 
-		// TODO_GENONLINE: Only do this if still connected to service
-		//if (TheGameSpyPeerMessageQueue && TheGameSpyPeerMessageQueue->isConnected())
 		{
 			DEBUG_LOG(("We're still connected, so pushing back on the lobby"));
 			TheShell->push("Menus/GenOnlineCustomLobby.wnd", TRUE);
@@ -2490,12 +2551,9 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 	EnableSlotListUpdates(FALSE);
 	GenOnlineInitGameGadgets();
 	EnableSlotListUpdates(TRUE);
-	// TODO_GENONLINE
-
 	//The dialog needs to react differently depending on whether it's the host or not.
 	TheMapCache->updateCache();
 
-	// TODO_GENONLINE
 	GenOnlineGame* game = pLobbyInterface == nullptr ? nullptr : pLobbyInterface->GetCurrentGame();
 	if (game == nullptr)
 	{
@@ -2509,16 +2567,8 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 
 	if (bIsHost)
 	{
-		// TODO_GENONLINE
-		/*
-		OptionPreferences natPref;
-		CustomMatchPreferences customPref;
-		game->setMap(customPref.getPreferredMap());
-		*/
 
-		// TODO_GENONLINE: Preferred color & factionsupport
-		hostSlot->setColor(0);
-		hostSlot->setPlayerTemplate(PLAYERTEMPLATE_RANDOM);
+		// The host slot keeps the colour and army of the lobby state that the create already applied.
 		//hostSlot->setNATBehavior((FirewallHelperClass::FirewallBehaviorType)natPref.getFirewallBehavior());
 		hostSlot->setPingString(UnicodeString(L"TODO_GENONLINE"));
 
@@ -2560,8 +2610,6 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 			slot->setState( SLOT_OPEN );
 		}
 
-		// TODO_GENONLINE: preferred map support
-		//AsciiString lowerMap = getDefaultOfficialMap();
 		AsciiString lowerMap = game->getMap();
 		//AsciiString lowerMap = customPref.getPreferredMap();
 		lowerMap.toLower();
@@ -2599,24 +2647,6 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 		AsciiString asciiMap = game->getMap();
 		asciiMap.toLower();
 
-		/*
-		req.peerRequestType = PeerRequest::PEERREQUEST_UTMPLAYER;
-		req.UTM.isStagingRoom = TRUE;
-		req.id = "REQ/";
-		req.nick = aName.str();
-		options.format("PlayerTemplate=%d", customPref.getPreferredFaction());
-		req.options = options.str();
-		TheGameSpyPeerMessageQueue->addRequest(req);
-		options.format("Color=%d", customPref.getPreferredColor());
-		req.options = options.str();
-		TheGameSpyPeerMessageQueue->addRequest(req);
-		options.format("NAT=%d", natPref.getFirewallBehavior());
-		req.options = options.str();
-		TheGameSpyPeerMessageQueue->addRequest(req);
-		options.format("Ping=%s", TheGameSpyInfo->getPingString().str());
-		req.options = options.str();
-		TheGameSpyPeerMessageQueue->addRequest(req);
-		*/
 		game->setMapCRC( game->getMapCRC() );		// force a recheck
 		game->setMapSize( game->getMapSize() ); // of if we have the map
 
@@ -2652,9 +2682,6 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 
 	initDone = true;
 
-	// TODO_GENONLINE
-	//TheGameSpyInfo->setGameOptions();
-	//TheShell->registerWithAnimateManager(parentWOLGameSetup, WIN_ANIMATION_SLIDE_TOP, TRUE);
 	GenOnlinePositionStartSpots();
 
 	GenOnlineLastSlotlistTime = 0;
@@ -2693,7 +2720,10 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
     {
         if (pLobbyInterface->IsHost())
         {
-			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby access: Anyone can join. Use /friendsonly to limit the lobby to friends."), GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
+			const Bool friendsOnly = pLobbyInterface->GetCurrentLobby().friends_only;
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, friendsOnly
+				? UnicodeString(L"Lobby access: Friends only. Use /public to let anyone join.")
+				: UnicodeString(L"Lobby access: Anyone can join. Use /friendsonly to limit the lobby to friends."), GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
         }
     }
     
@@ -2767,25 +2797,8 @@ static void shutdownComplete( WindowLayout *layout )
 
 	if (nextScreen != NULL)
 	{
-		// TODO_GENONLINE: Handle disconnect again
-		if (false)
-		//if (!TheGameSpyPeerMessageQueue || !TheGameSpyPeerMessageQueue->isConnected())
-		{
-			DEBUG_LOG(("GameSetup shutdownComplete() - skipping push because we're disconnected"));
-		}
-		else
-		{
-			TheShell->push(nextScreen);
-		}
+		TheShell->push(nextScreen);
 	}
-
-	/*
-	if (launchGameNext)
-	{
-		TheGenOnlineGame->launchGame();
-		TheGameSpyInfo->leaveStagingRoom();
-	}
-	*/
 
 	nextScreen = NULL;
 
@@ -2799,6 +2812,12 @@ void GenOnlineGameSetupMenuShutdown( WindowLayout *layout, void *userData )
 	GenOnlineUserSectionHide();
 	s_gameSetupMenuOpen = FALSE;
 	GenOnlineCloseRightClickMenus();
+
+	GenOnlineSocialInterface* pSocialInterface = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
+	if (pSocialInterface != nullptr)
+	{
+		pSocialInterface->RegisterForCallback_OnNumberGlobalNotificationsChanged(nullptr);
+	}
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 
 	if (pLobbyInterface != nullptr)
@@ -2940,9 +2959,25 @@ static void UpdateStartControls()
 		settingsOpen = TheGenOnlineGame->GetCountdownRemainingMs() > 1000;
 	}
 
+	// A client toggles its ready state with this button: the label names what the next click does and the button stays pressed while the client is ready.
+	const GameSlot *localSlot = TheGenOnlineGame->getConstSlot(TheGenOnlineGame->getLocalSlotNum());
+	const bool accepted = !isHost && localSlot != nullptr && localSlot->isAccepted();
+	const UnicodeString readyLabel = isHost ? TheGameText->fetch("GUI:Start")
+		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"Unaccept") : TheGameText->fetch("GUI:Accept");
 	buttonStart->winSetText(failed ? UnicodeString(L"Retry connections")
 		: !peersConnected ? UnicodeString(L"Connecting...")
-		: !connected ? UnicodeString(L"Updating players...") : TheGameText->fetch(isHost ? "GUI:Start" : "GUI:Accept"));
+		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"Updating players...") : readyLabel);
+	const bool pressed = accepted && connected && !failed && phase == EStartPhase::Idle;
+	if (pressed)
+	{
+		buttonStart->winSetStatus(WIN_STATUS_CHECK_LIKE);
+		GadgetCheckLikeButtonSetVisualCheck(buttonStart, TRUE);
+	}
+	else if (BitIsSet(buttonStart->winGetStatus(), WIN_STATUS_CHECK_LIKE))
+	{
+		GadgetCheckLikeButtonSetVisualCheck(buttonStart, FALSE);
+		buttonStart->winClearStatus(WIN_STATUS_CHECK_LIKE);
+	}
 	if (phase != EStartPhase::Idle)
 	{
 		buttonStart->winEnable(FALSE);
@@ -2959,8 +2994,19 @@ static void UpdateStartControls()
 	buttonBack->winEnable(settingsOpen);
 	const bool canChangeSettings = lobby->CanChangeLobbySettings();
 	buttonSelectMap->winEnable(canChangeSettings && phase == EStartPhase::Idle);
-	comboBoxStartingCash->winEnable(canChangeSettings && settingsOpen);
-	checkBoxLimitSuperweapons->winEnable(canChangeSettings && settingsOpen);
+	// Recorded stats games never allow a starting cash or superweapon change.
+	bool statsLocked = false;
+#if !defined(GENONLINE_ALLOW_ALL_SETTINGS_FOR_STATS_MATCHES)
+	statsLocked = TheGenOnlineGame->getUseStats();
+#endif
+	comboBoxStartingCash->winEnable(canChangeSettings && settingsOpen && !statsLocked);
+	checkBoxLimitSuperweapons->winEnable(canChangeSettings && settingsOpen && !statsLocked);
+	updateCameraHeightEnables(canChangeSettings && settingsOpen);
+	if (buttonEditLobby != nullptr)
+	{
+		buttonEditLobby->winHide(!canChangeSettings);
+		buttonEditLobby->winEnable(canChangeSettings && settingsOpen && phase == EStartPhase::Idle);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2979,7 +3025,7 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 		{
 			bool bForceShutdown = true;
 			GenOnlineGameSetupMenuShutdown(layout, (void*)&bForceShutdown); // userdata is 'force shutdown'
-			TearDownGeneralsOnline();
+			TearDownGenOnline();
 
 			TheShell->pop();
 			return;
@@ -3126,51 +3172,6 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 WindowMsgHandledType GenOnlineGameSetupMenuInput( GameWindow *window, UnsignedInt msg,
 																			 WindowMsgData mData1, WindowMsgData mData2 )
 {
-	/*
-	switch( msg )
-	{
-
-		//-------------------------------------------------------------------------------------------------
-		case GWM_RIGHT_UP:
-		{
-			if (buttonPushed)
-				break;
-
-			GameWindow *control = (GameWindow *)mData1;
-			NameKeyType controlID = (NameKeyType)control->winGetWindowId();
-			DEBUG_LOG(("GWM_RIGHT_UP for control %d(%s)", controlID, TheNameKeyGenerator->keyToName(controlID).str()));
-			break;
-		}
-
-		// --------------------------------------------------------------------------------------------
-		case GWM_CHAR:
-		{
-			UnsignedByte key = mData1;
-			UnsignedByte state = mData2;
-			if (buttonPushed)
-				break;
-
-			switch( key )
-			{
-				// ----------------------------------------------------------------------------------------
-				case KEY_ESC:
-				{
-					//
-					// send a simulated selected event to the parent window of the
-					// back/exit button
-					//
-					if( BitIsSet( state, KEY_STATE_UP ) )
-					{
-						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
-																							(WindowMsgData)buttonBack, buttonBackID );
-					}
-					// don't let key fall through anywhere else
-					return MSG_HANDLED;
-				}
-			}
-		}
-	}
-	*/
 	return MSG_IGNORED;
 }
 
@@ -3250,7 +3251,7 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"/maxcameraheight <value> - Set the camera height limit (host only)."), helpColor, -1, -1);
 		ForkLobbyRulesAddHelp(GenOnlineListboxGameSetupChat, helpColor);
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"/net - Show how you reach each player. /net transport, /net relay, /net gns ice and /net reset change your settings."), helpColor, -1, -1);
-		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"/support - Open the GeneralsOnline Discord."), helpColor, -1, -1);
+		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"/support - Open the Generals Online Discord."), helpColor, -1, -1);
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"/help - Show these commands. You can also use /commands."), helpColor, -1, -1);
 		return TRUE; // was a slash command
 	}
@@ -3273,124 +3274,63 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 		return TRUE; // was a slash command
 	}
 	else if (token == "friendsonly")
-    {
-        GenOnlineServicesManager* pOnlineServicesMgr = GenOnlineServicesManager::GetInstance();
-		if (pOnlineServicesMgr != nullptr)
+	{
+		if (applyLobbyAccess(TRUE))
 		{
-			GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-
-			if (pLobbyInterface != nullptr)
-			{
-				if (pLobbyInterface->IsInLobby())
-				{
-					if (pLobbyInterface->IsHost()) // NOTE: this is checked service side too, but we might as well not make the call to reduce resource usage
-					{
-						GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby access: Friends only. Use /public to let anyone join."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
-						pLobbyInterface->SetJoinability(ELobbyJoinability::LobbyJoinability_FriendsOnly);
-					}
-				}
-			}
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby access: Friends only. Use /public to let anyone join."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
 		}
 		return TRUE; // was a slash command
 	}
-    else if (token == "public")
-    {
-        GenOnlineServicesManager* pOnlineServicesMgr = GenOnlineServicesManager::GetInstance();
-        if (pOnlineServicesMgr != nullptr)
-        {
-            GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-
-            if (pLobbyInterface != nullptr)
-            {
-                if (pLobbyInterface->IsInLobby())
-                {
-					if (pLobbyInterface->IsHost()) // NOTE: this is checked service side too, but we might as well not make the call to reduce resource usage
-                    {
-						GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby access: Anyone can join. Use /friendsonly to limit the lobby to friends."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
-						pLobbyInterface->SetJoinability(ELobbyJoinability::LobbyJoinability_Public);
-                    }
-                }
-            }
-        }
+	else if (token == "public")
+	{
+		if (applyLobbyAccess(FALSE))
+		{
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby access: Anyone can join. Use /friendsonly to limit the lobby to friends."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
+		}
 		return TRUE; // was a slash command
-    }
+	}
 	else if (token == "maxcameraheight" && uText.getLength() > 17)
 	{
-		GenOnlineServicesManager* pOnlineServicesMgr = GenOnlineServicesManager::GetInstance();
-		if (pOnlineServicesMgr != nullptr)
+		GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+		if (pLobbyInterface != nullptr && pLobbyInterface->IsInLobby())
 		{
-			GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-
-			if (pLobbyInterface != nullptr)
+			if (!pLobbyInterface->IsHost())
 			{
-				if (pLobbyInterface->IsInLobby())
+				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+				return TRUE; // was a slash command
+			}
+
+			AsciiString asciiVal;
+			asciiVal.translate(UnicodeString(uText.str() + 17)); // skip the command
+
+			// The value stops growing past the maximum so a long digit string cannot overflow.
+			Int newCameraHeight = 0;
+			bool bIsNumber = true;
+			for (int i = 0; i < asciiVal.getLength(); ++i)
+			{
+				const char thisChar = asciiVal.getCharAt(i);
+				if (!std::isdigit((unsigned char)thisChar))
 				{
-					if (pLobbyInterface->IsHost())
-					{
-						UnicodeString val = UnicodeString(uText.str() + 17); // skip the command
-						
-						AsciiString asciiVal;
-						asciiVal.translate(val);
-
-						bool bIsNumber = true;
-
-						for (int i = 0; i < asciiVal.getLength(); ++i)
-						{
-							char thisChar = asciiVal.getCharAt(i);
-							if (!std::isdigit((unsigned char)thisChar))
-							{
-								bIsNumber = false;
-								break;
-							}
-						}
-
-						if (bIsNumber)
-						{
-							int newCameraHeight = atoi(asciiVal.str());
-
-							if (newCameraHeight < GENONLINE_MIN_LOBBY_CAMERA_ZOOM || newCameraHeight > GENONLINE_MAX_LOBBY_CAMERA_ZOOM)
-							{
-								UnicodeString msg;
-								msg.format(L"Camera height: Enter a value from %d to %d.", GENONLINE_MIN_LOBBY_CAMERA_ZOOM, GENONLINE_MAX_LOBBY_CAMERA_ZOOM);
-								GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, msg, GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
-								return TRUE; // was a slash command
-							}
-							else
-							{
-								// save locally
-								GenOnlineServicesManager::Settings.Save_Camera_MaxHeight_WhenLobbyHost((float)newCameraHeight);
-
-								// update lobby
-								pLobbyInterface->UpdateCurrentLobbyMaxCameraHeight((uint16_t)newCameraHeight);
-							}
-						}
-						else
-						{
-							GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: Enter a number."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
-							return TRUE; // was a slash command
-						}
-						
-					}
-					else
-					{
-						GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
-						return TRUE; // was a slash command
-					}
+					bIsNumber = false;
+					break;
 				}
+				newCameraHeight = (std::min)(newCameraHeight * 10 + (thisChar - '0'), GENONLINE_MAX_LOBBY_CAMERA_ZOOM + 1);
+			}
+
+			if (!bIsNumber)
+			{
+				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Camera height: Enter a number."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+			}
+			else if (!applyMaxCameraHeight(newCameraHeight))
+			{
+				UnicodeString msg;
+				msg.format(L"Camera height: Enter a value from %d to %d.", GENONLINE_MIN_LOBBY_CAMERA_ZOOM, GENONLINE_MAX_LOBBY_CAMERA_ZOOM);
+				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, msg, GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
 			}
 		}
 
 		return TRUE; // was a slash command
 	}
-	// else if (token == "leave")
-	// {
-	// 	return TRUE;
-	// }
-	// else if (token == "quit")
-	// {
-	// 	TheGameEngine->setQuitting(TRUE);
-	// 	return TRUE;
-	// }
 	else if (token == "steam" || token == "advnet")
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[ADV NET STATS] Writing advanced networking stats:");
@@ -3410,71 +3350,38 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 	else if (token == "setpassword" && uText.getLength() > 13)
 	{
 		UnicodeString newPassword(uText.str() + 13); // skip the /setpassword and space
-
-		GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-		GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
-		if (pLobbyInterface != nullptr && pAuthInterface != nullptr)
+		const LobbyPasswordResult result = GenOnlineChangeLobbyPassword(&newPassword);
+		if (result == LOBBY_PASSWORD_BAD_LENGTH)
 		{
-			LobbyEntry& theLobby = pLobbyInterface->GetCurrentLobby();
-
-			// This is just done clientside to show an error message, server validates it also
-			if (theLobby.owner == pAuthInterface->GetUserID())
-			{
-				if (newPassword.getLength() == 0 || newPassword.getLength() > GENONLINE_LOBBY_MAX_PASSWORD_LENGTH)
-				{
-					UnicodeString errorMsg;
-					errorMsg.format(L"Lobby password: Use 1 to %d characters.", GENONLINE_LOBBY_MAX_PASSWORD_LENGTH);
-					GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, errorMsg, GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
-				}
-				else
-				{
-					std::shared_ptr<WebSocket>  pWS = GenOnlineServicesManager::GetWebSocket();
-					if (pWS != nullptr)
-					{
-						pWS->SendData_ChangeLobbyPassword(newPassword);
-
-						GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Updated. Use /removepassword to remove it."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
-					}
-				}
-			}
-			else
-			{
-				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
-			}
+			UnicodeString errorMsg;
+			errorMsg.format(L"Lobby password: Use 1 to %d characters.", GENONLINE_LOBBY_MAX_PASSWORD_LENGTH);
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, errorMsg, GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+		}
+		else if (result == LOBBY_PASSWORD_NOT_HOST)
+		{
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+		}
+		else if (result == LOBBY_PASSWORD_APPLIED)
+		{
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Updated. Use /removepassword to remove it."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
 		}
 
 		return TRUE; // was a slash command
 	}
 	else if (token == "removepassword" || token == "clearpassword" || token == "resetpassword")
 	{
-		GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-		GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
-		if (pLobbyInterface != nullptr && pAuthInterface != nullptr)
+		const LobbyPasswordResult result = GenOnlineChangeLobbyPassword(nullptr);
+		if (result == LOBBY_PASSWORD_NOT_HOST)
 		{
-			LobbyEntry& theLobby = pLobbyInterface->GetCurrentLobby();
-
-			// This is just done clientside to show an error message, server validates it also
-			if (theLobby.owner == pAuthInterface->GetUserID())
-			{
-				if (theLobby.passworded)
-				{
-					std::shared_ptr<WebSocket>  pWS = GenOnlineServicesManager::GetWebSocket();
-					if (pWS != nullptr)
-					{
-						pWS->SendData_RemoveLobbyPassword();
-
-						GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Removed. Use /setpassword <password> to add one."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
-					}
-				}
-				else
-				{
-					GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: No password is set. Use /setpassword <password> to add one."), GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
-				}
-			}
-			else
-			{
-				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
-			}
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Only the host can change it."), GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
+		}
+		else if (result == LOBBY_PASSWORD_NONE_SET)
+		{
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: No password is set. Use /setpassword <password> to add one."), GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
+		}
+		else if (result == LOBBY_PASSWORD_APPLIED)
+		{
+			GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"Lobby password: Removed. Use /setpassword <password> to add one."), GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(0, 255, 0, 255)), -1, -1);
 		}
 
 		return TRUE; // was a slash command
@@ -3652,9 +3559,18 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 				break;
 			}
 
+			if (syncingOptions)
+			{
+				break;
+			}
+
 			if (controlID == comboBoxStartingCashID)
 			{
 				handleStartingCashSelection();
+			}
+			else if (control == comboBoxCameraHeight)
+			{
+				handleCameraHeightSelection();
 			}
 			else
 			{
@@ -3684,18 +3600,6 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 						{
 							if (myGame->getSlot(i)->getState() == SLOT_PLAYER)
 							{
-								// TODO_GENONLINE: Support kick again
-								/*
-								PeerRequest req;
-								req.peerRequestType = PeerRequest::PEERREQUEST_UTMPLAYER;
-								req.UTM.isStagingRoom = TRUE;
-								AsciiString aName;
-								aName.translate(myGame->getSlot(i)->getName());
-								req.nick = aName.str();
-								req.id = "KICK/";
-								req.options = "true";
-								TheGameSpyPeerMessageQueue->addRequest(req);
-								*/
 
 								UnicodeString name = myGame->getSlot(i)->getName();
 
@@ -3708,8 +3612,6 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 								myGame->getSlot(i)->setState(SlotState(pos));
 								myGame->resetAccepted();
 
-								// // TODO_GENONLINE
-								//TheGameSpyInfo->setGameOptions();
 								GenOnlineDisplaySlotList();
 								//TheLAN->OnPlayerLeave(name);
 							}
@@ -3746,6 +3648,12 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 				GameWindow *control = (GameWindow *)mData1;
 				Int controlID = control->winGetWindowId();
 				static int buttonCommunicatorID = NAMEKEY("GameSpyGameOptionsMenu.wnd:ButtonCommunicator");
+
+				if (control == buttonEditLobby)
+				{
+					GenOnlineOpenEditLobbyPopup();
+					break;
+				}
 
 				if (handleRowButton(controlID))
 					break;
@@ -3827,7 +3735,7 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 					}
 					else
 					{
-						//I'm the Client... send an accept message to the host.
+						// A client click toggles its ready state, the service takes both ready and not ready.
 						auto game = pLobbyInterface->GetCurrentGame();
 						if (game == nullptr)
 						{
@@ -3837,26 +3745,19 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 						GameSlot *localSlot = game->getSlot(game->getLocalSlotNum());
 						if (localSlot)
 						{
-							localSlot->setAccept();
+							if (localSlot->isAccepted())
+							{
+								localSlot->unAccept();
+							}
+							else
+							{
+								localSlot->setAccept();
+							}
 						}
 
 						// force a refresh of our local lobby properties to sync to remote players
 						pLobbyInterface->ApplyLocalUserPropertiesToCurrentNetworkRoom();
 
-						/*
-						UnicodeString hostName = game->getSlot(0)->getName();
-						AsciiString asciiName;
-						asciiName.translate(hostName);
-						PeerRequest req;
-						req.peerRequestType = PeerRequest::PEERREQUEST_UTMPLAYER;
-						req.UTM.isStagingRoom = TRUE;
-						req.id = "accept";
-						req.nick = asciiName.str();
-						req.options = "true";
-						TheGameSpyPeerMessageQueue->addRequest(req);
-						//peerSetReady( PEER, PEERTrue );
-						GenOnlineDisplaySlotList();
-						*/
 					}
 				}
         else if ( controlID == checkBoxLimitSuperweaponsID )
@@ -4081,4 +3982,9 @@ Bool GenOnlineGameSetupMenuStatsLobby( StatsLobbyScreen& out )
 	out.moveStartPosition = statsMoveStartPosition;
 	out.applyMap = GenOnlineMapSelectMenuApplyMap;
 	return TRUE;
+}
+
+bool GenOnlineMapSelectOpen()
+{
+	return GenOnlineMapSelectLayout != nullptr;
 }

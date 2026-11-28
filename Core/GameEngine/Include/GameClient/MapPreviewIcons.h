@@ -51,7 +51,7 @@ Bool getMapPreviewMarkerTooltip( Int x, Int y, UnicodeString &outTooltip );
 struct MapPreviewLegendEntry
 {
 	AsciiString m_category; ///< icon table category name, empty for objects no rule matched
-	const Image *m_image; ///< category image, or the retail TecBuilding or Cash image; may be nullptr
+	const Image *m_image; ///< category image, or the retail TecBuilding or Cash image, may be nullptr
 	UnicodeString m_label; ///< localized category label
 	Int m_count; ///< number of objects of this category on the map
 	Bool m_isTech; ///< the category's objects are tech buildings, else supply sources

@@ -551,11 +551,6 @@ void PumpMainThreadTasks()
 	}
 }
 
-bool IsProxyLoginOpen()
-{
-	return dialog.layout != nullptr;
-}
-
 void RequestProxyLogin(const ProxyRoute &route, std::function<void(bool)> done)
 {
 	if (!openDialog(false))
@@ -588,5 +583,10 @@ void ShowAcceptTest(const ServiceConnectionSettings &settings, std::function<voi
 	setState(State::Testing, "Connection test", TheGameText->fetch("WOL:Connecting"));
 	showDialog();
 	startProbe(settings);
+}
+
+bool IsProxyLoginOpen()
+{
+	return dialog.layout != nullptr;
 }
 }

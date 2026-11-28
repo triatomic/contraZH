@@ -31,6 +31,9 @@
 #include "GameNetwork/NetPacket.h"
 #if defined(GENONLINE)
 #include "../GenOnlineInclude.h"
+
+// GenOnline @bugfix arcticdolphin 24/11/2026 Map file transfers stay far below these caps.
+static constexpr const UnsignedInt MAX_WRAPPED_COMMAND_SIZE = 16 * 1024 * 1024;
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -228,6 +231,17 @@ void NetCommandWrapperList::processWrapper(NetCommandRef *ref) {
 	}
 
 	if (temp == nullptr) {
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 24/11/2026 The chunk count and data length come from the packet and size the node allocations.
+		const UnsignedInt numChunks = msg->getNumChunks();
+		const UnsignedInt totalDataLength = msg->getTotalDataLength();
+		if (numChunks == 0 || totalDataLength == 0 || totalDataLength > MAX_WRAPPED_COMMAND_SIZE
+			|| numChunks > totalDataLength || numChunks < (totalDataLength + MAX_PACKET_SIZE - 1) / MAX_PACKET_SIZE) {
+			DEBUG_LOG(("NetCommandWrapperList::processWrapper - Ignoring a wrapper with %u chunks and %u bytes", numChunks, totalDataLength));
+			return;
+		}
+
+#endif
 		temp = newInstance(NetCommandWrapperListNode)(msg);
 		temp->m_next = m_list;
 		m_list = temp;
@@ -249,6 +263,13 @@ NetCommandList * NetCommandWrapperList::getReadyCommands()
 		if (temp->isComplete()) {
 			NetCommandRef *msg = NetPacket::ConstructNetCommandMsgFromRawData(temp->getRawData(), temp->getRawDataLength());
 #if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 24/11/2026 Reassembled data with an unknown command type gives no command.
+			if (msg == nullptr) {
+				noteCompleted(temp->getPlayerID(), temp->getCommandID());
+				removeFromList(temp);
+				temp = next;
+				continue;
+			}
 
 #if defined(GENONLINE)
 			// the wrapper was checked against its sender, the command inside has to name the same player

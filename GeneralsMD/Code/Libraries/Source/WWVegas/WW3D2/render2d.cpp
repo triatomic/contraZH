@@ -652,6 +652,22 @@ void	Render2DClass::Add_Outline( const RectClass & rect, float width, unsigned l
 
 void	Render2DClass::Add_Outline( const RectClass & rect, float width, const RectClass & uv, unsigned long color )
 {
+#if defined(GENONLINE)
+	//	Pretty straight forward, add the four side of the rectangle as lines.
+	float lineWidthOffset = (width / 2);
+
+	// TheSuperHackers @bugfix fixed the lines so they overlap eachother in the corners making a full rectangle
+	// Also offset the lines by half of their thickness so the border grows into the center of the rectangle
+
+	// Draw left
+	Add_Line (Vector2 (rect.Left + lineWidthOffset, rect.Bottom), Vector2 (rect.Left + lineWidthOffset, rect.Top), width, color);
+	// Draw top
+	Add_Line (Vector2 (rect.Left, rect.Top + lineWidthOffset), Vector2 (rect.Right, rect.Top + lineWidthOffset), width, color);
+	// Draw right
+	Add_Line (Vector2 (rect.Right - lineWidthOffset, rect.Top), Vector2 (rect.Right - lineWidthOffset, rect.Bottom), width, color);
+	// Draw bottom
+	Add_Line (Vector2 (rect.Right, rect.Bottom - lineWidthOffset), Vector2 (rect.Left, rect.Bottom - lineWidthOffset), width, color);
+#else
 	//
 	//	Pretty straight forward, simply add the four side of the rectangle as lines.
 	//
@@ -661,6 +677,7 @@ void	Render2DClass::Add_Outline( const RectClass & rect, float width, const Rect
 	Add_Line (Vector2 (rect.Left, rect.Top + 1),		Vector2 (rect.Right - 1, rect.Top + 1),			width, color);
 	Add_Line (Vector2 (rect.Right, rect.Top),		Vector2 (rect.Right, rect.Bottom - 1),		width, color);
 	Add_Line (Vector2 (rect.Right, rect.Bottom),	Vector2 (rect.Left + 1, rect.Bottom),	width, color);
+#endif
 }
 
 void Render2DClass::Render()

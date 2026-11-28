@@ -4,7 +4,7 @@ if(NOT VCPKG_LIBRARY_LINKAGE STREQUAL "static" OR NOT VCPKG_CRT_LINKAGE STREQUAL
     message(FATAL_ERROR "${PORT} only builds static libraries against the DLL C runtime")
 endif()
 
-# The GitHub mirror of the release tag, the same source the stock vcpkg ffmpeg port uses; ffmpeg.org downloads time out too often
+# The GitHub mirror of the release tag, the same source the stock vcpkg ffmpeg port uses, ffmpeg.org downloads time out too often
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
     REPO ffmpeg/ffmpeg

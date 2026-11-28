@@ -31,12 +31,14 @@
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 #include "GameNetwork/GenOnline/GenOnlinePluginRoles.h"
 #include "GameNetwork/GenOnline/NetworkMesh.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeAnticheatReport.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeMessages.h"
 #include "GameNetwork/PeerTransport/PeerRouteLabel.h"
 
 #include <chrono>
 #include <cstddef>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 extern HWND ApplicationHWnd;
@@ -53,12 +55,9 @@ namespace
 {
 // The end of the last field that the current version of a table defines is the smallest structSize the host accepts.
 constexpr uint32_t kPluginApiMinSize = static_cast<uint32_t>(offsetof(GenOnlinePluginApi, transport) + sizeof(void*));
-constexpr uint32_t kLinkedAccountApiMinSize = static_cast<uint32_t>(offsetof(GenOnlinePluginLinkedAccountApi, provider) + sizeof(void*));
+constexpr uint32_t kLinkedAccountApiMinSize = static_cast<uint32_t>(sizeof(GenOnlinePluginLinkedAccountApi));
 constexpr uint32_t kAnticheatApiMinSize = static_cast<uint32_t>(offsetof(GenOnlinePluginAnticheatApi, MessageArrived) + sizeof(void*));
 constexpr uint32_t kTransportApiMinSize = static_cast<uint32_t>(offsetof(GenOnlinePluginTransportApi, DisconnectAll) + sizeof(void*));
-constexpr uint32_t kLocalApiMinSize = static_cast<uint32_t>(offsetof(GenOnlinePluginLocalApi, FreeInbound) + sizeof(void*));
-// A plugin table that ends before the tool field comes from a plugin built before the tool table existed.
-constexpr uint32_t kPluginApiLocalApiEnd = static_cast<uint32_t>(offsetof(GenOnlinePluginApi, localApi) + sizeof(void*));
 
 constexpr const char* s_pluginPublicKeys[] = { GenOnlinePluginKeys::kPluginsCurrent, GenOnlinePluginKeys::kPluginsNext };
 
@@ -68,12 +67,6 @@ constexpr const char* s_pluginPublicKeys[] = { GenOnlinePluginKeys::kPluginsCurr
 constexpr GenOnlinePluginTrust::AllowedPlugin s_allowedPlugins[] =
 {
 	{ "genonline_eos", { 2026, 11, 0 } },
-};
-
-// The caster slot has its own list, so neither slot loads the plugin of the other.
-constexpr GenOnlinePluginTrust::AllowedPlugin s_allowedToolPlugins[] =
-{
-	{ "genonline_caster", { 2026, 11, 0 } },
 };
 
 // GENONLINE_ALLOW_UNSIGNED_PLUGINS comes from the CMake option of the same name, which is off by default and
@@ -99,6 +92,7 @@ bool s_bTransportPluginLoadFailed = false;
 // True while LoadPlugin loads a plugin whose failure blocks online play.
 bool s_bPluginLoadBlocksOnline = false;
 std::string s_pluginName;
+std::string s_pluginSettingsJson = "{}";
 bool s_bPluginIsAnticheat = false;
 
 const GenOnlinePluginLinkedAccountApi* s_pLinkedAccount = nullptr;
@@ -115,13 +109,6 @@ bool s_bBuiltInLoaded = false;
 
 bool s_bSessionStarted = false;
 int64_t s_tokenCreationTime = -1;
-
-// The caster plugin slot, independent of the online plugin above.
-GenOnlinePluginTrust::PluginFiles s_toolPluginFiles;
-GenOnlinePluginPlatform::Module s_hToolPluginModule = nullptr;
-GenOnlinePluginApi s_toolPluginApi = {};
-GenOnlinePluginHostApi s_localApiHostApi = {};
-const GenOnlinePluginLocalApi* s_pLocalApi = nullptr;
 
 int64_t UtcNowMs()
 {
@@ -205,6 +192,7 @@ bool ValidateLinkedAccountApi(const GenOnlinePluginLinkedAccountApi* pApi)
 		&& pApi->version == GENONLINE_PLUGIN_LINKED_ACCOUNT_API_VERSION
 		&& pApi->SignIn != nullptr
 		&& pApi->Refresh != nullptr
+		&& pApi->SignOut != nullptr
 		&& pApi->IsSignedIn != nullptr
 		&& pApi->GetPlatformUserId != nullptr
 		&& pApi->GetIdentityProof != nullptr
@@ -238,19 +226,6 @@ bool ValidateTransportApi(const GenOnlinePluginTransportApi* pApi)
 		&& pApi->IsRelayed != nullptr
 		&& pApi->DisconnectPeer != nullptr
 		&& pApi->DisconnectAll != nullptr;
-}
-
-bool ValidateLocalApi(const GenOnlinePluginLocalApi* pApi)
-{
-	return pApi != nullptr
-		&& pApi->structSize >= kLocalApiMinSize
-		&& pApi->version == GENONLINE_PLUGIN_LOCAL_API_VERSION
-		&& pApi->StartListener != nullptr
-		&& pApi->IsConnected != nullptr
-		&& pApi->EnqueueFrame != nullptr
-		&& pApi->TakeReaderEvent != nullptr
-		&& pApi->TakeInbound != nullptr
-		&& pApi->FreeInbound != nullptr;
 }
 
 // Checks one sub interface against its capability bit. A set bit with an invalid table refuses the plugin.
@@ -307,7 +282,11 @@ void GENONLINE_PLUGIN_CALL Host_LobbyChatOutput(void* /*userData*/, const char* 
 
 void GENONLINE_PLUGIN_CALL Host_ConnectionStateChanged(void* /*userData*/, const char* /*szPlatformUserID*/, uint64_t userID, int32_t newState)
 {
-	// The mesh applies these states only to the pairs that use the plugin transport.
+	// The mesh applies these states only to the pairs that use the plugin transport. A relayed link is connected, the transport tells its route.
+	if (newState == GENONLINE_PLUGIN_CONNECTION_CONNECTED_RELAYED)
+	{
+		newState = GENONLINE_PLUGIN_CONNECTION_CONNECTED_DIRECT;
+	}
 	if (newState < GENONLINE_PLUGIN_CONNECTION_NOT_CONNECTED || newState > GENONLINE_PLUGIN_CONNECTION_DISCONNECTED)
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Ignoring unknown connection state %d", newState);
@@ -322,14 +301,54 @@ void GENONLINE_PLUGIN_CALL Host_ConnectionStateChanged(void* /*userData*/, const
 	}
 }
 
-void GENONLINE_PLUGIN_CALL Host_ActionRequired(void* /*userData*/, uint64_t userID64, const char* szReason, int32_t /*actionType*/, int32_t /*actionReason*/)
+// The plugin calls the anticheat callbacks from any thread, so they hand their reports to the main thread here.
+std::mutex s_anticheatReportsMutex;
+std::vector<GenOnlineRealtime::ReportAnticheatEventRequest> s_anticheatReportsFromPlugin;
+GenOnlineRealtime::AnticheatReportOutbox s_anticheatReportOutbox;
+
+void QueueAnticheatReport(const GenOnlineRealtime::ReportAnticheatEventRequest& request)
 {
+	std::lock_guard<std::mutex> lock(s_anticheatReportsMutex);
+	s_anticheatReportsFromPlugin.push_back(request);
+}
+
+// The lobby and match are read on the main thread before the pending lobby exit runs in the menu update.
+void SendAnticheatReports()
+{
+	std::vector<GenOnlineRealtime::ReportAnticheatEventRequest> reports;
+	{
+		std::lock_guard<std::mutex> lock(s_anticheatReportsMutex);
+		reports.swap(s_anticheatReportsFromPlugin);
+	}
+	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	const int64_t now = UtcNowMs();
+	for (GenOnlineRealtime::ReportAnticheatEventRequest& report : reports)
+	{
+		if (pLobbyInterface != nullptr && pLobbyInterface->IsInLobby())
+		{
+			GenOnlineRealtime::SetAnticheatReportPlace(report, pLobbyInterface->GetCurrentLobby().lobbyID, static_cast<int64_t>(pLobbyInterface->GetCurrentMatchID()));
+		}
+		if (!s_anticheatReportOutbox.Add(report, now))
+		{
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Not reporting %s again, it is a repeat or the queue is full", report.kind.c_str());
+		}
+	}
+	std::shared_ptr<WebSocket> pWS = GenOnlineServicesManager::GetWebSocket();
+	if (pWS != nullptr)
+	{
+		s_anticheatReportOutbox.Flush([&pWS](const GenOnlineRealtime::ReportAnticheatEventRequest& report) { return pWS->FireHub(report); });
+	}
+}
+
+void GENONLINE_PLUGIN_CALL Host_ActionRequired(void* /*userData*/, uint64_t userID64, const char* szReason, int32_t actionType, int32_t actionReason)
+{
+	const int64_t userID = static_cast<int64_t>(userID64);
+	QueueAnticheatReport(GenOnlineRealtime::BuildActionRequiredReport(userID, actionType, actionReason, szReason));
+
 	if (szReason == nullptr)
 	{
 		szReason = "(null reason)";
 	}
-
-	const uint32_t userID = static_cast<uint32_t>(userID64);
 
 	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 
@@ -344,7 +363,7 @@ void GENONLINE_PLUGIN_CALL Host_ActionRequired(void* /*userData*/, uint64_t user
 	}
 
 	// If it's us, leave, if its someone else, d/c them
-	uint32_t localUserID = pAuthInterface->GetUserID();
+	int64_t localUserID = pAuthInterface->GetUserID();
 	if (localUserID == userID)
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Leaving lobby, lobby isn't secure, action was requested against local user.");
@@ -352,13 +371,13 @@ void GENONLINE_PLUGIN_CALL Host_ActionRequired(void* /*userData*/, uint64_t user
 	}
 	else
 	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Disconnecting remote user, lobby isn't secure, action was requested against remote user %u.", userID);
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Disconnecting remote user, lobby isn't secure, action was requested against remote user %lld.", static_cast<long long>(userID));
 
 		NetworkMesh* pMesh = GenOnlineServicesManager::GetNetworkMesh();
 		if (pMesh != nullptr)
 		{
 			pMesh->DisconnectUser(userID);
-			NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Disconnected: %u.", userID);
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Disconnected: %lld.", static_cast<long long>(userID));
 		}
 		else // no mesh, just back out
 		{
@@ -370,6 +389,8 @@ void GENONLINE_PLUGIN_CALL Host_ActionRequired(void* /*userData*/, uint64_t user
 
 void GENONLINE_PLUGIN_CALL Host_IntegrityViolation(void* /*userData*/, const char* szReason, int32_t violationType)
 {
+	QueueAnticheatReport(GenOnlineRealtime::BuildIntegrityViolationReport(violationType, szReason));
+
 	if (szReason == nullptr)
 	{
 		szReason = "(null reason)";
@@ -387,7 +408,7 @@ void GENONLINE_PLUGIN_CALL Host_SendMessageViaTransport(void* /*userData*/, uint
 		return;
 	}
 
-	const uint32_t goUserID = static_cast<uint32_t>(userID64);
+	const int64_t goUserID = static_cast<int64_t>(userID64);
 
 	// Anti-cheat messages travel over the pair connection only, the mesh holds them until the pair connects.
 	NetworkMesh* pMesh = GenOnlineServicesManager::GetNetworkMesh();
@@ -404,8 +425,8 @@ void GENONLINE_PLUGIN_CALL Host_SendMessageViaTransport(void* /*userData*/, uint
 // A plugin that loads for its transport only is not the anticheat, so its anticheat requests do not act on the lobby.
 void GENONLINE_PLUGIN_CALL Host_IgnoreActionRequired(void* /*userData*/, uint64_t userID64, const char* szReason, int32_t /*actionType*/, int32_t /*actionReason*/)
 {
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Ignoring an anticheat action for user %u from a plugin that is not the anticheat: %s",
-		static_cast<uint32_t>(userID64), szReason != nullptr ? szReason : "(null reason)");
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Ignoring an anticheat action for user %lld from a plugin that is not the anticheat: %s",
+		static_cast<long long>(userID64), szReason != nullptr ? szReason : "(null reason)");
 }
 
 void GENONLINE_PLUGIN_CALL Host_IgnoreIntegrityViolation(void* /*userData*/, const char* szReason, int32_t violationType)
@@ -416,8 +437,8 @@ void GENONLINE_PLUGIN_CALL Host_IgnoreIntegrityViolation(void* /*userData*/, con
 
 void GENONLINE_PLUGIN_CALL Host_IgnoreMessageViaTransport(void* /*userData*/, uint64_t userID64, const void* /*pData*/, uint32_t dataLen)
 {
-	NetworkLog(ELogVerbosity::LOG_DEBUG, "[Plugin] Dropping an anticheat message of %u bytes for user %u from a plugin that is not the anticheat",
-		dataLen, static_cast<uint32_t>(userID64));
+	NetworkLog(ELogVerbosity::LOG_DEBUG, "[Plugin] Dropping an anticheat message of %u bytes for user %lld from a plugin that is not the anticheat",
+		dataLen, static_cast<long long>(userID64));
 }
 
 void FillHostApi()
@@ -598,7 +619,7 @@ void GENONLINE_PLUGIN_CALL OnRefreshStatus(void* /*userData*/, int32_t success)
 }
 } // namespace
 
-void GenOnlinePluginHost::LoadPlugin(const std::string& anticheatPlugin, const std::vector<std::string>& transportPlugins)
+void GenOnlinePluginHost::LoadPlugin(const std::vector<GenOnlinePluginRoles::PluginEntry>& plugins)
 {
 	if (s_bPluginLoaded || s_hPluginModule != nullptr)
 	{
@@ -611,9 +632,10 @@ void GenOnlinePluginHost::LoadPlugin(const std::string& anticheatPlugin, const s
 	FillHostApi();
 	LoadBuiltInAnticheat();
 
-	const GenOnlinePluginRoles::Selection selection = GenOnlinePluginRoles::Select(anticheatPlugin, transportPlugins);
+	const GenOnlinePluginRoles::Selection selection = GenOnlinePluginRoles::Select(plugins);
 	const std::string& pluginName = selection.pluginName;
 	s_pluginName = pluginName;
+	s_pluginSettingsJson = selection.settingsJson;
 	s_bPluginLoadBlocksOnline = GenOnlinePluginRoles::DoesLoadFailureBlockOnline(selection);
 
 	if (!selection.skippedTransports.empty())
@@ -865,6 +887,30 @@ void GenOnlinePluginHost::UnloadPlugin()
 	UnloadBuiltInAnticheat();
 }
 
+void GenOnlinePluginHost::SignOut()
+{
+	if (s_bSessionStarted)
+	{
+		Anticheat::EndSession();
+	}
+
+	if (!s_bPluginLoaded)
+	{
+		return;
+	}
+
+	if (s_pTransport != nullptr)
+	{
+		s_pTransport->DisconnectAll();
+	}
+	if (s_pLinkedAccount != nullptr)
+	{
+		s_pLinkedAccount->SignOut();
+	}
+	s_tokenCreationTime = -1;
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Signed out of %s, the platform and the anticheat keep running", s_pluginName.c_str());
+}
+
 void GenOnlinePluginHost::Tick()
 {
 	if (s_bBuiltInLoaded)
@@ -878,6 +924,7 @@ void GenOnlinePluginHost::Tick()
 	}
 
 	s_pluginApi.Tick();
+	SendAnticheatReports();
 
 	// Do we need to refresh our token?
 	if (s_pLinkedAccount != nullptr && s_pLinkedAccount->IsSignedIn() != GENONLINE_PLUGIN_FALSE)
@@ -909,6 +956,11 @@ bool GenOnlinePluginHost::DidTransportPluginFailToLoad()
 const std::string& GenOnlinePluginHost::GetPluginName()
 {
 	return s_pluginName;
+}
+
+const std::string& GenOnlinePluginHost::GetPluginSettingsJson()
+{
+	return s_pluginSettingsJson;
 }
 
 bool GenOnlinePluginHost::IsPluginAnticheat()
@@ -944,197 +996,6 @@ int GenOnlinePluginHost::GetAnticheatIdentifier()
 	}
 
 	return 0;
-}
-
-void GenOnlinePluginHost::LoadToolPlugin()
-{
-	if (s_hToolPluginModule != nullptr)
-	{
-		return;
-	}
-
-	const std::string pluginName = GenOnlineServicesManager::Settings.GetCasterPlugin();
-	if (pluginName.empty())
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] No caster plugin configured");
-		return;
-	}
-
-	if (!IsValidPluginName(pluginName))
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Refusing caster plugin name '%s', only letters, digits and underscores are allowed", pluginName.c_str());
-		return;
-	}
-
-	const std::wstring exeDirectory = GetExecutableDirectory();
-	if (exeDirectory.empty())
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Cannot determine the game executable directory");
-		return;
-	}
-
-	const std::string pluginsFolder = to_utf8(exeDirectory + L"plugins");
-	const std::string pluginPathUtf8 = GenOnlinePluginPlatform::JoinPath(pluginsFolder, pluginName + "\\" + pluginName + ".dll");
-
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Attempting to load caster plugin from %s", pluginPathUtf8.c_str());
-
-	std::string trustError;
-	bool bTrusted = false;
-	if (!GenOnlinePluginTrust::HasPublicKeys(s_pluginPublicKeys))
-	{
-		trustError = "this build has no plugin signing keys";
-	}
-	else
-	{
-		bTrusted = GenOnlinePluginTrust::VerifyPluginFolder(pluginsFolder, pluginName, GENONLINE_PLUGIN_API_VERSION, s_pluginPublicKeys, s_allowedToolPlugins, s_toolPluginFiles, trustError);
-	}
-
-	if (bTrusted)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Caster plugin %s %s has a valid signed manifest", pluginName.c_str(), s_toolPluginFiles.GetVersion().c_str());
-	}
-	else if (!GenOnlinePluginTrust::MayLoadUnverifiedPlugin(s_pluginPublicKeys, kAllowUnsignedPlugins))
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Refusing caster plugin %s, %s", pluginName.c_str(), trustError.c_str());
-		s_toolPluginFiles.Close();
-		return;
-	}
-	else
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] WARNING: Caster plugin %s is not verified, %s. Loading it because this build defines GENONLINE_ALLOW_UNSIGNED_PLUGINS", pluginName.c_str(), trustError.c_str());
-		std::string openError;
-		if (!s_toolPluginFiles.OpenUnverifiedMainFile(pluginsFolder, pluginName, openError))
-		{
-			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Refusing caster plugin %s, %s", pluginName.c_str(), openError.c_str());
-			s_toolPluginFiles.Close();
-			return;
-		}
-	}
-
-	std::string loadError;
-	GenOnlinePluginPlatform::Module hModule = GenOnlinePluginPlatform::LoadModule(s_toolPluginFiles.GetMainFile(), loadError);
-	if (hModule == nullptr)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Failed to load %s, %s", s_toolPluginFiles.GetMainFilePath().c_str(), loadError.c_str());
-		s_toolPluginFiles.Close();
-		return;
-	}
-
-	// Every failure below unloads the module and releases the locked files.
-	auto failLoad = [hModule]()
-	{
-		GenOnlinePluginPlatform::UnloadModule(hModule);
-		s_toolPluginFiles.Close();
-	};
-
-	if (!GenOnlinePluginPlatform::IsModuleBackedByFile(hModule, s_toolPluginFiles.GetMainFile()))
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: The loaded module is not the hashed file %s", pluginPathUtf8.c_str());
-		failLoad();
-		return;
-	}
-
-	GenOnlinePluginGetApiFn fnGetApi = reinterpret_cast<GenOnlinePluginGetApiFn>(GenOnlinePluginPlatform::GetSymbol(hModule, GENONLINE_PLUGIN_GET_API_EXPORT_NAME));
-	if (fnGetApi == nullptr)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: %s does not export %s, it is not a GenOnline plugin API %u plugin", pluginPathUtf8.c_str(), GENONLINE_PLUGIN_GET_API_EXPORT_NAME, GENONLINE_PLUGIN_API_VERSION);
-		failLoad();
-		return;
-	}
-
-	// FillHostApi resets the tables that a loaded online plugin holds, so it runs only while none is loaded.
-	if (!s_bPluginLoaded && s_hPluginModule == nullptr)
-	{
-		FillHostApi();
-	}
-	s_localApiHostApi = s_transportOnlyHostApi;
-	s_localApiHostApi.enabledCapabilities = GENONLINE_PLUGIN_CAP_LOCAL_API;
-
-	GenOnlinePluginApi api = {};
-	api.structSize = sizeof(GenOnlinePluginApi);
-	const int32_t getApiResult = fnGetApi(GENONLINE_PLUGIN_API_VERSION, &s_localApiHostApi, &api);
-	if (getApiResult != GENONLINE_PLUGIN_RESULT_OK)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: %s of the caster plugin returned %d - %s", GENONLINE_PLUGIN_GET_API_EXPORT_NAME, getApiResult, DescribeResult(getApiResult));
-		failLoad();
-		return;
-	}
-
-	if (api.structSize < kPluginApiMinSize || api.structSize > sizeof(GenOnlinePluginApi) || api.apiVersion != GENONLINE_PLUGIN_API_VERSION)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Caster plugin table has size %u and version %u, this build needs size %u and version %u",
-			api.structSize, api.apiVersion, kPluginApiMinSize, GENONLINE_PLUGIN_API_VERSION);
-		failLoad();
-		return;
-	}
-
-	if (api.name == nullptr || api.Initialize == nullptr || api.Tick == nullptr || api.Shutdown == nullptr)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Caster plugin table lacks its name, Initialize, Tick or Shutdown");
-		failLoad();
-		return;
-	}
-
-	if ((api.capabilities & GENONLINE_PLUGIN_CAP_LOCAL_API) == 0)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Refusing caster plugin %s, it does not offer the tool capability", api.name);
-		failLoad();
-		return;
-	}
-
-	const GenOnlinePluginLocalApi* pLocalApiField = api.structSize >= kPluginApiLocalApiEnd ? api.localApi : nullptr;
-	const GenOnlinePluginLocalApi* pLocalApi = nullptr;
-	if (!AcceptSubInterface(api, GENONLINE_PLUGIN_CAP_LOCAL_API, pLocalApiField, ValidateLocalApi, "caster", pLocalApi))
-	{
-		failLoad();
-		return;
-	}
-
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Loaded caster plugin %s %s", api.name, api.version != nullptr ? api.version : "(no version)");
-
-	const int32_t initResult = api.Initialize();
-	if (initResult != GENONLINE_PLUGIN_RESULT_OK)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Caster plugin Initialize returned %d - %s", initResult, DescribeResult(initResult));
-		api.Shutdown();
-		failLoad();
-		return;
-	}
-
-	s_hToolPluginModule = hModule;
-	s_toolPluginApi = api;
-	s_pLocalApi = pLocalApi;
-}
-
-void GenOnlinePluginHost::UnloadToolPlugin()
-{
-	if (s_hToolPluginModule == nullptr)
-	{
-		return;
-	}
-
-	s_toolPluginApi.Shutdown();
-	GenOnlinePluginPlatform::UnloadModule(s_hToolPluginModule);
-
-	// all function pointers reference the unloaded module now
-	s_hToolPluginModule = nullptr;
-	s_toolPluginApi = GenOnlinePluginApi();
-	s_pLocalApi = nullptr;
-	s_toolPluginFiles.Close();
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Unloaded the caster plugin");
-}
-
-void GenOnlinePluginHost::TickToolPlugin()
-{
-	if (s_hToolPluginModule != nullptr)
-	{
-		s_toolPluginApi.Tick();
-	}
-}
-
-const GenOnlinePluginLocalApi* GenOnlinePluginHost::GetLocalApi()
-{
-	return s_pLocalApi;
 }
 
 void GenOnlinePluginHost::LinkedAccount::SignIn()
@@ -1238,7 +1099,7 @@ void GenOnlinePluginHost::Anticheat::EndSession()
 	}
 }
 
-bool GenOnlinePluginHost::Anticheat::RegisterPeer(const std::string& platformUserID, uint32_t userID)
+bool GenOnlinePluginHost::Anticheat::RegisterPeer(const std::string& platformUserID, int64_t userID)
 {
 	if (!s_bSessionStarted) // TODO_AC: This is hacky, it's because on lobby join, the server can send AC_REGISTER_PLAYER before we join the lobby, so we didnt actually start the session yet. We should buffer these messages until session start or something instead of relying on this hacky global
 	{
@@ -1248,8 +1109,8 @@ bool GenOnlinePluginHost::Anticheat::RegisterPeer(const std::string& platformUse
 	// The transport only plugin learns the peer for its transport. Its result is not the anticheat result.
 	if (s_pPeerTracking != nullptr)
 	{
-		const bool bTracked = s_pPeerTracking->RegisterPeer(platformUserID.c_str(), userID, GENONLINE_PLUGIN_CLIENT_PROTECTED) != GENONLINE_PLUGIN_FALSE;
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Transport peer %s for user %" PRIu32 " added: %d", platformUserID.c_str(), userID, bTracked);
+		const bool bTracked = s_pPeerTracking->RegisterPeer(platformUserID.c_str(), static_cast<uint64_t>(userID), GENONLINE_PLUGIN_CLIENT_PROTECTED) != GENONLINE_PLUGIN_FALSE;
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Transport peer %s for user %" PRId64 " added: %d", platformUserID.c_str(), userID, bTracked);
 	}
 
 	const GenOnlinePluginAnticheatApi* pAnticheat = GetActiveAnticheat();
@@ -1258,19 +1119,19 @@ bool GenOnlinePluginHost::Anticheat::RegisterPeer(const std::string& platformUse
 		return false;
 	}
 
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "RegisterPlayer: %s to %" PRIu32, platformUserID.c_str(), userID);
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "RegisterPlayer: %s to %" PRId64, platformUserID.c_str(), userID);
 
-	const bool bReg = pAnticheat->RegisterPeer(platformUserID.c_str(), userID, GENONLINE_PLUGIN_CLIENT_PROTECTED) != GENONLINE_PLUGIN_FALSE;
+	const bool bReg = pAnticheat->RegisterPeer(platformUserID.c_str(), static_cast<uint64_t>(userID), GENONLINE_PLUGIN_CLIENT_PROTECTED) != GENONLINE_PLUGIN_FALSE;
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "RegisterPlayerFunc result: %d", bReg);
 	return bReg;
 }
 
-bool GenOnlinePluginHost::Anticheat::DeregisterPeer(const std::string& platformUserID, uint32_t userID)
+bool GenOnlinePluginHost::Anticheat::DeregisterPeer(const std::string& platformUserID, int64_t userID)
 {
 	if (s_pPeerTracking != nullptr)
 	{
-		const bool bUntracked = s_pPeerTracking->DeregisterPeer(platformUserID.c_str(), userID) != GENONLINE_PLUGIN_FALSE;
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Transport peer %s for user %" PRIu32 " removed: %d", platformUserID.c_str(), userID, bUntracked);
+		const bool bUntracked = s_pPeerTracking->DeregisterPeer(platformUserID.c_str(), static_cast<uint64_t>(userID)) != GENONLINE_PLUGIN_FALSE;
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Transport peer %s for user %" PRId64 " removed: %d", platformUserID.c_str(), userID, bUntracked);
 	}
 
 	const GenOnlinePluginAnticheatApi* pAnticheat = GetActiveAnticheat();
@@ -1279,14 +1140,14 @@ bool GenOnlinePluginHost::Anticheat::DeregisterPeer(const std::string& platformU
 		return false;
 	}
 
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "DeregisterPlayer: %s to %" PRIu32, platformUserID.c_str(), userID);
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "DeregisterPlayer: %s to %" PRId64, platformUserID.c_str(), userID);
 
-	const bool bReg = pAnticheat->DeregisterPeer(platformUserID.c_str(), userID) != GENONLINE_PLUGIN_FALSE;
+	const bool bReg = pAnticheat->DeregisterPeer(platformUserID.c_str(), static_cast<uint64_t>(userID)) != GENONLINE_PLUGIN_FALSE;
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "DeregisterPlayerFunc result: %d", bReg);
 	return bReg;
 }
 
-void GenOnlinePluginHost::Anticheat::MessageArrived(uint32_t userID, const void* pData, uint32_t dataLen)
+void GenOnlinePluginHost::Anticheat::MessageArrived(int64_t userID, const void* pData, uint32_t dataLen)
 {
 	if (pData == nullptr || dataLen == 0)
 	{
@@ -1297,7 +1158,7 @@ void GenOnlinePluginHost::Anticheat::MessageArrived(uint32_t userID, const void*
 	const GenOnlinePluginAnticheatApi* pAnticheat = GetActiveAnticheat();
 	if (pAnticheat != nullptr)
 	{
-		pAnticheat->MessageArrived(userID, pData, dataLen);
+		pAnticheat->MessageArrived(static_cast<uint64_t>(userID), pData, dataLen);
 	}
 }
 

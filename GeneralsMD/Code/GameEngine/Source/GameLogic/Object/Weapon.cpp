@@ -391,9 +391,7 @@ WeaponTemplate::WeaponTemplate() : m_nextTemplate(nullptr)
 	m_infantryInaccuracyDist				= 0.0f;
 	m_damageStatusType							= OBJECT_STATUS_NONE;
 	m_suspendFXDelay								= 0;
-#if !defined(GENONLINE)
 	m_dieOnDetonate						= FALSE;
-#endif
 	m_scatterTargetAligned = FALSE;
 	m_scatterTargetRandom = TRUE;
 	m_scatterTargetRandomAngle = FALSE;

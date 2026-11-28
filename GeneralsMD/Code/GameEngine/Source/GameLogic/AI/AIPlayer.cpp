@@ -1303,17 +1303,15 @@ Bool AIPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord
 			{
 				cash = curCash;
 				bestPos = pos;
-#if !defined(GENONLINE)
 				success = true;
-#endif
 			}
 		}
 	}
 
-#if !defined(GENONLINE)
 	if (!success)
 		return false;
 
+#if !defined(GENONLINE)
 	if (cash <= 0 && clpAIUsesTargetingRestrictions(m_player))
 	{
 		return false;

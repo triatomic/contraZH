@@ -130,6 +130,13 @@ class NetworkRoomMember : public NetworkMemberBase
 {
 public:
 	bool IsValid() const { return user_id != -1; }
+	// "online", "idle" or "do_not_disturb", empty while the service sends no status.
+	std::string presence_status;
+
+	// The tag and colour of the first badges of the member, set from the badge definitions of the service.
+	std::string m_roleTag;
+	bool m_bHasBadgeColor = false;
+	int m_badgeColor = 0;
 };
 
 class GenOnlineRoomsInterface
@@ -206,16 +213,14 @@ public:
 		m_RoomChangedCallback = nullptr;
 	}
 
-	NetworkRoomMember* GetRoomMemberFromIndex(int index)
+	void RegisterForRoomListChangedCallback(std::function<void()> cb)
 	{
-		if (m_mapMembers.size() > index)
-		{
-			auto it = m_mapMembers.begin();
-			std::advance(it, index);
-			return &it->second;
-		}
+		m_RoomListChangedCallback = std::move(cb);
+	}
 
-		return nullptr;
+	void DeregisterForRoomListChangedCallback()
+	{
+		m_RoomListChangedCallback = nullptr;
 	}
 
 	NetworkRoomMember* GetRoomMemberFromID(int64_t puid)
@@ -251,8 +256,10 @@ public:
 	int GetCurrentRoomIndex() const { return m_CurrentRoomIndex; }
 	std::optional<int> GetEffectiveRoomID() const { return m_EffectiveRoomID; }
 
-	// Realtime protocol v1: the hub sends the rooms with Ready and the members as events.
+	// The realtime hub sends the rooms with Ready and the members as events.
 	void SetRealtimeRooms(const std::vector<GenOnlineRealtime::ChannelInfo>& rooms);
+	// Staff changed the rooms. The selected room stays selected while it exists.
+	void OnRealtimeChannelsUpdate(const std::vector<GenOnlineRealtime::ChannelInfo>& rooms);
 	void OnRealtimeChannelMembers(const GenOnlineRealtime::ChannelMembersEvent& event);
 	void OnRealtimeMemberAdd(const GenOnlineRealtime::MemberAddEvent& event);
 	void OnRealtimeMemberRemove(const GenOnlineRealtime::MemberRemoveEvent& event);
@@ -291,6 +298,10 @@ private:
 	std::optional<PendingRoomChange> m_PendingRoomChange;
 	uint64_t m_NextRoomChangeRequestID = 1;
 	std::function<void(int, bool)> m_RoomChangedCallback = nullptr;
+	std::function<void()> m_RoomListChangedCallback = nullptr;
+	// The service moved the session out of a disabled room and sends the next ChannelMembers without ChannelHistory.
+	bool m_bFetchHistoryOnNextMembers = false;
+	void FetchChannelHistory(const std::string& channelID);
 	void ReportRoomJoinFailure(const std::string& error);
 
 	std::vector<NetworkRoom> m_vecRooms;

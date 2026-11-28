@@ -51,20 +51,6 @@
 #define PRESERVE_NO_XP_FROM_OCL_KILLS (1)
 #endif
 
-#if defined(GENONLINE)
-#ifndef RTS_EXE_CRC
-#define RTS_EXE_CRC (0) // Exe CRC this build reports in lobbies and network games, 0 uses the real one. Set by the cmake option of the same name.
-#endif
-
-#ifndef RTS_REPLAY_EXE_CRC
-#define RTS_REPLAY_EXE_CRC (0) // Exe CRC written to replays, 0 writes the real exe CRC. Set by the cmake option of the same name.
-#endif
-
-#ifndef RTS_REPLAY_COMPATIBLE_EXE_CRCS
-#define RTS_REPLAY_COMPATIBLE_EXE_CRCS // Exe CRCs replays treat as this build, each followed by a comma: 0x1u,0x2u,
-#endif
-
-#endif
 #ifndef PRESERVE_NO_XP_FROM_POISON_KILLS
 #define PRESERVE_NO_XP_FROM_POISON_KILLS (0) // The fix for this unfavorable behavior was approved by the Game Design Committee.
 #endif
@@ -167,7 +153,6 @@
 #endif
 
 // This is here to easily toggle between the retail compatible pathfinding memory allocation and the new static allocated data mode
-#if defined(GENONLINE)
 #ifndef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
 #if defined(GENONLINE)
 #define RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION (0)
@@ -175,28 +160,13 @@
 #define RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION (1)
 #endif
 #endif
-#else
-#ifndef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
-#define RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION (1)
-#endif
 
 #ifndef RETAIL_COMPATIBLE_CIRCLE_FILL_ALGORITHM
 #define RETAIL_COMPATIBLE_CIRCLE_FILL_ALGORITHM (1) // Use the original circle fill algorithm, which is more efficient but less accurate
-#endif
 #endif
 
 // Disable non retail fixes in the networking; the game packet size has its own switch below
-#if defined(GENONLINE)
-#ifndef RETAIL_COMPATIBLE_NETWORKING
 #if !defined(GENONLINE)
-#define RETAIL_COMPATIBLE_NETWORKING (1)
-#endif
-#endif
-
-#ifndef RETAIL_COMPATIBLE_CIRCLE_FILL_ALGORITHM
-#define RETAIL_COMPATIBLE_CIRCLE_FILL_ALGORITHM (1) // Use the original circle fill algorithm, which is more efficient but less accurate
-#endif
-#else
 #ifndef RETAIL_COMPATIBLE_NETWORKING
 #define RETAIL_COMPATIBLE_NETWORKING (1)
 #endif

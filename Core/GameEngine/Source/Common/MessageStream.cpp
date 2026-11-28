@@ -417,6 +417,7 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 	CASE_LABEL(MSG_META_BEGIN_CAMERA_ZOOM_OUT)
 	CASE_LABEL(MSG_META_END_CAMERA_ZOOM_OUT)
 #if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 23/11/2026 Camera pitch and observer font messages.
 	CASE_LABEL(MSG_META_BEGIN_CAMERA_PITCH_UP)
 	CASE_LABEL(MSG_META_END_CAMERA_PITCH_UP)
 	CASE_LABEL(MSG_META_ALT_BEGIN_CAMERA_PITCH_UP)
@@ -428,6 +429,7 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 #endif
 	CASE_LABEL(MSG_META_CAMERA_RESET)
 #if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 23/11/2026 Camera pitch and observer font messages.
 	CASE_LABEL(MSG_META_CAMERA_PITCH_RESET)
 	CASE_LABEL(MSG_META_ALT_CAMERA_PITCH_RESET)
 #endif

@@ -38,7 +38,6 @@ namespace GenOnlineRealtime
 enum class DisconnectAction
 {
 	Reconnect,
-	ReconnectAfterKick,
 	// Reconnect once after SwitchReconnectDelayMs, without backoff and without a reconnect screen.
 	ReconnectAfterSwitch,
 	// Reconnect after StandbyRefusalDelayMs, without backoff and without a reconnect screen.
@@ -52,8 +51,6 @@ enum class DisconnectAction
 	StopSignedInElsewhere,
 	ReturnToLogin,
 };
-
-constexpr int64_t KICK_RECONNECT_DELAY_MS = 10000;
 
 inline DisconnectAction ActionForCloseCode(const std::string& code, bool allowReconnect)
 {
@@ -73,13 +70,11 @@ inline DisconnectAction ActionForCloseCode(const std::string& code, bool allowRe
 	{
 		return DisconnectAction::ReconnectAfterStandby;
 	}
-	if (code == "moderation.kicked")
-		return DisconnectAction::ReconnectAfterKick;
 	if (code == "server.switching" && allowReconnect)
 	{
 		return DisconnectAction::ReconnectAfterSwitch;
 	}
-	if (code == "moderation.banned" || code == "protocol.error")
+	if (code == "moderation.banned" || code == "moderation.kicked" || code == "protocol.error")
 		return DisconnectAction::ReturnToLogin;
 	return allowReconnect ? DisconnectAction::Reconnect : DisconnectAction::ReturnToLogin;
 }
@@ -336,6 +331,12 @@ public:
 			SendRaw(SerializePing(), nowMs);
 	}
 
+	// Fails the calls past their deadline. Runs after the received records, so a stalled frame does not fail answered calls.
+	void ExpireInvocations(int64_t nowMs)
+	{
+		m_tracker.ExpireDue(nowMs);
+	}
+
 	// Calls a hub method that answers with a Result. The callback runs exactly once.
 	template <class R>
 	void Invoke(const R& request, std::function<void(const InvokeOutcome&)> callback, int64_t nowMs)
@@ -378,7 +379,7 @@ public:
 			}
 			if (callback)
 				callback(outcome);
-		});
+		}, nowMs + INVOCATION_TIMEOUT_MS);
 		SendRaw(SerializeInvocation(method, request, id), nowMs);
 	}
 
@@ -395,11 +396,6 @@ public:
 	State GetState() const
 	{
 		return m_state;
-	}
-
-	size_t PendingInvocations() const
-	{
-		return m_tracker.PendingCount();
 	}
 
 	// The retry_after_ms of the last ServerSwitching of this connection, for the server.switching close that follows.

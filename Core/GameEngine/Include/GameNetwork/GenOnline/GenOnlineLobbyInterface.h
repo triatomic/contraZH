@@ -10,10 +10,34 @@
 #include "GameClient/InGameUI.h"
 #include "GameLogic/VictoryConditions.h"
 #include <atomic>
+#include <cwctype>
 #include <optional>
 #include <set>
+#include <string>
 
 extern GenOnlineGame* TheGenOnlineGame;
+
+// Every path that sends a lobby password trims it first, so a typed space never makes a password differ between create, join and edit.
+inline std::wstring GenOnlineTrimLobbyPassword(const std::wstring& text)
+{
+	size_t first = 0;
+	size_t last = text.size();
+	while (first < last && iswspace(text[first]))
+	{
+		++first;
+	}
+	while (last > first && iswspace(text[last - 1]))
+	{
+		--last;
+	}
+	return text.substr(first, last - first);
+}
+
+// The service compares the UTF-8 bytes of the wide text, so create, join and edit all send this encoding.
+inline std::string GenOnlineLobbyPasswordWire(const std::wstring& text)
+{
+	return to_utf8(GenOnlineTrimLobbyPassword(text));
+}
 
 struct LobbyMemberEntry : public NetworkMemberBase
 {
@@ -83,12 +107,15 @@ struct LobbyEntry
 	int rng_seed = -1;
 
 	bool passworded = false;
+	bool friends_only = false;
 	std::string password;
 
 	std::vector<LobbyMemberEntry> members;
 
 	std::string region;
 	int latency = 0;
+	// The service measured the latency against the region beacons instead of estimating it from the location.
+	bool latency_measured = false;
 };
 
 enum class EJoinLobbyResult
@@ -103,12 +130,10 @@ enum class EJoinLobbyResult
 };
 
 std::string GenOnlineLastCreateLobbyError();
-
-enum class ELobbyJoinability
-{
-	LobbyJoinability_Public,
-	LobbyJoinability_FriendsOnly,
-};
+// The player text of the last refused create, empty after a transport failure or a success.
+std::wstring GenOnlineLastCreateLobbyFailureText();
+// The player text of the last refused join, cleared by the read so a later failure never shows it again.
+std::wstring GenOnlineTakeJoinLobbyFailureText();
 
 struct LobbyMemberEntry;
 struct LobbyEntry;
@@ -129,7 +154,6 @@ class GenOnlineLobbyInterface
 {
 public:
 	GenOnlineLobbyInterface();
-	void StopMatchStartCountdownIfRunning();
 	void SearchForLobbies(std::function<void()> onStartCallback, std::function<void(std::vector<LobbyEntry>)> onCompleteCallback);
 	void DeregisterForSearchForLobbiesCallback()
 	{
@@ -275,7 +299,9 @@ public:
 
 	void UpdateCurrentLobbyMaxCameraHeight(uint16_t maxCameraHeight);
 
-	void SetJoinability(ELobbyJoinability joinabilityFlag);
+	// A null value keeps that setting, both go in one lobby update.
+	void UpdateCurrentLobbyNameAndAccess(const UnicodeString *newName, const bool *friendsOnly);
+	void UpdateCurrentLobbyObserversAndArmies(const bool *allowObservers, const bool *limitArmies); ///< null leaves a setting unchanged
 
 	void UpdateCurrentLobby_KickUser(int64_t userID, UnicodeString name);
 	void UpdateCurrentLobby_BanUser(int64_t userID, UnicodeString name);
@@ -299,12 +325,10 @@ public:
 	UnicodeString m_PendingCreation_LobbyName;
 	UnicodeString m_PendingCreation_InitialMapDisplayName;
 	AsciiString m_PendingCreation_InitialMapPath;
-	void CreateLobby(UnicodeString strLobbyName, UnicodeString strInitialMapName, AsciiString strInitialMapPath, bool bIsOfficial, int initialMaxSize, bool bVanillaTeamsOnly, bool bTrackStats, uint32_t startingCash, bool bPassworded, std::string strPassword, bool bAllowObservers, bool bRequireEac);
+	void CreateLobby(UnicodeString strLobbyName, UnicodeString strInitialMapName, AsciiString strInitialMapPath, bool bIsOfficial, int initialMaxSize, bool bVanillaTeamsOnly, bool bTrackStats, uint32_t startingCash, bool bPassworded, std::string strPassword, bool bAllowObservers, bool bRequireEac, bool bFriendsOnly = false);
 
 	void OnJoinedOrCreatedLobby(bool bAlreadyUpdatedDetails, std::function<void(bool)> fnCallback);
 
-	UnicodeString GetCurrentLobbyDisplayName();
-	UnicodeString GetCurrentLobbyMapDisplayName();
 	AsciiString GetCurrentLobbyMapPath();
 
 	void SendChatMessageToCurrentLobby(UnicodeString& strChatMsgUnicode, bool bIsAction);
@@ -398,22 +422,6 @@ public:
 
 	void Tick();
 
-	int64_t GetCurrentLobbyOwnerID()
-	{
-		return m_CurrentLobby.owner;
-	}
-
-	LobbyMemberEntry GetRoomMemberFromIndex(int index)
-	{
-		// TODO_GENONLINE: Optimize data structure
-		if (index < m_CurrentLobby.members.size())
-		{
-			return m_CurrentLobby.members.at(index);
-		}
-
-		return LobbyMemberEntry();
-	}
-
 	LobbyMemberEntry GetRoomMemberFromID(int64_t userid)
 	{
 		for (const LobbyMemberEntry& lobbyMember : m_CurrentLobby.members)
@@ -444,11 +452,6 @@ public:
 	}
 
 	void ApplyLocalUserPropertiesToCurrentNetworkRoom();
-
-	void SetCurrentLobby_AcceptState(bool bAccepted)
-	{
-
-	}
 
 	bool IsHost();
 
@@ -640,7 +643,7 @@ public:
 	void OnRealtimeStartGameOutcome(const GenOnlineRealtime::InvokeOutcome& outcome);
 	void ShowRealtimeLobbyFailure(const GenOnlineRealtime::InvokeOutcome& outcome);
 
-	void HandleMatchFound(int64_t lobbyID, const std::string& mapPath);
+	void HandleMatchFound(int64_t lobbyID, const std::string& mapPath, bool bMapOfficial);
 	void HandleMatchSetupProgress(int64_t timeoutMs, int64_t countdownMs);
 	void OnRealtimeMatchmakingStatus(const GenOnlineRealtime::MatchmakingStatusEvent& event);
 	void OnRealtimeMatchStart(const GenOnlineRealtime::MatchStartEvent& event);
@@ -696,6 +699,7 @@ private:
 	// The latest LobbyState of the hub and the refreshes that wait for the state of the current lobby.
 	std::optional<GenOnlineRealtime::LobbyState> m_hubLobbyState;
 	std::vector<std::function<void(bool)>> m_hubLobbyStateWaiters;
+	std::chrono::steady_clock::time_point m_hubLobbyStateWaitDeadline;
 	// The quick match lobby of the latest MatchStart and GameStart, -1 while it has not arrived.
 	int64_t m_hubMatchStartLobbyID = -1;
 	int64_t m_hubGameStartLobbyID = -1;

@@ -115,12 +115,9 @@ static constexpr const Int MAX_LANAPI_PACKET_SIZE = RETAIL_GAME_PACKET_SIZE;
 #if RETAIL_COMPATIBLE_NETWORKING
 static constexpr const Int MAX_PACKET_SIZE = RESTRICTED_UDP_PAYLOAD;
 static constexpr const Int MAX_MESSAGE_LEN = 1024;
-#elif defined(GENONLINE)
-static constexpr const Int MAX_PACKET_SIZE = MAX_UDP_PAYLOAD;
-static constexpr const Int MAX_MESSAGE_LEN = 1104;
 #else
 static constexpr const Int MAX_PACKET_SIZE = MAX_UDP_PAYLOAD;
-static constexpr const Int MAX_MESSAGE_LEN = MAX_UDP_PAYLOAD;
+static constexpr const Int MAX_MESSAGE_LEN = 1104;
 #endif
 #else
 #if RETAIL_COMPATIBLE_PACKET_SIZE

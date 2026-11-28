@@ -186,9 +186,7 @@ GameClient::~GameClient()
 	delete TheFontLibrary;
 	TheFontLibrary = nullptr;
 
-#if !defined(GENONLINE)
 	TheMouse->reset();
-#endif
 	delete TheMouse;
 	TheMouse = nullptr;
 

@@ -20,6 +20,12 @@
 
 #include "GameLogic/PathTuning.h"
 
+#if defined(GENONLINE)
+#if !RETAIL_COMPATIBLE_PATHFINDING
+#undef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
+#endif
+
+#endif
 class PathfindCell;
 
 class PathfindCellInfo

@@ -7,7 +7,9 @@
 #include "GameClient/GameText.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "Common/RandomValue.h"
+#include "Common/MultiplayerSettings.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
+#include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
 #include "GameNetwork/GenOnline/WifiLowLatency.h"
 #include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/GenOnline/GenOnlineTransport.h"
@@ -184,9 +186,9 @@ void GenOnlineGame::UpdateSlotsFromCurrentLobby()
 			// NOTE: Internally generals uses 'local ip' to detect which user is local... we dont have an IP, so just use player index for ip
 			slot->setState((SlotState)pLobbyMember.m_SlotState, UnicodeString(from_utf8(pLobbyMember.display_name).c_str()), pLobbyMember.m_SlotIndex);
 
-			slot->setColor(pLobbyMember.color);
-			slot->setTeamNumber(pLobbyMember.team);
-			slot->setStartPos(pLobbyMember.startpos);
+			slot->setColor(GenOnlineSlotValueOrUnset(pLobbyMember.color, TheMultiplayerSettings->getNumColors()));
+			slot->setTeamNumber(GenOnlineSlotValueOrUnset(pLobbyMember.team, MAX_SLOTS / 2));
+			slot->setStartPos(GenOnlineSlotValueOrUnset(pLobbyMember.startpos, MAX_SLOTS));
 			slot->setPlayerTemplate(playerTemplate);
 
 			if (!bIsAI)
@@ -317,18 +319,6 @@ void GenOnlineGame::startGame(Int gameID)
 		if (m_Slots[i].isHuman())
 		{
 			++numHumans;
-			AsciiString gsName;
-			gsName.translate(m_Slots[i].getName());
-
-			if (m_isQM)
-			{
-				// TODO_GENONLINE: Does this matter anymore?
-				if (getLocalSlotNum() == i)
-					m_Slots[i].setProfileID(0);  // hehe - we know our own.  the rest, they'll tell us.
-			}
-			else
-			{
-			}
 		}
 	}
 
@@ -343,10 +333,6 @@ void GenOnlineGame::startGame(Int gameID)
 		//#endif defined(_DEBUG) || defined(_INTERNAL)
 	{
 		launchGame();
-		// TODO_GENONLINE: Check whether this still matters, the peers are already connected.
-		//TheNAT = NEW NAT();
-		//TheNAT->attachSlotList(m_slot, getLocalSlotNum(), m_localIP);
-		//TheNAT->establishConnectionPaths();
 	}
 }
 
@@ -357,14 +343,12 @@ AsciiString GenOnlineGame::generateGameSpyGameResultsPacket(void)
 
 AsciiString GenOnlineGame::generateLadderGameResultsPacket(void)
 {
-	// TODO_GENONLINE
 	AsciiString results;
 	return results;
 }
 
 void GenOnlineGame::launchGame(void)
 {
-	// TODO_GENONLINE: Better way of doing this, plus maybe load from file?
 #if defined(RTS_DEBUG)
 	TheWritableGlobalData->m_benchmarkTimer = 999999999;
 	TheWritableGlobalData->m_debugShowGraphicalFramerate = true;
@@ -376,18 +360,6 @@ void GenOnlineGame::launchGame(void)
 
 	setGameInProgress(TRUE);
 
-	for (Int i = 0; i < MAX_SLOTS; ++i)
-	{
-		const GenOnlineGameSlot* slot = getGameSpySlot(i);
-		if (slot->isHuman())
-		{
-			// TODO_GENONLINE:
-			bool bPreordered = false;
-			if (bPreordered)
-				markPlayerAsPreorder(i);
-		}
-	}
-
 	// Set up the game network
 	AsciiString user;
 	AsciiString userList;
@@ -398,8 +370,6 @@ void GenOnlineGame::launchGame(void)
 		TheNetwork = NULL;
 	}
 
-	// TODO_GENONLINE: Check whether this still matters, the peers are already connected.
-	
 	// Time to initialize TheNetwork for this game.
 	TheNetwork = NetworkInterface::createNetwork();
 	TheNetwork->init();
@@ -427,7 +397,7 @@ void GenOnlineGame::launchGame(void)
 	// One spike or lossy spell must not start the match at a huge run ahead.
 	TheNetwork->SeedLatencyData(pMesh->getSeedProbeLatency());
 
-	// TODO_GENONLINE: Check whether these values still matter.
+	// The connection manager needs a nonzero local address and port.
 	TheNetwork->setLocalAddress(getLocalIP(), 8888);
 
 	RegisterGenOnlineTransport();
@@ -479,21 +449,7 @@ void GenOnlineGame::launchGame(void)
 	GameMessage* msg = TheMessageStream->appendMessage(GameMessage::MSG_NEW_GAME);
 	msg->appendIntegerArgument(GAME_INTERNET);
 
-#if defined(GENONLINE)
-
 	GenOnlineForkSaveMatchSettings();
-	if (GenOnlineServicesManager::Settings.Graphics_LimitFramerate())
-	{
-		TheWritableGlobalData->m_framesPerSecondLimit = GenOnlineServicesManager::Settings.Graphics_GetFPSLimit();
-		TheWritableGlobalData->m_useFpsLimit = true;
-	}
-	else
-	{
-		TheWritableGlobalData->m_framesPerSecondLimit = 30000; // game does this... it's not great
-		TheWritableGlobalData->m_useFpsLimit = false;
-	}
-	
-#endif
 	//TheWritableGlobalData->m_useFpsLimit = false;
 
 	// Set the random seed

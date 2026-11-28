@@ -3050,22 +3050,46 @@ static Bool computeHealthRegion( const Drawable *draw, IRegion2D& region )
 	if (!obj->getHealthBoxDimensions(healthBoxHeight, healthBoxWidth))
 		return FALSE;
 
+#if defined(GENONLINE)
+	// scale the health bars according to the zoom and resolution
+	// TheSuperHacker @info Original zoom at default height had a value of ~1.35
+	// Recent changes rebased the zoom to be 1.0 at default height, therefore 1.0 / 1.35 = ~0.74
+	// GenOnline @bugfix arcticdolphin 28/11/2026 The unit information scale factor holds the camera zoom, so the health bar keeps only the width ratio.
+	Real zoomScale = 0.74f;
+#else
 	// scale the health bars according to the zoom
 	Real zoom = TheTacticalView->getZoom();
 	//Real widthScale = 1.3f / zoom;
 	Real widthScale = 1.0f / zoom;
 	//Real heightScale = 0.8f / zoom;
 	Real heightScale = 1.0f;
+#endif
 
+#if defined(GENONLINE)
+	healthBoxWidth *= zoomScale * TheInGameUI->getUnitInfoScaleFactor();
+	// TheSuperHackers @info For now we are integer scaling the health box height
+	healthBoxHeight *= floorf(TheDisplay->getHeightScale());
+#else
 	healthBoxWidth *= widthScale;
 	healthBoxHeight *= heightScale;
+#endif
 
+#if defined(GENONLINE)
+
+	// do this so health bar doesn't get too skinny after scaling
+	healthBoxHeight = max(defaultHealthBoxHeight, healthBoxHeight);
+#else
 	// do this so health bar doesn't get too skinny or fat after scaling
 	//healthBoxHeight = max(3.0f, healthBoxHeight);
 	healthBoxHeight = 3.0f;
+#endif
 
 	// figure out the final region for the health box
+#if defined(GENONLINE)
+	region.lo.x = screenCenter.x - healthBoxWidth * 0.5f;
+#else
 	region.lo.x = screenCenter.x - healthBoxWidth * 0.45f;
+#endif
 	region.lo.y = screenCenter.y - healthBoxHeight * 0.5f;
 	region.hi.x = region.lo.x + healthBoxWidth;
 	region.hi.y = region.lo.y + healthBoxHeight;
@@ -4119,10 +4143,19 @@ void Drawable::drawEmoticon( const IRegion2D *healthBarRegion )
 		if( healthBarRegion && getIconInfo()->m_keepTillFrame[ ICON_EMOTICON ] >= now )
 		{
 			//Draw the emoticon.
+#if defined(GENONLINE)
+			Int barWidth = healthBarRegion->width();
+#else
 			Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
+#endif
 			//Int barHeight = healthBarRegion.hi.y - healthBarRegion.lo.y;
+#if defined(GENONLINE)
+			Int frameWidth = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
+			Int frameHeight = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+#else
 			Int frameWidth = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameWidth();
 			Int frameHeight = getIconInfo()->m_icon[ ICON_EMOTICON ]->getCurrentFrameHeight();
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -4213,9 +4246,15 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 #else
 		Real scale = 1.0f;
 #endif
+#if defined(GENONLINE)
+		Int boxWidth = s_emptyAmmo->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
+		Int boxHeight = s_emptyAmmo->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+		const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#else
 		Int boxWidth = REAL_TO_INT(s_emptyAmmo->getImageWidth() * scale);
 		Int boxHeight = REAL_TO_INT(s_emptyAmmo->getImageHeight() * scale);
 		const Int SPACING = 1;
+#endif
 		//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 		ICoord2D screenCenter;
@@ -4434,6 +4473,12 @@ Bool Drawable::getAmmoPipsScreenSpan( const IRegion2D *healthBarRegion, Int &top
 
 	Real bounding = obj->getGeometryInfo().getBoundingSphereRadius() * scale;
 	top = screenCenter.y + REAL_TO_INT(TheGlobalData->m_ammoPipScreenOffset.y * bounding) + 1;
+#if defined(GENONLINE)
+	if (pipsStyle != AMMO_PIPS_THIN)
+	{
+		scale *= TheInGameUI->getUnitInfoScaleFactor();
+	}
+#endif
 	bottom = top + REAL_TO_INT(pip->getImageHeight() * scale);
 	return TRUE;
 }
@@ -4668,9 +4713,15 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	if (!s_fullContainer || !s_emptyContainer)
 		return;
 
+#if defined(GENONLINE)
+	Int boxWidth  = s_emptyContainer->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
+	Int boxHeight = s_emptyContainer->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
+#else
 	Int boxWidth  = REAL_TO_INT(s_emptyContainer->getImageWidth() * scale);
 	Int boxHeight = REAL_TO_INT(s_emptyContainer->getImageHeight() * scale);
 	const Int SPACING = 1;
+#endif
 	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
 	ICoord2D screenCenter;
@@ -4722,8 +4773,13 @@ void Drawable::drawBattlePlans( const IRegion2D *healthBarRegion )
 				getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BATTLEPLAN_BOMBARD ], TheAnim2DCollection );
 			}
 			//Int barHeight = healthBarRegion.hi.y - healthBarRegion.lo.y;
+#if defined(GENONLINE)
+			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
+			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+#else
 			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameWidth();
 			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_BOMBARD ]->getCurrentFrameHeight();
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -4750,8 +4806,13 @@ void Drawable::drawBattlePlans( const IRegion2D *healthBarRegion )
 				getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BATTLEPLAN_HOLDTHELINE ], TheAnim2DCollection );
 			}
 			// draw the icon
+#if defined(GENONLINE)
+			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
+			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+#else
 			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameWidth();
 			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_HOLDTHELINE ]->getCurrentFrameHeight();
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -4778,8 +4839,13 @@ void Drawable::drawBattlePlans( const IRegion2D *healthBarRegion )
 				getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ] = newInstance(Anim2D)( s_animationTemplates[ ICON_BATTLEPLAN_SEARCHANDDESTROY ], TheAnim2DCollection );
 			}
 			// draw the icon
+#if defined(GENONLINE)
+			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
+			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+#else
 			Int frameWidth = getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameWidth();
 			Int frameHeight = getIconInfo()->m_icon[ ICON_BATTLEPLAN_SEARCHANDDESTROY ]->getCurrentFrameHeight();
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -4868,8 +4934,14 @@ void Drawable::drawUIText()
 		if ( ! obj->getHealthBoxDimensions(healthBoxHeight, healthBoxWidth))
 			return;
 
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 28/11/2026 The formation letter follows the unit information scale so it stays beside the health bar at every camera height.
+		const Real scale = 1.3f * TheInGameUI->getUnitInfoScaleFactor();
+		screenCenter.x += REAL_TO_INT((healthBoxWidth * scale * 0.5f) + (10.0f * TheInGameUI->getUnitInfoScaleFactor()));
+#else
 		Real scale = 1.3f/CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
 		screenCenter.x += (healthBoxWidth * scale * 0.5f) + 10 ;
+#endif
 
 
 		DisplayString *formationMarker = TheDisplayStringManager->getFormationLetterString();
@@ -4951,10 +5023,22 @@ void Drawable::drawHealing(const IRegion2D* healthBarRegion)
 				// we are going to draw the healing icon relative to the size of the health bar region
 				// since that region takes into account hit point size and zoom factor of the camera too
 				//
+#if defined(GENONLINE)
+				Int barWidth = healthBarRegion->width();
+#else
 				Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;
+#endif
 
+#if defined(GENONLINE)
+				Int frameWidth = getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
+				Int frameHeight = getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+				// GenOnline @tweak arcticdolphin 28/11/2026 The healing icon takes the width ratio of the health bar so it stays in proportion to the bar it sits on.
+				frameWidth = REAL_TO_INT(frameWidth * 0.74f);
+				frameHeight = REAL_TO_INT(frameHeight * 0.74f);
+#else
 				Int frameWidth = getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameWidth();
 				Int frameHeight = getIconInfo()->m_icon[ typeIndex ]->getCurrentFrameHeight();
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 				// adjust the width to be a % of the health bar region size
@@ -5018,7 +5102,11 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 			// we are going to draw the healing icon relative to the size of the health bar region
 			// since that region takes into account hit point size and zoom factor of the camera too
 			//
+#if defined(GENONLINE)
+			Int barWidth = healthBarRegion->width();// used for position
+#else
 			Int barWidth = healthBarRegion->hi.x - healthBarRegion->lo.x;// used for position
+#endif
 
 			// based on our own kind of we have certain icons to display at a size scale
 			Real scale;
@@ -5029,8 +5117,13 @@ void Drawable::drawEnthusiastic(const IRegion2D* healthBarRegion)
 			else
 				scale = 0.5f;
 
+#if defined(GENONLINE)
+			Int frameWidth = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
+			Int frameHeight = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+#else
 			Int frameWidth = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameWidth() * scale;
 			Int frameHeight = getIconInfo()->m_icon[ iconIndex ]->getCurrentFrameHeight() * scale;
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 			// adjust the width to be a % of the health bar region size
@@ -5435,9 +5528,15 @@ void Drawable::drawIconAboveBar( DrawableIconType slot, const IRegion2D* healthB
 	}
 
 	Anim2D *icon = getIconInfo()->m_icon[ slot ];
+#if defined(GENONLINE)
+	Int barHeight = healthBarRegion->height();
+	Int frameWidth = icon->getCurrentFrameWidth() * TheInGameUI->getUnitInfoScaleFactor();
+	Int frameHeight = icon->getCurrentFrameHeight() * TheInGameUI->getUnitInfoScaleFactor();
+#else
 	Int barHeight = healthBarRegion->hi.y - healthBarRegion->lo.y;
 	Int frameWidth = icon->getCurrentFrameWidth();
 	Int frameHeight = icon->getCurrentFrameHeight();
+#endif
 
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
 	// adjust the width to be a % of the health bar region size
@@ -5448,7 +5547,11 @@ void Drawable::drawIconAboveBar( DrawableIconType slot, const IRegion2D* healthB
 #endif
 
 	ICoord2D screen;
+#if defined(GENONLINE)
+	screen.x = healthBarRegion->lo.x + REAL_TO_INT(xOffset * TheInGameUI->getUnitInfoScaleFactor());
+#else
 	screen.x = healthBarRegion->lo.x + xOffset;
+#endif
 	screen.y = healthBarRegion->hi.y - (frameHeight + barHeight);
 	icon->draw( screen.x, screen.y, frameWidth, frameHeight );
 }
@@ -5600,16 +5703,26 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 	if (!image)
 		return;
 
+#if !defined(GENONLINE)
 	Real scale = 1.3f/CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
+#endif
 #ifdef SCALE_ICONS_WITH_ZOOM_ML
+#if defined(GENONLINE)
+	Real scale = 1.3f/CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
+#endif
 	Real objScale = scale * 1.55f;
 #else
 	Real objScale = 1.0f;
 #endif
 
 
+#if defined(GENONLINE)
+	Real vetBoxWidth  = image->getImageWidth() * objScale * TheInGameUI->getUnitInfoScaleFactor();
+	Real vetBoxHeight = image->getImageHeight() * objScale * TheInGameUI->getUnitInfoScaleFactor();
+#else
 	Real vetBoxWidth  = image->getImageWidth()*objScale;
 	Real vetBoxHeight = image->getImageHeight()*objScale;
+#endif
 
 	//
 	// take the center position of the object, go down to it's bottom extent, and project
@@ -5623,15 +5736,27 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 	if( !TheTacticalView->worldToScreen( &p, &screenCenter ) )
 		return;
 
+#if !defined(GENONLINE)
 	Real healthBoxWidth, healthBoxHeight;
 	if (!obj->getHealthBoxDimensions(healthBoxHeight, healthBoxWidth))
 		return;
 
 	screenCenter.x += healthBoxWidth * scale * 0.5f;
 
+#endif
 	// draw the image
+#if defined(GENONLINE)
+	if (healthBarRegion)
+	{
+		screenCenter.x += healthBarRegion->width() * 0.65f;
+#else
 	TheDisplay->drawImage(image, screenCenter.x + 1, screenCenter.y + 1, screenCenter.x + 1 + vetBoxWidth, screenCenter.y + 1 + vetBoxHeight);
+#endif
 
+#if defined(GENONLINE)
+		TheDisplay->drawImage(image, screenCenter.x + 1, screenCenter.y + 1, screenCenter.x + 1 + vetBoxWidth, screenCenter.y + 1 + vetBoxHeight);
+	}
+#endif
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -5818,6 +5943,12 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 
 		}
 
+#if defined(GENONLINE)
+		Real healthBoxWidth = healthBarRegion->width();
+		Real healthBoxHeight = max((Int)defaultHealthBoxHeight, healthBarRegion->height());
+		// TheSuperHackers @info For now we are integer scaling the health box height so we do the same for the health box outline
+		Real healthBoxOutlineSize = floorf( (healthBarRegion->height() / (Int)defaultHealthBoxHeight) );
+#else
 
 
 
@@ -5830,11 +5961,28 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		// draw the health box outline
 		TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y, healthBoxWidth, healthBoxHeight,
 															healthBoxOutlineSize, outlineColor );
+#endif
 
 		// draw a filled bar for the health
+#if defined(GENONLINE)
+		// TheSuperHackers @info this takes up the whole size of the health rect area, the border is drawn over the top
+		// This simplifies the handling of the health bar
+		TheDisplay->drawFillRect( healthBarRegion->lo.x, healthBarRegion->lo.y,
+															healthBoxWidth * healthRatio, healthBoxHeight,
+															color );
+#else
 		TheDisplay->drawFillRect( healthBarRegion->lo.x + 1, healthBarRegion->lo.y + 1,
 															(healthBoxWidth - 2) * healthRatio, healthBoxHeight - 2,
 															color );
+#endif
+#if defined(GENONLINE)
+
+		// draw the health box outline
+		// TheSuperHackers @info when drawing the outline, the underlying function grows the outline towards the center of the region
+		TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y,
+															healthBoxWidth, healthBoxHeight,
+															healthBoxOutlineSize, outlineColor );
+#endif
 
 		// TheSuperHackers @feature NumericalHealth prints the hit points just past the end of the
 		// bar. It reuses the bar's own colour, so the number carries the same red to green reading
@@ -6391,7 +6539,11 @@ void Drawable::setCaptionText( const UnicodeString& captionText )
 	}
 
 	UnicodeString sanitizedString = captionText;
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 The beacon message applies the chat filter option before it sets the caption.
+#else
 	TheLanguageFilter->filterLine(sanitizedString);
+#endif
 
 	if( m_captionDisplayString == nullptr )
 	{

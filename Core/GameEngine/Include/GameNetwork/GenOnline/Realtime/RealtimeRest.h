@@ -38,16 +38,15 @@ struct ApiErrorInfo
 {
 	// Empty when the body names no code.
 	std::string code;
-	// Always an object. A reason or expiry of the top level is copied in when params lacks it.
+	// Always an object.
 	nlohmann::json params = nlohmann::json::object();
 	std::optional<std::string> reason;
 	// Absent for a ban without an end.
 	std::optional<std::string> expires_at;
 };
 
-// Reads an error body. The spec form is {"error": code, "params": {...}}. Older services name the
-// code in a top level "code" or add a "message" next to "error", and put reason and expires_at at the
-// top level. A body that is not a JSON object gives an empty code.
+// Reads an error body. The form is {"error": code, "params": {...}}. A body that is not a JSON object
+// gives an empty code.
 inline ApiErrorInfo ParseApiError(const std::string& body)
 {
 	ApiErrorInfo info;
@@ -57,32 +56,14 @@ inline ApiErrorInfo ParseApiError(const std::string& body)
 		return info;
 	}
 	auto error = root.find("error");
-	auto code = root.find("code");
 	if (error != root.end() && error->is_string())
 	{
 		info.code = error->get<std::string>();
-	}
-	else if (code != root.end() && code->is_string())
-	{
-		info.code = code->get<std::string>();
 	}
 	auto params = root.find("params");
 	if (params != root.end() && params->is_object())
 	{
 		info.params = *params;
-	}
-	for (const char* key : { "reason", "expires_at" })
-	{
-		auto inParams = info.params.find(key);
-		if (inParams != info.params.end() && inParams->is_string())
-		{
-			continue;
-		}
-		auto top = root.find(key);
-		if (top != root.end() && top->is_string())
-		{
-			info.params[key] = *top;
-		}
 	}
 	auto reason = info.params.find("reason");
 	if (reason != info.params.end() && reason->is_string())
@@ -297,7 +278,7 @@ inline std::string RestPlayerSearchPath(const std::string& search)
 	return "/api/v1/players?search=" + UrlEncode(search);
 }
 
-// PATCH changes the display name.
+// GET reads the profile of the caller, PATCH changes the display name.
 inline std::string RestMePath()
 {
 	return "/api/v1/me";
@@ -331,6 +312,12 @@ inline std::string RestMatchFileReportPath(int64_t matchID)
 	return "/api/v1/matches/" + std::to_string(matchID) + "/files/me/report";
 }
 
+// POST mirrors an in-game line of the caller for moderation (MatchChatBody).
+inline std::string RestMatchChatPath(int64_t matchID)
+{
+	return "/api/v1/matches/" + std::to_string(matchID) + "/chat";
+}
+
 inline std::string RestPlaylistsPath()
 {
 	return "/api/v1/matchmaking/playlists";
@@ -362,6 +349,8 @@ struct MatchResultBody : WireObject
 	int side = 0;
 	int64_t duration_s = 0;
 	MatchStats stats;
+	// The service leaves out the stats URL when this is false.
+	bool stats_file = false;
 
 	template <class V> void Fields(V& v)
 	{
@@ -370,6 +359,7 @@ struct MatchResultBody : WireObject
 		v("side", side);
 		v("duration_s", duration_s);
 		v("stats", stats);
+		v("stats_file", stats_file);
 	}
 };
 
@@ -441,6 +431,10 @@ struct MatchResultResponse : WireObject
 	std::optional<std::map<std::string, std::string> > screenshot_fields;
 	std::optional<std::map<std::string, std::string> > replay_fields;
 	std::optional<std::map<std::string, std::string> > stats_fields;
+	// Present while the load screen of the caller is not uploaded, so a load screen whose start URL failed gets a fresh one.
+	std::optional<std::string> loadscreen_url;
+	std::optional<std::map<std::string, std::string> > loadscreen_fields;
+	std::optional<std::string> loadscreen_expires_at; // UTC ISO 8601, expires_at applies when it is absent
 
 	template <class V> void Fields(V& v)
 	{
@@ -451,6 +445,47 @@ struct MatchResultResponse : WireObject
 		v("screenshot_fields", screenshot_fields);
 		v("replay_fields", replay_fields);
 		v("stats_fields", stats_fields);
+		v("loadscreen_url", loadscreen_url);
+		v("loadscreen_fields", loadscreen_fields);
+		v("loadscreen_expires_at", loadscreen_expires_at);
+	}
+};
+
+// POST /api/v1/matches/:id/chat. text has 1 to 140 characters after a trim, and recipient_user_ids are players of the match.
+struct MatchChatBody : WireObject
+{
+	std::string text;
+	// "everyone", "allies" or "self".
+	std::string scope;
+	std::vector<int64_t> recipient_user_ids;
+
+	template <class V> void Fields(V& v)
+	{
+		v("text", text);
+		v("scope", scope);
+		v("recipient_user_ids", recipient_user_ids);
+	}
+};
+
+struct MatchChatResponse : WireObject
+{
+	// A decimal string, since the id does not fit a JSON number.
+	std::string message_id;
+
+	template <class V> void Fields(V& v)
+	{
+		v("message_id", message_id);
+	}
+};
+
+// The chat mute of GET /api/v1/me. muted_until is the UTC ISO 8601 end, absent when the caller is not muted.
+struct MeChatMuteResponse : WireObject
+{
+	std::optional<std::string> muted_until;
+
+	template <class V> void Fields(V& v)
+	{
+		v("muted_until", muted_until);
 	}
 };
 
@@ -523,18 +558,36 @@ struct ReasonBody : WireObject
 	}
 };
 
+// Where a sanction was taken, with one field set, so the service posts the public notice there.
+struct SanctionContext : WireObject
+{
+	std::optional<std::string> channel_id;
+	std::optional<int64_t> lobby_id;
+	// The match id as a decimal string.
+	std::optional<std::string> match_id;
+
+	template <class V> void Fields(V& v)
+	{
+		v("channel_id", channel_id);
+		v("lobby_id", lobby_id);
+		v("match_id", match_id);
+	}
+};
+
 // POST /api/v1/players/:id/sanctions. type is "kick", "mute" or "ban". A ban without duration_s is permanent.
 struct SanctionBody : WireObject
 {
 	std::string type;
 	std::optional<int64_t> duration_s;
 	std::optional<std::string> reason;
+	std::optional<SanctionContext> context;
 
 	template <class V> void Fields(V& v)
 	{
 		v("type", type);
 		v("duration_s", duration_s);
 		v("reason", reason);
+		v("context", context);
 	}
 };
 
@@ -669,18 +722,22 @@ struct ReportCloseBody : WireObject
 	}
 };
 
-// POST /api/v1/reports. Exactly one of message_id and user_id.
+// POST /api/v1/reports. Exactly one of message_id and user_id. category and match_id belong to a player report only.
 struct ReportBody : WireObject
 {
 	std::optional<std::string> message_id;
 	std::optional<int64_t> user_id;
 	std::optional<std::string> reason;
+	std::optional<std::string> category;
+	std::optional<int64_t> match_id;
 
 	template <class V> void Fields(V& v)
 	{
 		v("message_id", message_id);
 		v("user_id", user_id);
 		v("reason", reason);
+		v("category", category);
+		v("match_id", match_id);
 	}
 };
 
@@ -750,35 +807,18 @@ inline std::string ClientVersionText(const std::string& exactTag, const std::str
 	return CompatibilityVersion(releaseTag, commitDate) + "-dev" + (shortCommit.empty() ? std::string() : "+" + shortCommit);
 }
 
-struct CompatibilityUpdate : WireObject
-{
-	std::string patcher_name;
-	std::string patcher_path;
-	// Null when the service has no copy of the patcher.
-	Nullable<int64_t> patcher_size;
-
-	template <class V> void Fields(V& v)
-	{
-		v("patcher_name", patcher_name);
-		v("patcher_path", patcher_path);
-		v("patcher_size", patcher_size);
-	}
-};
-
 // GET /api/v1/compatibility
 struct CompatibilityResponse : WireObject
 {
 	bool compatible = false;
 	Nullable<std::string> min_version;
 	std::string service_version;
-	Nullable<CompatibilityUpdate> update;
 
 	template <class V> void Fields(V& v)
 	{
 		v("compatible", compatible);
 		v("min_version", min_version);
 		v("service_version", service_version);
-		v("update", update);
 	}
 };
 
@@ -817,9 +857,7 @@ enum class CompatibilityVerdict
 	Failed
 };
 
-// The verdict of a compatibility answer. An outdated build needs an update with a patcher size, which the
-// downloaded patcher is checked against, and a bare file name, because the name becomes a local path.
-// An outdated build without such an update fails.
+// The verdict of a compatibility answer. An outdated build needs an update.
 inline CompatibilityVerdict CompatibilityVerdictOf(const RestOutcome& outcome, CompatibilityResponse& answer)
 {
 	if (!outcome.Data(answer))
@@ -829,15 +867,6 @@ inline CompatibilityVerdict CompatibilityVerdictOf(const RestOutcome& outcome, C
 	if (answer.compatible)
 	{
 		return CompatibilityVerdict::UpToDate;
-	}
-	if (answer.update.isNull || answer.update.value.patcher_size.isNull)
-	{
-		return CompatibilityVerdict::Failed;
-	}
-	const std::string& name = answer.update.value.patcher_name;
-	if (name.empty() || name.find_first_of("/\\:") != std::string::npos || name.find("..") != std::string::npos)
-	{
-		return CompatibilityVerdict::Failed;
 	}
 	return CompatibilityVerdict::NeedsUpdate;
 }

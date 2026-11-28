@@ -78,7 +78,6 @@ public:
 
 	const std::string& ChannelID() const { return m_channelID; }
 	bool IsAwaitingHistory() const { return m_awaitingHistory; }
-	size_t ShownCount() const { return m_shown.size(); }
 
 	// The lines a MessageCreate adds. A message waits while the history is awaited.
 	std::vector<ChannelChatLine> AddLive(const ChatMessage& message)
@@ -253,6 +252,32 @@ private:
 	bool m_awaitingHistory = false;
 	uint32_t m_lastKey = 0;
 };
+
+// The messages a client fetches for a channel the service sends no ChannelHistory for.
+inline constexpr int CHANNEL_HISTORY_LIMIT = 50;
+
+// The index of a channel in the channel list, or -1 when the list no longer holds it.
+inline int ChannelIndex(const std::vector<ChannelInfo>& channels, int64_t channelID)
+{
+	for (size_t i = 0; i < channels.size(); ++i)
+	{
+		if (channels[i].id == channelID)
+		{
+			return static_cast<int>(i);
+		}
+	}
+	return -1;
+}
+
+// A GetHistory result shows as the ChannelHistory of a join does.
+inline ChannelHistoryEvent HistoryOf(const std::string& channelID, const GetHistoryResult& result)
+{
+	ChannelHistoryEvent history;
+	history.channel_id = channelID;
+	history.messages = result.messages;
+	history.has_more = result.has_more;
+	return history;
+}
 
 // Holds a ChannelHistory that arrives before its chat starts, as the lobby history of a join does
 // between LobbyState and the JoinLobby Result. Only the newest history is kept.

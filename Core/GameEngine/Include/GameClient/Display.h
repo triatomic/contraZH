@@ -103,6 +103,13 @@ public:
 	virtual void dumpAssetUsage(const char* mapname) = 0;
 #endif
 
+#if defined(GENONLINE)
+	//---------------------------------------------------------------------------------------
+	// Display scaling methods
+	Real getWidthScale();
+	Real getHeightScale();
+
+#endif
 	//---------------------------------------------------------------------------------------
 	// View management
 	virtual void attachView( View *view );												///< Attach the given view to the world

@@ -180,6 +180,9 @@ enum CommandVerifyStatus
 	STATUS_COMPLETE
 };
 
+#if defined(GENONLINE)
+const Real defaultHealthBoxHeight = 3.0f;
+#endif
 
 // ---------------------------------------------------
 /**

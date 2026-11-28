@@ -121,7 +121,7 @@ static PSPlayerStats PlayerStatsFromBody(const GenOnlineRealtime::PlayerStatsBod
 void GenOnlineStatsInterface::GetGlobalStats(std::function<void(GlobalStats)> cb)
 {
 	// The global stats are anonymous, so they need no session.
-	const std::string strOrigin = GenOnlineAuthInterface::ServiceOriginV1();
+	const std::string strOrigin = GenOnlineAuthInterface::ServiceOrigin();
 	GenOnlineServicesManager* pManager = GenOnlineServicesManager::GetInstance();
 	if (strOrigin.empty() || pManager == nullptr || pManager->GetHTTPManager() == nullptr)
 	{
@@ -451,6 +451,10 @@ static std::chrono::system_clock::time_point ParseUploadExpiry(const std::option
 // The result is safe to send again, so a lost answer or a server error retries.
 static void SendMatchResult(uint64_t currentMatchID, bool bRetry)
 {
+	if (GenOnlineServicesManager::GetInstance() != nullptr)
+	{
+		GenOnlineServicesManager::GetInstance()->NoteResultSent();
+	}
 	GenOnlineRealtimeBridge::CallRestWithRetry(GenOnlineRealtimeBridge::RestMethod::Put, s_resultPath, s_resultBody,
 		[currentMatchID, bRetry](const GenOnlineRealtime::RestOutcome& outcome)
 		{
@@ -471,13 +475,25 @@ static void SendMatchResult(uint64_t currentMatchID, bool bRetry)
 			}
 			pManager->SetScreenshotS3URI_EndMatch(currentMatchID, result.screenshot_url);
 			pManager->SetScreenshotS3URI_Replay(currentMatchID, result.replay_url);
+			if (result.replay_url.empty())
+			{
+				pManager->NoteNoReplayURL(currentMatchID);
+			}
 			// The service may leave out the stats URL
 			if (result.stats_url.has_value())
 			{
 				pManager->SetStatsS3URI(currentMatchID, *result.stats_url);
 			}
+			else
+			{
+				pManager->NoteNoStatsURL(currentMatchID);
+			}
 			pManager->SetResultUploadExpiry(currentMatchID, ParseUploadExpiry(result.expires_at));
 			pManager->SetResultUploadForms(currentMatchID, result.screenshot_fields.value_or(UploadFormFields()), result.replay_fields.value_or(UploadFormFields()), result.stats_fields.value_or(UploadFormFields()));
+			if (result.loadscreen_url.has_value() && !result.loadscreen_url->empty())
+			{
+				pManager->SetLoadScreenUploadTarget(currentMatchID, *result.loadscreen_url, result.loadscreen_fields.value_or(UploadFormFields()), ParseUploadExpiry(result.loadscreen_expires_at.has_value() ? result.loadscreen_expires_at : result.expires_at));
+			}
 
 			if (bRetry)
 			{
@@ -504,7 +520,20 @@ void GenOnlineStatsInterface::RetryMatchResult(uint64_t matchID)
 	}
 }
 
-void GenOnlineStatsInterface::ReportUpload(uint64_t matchID, const std::string& key, const char* failureReason, int httpStatus)
+std::string GenOnlineStatsInterface::GetMatchResultBody(uint64_t matchID) const
+{
+	return matchID != 0 && matchID == s_resultMatchID ? s_resultBody : std::string();
+}
+
+void GenOnlineStatsInterface::ResendStoredMatchResult(uint64_t matchID, const std::string& body)
+{
+	s_resultMatchID = matchID;
+	s_resultPath = GenOnlineRealtime::RestMatchResultPath((int64_t)matchID);
+	s_resultBody = body;
+	SendMatchResult(matchID, true);
+}
+
+void GenOnlineStatsInterface::ReportUpload(uint64_t matchID, const std::string& key, const char* failureReason, int httpStatus, const char* detail)
 {
 	GenOnlineRealtime::FileReportBody report;
 	report.key = key;
@@ -516,6 +545,10 @@ void GenOnlineStatsInterface::ReportUpload(uint64_t matchID, const std::string& 
 	if (httpStatus >= 100 && httpStatus <= 599)
 	{
 		report.http_status = httpStatus;
+	}
+	if (detail != nullptr)
+	{
+		report.detail = detail;
 	}
 	GenOnlineRealtimeBridge::CallRestWithRetry(GenOnlineRealtimeBridge::RestMethod::Post, GenOnlineRealtime::RestMatchFileReportPath((int64_t)matchID), nlohmann::json(report).dump(),
 		[matchID](const GenOnlineRealtime::RestOutcome& outcome)
@@ -552,6 +585,12 @@ void GenOnlineStatsInterface::CommitMyOutcome(ScoreKeeper* pScoreKeeper, bool bW
 	{
 
 		uint64_t currentMatchID = pLobbyInterface->GetCurrentMatchID();
+		// The service creates a match only for two or more humans and no AI, and it refuses a result without one.
+		if (currentMatchID == 0)
+		{
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[REST] No match result is sent, this game has no match");
+			return;
+		}
 
 		int resolvedSide = -1;
 		GenOnlineGame* myGame = pLobbyInterface->GetCurrentGame();
@@ -580,6 +619,7 @@ void GenOnlineStatsInterface::CommitMyOutcome(ScoreKeeper* pScoreKeeper, bool bW
 		request.stats.units_killed = unitsDestroyed;
 		request.stats.units_lost = unitsLost;
 		request.stats.total_money = totalMoney;
+		request.stats_file = GenOnlineServicesManager::GetInstance() != nullptr && GenOnlineServicesManager::GetInstance()->HasStatsFile(currentMatchID);
 		s_resultMatchID = currentMatchID;
 		s_resultPath = GenOnlineRealtime::RestMatchResultPath((int64_t)currentMatchID);
 		s_resultBody = nlohmann::json(request).dump();

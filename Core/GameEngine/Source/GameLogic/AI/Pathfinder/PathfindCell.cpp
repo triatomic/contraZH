@@ -569,7 +569,11 @@ void PathfindCell::forwardInsertionSort(PathfindCellList& list, Bool breakTies)
 	}
 
 	// If the node needs inserting before the current list head
+#if defined(GENONLINE)
+	if (hasHigherPriority(m_info, list.m_head->m_info)) {
+#else
 	if (m_info->sortsBefore(*list.m_head->m_info, breakTies)) {
+#endif
 		m_info->m_prevOpen = nullptr;
 		list.m_head->m_info->m_prevOpen = this->m_info;
 		m_info->m_nextOpen = list.m_head->m_info;
@@ -579,7 +583,11 @@ void PathfindCell::forwardInsertionSort(PathfindCellList& list, Bool breakTies)
 
 	// Traverse the list to find correct position
 	PathfindCell* current = list.m_head;
+#if defined(GENONLINE)
+	while (current->m_info->m_nextOpen && !hasHigherPriority(m_info, current->m_info->m_nextOpen)) {
+#else
 	while (current->m_info->m_nextOpen && !m_info->sortsBefore(*current->m_info->m_nextOpen, breakTies)) {
+#endif
 		current = current->getNextOpen();
 	}
 
@@ -615,7 +623,11 @@ void PathfindCell::reverseInsertionSort(PathfindCellList& list, Bool breakTies)
 	}
 
 	// If the node needs inserting after the current list tail
+#if defined(GENONLINE)
+	if (!hasHigherPriority(m_info, list.m_tail->m_info)) {
+#else
 	if (!m_info->sortsBefore(*list.m_tail->m_info, breakTies)) {
+#endif
 		m_info->m_prevOpen = list.m_tail->m_info;
 		list.m_tail->m_info->m_nextOpen = this->m_info;
 		m_info->m_nextOpen = nullptr;
@@ -625,7 +637,11 @@ void PathfindCell::reverseInsertionSort(PathfindCellList& list, Bool breakTies)
 
 	// Traverse the list to find correct position
 	PathfindCell* current = list.m_tail;
+#if defined(GENONLINE)
+	while (current->m_info->m_prevOpen && hasHigherPriority(m_info, current->m_info->m_prevOpen)) {
+#else
 	while (current->m_info->m_prevOpen && m_info->sortsBefore(*current->m_info->m_prevOpen, breakTies)) {
+#endif
 		current = current->getPrevOpen();
 	}
 
@@ -881,6 +897,34 @@ Int PathfindCell::octileDistance( PathfindCell *start, PathfindCell *finish )
 
 UnsignedInt PathfindCell::costToGoal( PathfindCell *goal )
 {
+#if defined(GENONLINE)
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+#if RETAIL_COMPATIBLE_PATHFINDING
+	if (!s_useFixedPathfinding)
+	{
+		Int dx = m_info->m_pos.x - goal->getXIndex();
+		Int dy = m_info->m_pos.y - goal->getYIndex();
+#define NO_REAL_DIST
+#ifdef REAL_DIST
+		Int cost = COST_ORTHOGONAL*WWMath::Sqrt((float)(dx*dx + dy*dy));
+#else
+		if (dx<0) dx = -dx;
+		if (dy<0) dy = -dy;
+		Int cost;
+		if (dx>dy) {
+			cost= COST_ORTHOGONAL*dx + (COST_ORTHOGONAL*dy)/2;
+		}	else {
+			cost= COST_ORTHOGONAL*dy + (COST_ORTHOGONAL*dx)/2;
+		}
+#endif
+		return cost;
+	}
+	else
+#endif
+	{
+		return octileDistance(this, goal);
+	}
+#else
 #if !(RTS_GENERALS && RETAIL_COMPATIBLE_PATHFINDING)
 	return octileDistance(this, goal);
 #else
@@ -905,6 +949,7 @@ UnsignedInt PathfindCell::costToGoal( PathfindCell *goal )
 
 	return cost;
 #endif
+#endif
 }
 
 UnsignedInt PathfindCell::costToHierGoal( PathfindCell *goal )
@@ -914,10 +959,26 @@ UnsignedInt PathfindCell::costToHierGoal( PathfindCell *goal )
 		DEBUG_CRASH( ("Has to have info.") );
 		return 100000; //...patch hack 1.01
 	}
+#if defined(GENONLINE)
+#if RETAIL_COMPATIBLE_PATHFINDING
+	if (!s_useFixedPathfinding)
+	{
+		Int dx = m_info->m_pos.x - goal->getXIndex();
+		Int dy = m_info->m_pos.y - goal->getYIndex();
+		Int cost = REAL_TO_INT_FLOOR(COST_ORTHOGONAL*WWMath::Sqrt((float)(dx*dx + dy*dy)) + 0.5f);
+		return cost;
+	}
+	else
+#endif
+	{
+		return octileDistance(this, goal);
+	}
+#else
 	Int dx = m_info->m_pos.x - goal->getXIndex();
 	Int dy = m_info->m_pos.y - goal->getYIndex();
 	Int cost = REAL_TO_INT_FLOOR(COST_ORTHOGONAL*WWMath::Sqrt((float)(dx*dx + dy*dy)) + 0.5f);
 	return cost;
+#endif
 }
 
 UnsignedInt PathfindCell::costSoFar( PathfindCell *parent )

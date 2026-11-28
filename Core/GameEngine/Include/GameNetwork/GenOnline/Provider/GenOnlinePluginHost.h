@@ -24,9 +24,9 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include "GameNetwork/GenOnline/GenOnlinePluginRoles.h"
 
 struct PluginPeerTransportApi;
-struct GenOnlinePluginLocalApi;
 
 enum class EConnectionState : uint8_t
 {
@@ -85,9 +85,12 @@ public:
 
 	// Starts GenOnline Anti-Cheat and loads plugins/<name>/<name>.dll next to the game executable. The external anticheat
 	// plugin loads when there is one, else the first transport plugin loads for its transport and linked account only.
-	// An empty anticheat plugin and an empty transport list load no plugin DLL.
-	static void LoadPlugin(const std::string& anticheatPlugin, const std::vector<std::string>& transportPlugins);
+	// An empty plugin list loads no plugin DLL.
+	static void LoadPlugin(const std::vector<GenOnlinePluginRoles::PluginEntry>& plugins);
 	static void UnloadPlugin();
+	// Ends the anticheat session, the transport peers and the linked account of the user that signs out, while the
+	// plugin with its platform and anticheat stays loaded until the game exits.
+	static void SignOut();
 	static void Tick();
 
 	static bool IsPluginLoaded();
@@ -102,20 +105,14 @@ public:
 	// The plugin DLL that LoadPlugin chose, empty when none was configured.
 	static const std::string& GetPluginName();
 
+	// The settings of the plugin that LoadPlugin chose as a JSON object, from the other keys of its plugins entry.
+	static const std::string& GetPluginSettingsJson();
+
 	// True when the plugin DLL is the anticheat provider. GenOnline Anti-Cheat is the anticheat otherwise.
 	static bool IsPluginAnticheat();
 
 	static bool IsExternalProcessRunning();
 	static int GetAnticheatIdentifier();
-
-	// Loads the caster plugin that settings.client.json plugins.caster names. It has its own slot next to the online plugin and also
-	// loads offline and in headless runs, with the same folder, allowlist and manifest checks.
-	static void LoadToolPlugin();
-	static void UnloadToolPlugin();
-	static void TickToolPlugin();
-
-	// The tool table of the loaded caster plugin, nullptr when none is loaded.
-	static const GenOnlinePluginLocalApi* GetLocalApi();
 
 	class LinkedAccount
 	{
@@ -130,9 +127,9 @@ public:
 	public:
 		static void BeginSession();
 		static void EndSession();
-		static bool RegisterPeer(const std::string& platformUserID, uint32_t userID);
-		static bool DeregisterPeer(const std::string& platformUserID, uint32_t userID);
-		static void MessageArrived(uint32_t userID, const void* pData, uint32_t dataLen);
+		static bool RegisterPeer(const std::string& platformUserID, int64_t userID);
+		static bool DeregisterPeer(const std::string& platformUserID, int64_t userID);
+		static void MessageArrived(int64_t userID, const void* pData, uint32_t dataLen);
 	};
 
 	class Transport

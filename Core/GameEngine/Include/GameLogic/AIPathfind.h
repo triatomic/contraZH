@@ -32,9 +32,6 @@
 #include "Common/Snapshot.h"
 //#include "GameLogic/Locomotor.h"	// no, do not include this, unless you like long recompiles
 #include "GameLogic/LocomotorSet.h"
-#if defined(GENONLINE)
-#include "Common/GameDefines.h"
-#endif
 
 #include "Pathfinder/Path.h"
 #include "Pathfinder/PathfindCell.h"
@@ -364,11 +361,24 @@ protected:
 	Path *findHierarchicalPath( Bool isHuman, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool crusher, Int radius);
 	Path *findClosestHierarchicalPath( Bool isHuman, const LocomotorSet& locomotorSet, const Coord3D *from, const Coord3D *to, Bool crusher, Int radius);
 	Path *internal_findHierarchicalPath( Bool isHuman, const LocomotorSurfaceTypeMask locomotorSurface, const Coord3D *from, const Coord3D *to, Bool crusher, Bool closestOK, Int radius);
+#if defined(GENONLINE)
+	void processHierarchicalSide(Int blockX, Int blockY, const ICoord2D &delta, PathfindCell *parentCell,
+		PathfindCell *goalCell, zoneStorageType parentZone, LocomotorSurfaceTypeMask locomotorSurface,
+		Bool crusher, Bool isHuman, Int &cellCount);
+#if RETAIL_COMPATIBLE_PATHFINDING
+	void processHierarchicalCell( const ICoord2D &scanCell, const ICoord2D &deltaPathfindCell,
+																PathfindCell *parentCell,
+																PathfindCell *goalCell, zoneStorageType parentZone,
+																zoneStorageType *examinedZones, Int &numExZones,
+																Bool crusher, Int &cellCount);
+#endif
+#else
 	void processHierarchicalCell( const ICoord2D &scanCell, const ICoord2D &deltaPathfindCell,
 																PathfindCell *parentCell,
 																PathfindCell *goalCell, zoneStorageType parentZone,
 																zoneStorageType *examinedZones, Int &numExZones,
 																LocomotorSurfaceTypeMask locomotorSurface, Bool crusher, Int radius, Int &cellCount);
+#endif
 	Bool checkForAdjust(Object *, const LocomotorSet& locomotorSet, Bool isHuman, Int cellX, Int cellY,
 		PathfindLayerEnum layer, Int iRadius, Bool center,Coord3D *dest, const Coord3D *groupDest) ;
 	Bool checkForLanding(Int cellX, Int cellY,

@@ -72,6 +72,7 @@
 #endif
 #include "GameClient/GameWindowGlobal.h"
 #if defined(GENONLINE)
+#include "GameClient/HeaderTemplate.h"
 #include "GameClient/Image.h"
 #endif
 #include "GameClient/Keyboard.h"
@@ -1585,7 +1586,12 @@ WindowMsgHandledType GadgetListBoxSystem( GameWindow *window, UnsignedInt msg,
 
 			ListEntryCell *cells = list->listData[mData1].cell;
 			if(cells)
+#if defined(GENONLINE)
+				// GenOnline @bugfix arcticdolphin 23/11/2026 The cell array holds columns entries, so the last column is columns - 1.
+				for( i = 0; i < list->columns; i ++ )
+#else
 				for( i = 0; i <= list->columns; i ++ )
+#endif
 				{
 					if( cells[i].cellType == LISTBOX_TEXT && cells[i].data )
 						TheDisplayStringManager->freeDisplayString((DisplayString *) cells[i].data );
@@ -1596,8 +1602,17 @@ WindowMsgHandledType GadgetListBoxSystem( GameWindow *window, UnsignedInt msg,
 			delete[](list->listData[mData1].cell);
 			list->listData[mData1].cell = nullptr;
 
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 23/11/2026 The rows overlap, and the vacated last row is cleared so that no two rows share a cell array that the destroy and reset paths delete.
+			memmove( &list->listData[mData1], &list->listData[(mData1+1)],
+							(list->endPos - mData1 - 1) * sizeof(ListEntryRow) );
+#else
 			memcpy( &list->listData[mData1], &list->listData[(mData1+1)],
 							(list->endPos - mData1 - 1) * sizeof(ListEntryRow) );
+#endif
+#if defined(GENONLINE)
+			memset( &list->listData[(list->endPos - 1)], 0, sizeof(ListEntryRow) );
+#endif
 
 			list->endPos--;
 			list->insertPos = list->endPos;
@@ -1628,6 +1643,14 @@ WindowMsgHandledType GadgetListBoxSystem( GameWindow *window, UnsignedInt msg,
 			}
 
 			computeTotalHeight( window );
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 24/11/2026 A list scrolled to its end follows the shorter list, so no empty space shows below the last row.
+			if( list->displayPos > 0 && list->displayPos + list->displayHeight > list->totalHeight + 1 )
+			{
+				list->displayPos = (std::max)( 0, list->totalHeight - list->displayHeight + 1 );
+				adjustDisplay( window, 0, TRUE );
+			}
+#endif
 			break;
 
 		}
@@ -2821,6 +2844,58 @@ void GadgetListBoxDrawKitLines( Int x, Int y, Int width, Int height,
 }
 
 //=============================================================================
+// GenOnline @tweak arcticdolphin 26/11/2026 Every sortable list header cell fills the same dark strip with a muted label, the active sort label is white with a triangle.
+void GadgetListBoxDrawHeaderCell( GameWindow *cell, WinInstanceData *instData, Int labelInset, Int sort,
+																	Bool left, Bool right )
+{
+	Int x, y, width, height, textWidth, textHeight;
+	cell->winGetScreenPosition( &x, &y );
+	cell->winGetSize( &width, &height );
+
+	const Int lineWidth = min( 2, max( 1, GadgetListBoxGetKitScrollLineWidth() ) );
+	TheWindowManager->winFillRect( GOUIColor( GOUICOLOR_FIELD_FILL, GameMakeColor( 5, 7, 15, 255 ) ), 1.0f, x, y, x + width, y + height );
+	// The list frame below draws the line that separates the header, so the strip only adds the top and the outer sides.
+	GadgetListBoxDrawKitLines( x, y, width, height, left, TRUE, right, FALSE );
+
+	DisplayString *text = instData->getTextDisplayString();
+	if( text == nullptr || text->getTextLength() == 0 )
+		return;
+	GameFont *font = TheHeaderTemplateManager->getFontFromTemplate( "GOLabelSmall" );
+	if( font == nullptr )
+		font = cell->winGetFont();
+	if( text->getFont() != font )
+		text->setFont( font );
+	text->setWordWrap( 0 );
+
+	Color textColor = GOUIColor( GOUICOLOR_MUTED, GameMakeColor( 154, 163, 199, 255 ) );
+	if( sort != 0 || BitIsSet( instData->getState(), WIN_STATE_HILITED ) )
+		textColor = GameMakeColor( 255, 255, 255, 255 );
+
+	text->getSize( &textWidth, &textHeight );
+	IRegion2D clipRegion;
+	clipRegion.lo.x = x;
+	clipRegion.lo.y = y;
+	clipRegion.hi.x = x + width;
+	clipRegion.hi.y = y + height;
+	text->setClipRegion( &clipRegion );
+	const Int textX = x + labelInset + GameWindowManager::winScaleLayoutSize( TEXT_X_OFFSET );
+	text->draw( textX, y + (height - textHeight) / 2, textColor, GameMakeColor( 0, 0, 0, 255 ) );
+	if( sort == 0 )
+		return;
+
+	// a small triangle after the label, pointing down for a descending sort
+	const Int size = GameWindowManager::winScaleLayoutSize( 4 );
+	const Int triangleX = textX + textWidth + GameWindowManager::winScaleLayoutSize( 3 );
+	const Int centerY = y + (height - lineWidth) / 2;
+	for( Int row = 0; row < size; ++row )
+	{
+		const Int half = (sort == 2) ? (size - 1 - row) : row;
+		const Int top = centerY - size / 2 + row;
+		TheWindowManager->winFillRect( textColor, 1.0f, triangleX + size - 1 - half, top, triangleX + size + half, top + 1 );
+	}
+}
+
+//=============================================================================
 // GenOnline @tweak arcticdolphin 08/11/2026 Window frames drawn from the layout border colour use the kit line weight.
 Bool GadgetListBoxGetKitFrameColor( Color layoutBorder, Color *frameColor )
 {
@@ -2832,12 +2907,12 @@ Bool GadgetListBoxGetKitFrameColor( Color layoutBorder, Color *frameColor )
 	if( alpha == 0 )
 		return FALSE;
 
-	// the kit line and hilite colours keep their own colour, unless the colour table of a theme sets them
-	if( (red == 47 && green == 75 && blue == 255) || (red == 106 && green == 123 && blue == 255) )
+	// GenOnline @tweak arcticdolphin 27/11/2026 A layout border in the control edge or the accent colour of the kit takes that colour of the theme.
+	const Bool isEdge = red == 98 && green == 109 && blue == 250;
+	if( isEdge || (red == 186 && green == 255 && blue == 12) )
 	{
 		Color themed;
-		const Bool isLine = (red == 47);
-		if( GOUIColorFind( isLine ? GOUICOLOR_LINE : GOUICOLOR_LINE_HILITE, &themed ) )
+		if( GOUIColorFind( isEdge ? GOUICOLOR_LINE_HILITE : GOUICOLOR_HILITE, &themed ) )
 		{
 			*frameColor = (themed & 0x00FFFFFF) | (layoutBorder & 0xFF000000);
 			return TRUE;
@@ -2855,7 +2930,7 @@ Bool GadgetListBoxGetKitFrameColor( Color layoutBorder, Color *frameColor )
 			*frameColor = (themed & 0x00FFFFFF) | (layoutBorder & 0xFF000000);
 			return TRUE;
 		}
-		*frameColor = GameMakeColor( 47, 75, 255, alpha );
+		*frameColor = GameMakeColor( 47, 55, 168, alpha );
 		return TRUE;
 	}
 
@@ -3412,31 +3487,42 @@ Int GadgetListBoxGetColumnWidth( GameWindow *listbox, Int column )
 //=============================================================================
 // ListBox row entry animation
 // each listbox must opt in by calling SetListBoxRowAnimMode.
+// Only a row that is new, or that moves to another position, is animated. A row that scrolls into view and a list
+// that opens again are drawn in place.
 //=============================================================================
 struct RowAnimState
 {
-	Real        currentIndex;   // where the row is drawn right now, catches up to targetIndex over time
-	Real        targetIndex;    // where the row actually belongs in the list
+	Real        offset;         // rows between where the row is drawn and where it belongs, eases to zero
+	Real        lastIndex;      // the row position at the last draw
 	UnsignedInt lastUpdateTime; // last time this row was drawn
-	Bool        initialized;    // false until this row is seen for the first time
-
-	RowAnimState()
-	{
-		currentIndex = 0.f;
-		targetIndex = 0.f;
-		lastUpdateTime = 0;
-		initialized = FALSE;
-	}
 };
 
-static std::map<GameWindow*, ListRowAnimMode> theListAnimMode;
-static std::map<Int, RowAnimState> theRowAnimState;
+struct ListAnimState
+{
+	ListRowAnimMode mode;
+	UnsignedInt frameTime;      // the time of the draw pass in progress
+	Int count;                  // entries in the list in this draw pass
+	Int previousCount;          // entries in the list in the draw pass before
+	Bool reopened;              // this draw pass follows a pause, so nothing in it counts as new
+	std::map<Int, RowAnimState> rows;
+};
+
+static std::map<GameWindow*, ListAnimState> theListAnimState;
+
+static const UnsignedInt ROW_ANIM_PAUSE_MS = 100;  // a longer gap between draws means the row or the list was out of sight
+static const Real ROW_ANIM_ENTRY_OFFSET = 0.5f;    // a new row starts this many rows below its place
+static const Real ROW_ANIM_RATE = 18.0f;           // the share of the remaining offset that is closed per second, as an exponent
+static const Real ROW_ANIM_SNAP = 0.02f;           // an offset below this many rows is drawn in place
 
 void SetListBoxRowAnimMode(GameWindow *window, ListRowAnimMode mode)
 {
 	if (!window)
 		return;
-	theListAnimMode[window] = mode;
+
+	// A new window can reuse the address of a destroyed one, so its state starts empty.
+	ListAnimState &list = theListAnimState[window];
+	list = ListAnimState();
+	list.mode = mode;
 }
 
 void ApplyListBoxRowAnimation(GameWindow *window, Int rowIndex, Int rowHeight, Int &drawY)
@@ -3445,54 +3531,61 @@ void ApplyListBoxRowAnimation(GameWindow *window, Int rowIndex, Int rowHeight, I
 		return;
 
 	// only animate listboxes that have explicitly opted in
-	std::map<GameWindow*, ListRowAnimMode>::iterator it = theListAnimMode.find(window);
-	if (it == theListAnimMode.end())
+	std::map<GameWindow*, ListAnimState>::iterator it = theListAnimState.find(window);
+	if (it == theListAnimState.end())
 		return;
 
-	Int animKey;
-	if (it->second == LIST_ROW_ANIM_ID)
+	ListAnimState &list = it->second;
+	const UnsignedInt now = timeGetTime();
+	if (now != list.frameTime)
 	{
-		Int itemID = (Int)GadgetListBoxGetItemData(window, rowIndex);
-		if (itemID <= 0)
+		const Int count = GadgetListBoxGetNumEntries(window);
+		list.reopened = list.frameTime == 0 || now - list.frameTime > ROW_ANIM_PAUSE_MS;
+		list.previousCount = (list.reopened || count < list.count) ? count : list.count;
+		list.count = count;
+		list.frameTime = now;
+	}
+
+	Int key = rowIndex;
+	if (list.mode == LIST_ROW_ANIM_ID)
+	{
+		key = (Int)GadgetListBoxGetItemData(window, rowIndex);
+		if (key <= 0)
 			return;
-
-		animKey = (window->winGetWindowId() << 16) + itemID;
-	}
-	else // LIST_ROW_ANIM_SLOT
-	{
-		animKey = (window->winGetWindowId() << 16) + rowIndex;
 	}
 
-	RowAnimState	&anim = theRowAnimState[animKey];
-	Real		   rowPos = (Real)rowIndex;
-	UnsignedInt		  now = timeGetTime();
-	Real		deltaTime = 0.f;
-
-	if (anim.lastUpdateTime != 0)
+	const Real rowPos = (Real)rowIndex;
+	std::map<Int, RowAnimState>::iterator rowIt = list.rows.find(key);
+	if (rowIt == list.rows.end())
 	{
-		UnsignedInt elapsedMs = now - anim.lastUpdateTime;
-		if (elapsedMs < 100)
-			deltaTime = elapsedMs / (Real)MSEC_PER_SECOND;
-		else
-			anim.initialized = FALSE; // listbox was closed, re-animate on next open
+		// An append only list knows a new row by its index. A keyed list knows it by an unseen key while the list grows,
+		// which leaves out a row that only scrolls into view.
+		const Bool isNew = !list.reopened && (list.mode == LIST_ROW_ANIM_ID ? list.count > list.previousCount : rowIndex >= list.previousCount);
+		RowAnimState state;
+		state.offset = isNew ? ROW_ANIM_ENTRY_OFFSET : 0.0f;
+		state.lastIndex = rowPos;
+		state.lastUpdateTime = now;
+		rowIt = list.rows.insert(std::make_pair(key, state)).first;
 	}
-	anim.lastUpdateTime = now;
 
-	if (!anim.initialized)
+	RowAnimState &row = rowIt->second;
+	const UnsignedInt elapsedMs = now - row.lastUpdateTime;
+	row.lastUpdateTime = now;
+	if (list.reopened || elapsedMs > ROW_ANIM_PAUSE_MS)
 	{
-		// first time this row is drawn, start one row below and slides up into place
-		anim.currentIndex = rowPos + 1.f;
-		anim.targetIndex = rowPos;
-		anim.initialized = TRUE;
+		row.offset = 0.0f;
 	}
 	else
 	{
-		anim.targetIndex = rowPos;
+		// A keyed row that changed position keeps its place on screen and glides to the new one.
+		if (list.mode == LIST_ROW_ANIM_ID)
+			row.offset += row.lastIndex - rowPos;
+		row.offset *= (Real)exp(-ROW_ANIM_RATE * (elapsedMs / (Real)MSEC_PER_SECOND));
+		if (fabs(row.offset) < ROW_ANIM_SNAP)
+			row.offset = 0.0f;
 	}
+	row.lastIndex = rowPos;
 
-	const Real animSpeed = 15.f;
-	anim.currentIndex += (anim.targetIndex - anim.currentIndex) * animSpeed * deltaTime;
-
-	drawY += (Int)((anim.currentIndex - rowPos) * (Real)rowHeight);
+	drawY += (Int)floor(row.offset * (Real)rowHeight + 0.5f);
 }
 #endif

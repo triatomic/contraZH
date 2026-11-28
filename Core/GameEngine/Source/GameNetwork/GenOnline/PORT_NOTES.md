@@ -6,8 +6,9 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.11 c
 
 | Item | Value |
 |---|---|
-| Source | `genOnline` remote (community-outpost/genonline-client), branch `release/2026.11`, commit `befb25f5f9` |
-| Source's TheSuperHackers base | `998f337e67` (2026-11-09) |
+| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.11.0-rc.2`, commit `75b3788886` |
+| Source's TheSuperHackers base | `967a361d7b` (2026-11-21) |
+| First import | branch `release/2026.11`, commit `befb25f5f9`, on TheSuperHackers `998f337e67` |
 | Ported on | branch `feat/genonline-port`, from main `96bdf583a6` |
 | Pre-port state | tag `backup/main-pre-genonline-port`; its `PORT_NOTES.md` records the old port's decisions |
 | Backend | `https://api.generals.online` (`/api/v1`, realtime hub); the old `api.playgenerals.online` is not used |
@@ -30,9 +31,9 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.11 c
 - Configured with `RTS_DEBUG_MULTI_INSTANCE=ON`, so a second copy of the game can start for testing a lobby on one PC. Each extra instance keeps its own options, stats, replays and login (`credentials_env_test_Instance02.json`), so it signs in to its own account.
 - `.gitattributes` keeps the overlay port patches LF; `git apply` rejects them as CRLF.
 - The exe keeps the fork's name (`generalszh`, `generalszh_c` with cheats).
-- The data pack is not built by CMake: `python GenOnline/tools/pack_go_data.py zerohour 2026.11.0 <exe folder> contra`. The last argument overlays `GenOnline/data/contra`, the Contra colour theme, on the Zero Hour files.
-- The Contra theme is the `contra` entry of `THEMES` in `GenOnline/tools/go_ui_kit.py` plus `GenOnline/data/contra/Data/INI/GOUIColors.ini`. After a palette change run `python GenOnline/tools/go_ui_kit.py --theme contra` and repack.
-- The overlay's `ZZ_GeneralsOnline_Logo.INI` is empty on purpose. The Zero Hour one redefines `GeneralsLogo` to the retail texture and would override the mod's logo. The Generals Online logo on the first load screen (`GOLoadLogo`) is kept, as its authors ask in `LoadScreen.cpp`.
+- The data pack is not built by CMake: `python GenOnline/tools/pack_genonline_data.py zerohour 2026.11.0 <exe folder> contra`. The last argument overlays `GenOnline/data/contra`, the Contra colour theme, on the Zero Hour files.
+- The Contra theme is the `contra` entry of `THEMES` in `GenOnline/tools/genonline_ui_kit.py` plus `GenOnline/data/contra/Data/INI/GOUIColors.ini`. After a palette change run `python GenOnline/tools/genonline_ui_kit.py --theme contra` and repack.
+- The overlay's `ZZ_GenOnline_Logo.INI` is empty on purpose. The Zero Hour one redefines `GeneralsLogo` to the retail texture and would override the mod's logo. The Generals Online logo on the first load screen (`GOLoadLogo`) is kept, as its authors ask in `LoadScreen.cpp`.
 - The overlay's `Window/Menus/GenOnlineGameOptionsMenu.wnd` is GenOnline's lobby layout plus the mod's Game and Rules tabs. It is generated: after a re-sync run `python build/add_genonline_rules_tab_wnd.py` and repack. The script renames GenOnline's own `PanelGame` frame to `PanelSettingsFrame`, because the tab code uses that name.
 - The ON build runs the logic at 60 Hz in every mode and has its own exe CRC, so it cannot share LAN games or replays with the OFF build.
 
@@ -40,11 +41,13 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.11 c
 
 Tools and logs are under `build/genonline-port/` (gitignored); `PLAN.md` there has the full record.
 
-1. Strip the current guards: resolve `GENONLINE` as undefined (`helpers/ifstrip.py`, `strip_tree.py`).
-2. Re-import the verbatim directories with `git checkout <ref> -- <path>`, then re-apply the imported-file edits below.
-3. `helpers/guard_merge.py` diffs the new base against the new tip per file, drops whitespace and comment hunks, wraps the rest in guards, and three-way merges into our file. It widens a guard that would cut a conditional, a continued line, a block comment or an open parenthesis.
-4. Resolve conflicts by hand, then `guard_merge.py --check-resolved <path>`: with `GENONLINE` undefined the file must equal its pre-merge content.
-5. `helpers/on_audit.py` compares the `GENONLINE` view with GenOnline's file and reports differences that the fork's own changes do not explain. Watch for blocks GenOnline reindented: the fork's edits inside them land only on the non-`GENONLINE` side.
+The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `guard_merge.py`). A later sync merges only GenOnline's delta, as `rc2/resync.py` did for rc.2:
+
+1. Per engine file, build the guarded form of the old pair (old TheSuperHackers base, old tip) and of the new pair, both from the tip resolved with `GENONLINE` defined, because GenOnline guards its own edits since rc.2. Three-way merge old guarded to new guarded into our file.
+2. GenOnline's own files are copied when ours equals the old tip and three-way merged when it carries a fork edit.
+3. Resolve conflicts by hand, then `guard_merge.py --check-resolved <path>`: with `GENONLINE` undefined the file must equal its pre-merge content.
+4. Regenerate the Contra overlay: `python GenOnline/tools/genonline_ui_kit.py --theme contra`, `python build/add_genonline_rules_tab_wnd.py`, then repack.
+5. `Tests/`, `.github/` and `AGENTS.md` are not imported.
 
 ## Fork policy
 
@@ -70,21 +73,29 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance` come from `GenOnlineInit.cpp`; `WinMain.cpp` skips `DedicatedGpuExports.h` on the `GENONLINE` side.
 - `dx8wrapper.cpp` loads `d3d8.dll` or `d3d9.dll` through the normal DLL search, so a copy in the game folder (DXVK, ReShade) wins over system32. GenOnline loads it from system32 only.
 
+## Not taken from rc.2
+
+- GenOnline's frame pacing: its game speed path, `setMatchFramesPerSecondLimit`, `keepPlayerFramesPerSecondLimit` and `keepPlayerLogicTimeScale` in `FramePacer`. The fork's pacing and `GenOnlineForkMatchSettings` stay.
+- TheSuperHackers' texture atlas particle batching in `W3DParticleSys`, `pointgr` and `textureatlas`, and `Same_Render_State` batching in `sortingrenderer.cpp`. The fork has its own versions.
+- On the `GENONLINE` side the pathfinder's open list order, cell pool size, `costToGoal` heuristic and `processHierarchicalCell` are GenOnline's; the fork's versions run in the OFF build.
+- Per-region notes: `build/genonline-port/rc2/resolve_*.md`.
+
 ## Imported files edited
 
 | File | Edit |
 |---|---|
 | `GenOnlineDefines.h` | includes `GenOnlineForkPolicy.h`; texture filter switch |
-| `GenOnlineInit.cpp`, `GenOnlineMainMenuUtils.cpp` | self-update switch |
+| `GenOnlineMainMenuUtils.cpp` | self-update switch; with it off the "Update Required" stop is skipped and sign-in goes on |
+| `GenOnlineInit.cpp` | screenshot capture reads the frame through `DX8Wrapper`'s surface helpers, which also serve D3D9 |
 | `GenOnlineAuth.cpp`, `GenOnlineRoomsInterface.cpp` | fingerprint switch; Shift+F5 hint text |
 | `GenOnlineAuth.cpp` | login file per extra game instance |
 | `GenOnlineGame.cpp` | saves the fork's render settings at match launch |
 | `GenOnlineSocialInterface.cpp` | Shift+F5 hint text |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | ten `ForkLobbyRules*` hook calls and the include |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |
-| `GenOnline/tools/go_ui_kit.py` | `contra` theme entry |
-| `GenOnline/tools/pack_go_data.py` | optional overlay folder argument; docstring names the game folder as the pack's place |
-| `Menus/GenOnline/GenOnlineLoginMenu.cpp`, `GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
+| `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry |
+| `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; docstring names the game folder as the pack's place |
+| `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
 
 ## Open
 

@@ -104,7 +104,7 @@ public:
 	MapTypedObjects() : m_isKnown(FALSE) {}
 
 	MapTypedObjectVector m_objects;
-	Bool m_isKnown; ///< TRUE once read from the map or mapcache.json; an empty list then means the map has none
+	Bool m_isKnown; ///< TRUE once read from the map or mapcache.json, an empty list then means the map has none
 };
 
 Bool loadMapTypedObjects( const AsciiString &mapPath, MapTypedObjectVector &outObjects );
