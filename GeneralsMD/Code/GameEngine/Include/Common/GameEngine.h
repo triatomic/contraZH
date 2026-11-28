@@ -75,6 +75,7 @@ public:
 	static Bool isGameHalted(); ///< Returns true if the game is paused or the network is stalling.
 
 	Real getLogicFrameProgress() const; ///< How far rendering is between the last two logic frames, 0 to 1.
+	UnsignedInt getLogicFramesStepped() const; ///< Logic frames run in this update, above 1 only when catching up.
 
 	virtual void setQuitting( Bool quitting );				///< set quitting status
 	virtual Bool getQuitting();						///< is app getting ready to quit.
@@ -119,6 +120,10 @@ protected:
 
 	Real m_logicTimeAccumulator; ///< Frame time accumulated towards submitting a new logic frame
 	Real m_logicFrameProgress; ///< Accumulated time over the logic step, 1 when logic steps every render frame
+#if defined(GENONLINE)
+	UnsignedInt m_logicFramesStepped; ///< Logic frames run in this update
+	Bool m_logicDecoupled; ///< Logic steps on accumulated time, below the render rate
+#endif
 
 	Bool m_quitting; ///< true when we need to quit the game
 	Bool m_isActive; ///< app has OS focus.

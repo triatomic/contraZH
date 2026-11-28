@@ -39,6 +39,7 @@
 
 #include "Common/crc.h"
 #include "Common/CRCDebug.h"
+#include "Common/GameEngine.h"
 #include "Common/GameState.h"
 #include "Common/GameUtility.h"
 #include "Common/GlobalData.h"
@@ -3356,7 +3357,7 @@ void W3DModelDraw::computeDrawnTurretAngles(Real* angles, Real* pitches)
 	}
 
 	const UnsignedInt frame = TheGameLogic->getFrame();
-	const Bool advance = m_drawnTurretValid && frame == m_drawnTurretFrame + 1;
+	const Bool advance = m_drawnTurretValid && frame > m_drawnTurretFrame && frame - m_drawnTurretFrame <= max(1u, TheGameEngine->getLogicFramesStepped());
 	const Bool snap = !advance && !(m_drawnTurretValid && frame == m_drawnTurretFrame);
 
 	for (Int i = 0; i < MAX_TURRETS; ++i)

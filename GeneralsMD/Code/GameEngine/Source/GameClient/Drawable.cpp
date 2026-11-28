@@ -599,6 +599,7 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatusBits statu
 
 	m_drawnProgress = 1.0f;
 	m_drawnFrame = 0;
+	m_drawnSteps = 1;
 	m_drawnValid = FALSE;
 
 	// sanity
@@ -6284,15 +6285,23 @@ void Drawable::updateDrawnTransform() const
 	Real progress = TheGameEngine->getLogicFrameProgress();
 
 	// Snap when new, after a teleport, or after skipping frames while hidden or off screen.
-	Bool snap = !m_drawnValid || (frame != m_drawnFrame && frame != m_drawnFrame + 1);
+	// One update can run several logic frames to catch up, and the model then blends across all of them.
+	const UnsignedInt stepped = frame - m_drawnFrame;
+	const Bool advanced = m_drawnValid && frame > m_drawnFrame && stepped <= max(1u, TheGameEngine->getLogicFramesStepped());
+	Bool snap = !m_drawnValid || (frame != m_drawnFrame && !advanced);
 
-	if (!snap && frame == m_drawnFrame + 1)
+	if (!snap && advanced)
 	{
 		m_drawnPrevious = m_drawnCurrent;
 		m_drawnCurrent = *logicMtx;
 
 		const Vector3 step = m_drawnCurrent.Get_Translation() - m_drawnPrevious.Get_Translation();
-		snap = step.Length2() > MAX_DRAWN_STEP * MAX_DRAWN_STEP;
+		const Real maxStep = MAX_DRAWN_STEP * stepped;
+		snap = step.Length2() > maxStep * maxStep;
+
+		// The engine's progress covers the last logic frame of the span.
+		m_drawnSteps = stepped;
+		progress = (m_drawnSteps - 1 + progress) / m_drawnSteps;
 	}
 	else if (!snap)
 	{
@@ -6304,7 +6313,7 @@ void Drawable::updateDrawnTransform() const
 		else
 		{
 			// Progress only wraps with a new logic frame; a step that did not advance it, as in frozen time, holds.
-			progress = max(progress, m_drawnProgress);
+			progress = max((m_drawnSteps - 1 + progress) / m_drawnSteps, m_drawnProgress);
 			if (progress == m_drawnProgress)
 			{
 				return;
@@ -6317,6 +6326,7 @@ void Drawable::updateDrawnTransform() const
 		m_drawnPrevious = *logicMtx;
 		m_drawnCurrent = *logicMtx;
 		m_drawnValid = TRUE;
+		m_drawnSteps = 1;
 	}
 
 	m_drawnFrame = frame;

@@ -292,6 +292,10 @@ GameEngine::GameEngine()
 	// initialize to non garbage values
 	m_logicTimeAccumulator = 0.0f;
 	m_logicFrameProgress = 1.0f;
+#if defined(GENONLINE)
+	m_logicFramesStepped = 0;
+	m_logicDecoupled = FALSE;
+#endif
 	m_quitting = FALSE;
 	m_isActive = FALSE;
 }
@@ -1001,6 +1005,9 @@ Bool GameEngine::canUpdateNetworkGameLogic()
 	DEBUG_ASSERTCRASH(TheNetwork != nullptr, ("TheNetwork is null"));
 
 	m_logicFrameProgress = 1.0f;
+#if defined(GENONLINE)
+	m_logicDecoupled = FALSE;
+#endif
 
 	if (TheNetwork->isFrameDataReady())
 	{
@@ -1045,6 +1052,7 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 			const Real owed = TheFramePacer->getUpdateTime() - targetFrameTime;
 			m_logicTimeAccumulator = owed >= targetFrameTime ? min(owed, targetFrameTime * (catchUpFrames - 1)) : 0.0f;
 		}
+		m_logicDecoupled = FALSE;
 #endif
 		// Logic time scale is uncapped or larger equal Render FPS. Update straight away.
 		m_logicFrameProgress = 1.0f;
@@ -1060,6 +1068,7 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 		// the bound only holds a backlog the loop could not spend and never applies at 1
 		const Real maxCredit = targetFrameTime * catchUpFrames;
 		m_logicTimeAccumulator = min(m_logicTimeAccumulator + min(TheFramePacer->getUpdateTime(), maxCredit), maxCredit + targetFrameTime);
+		m_logicDecoupled = TRUE;
 #else
 		m_logicTimeAccumulator += min(TheFramePacer->getUpdateTime(), targetFrameTime);
 #endif
@@ -1080,6 +1089,16 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 Real GameEngine::getLogicFrameProgress() const
 {
 	return m_logicFrameProgress;
+}
+
+/// -----------------------------------------------------------------------------------------------
+UnsignedInt GameEngine::getLogicFramesStepped() const
+{
+#if defined(GENONLINE)
+	return m_logicFramesStepped;
+#else
+	return 1;
+#endif
 }
 
 #if defined(GENONLINE)
@@ -1105,6 +1124,12 @@ Bool GameEngine::canUpdateGameLogicFromBacklog()
 			{
 				m_logicTimeAccumulator -= targetFrameTime;
 				due = TRUE;
+
+				// The drawn frame blends towards the last frame the catch-up runs.
+				if (m_logicDecoupled)
+				{
+					m_logicFrameProgress = clamp(0.0f, m_logicTimeAccumulator / targetFrameTime, 1.0f);
+				}
 			}
 		}
 	}
@@ -1209,11 +1234,16 @@ void GameEngine::update()
 		}
 #endif
 
+#if defined(GENONLINE)
+		m_logicFramesStepped = 0;
+
+#endif
 		// TheSuperHackers @info Ignores frozen time because the script engine needs updating in the logic update regardless.
 		if (canUpdateGameLogic(FramePacer::IgnoreFrozenTime))
 		{
 #if defined(GENONLINE)
 			const long long aqLogicStart = AdaptiveQuality::now();
+			m_logicFramesStepped = 1;
 #endif
 			TheGameLogic->UPDATE();
 
@@ -1268,6 +1298,7 @@ void GameEngine::update()
 					TheGameClient->step();
 				}
 				++caughtUp;
+				++m_logicFramesStepped;
 			}
 			AdaptiveQuality::get().addOwn(aqCatchUpStart - aqLogicStart);
 			AdaptiveQuality::get().addCatchUp(AdaptiveQuality::now() - aqCatchUpStart, caughtUp);

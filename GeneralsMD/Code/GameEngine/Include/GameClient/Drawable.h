@@ -793,11 +793,12 @@ private:
 	Real m_instanceScale;				///< the uniform scale factor applied to the instance matrix before it is sent to W3D.
 	Real m_objectScale;
 
-	mutable Matrix3D m_drawnPrevious;	///< logic transform one logic frame before m_drawnFrame
+	mutable Matrix3D m_drawnPrevious;	///< logic transform m_drawnSteps logic frames before m_drawnFrame
 	mutable Matrix3D m_drawnCurrent;	///< logic transform at m_drawnFrame
 	mutable Matrix3D m_drawnBlended;	///< transform the model is drawn at this render frame
 	mutable Real m_drawnProgress;			///< blend factor m_drawnBlended was made with
 	mutable UnsignedInt m_drawnFrame;	///< logic frame m_drawnCurrent belongs to
+	mutable UnsignedInt m_drawnSteps;	///< logic frames between m_drawnPrevious and m_drawnCurrent
 	mutable Bool m_drawnValid;				///< false until the history is known, or after a snap
 
 	DrawableInfo				m_drawableInfo;		///< structure pointed to by W3D render objects so they know which drawable they belong to.
