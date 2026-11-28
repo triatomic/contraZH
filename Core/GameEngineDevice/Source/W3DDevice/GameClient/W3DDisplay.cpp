@@ -2297,9 +2297,9 @@ void W3DDisplay::update()
 	// TheSuperHackers @bugfix The client updates have moved here from W3DDisplay::draw, so that
 	// they also advance when the draw is skipped, for example when the window is minimized.
 
-	Bool freezeTime = TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted();
+	const Bool freezeTime = TheFramePacer->isTimeFrozen();
 
-	if (!freezeTime && TheScriptEngine->isTimeFast())
+	if ((!freezeTime || TheFramePacer->isGameHalted()) && TheScriptEngine->isTimeFast())
 	{
 		/// @todo: I'm assuming the first view is our main 3D view.
 		W3DView *primaryW3DView=(W3DView *)getFirstView();
