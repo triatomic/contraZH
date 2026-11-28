@@ -102,7 +102,7 @@ protected:
 	Bool canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags);
 #if defined(GENONLINE)
 	Bool canUpdateGameLogicFromBacklog();	///< another logic frame already due this drawn frame, without crediting more time
-	Int getCatchUpFrames() const;			///< logic frames per drawn frame at most, 1 outside matches and in replays
+	Int getCatchUpFrames() const;			///< logic frames per drawn frame at most, 1 outside online matches
 #endif
 
 	virtual FileSystem *createFileSystem();								///< Factory for FileSystem classes

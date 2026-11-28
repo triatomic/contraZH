@@ -1148,6 +1148,12 @@ Int GameEngine::getCatchUpFrames() const
 	{
 		return 1;
 	}
+
+	// Offline the animation clock slows with the frame rate, so the logic slows with it.
+	if (!GenOnlineForkIsOnlineMatch())
+	{
+		return 1;
+	}
 	return AdaptiveQuality::get().catchUpFrames();
 }
 
