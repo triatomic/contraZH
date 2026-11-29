@@ -68,6 +68,14 @@ Map `AIData` overrides can change the distances. Larger searches check more cand
 This changes the simulation and can change older replay playback. Multiplayer clients need
 matching engine versions.
 
+## AI builds at valid team positions
+
+The build-nearest-team script action queues construction at the team position when
+it passes the initial placement check. If that position is blocked, the AI searches
+nearby as before.
+
+This changes the simulation and can change older replay playback. ([#273](https://github.com/triatomic/contraZH/issues/273))
+
 ## Black Lotus cash hacking stops when the target is destroyed
 
 Black Lotus stops hacking when the target building is destroyed or reduced to a rebuild hole.

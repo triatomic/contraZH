@@ -2224,9 +2224,9 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 	Real angle = tTemplate->getPlacementViewAngle();
 
  	// validate the the position to build at is valid
-	Bool valid=false;
+	Bool valid = TheBuildAssistant->isLocationLegalToBuild( location, tTemplate, angle, BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player ) == LBC_OK;
 	Coord3D newPos = *location;
-	if( TheBuildAssistant->isLocationLegalToBuild( location, tTemplate, angle, BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player ) != LBC_OK )
+	if( !valid )
 	{
 		// Warn.
 		AsciiString bldgName = tTemplate->getName();
