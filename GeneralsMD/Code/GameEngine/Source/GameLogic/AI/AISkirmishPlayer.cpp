@@ -223,7 +223,7 @@ void AISkirmishPlayer::processBaseBuilding()
 				continue;
 			}
 			// Make sure it is safe to build here.
-			if (!isLocationSafe(info->getLocation(), curPlan)) {
+			if (!isLocationSafe(info->getLocation(), curPlan, TRUE)) {
 				continue;
 			}
 			const Bool priorityCandidate = info->isPriorityBuild() && !isPriority;

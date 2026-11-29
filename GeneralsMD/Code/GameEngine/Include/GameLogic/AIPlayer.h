@@ -201,7 +201,7 @@ public:
 	/// Is a supply source attacked?
 	Bool isSupplySourceAttacked();
 
-	Bool isLocationSafe( const Coord3D *pos, const ThingTemplate *tthing);
+	Bool isLocationSafe( const Coord3D *pos, const ThingTemplate *tthing, Bool forConstruction);
 
 	/// Have the team guard a supply center.
 	void guardSupplyCenter( Team *team, Int minSupplies );
