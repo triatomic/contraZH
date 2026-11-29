@@ -110,6 +110,19 @@ work:
 The tab comes from a loose `GameSpyGameOptionsMenu.wnd` written by `build/add_go_rules_tab_wnd.py`;
 without it the lobby shows the Game page alone.
 
+### Connection options
+
+Options > Network gets a **Generals Online** group in the online build:
+
+* **Server** and **Server address** - Automatic uses the Generals Online servers, Custom uses your own.
+* **Proxy** and **Proxy address** - Automatic follows the Windows proxy settings, Disabled connects
+  directly, Custom uses the address.
+* **Chat filter** - Off, Extreme only, Standard or Strict. It hides words in other players' text.
+
+Server and proxy cannot change while signed in or in a match. The group is the `PanelOnline` window
+of the tabbed `OptionsMenu.wnd`, written by `build/make_tabbed_options.py`. It is hidden in the
+layout and the online build shows it, so the offline build's Network page is unchanged.
+
 ## Runtime requirements
 
 An `RTS_BUILD_GENERALS_ONLINE=ON` build needs these DLLs **next to the executable**, or it fails at
