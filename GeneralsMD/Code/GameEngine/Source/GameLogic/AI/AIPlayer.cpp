@@ -3359,8 +3359,7 @@ Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan, Boo
 	{
 
 		Player *owner = obj->getControllingPlayer();
-		if (owner==m_player && !obj->isEffectivelyDead() && !obj->isDisabled() &&
-			!obj->getContainedBy() && !obj->isOffMap()) {
+		if (owner==m_player && !obj->isEffectivelyDead()) {
 			// See if it's a dozer.
 			if (obj->isKindOf(KINDOF_DOZER)) {
 
@@ -3375,23 +3374,24 @@ Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan, Boo
 					// Since workers can be dozers, hmmm....
 					SupplyTruckAIInterface* supplyTruckAI = ai->getSupplyTruckAIInterface();
 					const Bool isWorker = ai->getWorkerAIInterface() != nullptr;
+					const Bool usable = !obj->isDisabled() && !obj->getContainedBy() && !obj->isOffMap();
 					if (isWorker && resources->getWorkerSupplyTruck(obj))
-				{
-					if (recruitTruckWorkers && !dozerAI->isAnyTaskPending() && obj->getID() != m_repairDozer &&
-						(!plan || TheBuildAssistant->canMakeUnit(obj, plan, false) == CANMAKE_OK))
 					{
-						Real dx = pos->x - obj->getPosition()->x;
-						Real dy = pos->y - obj->getPosition()->y;
-						Real distSqr = dx * dx + dy * dy;
-						if (!closestTruckWorker || distSqr < closestTruckWorkerDistSqr)
+						if (recruitTruckWorkers && usable && !dozerAI->isAnyTaskPending() && obj->getID() != m_repairDozer &&
+							(!plan || TheBuildAssistant->canMakeUnit(obj, plan, false) == CANMAKE_OK))
 						{
-							closestTruckWorker = obj;
-							closestTruckWorkerDistSqr = distSqr;
+							Real dx = pos->x - obj->getPosition()->x;
+							Real dy = pos->y - obj->getPosition()->y;
+							Real distSqr = dx * dx + dy * dy;
+							if (!closestTruckWorker || distSqr < closestTruckWorkerDistSqr)
+							{
+								closestTruckWorker = obj;
+								closestTruckWorkerDistSqr = distSqr;
+							}
 						}
+						continue;
 					}
-					continue;
-				}
-				if( !dozerAI->isAnyTaskPending() && supplyTruckAI ) {
+					if( !dozerAI->isAnyTaskPending() && supplyTruckAI ) {
 						// If it is gathering supplies, don't steal it.
 						if (supplyTruckAI->isOnSupplyAutopilot() || supplyTruckAI->isForcedIntoWantingState())
 						{
@@ -3402,6 +3402,12 @@ Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan, Boo
 						continue; // don't steal the repair dozer.
 					}
 					needDozer = false; // dozer exists, may be busy.
+
+					// A disabled or contained dozer still counts, so a short EMP does not queue a second one.
+					if (!usable)
+					{
+						continue;
+					}
 					if (dozerAI->isTaskPending(DOZER_TASK_BUILD)) {
 						continue; // already building.
 					}
