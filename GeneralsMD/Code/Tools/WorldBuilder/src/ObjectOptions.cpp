@@ -61,6 +61,8 @@ Bool ObjectOptions::m_placeAllInCategory = false;
 Int ObjectOptions::m_placeAllYSpacing = 0;
 AsciiString ObjectOptions::m_lastNamedLookup;
 MapObject *ObjectOptions::m_lastNamedObject = nullptr;
+MapObject *ObjectOptions::m_lastNamedList = nullptr;
+Bool ObjectOptions::m_lastNamedValid = false;
 
 // Holds tree redraw off while the tree is refilled.
 struct TreeRedrawLock
@@ -101,7 +103,7 @@ ObjectOptions::~ObjectOptions()
 {
 	deleteInstance(m_objectsList);
 	m_objectsList = nullptr;
-	m_lastNamedObject = nullptr;
+	m_lastNamedValid = false;
 }
 
 
@@ -1023,16 +1025,20 @@ Real ObjectOptions::getCurObjectHeight(void)
 MapObject *ObjectOptions::getObjectNamed(const AsciiString& name)
 {
 	if (m_staticThis) {
-		if (m_lastNamedObject != nullptr && name == m_lastNamedLookup)
+		if (m_lastNamedValid && m_lastNamedList == m_staticThis->m_objectsList && name == m_lastNamedLookup)
 		{
 			return m_lastNamedObject;
 		}
+
+		m_lastNamedValid = true;
+		m_lastNamedList = m_staticThis->m_objectsList;
+		m_lastNamedLookup = name;
+		m_lastNamedObject = nullptr;
 
 		MapObject *pObj = m_staticThis->m_objectsList;
 //		int count = 0;
 		while (pObj) {
 			if (name == pObj->getName()) {
-				m_lastNamedLookup = name;
 				m_lastNamedObject = pObj;
 				return(pObj);
 			}
@@ -1045,7 +1051,6 @@ MapObject *ObjectOptions::getObjectNamed(const AsciiString& name)
 				curName++;
 			}
 			if (0==strcmp(leaf, name.str())) {
-				m_lastNamedLookup = name;
 				m_lastNamedObject = pObj;
 				return(pObj);
 			}
@@ -1091,7 +1096,7 @@ void ObjectOptions::reprocessObjectList()
 	TreeRedrawLock redrawLock(m_staticThis->m_objectTreeView);
 	m_staticThis->clearObjectTree();
 	m_staticThis->m_objectsList = NULL;
-	m_lastNamedObject = nullptr;
+	m_lastNamedValid = false;
 	
 	const ThingTemplate *tTemplate;
 	for (tTemplate = TheThingFactory->firstTemplate();

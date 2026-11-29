@@ -98,6 +98,8 @@ protected:
 	std::map<std::pair<HTREEITEM, std::string>, HTREEITEM> m_treeCategories;	///< category item by parent and label
 	static AsciiString m_lastNamedLookup;
 	static MapObject *m_lastNamedObject;
+	static MapObject *m_lastNamedList;	///< list head the last lookup searched
+	static Bool m_lastNamedValid;
 	// HTREEITEM m_lastFoundItem;
 
 protected:
