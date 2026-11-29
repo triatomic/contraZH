@@ -2465,7 +2465,7 @@ void AIPlayer::updateBridgeRepair()
 		if (m_dozerQueuedForRepair) {
 			return; // we're waiting for one.
 		}
-		dozer = findDozer(&bridgePos);
+		dozer = findDozer(&bridgePos, nullptr, false);
 		if (dozer) {
 			m_repairDozer = dozer->getID();
 			m_repairDozerOrigin = *dozer->getPosition();
@@ -3341,9 +3341,9 @@ enum GameDifficulty AIPlayer::getAIDifficulty() const
 
 //----------------------------------------------------------------------------------------------------------
 /**
- * Finds a dozer that isn't building or collecting resources.
+ * Finds a builder, falling back to truck workers for construction.
  */
-Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan )
+Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan, Bool recruitTruckWorkers )
 {
 	// Add any factories placed to the build list.
 	Object *obj;
@@ -3351,12 +3351,16 @@ Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan )
 	Bool needDozer = true;
 	Object *closestDozer=nullptr;
 	Real closestDistSqr = 0;
+	Object *closestTruckWorker = nullptr;
+	Real closestTruckWorkerDistSqr = 0;
+	ResourceGatheringManager *resources = m_player->getResourceGatheringManager();
 
 	for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 	{
 
 		Player *owner = obj->getControllingPlayer();
-		if (owner==m_player) {
+		if (owner==m_player && !obj->isEffectivelyDead() && !obj->isDisabled() &&
+			!obj->getContainedBy() && !obj->isOffMap()) {
 			// See if it's a dozer.
 			if (obj->isKindOf(KINDOF_DOZER)) {
 
@@ -3370,9 +3374,26 @@ Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan )
 				if (dozerAI) {
 					// Since workers can be dozers, hmmm....
 					SupplyTruckAIInterface* supplyTruckAI = ai->getSupplyTruckAIInterface();
-					if( !dozerAI->isAnyTaskPending() && supplyTruckAI ) {
+					const Bool isWorker = ai->getWorkerAIInterface() != nullptr;
+					if (isWorker && resources->getWorkerSupplyTruck(obj))
+				{
+					if (recruitTruckWorkers && !dozerAI->isAnyTaskPending() && obj->getID() != m_repairDozer &&
+						(!plan || TheBuildAssistant->canMakeUnit(obj, plan, false) == CANMAKE_OK))
+					{
+						Real dx = pos->x - obj->getPosition()->x;
+						Real dy = pos->y - obj->getPosition()->y;
+						Real distSqr = dx * dx + dy * dy;
+						if (!closestTruckWorker || distSqr < closestTruckWorkerDistSqr)
+						{
+							closestTruckWorker = obj;
+							closestTruckWorkerDistSqr = distSqr;
+						}
+					}
+					continue;
+				}
+				if( !dozerAI->isAnyTaskPending() && supplyTruckAI ) {
 						// If it is gathering supplies, don't steal it.
-						if (supplyTruckAI->isCurrentlyFerryingSupplies() || supplyTruckAI->isForcedIntoWantingState())
+						if (supplyTruckAI->isOnSupplyAutopilot() || supplyTruckAI->isForcedIntoWantingState())
 						{
 							continue;
 						}
@@ -3388,13 +3409,12 @@ Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan )
 					{
 						continue;
 					}
-					if (!dozerAI->isAnyTaskPending()) {
-						dozer = obj; // prefer an idle dozer
+					const Bool idle = !dozerAI->isAnyTaskPending() && (!isWorker || ai->isIdle());
+					if (idle || dozer == nullptr)
+					{
+						dozer = obj;
 					}
-					if (dozer==nullptr) {
-						dozer = obj; // but we'll take one doing stuff.
-					}
-					if (dozer && !dozerAI->isAnyTaskPending()) {
+					if (idle) {
 						// Got a good one, track closest.
 						Real distSqr;
 						Real dx, dy;
@@ -3414,10 +3434,17 @@ Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan )
 		}
 
 	}
+	if (closestDozer)
+	{
+		return closestDozer;
+	}
+	if (closestTruckWorker)
+	{
+		return closestTruckWorker;
+	}
 	if (needDozer) {
 		queueDozer();
 	}
-	if (closestDozer) return closestDozer;
 	return dozer;
 }
 
