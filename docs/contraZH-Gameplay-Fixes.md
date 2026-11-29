@@ -33,6 +33,14 @@ Map `AIData` overrides can change the distances. Larger searches check more cand
 This changes the simulation and can change older replay playback. Multiplayer clients need
 matching engine versions.
 
+## AI builds at valid team positions
+
+The build-nearest-team script action queues construction at the team position when
+it passes the initial placement check. If that position is blocked, the AI searches
+nearby as before.
+
+This changes the simulation and can change older replay playback. ([#273](https://github.com/triatomic/contraZH/issues/273))
+
 ## The Demolisher keeps attacking after its first shot
 
 The Demolisher waits out the cooldown before starting its next wind-up. It keeps attacking
