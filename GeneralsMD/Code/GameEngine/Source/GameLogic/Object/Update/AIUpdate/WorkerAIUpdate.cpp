@@ -682,7 +682,15 @@ void WorkerAIUpdate::newTask( DozerTask task, Object* target )
 		// multiple dozers/workers to double up on construction efforts
 		//
 		if( task == DOZER_TASK_BUILD )
+		{
 			target->setBuilder( me );
+			Player *player = me->getControllingPlayer();
+			if (player->getPlayerType() == PLAYER_COMPUTER && player->getResourceGatheringManager()->getWorkerSupplyTruck(me))
+			{
+				me->setProducer(nullptr);
+				setForceWantingState(FALSE);
+			}
+		}
 
 		m_dockPoint[ task ][ DOZER_DOCK_POINT_START ].valid			= TRUE;
 		m_dockPoint[ task ][ DOZER_DOCK_POINT_START ].location	= position;

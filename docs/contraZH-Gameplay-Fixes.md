@@ -214,6 +214,9 @@ replaces workers at each truck. Workers gather from that truck's source and unlo
 producer truck. Living and queued workers count toward each truck's crew limit. The migrated
 GLA scripts use one repeatable truck template per faction instead of four numbered slots.
 
+When no free idle builder is available, GLA AI can recruit a worker from a supply truck
+for construction. The original truck fills the vacancy through its normal crew production.
+
 Changes the simulation and requires the matching migrated skirmish scripts.
 ([#222](https://github.com/triatomic/contraZH/issues/222))
 

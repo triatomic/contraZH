@@ -231,7 +231,7 @@ protected:
 	virtual void checkQueuedTeams();
 	virtual void doTeamBuilding();
 	virtual void doUpgradesAndSkills();
-	virtual Object *findDozer(const Coord3D *pos, const ThingTemplate *plan = nullptr);
+	virtual Object *findDozer(const Coord3D *pos, const ThingTemplate *plan = nullptr, Bool recruitTruckWorkers = true);
 	virtual void queueDozer();
 	virtual Bool selectTeamToBuild();			///< determine the next team to build
 	virtual Bool selectTeamToReinforce( Int minPriority );			///< determine the next team to reinforce
