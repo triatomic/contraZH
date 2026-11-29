@@ -575,7 +575,12 @@ public:
 	virtual CommandSourceType getLastCommandSource() const { return m_lastCommandSource; }
 
 	const AttackPriorityInfo* getAttackInfo(void) { return m_attackInfo; }
-	void setAttackInfo(const AttackPriorityInfo* info) { m_attackInfo = info; }
+	void setAttackInfo(const AttackPriorityInfo* info, Bool localRetargeting = FALSE)
+	{
+		m_attackInfo = info;
+		m_localAttackAreaRetargeting = localRetargeting;
+	}
+	Bool allowsLocalAttackAreaRetargeting() const { return m_localAttackAreaRetargeting; }
 
 	void setCurPathfindCell(const ICoord2D &cell) {m_pathfindCurCell = cell;}
 	void setPathfindGoalCell(const ICoord2D &cell) {m_pathfindGoalCell = cell;}
@@ -836,6 +841,7 @@ private:
 	// Attack Info --------------------------------------------------------------------------------------------
 	const AttackPriorityInfo*	m_attackInfo;
 	AsciiString m_attackInfoNameOnLoad;
+	Bool m_localAttackAreaRetargeting;
 
 	// "Planning Mode" -----------------------------------------------------------------------------------------
 	enum { MAX_WAYPOINTS = 16 };

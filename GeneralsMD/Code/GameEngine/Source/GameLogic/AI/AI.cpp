@@ -735,9 +735,13 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 			}
 		}
 
-		Real distSqr = ThePartitionManager->getDistanceSquared(me, theEnemy, FROM_BOUNDINGSPHERE_2D);
-		Real dist = WWMath::Sqrtf(distSqr);
-		Int modifier = (Int)WWMath::Div_Safe(dist, getAiData()->m_attackPriorityDistanceModifier);
+		Int modifier = 0;
+		if (!(qualifiers & IGNORE_ATTACK_PRIORITY_DISTANCE))
+		{
+			Real distSqr = ThePartitionManager->getDistanceSquared(me, theEnemy, FROM_BOUNDINGSPHERE_2D);
+			Real dist = WWMath::Sqrtf(distSqr);
+			modifier = (Int)WWMath::Div_Safe(dist, getAiData()->m_attackPriorityDistanceModifier);
+		}
 		Int modPriority = curPriority-modifier;
 		if (modPriority < 1)
 			modPriority = 1;

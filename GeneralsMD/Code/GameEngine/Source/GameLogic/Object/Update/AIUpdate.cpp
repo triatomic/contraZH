@@ -345,6 +345,7 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_objectToGuard = INVALID_ID;
 	m_areaToGuard = nullptr;
 	m_attackInfo = nullptr;
+	m_localAttackAreaRetargeting = FALSE;
 	m_waypointCount = 0;
 	m_waypointIndex = 0;
 	m_completedWaypoint = nullptr;
@@ -6471,10 +6472,10 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 100;
+	const XferVersion currentVersion = 101;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
-  XferVersion version = isInFormationMove ? currentVersion : baseVersion;
+  XferVersion version = m_localAttackAreaRetargeting ? currentVersion : (isInFormationMove ? 100 : baseVersion);
   xfer->xferVersion( &version, currentVersion );
 
  // extend base class
@@ -6773,6 +6774,14 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		m_hasFormationSlot = FALSE;
 		m_formationSpeed = 0.0f;
 		m_formationReturnPending = FALSE;
+	}
+	if (version >= 101)
+	{
+		xfer->xferBool(&m_localAttackAreaRetargeting);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_localAttackAreaRetargeting = FALSE;
 	}
 
 }

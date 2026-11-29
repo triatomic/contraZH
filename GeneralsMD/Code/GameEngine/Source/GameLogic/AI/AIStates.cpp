@@ -8583,6 +8583,20 @@ StateReturnType AIAttackAreaState::update()
 
 		// do NOT do line of sight check - we want to find everything
 		Object *victim = TheAI->findClosestEnemy( owner, 9999.9f, AI::CAN_ATTACK, info, &polyFilter );
+		if (info && info != TheScriptEngine->getDefaultAttackInfo() && ai->allowsLocalAttackAreaRetargeting() &&
+			owner->getControllingPlayer()->isSkirmishAIPlayer())
+		{
+			const Real vision = TheAI->getAdjustedVisionRangeForObject(owner, AI_VISIONFACTOR_OWNERTYPE | AI_VISIONFACTOR_MOOD);
+			if (vision > 0.0f)
+			{
+				Object *localTarget = TheAI->findClosestEnemy(owner, vision,
+					AI::CAN_ATTACK | AI::ATTACK_BUILDINGS | AI::CAN_SEE | AI::IGNORE_ATTACK_PRIORITY_DISTANCE, info);
+				if (localTarget && (!victim || info->getPriority(localTarget->getTemplate()) > info->getPriority(victim->getTemplate())))
+				{
+					victim = localTarget;
+				}
+			}
+		}
 		m_attackMachine->setGoalObject( victim );
 
 		if (m_attackMachine->getCurrentStateID() == AI_IDLE && victim)

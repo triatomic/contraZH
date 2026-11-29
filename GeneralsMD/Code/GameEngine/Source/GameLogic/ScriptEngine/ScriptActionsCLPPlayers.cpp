@@ -466,7 +466,8 @@ static void clpApplyPrioritySet(const ObjectVector &objs, const AttackPriorityIn
 		AIUpdateInterface *ai = obj->getAIUpdateInterface();
 		if (ai)
 		{
-			ai->setAttackInfo(info);
+			Player *player = obj->getControllingPlayer();
+			ai->setAttackInfo(info, objectType.isNotEmpty() && player && player->isSkirmishAIPlayer());
 		}
 	}
 }
