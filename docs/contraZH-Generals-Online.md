@@ -125,22 +125,5 @@ layout and the online build shows it, so the offline build's Network page is unc
 
 ## Runtime requirements
 
-An `RTS_BUILD_GENERALS_ONLINE=ON` build needs these DLLs **next to the executable**, or it fails at
-startup with "the application was unable to start correctly". The build copies them automatically;
-this matters when copying the exe by hand.
-
-| File | Provides |
-|---|---|
-| `GameNetworkingSockets.dll` | Valve GameNetworkingSockets - the peer to peer transport |
-| `libprotobuf.dll` | Protocol Buffers, used by GameNetworkingSockets |
-| `abseil_dll.dll` | Abseil, used by Protocol Buffers |
-| `libcrypto-3.dll`, `libssl-3.dll` | OpenSSL 3 - TLS for the service and DTLS for peer traffic |
-| `libcurl.dll` | HTTP and the WebSocket client |
-| `zlib1.dll` | compression, used by libcurl |
-| `discord-rpc.dll` | Discord rich presence (optional at runtime, but the import is not) |
-
-* All are 32 bit and must come from one matching set. A mismatched `libprotobuf.dll` and
-`abseil_dll.dll` corrupt the heap before `WinMain`; replace them all together.
-* Some GO installs ship a **64 bit** `zlib1.dll`, which breaks `libcurl`. Use the 32 bit one.
-
-A normal Contra build needs none of these.
+See [Requirements](contraZH-Requirements.md) for the files the game folder needs and the
+libraries linked into the exe. A normal Contra build needs none of the online files.

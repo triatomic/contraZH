@@ -1,0 +1,30 @@
+# Requirements
+
+What the GenOnline build (`RTS_BUILD_GENERALS_ONLINE=ON`) needs beside the game. This covers
+`generalszh.exe` and the cheats build `generalszh_c.exe`. Both are 32-bit.
+
+## Shipped with the exe
+
+A release includes these files next to the exe. The build copies `discord-rpc.dll` and
+`CrashReportHandler.exe` there, and `GenOnline/tools/pack_genonline_data.py` writes the data pack,
+see [Generals Online](contraZH-Generals-Online.md).
+
+| File | Needed | Without it |
+|---|---|---|
+| `genonline_zerohour@2026.11.0.gpk` | Yes | GenOnline menus and art missing |
+| `discord-rpc.dll` | Optional | No Discord rich presence |
+| `CrashReportHandler.exe` | Optional | No crash reports sent to the GenOnline team |
+
+`steam_api.dll` is not shipped. The exe loads it only when the game folder already has one, and
+runs without Steam otherwise.
+
+## Built into the exe
+
+Notes:
+* `GameNetworkingSockets.dll` - GameNetworkingSockets with WebRTC, the peer to peer transport
+* `libprotobuf.dll`, `abseil_dll.dll` - Protocol Buffers and Abseil
+* `libcrypto-3.dll`, `libssl-3.dll` - OpenSSL 3
+* `libcurl.dll` - libcurl, with nghttp2, nghttp3 and ngtcp2
+* `zlib1.dll` - zlib
+* `sentry.dll` - Sentry
+* Older Generals Online builds shipped these as DLLs. This build links them into the exe as static libraries from the vcpkg triplet `x86-windows-static-md`, so a release needs none of them. Monocypher is linked in the same way.
