@@ -72,7 +72,8 @@ matching engine versions.
 
 The build-nearest-team script action queues construction at the team position when
 it passes the initial placement check. If that position is blocked, the AI searches
-nearby as before.
+nearby as before. Sneak attack scripts place their construction zone the same way, so
+a team standing on a legal site no longer makes the sneak attack fail.
 
 This changes the simulation and can change older replay playback. ([#273](https://github.com/triatomic/contraZH/issues/273))
 
