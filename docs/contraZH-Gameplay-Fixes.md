@@ -3,6 +3,21 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Aircraft weapon upgrades can require parking
+
+`WeaponSetUpgrade` enforces `NeedsParkedAircraft = Yes` when the player orders an upgrade
+and when it completes. If the aircraft leaves its parking spot before an object upgrade
+finishes, the game cancels the upgrade and refunds its cost. This changes the simulation.
+
+Switches that use `RemovesUpgrades` now take effect on the first order in either
+direction. An `OBJECT_UPGRADE` button with `CHECK_LIKE` stays pressed while the unit
+owns that upgrade. Use `GrantUpgradeCreate` to grant the default choice when built.
+
+An upgrade granted while the aircraft is not parked is owned but does not run its
+`NeedsParkedAircraft` module. A new aircraft is still taxiing when `GrantUpgradeCreate` fires,
+so list the alternate switch module before the default one. The alternate can then remove
+the default upgrade on the first order.
+
 ## Skirmish AI skips unavailable structures
 
 Skirmish AI checks whether an available builder can construct each candidate before it
