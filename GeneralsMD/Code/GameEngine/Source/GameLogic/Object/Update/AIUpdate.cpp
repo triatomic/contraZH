@@ -1911,7 +1911,7 @@ Bool AIUpdateInterface::blockedBy(Object *other)
 
 	Coord3D ourDir = getCollisionDirection(obj);
 	Coord3D theirDir = getCollisionDirection(other);
-	Bool otherMoving = ( aiOther->m_locomotorGoalType != NONE );
+	Bool otherMoving = !aiOther->isAiSuspendedByDisable() && aiOther->m_locomotorGoalType != NONE;
 	Coord3D otherPos = *other->getPosition();
 	Real dx = pos.x-otherPos.x;
 	Real dy = pos.y-otherPos.y;
@@ -2065,7 +2065,8 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 	}
 
 	Bool selfMoving = isMoving();
-	Bool otherMoving = ( aiOther && aiOther->isMoving() );
+	const Bool otherSuspended = aiOther->isAiSuspendedByDisable();
+	Bool otherMoving = !otherSuspended && aiOther->isMoving();
 	if (!isDoingGroundMovement()) return FALSE;
 	if (!aiOther->isDoingGroundMovement()) return FALSE;
 	if (selfMoving)
@@ -2095,6 +2096,12 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 			if (maxSpeed < m_curMaxBlockedSpeed)
 			{
 				m_curMaxBlockedSpeed = maxSpeed;
+			}
+
+			if (otherSuspended)
+			{
+				m_isBlockedAndStuck = TRUE;
+				return FALSE;
 			}
 
 			if (!aiOther->isMovingAwayFrom(getObject())) {
@@ -2360,7 +2367,7 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 	// sanity check - if destination cell is invalid, don't bother pathing
 
 	LocomotorSurfaceTypeMask surfaces = m_locomotorSet.getValidSurfaces();
-	if (!m_isFinalGoal && !Pathfinder::usesTeamThreatRouting(getObject()) && TheAI->pathfinder()->isLinePassable( getObject(), surfaces,
+	if (!m_isBlockedAndStuck && !m_isFinalGoal && !Pathfinder::usesTeamThreatRouting(getObject()) && TheAI->pathfinder()->isLinePassable( getObject(), surfaces,
 			getObject()->getLayer(), *getObject()->getPosition(), originalDestination, false, true, m_locomotorSet.getRequiredWaterLevel())) {
 		return computeQuickPath(destination);
 	}
