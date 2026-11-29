@@ -36,6 +36,7 @@
 #include "Common/INI.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "GameLogic/AIPlayer.h"
 #include "Common/Science.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingFactory.h"
@@ -948,6 +949,20 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 		getObject()->getControllingPlayer()->getPlayerIndex(),
 		getSpecialPowerModuleData()->m_specialPowerTemplate->getName(),
 		getObject()->getID());
+
+	if (location)
+	{
+		const AsciiString &power = getSpecialPowerModuleData()->m_specialPowerTemplate->getName();
+		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+		{
+			Player *player = ThePlayerList->getNthPlayer(i);
+			AIPlayer *ai = player ? player->getAIPlayer() : nullptr;
+			if (ai && player->getRelationship(getObject()->getTeam()) == ENEMIES)
+			{
+				ai->onHostilePowerLaunched(power, *location);
+			}
+		}
+	}
 
 	// Let EVA do her thing
 	SpecialPowerType type = getSpecialPowerModuleData()->m_specialPowerTemplate->getSpecialPowerType();

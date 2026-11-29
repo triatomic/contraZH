@@ -954,7 +954,7 @@ UpdateSleepTime ProductionUpdate::update()
 							TheAudio->addAudioEvent(&voiceCreate);
 
 							// call the onUnitCreated for the player
-							creationBuilding->getControllingPlayer()->onUnitCreated( creationBuilding, newObj );
+							creationBuilding->getControllingPlayer()->onUnitCreated( creationBuilding, newObj, production->getProductionID() );
 
 							// onCreates have been called on newObj, and after that the owner was set,
 							// so now is the time to call the game side of CreateModules

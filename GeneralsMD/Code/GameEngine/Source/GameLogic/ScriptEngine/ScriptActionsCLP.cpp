@@ -24,6 +24,8 @@
 
 #include "GameLogic/ScriptActions.h"
 #include "GameLogic/ScriptEngine.h"
+#include "Common/Player.h"
+#include "GameLogic/AIPlayer.h"
 
 //-------------------------------------------------------------------------------------------------
 /** Runs a CLP action. Returns false if the action is not one of them. */
@@ -492,6 +494,15 @@ Bool ScriptActions::executeCLPAction( ScriptAction *pAction )
 		case ScriptAction::TEAM_REPAIR_TYPE:
 			doTeamSendToRepairType(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt());
 			return TRUE;
+		case ScriptAction::AI_PLAYER_SET_PARALLEL_TEAM_PRODUCTION:
+		{
+			Player *player = TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString());
+			if (player && player->getAIPlayer())
+			{
+				player->getAIPlayer()->setParallelTeamProduction(pAction->getParameter(1)->getInt() != 0);
+			}
+			return TRUE;
+		}
 		case ScriptAction::AI_PLAYER_CLOSEST_DOZER_BUILDING_PRIORITY:
 			doSetAIDataClosestBuildingToDozerPriority(pAction->getParameter(0)->getInt());
 			return TRUE;

@@ -3,6 +3,26 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Team scripts can issue orders after stopping a sequence
+
+Stopping a sequence keeps the team available to later actions in the same script.
+For example, an attack script can cancel an old sequence and then give that team
+a new approach path. Conditions in a called subroutine also keep the calling team,
+so a condition such as `<This Team>` has the same target as the resulting action.
+
+This changes the simulation and can change older replay playback.
+
+## Parallel AI team production
+
+The WorldBuilder action `AI_PLAYER_SET_PARALLEL_TEAM_PRODUCTION` sets the mode for
+one AI player. The default uses one factory per team work order. When enabled,
+eligible idle factories can train units for the same work order at the same time.
+Disabling the mode lets work already assigned to factories finish.
+
+Campaign, challenge, and skirmish scripts can select the mode per player and
+difficulty. Enabling it changes the simulation and requires matching engine
+versions for multiplayer.
+
 ## Aircraft weapon upgrades can require parking
 
 `WeaponSetUpgrade` enforces `NeedsParkedAircraft = Yes` when the player orders an upgrade
@@ -193,6 +213,11 @@ GLA trucks using the [nearest-free-supply actions](contraZH-Maps-and-Setup.md#mo
 reserve separate sources while travelling and keep valid assignments after arrival.
 ([#220](https://github.com/triatomic/contraZH/issues/220))
 
+## Supply center orders account for clustered piles
+
+When the AI chooses a supply site, an existing or queued center covers the nearby piles
+at that site. Separate permanent docks can each have a supply center.
+
 ## GLA supply trucks keep their sources and workers
 
 GLA command centers generate money but do not occupy supply sites. Occupancy checks require an
@@ -219,6 +244,121 @@ for construction. The original truck fills the vacancy through its normal crew p
 
 Changes the simulation and requires the matching migrated skirmish scripts.
 ([#222](https://github.com/triatomic/contraZH/issues/222))
+
+## Healthy Karkadanns hold depleted Assault waves
+
+An Assault attack wave with one or two vehicles can keep fighting while it has a living
+Karkadann at 50% health or higher. The `TEAM_HAS_HEALTHY_OBJECT_TYPE` script condition
+accepts a team, object type or list, minimum health percentage, and expected result.
+
+## Assault AI responds to base emergencies
+
+`AI_PLAYER_SET_BASE_DEFENSE` sets the defended area, the distance to watch outside its
+edge, and the visible enemy ground force's build-cost threshold. Assault watches 500
+world units around its outer perimeter and responds at 3,500 in enemy build cost. The
+alert clears after five seconds below half the threshold. Nearby mixed waves intercept
+the threat, then rally and rejoin the attack rotation.
+
+`AI_PLAYER_SET_BASE_EVACUATION_POWER` registers a special power template, danger radius,
+and wait in seconds for a player and area. An entry with a zero radius or wait removes
+that power. Hostile launches that overlap the registered area scatter mobile infantry
+and vehicles outward toward nearby sections of the base perimeter. Surviving units return to their
+previous positions when the configured wait expires. Overlapping strikes extend the
+evacuation until the last wait expires. Mobile supply crews resume gathering for
+their assigned trucks when the all-clear is given.
+
+Maps and players enable each response independently through their scripts.
+
+## Assault mixed waves and forward tunnels
+
+Assault can have two mixed attack teams across all ranks. Each team can carry up to
+11 units. Rank-five teams reserve at least two slots for Karkadanns and wait until
+the player can build them. Lower-rank teams that return to refit after a promotion
+release their survivors for recruitment to free a slot for the new wave.
+
+Assault's regular Rig Launcher follows the attack route and uses its Dig ability.
+The `TEAM_PLACE_CONSTRUCTION_POWER_NEAR_ENEMY` action looks for a clear landing spot
+on the launcher's side of the enemy perimeter. The search keeps collision checks
+active without drawing red placement tiles. The script sets the firing range.
+When only a farther spot is available, an idle launcher moves closer and tries again.
+Assault stops ordering Rig launches while it owns two forward tunnel entrances or
+deliveries. Digger tunnels share the same entrance types and count toward that limit.
+
+## Assault radar scouts
+
+Assault fields up to three dedicated Radar Vans and buys camo netting for them.
+Two vans patrol opposite parts of the outer perimeter. The third checks supply
+sources with supplies remaining outside player perimeters. Ready Radar Vans
+scan fogged approaches and remote supply sites, rotating targets and spacing
+scans apart when several vans are ready together.
+
+## Mixed waves and supply defense across skirmish factions
+
+The 12 generals in the skirmish script export use mixed ground waves with
+per-unit target priorities and a two-team limit. Standard waves learn from
+regular attacks. Cyber and Super Weapon keep their original unlock and
+production requirements. Specialized air attacks keep their own orders.
+
+GLA schedules up to two tunnel projects and five trap projects using map
+waypoints or approach paths. Each order builds once. The GLA supply escorts
+follow their trucks, while the other generals guard fixed supply centers.
+Supply defenses are tied to the local supply site and stop rebuilding when
+the site runs out.
+
+## Skirmish supply defense, garrisons, and expansion
+
+Demolition bomb trucks and Efreets use ordinary hunt orders. Skirmish faction
+scripts no longer grant bonus cash. Supply center rebuilds require their
+assigned supplies. GLA truck teams request one tunnel and one defense per
+active supply site.
+
+Dedicated crews fill owned bunkers, towers, and Internet Centers. Outdoor hackers
+pack up and enter when a seat opens. Tank bunker
+crews can replace the inert placeholder rider. AI defenses try to face the
+enemy when the rotated footprint fits.
+
+Secure development requires a builder, a healthy production building and
+60 seconds without an attack. Forward development also requires an active
+supply site at least 650 world units from the base center and three minutes
+of safety. The safety timer and expansion cooldown survive save and load.
+The AI checks a project’s cash reserve again before construction. Superweapons
+cap at three per type.
+
+## Quick Game skirmish and transport behavior
+
+Skirmish production and attack gates retain the normal rank check and accept
+Quick Game as an alternative. Technology prerequisites and unlock paths still
+apply. Super Weapon's Futuristic path starts with Particle Cannon and unlocks
+the Weather Device at Rank 4. Conventional starts with Tomahawk Storm and adds
+the ICBM at Rank 4.
+
+Tanya's Little Bird checks for actual boarding and unloading before advancing.
+A surviving Bird returns to base when Tanya dies, and her replacement boards
+only after it returns. Efreet uses its enemy-base route and building priorities,
+while ordinary bomb trucks continue to use normal attacks.
+
+Skirmish supply-center placement checks finished centers and scaffolds owned
+by every player. The footprint check also runs when the dozer starts building.
+
+## Area attacks honor nearby target priorities
+
+Skirmish units assigned a priority set by an object-type script can switch to a higher-priority
+target outside their attack area. Ordinary area attacks retain their scripted boundaries.
+
+## Assault supply trucks bring escorts
+
+Assault supply truck teams can build a Scorpion and a Quad Cannon. Each escort guards the
+truck in its own team as the truck moves between supply sites.
+
+At a claimed supply site, the truck requests one Stinger Site nearby. Nearby supply piles share
+a defense order, including when a truck switches piles after its previous source runs out.
+The AI can rebuild the defense while its assigned source has supplies. The escort and defense
+behavior requires the matching skirmish scripts.
+
+## Assault AI targets recyclable vehicle wrecks
+
+The updated Assault skirmish scripts look for recyclable crates left by friendly vehicles.
+The scripts issue Recycling and GPS Scrambler orders to the command truck's team.
 
 ## Recycled supply centers accept automatic deliveries
 
@@ -447,6 +587,27 @@ no longer treat rubble and broken bridge pieces as reachable.
 
 Changes build legality and pathfinding; affects replays.
 
+## AI construction waits for replacement builders
+
+Campaign and skirmish AI check builder availability once per construction pass. When
+no builder remains, the AI can request a replacement without searching for one again
+at each abandoned scaffold. Construction resumes when a replacement becomes available.
+
+## AI buildings keep damage taken during construction
+
+Finishing an AI scaffold preserves its current health. Damage taken while the building
+is under construction carries over to the completed structure.
+
+## AI construction checks its own scaffold footprints
+
+AI placement checks unfinished buildings owned by the same player, including scaffolds
+created earlier in the same frame. The engine checks again before a dozer starts construction.
+
+## Nearest-object movement waits for a target
+
+The unit and team nearest-object actions leave the current orders in place when no object
+matches the requested type or list. An empty search no longer sends the units to the map origin.
+
 ## Allied scaffolds no longer lure your builders
 
 An ally's unfinished building showed the resume-construction cursor, and a dozer or worker sent
@@ -668,6 +829,10 @@ with nothing to fire.
 
 Changes the simulation; affects replays.
 ([#80](https://github.com/triatomic/contraZH/issues/80))
+
+## Disabled units in the path
+
+Ground units route around vehicles that cannot yield because they are disabled or have lost their pilot.
 
 ## Pathfinding
 

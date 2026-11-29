@@ -1771,6 +1771,17 @@ void ScriptEngine::initCLPTemplates()
 	curTemplate->m_uiStrings[0] = "Control of all units/structures inside area ";
 	curTemplate->m_uiStrings[1] = " transfers to ";
 
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SET_PARALLEL_TEAM_PRODUCTION];
+	curTemplate->m_internalName = "AI_PLAYER_SET_PARALLEL_TEAM_PRODUCTION";
+	curTemplate->m_uiName = "CLP_AI/Production/Set parallel team production.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Set parallel team production for ";
+	curTemplate->m_uiStrings[1] = " to ";
+	curTemplate->m_uiStrings[2] = ".";
+
 	curTemplate = &m_conditionTemplates[Condition::KD_RATIO];
 	curTemplate->m_internalName = "KD_RATIO";
 	curTemplate->m_uiName = "CLP_AI/Scripting/KD-Ratio compared to a value.";

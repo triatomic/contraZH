@@ -30,6 +30,8 @@
 
 #include "Common/GameMemory.h"
 #include "Common/Snapshot.h"
+#include <map>
+#include <vector>
 
 enum { INVALID_SKILLSET_SELECTION = -1 };
 
@@ -56,6 +58,17 @@ public:
 	void validateFactory( Player *thisPlayer );			///< verify factoryID still refers to an active object
 
 public:
+
+	struct FactoryAssignment
+	{
+		ObjectID factoryID;
+		Int productionID;
+	};
+
+	std::vector<FactoryAssignment> m_parallelAssignments;
+	Bool completeParallelAssignment(ObjectID factoryID, Int productionID);
+	void validateParallelAssignments(Player *player);
+	void cancelParallelAssignments(Player *player);
 
 	const ThingTemplate *m_thing;			///< thing to build
 	ObjectID m_factoryID;							///< ID of object that is building this, or zero if no-one is
@@ -162,7 +175,7 @@ public: // AIPlayer interface, may be overridden by AISkirmishPlayer.  jba.
 	virtual void newMap();											///< New map loaded call.
 
 	/// Invoked when a unit I am training comes into existence
-	virtual void onUnitProduced( Object *factory, Object *unit );
+	virtual void onUnitProduced( Object *factory, Object *unit, Int productionID );
 
 	/// Invoked when a structure I am building comes into existence
 	virtual void onStructureProduced( Object *factory, Object *structure );
@@ -193,6 +206,12 @@ public:
 	void setAIDifficulty(GameDifficulty difficulty) {m_difficulty = difficulty;}
 	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool requiresSupplies); ///< Builds a building by supplies.
 	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team );
+	Object *findActiveSupplyNear(Object *center) const;
+	Object *findActiveSupplyNear(const Coord3D *position) const;
+	void developSecureSite(const ThingTemplate *building, Int reserve, Int limit, const ThingTemplate *supplyType);
+	Real getSkirmishPlacementAngle(const ThingTemplate *building, const Coord3D &position, Real fallback) const;
+	void buildOnceNearWaypoint(const ThingTemplate *building, const Coord3D *position);
+	void maintainSupplyTruckDefense(const AsciiString &thingName, Object *truck, Object *source);
 	void buildUpgrade(const AsciiString &upgrade ); ///< Builds an upgrade.
 	/// A team is about to be destroyed.
 	void aiPreTeamDestroy( const Team *team );
@@ -207,6 +226,13 @@ public:
 	void guardSupplyCenter( Team *team, Int minSupplies );
 
 	void setTeamDelaySeconds(Int delay) {m_teamSeconds = delay;}
+	void setParallelTeamProduction(Bool enabled);
+	void setBaseDefense(const AsciiString &area, Real buffer, Int cost);
+	void setBaseEvacuationPower(const AsciiString &area, const AsciiString &power, Real radius, Real seconds);
+	void onHostilePowerLaunched(const AsciiString &power, const Coord3D &target);
+	Bool isBaseThreatened() const { return m_baseThreatened; }
+	const Coord3D &getBaseDefenseTarget() const { return m_baseDefenseTarget; }
+	Bool isBaseEvacuating() const { return !m_baseStrikes.empty(); }
 
 	/// Calculates the closest construction zone location based on a template.
 	Bool calcClosestConstructionZoneLocation( const ThingTemplate *constructTemplate, Coord3D *location );
@@ -231,12 +257,14 @@ protected:
 	virtual void checkQueuedTeams();
 	virtual void doTeamBuilding();
 	virtual void doUpgradesAndSkills();
+	Bool hasBaseBuilder() const;
 	virtual Object *findDozer(const Coord3D *pos, const ThingTemplate *plan = nullptr, Bool recruitTruckWorkers = true);
 	virtual void queueDozer();
 	virtual Bool selectTeamToBuild();			///< determine the next team to build
 	virtual Bool selectTeamToReinforce( Int minPriority );			///< determine the next team to reinforce
 	virtual Bool startTraining( WorkOrder *order, Bool busyOK, AsciiString teamName);	///< find a production building that can handle the order, and start building
 	virtual Bool isAGoodIdeaToBuildTeam( TeamPrototype *proto );		///< return true if team should be built
+	void buildSpecificBuildingNearPosition(const ThingTemplate *tTemplate, const Coord3D *location, ObjectID supplySource);
 	Bool canBuildAtSupplySite(ObjectID sourceID) const;
 	Bool hasSupplyCenterAtSite(ObjectID sourceID, const Coord3D *sourcePosition, Real legacyRadius, Bool includePending);
 	virtual void processBaseBuilding();		///< do base-building behaviors
@@ -256,6 +284,7 @@ protected:
 	void clearTeamsInQueue();			///< Delete all teams in the build queue.
 	void computeCenterAndRadiusOfBase(Coord3D *center, Real *radius);
 	Object *findFactory(const ThingTemplate *thing, Bool busyOK); ///< Find a factory to build a unit.  If force is true, may return a busy factory.
+	void queueParallelTeamUnits(WorkOrder *order, const std::vector<Object *> &factories);
 	void queueUnits();						///< Check the team build list, & queue up units at any idle factories.
 	void checkForSupplyCenter( BuildListInfo *info, Object *bldg);
  	void queueSupplyTruck();
@@ -301,4 +330,39 @@ protected:
 	ObjectID m_attackedSupplyCenter;
 
 	ObjectID m_curWarehouseID;
+	Bool m_parallelTeamProduction;
+	struct BaseEvacuationPower
+	{
+		AsciiString name;
+		Real radius;
+		UnsignedInt frames;
+	};
+	struct BaseStrike
+	{
+		Coord3D target;
+		Real radius;
+		UnsignedInt endFrame;
+	};
+	struct EvacuatingUnit
+	{
+		ObjectID id;
+		Coord3D home;
+		Coord3D destination;
+	};
+	std::map<ObjectID, UnsignedInt> m_secureSupplySince;
+	UnsignedInt m_nextSecureDevelopment;
+	Bool m_secureDevelopmentEnabled;
+	AsciiString m_baseDefenseArea;
+	AsciiString m_baseEvacuationArea;
+	Real m_baseDefenseBuffer;
+	Int m_baseDefenseCost;
+	Bool m_baseThreatened;
+	Coord3D m_baseDefenseTarget;
+	UnsignedInt m_baseClearFrame;
+	UnsignedInt m_nextBaseEmergencyCheck;
+	std::vector<BaseEvacuationPower> m_baseEvacuationPowers;
+	std::vector<BaseStrike> m_baseStrikes;
+	std::vector<EvacuatingUnit> m_evacuatingUnits;
+	void updateBaseEmergency();
+	Bool findEvacuationDestination(Object *object, const PolygonTrigger *area, Coord3D &destination) const;
 };

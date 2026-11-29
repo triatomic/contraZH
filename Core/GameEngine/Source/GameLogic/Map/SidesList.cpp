@@ -944,6 +944,7 @@ m_buildingName(AsciiString::TheEmptyString)
 #if RTS_ZEROHOUR
 	m_supplySiteSourceID = INVALID_ID;
 	m_supplySiteRequiresSupplies = FALSE;
+	m_initialBuildCashReserve = 0;
 #endif
 
 	Int i;
@@ -1034,7 +1035,7 @@ void BuildListInfo::xfer( Xfer *xfer )
 
 	// version
 #if RTS_ZEROHOUR
-	XferVersion currentVersion = 4;
+	XferVersion currentVersion = 5;
 #else
 	XferVersion currentVersion = 2;
 #endif
@@ -1079,6 +1080,14 @@ void BuildListInfo::xfer( Xfer *xfer )
 	else if (version == 3 && xfer->getXferMode() == XFER_LOAD)
 	{
 		m_supplySiteRequiresSupplies = m_supplySiteSourceID != INVALID_ID;
+	}
+	if (version >= 5)
+	{
+		xfer->xferUnsignedInt(&m_initialBuildCashReserve);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_initialBuildCashReserve = 0;
 	}
 #endif
 

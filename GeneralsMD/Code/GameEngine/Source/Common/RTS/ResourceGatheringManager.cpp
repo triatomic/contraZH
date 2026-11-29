@@ -78,15 +78,15 @@ static Bool isSupplyCenter(Object *object)
 	return object->findUpdateModule(key) != nullptr;
 }
 
-static Bool suppliesShareSite(Object *source, Object *other)
+Bool ResourceGatheringManager::suppliesShareSite(const Object *source, const Object *other)
 {
 	if (source == other)
 	{
 		return true;
 	}
 	static const NameKeyType key = NAMEKEY("SupplyWarehouseDockUpdate");
-	SupplyWarehouseDockUpdate *warehouse = (SupplyWarehouseDockUpdate *)source->findUpdateModule(key);
-	SupplyWarehouseDockUpdate *otherWarehouse = (SupplyWarehouseDockUpdate *)other->findUpdateModule(key);
+	const SupplyWarehouseDockUpdate *warehouse = static_cast<const SupplyWarehouseDockUpdate *>(source->findUpdateModule(key));
+	const SupplyWarehouseDockUpdate *otherWarehouse = static_cast<const SupplyWarehouseDockUpdate *>(other->findUpdateModule(key));
 	if (!warehouse || !otherWarehouse || (!warehouse->isDeletedWhenEmpty() && !otherWarehouse->isDeletedWhenEmpty()))
 	{
 		return false;
@@ -111,7 +111,7 @@ public:
 			Player *owner = other->getControllingPlayer();
 			ResourceGatheringManager *manager = owner ? owner->getResourceGatheringManager() : nullptr;
 			Object *assigned = manager ? manager->getAssignedSupplySource(other) : nullptr;
-			if (assigned && !suppliesShareSite(m_source, assigned))
+			if (assigned && !ResourceGatheringManager::suppliesShareSite(m_source, assigned))
 			{
 				return false;
 			}

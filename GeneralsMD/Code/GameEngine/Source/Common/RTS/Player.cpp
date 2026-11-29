@@ -1612,7 +1612,7 @@ void Player::repairStructure(ObjectID structureID)
 //-------------------------------------------------------------------------------------------------
 /** A unit was just created and is ready to control */
 //-------------------------------------------------------------------------------------------------
-void Player::onUnitCreated( Object *factory, Object *unit )
+void Player::onUnitCreated( Object *factory, Object *unit, Int productionID )
 {
 	// When a a unit is completed, it becomes "real" as far as scripting is
 	// concerned. jba.
@@ -1643,7 +1643,7 @@ void Player::onUnitCreated( Object *factory, Object *unit )
 	{
 		if (TheAIMatch)
 			TheAIMatch->setAIPlayer(this);
-		m_ai->onUnitProduced( factory, unit );
+		m_ai->onUnitProduced( factory, unit, productionID );
 		if (TheAIMatch)
 			TheAIMatch->setAIPlayer(nullptr);
 	}
