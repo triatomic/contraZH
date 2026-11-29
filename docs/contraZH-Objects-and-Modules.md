@@ -1,5 +1,10 @@
 # Objects & Modules
 
+## AI building-site safety
+
+Append `IGNORES_AI_BUILD_SAFETY` to an object's `KindOf` list to keep that object from
+blocking nearby skirmish AI construction through the enemy proximity check.
+
 ## Veterancy experience
 
 `ExperienceValue` and `ExperienceRequired` accept absolute numbers and percentage increases in the same list.

@@ -1040,13 +1040,13 @@ Bool AIPlayer::isSupplySourceSafe( Int minSupplies )
 {
 	Object *warehouse = findSupplyCenter(minSupplies);
 	if (warehouse==nullptr) return true; // it's safe cause it doesn't exist.
-	return (isLocationSafe(warehouse->getPosition(), warehouse->getTemplate()));
+	return (isLocationSafe(warehouse->getPosition(), warehouse->getTemplate(), FALSE));
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Is this location safe for building this thing? */
 //-------------------------------------------------------------------------------------------------
-Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
+Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing, Bool forConstruction )
 {
 	if (tthing == nullptr) return 0;
 
@@ -1071,6 +1071,7 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	PartitionFilterRejectByKindOf	filterHarvesters(MAKE_KINDOF_MASK(KINDOF_HARVESTER), KINDOFMASK_NONE);
 
 	PartitionFilterRejectByKindOf	filterDozer(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE);
+	PartitionFilterRejectByKindOf filterBuildSafety(MAKE_KINDOF_MASK(KINDOF_IGNORES_AI_BUILD_SAFETY), KINDOFMASK_NONE);
 
 	PartitionFilter *filters[16];
 	Int numFilters = 0;
@@ -1082,6 +1083,10 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	filters[numFilters++] = &filterInsignificant;
 	filters[numFilters++] = &filterHarvesters;
 	filters[numFilters++] = &filterDozer;
+	if (forConstruction)
+	{
+		filters[numFilters++] = &filterBuildSafety;
+	}
 	filters[numFilters] = nullptr;
 
 	Object *enemy = ThePartitionManager->getClosestObject(  pos, radius, FROM_BOUNDINGSPHERE_2D, filters );
