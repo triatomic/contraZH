@@ -493,7 +493,7 @@ The glow is screen blended, so pixels that are already bright take little of it 
 
 * `Bloom = Yes` - (No turns the glow off. Also `Bloom` on the Graphics page,
 applied on Accept.)
-* `BloomStrength = 0.5` - (0 to 1. 0 is off. The box beside `Bloom` on the Graphics page.)
+* `BloomStrength = 0.5` - (0 to 1. 0 is off. The slider beside `Bloom` on the Graphics page.)
 * `BloomThreshold = 0.25` - (0 to 1. Only source brightness above this value feeds the glow, fading
 in over a soft knee below it. Uses the brightest RGB channel and preserves its color. `Threshold %` on the Graphics page,
 from 0 to 100. Requires the Direct3D 9 pixel shader.)
@@ -509,6 +509,9 @@ puts the strength box beside the checkbox.
 `python scripts/add_bloom_controls.py <game-folder>` adds the threshold and size rows and their
 labels to the loose menu and string files, keeping copies under the game folder's sibling
 `_bak_to_delete` directory.
+Strength, threshold and size are sliders when the layout has `SliderBloomStrength`,
+`SliderBloomThreshold` and `SliderBloomSize`, as the tabbed layout does. Otherwise the exe reads the
+`TextEntryBloom*` boxes.
 Cheat builds also let you adjust threshold and size live in the
 [`Ctrl + Shift + Tab` panel](contraZH-Debug-and-Cheats.md#debug-panel), without saving them.
 The FX tuner's `Bloom` checkbox updates its previews and writes the global `Bloom` setting to

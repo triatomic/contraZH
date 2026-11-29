@@ -260,9 +260,9 @@ static GameWindow *   textEntryKeyboardOverlayBackdropBlue    = nullptr;
 static GameWindow *   textEntryKeyboardOverlayBackdropOpacity = nullptr;
 static NameKeyType    checkBloomID                = NAMEKEY_INVALID;
 static GameWindow *   checkBloom                  = nullptr;
-static GameWindow *   textEntryBloomStrength      = nullptr;
-static GameWindow *   textEntryBloomThreshold     = nullptr;
-static GameWindow *   textEntryBloomSize          = nullptr;
+static GameWindow *   controlBloomStrength        = nullptr;
+static GameWindow *   controlBloomThreshold       = nullptr;
+static GameWindow *   controlBloomSize            = nullptr;
 static GameWindow *   checkBloomDebug             = nullptr;
 static GameWindow *   checkLaserRef               = nullptr;
 static GameWindow *   checkShadowMap              = nullptr;
@@ -506,6 +506,28 @@ static Int getEntryInt( GameWindow *entry, Int minVal, Int maxVal, Int fallback 
 	return clamp( minVal, atoi( text.str() ), maxVal );
 }
 
+// A layout gives these values a slider, an older one a text entry
+static void setIntControl( GameWindow *control, Int value )
+{
+	if (control && BitIsSet( control->winGetStyle(), GWS_HORZ_SLIDER ))
+	{
+		GadgetSliderSetPosition( control, value );
+	}
+	else
+	{
+		setEntryInt( control, value );
+	}
+}
+
+static Int getIntControl( GameWindow *control, Int minVal, Int maxVal, Int fallback )
+{
+	if (control && BitIsSet( control->winGetStyle(), GWS_HORZ_SLIDER ))
+	{
+		return clamp( minVal, GadgetSliderGetPosition( control ), maxVal );
+	}
+	return getEntryInt( control, minVal, maxVal, fallback );
+}
+
 static void showColorEntries( Color color, GameWindow *red, GameWindow *green, GameWindow *blue, GameWindow *alpha )
 {
 	UnsignedByte r, g, b, a;
@@ -663,13 +685,13 @@ static void updateGameOptionsEnables()
 	enableWindow( textEntryKeyboardOverlayBackdropOpacity, backdrop );
 
 	const Bool bloom = getCheck( checkBloom, TRUE );
-	enableWindow( textEntryBloomStrength, bloom );
+	enableWindow( controlBloomStrength, bloom );
 #if defined(BUILD_WITH_D3D9)
-	enableWindow( textEntryBloomThreshold, bloom );
+	enableWindow( controlBloomThreshold, bloom );
 #else
-	enableWindow( textEntryBloomThreshold, FALSE );
+	enableWindow( controlBloomThreshold, FALSE );
 #endif
-	enableWindow( textEntryBloomSize, bloom );
+	enableWindow( controlBloomSize, bloom );
 	enableWindow( checkBloomDebug, bloom );
 
 	enableWindow( checkPixelLights, getCheck( checkDynamicLights, TRUE ) );
@@ -726,9 +748,9 @@ static void populateGameOptions()
 
 	showColorEntries( pref->getKeyboardOverlayColor(), textEntryKeyboardOverlayRed, textEntryKeyboardOverlayGreen, textEntryKeyboardOverlayBlue, nullptr );
 	showColorEntries( pref->getKeyboardOverlayBackdropColor(), textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity );
-	setEntryInt( textEntryBloomStrength, bloomPercent( pref->getBloomStrength() ) );
-	setEntryInt( textEntryBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
-	setEntryInt( textEntryBloomSize, bloomPercent( pref->getBloomSize() ) );
+	setIntControl( controlBloomStrength, bloomPercent( pref->getBloomStrength() ) );
+	setIntControl( controlBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
+	setIntControl( controlBloomSize, bloomPercent( pref->getBloomSize() ) );
 
 	setComboPos( comboBoxCursorCapture, cursorCaptureIndex( pref->getCursorCaptureMode() ) );
 	setCheck( checkScreenEdgeScrollWindowed, (pref->getScreenEdgeScrollMode() & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
@@ -757,9 +779,9 @@ static void populateShaders()
 			setCheck( check, (pref->*BoolOptions[i].read)() );
 		}
 	}
-	setEntryInt( textEntryBloomStrength, bloomPercent( pref->getBloomStrength() ) );
-	setEntryInt( textEntryBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
-	setEntryInt( textEntryBloomSize, bloomPercent( pref->getBloomSize() ) );
+	setIntControl( controlBloomStrength, bloomPercent( pref->getBloomStrength() ) );
+	setIntControl( controlBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
+	setIntControl( controlBloomSize, bloomPercent( pref->getBloomSize() ) );
 	updateGameOptionsEnables();
 }
 
@@ -790,9 +812,9 @@ static void setGameOptionsDefaults()
 
 	showColorEntries( GameMakeColor( 255, 255, 255, 255 ), textEntryKeyboardOverlayRed, textEntryKeyboardOverlayGreen, textEntryKeyboardOverlayBlue, nullptr );
 	showColorEntries( GameMakeColor( 0, 0, 0, 128 ), textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity );
-	setEntryInt( textEntryBloomStrength, 50 );
-	setEntryInt( textEntryBloomThreshold, 25 );
-	setEntryInt( textEntryBloomSize, 100 );
+	setIntControl( controlBloomStrength, 50 );
+	setIntControl( controlBloomThreshold, 25 );
+	setIntControl( controlBloomSize, 100 );
 
 	setComboPos( comboBoxCursorCapture, cursorCaptureIndex( CursorCaptureMode_Default ) );
 	setCheck( checkScreenEdgeScrollWindowed, (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
@@ -1406,18 +1428,18 @@ static void saveOptions()
 		TheWritableGlobalData->m_keyboardOverlayBackdropColor = saveColorEntries( "KeyboardOverlayBackdrop", GameMakeColor( 0, 0, 0, 128 ),
 			textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity );
 
-		const Int percent = getEntryInt( textEntryBloomStrength, 0, 100, bloomPercent( pref->getBloomStrength() ) );
+		const Int percent = getIntControl( controlBloomStrength, 0, 100, bloomPercent( pref->getBloomStrength() ) );
 		AsciiString prefString;
 		prefString.format( "%.2f", percent / 100.0f );
 		(*pref)["BloomStrength"] = prefString;
 		TheWritableGlobalData->m_bloomStrength = percent / 100.0f;
 
-		const Int threshold = getEntryInt( textEntryBloomThreshold, 0, 100, bloomPercent( pref->getBloomThreshold() ) );
+		const Int threshold = getIntControl( controlBloomThreshold, 0, 100, bloomPercent( pref->getBloomThreshold() ) );
 		prefString.format( "%.2f", threshold / 100.0f );
 		(*pref)["BloomThreshold"] = prefString;
 		TheWritableGlobalData->m_bloomThreshold = threshold / 100.0f;
 
-		const Int size = getEntryInt( textEntryBloomSize, 25, 400, bloomPercent( pref->getBloomSize() ) );
+		const Int size = getIntControl( controlBloomSize, 25, 400, bloomPercent( pref->getBloomSize() ) );
 		prefString.format( "%.2f", size / 100.0f );
 		(*pref)["BloomSize"] = prefString;
 		TheWritableGlobalData->m_bloomSize = size / 100.0f;
@@ -1892,6 +1914,16 @@ static GameWindow *findOptionsWindow( const char *name, NameKeyType &id )
 	return TheWindowManager->winGetWindowFromId( nullptr, id );
 }
 
+static GameWindow *findSliderOrEntry( const char *sliderName, const char *entryName )
+{
+	GameWindow *window = findOptionsWindow( sliderName );
+	if (!window)
+	{
+		window = findOptionsWindow( entryName );
+	}
+	return window;
+}
+
 // The debug view checkboxes are developer aids, so only a cheats build shows them. The layout
 // still holds them; a build without cheats hides the box and forgets it, and the option then
 // reads and saves as off.
@@ -2104,9 +2136,9 @@ static void initGameOptionsWindows()
 	textEntryKeyboardOverlayBackdropBlue = findOptionsWindow( "OptionsMenu.wnd:TextEntryKeyboardOverlayBackdropBlue" );
 	textEntryKeyboardOverlayBackdropOpacity = findOptionsWindow( "OptionsMenu.wnd:TextEntryKeyboardOverlayBackdropOpacity" );
 	checkBloom = findOptionsWindow( "OptionsMenu.wnd:CheckBloom", checkBloomID );
-	textEntryBloomStrength = findOptionsWindow( "OptionsMenu.wnd:TextEntryBloomStrength" );
-	textEntryBloomThreshold = findOptionsWindow( "OptionsMenu.wnd:TextEntryBloomThreshold" );
-	textEntryBloomSize = findOptionsWindow( "OptionsMenu.wnd:TextEntryBloomSize" );
+	controlBloomStrength = findSliderOrEntry( "OptionsMenu.wnd:SliderBloomStrength", "OptionsMenu.wnd:TextEntryBloomStrength" );
+	controlBloomThreshold = findSliderOrEntry( "OptionsMenu.wnd:SliderBloomThreshold", "OptionsMenu.wnd:TextEntryBloomThreshold" );
+	controlBloomSize = findSliderOrEntry( "OptionsMenu.wnd:SliderBloomSize", "OptionsMenu.wnd:TextEntryBloomSize" );
 	checkBloomDebug = findDebugViewCheck( "OptionsMenu.wnd:CheckBloomDebug" );
 	checkLaserRef = findOptionsWindow( "OptionsMenu.wnd:CheckLaserRef" );
 	checkShadowMap = findOptionsWindow( "OptionsMenu.wnd:CheckShadowMap" );
@@ -2187,9 +2219,9 @@ static void initGameOptionsWindows()
 	setCheckText( checkKeyboardOverlayBackdrop, "GUI:KeyboardOverlayBackdrop", "TOOLTIP:KeyboardOverlayBackdrop" );
 	setCheckText( checkBloom, "GUI:Bloom", "TOOLTIP:Bloom" );
 	setCheckText( checkBloomDebug, "GUI:BloomDebug", "TOOLTIP:BloomDebug" );
-	setTooltip( textEntryBloomStrength, "TOOLTIP:BloomStrength" );
-	setTooltip( textEntryBloomThreshold, "TOOLTIP:BloomThreshold" );
-	setTooltip( textEntryBloomSize, "TOOLTIP:BloomSize" );
+	setTooltip( controlBloomStrength, "TOOLTIP:BloomStrength" );
+	setTooltip( controlBloomThreshold, "TOOLTIP:BloomThreshold" );
+	setTooltip( controlBloomSize, "TOOLTIP:BloomSize" );
 	setCheckText( checkLaserRef, "GUI:LaserRef", "TOOLTIP:LaserRef" );
 	setCheckText( checkSpecular, "GUI:Specular", "TOOLTIP:Specular" );
 	setCheckText( checkSpecularDebug, "GUI:SpecularDebug", "TOOLTIP:SpecularDebug" );
