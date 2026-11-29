@@ -32,6 +32,9 @@
 // TheSuperHackers @feature For TheWeaponSlotTypeNames, used by the weapon set overlay.
 #define DEFINE_WEAPONSLOTTYPE_NAMES
 
+#if defined(GENONLINE)
+#include "Common/ArchiveFileSystem.h"
+#endif
 #include "Common/AudioEventInfo.h"
 #include "Common/DynamicAudioEventInfo.h"
 #include "Common/AudioSettings.h"
@@ -4177,6 +4180,21 @@ void Drawable::drawEmoticon( const IRegion2D *healthBarRegion )
 	}
 }
 
+#if defined(GENONLINE)
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+// GenOnline @tweak arcticdolphin 28/11/2026 The Refit interface draws the rank chevrons and the pips a touch smaller and hangs the pips under the health bar, the Retail style keeps the retail size and place.
+static Bool usesGenOnlineUnitInfo()
+{
+	return TheArchiveFileSystem == nullptr || !TheArchiveFileSystem->usesRetailInterface();
+}
+
+static Real getUnitInfoIconScale()
+{
+	return usesGenOnlineUnitInfo() ? GENONLINE_UNIT_INFO_ICON_SCALE : 1.0f;
+}
+
+#endif
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 // TheSuperHackers @feature Overlays shown without selection or hover hide while a script
@@ -4249,6 +4267,9 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 #if defined(GENONLINE)
 		Int boxWidth = s_emptyAmmo->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
 		Int boxHeight = s_emptyAmmo->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+		// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail pips too big over their units.
+		boxWidth = REAL_TO_INT(boxWidth * getUnitInfoIconScale());
+		boxHeight = REAL_TO_INT(boxHeight * getUnitInfoIconScale());
 		const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
 #else
 		Int boxWidth = REAL_TO_INT(s_emptyAmmo->getImageWidth() * scale);
@@ -4271,6 +4292,13 @@ void Drawable::drawAmmo( const IRegion2D *healthBarRegion )
 		//**CHANGING CODE: Left justify with health bar min
 		Int posx = healthBarRegion->lo.x;
 		Int posy = screenCenter.y + REAL_TO_INT(TheGlobalData->m_ammoPipScreenOffset.y * bounding);
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 28/11/2026 The retail row starts at the health bar and runs through it.
+		if (usesGenOnlineUnitInfo())
+		{
+			posy = healthBarRegion->hi.y + REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * TheInGameUI->getUnitInfoScaleFactor());
+		}
+#endif
 
 		// Draw only one pip, either full or empty
 		if (pipsStyle == AMMO_PIPS_SINGLE) {
@@ -4476,7 +4504,11 @@ Bool Drawable::getAmmoPipsScreenSpan( const IRegion2D *healthBarRegion, Int &top
 #if defined(GENONLINE)
 	if (pipsStyle != AMMO_PIPS_THIN)
 	{
-		scale *= TheInGameUI->getUnitInfoScaleFactor();
+		if (usesGenOnlineUnitInfo())
+		{
+			top = healthBarRegion->hi.y + REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * TheInGameUI->getUnitInfoScaleFactor()) + 1;
+		}
+		scale *= TheInGameUI->getUnitInfoScaleFactor() * getUnitInfoIconScale();
 	}
 #endif
 	bottom = top + REAL_TO_INT(pip->getImageHeight() * scale);
@@ -4716,6 +4748,9 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 #if defined(GENONLINE)
 	Int boxWidth  = s_emptyContainer->getImageWidth() * scale * TheInGameUI->getUnitInfoScaleFactor();
 	Int boxHeight = s_emptyContainer->getImageHeight() * scale * TheInGameUI->getUnitInfoScaleFactor();
+	// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail pips too big over their units.
+	boxWidth = REAL_TO_INT(boxWidth * getUnitInfoIconScale());
+	boxHeight = REAL_TO_INT(boxHeight * getUnitInfoIconScale());
 	const Real SPACING = 1.0f * TheInGameUI->getUnitInfoScaleFactor();
 #else
 	Int boxWidth  = REAL_TO_INT(s_emptyContainer->getImageWidth() * scale);
@@ -4739,6 +4774,11 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	//**CHANGING CODE: Left justify with health bar min
 	Int posx = healthBarRegion->lo.x;
 	Int posy = screenCenter.y + REAL_TO_INT(TheGlobalData->m_containerPipScreenOffset.y*bounding);
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 28/11/2026 The retail row starts at the health bar and runs through it.
+	if (usesGenOnlineUnitInfo())
+		posy = healthBarRegion->hi.y + REAL_TO_INT(GENONLINE_UNIT_INFO_PIP_GAP * TheInGameUI->getUnitInfoScaleFactor());
+#endif
 
 	for (Int i = 0; i < numTotal; ++i)
 	{
@@ -5719,6 +5759,9 @@ void Drawable::drawVeterancy( const IRegion2D *healthBarRegion )
 #if defined(GENONLINE)
 	Real vetBoxWidth  = image->getImageWidth() * objScale * TheInGameUI->getUnitInfoScaleFactor();
 	Real vetBoxHeight = image->getImageHeight() * objScale * TheInGameUI->getUnitInfoScaleFactor();
+	// GenOnline @tweak arcticdolphin 28/11/2026 Players found the retail rank chevrons too big over their units.
+	vetBoxWidth *= getUnitInfoIconScale();
+	vetBoxHeight *= getUnitInfoIconScale();
 #else
 	Real vetBoxWidth  = image->getImageWidth()*objScale;
 	Real vetBoxHeight = image->getImageHeight()*objScale;

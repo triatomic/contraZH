@@ -53,8 +53,9 @@ in 800x600 units.
   right edge and the sort arrow, keeping its size, HEADER_ARROW_INSET inside the right end of the first sorting cell
   (the first push button that takes input, else the first cell), centred vertically.
 - Combo heights: after the rules, a menu combo box taller than COMBO_HEIGHT with a font of at most 10 pt shrinks to
-  it about its centre (an odd difference rounds the top down), and so does every combo box, entry field, push button
-  or check box of that font with the same parent, top and bottom, so a row keeps one height; a square push button (an
+  it about its centre (an odd difference rounds the top down), and so does every combo box, entry field and push button
+  of that font with the same parent, top and bottom, so a row keeps one height; a check box keeps the kit control height,
+  so every check box of a menu has one size; a square push button (an
   icon like refresh) stays square on its left edge. Lists, sliders and labels stay; the drop-down button, edit box and
   list derive from the combo rect in the engine, which centres the text in kit entries so short boxes clear the frame.
   Menus only, YAML-built layouts included.
@@ -384,6 +385,10 @@ SETUP_ADDED_WINDOWS = {
           (r"SCROLLBAR: 1", "SCROLLBAR: 0"),
           (r"COLUMNS: 1,", "COLUMNS: 3,\n                    COLUMNSWIDTH: 38,\n                    COLUMNSWIDTH: 9,\n                    COLUMNSWIDTH: 53,")]),
     ),
+    # the staff rows of the player menus, the menu code shows each for the permissions of the local player
+    **{f"Window/Menus/{menu}.wnd": tuple((button, "ButtonStats", "ENABLED+IMAGE+HIDDEN", [(r'^([ \t]*TEXT[ \t]*=[ \t]*)"GUI:Stats";', r'\g<1>"";')])
+                                       for button in ("ButtonKick", "ButtonMute", "ButtonBan"))
+       for menu in ("RCBuddiesMenu", "RCNonBuddiesMenu")},
 }
 
 # kit colours of the menu colour fixes (kit_colors), the colours of the kit art (GenOnline/tools/genonline_ui_kit.py BUTTON_STATES)
@@ -1687,8 +1692,8 @@ def kit_colors(text, name):
 
 
 def compact_combos(text, name):
-    """Shrink the menu combo boxes taller than COMBO_HEIGHT about their centre, with the entry fields, push buttons and
-    check boxes that share their row; a square push button keeps its left edge and stays square."""
+    """Shrink the menu combo boxes taller than COMBO_HEIGHT about their centre, with the entry fields and push buttons that
+    share their row; a square push button keeps its left edge and stays square. A check box keeps the kit control height."""
     if not _uses_go_templates(name) or _rules(name) != MENU_RULES:
         return text
     root = parse_windows(text)
@@ -1697,7 +1702,7 @@ def compact_combos(text, name):
         small = [w for w in parent.children if w.rect is not None and w.font_size <= COMBO_FONT]
         rows = {w.rect[1::2] for w in small if w.kind == "COMBOBOX" and w.rect[3] - w.rect[1] > COMBO_HEIGHT}
         for win in small:
-            if win.kind in ("COMBOBOX", "ENTRYFIELD", "PUSHBUTTON", "CHECKBOX") and win.rect[1::2] in rows:
+            if win.kind in ("COMBOBOX", "ENTRYFIELD", "PUSHBUTTON") and win.rect[1::2] in rows:
                 y0, y1 = win.rect[1::2]
                 top = y0 + (y1 - y0 - COMBO_HEIGHT) // 2
                 edits += [(win.spans[1], top), (win.spans[3], top + COMBO_HEIGHT)]
@@ -2256,7 +2261,7 @@ SCORE_STAT_COLUMNS = (
 
 
 def score_screen_rects(player_left, stats_left, stat_width, stats_right, header, cameo, rows, buttons):
-    """The score screen rects with the seven stat columns narrowed evenly, so each player row ends with its Report and Block buttons.
+    """The score screen rects with the seven stat columns narrowed evenly, so each player row ends with its square Report and Block icon buttons.
 
     header and cameo are (top, bottom) and the cameo width, rows is (first top, row height), buttons is (report left, report right,
     block left, block right)."""
@@ -2279,7 +2284,7 @@ def score_screen_rects(player_left, stats_left, stat_width, stats_right, header,
     return rects
 
 
-SCORE_RECTS_GENERALS = score_screen_rects(65, 171, 68, 647, (33, 65), (72, 120, 60), (124, 32), (651, 701, 705, 756))
+SCORE_RECTS_GENERALS = score_screen_rects(65, 171, 68, 647, (33, 65), (72, 120, 60), (124, 32), (677, 701, 705, 729))
 
 
 # Controls the shared GenOnline menu code looks up in both games although the Generals retail layouts do not have them. The code hides

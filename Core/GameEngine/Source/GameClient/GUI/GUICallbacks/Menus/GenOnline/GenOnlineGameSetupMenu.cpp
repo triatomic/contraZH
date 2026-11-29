@@ -1998,6 +1998,13 @@ void GenOnlineInitGameGadgets()
 	buttonSelectMap = TheWindowManager->winGetWindowFromId( parentWOLGameSetup,buttonSelectMapID  );
 	checkBoxUseStats = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, checkBoxUseStatsID );
 	buttonStart = TheWindowManager->winGetWindowFromId( parentWOLGameSetup,buttonStartID  );
+	// The ready button stays pressed while the client is ready, and the layout has no art for pressed without the mouse over it.
+	if (buttonStart != nullptr)
+	{
+		GadgetButtonSetLeftEnabledSelectedImage(buttonStart, GadgetButtonGetLeftHiliteSelectedImage(buttonStart));
+		GadgetButtonSetMiddleEnabledSelectedImage(buttonStart, GadgetButtonGetMiddleHiliteSelectedImage(buttonStart));
+		GadgetButtonSetRightEnabledSelectedImage(buttonStart, GadgetButtonGetRightHiliteSelectedImage(buttonStart));
+	}
 	buttonBack = TheWindowManager->winGetWindowFromId( parentWOLGameSetup,  buttonBackID);
 	GenOnlineListboxGameSetupChat = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, GenOnlineListboxGameSetupChatID );
 	textEntryChat = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, textEntryChatID );
@@ -2137,6 +2144,9 @@ void GenOnlineInitGameGadgets()
 		comboBoxPlayer[i] = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, comboBoxPlayerID[i] );
 		GadgetComboBoxReset(comboBoxPlayer[i]);
 		comboBoxPlayer[i]->winSetTooltipFunc(playerTooltip);
+		// The host slot combo box is disabled and takes no input, so its parts carry the player card themselves.
+		GadgetComboBoxGetEditBox(comboBoxPlayer[i])->winSetTooltipFunc(playerTooltip);
+		GadgetComboBoxGetDropDownButton(comboBoxPlayer[i])->winSetTooltipFunc(playerTooltip);
 
 		tmpString.format("GameSpyGameOptionsMenu.wnd:StaticTextPlayer%d", i);
 		staticTextPlayerID[i] = TheNameKeyGenerator->nameToKey( tmpString );
@@ -2963,10 +2973,10 @@ static void UpdateStartControls()
 	const GameSlot *localSlot = TheGenOnlineGame->getConstSlot(TheGenOnlineGame->getLocalSlotNum());
 	const bool accepted = !isHost && localSlot != nullptr && localSlot->isAccepted();
 	const UnicodeString readyLabel = isHost ? TheGameText->fetch("GUI:Start")
-		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"Unaccept") : TheGameText->fetch("GUI:Accept");
-	buttonStart->winSetText(failed ? UnicodeString(L"Retry connections")
-		: !peersConnected ? UnicodeString(L"Connecting...")
-		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"Updating players...") : readyLabel);
+		: accepted ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnaccept", L"UNACCEPT") : TheGameText->fetch("GUI:Accept");
+	buttonStart->winSetText(failed ? UnicodeString(L"RETRY CONNECTIONS")
+		: !peersConnected ? UnicodeString(L"CONNECTING...")
+		: !connected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUpdatingPlayers", L"UPDATING PLAYERS...") : readyLabel);
 	const bool pressed = accepted && connected && !failed && phase == EStartPhase::Idle;
 	if (pressed)
 	{
@@ -3738,6 +3748,11 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 						// A client click toggles its ready state, the service takes both ready and not ready.
 						auto game = pLobbyInterface->GetCurrentGame();
 						if (game == nullptr)
+						{
+							break;
+						}
+						// The start countdown holds every client to its ready state.
+						if (game->GetStartPhase() != EStartPhase::Idle)
 						{
 							break;
 						}

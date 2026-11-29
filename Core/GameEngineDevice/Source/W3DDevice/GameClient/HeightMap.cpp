@@ -1959,6 +1959,9 @@ void HeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector3 *c
 
 	if (m_x >= m_map->getXExtent() && m_y >= m_map->getYExtent())
 	{
+#if defined(GENONLINE)
+		m_doXNextTime = false;
+#endif
 		if (m_needFullUpdate)
 		{
 			m_needFullUpdate = false;
@@ -2149,6 +2152,10 @@ void HeightMapRenderObjClass::updateCenter(CameraClass *camera, const Vector3 *c
 				return;	// Only do the y this frame.  Do x next frame.  jba.
 			}
 		}
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 28/11/2026 The deferred x scroll counts as done once this point is reached so the view stops asking for it.
+		m_doXNextTime = false;
+#endif
 		if (abs(deltaX) > CENTER_LIMIT) {
 			m_doXNextTime = false;
 			newOrgX = m_map->getDrawOrgX() + deltaX;

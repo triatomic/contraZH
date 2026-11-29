@@ -15,10 +15,7 @@
 #include <filesystem>
 #include "GameNetwork/GameSpyOverlay.h"
 #include "Common/GameEngine.h"
-#include "Common/GameAudio.h"
-#include "Common/AudioEventInfo.h"
 #include "Common/ArchiveFileSystem.h"
-#include "Common/crc.h"
 #include "../json.hpp"
 
 #pragma comment(lib, "Crypt32.lib")
@@ -578,37 +575,6 @@ void GenOnlineAuthInterface::ApplyTokens(const GenOnlineRealtime::TokenResponse&
 	m_nextRefreshRetry = -1;
 }
 
-// The hash covers the rules that decide who hears a sound and where, not the sound files, so sound replacements keep the retail value.
-static uint32_t ComputeAudioRulesCRC()
-{
-	if (TheAudio == nullptr)
-	{
-		return 0;
-	}
-
-	std::vector<const AudioEventInfo*> events;
-	for (const auto& entry : TheAudio->getAllAudioEvents())
-	{
-		if (entry.second != nullptr)
-		{
-			events.push_back(entry.second);
-		}
-	}
-	std::sort(events.begin(), events.end(), [](const AudioEventInfo* a, const AudioEventInfo* b) { return strcmp(a->m_audioName.str(), b->m_audioName.str()) < 0; });
-
-	CRC crc;
-	for (const AudioEventInfo* info : events)
-	{
-		crc.computeCRC(info->m_audioName.str(), info->m_audioName.getLength() + 1);
-		const Int priority = info->m_priority;
-		crc.computeCRC(&info->m_type, sizeof(info->m_type));
-		crc.computeCRC(&priority, sizeof(priority));
-		crc.computeCRC(&info->m_minDistance, sizeof(info->m_minDistance));
-		crc.computeCRC(&info->m_maxDistance, sizeof(info->m_maxDistance));
-	}
-	return crc.get();
-}
-
 static std::vector<std::string> GameFolderArchiveNames()
 {
 	std::vector<std::string> names;
@@ -639,9 +605,7 @@ void GenOnlineAuthInterface::RegisterSession(std::function<void(int statusCode, 
 	request.exe_crc = TheGlobalData->m_exeCRC;
 	request.ini_crc = TheGlobalData->m_iniCRC;
 	request.anticheat_id = GenOnlinePluginHost::GetAnticheatIdentifier();
-	request.audio_crc = ComputeAudioRulesCRC();
 	request.data_archives = GameFolderArchiveNames();
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "Audio rules CRC 0x%08X, %d game folder archives", request.audio_crc, (int)request.data_archives.size());
 	const std::string strBody = nlohmann::json(request).dump();
 
 	// A cancelled sign-in, a new sign-in or a logout during a standby wait drops the registration.

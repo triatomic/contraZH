@@ -111,6 +111,8 @@ static time_t gameListRefreshTime = 0;
 static const time_t gameListRefreshInterval = 250;
 static time_t playerListRefreshTime = 0;
 static const time_t playerListRefreshInterval = 4000;
+// A roster change inside the refresh interval is drawn once the interval ends instead of being dropped.
+static Bool playerListRefreshPending = FALSE;
 
 void GenOnlineSetPlayerMenuText( WindowLayout *layout, AsciiString nick, GPProfile id);
 static void doSliderTrack(GameWindow *control, Int val);
@@ -559,7 +561,8 @@ static void playerTooltip(GameWindow *window,
 	window->winGetSize(&width, &height);
 	GenOnlinePlayerCardInfo info;
 	info.user = roomMember->user_id;
-	info.name = GadgetListBoxGetText(window, row, COLUMN_PLAYERNAME);
+	// The row text already carries the role tag, which the card adds itself.
+	info.name = UnicodeString(from_utf8(roomMember->display_name).c_str());
 	GenOnlineShowPlayerCard(info, left, top, left + width, top + height);
 }
 
@@ -1404,6 +1407,7 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 
 	gameListRefreshTime = 0;
 	playerListRefreshTime = 0;
+	playerListRefreshPending = FALSE;
 	s_statsBatchInFlight = FALSE;
 	++s_statsBatchGeneration;
 	s_statsRequestedUserIDs.clear();
@@ -1773,9 +1777,11 @@ void GenOnlineRefreshPlayerList( Bool forceRefresh )
 		{
 				GenOnlinePopulateLobbyPlayerListbox();
 				playerListRefreshTime = timeGetTime();
+				playerListRefreshPending = FALSE;
 		}
 		else
 		{
+				playerListRefreshPending = TRUE;
 				// fetches only if the visible window moved
 				EnsureVisibleLobbyStats(FALSE);
 		}
@@ -1859,6 +1865,11 @@ void GenOnlineLobbyMenuUpdate( WindowLayout * layout, void *userData)
 		raiseMessageBoxes = false;
 	}
 	
+	if (playerListRefreshPending && !isShuttingDown && (playerListRefreshTime + playerListRefreshInterval) <= timeGetTime())
+	{
+		GenOnlineRefreshPlayerList(FALSE);
+	}
+
 	// do we need to update?
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (pLobbyInterface != nullptr && pLobbyInterface->IsLobbyListDirty() && !isShuttingDown && !buttonPushed && !pLobbyInterface->IsInLobby() && pLobbyInterface->GetLobbyTryingToJoin().lobbyID == -1)

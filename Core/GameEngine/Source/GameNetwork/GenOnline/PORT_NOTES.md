@@ -6,7 +6,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.11 c
 
 | Item | Value |
 |---|---|
-| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.11.0-rc.2`, commit `75b3788886` |
+| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.11.0-rc.3`, commit `d9514e5894` |
 | Source's TheSuperHackers base | `967a361d7b` (2026-11-21) |
 | First import | branch `release/2026.11`, commit `befb25f5f9`, on TheSuperHackers `998f337e67` |
 | Ported on | branch `feat/genonline-port`, from main `96bdf583a6` |
@@ -41,7 +41,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.11 c
 
 Tools and logs are under `build/genonline-port/` (gitignored); `PLAN.md` there has the full record.
 
-The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `guard_merge.py`). A later sync merges only GenOnline's delta, as `rc2/resync.py` did for rc.2:
+The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `guard_merge.py`). A later sync merges only GenOnline's delta, as `rc2/resync.py` did for rc.2 and `rc3/resync.py` for rc.3:
 
 1. Per engine file, build the guarded form of the old pair (old TheSuperHackers base, old tip) and of the new pair, both from the tip resolved with `GENONLINE` defined, because GenOnline guards its own edits since rc.2. Three-way merge old guarded to new guarded into our file.
 2. GenOnline's own files are copied when ours equals the old tip and three-way merged when it carries a fork edit.

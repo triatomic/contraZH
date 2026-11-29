@@ -4738,9 +4738,6 @@ void GameLogic::update()
 
 #endif
 	#ifdef DUMP_PERF_STATS
-#if defined(GENONLINE)
-		char Buf[1024];
-#endif
 		__int64 freq64;
 		GetPrecisionTimerTicksPerSec(&freq64);
 

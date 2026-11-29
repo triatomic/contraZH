@@ -918,31 +918,6 @@ void inviteFriend(int64_t user)
 		});
 }
 
-// The lobby or room the local player shares with the user, where the service posts the notice of a staff action.
-std::optional<GenOnlineRealtime::SanctionContext> sanctionContext(int64_t user)
-{
-	int64_t lobbyID = -1;
-	bool inLobby = false;
-	GenOnlineLobbyInterface *lobbies = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-	if (lobbies != nullptr && lobbies->IsInLobby())
-	{
-		lobbyID = lobbies->GetCurrentLobby().lobbyID;
-		for (const LobbyMemberEntry &member : lobbies->GetCurrentLobby().members)
-		{
-			inLobby = inLobby || member.user_id == user;
-		}
-	}
-	int roomID = -1;
-	bool inRoom = false;
-	GenOnlineRoomsInterface *rooms = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
-	if (rooms != nullptr && rooms->GetEffectiveRoomID().has_value())
-	{
-		roomID = *rooms->GetEffectiveRoomID();
-		inRoom = rooms->GetMembersListForCurrentRoom().count((uint64_t)user) > 0;
-	}
-	return GenOnlineRealtime::PlaceSanctionContext(lobbyID, inLobby, roomID, inRoom);
-}
-
 void runButton(ButtonAction action, int64_t user, int64_t lobby)
 {
 	GenOnlineSocialInterface *social = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
@@ -1018,10 +993,7 @@ void runButton(ButtonAction action, int64_t user, int64_t lobby)
 	{
 		const GenOnlineRealtime::SanctionType type = action == BUTTON_KICK ? GenOnlineRealtime::SanctionType::Kick
 			: action == BUTTON_MUTE ? GenOnlineRealtime::SanctionType::Mute : GenOnlineRealtime::SanctionType::Ban;
-		GenOnlineOpenSanctionDialog(type, user, UnicodeString(playerName(user).c_str()), sanctionContext(user), [](const std::wstring &text)
-			{
-				GenOnlineShowNotificationBox(AsciiString::TheEmptyString, UnicodeString(text.c_str()), false);
-			});
+		GenOnlineOpenPlaceSanctionDialog(type, user, UnicodeString(playerName(user).c_str()));
 		return;
 	}
 	default:
@@ -1395,26 +1367,6 @@ void drawSearchRow(const Rect &window, Int mouseX, Int mouseY)
 	drawButton(add.rect, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOAddFriend", L"Add friend"), STYLE_PLAIN, add.rect.contains(mouseX, mouseY));
 }
 
-// The search field draws after the window, so its grey hint is drawn by the field itself.
-GameWinDrawFunc s_searchDraw = nullptr;
-DisplayString *s_searchHint = nullptr;
-
-void drawSearchField(GameWindow *window, WinInstanceData *instData)
-{
-	if (s_searchDraw != nullptr)
-	{
-		s_searchDraw(window, instData);
-	}
-	if (s_searchHint == nullptr || GadgetTextEntryGetText(window).getLength() > 0)
-	{
-		return;
-	}
-	Int x, y, width, height;
-	window->winGetScreenPosition(&x, &y);
-	window->winGetSize(&width, &height);
-	drawText(s_searchHint, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFindOrAddPlayer", L"Find or add a player"), x + GameWindowManager::winScaleLayoutSize(7), y, y + height, x + width, muted());
-}
-
 void drawPlayerMenu(Int mouseX, Int mouseY);
 
 void drawCommunicator(GameWindow *window, WinInstanceData *)
@@ -1782,7 +1734,6 @@ void GenOnlineBuddyOverlayInit(WindowLayout *layout, void *userData)
 	s_textName = newString("GOLabelRegular");
 	s_textSmall = newString("GOLabelSmall");
 	s_textTiny = newString("GOLabelTiny");
-	s_searchHint = newString("GOLabelSmall");
 	s_tab = s_openTab;
 	s_openTab = GENONLINE_COMMUNICATOR_FRIENDS;
 	s_menuUser = -1;
@@ -1815,8 +1766,7 @@ void GenOnlineBuddyOverlayInit(WindowLayout *layout, void *userData)
 			s_search->winSetEnabledTextColors(WHITE, BLACK);
 			s_search->winSetHiliteTextColors(WHITE, BLACK);
 			s_search->winSetDisabledTextColors(WHITE, BLACK);
-			s_searchDraw = s_search->winGetDrawFunc();
-			s_search->winSetDrawFunc(drawSearchField);
+			GenOnlineMakeKitSearchField(s_search, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFindOrAddPlayer", L"Find or add a player"));
 		}
 		const Rect rect = windowRect();
 		s_parent->winSetPosition(rect.left, rect.top);
@@ -1843,9 +1793,7 @@ void GenOnlineBuddyOverlayShutdown(WindowLayout *layout, void *userData)
 	freeString(s_textName);
 	freeString(s_textSmall);
 	freeString(s_textTiny);
-	freeString(s_searchHint);
 	s_search = nullptr;
-	s_searchDraw = nullptr;
 	s_parent = nullptr;
 	s_hits.clear();
 	s_presenceOpen = FALSE;
@@ -1879,6 +1827,10 @@ WindowMsgHandledType GenOnlineBuddyOverlayInput(GameWindow *window, UnsignedInt 
 		return MSG_IGNORED;
 	case GWM_LEFT_DOWN:
 	case GWM_RIGHT_DOWN:
+		if (hitAt(mouse->pos.x, mouse->pos.y) != nullptr)
+		{
+			GenOnlinePlayKitClick();
+		}
 		return MSG_HANDLED;
 	case GWM_LEFT_UP:
 		clickAt(mouse->pos.x, mouse->pos.y);

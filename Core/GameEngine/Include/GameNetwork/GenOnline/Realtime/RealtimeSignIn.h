@@ -517,8 +517,6 @@ struct AuthSessionRequest : WireObject
 	uint32_t ini_crc = 0;
 	// -1 for none.
 	int anticheat_id = -1;
-	// Covers who hears each sound and whether the shroud mutes it, which the INI CRC leaves out.
-	uint32_t audio_crc = 0;
 	// File names only, the BIG files of the game folder that are not retail.
 	std::vector<std::string> data_archives;
 
@@ -530,7 +528,6 @@ struct AuthSessionRequest : WireObject
 		v("exe_crc", exe_crc);
 		v("ini_crc", ini_crc);
 		v("anticheat_id", anticheat_id);
-		v("audio_crc", audio_crc);
 		v("data_archives", data_archives);
 	}
 };
