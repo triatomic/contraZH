@@ -1773,9 +1773,6 @@ static void saveOptions()
 				(*pref)["Resolution"] = prefString;
 
 				rebuildInterface = TRUE;
-#if defined(GENONLINE)
-				TheInGameUI->calcUnitInfoScaleFactor();
-#endif
 			}
 			else
 			{

@@ -763,7 +763,6 @@ void DeclineResolution()
 		TheShell->recreateWindowLayouts();
 #if defined(GENONLINE)
 		TheInGameUI->refreshCustomUiResources();
-		TheInGameUI->calcUnitInfoScaleFactor();
 #endif
 	}
 	else

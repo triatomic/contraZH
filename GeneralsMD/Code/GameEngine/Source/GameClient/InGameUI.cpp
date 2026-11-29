@@ -2946,11 +2946,6 @@ InGameUI::InGameUI()
 
 	m_soloNexusSelectedDrawableID = INVALID_DRAWABLE_ID;
 
-#if defined(GENONLINE)
-	m_unitInfoResolutionScaleFactor = 1.0f;
-	m_healthResolutionScaleFactor = 1.0f;
-
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3098,11 +3093,6 @@ void InGameUI::init()
 	setDrawRMBScrollAnchor(TheGlobalData->m_drawScrollAnchor);
 	setMoveRMBScrollAnchor(TheGlobalData->m_moveScrollAnchor);
 
-#if defined(GENONLINE)
-	// TheSuperHackers @todo implement option to retrieve user based scaling options
-	calcUnitInfoScaleFactor();
-
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -10845,23 +10835,3 @@ const SpecialPowerTemplate* InGameUI::getTargetDesignatorPower()
 }
 // -------------
 // -------------
-#if defined(GENONLINE)
-
-void InGameUI::calcUnitInfoScaleFactor()
-{
-	m_unitInfoResolutionScaleFactor = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale());
-	m_healthResolutionScaleFactor = max(TheDisplay->getWidthScale(), TheDisplay->getHeightScale());
-}
-
-Real InGameUI::getUnitInfoScaleFactor()
-{
-	// GenOnline @bugfix arcticdolphin 28/11/2026 Unit information scales with the real camera height against the default camera height, so it follows zoom and the lobby camera height like the units it belongs to.
-	const Real cameraHeight = TheTacticalView != nullptr ? TheTacticalView->getCurrentHeightAboveGround() : 0.0f;
-	return cameraHeight > 0.0f ? m_unitInfoResolutionScaleFactor * GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM / cameraHeight : m_unitInfoResolutionScaleFactor;
-}
-
-Real InGameUI::getUnitHealthbarScaleFactor()
-{
-	return m_healthResolutionScaleFactor;
-}
-#endif

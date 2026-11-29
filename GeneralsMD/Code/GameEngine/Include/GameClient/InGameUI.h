@@ -882,17 +882,6 @@ public:  // ********************************************************************
 	void hideReplayControls();
 	void toggleReplayControls();
 
-#if defined(GENONLINE)
-	// UI scaling function methods
-	Real m_unitInfoResolutionScaleFactor;
-	Real m_healthResolutionScaleFactor;
-
-	void calcUnitInfoScaleFactor();
-
-	Real getUnitInfoScaleFactor();
-	Real getUnitHealthbarScaleFactor();
-
-#endif
 private:
 	virtual Object *findIdleWorker( Object *obj);
 	virtual void showIdleWorkerLayout();
