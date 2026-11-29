@@ -102,7 +102,9 @@ Rebindable under **GO** in Options > Hotkeys; `Hotkeys.ini` names them by comman
 | Insert | `TOGGLE_BUDDY_OVERLAY_ALT` | Same, second key |
 
 A key only one command can have. When another command already uses a GO default, that command keeps
-it, and the Hotkeys screen marks the clash in red.
+it, and the Hotkeys screen marks the clash in red. The offline build skips these commands when it
+reads a `Hotkeys.ini` the online build wrote, but its own Save writes the file without them, so GO
+key changes go back to the defaults.
 
 ### Replay analytics
 
