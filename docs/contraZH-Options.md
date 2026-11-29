@@ -744,14 +744,11 @@ lasers hit brightens modestly instead of compounding. `LaserGroundGlowOverlap = 
 
 ### EasyMilitaryDrag
 
-* `EasyMilitaryDrag = No` - (Yes leaves builders out of a drag selection, so boxing over a base picks
-up the army without dragging workers along.)
+* `EasyMilitaryDrag = No` - Set to Yes to leave units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`
+  out of a drag selection. A unit tagged only `DOZER` remains eligible for a normal drag.
 
-Builders are `KINDOF_DOZER` and `KINDOF_IGNORES_SELECT_ALL`, as for Select All.
+`NOT_MILITARY` applies only to EasyMilitaryDrag. Select All still excludes units tagged `DOZER`
+or `IGNORES_SELECT_ALL`.
 
-`KindOf = NOT_MILITARY` marks any other unit as a builder for this option only. Select All still
-picks it up.
-
-Notes:
-* Ctrl while dragging selects **only** builders.
-* A drag that would select only structures ignores the filter.
+* Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
+* A normal drag that would select no units falls back to selection without the filter.
