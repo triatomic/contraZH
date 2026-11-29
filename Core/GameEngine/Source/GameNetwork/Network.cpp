@@ -626,7 +626,12 @@ void Network::parseUserList( const GameInfo *game )
 	// A solo host has nobody to wait for, so skip the one second start-up run ahead
 	if (m_conMgr->getNumPlayers() == 1)
 	{
+#if defined(GENONLINE)
+		// MIN_RUNAHEAD is 0 when the service leaves the floor to the client.
+		m_runAhead = m_conMgr->getRunAheadFloor();
+#else
 		m_runAhead = MIN_RUNAHEAD;
+#endif
 		m_lastExecutionFrame = m_runAhead - 1;
 		m_lastFrameCompleted = m_runAhead - 1;
 	}
