@@ -2298,6 +2298,10 @@ void ScriptAction::setActionType(enum ScriptActionType type)
 	for (i=0; i<m_numParms; i++) {
 		m_parms[i] = newInstance(Parameter)(pTemplate->getParameterType(i));
 	}
+	if (type == SKIRMISH_BUILD_NEAR_APPROACH_PATH)
+	{
+		m_parms[1]->friend_setString(SKIRMISH_CENTER);
+	}
 }
 
 ScriptAction *ScriptAction::duplicate() const
@@ -2407,6 +2411,45 @@ AsciiString ScriptAction::getUiText()
 *	Input: DataChunkInput
 *
 */
+Bool ScriptAction::hasConstructionOptions(ScriptActionType type)
+{
+	switch (type)
+	{
+		case SKIRMISH_BUILD_BUILDING:
+		case AI_PLAYER_BUILD_SUPPLY_CENTER:
+		case AI_PLAYER_BUILD_TYPE_NEAREST_TEAM:
+		case SKIRMISH_BUILD_BASE_DEFENSE_FRONT:
+		case SKIRMISH_BUILD_BASE_DEFENSE_FLANK:
+		case SKIRMISH_BUILD_STRUCTURE_FRONT:
+		case SKIRMISH_BUILD_STRUCTURE_FLANK:
+		case SKIRMISH_BUILD_SHIPYARD:
+		case AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED:
+		case AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED:
+		case AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ROTATED:
+		case AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED:
+		case AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT:
+		case AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT:
+		case AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER:
+		case AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER:
+		case AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_AREA:
+		case AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_AREA:
+		case AI_ADD_TO_BUILDLIST:
+			return true;
+		default:
+			return false;
+	}
+}
+
+Bool ScriptAction::isBuildOnce() const
+{
+	return m_parms[m_numParms - 2]->getInt() != 0;
+}
+
+Bool ScriptAction::ignoresNearbyEnemies() const
+{
+	return m_parms[m_numParms - 1]->getInt() != 0;
+}
+
 void ScriptAction::WriteActionDataChunk(DataChunkOutput &chunkWriter, ScriptAction	*pScriptAction)
 {
 	/**********ACTION  DATA ***********************/
@@ -2420,9 +2463,14 @@ void ScriptAction::WriteActionDataChunk(DataChunkOutput &chunkWriter, ScriptActi
 				DEBUG_CRASH(("Invalid action."));
 				chunkWriter.writeNameKey(NAMEKEY("Bogus"));
 			}
-			chunkWriter.writeInt(pScriptAction->m_numParms);
+			Int numParms = pScriptAction->m_numParms;
+			if (hasConstructionOptions(pScriptAction->m_actionType) && !pScriptAction->isBuildOnce() && !pScriptAction->ignoresNearbyEnemies())
+			{
+				numParms -= 2;
+			}
+			chunkWriter.writeInt(numParms);
 			Int i;
-			for (i=0; i<pScriptAction->m_numParms; i++) {
+			for (i=0; i<numParms; i++) {
 				pScriptAction->m_parms[i]->WriteParameter(chunkWriter);
 			}
 		chunkWriter.closeDataChunk();
@@ -2596,6 +2644,13 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 			break;
 	}
 
+	at = TheScriptEngine->getActionTemplate(pScriptAction->m_actionType);
+	if (hasConstructionOptions(pScriptAction->m_actionType) && pScriptAction->m_numParms == at->getNumParameters() - 2)
+	{
+		pScriptAction->m_parms[pScriptAction->m_numParms++] = newInstance(Parameter)(Parameter::BOOLEAN, 0);
+		pScriptAction->m_parms[pScriptAction->m_numParms++] = newInstance(Parameter)(Parameter::BOOLEAN, 0);
+	}
+
 	if (at->getNumParameters() != pScriptAction->getNumParameters()) {
 		// Invalid script [3/20/2003]
 		DEBUG_CRASH(("Invalid script action.  Making it noop. jba."));
@@ -2657,9 +2712,14 @@ void ScriptAction::WriteActionFalseDataChunk(DataChunkOutput &chunkWriter, Scrip
 				DEBUG_CRASH(("Invalid action."));
 				chunkWriter.writeNameKey(NAMEKEY("Bogus"));
 			}
-			chunkWriter.writeInt(pScriptAction->m_numParms);
+			Int numParms = pScriptAction->m_numParms;
+			if (hasConstructionOptions(pScriptAction->m_actionType) && !pScriptAction->isBuildOnce() && !pScriptAction->ignoresNearbyEnemies())
+			{
+				numParms -= 2;
+			}
+			chunkWriter.writeInt(numParms);
 			Int i;
-			for (i=0; i<pScriptAction->m_numParms; i++) {
+			for (i=0; i<numParms; i++) {
 				pScriptAction->m_parms[i]->WriteParameter(chunkWriter);
 			}
 		chunkWriter.closeDataChunk();

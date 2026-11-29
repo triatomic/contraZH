@@ -304,6 +304,7 @@ protected:
 	Int			 m_currentGatherers;				///< Number of gatherers available.
 #if defined(RTS_ZEROHOUR)
 	Bool     m_buildOnce;
+	Bool     m_ignoreNearbyEnemies;
 #endif
 	Bool		 m_priorityBuild;						///< Is priority build.
 	Bool		 m_exactPositionOnly;				///< AI never shifts the build position, set by CLP_AI scripts.
@@ -363,6 +364,8 @@ public:
 		m_buildOnce = true;
 		m_numRebuilds = alreadyBuilt ? 0 : 1;
 	}
+	void setIgnoreNearbyEnemies(Bool ignore) {m_ignoreNearbyEnemies = ignore;}
+	Bool ignoresNearbyEnemies() const {return m_ignoreNearbyEnemies;}
 	Bool isLimitedToOneBuild() const {return m_buildOnce;}
 	Bool hasUsedOneBuild() const {return m_buildOnce && m_numRebuilds == 0;}
 	Bool isPriorityBuild() {return m_priorityBuild && !hasUsedOneBuild();}

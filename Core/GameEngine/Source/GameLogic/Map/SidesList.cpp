@@ -935,6 +935,7 @@ m_currentGatherers(0),
 m_automaticallyBuild(true),
 #if defined(RTS_ZEROHOUR)
 m_buildOnce(false),
+m_ignoreNearbyEnemies(false),
 #endif
 m_priorityBuild(false),
 m_exactPositionOnly(false),
@@ -1033,7 +1034,7 @@ void BuildListInfo::xfer( Xfer *xfer )
 
 	// version
 #if defined(RTS_ZEROHOUR)
-	XferVersion currentVersion = 3;
+	XferVersion currentVersion = 4;
 #else
 	XferVersion currentVersion = 2;
 #endif
@@ -1070,6 +1071,10 @@ void BuildListInfo::xfer( Xfer *xfer )
 	if (version >= 3)
 	{
 		xfer->xferBool(&m_buildOnce);
+	}
+	if (version >= 4)
+	{
+		xfer->xferBool(&m_ignoreNearbyEnemies);
 	}
 #endif
 

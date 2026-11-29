@@ -704,12 +704,13 @@ void Player::addToBuildList(Object *obj)
 }
 
 //=============================================================================
-void Player::addToPriorityBuildList(AsciiString templateName, Coord3D *pos, Real angle, Bool buildOnce)
+void Player::addToPriorityBuildList(AsciiString templateName, Coord3D *pos, Real angle, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	BuildListInfo *newInfo = newInstance( BuildListInfo );
 	newInfo->setTemplateName(templateName);
 	newInfo->setLocation(*pos);
 	newInfo->setAngle(angle);
+	newInfo->setIgnoreNearbyEnemies(ignoreNearbyEnemies);
 	newInfo->markPriorityBuild();
 	newInfo->setNumRebuilds(1);	 // Build once.
 	if (buildOnce)
@@ -2678,58 +2679,58 @@ void Player::buildSpecificTeam( TeamPrototype *teamProto)
 }
 
 //=============================================================================
-void Player::buildBaseDefense(Bool flank, Bool buildOnce)
+void Player::buildBaseDefense(Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->buildAIBaseDefense(flank, buildOnce);
+		m_ai->buildAIBaseDefense(flank, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //=============================================================================
-void Player::buildBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce)
+void Player::buildBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->buildAIBaseDefenseStructure(thingName, flank, buildOnce);
+		m_ai->buildAIBaseDefenseStructure(thingName, flank, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //=============================================================================
-void Player::buildShipyard(const AsciiString &thingName, Bool buildOnce) {
+void Player::buildShipyard(const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies) {
 	if (m_ai)
 	{
-		m_ai->buildAIShipyard(thingName, buildOnce);
+		m_ai->buildAIShipyard(thingName, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //=============================================================================
-void Player::buildSpecificBuilding(const AsciiString &thingName, Bool buildOnce)
+void Player::buildSpecificBuilding(const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if (m_ai)
 	{
 		// Do a priority build.
-		m_ai->buildSpecificAIBuilding(thingName, buildOnce);
+		m_ai->buildSpecificAIBuilding(thingName, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //=============================================================================
-void Player::buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool buildOnce)
+void Player::buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if (m_ai)
 	{
-		m_ai->buildBySupplies(minimumCash, thingName, buildOnce);
+		m_ai->buildBySupplies(minimumCash, thingName, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //=============================================================================
-void Player::buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team, Bool buildOnce )
+void Player::buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team, Bool buildOnce, Bool ignoreNearbyEnemies )
 {
 	if( m_ai )
 	{
-		m_ai->buildSpecificBuildingNearestTeam( thingName, team, buildOnce );
+		m_ai->buildSpecificBuildingNearestTeam( thingName, team, buildOnce, ignoreNearbyEnemies );
 	}
 }
 

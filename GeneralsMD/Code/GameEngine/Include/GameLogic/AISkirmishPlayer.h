@@ -59,15 +59,15 @@ public:	// AIPlayer interface methods.
 
 	virtual void buildSpecificAITeam(TeamPrototype *teamProto, Bool priorityBuild) override; ///< Builds this team immediately.
 
-	virtual void buildSpecificAIBuilding(const AsciiString &thingName, Bool buildOnce) override; ///< Builds this building as soon as possible.
+	virtual void buildSpecificAIBuilding(const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies) override; ///< Builds this building as soon as possible.
 
-	virtual void buildAIBaseDefense(Bool flank, Bool buildOnce) override; ///< Builds base defense on front or flank of base.
+	virtual void buildAIBaseDefense(Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies) override; ///< Builds base defense on front or flank of base.
 
-	virtual void buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce) override; ///< Builds base defense on front or flank of base.
+	virtual void buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies) override; ///< Builds base defense on front or flank of base.
 
 	virtual void recruitSpecificAITeam(TeamPrototype *teamProto, Real recruitRadius) override; ///< Builds this team immediately.
 
-	virtual void buildAIShipyard(const AsciiString& thingName, Bool buildOnce) override; ///< Build structure at shipyard location
+	virtual void buildAIShipyard(const AsciiString& thingName, Bool buildOnce, Bool ignoreNearbyEnemies) override; ///< Build structure at shipyard location
 
 	virtual Bool isSkirmishAI(void) {return true;}
 
@@ -76,8 +76,8 @@ public:	// AIPlayer interface methods.
 	virtual Player *getAiEnemy() override;	///< Solo AI attacks based on scripting.  Only skirmish auto-acquires an enemy at this point.  jba.
 
 	// CLP_AI script support, defined in ScriptActionsCLPAI.cpp. baseOwner's defense circle and slots are used.
-	void clpBuildBaseDefense(const AsciiString &thingName, Bool flank, Real rotation, Real percent, AISkirmishPlayer *baseOwner, Bool buildOnce = false);
-	void clpBuildSpecificBuildingNearDozer(const AsciiString &thingName, Bool buildOnce = false);
+	void clpBuildBaseDefense(const AsciiString &thingName, Bool flank, Real rotation, Real percent, AISkirmishPlayer *baseOwner, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void clpBuildSpecificBuildingNearDozer(const AsciiString &thingName, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 
 protected:
 

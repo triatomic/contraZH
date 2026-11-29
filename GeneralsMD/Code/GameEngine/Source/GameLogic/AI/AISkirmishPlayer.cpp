@@ -218,7 +218,7 @@ void AISkirmishPlayer::processBaseBuilding()
 				continue; // already built.
 			}
 			// Make sure it is safe to build here.
-			if (!isLocationSafe(info->getLocation(), curPlan)) {
+			if (!info->ignoresNearbyEnemies() && !isLocationSafe(info->getLocation(), curPlan)) {
 				continue;
 			}
 			if (info->isPriorityBuild()) {
@@ -431,12 +431,12 @@ Bool AISkirmishPlayer::selectTeamToBuild()
 /**
 	Build a specific building.
 	*/
-void AISkirmishPlayer::buildSpecificAIBuilding(const AsciiString &thingName, Bool buildOnce)
+void AISkirmishPlayer::buildSpecificAIBuilding(const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	//
 	if (TheScriptCLPAI && TheScriptCLPAI->getClosestDozerPriority(m_player->getPlayerIndex()))
 	{
-		clpBuildSpecificBuildingNearDozer(thingName, buildOnce);
+		clpBuildSpecificBuildingNearDozer(thingName, buildOnce, ignoreNearbyEnemies);
 		return;
 	}
 	Bool found = false;
@@ -465,6 +465,7 @@ void AISkirmishPlayer::buildSpecificAIBuilding(const AsciiString &thingName, Boo
 			{
 				info->limitToOneBuild();
 			}
+			info->setIgnoreNearbyEnemies(ignoreNearbyEnemies);
 			info->markPriorityBuild();
 			break;
 		}
@@ -591,7 +592,7 @@ Player *AISkirmishPlayer::getAiEnemy()
 /**
 	Build base defense structures on the front or flank of the base.
 */
-void AISkirmishPlayer::buildAIBaseDefense(Bool flank, Bool buildOnce)
+void AISkirmishPlayer::buildAIBaseDefense(Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	const AISideInfo *resInfo = TheAI->getAiData()->m_sideInfo;
 	AsciiString defenseTemplateName;
@@ -603,7 +604,7 @@ void AISkirmishPlayer::buildAIBaseDefense(Bool flank, Bool buildOnce)
 		resInfo = resInfo->m_next;
 	}
 	if (resInfo) {
-		buildAIBaseDefenseStructure(resInfo->m_baseDefenseStructure1, flank, buildOnce);
+		buildAIBaseDefenseStructure(resInfo->m_baseDefenseStructure1, flank, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
@@ -629,7 +630,7 @@ void AISkirmishPlayer::buildAIBaseDefense(Bool flank, Bool buildOnce)
 	John A.
 
 	*/
-void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce)
+void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	const ThingTemplate *tTemplate = TheThingFactory->findTemplate(thingName);
 	if (tTemplate==nullptr) {
@@ -734,7 +735,7 @@ void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName,
 			m_curFrontBaseDefense++;
 		}
 		if (canBuild) {
-			m_player->addToPriorityBuildList(thingName, &buildPos, placeAngle, buildOnce);
+			m_player->addToPriorityBuildList(thingName, &buildPos, placeAngle, buildOnce, ignoreNearbyEnemies);
 			break;
 		}
 	}	while (true);
@@ -881,7 +882,7 @@ void AISkirmishPlayer::recruitSpecificAITeam(TeamPrototype *teamProto, Real recr
 	}
 }
 
-void AISkirmishPlayer::buildAIShipyard(const AsciiString& thingName, Bool buildOnce)
+void AISkirmishPlayer::buildAIShipyard(const AsciiString& thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	const ThingTemplate* tTemplate = TheThingFactory->findTemplate(thingName);
 	if (tTemplate == nullptr) {
@@ -926,7 +927,7 @@ void AISkirmishPlayer::buildAIShipyard(const AsciiString& thingName, Bool buildO
 			TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
 			if (canBuild) {
 				m_usedShipyards.set(index - 1, 1);
-				m_player->addToPriorityBuildList(thingName, &buildPos, placeAngle, buildOnce);
+				m_player->addToPriorityBuildList(thingName, &buildPos, placeAngle, buildOnce, ignoreNearbyEnemies);
 				break;
 			}
 		}

@@ -1124,36 +1124,36 @@ void ScriptActions::doNamedAttack(const AsciiString& attackerName, const AsciiSt
 //-------------------------------------------------------------------------------------------------
 /** doBuildBuilding */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildBuilding(const AsciiString& buildingType, Bool buildOnce)
+void ScriptActions::doBuildBuilding(const AsciiString& buildingType, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	// This action ALWAYS occur on the current player.
 	Player *thePlayer = TheScriptEngine->getCurrentPlayer();
 	if (thePlayer) {
-		thePlayer->buildSpecificBuilding(buildingType, buildOnce);
+		thePlayer->buildSpecificBuilding(buildingType, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
 /** doBuildSupplyCenter */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildSupplyCenter(const AsciiString& player, const AsciiString& buildingType, Int cash, Bool buildOnce)
+void ScriptActions::doBuildSupplyCenter(const AsciiString& player, const AsciiString& buildingType, Int cash, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player* thePlayer = TheScriptEngine->getPlayerFromAsciiString(player);
 	if (thePlayer) {
-		thePlayer->buildBySupplies(cash, buildingType, buildOnce);
+		thePlayer->buildBySupplies(cash, buildingType, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
 /** doBuildObjectNearestTeam */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildObjectNearestTeam( const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName, Bool buildOnce )
+void ScriptActions::doBuildObjectNearestTeam( const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName, Bool buildOnce, Bool ignoreNearbyEnemies )
 {
 	Player *thePlayer = TheScriptEngine->getPlayerFromAsciiString( playerName );
 	Team *theTeam = TheScriptEngine->getTeamNamed( teamName );
 	if( thePlayer && theTeam )
 	{
-		thePlayer->buildSpecificBuildingNearestTeam( buildingType, theTeam, buildOnce );
+		thePlayer->buildSpecificBuildingNearestTeam( buildingType, theTeam, buildOnce, ignoreNearbyEnemies );
 	}
 }
 
@@ -1172,33 +1172,33 @@ void ScriptActions::doBuildUpgrade(const AsciiString& player, const AsciiString&
 //-------------------------------------------------------------------------------------------------
 /** doBuildBaseDefense */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildBaseDefense(Bool flank, Bool buildOnce)
+void ScriptActions::doBuildBaseDefense(Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	// This action ALWAYS occur on the current player.
 	Player *thePlayer = TheScriptEngine->getCurrentPlayer();
 	if (thePlayer) {
-		thePlayer->buildBaseDefense(flank, buildOnce);
+		thePlayer->buildBaseDefense(flank, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
 /** doBuildBuilding */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildBaseStructure(const AsciiString& buildingType, Bool flank, Bool buildOnce)
+void ScriptActions::doBuildBaseStructure(const AsciiString& buildingType, Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	// This action ALWAYS occur on the current player.
 	Player *thePlayer = TheScriptEngine->getCurrentPlayer();
 	if (thePlayer) {
-		thePlayer->buildBaseDefenseStructure(buildingType, flank, buildOnce);
+		thePlayer->buildBaseDefenseStructure(buildingType, flank, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
-void ScriptActions::doBuildShipyard(const AsciiString& buildingType, Bool buildOnce)
+void ScriptActions::doBuildShipyard(const AsciiString& buildingType, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	// This action ALWAYS occur on the current player.
 	Player* thePlayer = TheScriptEngine->getCurrentPlayer();
 	if (thePlayer) {
-		thePlayer->buildShipyard(buildingType, buildOnce);
+		thePlayer->buildShipyard(buildingType, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
@@ -6794,39 +6794,36 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doCreateReinforcements(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
 			return;
 		case ScriptAction::SKIRMISH_BUILD_BUILDING:
-		case ScriptAction::SKIRMISH_BUILD_BUILDING_ONCE:
-			doBuildBuilding(pAction->getParameter(0)->getString(), pAction->getActionType() == ScriptAction::SKIRMISH_BUILD_BUILDING_ONCE);
+			doBuildBuilding(pAction->getParameter(0)->getString(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER:
-		case ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER_ONCE:
-			doBuildSupplyCenter(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER_ONCE);
+			doBuildSupplyCenter(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM:
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ONCE:
-			doBuildObjectNearestTeam( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ONCE );
+			doBuildObjectNearestTeam( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies() );
 			return;
 		case ScriptAction::AI_PLAYER_BUILD_UPGRADE:
 			doBuildUpgrade(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
 			return;
 		case ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FRONT:
-		case ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FRONT_ONCE:
-			doBuildBaseDefense(false, pAction->getActionType() == ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FRONT_ONCE);
+			doBuildBaseDefense(false, pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FLANK:
-		case ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FLANK_ONCE:
-			doBuildBaseDefense(true, pAction->getActionType() == ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FLANK_ONCE);
+			doBuildBaseDefense(true, pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::SKIRMISH_BUILD_STRUCTURE_FRONT:
-		case ScriptAction::SKIRMISH_BUILD_STRUCTURE_FRONT_ONCE:
-			doBuildBaseStructure(pAction->getParameter(0)->getString(), false, pAction->getActionType() == ScriptAction::SKIRMISH_BUILD_STRUCTURE_FRONT_ONCE);
+			doBuildBaseStructure(pAction->getParameter(0)->getString(), false, pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::SKIRMISH_BUILD_STRUCTURE_FLANK:
-		case ScriptAction::SKIRMISH_BUILD_STRUCTURE_FLANK_ONCE:
-			doBuildBaseStructure(pAction->getParameter(0)->getString(), true, pAction->getActionType() == ScriptAction::SKIRMISH_BUILD_STRUCTURE_FLANK_ONCE);
+			doBuildBaseStructure(pAction->getParameter(0)->getString(), true, pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
+		case ScriptAction::SKIRMISH_BUILD_NEAR_APPROACH_PATH:
+			doBuildNearApproachPath(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(),
+				pAction->getParameter(2)->getReal(), pAction->getParameter(3)->getInt(),
+				pAction->getParameter(4)->getReal(), pAction->getParameter(5)->getInt(), pAction->getParameter(6)->getInt());
+			break;
 		case ScriptAction::SKIRMISH_BUILD_SHIPYARD:
-		case ScriptAction::SKIRMISH_BUILD_SHIPYARD_ONCE:
-			doBuildShipyard(pAction->getParameter(0)->getString(), pAction->getActionType() == ScriptAction::SKIRMISH_BUILD_SHIPYARD_ONCE);
+			doBuildShipyard(pAction->getParameter(0)->getString(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::RECRUIT_TEAM:
 			doRecruitTeam(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getReal());

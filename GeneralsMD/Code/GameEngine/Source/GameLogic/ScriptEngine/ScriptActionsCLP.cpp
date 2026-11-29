@@ -77,28 +77,22 @@ Bool ScriptActions::executeCLPAction( ScriptAction *pAction )
 			doPlayerBuildUnit(pAction->getParameter(1)->getString(), pAction->getParameter(0)->getString());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED:
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_ONCE:
-			doBuildObjectNearestTypeAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getInt(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_ONCE);
+			doBuildObjectNearestTypeAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getInt(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED:
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_ONCE:
-			doBuildObjectNearestKindOfAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getInt(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_ONCE);
+			doBuildObjectNearestKindOfAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getInt(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ROTATED:
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ROTATED_ONCE:
-			doBuildObjectNearestTeamAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->getParameter(3)->getReal(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ROTATED_ONCE);
+			doBuildObjectNearestTeamAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->getParameter(3)->getReal(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED:
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED_ONCE:
-			doBuildSupplyCenterAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getReal(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED_ONCE);
+			doBuildSupplyCenterAngle(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getReal(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT:
-		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_ONCE:
-			doAIPlayerBuildDefenseStructureFromVector(false, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_ONCE);
+			doAIPlayerBuildDefenseStructureFromVector(false, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT:
-		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_ONCE:
-			doAIPlayerBuildDefenseStructureFromVector(true, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_ONCE);
+			doAIPlayerBuildDefenseStructureFromVector(true, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_ADD_DEFENSE_TO_VECTOR:
 			doAIPlayerAddBaseDefenseStructure(pAction->getParameter(0)->getString());
@@ -107,12 +101,10 @@ Bool ScriptActions::executeCLPAction( ScriptAction *pAction )
 			doAIPlayerRemoveBaseDefenseStructure(pAction->getParameter(0)->getString());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER:
-		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE:
-			doAIPlayerBuildDefenseStructureFromVectorAtPlayer(false, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getString(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE);
+			doAIPlayerBuildDefenseStructureFromVectorAtPlayer(false, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getString(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER:
-		case ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE:
-			doAIPlayerBuildDefenseStructureFromVectorAtPlayer(true, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getString(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE);
+			doAIPlayerBuildDefenseStructureFromVectorAtPlayer(true, pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getReal(), pAction->getParameter(2)->getString(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::PLAYER_SURRENDER:
 			doPlayerSurrender(pAction->getParameter(0)->getString());
@@ -273,12 +265,10 @@ Bool ScriptActions::executeCLPAction( ScriptAction *pAction )
 			doPlayerSellAllBuildingsTypeArea(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_AREA:
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_AREA_ONCE:
-			doBuildObjectNearestKindOfAngleArea(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getString(), pAction->getParameter(4)->getReal(), pAction->getParameter(5)->getInt(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_AREA_ONCE);
+			doBuildObjectNearestKindOfAngleArea(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getString(), pAction->getParameter(4)->getReal(), pAction->getParameter(5)->getInt(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_AREA:
-		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_AREA_ONCE:
-			doBuildObjectNearestTypeAngleArea(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->getParameter(3)->getString(), pAction->getParameter(4)->getReal(), pAction->getParameter(5)->getInt(), pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_AREA_ONCE);
+			doBuildObjectNearestTypeAngleArea(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->getParameter(3)->getString(), pAction->getParameter(4)->getReal(), pAction->getParameter(5)->getInt(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		case ScriptAction::TEAM_ATTACK_TYPE:
 			doTeamAttackType(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt());
@@ -510,14 +500,7 @@ Bool ScriptActions::executeCLPAction( ScriptAction *pAction )
 		{
 			Coord3D posC;
 			pAction->getParameter(2)->getCoord3D(&posC);
-			doAIAddToBuildList(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), &posC, pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getInt(), pAction->getParameter(5)->getInt(), pAction->getParameter(6)->getInt());
-			return TRUE;
-		}
-		case ScriptAction::AI_ADD_TO_BUILDLIST_ONCE:
-		{
-			Coord3D posC;
-			pAction->getParameter(2)->getCoord3D(&posC);
-			doAIAddToBuildList(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), &posC, pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getInt(), 0, pAction->getParameter(5)->getInt(), true);
+			doAIAddToBuildList(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), &posC, pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getInt(), pAction->getParameter(5)->getInt(), pAction->getParameter(6)->getInt(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return TRUE;
 		}
 		case ScriptAction::AREA_TRANSFER_TO_PLAYER:
