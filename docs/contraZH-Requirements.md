@@ -13,7 +13,7 @@ see [Generals Online](contraZH-Generals-Online.md).
 |---|---|---|
 | `genonline_zerohour@2026.11.0.gpk` | Yes | GenOnline menus and art missing |
 | `discord-rpc.dll` | Optional | No Discord rich presence |
-| `CrashReportHandler.exe` | Optional | No crash reports sent to the GenOnline team |
+| `CrashReportHandler.exe` | Only with `GENONLINE_SENTRY_DSN` set | No crash reports. Contra's builds leave the DSN empty, so they never use it |
 
 `steam_api.dll` is not shipped. The exe loads it only when the game folder already has one, and
 runs without Steam otherwise.
