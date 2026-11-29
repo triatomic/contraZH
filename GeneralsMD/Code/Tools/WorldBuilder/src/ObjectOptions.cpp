@@ -59,6 +59,25 @@ Int ObjectOptions::m_currentObjectIndex=-1;
 AsciiString ObjectOptions::m_curOwnerName;
 Bool ObjectOptions::m_placeAllInCategory = false;
 Int ObjectOptions::m_placeAllYSpacing = 0;
+AsciiString ObjectOptions::m_lastNamedLookup;
+MapObject *ObjectOptions::m_lastNamedObject = nullptr;
+
+// Holds tree redraw off while the tree is refilled.
+struct TreeRedrawLock
+{
+	explicit TreeRedrawLock(CTreeCtrl &tree) : m_tree(tree)
+	{
+		m_tree.SetRedraw(FALSE);
+	}
+
+	~TreeRedrawLock()
+	{
+		m_tree.SetRedraw(TRUE);
+		m_tree.Invalidate();
+	}
+
+	CTreeCtrl &m_tree;
+};
 
 /////////////////////////////////////////////////////////////////////////////
 // ObjectOptions dialog
@@ -82,6 +101,7 @@ ObjectOptions::~ObjectOptions()
 {
 	deleteInstance(m_objectsList);
 	m_objectsList = nullptr;
+	m_lastNamedObject = nullptr;
 }
 
 
@@ -435,6 +455,7 @@ BOOL ObjectOptions::OnInitDialog()
 	m_objectPreview.Create(nullptr, "", WS_CHILD, rect, this, IDC_TERRAIN_SWATCHES);
 	m_objectPreview.ShowWindow(SW_SHOW);
 
+	TreeRedrawLock redrawLock(m_objectTreeView);
 	MapObject *pMap =  m_objectsList;
 	Int index = 0;
 	while (pMap) {
@@ -477,6 +498,14 @@ HTREEITEM ObjectOptions::findOrAdd(HTREEITEM parent, const char *pLabel)
 	TVINSERTSTRUCT ins;
 	char buffer[_MAX_PATH];
 	::memset(&ins, 0, sizeof(ins));
+
+	const std::pair<HTREEITEM, std::string> key(parent, pLabel);
+	std::map<std::pair<HTREEITEM, std::string>, HTREEITEM>::const_iterator known = m_treeCategories.find(key);
+	if (known != m_treeCategories.end())
+	{
+		return known->second;
+	}
+
 	HTREEITEM child = m_objectTreeView.GetChildItem(parent);
 	while (child != nullptr) {
 		ins.item.mask = TVIF_HANDLE|TVIF_TEXT;
@@ -485,6 +514,7 @@ HTREEITEM ObjectOptions::findOrAdd(HTREEITEM parent, const char *pLabel)
 		ins.item.cchTextMax = sizeof(buffer)-2;
 		m_objectTreeView.GetItem(&ins.item);
 		if (strcmp(buffer, pLabel) == 0) {
+			m_treeCategories[key] = child;
 			return(child);
 		}
 		child = m_objectTreeView.GetNextSiblingItem(child);
@@ -499,7 +529,14 @@ HTREEITEM ObjectOptions::findOrAdd(HTREEITEM parent, const char *pLabel)
 	ins.item.pszText = (char*)pLabel;
 	ins.item.cchTextMax = strlen(pLabel);
 	child = m_objectTreeView.InsertItem(&ins);
+	m_treeCategories[key] = child;
 	return(child);
+}
+
+void ObjectOptions::clearObjectTree()
+{
+	m_objectTreeView.DeleteAllItems();
+	m_treeCategories.clear();
 }
 
 HTREEITEM ObjectOptions::findOrDont(const char *pLabel)
@@ -983,13 +1020,20 @@ Real ObjectOptions::getCurObjectHeight(void)
 	return(MAGIC_GROUND_Z);
 }
 
-MapObject *ObjectOptions::getObjectNamed(AsciiString name)
+MapObject *ObjectOptions::getObjectNamed(const AsciiString& name)
 {
 	if (m_staticThis) {
+		if (m_lastNamedObject != nullptr && name == m_lastNamedLookup)
+		{
+			return m_lastNamedObject;
+		}
+
 		MapObject *pObj = m_staticThis->m_objectsList;
 //		int count = 0;
 		while (pObj) {
 			if (name == pObj->getName()) {
+				m_lastNamedLookup = name;
+				m_lastNamedObject = pObj;
 				return(pObj);
 			}
 			const char *curName = pObj->getName().str();
@@ -1001,6 +1045,8 @@ MapObject *ObjectOptions::getObjectNamed(AsciiString name)
 				curName++;
 			}
 			if (0==strcmp(leaf, name.str())) {
+				m_lastNamedLookup = name;
+				m_lastNamedObject = pObj;
 				return(pObj);
 			}
 			pObj = pObj->getNext();
@@ -1042,8 +1088,10 @@ void ObjectOptions::reprocessObjectList()
 		return;
 
 	// Clear current tree
-	m_staticThis->m_objectTreeView.DeleteAllItems(); 
+	TreeRedrawLock redrawLock(m_staticThis->m_objectTreeView);
+	m_staticThis->clearObjectTree();
 	m_staticThis->m_objectsList = NULL;
+	m_lastNamedObject = nullptr;
 	
 	const ThingTemplate *tTemplate;
 	for (tTemplate = TheThingFactory->firstTemplate();
@@ -1084,7 +1132,8 @@ void ObjectOptions::OnOK()
 // Add the function that handles the search button click
 void ObjectOptions::OnReset()
 {
-	m_objectTreeView.DeleteAllItems(); // Clear current tree
+	TreeRedrawLock redrawLock(m_objectTreeView);
+	clearObjectTree();
 
 	// Repopulate list
 	MapObject* pMap = m_objectsList;
@@ -1108,7 +1157,8 @@ void ObjectOptions::OnSearch()
     GetDlgItemText(IDC_OBJECT_SEARCH_EDIT, searchText);
     searchText.MakeLower();
 
-    m_objectTreeView.DeleteAllItems(); // Clear current tree
+    TreeRedrawLock redrawLock(m_objectTreeView);
+    clearObjectTree();
 
     if (searchText.IsEmpty())
     {
