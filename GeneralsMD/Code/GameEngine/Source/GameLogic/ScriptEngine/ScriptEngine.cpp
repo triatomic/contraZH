@@ -5322,6 +5322,60 @@ void ScriptEngine::init()
 
 	initCLPTemplates();
 
+	const struct
+	{
+		ScriptAction::ScriptActionType source;
+		ScriptAction::ScriptActionType once;
+		const char *name;
+	} buildOnceActions[] =
+	{
+		{ ScriptAction::SKIRMISH_BUILD_BUILDING, ScriptAction::SKIRMISH_BUILD_BUILDING_ONCE, "SKIRMISH_BUILD_BUILDING_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER, ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER_ONCE, "AI_PLAYER_BUILD_SUPPLY_CENTER_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM, ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ONCE, "AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ONCE" },
+		{ ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FRONT, ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FRONT_ONCE, "SKIRMISH_BUILD_BASE_DEFENSE_FRONT_ONCE" },
+		{ ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FLANK, ScriptAction::SKIRMISH_BUILD_BASE_DEFENSE_FLANK_ONCE, "SKIRMISH_BUILD_BASE_DEFENSE_FLANK_ONCE" },
+		{ ScriptAction::SKIRMISH_BUILD_STRUCTURE_FRONT, ScriptAction::SKIRMISH_BUILD_STRUCTURE_FRONT_ONCE, "SKIRMISH_BUILD_STRUCTURE_FRONT_ONCE" },
+		{ ScriptAction::SKIRMISH_BUILD_STRUCTURE_FLANK, ScriptAction::SKIRMISH_BUILD_STRUCTURE_FLANK_ONCE, "SKIRMISH_BUILD_STRUCTURE_FLANK_ONCE" },
+		{ ScriptAction::SKIRMISH_BUILD_SHIPYARD, ScriptAction::SKIRMISH_BUILD_SHIPYARD_ONCE, "SKIRMISH_BUILD_SHIPYARD_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED, ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_ONCE, "AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED, ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_ONCE, "AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ROTATED, ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ROTATED_ONCE, "AI_PLAYER_BUILD_TYPE_NEAREST_TEAM_ROTATED_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED, ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED_ONCE, "AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT, ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_ONCE, "AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT, ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_ONCE, "AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER, ScriptAction::AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE, "AI_PLAYER_BUILD_DEFENSE_FRONT_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER, ScriptAction::AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE, "AI_PLAYER_BUILD_DEFENSE_FLANK_FROM_VECTOR_ROTATED_PERCENT_AT_PLAYER_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_AREA, ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_AREA_ONCE, "AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED_AREA_ONCE" },
+		{ ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_AREA, ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_AREA_ONCE, "AI_PLAYER_BUILD_TYPE_NEAREST_KINDOF_ROTATED_AREA_ONCE" },
+		{ ScriptAction::AI_ADD_TO_BUILDLIST, ScriptAction::AI_ADD_TO_BUILDLIST_ONCE, "AI_ADD_TO_BUILDLIST_ONCE" },
+	};
+	for (Int action = 0; action < ARRAY_SIZE(buildOnceActions); ++action)
+	{
+		const ActionTemplate &original = m_actionTemplates[buildOnceActions[action].source];
+		ActionTemplate &once = m_actionTemplates[buildOnceActions[action].once];
+		once.m_internalName = buildOnceActions[action].name;
+		once.m_uiName = original.m_uiName;
+		once.m_uiName.concat(" (build once)");
+		once.m_uiName2 = original.m_uiName2;
+		once.m_helpText = original.m_helpText;
+		once.m_numParameters = original.m_numParameters;
+		for (Int param = 0; param < original.m_numParameters; ++param)
+		{
+			once.m_parameters[param] = original.m_parameters[param];
+		}
+		once.m_numUiStrings = original.getUiStrings(once.m_uiStrings);
+		once.m_uiStrings[0] = "Build once. ";
+		once.m_uiStrings[0].concat(original.m_uiStrings[0]);
+	}
+
+	const ActionTemplate &addToBuildList = m_actionTemplates[ScriptAction::AI_ADD_TO_BUILDLIST];
+	ActionTemplate &addOnce = m_actionTemplates[ScriptAction::AI_ADD_TO_BUILDLIST_ONCE];
+	addOnce.m_numParameters = 6;
+	addOnce.m_parameters[5] = addToBuildList.m_parameters[6];
+	addOnce.m_numUiStrings = 6;
+	addOnce.m_uiStrings[4] = " to its BuildList for one build.\n\nAlready Built: ";
+	addOnce.m_uiStrings[5] = "\nIgnore building distance rules: ";
+
 	Int i;
 	for (i=0; i<Condition::NUM_ITEMS; i++) {
 		AsciiString str;

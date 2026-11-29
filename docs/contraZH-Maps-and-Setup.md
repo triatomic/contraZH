@@ -149,6 +149,12 @@ Choose No when Export Scripts offers to save back to the JSON, then select SCB o
 Both the editor and game must include the new action and condition before using these scripts.
 ([#222](https://github.com/triatomic/contraZH/issues/222))
 
+### One-time AI construction
+
+* World Builder offers a **build once** variant of each AI building action. The variants use the same placement and targeting rules as their regular counterparts.
+* Each order allows one construction. The AI can finish an existing scaffold, but it needs a fresh script order to build again after the structure is lost.
+* The build-once version of **AI adds a building to its BuildList** uses the initial placement as its one build when **Already Built** is enabled.
+
 ### CLP_AI scripts
 
 142 script actions and 67 conditions ported from

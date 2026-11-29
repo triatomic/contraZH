@@ -600,7 +600,7 @@ public:
 	void setBuildList(BuildListInfo *pBuildList);			///< sets the build list.
 	BuildListInfo *getBuildList() { return m_pBuildList; }		///< returns the build list. (build list might be modified by the solo AI)
 	void addToBuildList(Object *obj);			///< Adds this to the build list.	 Used for factories placed instead of in build list.
-	void addToPriorityBuildList(AsciiString templateName, Coord3D *pos, Real angle);			///< Adds this to the build list.	 Used for factories placed instead of in build list.
+	void addToPriorityBuildList(AsciiString templateName, Coord3D *pos, Real angle, Bool buildOnce = false);			///< Adds this to the build list.	 Used for factories placed instead of in build list.
 
 	// CLP_AI script support; clpPrependToBuildList is defined in ScriptActionsCLPAI.cpp.
 	AIPlayer *getAIPlayer() const { return m_ai; }
@@ -640,25 +640,25 @@ public:
 	void buildSpecificTeam(TeamPrototype *teamProto);
 
 	/// Build an instance of a specific building.  Gets passed to aiPlayer.
-	void buildSpecificBuilding(const AsciiString &thingName);
+	void buildSpecificBuilding(const AsciiString &thingName, Bool buildOnce = false);
 
 	/// Build a building near a supply dump with at least cash.  Gets passed to aiPlayer.
-	void buildBySupplies(Int minimumCash, const AsciiString &thingName);
+	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool buildOnce = false);
 
 	/// Build an instance of a specific building nearest specified team.  Gets passed to aiPlayer.
-	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team );
+	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team, Bool buildOnce = false );
 
 	/// Build an upgrade.  Gets passed to aiPlayer.
 	void buildUpgrade(const AsciiString &upgrade);
 
 	/// Build base defense on front or flank of base.  Gets passed to aiPlayer.
-	void buildBaseDefense(Bool flank);
+	void buildBaseDefense(Bool flank, Bool buildOnce = false);
 
 	/// Build structure type on front or flank of base.  Gets passed to aiPlayer.
-	void buildBaseDefenseStructure(const AsciiString &thingName, Bool flank);
+	void buildBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce = false);
 
 	/// Build shipyard. Gets passed to aiPlayer.
-	void buildShipyard(const AsciiString& thingName);
+	void buildShipyard(const AsciiString& thingName, Bool buildOnce = false);
 
 	/// Recruits an instance of a specific team.  Gets passed to aiPlayer.
 	void recruitSpecificTeam(TeamPrototype *teamProto, Real recruitRadius);

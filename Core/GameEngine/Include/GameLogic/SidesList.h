@@ -302,6 +302,9 @@ protected:
 	Bool		 m_isSupplyBuilding;				///< Uses gatherers to get supplies.
 	Int			 m_desiredGatherers;				///< Number of gatherers desired.
 	Int			 m_currentGatherers;				///< Number of gatherers available.
+#if defined(RTS_ZEROHOUR)
+	Bool     m_buildOnce;
+#endif
 	Bool		 m_priorityBuild;						///< Is priority build.
 	Bool		 m_exactPositionOnly;				///< AI never shifts the build position, set by CLP_AI scripts.
 
@@ -354,7 +357,18 @@ public:
 	Bool isUnderConstruction() {return m_underConstruction;}
 	void setUnderConstruction(Bool construction) { m_underConstruction=construction;}
 	void markPriorityBuild() {m_priorityBuild = true; }
+#if defined(RTS_ZEROHOUR)
+	void limitToOneBuild(Bool alreadyBuilt = false)
+	{
+		m_buildOnce = true;
+		m_numRebuilds = alreadyBuilt ? 0 : 1;
+	}
+	Bool isLimitedToOneBuild() const {return m_buildOnce;}
+	Bool hasUsedOneBuild() const {return m_buildOnce && m_numRebuilds == 0;}
+	Bool isPriorityBuild() {return m_priorityBuild && !hasUsedOneBuild();}
+#else
 	Bool isPriorityBuild() {return m_priorityBuild;}
+#endif
 	Bool isAutomaticBuild() {return m_automaticallyBuild;}
 	void setExactPositionOnly(Bool exact) {m_exactPositionOnly = exact;}
 	Bool isExactPositionOnly() const {return m_exactPositionOnly;}

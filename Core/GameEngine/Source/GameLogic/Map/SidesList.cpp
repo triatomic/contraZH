@@ -933,6 +933,9 @@ m_isSupplyBuilding(false),
 m_desiredGatherers(0),
 m_currentGatherers(0),
 m_automaticallyBuild(true),
+#if defined(RTS_ZEROHOUR)
+m_buildOnce(false),
+#endif
 m_priorityBuild(false),
 m_exactPositionOnly(false),
 m_buildingName(AsciiString::TheEmptyString)
@@ -1029,7 +1032,11 @@ void BuildListInfo::xfer( Xfer *xfer )
 {
 
 	// version
+#if defined(RTS_ZEROHOUR)
+	XferVersion currentVersion = 3;
+#else
 	XferVersion currentVersion = 2;
+#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1059,6 +1066,12 @@ void BuildListInfo::xfer( Xfer *xfer )
 	if (version>=2) {
 		xfer->xferInt(&m_currentGatherers);
 	}
+#if defined(RTS_ZEROHOUR)
+	if (version >= 3)
+	{
+		xfer->xferBool(&m_buildOnce);
+	}
+#endif
 
 }
 
