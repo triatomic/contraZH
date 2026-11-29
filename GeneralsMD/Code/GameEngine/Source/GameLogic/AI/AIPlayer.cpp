@@ -2112,7 +2112,9 @@ Bool AIPlayer::calcClosestConstructionZoneLocation( const ThingTemplate *constru
 	Real angle = constructTemplate->getPlacementViewAngle();
 
  	// validate the the position to build at is valid
-	Bool valid = TheBuildAssistant->isLocationLegalToBuild( location, constructTemplate, angle, BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player ) == LBC_OK;
+	Bool valid = TheBuildAssistant->isLocationLegalToBuild( location, constructTemplate, angle,
+																												BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
+																												nullptr, m_player ) == LBC_OK;
 	Coord3D newPos = *location;
 	if( !valid )
 	{
@@ -2224,7 +2226,9 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 	Real angle = tTemplate->getPlacementViewAngle();
 
  	// validate the the position to build at is valid
-	Bool valid = TheBuildAssistant->isLocationLegalToBuild( location, tTemplate, angle, BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player ) == LBC_OK;
+	Bool valid = TheBuildAssistant->isLocationLegalToBuild( location, tTemplate, angle,
+																												BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
+																												nullptr, m_player ) == LBC_OK;
 	Coord3D newPos = *location;
 	if( !valid )
 	{

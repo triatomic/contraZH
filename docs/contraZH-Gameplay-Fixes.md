@@ -71,9 +71,12 @@ matching engine versions.
 ## AI builds at valid team positions
 
 The build-nearest-team script action queues construction at the team position when
-it passes the initial placement check. If that position is blocked, the AI searches
-nearby as before. Sneak attack scripts place their construction zone the same way, so
-a team standing on a legal site no longer makes the sneak attack fail.
+that position is clear and its terrain allows the building. Otherwise the AI searches
+nearby as before.
+
+The skirmish AI's sneak attack follows the same rule. When the spot it picks is clear and
+buildable, the attack goes there. Before, the AI fired a sneak attack only when that spot
+was blocked and a nearby site was found, so GLA skirmish AI now uses it more often.
 
 This changes the simulation and can change older replay playback. ([#273](https://github.com/triatomic/contraZH/issues/273))
 
