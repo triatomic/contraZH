@@ -2152,6 +2152,13 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 					check = false;
 				}
 			}
+#if RTS_ZEROHOUR
+			if (unit && unit->isDisabled() && !unit->isDisabledByType(DISABLED_HELD) && !unit->isEffectivelyDead() &&
+				!obj->canCrushOrSquish(unit, TEST_CRUSH_OR_SQUISH))
+			{
+				return false;
+			}
+#endif
 			if (!check || !unit) {
 				continue;
 			}
