@@ -3028,6 +3028,29 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::SKIRMISH_VALUE_IN_AREA:
 			return evaluateSkirmishValueInArea(pCondition, pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2), pCondition->getParameter(3));
 
+		case Condition::AI_PLAYER_HAS_INTERCEPTOR_TARGET:
+		{
+			Player *player = playerFromParam(pCondition->getParameter(0));
+			Player *enemy = player ? player->getCurrentEnemy() : nullptr;
+			if (!enemy || !enemy->isPlayerActive() || enemy->getSide().startsWith("GLA"))
+			{
+				return false;
+			}
+			if (!pCondition->getParameter(1)->getInt())
+			{
+				return true;
+			}
+			for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+			{
+				if (object->getControllingPlayer() == enemy && object->isKindOf(KINDOF_AIRCRAFT) &&
+					object->testStatus(OBJECT_STATUS_AIRBORNE_TARGET) && !object->isEffectivelyDead() && !object->isOffMap() &&
+					object->getShroudedStatus(player->getPlayerIndex()) == OBJECTSHROUD_CLEAR)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
 		case Condition::SKIRMISH_PLAYER_FACTION:
 			return evaluateSkirmishPlayerIsFaction(pCondition->getParameter(0), pCondition->getParameter(1));
 

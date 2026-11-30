@@ -4209,6 +4209,38 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[0] = "Send ";
 	curTemplate->m_uiStrings[1] = " to intercept the base threat.";
 
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_INTERCEPT_VISIBLE_AIRCRAFT];
+	curTemplate->m_internalName = "TEAM_INTERCEPT_VISIBLE_AIRCRAFT";
+	curTemplate->m_uiName = "Skirmish_/Team/Intercept visible aircraft";
+	curTemplate->m_numParameters = 1;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_numUiStrings = 2;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " intercept nearby visible enemy aircraft.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_USE_DEFENSIVE_BUTTON];
+	curTemplate->m_internalName = "AI_PLAYER_USE_DEFENSIVE_BUTTON";
+	curTemplate->m_uiName = "Skirmish_/Player/Use a defensive command button";
+	curTemplate->m_numParameters = 8;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_parameters[4] = Parameter::OBJECT_TYPE_LIST;
+	curTemplate->m_parameters[5] = Parameter::INT;
+	curTemplate->m_parameters[6] = Parameter::TEAM;
+	curTemplate->m_parameters[7] = Parameter::UPGRADE;
+	curTemplate->m_numUiStrings = 9;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " use ";
+	curTemplate->m_uiStrings[2] = " with button ";
+	curTemplate->m_uiStrings[3] = " at radius or health percentage ";
+	curTemplate->m_uiStrings[4] = " counting ";
+	curTemplate->m_uiStrings[5] = " up to ";
+	curTemplate->m_uiStrings[6] = " from team (optional) ";
+	curTemplate->m_uiStrings[7] = " after upgrade (optional) ";
+	curTemplate->m_uiStrings[8] = ".";
+
 	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_MANAGE_RAID_TRANSPORT];
 	curTemplate->m_internalName = "AI_PLAYER_MANAGE_RAID_TRANSPORT";
 	curTemplate->m_uiName = "Skirmish_/Player/Manage a raid transport";
@@ -4253,21 +4285,6 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[3] = " and a limit of ";
 	curTemplate->m_uiStrings[4] = " near a secure supply center type ";
 	curTemplate->m_uiStrings[5] = " (empty for the main base).";
-
-	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_ONCE_AT_SKIRMISH_SITE];
-	curTemplate->m_internalName = "AI_PLAYER_BUILD_ONCE_AT_SKIRMISH_SITE";
-	curTemplate->m_uiName = "Skirmish_/Player/Build once at a skirmish site";
-	curTemplate->m_numParameters = 4;
-	curTemplate->m_parameters[0] = Parameter::SIDE;
-	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
-	curTemplate->m_parameters[2] = Parameter::TEXT_STRING;
-	curTemplate->m_parameters[3] = Parameter::SKIRMISH_WAYPOINT_PATH;
-	curTemplate->m_numUiStrings = 5;
-	curTemplate->m_uiStrings[0] = "Have ";
-	curTemplate->m_uiStrings[1] = " build ";
-	curTemplate->m_uiStrings[2] = " once at their slot's ";
-	curTemplate->m_uiStrings[3] = " waypoint, or near the ";
-	curTemplate->m_uiStrings[4] = " approach.";
 
 	curTemplate = &m_actionTemplates[ScriptAction::TEAM_MAINTAIN_FIXED_SUPPLY_DEFENSE];
 	curTemplate->m_internalName = "TEAM_MAINTAIN_FIXED_SUPPLY_DEFENSE";
@@ -5337,6 +5354,17 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[2] = " ";
 	curTemplate->m_uiStrings[3] = " within area ";
 
+	curTemplate = &m_conditionTemplates[Condition::AI_PLAYER_HAS_INTERCEPTOR_TARGET];
+	curTemplate->m_internalName = "AI_PLAYER_HAS_INTERCEPTOR_TARGET";
+	curTemplate->m_uiName = "Skirmish_/Player/Has an interceptor opponent or an airborne target";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has a non-GLA opponent, requiring a visible airborne target ";
+	curTemplate->m_uiStrings[2] = ".";
+
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_PLAYER_FACTION];
 	curTemplate->m_internalName = "SKIRMISH_PLAYER_FACTION";
 	curTemplate->m_uiName = "Skirmish_/ Player is faction. - untested";
@@ -6208,6 +6236,10 @@ Player *ScriptEngine::getSkirmishEnemyPlayer()
 	Bool is_GeneralsChallengeContext = TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
 	if (m_currentPlayer) {
 		Player *enemy = m_currentPlayer->getCurrentEnemy();
+		if (enemy == nullptr && m_currentPlayer->isSkirmishAIPlayer())
+		{
+			return nullptr;
+		}
 		if (enemy==nullptr) {
 			// get the human player.
 			Int i;

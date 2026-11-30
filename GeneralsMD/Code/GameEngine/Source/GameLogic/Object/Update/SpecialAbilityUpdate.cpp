@@ -330,11 +330,21 @@ UpdateSleepTime SpecialAbilityUpdate::update()
   if (m_targetID != INVALID_ID)
   {
     Object* target = TheGameLogic->findObjectByID(m_targetID);
+    Player *owner = getObject()->getControllingPlayer();
+    const Bool skirmishHero = owner && owner->isSkirmishAIPlayer() && getObject()->isKindOf(KINDOF_HERO);
+    if (!target && skirmishHero)
+    {
+      shouldAbort = TRUE;
+    }
 
     if (target != nullptr)
     {
-      if (target->isEffectivelyDead())
+      const Player *targetOwner = target->getControllingPlayer();
+      if (target->isEffectivelyDead() || (skirmishHero && targetOwner &&
+          targetOwner != ThePlayerList->getNeutralPlayer() && !targetOwner->isPlayerActive()))
+      {
         shouldAbort = TRUE;
+      }
       else switch (data->m_specialPowerTemplate->getSpecialPowerType())
       {
         case SPECIAL_HACKER_DISABLE_BUILDING:

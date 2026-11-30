@@ -210,7 +210,6 @@ public:
 	Object *findActiveSupplyNear(const Coord3D *position) const;
 	void developSecureSite(const ThingTemplate *building, Int reserve, Int limit, const ThingTemplate *supplyType);
 	Real getSkirmishPlacementAngle(const ThingTemplate *building, const Coord3D &position, Real fallback) const;
-	void buildOnceNearWaypoint(const ThingTemplate *building, const Coord3D *position);
 	void maintainSupplyTruckDefense(const AsciiString &thingName, Object *truck, Object *source);
 	void buildUpgrade(const AsciiString &upgrade ); ///< Builds an upgrade.
 	/// A team is about to be destroyed.

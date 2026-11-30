@@ -1826,7 +1826,7 @@ void Parameter::qualify(const AsciiString& qualifier,
 			}
 			break;
 		case TEAM:
-			if (m_string == THIS_TEAM) {
+			if (m_string.isEmpty() || m_string == THIS_TEAM) {
 				break;
 			}
 			FALLTHROUGH; /// otherwise drop down & qualify.
@@ -2473,13 +2473,23 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 					break;
 				}
 			}
-			if (!match) {
+			if (!match && pScriptAction->getActionType() != ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION) {
 				// Invalid script [3/20/2003]
 				DEBUG_CRASH(("Invalid script action.  Making it noop. jba."));
 				pScriptAction->m_actionType = ScriptAction::NO_OP;
 				pScriptAction->m_numParms = 0;
 			}
 		}
+	}
+	if (pScriptAction->getActionType() == ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION)
+	{
+		const Int numParameters = file.readInt();
+		for (Int i = 0; i < numParameters; ++i)
+		{
+			deleteInstance(Parameter::ReadParameter(file));
+		}
+		pScriptAction->setActionType(ScriptAction::NO_OP);
+		return pScriptAction;
 	}
 #ifdef DEBUG_CRASHING
 	Script *pScript = (Script *)userData;
@@ -2502,6 +2512,13 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 	// heal old files.
 	switch (pScriptAction->getActionType())
 	{
+		case AI_PLAYER_USE_DEFENSIVE_BUTTON:
+			if (pScriptAction->m_numParms == 7)
+			{
+				pScriptAction->m_parms[7] = newInstance(Parameter)(Parameter::UPGRADE, 0);
+				pScriptAction->m_numParms = 8;
+			}
+			break;
 		case SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST:
 			if (pScriptAction->m_numParms == 1)
 			{

@@ -135,6 +135,10 @@ UpdateSleepTime FireOCLAfterWeaponCooldownUpdate::update()
 	UnsignedInt now = TheGameLogic->getFrame();
 	if( validThisFrame )
 	{
+		if (!m_valid)
+		{
+			resetStats();
+		}
 		if( weapon->getLastShotFrame() == now - 1 )
 		{
 			m_consecutiveShots++;
@@ -167,12 +171,11 @@ UpdateSleepTime FireOCLAfterWeaponCooldownUpdate::update()
 		}
 	}
 
-	if( validThisFrame != m_valid )
+	if (!validThisFrame && m_valid)
 	{
-		//There has been a validity change, so reset all values!
-		m_valid = validThisFrame;
 		resetStats();
 	}
+	m_valid = validThisFrame;
 
 	return UPDATE_SLEEP_NONE;
 }

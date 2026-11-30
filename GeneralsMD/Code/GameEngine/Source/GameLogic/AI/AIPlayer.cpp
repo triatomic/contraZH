@@ -1014,13 +1014,16 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 		Coord3D location = *warehouse->getPosition();
 		// It's probably a defensive move - position towards the enemy.
 		Region2D bounds;
-		Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-		getPlayerStructureBounds(&bounds, enemyNdx);
+		const Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer();
 		Coord3D offset;
 		offset.zero();
-		offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-		offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-		offset.normalize();
+		if (enemy)
+		{
+			getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+			offset.normalize();
+		}
 		Real radius = warehouse->getGeometryInfo().getBoundingCircleRadius()*0.8f;
 
 		location.x -= offset.x*radius;
@@ -1566,9 +1569,55 @@ Bool AIPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString teamNam
 	* If busyOK is true, it will return a busy factory if there are no idle ones.  This is
 	* used for script invoked teams "push" to the front of the queue. */
 // ------------------------------------------------------------------------------------------------
+namespace
+{
+struct ParallelFactorySearch
+{
+	const ThingTemplate *unit;
+	Bool busyOK;
+	Object *factory;
+};
+
+Bool isUsableParallelFactory(Object *factory)
+{
+	return !factory->isEffectivelyDead() && !factory->isOffMap() && !factory->isDisabled() &&
+		!factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && !factory->testStatus(OBJECT_STATUS_SOLD) &&
+		factory->getProductionUpdateInterface();
+}
+
+void findOwnedParallelFactory(Object *factory, void *context)
+{
+	ParallelFactorySearch &search = *static_cast<ParallelFactorySearch *>(context);
+	if ((search.factory && search.factory->getProductionUpdateInterface()->getProductionCount() == 0) ||
+		!isUsableParallelFactory(factory))
+	{
+		return;
+	}
+	if ((search.busyOK || factory->getProductionUpdateInterface()->getProductionCount() == 0) &&
+		TheBuildAssistant->isPossibleToMakeUnit(factory, search.unit))
+	{
+		search.factory = factory;
+	}
+}
+
+void collectIdleParallelFactory(Object *factory, void *context)
+{
+	if (isUsableParallelFactory(factory) && factory->getProductionUpdateInterface()->getProductionCount() == 0)
+	{
+		static_cast<std::vector<Object *> *>(context)->push_back(factory);
+	}
+}
+}
+
 Object *AIPlayer::findFactory(const ThingTemplate *thing, Bool busyOK)
 {
 	Object *busyFactory = nullptr; // We prefer a factory that isn't busy.
+	if (m_parallelTeamProduction)
+	{
+		ParallelFactorySearch search = { thing, busyOK, nullptr };
+		m_player->iterateObjects(findOwnedParallelFactory, &search);
+		return search.factory;
+	}
 	for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 	{
 		Object *factory = TheGameLogic->findObjectByID( info->getObjectID() );
@@ -2029,6 +2078,15 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 	}
 
 	const Bool isSupplyCenter = tTemplate->isKindOf(KINDOF_CASH_GENERATOR);
+	if (isSupplyCenter && isSkirmishAI())
+	{
+		Int functioningCenters = 0;
+		m_player->countObjectsByThingTemplate(1, &tTemplate, TRUE, &functioningCenters, TRUE);
+		if (functioningCenters == 0)
+		{
+			minimumCash = 1;
+		}
+	}
 	Object *bestSupplyWarehouse = findSupplyCenter(minimumCash, isSupplyCenter);
 
 	if (!isSupplyCenter) {
@@ -2052,11 +2110,14 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		if (!tTemplate->isKindOf(KINDOF_CASH_GENERATOR)) {
 			// It's probably a defensive structure - build towards the enemy.
 			Region2D bounds;
-			Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-			getPlayerStructureBounds(&bounds, enemyNdx);
-			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-			offset.normalize();
+			Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer();
+			if (enemy)
+			{
+				getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+				offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+				offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+				offset.normalize();
+			}
 			radius = bestSupplyWarehouse->getGeometryInfo().getBoundingCircleRadius();
 		}
 		location.x -= offset.x*radius;
@@ -2068,11 +2129,11 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		}
 
  		// validate the the position to build at is valid
-		Bool valid=false;
+		Bool valid = TheBuildAssistant->isLocationLegalToBuild(&location, tTemplate, angle,
+			BuildAssistant::CLEAR_PATH | BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
+			nullptr, m_player) == LBC_OK;
 		Coord3D newPos = location;
-		if( TheBuildAssistant->isLocationLegalToBuild( &location, tTemplate, angle,
-																									 BuildAssistant::NO_OBJECT_OVERLAP,
-																									 nullptr, m_player ) != LBC_OK ) {
+		if (!valid) {
 			// Warn.
 			const Coord3D *warehouseLocation = bestSupplyWarehouse->getPosition();
 			AsciiString debugMessage;
@@ -2161,6 +2222,10 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 			location = newPos;
 		}
 		TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+		if (!valid)
+		{
+			return;
+		}
 		location.z = 0; // All build list locations are ground relative.
 		m_player->addToPriorityBuildList(thingName, &location, angle, bestSupplyWarehouse->getID(), requiresSupplies);
 		m_curWarehouseID = bestSupplyWarehouse->getID();
@@ -2356,13 +2421,13 @@ void AIPlayer::developSecureSite(const ThingTemplate *building, Int reserve, Int
 {
 	m_secureDevelopmentEnabled = true;
 	const UnsignedInt frame = TheGameLogic->getFrame();
-	if (!building || !m_baseCenterSet || isBaseEvacuating() || isBaseThreatened() ||
-		frame < m_player->getAttackedFrame() + 60 * LOGICFRAMES_PER_SECOND)
+	if (!building || !m_baseCenterSet)
 	{
-		m_secureSupplySince.clear();
 		return;
 	}
 
+	const AsciiString &name = building->getName();
+	const Bool superweapon = building->isKindOf(KINDOF_FS_SUPERWEAPON);
 	Object *source = nullptr;
 	if (supplyType)
 	{
@@ -2382,7 +2447,7 @@ void AIPlayer::developSecureSite(const ThingTemplate *building, Int reserve, Int
 				continue;
 			}
 			Object *warehouse = findActiveSupplyNear(center);
-			if (!warehouse || !isLocationSafe(&pos, building, FALSE))
+			if (!warehouse || !isLocationSafe(warehouse->getPosition(), warehouse->getTemplate(), FALSE))
 			{
 				continue;
 			}
@@ -2392,7 +2457,21 @@ void AIPlayer::developSecureSite(const ThingTemplate *building, Int reserve, Int
 				since = frame;
 			}
 			secureNow[warehouse->getID()] = since;
-			if (frame >= since + 180 * LOGICFRAMES_PER_SECOND && !source)
+			if (frame < since + 180 * LOGICFRAMES_PER_SECOND || source)
+			{
+				continue;
+			}
+			Bool alreadyDeveloped = false;
+			for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+			{
+				if (info->getTemplateName() == name && info->getSupplySiteSourceID() == warehouse->getID() &&
+					(info->isBuildable() || TheGameLogic->findObjectByID(info->getObjectID())))
+				{
+					alreadyDeveloped = true;
+					break;
+				}
+			}
+			if (!alreadyDeveloped)
 			{
 				source = warehouse;
 			}
@@ -2403,27 +2482,26 @@ void AIPlayer::developSecureSite(const ThingTemplate *building, Int reserve, Int
 			return;
 		}
 	}
-	if (frame < m_nextSecureDevelopment || !hasBaseBuilder() ||
+	if (isBaseEvacuating() || isBaseThreatened() || (!superweapon && frame < m_nextSecureDevelopment) || !hasBaseBuilder() ||
+		(!supplyType && frame < m_player->getAttackedFrame() + 60 * LOGICFRAMES_PER_SECOND) ||
 		m_player->getMoney()->countMoney() < reserve + building->calcCostToBuild(m_player) ||
 		!m_player->canBuild(building) || !m_player->canBuildMoreOfType(building))
 	{
 		return;
 	}
-	const AsciiString &name = building->getName();
 	Int count = 0;
-	m_player->countObjectsByThingTemplate(1, &building, TRUE, &count);
+	m_player->countObjectsByThingTemplate(1, &building, TRUE, &count, FALSE);
 	for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
 	{
 		if (info->getTemplateName() != name || !info->isBuildable())
 		{
 			continue;
 		}
-		if (info->getObjectID() == INVALID_ID &&
-			(!info->supplySiteRequiresSupplies() || canBuildAtSupplySite(info->getSupplySiteSourceID())))
-		{
-			return;
-		}
-		if (source && info->getSupplySiteSourceID() == source->getID())
+		Object *planned = superweapon ? TheGameLogic->findObjectByID(info->getObjectID()) : nullptr;
+		if ((planned && planned->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION)) ||
+			(info->getObjectID() == INVALID_ID &&
+				(!superweapon || info->isPriorityBuild() || info->isAutomaticBuild()) &&
+				(!info->supplySiteRequiresSupplies() || canBuildAtSupplySite(info->getSupplySiteSourceID()))))
 		{
 			return;
 		}
@@ -2456,17 +2534,12 @@ void AIPlayer::developSecureSite(const ThingTemplate *building, Int reserve, Int
 		if (before != m_player->getBuildList())
 		{
 			m_player->getBuildList()->setInitialBuildCashReserve(max(0, reserve));
-			m_nextSecureDevelopment = frame + 55 * LOGICFRAMES_PER_SECOND;
+			if (!superweapon)
+			{
+				m_nextSecureDevelopment = frame + 55 * LOGICFRAMES_PER_SECOND;
+			}
 			TheScriptEngine->AppendDebugMessage("AI secure development queued", false);
 		}
-	}
-}
-
-void AIPlayer::buildOnceNearWaypoint(const ThingTemplate *building, const Coord3D *position)
-{
-	if (building && position && building->isKindOf(KINDOF_STRUCTURE))
-	{
-		buildSpecificBuildingNearPosition(building, position, INVALID_ID);
 	}
 }
 
@@ -3123,16 +3196,7 @@ void AIPlayer::queueUnits()
 	std::vector<Object *> factories;
 	if (m_parallelTeamProduction)
 	{
-		for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
-		{
-			Object *factory = TheGameLogic->findObjectByID(info->getObjectID());
-			if (factory && factory->getControllingPlayer() == m_player &&
-				!factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && !factory->testStatus(OBJECT_STATUS_SOLD) &&
-				factory->getProductionUpdateInterface() && factory->getProductionUpdateInterface()->getProductionCount() == 0)
-			{
-				factories.push_back(factory);
-			}
-		}
+		m_player->iterateObjects(collectIdleParallelFactory, &factories);
 	}
 
 	// For each member of the current team to build, try to find a faction building to build it.

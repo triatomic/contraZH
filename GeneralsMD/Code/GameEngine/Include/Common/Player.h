@@ -629,7 +629,7 @@ public:
 	typedef std::list<TeamPrototype*> PlayerTeamList;
 	const PlayerTeamList* getPlayerTeams() const { return &m_playerTeamPrototypes; }
 
-	Int getMpStartIndex() {return m_mpStartIndex;}
+	Int getMpStartIndex() const {return m_mpStartIndex;}
 
 	/// Set that all units should begin hunting.
 	void setUnitsShouldHunt(Bool unitsShouldHunt, CommandSourceType source);

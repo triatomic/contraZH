@@ -35,6 +35,7 @@
 
 #include "Common/ActionManager.h"
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/RandomValue.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
@@ -131,6 +132,15 @@ void CommandButtonHuntUpdate::setCommandButton(const AsciiString& buttonName)
 	AIUpdateInterface *ai = obj->getAI();
 	if (ai==nullptr ) return;
 
+	Player *player = obj->getControllingPlayer();
+	if (player && player->isSkirmishAIPlayer() && obj->isKindOf(KINDOF_HERO) &&
+		ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH)
+	{
+		ai->friend_setLastCommandSource(CMD_FROM_AI);
+		setWakeFrame(obj, UPDATE_SLEEP_NONE);
+		return;
+	}
+
 	// Stop whatever we're doing.
 	ai->aiIdle(CMD_FROM_AI);
 	update();
@@ -154,6 +164,11 @@ UpdateSleepTime CommandButtonHuntUpdate::update()
 		m_commandButton = nullptr;
 		m_commandButtonName.clear();
 		return UPDATE_SLEEP_FOREVER;
+	}
+
+	if (ai->getCurrentStateID() == AI_FOLLOW_EXITPRODUCTION_PATH)
+	{
+		return UPDATE_SLEEP_NONE;
 	}
 
 	switch( m_commandButton->getCommandType() )
@@ -197,10 +212,6 @@ UpdateSleepTime CommandButtonHuntUpdate::huntSpecialPower(AIUpdateInterface *ai)
 {
 	Object *obj = getObject();
 	const CommandButtonHuntUpdateModuleData *data = getCommandButtonHuntUpdateModuleData();
-	if(  !ai->isIdle() )
-	{
-		return UPDATE_SLEEP(data->m_scanFrames);
-	}
 	const SpecialPowerTemplate *spTemplate = m_commandButton->getSpecialPowerTemplate();
 	if( spTemplate )
 	{
@@ -209,6 +220,20 @@ UpdateSleepTime CommandButtonHuntUpdate::huntSpecialPower(AIUpdateInterface *ai)
 		if (spUpdate->isActive()) {
 			return UPDATE_SLEEP(data->m_scanFrames);
 		}
+	}
+	if (!ai->isIdle())
+	{
+		Player *player = obj->getControllingPlayer();
+		const Object *goal = ai->getGoalObject();
+		const Player *targetOwner = goal ? goal->getControllingPlayer() : nullptr;
+		const Bool lostTarget = goal && (goal->isEffectivelyDead() ||
+			(targetOwner && targetOwner != ThePlayerList->getNeutralPlayer() && !targetOwner->isPlayerActive()));
+		if (!player || !player->isSkirmishAIPlayer() || !obj->isKindOf(KINDOF_HERO) ||
+			ai->getCurrentStateID() != AI_MOVE_TO || (!lostTarget && !ai->isBlockedAndStuck()))
+		{
+			return UPDATE_SLEEP(data->m_scanFrames);
+		}
+		ai->aiIdle(CMD_FROM_AI);
 	}
 	//Periodic scanning (expensive)
 	Object *victim = scanClosestTarget();
@@ -308,11 +333,18 @@ Object* CommandButtonHuntUpdate::scanClosestTarget()
 		info = me->getAI()->getAttackInfo();
 	}
 
+	Player *player = me->getControllingPlayer();
+	const Bool skirmishHero = player && player->isSkirmishAIPlayer() && me->isKindOf(KINDOF_HERO);
 	SpecialPowerModuleInterface *mod = me->getSpecialPowerModule( spTemplate );
 	if( mod )
 	{
 		for( Object *other = iter->first(); other; other = iter->next() )
 		{
+			const Player *targetOwner = skirmishHero ? other->getControllingPlayer() : nullptr;
+			if (targetOwner && targetOwner != ThePlayerList->getNeutralPlayer() && !targetOwner->isPlayerActive())
+			{
+				continue;
+			}
 			if (other->isDisabled() && isBlackLotusVehicleHack) {
 				// The hack disables the vehicle, so we don't want to do it again.
 				continue;

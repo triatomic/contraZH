@@ -220,6 +220,25 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (bldg) {
 				continue; // already built.
 			}
+			const Bool priorityCandidate = info->isPriorityBuild() && !isPriority;
+			const Bool powerCandidate = powerPlan == nullptr && curPlan->isKindOf(KINDOF_FS_POWER) &&
+				!curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
+				(info->isAutomaticBuild() || isUnderPowered);
+			const Bool normalCandidate = bldgPlan == nullptr && info->isAutomaticBuild() && info->isBuildable() &&
+				m_player->getMoney()->countMoney() >= curPlan->calcCostToBuild(m_player);
+			if (!priorityCandidate && !powerCandidate && !normalCandidate)
+			{
+				continue;
+			}
+			if (needsBuilder)
+			{
+				continue;
+			}
+			if (!hasBuilder)
+			{
+				needsBuilder = true;
+				continue;
+			}
 			ObjectID supplySource = info->getSupplySiteSourceID();
 			if (m_secureDevelopmentEnabled && supplySource == INVALID_ID && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER))
 			{
@@ -240,7 +259,7 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (m_secureDevelopmentEnabled && curPlan->isKindOf(KINDOF_FS_SUPERWEAPON) && info->getObjectID() == INVALID_ID)
 			{
 				Int existing = 0;
-				m_player->countObjectsByThingTemplate(1, &curPlan, TRUE, &existing);
+				m_player->countObjectsByThingTemplate(1, &curPlan, TRUE, &existing, FALSE);
 				if (existing >= 3)
 				{
 					continue;
@@ -258,24 +277,6 @@ void AISkirmishPlayer::processBaseBuilding()
 			const UnsignedInt reserve = info->getInitialBuildCashReserve();
 			if (reserve > 0 && m_player->getMoney()->countMoney() < reserve + curPlan->calcCostToBuild(m_player))
 			{
-				continue;
-			}
-			const Bool priorityCandidate = info->isPriorityBuild() && !isPriority;
-			const Bool powerCandidate = powerPlan == nullptr && curPlan->isKindOf(KINDOF_FS_POWER) &&
-				!curPlan->isKindOf(KINDOF_CASH_GENERATOR) && (isUnderPowered || info->isAutomaticBuild());
-			const Bool normalCandidate = bldgPlan == nullptr && info->isAutomaticBuild() && info->isBuildable() &&
-				m_player->getMoney()->countMoney() >= curPlan->calcCostToBuild(m_player);
-			if (!priorityCandidate && !powerCandidate && !normalCandidate)
-			{
-				continue;
-			}
-			if (needsBuilder)
-			{
-				continue;
-			}
-			if (!hasBuilder)
-			{
-				needsBuilder = true;
 				continue;
 			}
 			Object *dozer = findDozer(info->getLocation(), curPlan);
@@ -569,7 +570,7 @@ void AISkirmishPlayer::acquireEnemy()
 	Real bestDistanceSqr = HUGE_DIST*HUGE_DIST;
 
 	if (m_currentEnemy) {
-		Bool inBadShape = !m_currentEnemy->hasAnyUnits() || !m_currentEnemy->hasAnyBuildFacility();
+		Bool inBadShape = !m_currentEnemy->isPlayerActive() || !m_currentEnemy->hasAnyUnits() || !m_currentEnemy->hasAnyBuildFacility();
 		if (!inBadShape) return;
 	}
 
@@ -578,7 +579,10 @@ void AISkirmishPlayer::acquireEnemy()
 	for (i=0; i<ThePlayerList->getPlayerCount(); i++) {
 		Player *curPlayer = ThePlayerList->getNthPlayer(i);
 		if (m_player->getRelationship(curPlayer->getDefaultTeam()) == ENEMIES) {
-			if (curPlayer->hasAnyObjects()==false) continue; // not much of an enemy.
+			if (!curPlayer->isPlayerActive() || !curPlayer->hasAnyObjects())
+			{
+				continue;
+			}
 			// ok, we got an enemy;
 			// If a player is out of units, or out of build facilities, we can lower his priority.
 			Bool inBadShape = !curPlayer->hasAnyUnits() || !curPlayer->hasAnyBuildFacility();
@@ -618,7 +622,12 @@ void AISkirmishPlayer::acquireEnemy()
 			}
 		}
 	}
-	if (bestEnemy!=nullptr && (bestEnemy!=m_currentEnemy)) {
+	if (!bestEnemy)
+	{
+		m_currentEnemy = nullptr;
+	}
+	else if (bestEnemy != m_currentEnemy)
+	{
 		m_currentEnemy = bestEnemy;
 		AsciiString msg = TheNameKeyGenerator->keyToName(m_player->getPlayerNameKey());
 		msg.concat(" acquiring target enemy player: ");
