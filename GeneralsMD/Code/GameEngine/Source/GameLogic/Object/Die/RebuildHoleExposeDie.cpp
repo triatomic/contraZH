@@ -45,6 +45,7 @@
 #include "GameLogic/Module/RebuildHoleExposeDie.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/SidesList.h"
 #include "GameClient/SelectionXlat.h"
 
 
@@ -120,6 +121,14 @@ void RebuildHoleExposeDie::onDie( const DamageInfo *damageInfo )
 
 	const RebuildHoleExposeDieModuleData *modData = getRebuildHoleExposeDieModuleData();
 	Object *us = getObject();
+
+	for (BuildListInfo *info = us->getControllingPlayer()->getBuildList(); info; info = info->getNext())
+	{
+		if (info->getObjectID() == us->getID() && info->isLimitedToOneBuild())
+		{
+			return;
+		}
+	}
 
 	//
 	// if we are being constructed from either the first time or from a hole reconstruction

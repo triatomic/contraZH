@@ -307,6 +307,10 @@ protected:
 	Bool		 m_isSupplyBuilding;				///< Uses gatherers to get supplies.
 	Int			 m_desiredGatherers;				///< Number of gatherers desired.
 	Int			 m_currentGatherers;				///< Number of gatherers available.
+#if RTS_ZEROHOUR
+	Bool     m_buildOnce;
+	Bool     m_ignoreNearbyEnemies;
+#endif
 	Bool		 m_priorityBuild;						///< Is priority build.
 	Bool		 m_exactPositionOnly;				///< AI never shifts the build position, set by CLP_AI scripts.
 
@@ -359,8 +363,18 @@ public:
 	Bool isUnderConstruction() {return m_underConstruction;}
 	void setUnderConstruction(Bool construction) { m_underConstruction=construction;}
 	void markPriorityBuild() {m_priorityBuild = true; }
-	Bool isPriorityBuild() {return m_priorityBuild;}
 #if RTS_ZEROHOUR
+	void limitToOneBuild(Bool alreadyBuilt = false)
+	{
+		m_buildOnce = true;
+		m_numRebuilds = alreadyBuilt ? 0 : 1;
+	}
+	void clearBuildOnce() {m_buildOnce = false;}
+	void setIgnoreNearbyEnemies(Bool ignore) {m_ignoreNearbyEnemies = ignore;}
+	Bool ignoresNearbyEnemies() const {return m_ignoreNearbyEnemies;}
+	Bool isLimitedToOneBuild() const {return m_buildOnce;}
+	Bool hasUsedOneBuild() const {return m_buildOnce && m_numRebuilds == 0;}
+	Bool isPriorityBuild() {return m_priorityBuild && !hasUsedOneBuild();}
 	ObjectID getSupplySiteSourceID() const { return m_supplySiteSourceID; }
 	Bool supplySiteRequiresSupplies() const { return m_supplySiteRequiresSupplies; }
 	UnsignedInt getInitialBuildCashReserve() const { return m_initialBuildCashReserve; }
@@ -370,6 +384,8 @@ public:
 		m_supplySiteSourceID = id;
 		m_supplySiteRequiresSupplies = requiresSupplies;
 	}
+#else
+	Bool isPriorityBuild() {return m_priorityBuild;}
 #endif
 	Bool isAutomaticBuild() {return m_automaticallyBuild;}
 	void setExactPositionOnly(Bool exact) {m_exactPositionOnly = exact;}

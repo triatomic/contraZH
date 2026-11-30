@@ -55,6 +55,7 @@
 #include "GameLogic/TerrainLogic.h"
 
 #include <algorithm>
+#include <map>
 #include <vector>
 
 ScriptCLPAI *TheScriptCLPAI = nullptr;
@@ -372,9 +373,136 @@ static Bool clpGetStartPosition(Player *player, Coord3D *pos)
 }
 
 //-------------------------------------------------------------------------------------------------
+static Bool findApproachRoute(Waypoint *from, Waypoint *to, const AsciiString& label, std::vector<Waypoint *> &route)
+{
+	std::map<Waypoint *, Waypoint *> previous;
+	std::vector<Waypoint *> pending;
+	previous[from] = nullptr;
+	pending.push_back(from);
+	for (size_t i = 0; i < pending.size(); ++i)
+	{
+		Waypoint *way = pending[i];
+		if (way == to)
+		{
+			for (; way; way = previous[way])
+			{
+				route.push_back(way);
+			}
+			std::reverse(route.begin(), route.end());
+			return true;
+		}
+		for (Int link = 0; link < way->getNumLinks(); ++link)
+		{
+			Waypoint *next = way->getLink(link);
+			if (!next)
+			{
+				continue;
+			}
+			const AsciiString &first = next->getPathLabel1();
+			const AsciiString &second = next->getPathLabel2();
+			const AsciiString &third = next->getPathLabel3();
+			Bool unlabeled = first.isEmpty() && second.isEmpty() && third.isEmpty();
+			Bool matches = label.compareNoCase(first) == 0 || label.compareNoCase(second) == 0 || label.compareNoCase(third) == 0;
+			if ((matches || unlabeled) && previous.insert(std::make_pair(next, way)).second)
+			{
+				pending.push_back(next);
+			}
+		}
+	}
+	return false;
+}
+
+//-------------------------------------------------------------------------------------------------
+void ScriptActions::doBuildNearApproachPath(const AsciiString& buildingType, const AsciiString& pathType, Real distancePercent,
+	Bool fromEnemy, Real variance, Bool buildOnce, Bool ignoreNearbyEnemies)
+{
+	Player *player = TheScriptEngine->getCurrentPlayer();
+	if (!player || !player->getAIPlayer())
+	{
+		return;
+	}
+	Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer();
+	Coord3D ownStart, enemyStart;
+	if (!enemy || !clpGetStartPosition(player, &ownStart) || !clpGetStartPosition(enemy, &enemyStart))
+	{
+		return;
+	}
+	const ThingTemplate *tmpl = clpPickStructureTemplate(buildingType);
+	if (!tmpl)
+	{
+		return;
+	}
+	AsciiString label;
+	label.format("%s%d", pathType.isEmpty() ? SKIRMISH_CENTER : pathType.str(), enemy->getMpStartIndex() + 1);
+	Waypoint *ownEnd = TheTerrainLogic->getClosestWaypointOnPath(&ownStart, label);
+	Waypoint *enemyEnd = TheTerrainLogic->getClosestWaypointOnPath(&enemyStart, label);
+	if (!ownEnd || !enemyEnd)
+	{
+		return;
+	}
+
+	std::vector<Waypoint *> route;
+	if (!findApproachRoute(ownEnd, enemyEnd, label, route))
+	{
+		if (!findApproachRoute(enemyEnd, ownEnd, label, route))
+		{
+			return;
+		}
+		std::reverse(route.begin(), route.end());
+	}
+
+	std::vector<Real> lengths;
+	Real totalLength = 0.0f;
+	for (size_t i = 1; i < route.size(); ++i)
+	{
+		const Coord3D &a = *route[i - 1]->getLocation();
+		const Coord3D &b = *route[i]->getLocation();
+		Real dx = b.x - a.x;
+		Real dy = b.y - a.y;
+		Real length = sqrtf(dx * dx + dy * dy);
+		lengths.push_back(length);
+		totalLength += length;
+	}
+
+	Real fraction = std::max(0.0f, std::min(100.0f, distancePercent)) / 100.0f;
+	Real distance = totalLength * (fromEnemy ? 1.0f - fraction : fraction);
+	Coord3D position = *route.back()->getLocation();
+	for (size_t i = 0; i < lengths.size(); ++i)
+	{
+		Real length = lengths[i];
+		if (length <= 0.0f)
+		{
+			continue;
+		}
+		if (distance > length && i + 1 < lengths.size())
+		{
+			distance -= length;
+			continue;
+		}
+		const Coord3D &a = *route[i]->getLocation();
+		const Coord3D &b = *route[i + 1]->getLocation();
+		Real along = std::min(distance / length, 1.0f);
+		Real drift = variance > 0.0f ? GameLogicRandomValueReal(-variance, variance) : 0.0f;
+		position.x = a.x + (b.x - a.x) * along - (b.y - a.y) * drift / length;
+		position.y = a.y + (b.y - a.y) * along + (b.x - a.x) * drift / length;
+		break;
+	}
+
+	Int budget = CLP_SEARCH_BUDGET;
+	Coord3D buildPos;
+	Bool found = clpFindBuildPosition(&position, tmpl, 0.0f, player, 4 * CLP_SEARCH_STEP, &budget, &buildPos);
+	clpRemoveAllBibs();
+	if (found)
+	{
+		buildPos.z = 0.0f;
+		player->addToPriorityBuildList(tmpl->getName(), &buildPos, 0.0f, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Queues buildingType near obj for the player's AI. angle is in degrees and may be 361 or 362. */
 //-------------------------------------------------------------------------------------------------
-static void clpBuildNearObject(Player *player, const AsciiString &buildingType, const Object *obj, Real angle)
+static void clpBuildNearObject(Player *player, const AsciiString &buildingType, const Object *obj, Real angle, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	AIPlayer *ai = player->getAIPlayer();
 	if( !ai || !obj )
@@ -387,7 +515,7 @@ static void clpBuildNearObject(Player *player, const AsciiString &buildingType, 
 	{
 		return;
 	}
-	ai->clpBuildNearPosition( tmpl, obj->getPosition(), angle * (PI / 180.0f) );
+	ai->clpBuildNearPosition( tmpl, obj->getPosition(), angle * (PI / 180.0f), buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -449,7 +577,7 @@ Bool AIPlayer::clpTrainUnit(const ThingTemplate *thing)
 }
 
 //-------------------------------------------------------------------------------------------------
-void AIPlayer::clpBuildNearPosition(const ThingTemplate *tmpl, const Coord3D *location, Real angle)
+void AIPlayer::clpBuildNearPosition(const ThingTemplate *tmpl, const Coord3D *location, Real angle, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if( !tmpl || !location )
 	{
@@ -463,14 +591,14 @@ void AIPlayer::clpBuildNearPosition(const ThingTemplate *tmpl, const Coord3D *lo
 	if( found )
 	{
 		pos.z = 0;
-		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle );
+		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies );
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Tries the team first, then every other instance of its prototype. */
 //-------------------------------------------------------------------------------------------------
-void AIPlayer::clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real angle)
+void AIPlayer::clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real angle, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if( !tmpl || !team )
 	{
@@ -508,7 +636,7 @@ void AIPlayer::clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real a
 	if( found )
 	{
 		pos.z = 0;
-		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle );
+		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies );
 	}
 }
 
@@ -516,7 +644,7 @@ void AIPlayer::clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real a
 /** Stock buildBySupplies with a script angle. Supply centers face their dock and skip docks that
 	already have one queued. */
 //-------------------------------------------------------------------------------------------------
-void AIPlayer::clpBuildBySupplies(Int minimumCash, const ThingTemplate *tTemplate, Real angle, Bool requiresSupplies)
+void AIPlayer::clpBuildBySupplies(Int minimumCash, const ThingTemplate *tTemplate, Real angle, Bool requiresSupplies, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if( !tTemplate )
 	{
@@ -590,7 +718,7 @@ void AIPlayer::clpBuildBySupplies(Int minimumCash, const ThingTemplate *tTemplat
 	if( valid )
 	{
 		newPos.z = 0;
-		m_player->addToPriorityBuildList( tTemplate->getName(), &newPos, angle, bestSupplyWarehouse->getID(), requiresSupplies );
+		m_player->addToPriorityBuildList( tTemplate->getName(), &newPos, angle, bestSupplyWarehouse->getID(), requiresSupplies, buildOnce, ignoreNearbyEnemies );
 	}
 	else
 	{
@@ -839,7 +967,7 @@ Bool AIPlayer::clpComputeSuperweaponTargetType(const SpecialPowerTemplate *power
 /** Stock buildAIBaseDefenseStructure on baseOwner's defense circle, scaled by percent and turned by
 	rotation degrees. The structure goes into this player's build list and baseOwner's slots advance. */
 //-------------------------------------------------------------------------------------------------
-void AISkirmishPlayer::clpBuildBaseDefense(const AsciiString &thingName, Bool flank, Real rotation, Real percent, AISkirmishPlayer *baseOwner)
+void AISkirmishPlayer::clpBuildBaseDefense(const AsciiString &thingName, Bool flank, Real rotation, Real percent, AISkirmishPlayer *baseOwner, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	const ThingTemplate *tTemplate = TheThingFactory->findTemplate( thingName, FALSE );
 	if( !tTemplate || !baseOwner )
@@ -969,7 +1097,7 @@ void AISkirmishPlayer::clpBuildBaseDefense(const AsciiString &thingName, Bool fl
 		}
 		if( canBuild )
 		{
-			m_player->addToPriorityBuildList( thingName, &buildPos, placeAngle );
+			m_player->addToPriorityBuildList( thingName, &buildPos, placeAngle, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies );
 			break;
 		}
 	}
@@ -978,7 +1106,7 @@ void AISkirmishPlayer::clpBuildBaseDefense(const AsciiString &thingName, Bool fl
 //-------------------------------------------------------------------------------------------------
 /** Stock buildSpecificAIBuilding, except the entry closest to an idle dozer wins instead of the first. */
 //-------------------------------------------------------------------------------------------------
-void AISkirmishPlayer::clpBuildSpecificBuildingNearDozer(const AsciiString &thingName)
+void AISkirmishPlayer::clpBuildSpecificBuildingNearDozer(const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	std::vector<const Object *> dozers;
 	for( Player::PlayerTeamList::const_iterator it = m_player->getPlayerTeams()->begin(); it != m_player->getPlayerTeams()->end(); ++it )
@@ -1021,7 +1149,8 @@ void AISkirmishPlayer::clpBuildSpecificBuildingNearDozer(const AsciiString &thin
 			continue;
 		}
 		found = TRUE;
-		if( TheGameLogic->findObjectByID( info->getObjectID() ) || info->isPriorityBuild() )
+		Object *building = TheGameLogic->findObjectByID( info->getObjectID() );
+		if( (building && (!info->hasUsedOneBuild() || building->getControllingPlayer() == m_player)) || info->isPriorityBuild() )
 		{
 			continue;
 		}
@@ -1042,6 +1171,15 @@ void AISkirmishPlayer::clpBuildSpecificBuildingNearDozer(const AsciiString &thin
 
 	if( closestInfo )
 	{
+		if (buildOnce)
+		{
+			closestInfo->limitToOneBuild();
+		}
+		else
+		{
+			closestInfo->clearBuildOnce();
+		}
+		closestInfo->setIgnoreNearbyEnemies(ignoreNearbyEnemies);
 		closestInfo->markPriorityBuild();
 		m_buildDelay = 0;
 		AsciiString buildingStr = "Queueing building '";
@@ -1093,7 +1231,7 @@ void ScriptActions::doPlayerBuildUnit(const AsciiString& unitName, const AsciiSt
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildObjectNearestTeamAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName, Real angle)
+void ScriptActions::doBuildObjectNearestTeamAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName, Real angle, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *player = TheScriptEngine->getPlayerFromAsciiString( playerName );
 	Team *team = TheScriptEngine->getTeamNamed( teamName );
@@ -1112,11 +1250,11 @@ void ScriptActions::doBuildObjectNearestTeamAngle(const AsciiString& playerName,
 	{
 		return;
 	}
-	ai->clpBuildNearestTeam( tmpl, team, angle * (PI / 180.0f) );
+	ai->clpBuildNearestTeam( tmpl, team, angle * (PI / 180.0f), buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildSupplyCenterAngle(const AsciiString& player, const AsciiString& buildingType, Int cash, Real angle, Bool requiresSupplies)
+void ScriptActions::doBuildSupplyCenterAngle(const AsciiString& player, const AsciiString& buildingType, Int cash, Real angle, Bool requiresSupplies, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *thePlayer = TheScriptEngine->getPlayerFromAsciiString( player );
 	if( !thePlayer )
@@ -1134,11 +1272,11 @@ void ScriptActions::doBuildSupplyCenterAngle(const AsciiString& player, const As
 	{
 		return;
 	}
-	ai->clpBuildBySupplies( cash, tmpl, angle * (PI / 180.0f), requiresSupplies );
+	ai->clpBuildBySupplies( cash, tmpl, angle * (PI / 180.0f), requiresSupplies, buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildObjectNearestTypeAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, Real angle, Int selectionMode)
+void ScriptActions::doBuildObjectNearestTypeAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, Real angle, Int selectionMode, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *player = TheScriptEngine->getPlayerFromAsciiString( playerName );
 	Coord3D startPos;
@@ -1147,11 +1285,11 @@ void ScriptActions::doBuildObjectNearestTypeAngle(const AsciiString& playerName,
 		return;
 	}
 	Object *bestObj = clpSelectObject( &startPos, nullptr, objectType, selectionMode );
-	clpBuildNearObject( player, buildingType, bestObj, angle );
+	clpBuildNearObject( player, buildingType, bestObj, angle, buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildObjectNearestKindOfAngle(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, Real angle, Int selectionMode)
+void ScriptActions::doBuildObjectNearestKindOfAngle(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, Real angle, Int selectionMode, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *player = TheScriptEngine->getPlayerFromAsciiString( playerName );
 	Coord3D startPos;
@@ -1162,11 +1300,11 @@ void ScriptActions::doBuildObjectNearestKindOfAngle(const AsciiString& playerNam
 	PartitionFilterAcceptByKindOf filterKindOf( MAKE_KINDOF_MASK( (KindOfType)kindOf ), KINDOFMASK_NONE );
 	PartitionFilter *filters[] = { &filterKindOf, nullptr };
 	Object *bestObj = clpSelectObject( &startPos, filters, AsciiString::TheEmptyString, selectionMode );
-	clpBuildNearObject( player, buildingType, bestObj, angle );
+	clpBuildNearObject( player, buildingType, bestObj, angle, buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildObjectNearestTypeAngleArea(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, const AsciiString& triggerArea, Real angle, Int selectionMode)
+void ScriptActions::doBuildObjectNearestTypeAngleArea(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, const AsciiString& triggerArea, Real angle, Int selectionMode, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *player = TheScriptEngine->getPlayerFromAsciiString( playerName );
 	PolygonTrigger *trigger = TheScriptEngine->getQualifiedTriggerAreaByName( triggerArea );
@@ -1178,11 +1316,11 @@ void ScriptActions::doBuildObjectNearestTypeAngleArea(const AsciiString& playerN
 	PartitionFilterPolygonTrigger filterArea( trigger );
 	PartitionFilter *filters[] = { &filterArea, nullptr };
 	Object *bestObj = clpSelectObject( &startPos, filters, objectType, selectionMode );
-	clpBuildNearObject( player, buildingType, bestObj, angle );
+	clpBuildNearObject( player, buildingType, bestObj, angle, buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildObjectNearestKindOfAngleArea(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, const AsciiString& triggerArea, Real angle, Int selectionMode)
+void ScriptActions::doBuildObjectNearestKindOfAngleArea(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, const AsciiString& triggerArea, Real angle, Int selectionMode, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *player = TheScriptEngine->getPlayerFromAsciiString( playerName );
 	PolygonTrigger *trigger = TheScriptEngine->getQualifiedTriggerAreaByName( triggerArea );
@@ -1195,7 +1333,7 @@ void ScriptActions::doBuildObjectNearestKindOfAngleArea(const AsciiString& playe
 	PartitionFilterPolygonTrigger filterArea( trigger );
 	PartitionFilter *filters[] = { &filterKindOf, &filterArea, nullptr };
 	Object *bestObj = clpSelectObject( &startPos, filters, AsciiString::TheEmptyString, selectionMode );
-	clpBuildNearObject( player, buildingType, bestObj, angle );
+	clpBuildNearObject( player, buildingType, bestObj, angle, buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1295,7 +1433,7 @@ void ScriptActions::doSkirmishFireSpecialPowerAtMostCostType(const AsciiString& 
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doAIPlayerBuildDefenseStructureFromVector(Bool flank, Real rotation, Real percent)
+void ScriptActions::doAIPlayerBuildDefenseStructureFromVector(Bool flank, Real rotation, Real percent, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *player = TheScriptEngine->getCurrentPlayer();
 	AISkirmishPlayer *skirmishAI = clpGetSkirmishAI( player );
@@ -1307,12 +1445,12 @@ void ScriptActions::doAIPlayerBuildDefenseStructureFromVector(Bool flank, Real r
 	AsciiString defense = clpPickBaseDefense( player );
 	if( defense.isNotEmpty() )
 	{
-		skirmishAI->clpBuildBaseDefense( defense, flank, rotation, percent, skirmishAI );
+		skirmishAI->clpBuildBaseDefense( defense, flank, rotation, percent, skirmishAI, buildOnce, ignoreNearbyEnemies );
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doAIPlayerBuildDefenseStructureFromVectorAtPlayer(Bool flank, Real rotation, Real percent, const AsciiString& playerName)
+void ScriptActions::doAIPlayerBuildDefenseStructureFromVectorAtPlayer(Bool flank, Real rotation, Real percent, const AsciiString& playerName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *player = TheScriptEngine->getCurrentPlayer();
 	AISkirmishPlayer *skirmishAI = clpGetSkirmishAI( player );
@@ -1325,7 +1463,7 @@ void ScriptActions::doAIPlayerBuildDefenseStructureFromVectorAtPlayer(Bool flank
 	AsciiString defense = clpPickBaseDefense( player );
 	if( defense.isNotEmpty() )
 	{
-		skirmishAI->clpBuildBaseDefense( defense, flank, rotation, percent, targetAI );
+		skirmishAI->clpBuildBaseDefense( defense, flank, rotation, percent, targetAI, buildOnce, ignoreNearbyEnemies );
 	}
 }
 
@@ -1394,7 +1532,7 @@ void ScriptActions::doAIClearBuildList(const AsciiString& player)
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doAIAddToBuildList(const AsciiString& player, const AsciiString& object, Coord3D* coords, Real angle, BOOLEAN initbuilt, INT rebuildTimes, BOOLEAN exactPositionOnly)
+void ScriptActions::doAIAddToBuildList(const AsciiString& player, const AsciiString& object, Coord3D* coords, Real angle, BOOLEAN initbuilt, INT rebuildTimes, BOOLEAN exactPositionOnly, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *thePlayer = TheScriptEngine->getPlayerFromAsciiString( player );
 	if( !thePlayer || !coords )
@@ -1416,8 +1554,16 @@ void ScriptActions::doAIAddToBuildList(const AsciiString& player, const AsciiStr
 	info->setLocation( *coords );
 	info->setAngle( bAngle );
 	info->setExactPositionOnly( exactPositionOnly );
-	// -1 wraps to UNLIMITED_REBUILDS.
-	info->setNumRebuilds( (UnsignedInt)rebuildTimes );
+	info->setIgnoreNearbyEnemies(ignoreNearbyEnemies);
+	if (buildOnce)
+	{
+		info->limitToOneBuild(initbuilt);
+	}
+	else
+	{
+		// -1 wraps to UNLIMITED_REBUILDS.
+		info->setNumRebuilds( (UnsignedInt)rebuildTimes );
+	}
 	info->setObjectTimestamp( TheGameLogic->getFrame() );
 
 	if( initbuilt )

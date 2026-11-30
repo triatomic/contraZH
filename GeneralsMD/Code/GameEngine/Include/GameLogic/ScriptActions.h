@@ -128,13 +128,15 @@ protected:
 	void doCreateObject(const AsciiString& objectName, const AsciiString& thingName, const AsciiString& team, Coord3D *pos, Real angle);
 	void doAttack(const AsciiString& attackerName, const AsciiString& victimName);
 	void doNamedAttack(const AsciiString& attackerName, const AsciiString& victimName);
-	void doBuildBuilding(const AsciiString& buildingType);
-	void doBuildSupplyCenter(const AsciiString& playerName, const AsciiString& buildingType, Int cash, Bool requiresSupplies);
-	void doBuildObjectNearestTeam( const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName );
+	void doBuildBuilding(const AsciiString& buildingType, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildSupplyCenter(const AsciiString& playerName, const AsciiString& buildingType, Int cash, Bool requiresSupplies, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildObjectNearestTeam( const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName, Bool buildOnce = false, Bool ignoreNearbyEnemies = false );
 	void doBuildUpgrade(const AsciiString& playerName, const AsciiString& upgrade);
-	void doBuildBaseDefense(Bool flank);
-	void doBuildBaseStructure(const AsciiString& buildingType, Bool flank);
-	void doBuildShipyard(const AsciiString& buildingType);
+	void doBuildBaseDefense(Bool flank, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildBaseStructure(const AsciiString& buildingType, Bool flank, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildNearApproachPath(const AsciiString& buildingType, const AsciiString& pathType, Real distancePercent,
+		Bool fromEnemy, Real variance, Bool buildOnce, Bool ignoreNearbyEnemies);
+	void doBuildShipyard(const AsciiString& buildingType, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 	void createUnitOnTeamAt(const AsciiString& unitName, const AsciiString& objType, const AsciiString& teamName, const AsciiString& waypoint);
 	void doNamedAttackArea(const AsciiString& unitName, const AsciiString& areaName);
 	void doNamedAttackTeam(const AsciiString& unitName, const AsciiString& teamName);
@@ -392,12 +394,12 @@ protected:
 	Bool executeCLPAction( ScriptAction *pAction );
 	void doPlayerSurrender(const AsciiString& playerName);
 	void doPlayerBuildUnit(const AsciiString& unitName, const AsciiString& playerName);
-	void doBuildObjectNearestTeamAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName, Real angle);
-	void doBuildSupplyCenterAngle(const AsciiString& player, const AsciiString& buildingType, Int cash, Real angle, Bool requiresSupplies);
-	void doBuildObjectNearestTypeAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, Real angle, Int selectionMode);
-	void doBuildObjectNearestKindOfAngle(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, Real angle, Int selectionMode);
-	void doBuildObjectNearestTypeAngleArea(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, const AsciiString& triggerArea, Real angle, Int selectionMode);
-	void doBuildObjectNearestKindOfAngleArea(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, const AsciiString& triggerArea, Real angle, Int selectionMode);
+	void doBuildObjectNearestTeamAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& teamName, Real angle, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildSupplyCenterAngle(const AsciiString& player, const AsciiString& buildingType, Int cash, Real angle, Bool requiresSupplies, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildObjectNearestTypeAngle(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, Real angle, Int selectionMode, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildObjectNearestKindOfAngle(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, Real angle, Int selectionMode, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildObjectNearestTypeAngleArea(const AsciiString& playerName, const AsciiString& buildingType, const AsciiString& objectType, const AsciiString& triggerArea, Real angle, Int selectionMode, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doBuildObjectNearestKindOfAngleArea(const AsciiString& playerName, const AsciiString& buildingType, Int kindOf, const AsciiString& triggerArea, Real angle, Int selectionMode, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 	void doTeamMoveRelative(const AsciiString& teamName, Coord3D* coords);
 	void doUnitMoveRelative(const AsciiString& unitName, Coord3D* coords);
 	void doTeamMoveNearestBelongingToPlayer(const AsciiString& teamName, const AsciiString& objectType, const AsciiString& playerName, Int selectionMode);
@@ -445,8 +447,8 @@ protected:
 	void doPlayerSellAllBuildingsType(const AsciiString& playerName, const AsciiString& objectType);
 	void doPlayerSellAllBuildingsArea(const AsciiString& playerName, const AsciiString& triggerArea);
 	void doPlayerSellAllBuildingsTypeArea(const AsciiString& playerName, const AsciiString& objectType, const AsciiString& triggerArea);
-	void doAIPlayerBuildDefenseStructureFromVector(Bool flank, Real rotation, Real percent);
-	void doAIPlayerBuildDefenseStructureFromVectorAtPlayer(Bool flank, Real rotation, Real percent, const AsciiString& playerName);
+	void doAIPlayerBuildDefenseStructureFromVector(Bool flank, Real rotation, Real percent, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void doAIPlayerBuildDefenseStructureFromVectorAtPlayer(Bool flank, Real rotation, Real percent, const AsciiString& playerName, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 	void doAIPlayerAddBaseDefenseStructure(const AsciiString& objectType);
 	void doAIPlayerRemoveBaseDefenseStructure(const AsciiString& objectType);
 	void doTeamAttackType(const AsciiString& teamName, const AsciiString& objectType, Int selectionMode);
@@ -515,7 +517,7 @@ protected:
 	void doTeamSendToRepairType(const AsciiString& teamName, const AsciiString& objectType, Bool sendBackFullHP);
 	void doSetAIDataClosestBuildingToDozerPriority(Bool isUsing);
 	void doAIClearBuildList(const AsciiString& player);
-	void doAIAddToBuildList(const AsciiString& player, const AsciiString& object, Coord3D* coords, Real angle, BOOLEAN initbuilt, INT rebuildTimes, BOOLEAN exactPositionOnly);
+	void doAIAddToBuildList(const AsciiString& player, const AsciiString& object, Coord3D* coords, Real angle, BOOLEAN initbuilt, INT rebuildTimes, BOOLEAN exactPositionOnly, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 	void doTransferAreaToPlayer(const AsciiString& areaName, const AsciiString& playerName);
 
 };

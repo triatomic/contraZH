@@ -933,6 +933,10 @@ m_isSupplyBuilding(false),
 m_desiredGatherers(0),
 m_currentGatherers(0),
 m_automaticallyBuild(true),
+#if RTS_ZEROHOUR
+m_buildOnce(false),
+m_ignoreNearbyEnemies(false),
+#endif
 m_priorityBuild(false),
 m_exactPositionOnly(false),
 m_buildingName(AsciiString::TheEmptyString)
@@ -1035,7 +1039,7 @@ void BuildListInfo::xfer( Xfer *xfer )
 
 	// version
 #if RTS_ZEROHOUR
-	XferVersion currentVersion = 5;
+	XferVersion currentVersion = 6;
 #else
 	XferVersion currentVersion = 2;
 #endif
@@ -1088,6 +1092,11 @@ void BuildListInfo::xfer( Xfer *xfer )
 	else if (xfer->getXferMode() == XFER_LOAD)
 	{
 		m_initialBuildCashReserve = 0;
+	}
+	if (version >= 6)
+	{
+		xfer->xferBool(&m_buildOnce);
+		xfer->xferBool(&m_ignoreNearbyEnemies);
 	}
 #endif
 

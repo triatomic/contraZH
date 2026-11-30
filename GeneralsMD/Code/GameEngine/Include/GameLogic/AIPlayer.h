@@ -182,13 +182,13 @@ public: // AIPlayer interface, may be overridden by AISkirmishPlayer.  jba.
 
 	virtual void buildSpecificAITeam(TeamPrototype *teamProto, Bool priorityBuild); ///< Builds this team immediately.
 
-	virtual void buildAIBaseDefense(Bool flank); ///< Builds base defense on front or flank of base.
+	virtual void buildAIBaseDefense(Bool flank, Bool buildOnce = false, Bool ignoreNearbyEnemies = false); ///< Builds base defense on front or flank of base.
 
-	virtual void buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank); ///< Builds base defense on front or flank of base.
+	virtual void buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce = false, Bool ignoreNearbyEnemies = false); ///< Builds base defense on front or flank of base.
 
-	virtual void buildSpecificAIBuilding(const AsciiString &thingName); ///< Builds this building as soon as possible.
+	virtual void buildSpecificAIBuilding(const AsciiString &thingName, Bool buildOnce = false, Bool ignoreNearbyEnemies = false); ///< Builds this building as soon as possible.
 
-	virtual void buildAIShipyard(const AsciiString& thingName); ///< Build structure at shipyard location
+	virtual void buildAIShipyard(const AsciiString& thingName, Bool buildOnce = false, Bool ignoreNearbyEnemies = false); ///< Build structure at shipyard location
 
 	virtual void recruitSpecificAITeam(TeamPrototype *teamProto, Real recruitRadius); ///< Builds this team immediately.
 
@@ -204,8 +204,8 @@ public:
 	/// Difficulty level for this player.
 	GameDifficulty getAIDifficulty() const;
 	void setAIDifficulty(GameDifficulty difficulty) {m_difficulty = difficulty;}
-	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool requiresSupplies); ///< Builds a building by supplies.
-	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team );
+	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool requiresSupplies, Bool buildOnce = false, Bool ignoreNearbyEnemies = false); ///< Builds a building by supplies.
+	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team, Bool buildOnce = false, Bool ignoreNearbyEnemies = false );
 	Object *findActiveSupplyNear(Object *center) const;
 	Object *findActiveSupplyNear(const Coord3D *position) const;
 	void developSecureSite(const ThingTemplate *building, Int reserve, Int limit, const ThingTemplate *supplyType);
@@ -238,9 +238,9 @@ public:
 
 	// CLP_AI script support, defined in ScriptActionsCLPAI.cpp. Angles are in radians.
 	Bool clpTrainUnit(const ThingTemplate *thing);
-	void clpBuildNearPosition(const ThingTemplate *tmpl, const Coord3D *location, Real angle);
-	void clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real angle);
-	void clpBuildBySupplies(Int minimumCash, const ThingTemplate *tmpl, Real angle, Bool requiresSupplies);
+	void clpBuildNearPosition(const ThingTemplate *tmpl, const Coord3D *location, Real angle, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real angle, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void clpBuildBySupplies(Int minimumCash, const ThingTemplate *tmpl, Real angle, Bool requiresSupplies, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 	Bool clpComputeSuperweaponTargetType(const SpecialPowerTemplate *power, Coord3D *retPos, Int playerNdx, Real weaponRadius, const AsciiString &objectType);
 	Object *clpFindSupplyCenter(Int minimumCash);
 
@@ -263,7 +263,7 @@ protected:
 	virtual Bool selectTeamToReinforce( Int minPriority );			///< determine the next team to reinforce
 	virtual Bool startTraining( WorkOrder *order, Bool busyOK, AsciiString teamName);	///< find a production building that can handle the order, and start building
 	virtual Bool isAGoodIdeaToBuildTeam( TeamPrototype *proto );		///< return true if team should be built
-	void buildSpecificBuildingNearPosition(const ThingTemplate *tTemplate, const Coord3D *location, ObjectID supplySource);
+	void buildSpecificBuildingNearPosition(const ThingTemplate *tTemplate, const Coord3D *location, ObjectID supplySource, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 	Bool canBuildAtSupplySite(ObjectID sourceID) const;
 	Bool hasSupplyCenterAtSite(ObjectID sourceID, const Coord3D *sourcePosition, Real legacyRadius, Bool includePending);
 	virtual void processBaseBuilding();		///< do base-building behaviors

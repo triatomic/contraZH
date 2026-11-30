@@ -814,6 +814,10 @@ void AIPlayer::processBaseBuilding()
 					priorID = info->getObjectID();
 					info->setObjectID(INVALID_ID);
 					info->setObjectTimestamp(TheGameLogic->getFrame()+1);
+					if (info->hasUsedOneBuild())
+					{
+						continue;
+					}
 					// Scan for a GLA hole.	KINDOF_REBUILD_HOLE
 					Object *obj;
 					for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() ) {
@@ -861,6 +865,10 @@ void AIPlayer::processBaseBuilding()
 						info->setObjectTimestamp(TheGameLogic->getFrame()+1);
 					}
 				}
+			}
+			if (info->hasUsedOneBuild())
+			{
+				continue;
 			}
 			if (info->getObjectID()==INVALID_ID && info->getObjectTimestamp()>0) {
 				// this object was built at some time, and got destroyed at or near objectTimestamp.
@@ -1947,7 +1955,7 @@ Bool AIPlayer::selectTeamToBuild()
 // ------------------------------------------------------------------------------------------------
 /** Build a specific team.  If priorityBuild, put at front of queue with priority set. */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::buildSpecificAIBuilding(const AsciiString &thingName)
+void AIPlayer::buildSpecificAIBuilding(const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	//
 	AsciiString teamStr = "Error : Solo ai doesn't support BuildSpecificBuilding. '";
@@ -1959,7 +1967,7 @@ void AIPlayer::buildSpecificAIBuilding(const AsciiString &thingName)
 // ------------------------------------------------------------------------------------------------
 /** Build a structure at shipyard location */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::buildAIShipyard(const AsciiString &thingName)
+void AIPlayer::buildAIShipyard(const AsciiString &thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	//
 	AsciiString teamStr = "Error : Solo ai doesn't support BuildShipyard. '";
@@ -2068,7 +2076,7 @@ void AIPlayer::buildUpgrade(const AsciiString &upgrade)
 // ------------------------------------------------------------------------------------------------
 /** Build a supply center near a supply source with minimumCash or more resources. */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bool requiresSupplies)
+void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bool requiresSupplies, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	const ThingTemplate* tTemplate = TheThingFactory->findTemplate(thingName);
 	if (!tTemplate)
@@ -2227,7 +2235,7 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 			return;
 		}
 		location.z = 0; // All build list locations are ground relative.
-		m_player->addToPriorityBuildList(thingName, &location, angle, bestSupplyWarehouse->getID(), requiresSupplies);
+		m_player->addToPriorityBuildList(thingName, &location, angle, bestSupplyWarehouse->getID(), requiresSupplies, buildOnce, ignoreNearbyEnemies);
 		m_curWarehouseID = bestSupplyWarehouse->getID();
 	}
 }
@@ -2341,7 +2349,7 @@ Bool AIPlayer::calcClosestConstructionZoneLocation( const ThingTemplate *constru
 // ------------------------------------------------------------------------------------------------
 /** Build a specific building nearest specified team. */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team )
+void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team, Bool buildOnce, Bool ignoreNearbyEnemies )
 {
 	const ThingTemplate *tTemplate = TheThingFactory->findTemplate( thingName );
 
@@ -2358,7 +2366,7 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 		return;
 	}
 
-	buildSpecificBuildingNearPosition(tTemplate, location, INVALID_ID);
+	buildSpecificBuildingNearPosition(tTemplate, location, INVALID_ID, buildOnce, ignoreNearbyEnemies);
 }
 
 Object *AIPlayer::findActiveSupplyNear(Object *center) const
@@ -2598,7 +2606,7 @@ void AIPlayer::maintainSupplyTruckDefense(const AsciiString &thingName, Object *
 	buildSpecificBuildingNearPosition(building, truck->getPosition(), source->getID());
 }
 
-void AIPlayer::buildSpecificBuildingNearPosition(const ThingTemplate *tTemplate, const Coord3D *location, ObjectID supplySource)
+void AIPlayer::buildSpecificBuildingNearPosition(const ThingTemplate *tTemplate, const Coord3D *location, ObjectID supplySource, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Real angle = getSkirmishPlacementAngle(tTemplate, *location, tTemplate->getPlacementViewAngle());
 
@@ -2671,8 +2679,8 @@ void AIPlayer::buildSpecificBuildingNearPosition(const ThingTemplate *tTemplate,
 	if( valid )
 	{
 		newPos.z = 0; // All build list locations are ground relative.
-		m_player->addToPriorityBuildList( tTemplate->getName(), &newPos, angle, supplySource, supplySource != INVALID_ID );
-		if (supplySource != INVALID_ID)
+		m_player->addToPriorityBuildList( tTemplate->getName(), &newPos, angle, supplySource, supplySource != INVALID_ID, buildOnce, ignoreNearbyEnemies );
+		if (supplySource != INVALID_ID && !buildOnce)
 		{
 			m_player->getBuildList()->setNumRebuilds(BuildListInfo::UNLIMITED_REBUILDS);
 		}
@@ -2753,7 +2761,7 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool skipPlanned)
 // ------------------------------------------------------------------------------------------------
 /**  Build a base defense. */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::buildAIBaseDefense(Bool flank)
+void AIPlayer::buildAIBaseDefense(Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	//
 	AsciiString teamStr = "Error : Solo ai doesn't support buildAIBaseDefense. '";
@@ -2763,7 +2771,7 @@ void AIPlayer::buildAIBaseDefense(Bool flank)
 // ------------------------------------------------------------------------------------------------
 /** Build a base defense. */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank)
+void AIPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName, Bool flank, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	//
 	AsciiString teamStr = "Error : Solo ai doesn't support buildAIBaseDefenseStructure. '";

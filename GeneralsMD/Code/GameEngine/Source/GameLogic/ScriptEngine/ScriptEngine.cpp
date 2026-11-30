@@ -5695,6 +5695,40 @@ void ScriptEngine::init()
 
 	initCLPTemplates();
 
+	curTemplate = &m_actionTemplates[ScriptAction::SKIRMISH_BUILD_NEAR_APPROACH_PATH];
+	curTemplate->m_internalName = "SKIRMISH_BUILD_NEAR_APPROACH_PATH";
+	curTemplate->m_uiName = "Skirmish Only_/Build/Build a structure near an approach path.";
+	curTemplate->m_numParameters = 7;
+	curTemplate->m_parameters[0] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[1] = Parameter::SKIRMISH_WAYPOINT_PATH;
+	curTemplate->m_parameters[2] = Parameter::REAL;
+	curTemplate->m_parameters[3] = Parameter::BOOLEAN;
+	curTemplate->m_parameters[4] = Parameter::REAL;
+	curTemplate->m_parameters[5] = Parameter::BOOLEAN;
+	curTemplate->m_parameters[6] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 7;
+	curTemplate->m_uiStrings[0] = "Build structure ";
+	curTemplate->m_uiStrings[1] = " near the skirmish approach path ";
+	curTemplate->m_uiStrings[2] = ". Distance along path (0-100 percent): ";
+	curTemplate->m_uiStrings[3] = ". Measure from the enemy end: ";
+	curTemplate->m_uiStrings[4] = ". Maximum lateral variance (world units): ";
+	curTemplate->m_uiStrings[5] = ". Build once: ";
+	curTemplate->m_uiStrings[6] = ". Ignore nearby enemies: ";
+
+	for (Int action = 0; action < ScriptAction::NUM_ITEMS; ++action)
+	{
+		if (!ScriptAction::hasConstructionOptions(static_cast<ScriptAction::ScriptActionType>(action)))
+		{
+			continue;
+		}
+		ActionTemplate &build = m_actionTemplates[action];
+		build.m_parameters[build.m_numParameters++] = Parameter::BOOLEAN;
+		build.m_parameters[build.m_numParameters++] = Parameter::BOOLEAN;
+		build.m_uiStrings[build.m_numParameters - 2].concat("\nBuild once: ");
+		build.m_uiStrings[build.m_numParameters - 1] = "\nIgnore nearby enemies: ";
+		build.m_numUiStrings = build.m_numParameters;
+	}
+
 	Int i;
 	for (i=0; i<Condition::NUM_ITEMS; i++) {
 		AsciiString str;

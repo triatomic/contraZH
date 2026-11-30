@@ -729,6 +729,7 @@ public:
 		AI_PLAYER_PLACE_APPROACH_TRAPS,
 		PLAYER_RUN_OBJECT_SCRIPT_FOR_TYPE,
 		NAMED_USE_COMMAND_BUTTON,
+		SKIRMISH_BUILD_NEAR_APPROACH_PATH,
 		// add new items here, please
 		NUM_ITEMS
 	};
@@ -766,6 +767,9 @@ public:
 		return nullptr;
 	}
 	Bool hasWarnings() const { return m_hasWarnings;}
+	static Bool hasConstructionOptions(ScriptActionType type);
+	Bool isBuildOnce() const;
+	Bool ignoresNearbyEnemies() const;
 	Int getNumParameters() {return m_numParms;}
 	Int getUiStrings(AsciiString strings[MAX_PARMS]);
 

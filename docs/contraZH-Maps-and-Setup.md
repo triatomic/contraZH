@@ -160,6 +160,13 @@ Choose No when Export Scripts offers to save back to the JSON, then select SCB o
 Both the editor and game must include the new action and condition before using these scripts.
 ([#222](https://github.com/triatomic/contraZH/issues/222))
 
+### AI construction options
+
+* **Build once** allows one construction per script order. The AI can finish an existing scaffold. After the structure is lost, it needs another script order to build again. A later **Build a building** order with Build once off returns the structure to normal rebuilding. For **AI adds a building to its BuildList**, an **Already Built** placement uses the one build.
+* **Ignore nearby enemies** lets the skirmish AI start construction even when it detects enemies at the site. Normal terrain, occupancy, cost, and technology rules still apply.
+* Both options default to off, including when loading older maps and scripts.
+* **Build a structure near an approach path** uses the selected Center, Backdoor, Flank, or Special route toward the skirmish enemy. The distance is a percentage of the linked route measured from the AI's end by default. With **Measure from the enemy end** enabled, 0% starts at the enemy end and 100% reaches the AI's end. **Maximum lateral variance** chooses a random offset to either side in world units. A value of zero starts the placement search on the path.
+
 ### CLP_AI scripts
 
 142 script actions and 67 conditions ported from
