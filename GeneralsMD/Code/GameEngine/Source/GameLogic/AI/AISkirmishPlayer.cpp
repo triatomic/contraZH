@@ -527,9 +527,13 @@ void AISkirmishPlayer::buildSpecificAIBuilding(const AsciiString &thingName, Boo
 				continue; // already marked for priority build.
 			}
 			foundUnbuilt = true;
-			if (buildOnce || info->hasUsedOneBuild())
+			if (buildOnce)
 			{
 				info->limitToOneBuild();
+			}
+			else
+			{
+				info->clearBuildOnce();
 			}
 			info->setIgnoreNearbyEnemies(ignoreNearbyEnemies);
 			info->markPriorityBuild();

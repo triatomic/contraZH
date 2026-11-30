@@ -369,6 +369,7 @@ public:
 		m_buildOnce = true;
 		m_numRebuilds = alreadyBuilt ? 0 : 1;
 	}
+	void clearBuildOnce() {m_buildOnce = false;}
 	void setIgnoreNearbyEnemies(Bool ignore) {m_ignoreNearbyEnemies = ignore;}
 	Bool ignoresNearbyEnemies() const {return m_ignoreNearbyEnemies;}
 	Bool isLimitedToOneBuild() const {return m_buildOnce;}

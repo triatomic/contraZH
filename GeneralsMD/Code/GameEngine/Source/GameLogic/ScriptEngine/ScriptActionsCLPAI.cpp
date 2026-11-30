@@ -1171,9 +1171,13 @@ void AISkirmishPlayer::clpBuildSpecificBuildingNearDozer(const AsciiString &thin
 
 	if( closestInfo )
 	{
-		if (buildOnce || closestInfo->hasUsedOneBuild())
+		if (buildOnce)
 		{
 			closestInfo->limitToOneBuild();
+		}
+		else
+		{
+			closestInfo->clearBuildOnce();
 		}
 		closestInfo->setIgnoreNearbyEnemies(ignoreNearbyEnemies);
 		closestInfo->markPriorityBuild();
