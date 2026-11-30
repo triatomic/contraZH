@@ -5513,14 +5513,12 @@ Path *Pathfinder::internal_findHierarchicalPathImpl( Bool isHuman, const Locomot
 	PathfindLayerEnum layer = TheTerrainLogic->getLayerForDestination(from);
 	PathfindCell *parentCell = getClippedCell( layer,&clipFrom );
 	if (!parentCell) {
-#if defined(GENONLINE)
 #if RETAIL_COMPATIBLE_PATHFINDING
 		if (s_useFixedPathfinding)
 #endif
 		{
 			goalCell->releaseInfo();
 		}
-#endif
 		return nullptr;
 	}
 
@@ -6995,15 +6993,9 @@ Int Pathfinder::checkPathCost(Object *obj, const LocomotorSet& locomotorSet, con
 					cleanOpenAndClosedLists();
 					parentCell->releaseInfo();
 					goalCell->releaseInfo();
-#if defined(GENONLINE)
 					return MAX_COST;
-#endif
 				}
-#if defined(GENONLINE)
 #if RETAIL_COMPATIBLE_PATHFINDING
- 				return cellCount;
-#endif
-#else
  				return cellCount;
 #endif
 			}
@@ -9220,19 +9212,7 @@ Path *Pathfinder::patchPathImpl( const Object *obj, const LocomotorSet& locomoto
 
 	}
 	if (startNode == originalPath->getLastNode()) {
-#if defined(GENONLINE)
 		cleanOpenAndClosedLists();
-#else
-#if RETAIL_COMPATIBLE_PATHFINDING
-		if (!s_useFixedPathfinding) {
-			cleanOpenAndClosedLists();
-		}
-		else
-#endif
-		{
-			parentCell->releaseInfo();
-		}
-#endif
 		return nullptr; // no open nodes.
 	}
 	PathfindCell *candidateGoal;
@@ -9244,11 +9224,7 @@ Path *Pathfinder::patchPathImpl( const Object *obj, const LocomotorSet& locomoto
 		if (s_useFixedPathfinding)
 #endif
 		{
-#if defined(GENONLINE)
 			cleanOpenAndClosedLists();
-#else
-			parentCell->releaseInfo();
-#endif
 		}
 		return nullptr;
 	}
@@ -9483,7 +9459,6 @@ Path *Pathfinder::findAttackPathImpl( const Object *obj, const LocomotorSet& loc
 
 	// determine goal cell
 	PathfindCell *goalCell = getCell( LAYER_GROUND, victimCellNdx.x, victimCellNdx.y );
-#if defined(GENONLINE)
 	if (!goalCell || !goalCell->allocateInfo(victimCellNdx)) {
 #if RETAIL_COMPATIBLE_PATHFINDING
 		if (s_useFixedPathfinding)
@@ -9491,12 +9466,6 @@ Path *Pathfinder::findAttackPathImpl( const Object *obj, const LocomotorSet& loc
 		{
 			parentCell->releaseInfo();
 		}
-#else
-	if (!goalCell)
-		return nullptr;
-
- 	if (!goalCell->allocateInfo(victimCellNdx)) {
-#endif
 		return nullptr;
 	}
 
