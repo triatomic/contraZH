@@ -1,7 +1,62 @@
 # Gameplay Fixes
 
-Always on, no `Options.ini` key. Each entry says whether
+Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
+
+## Team scripts can issue orders after stopping a sequence
+
+Stopping a sequence keeps the team available to later actions in the same script.
+For example, an attack script can cancel an old sequence and then give that team
+a new approach path. Conditions in a called subroutine also keep the calling team,
+so a condition such as `<This Team>` has the same target as the resulting action.
+
+This changes the simulation and can change older replay playback.
+
+## Parallel AI team production
+
+The WorldBuilder action `AI_PLAYER_SET_PARALLEL_TEAM_PRODUCTION` sets the mode for
+one AI player. The default uses one factory per team work order. When enabled,
+eligible idle factories can train units for the same work order at the same time.
+Disabling the mode lets work already assigned to factories finish.
+
+Campaign, challenge, and skirmish scripts can select the mode per player and
+difficulty. Enabling it changes the simulation and requires matching engine
+versions for multiplayer.
+
+## Aircraft weapon upgrades can require parking
+
+`WeaponSetUpgrade` enforces `NeedsParkedAircraft = Yes` when the player orders an upgrade
+and when it completes. If the aircraft leaves its parking spot before an object upgrade
+finishes, the game cancels the upgrade and refunds its cost. This changes the simulation.
+
+Switches that use `RemovesUpgrades` now take effect on the first order in either
+direction. An `OBJECT_UPGRADE` button with `CHECK_LIKE` stays pressed while the unit
+owns that upgrade. Use `GrantUpgradeCreate` to grant the default choice when built.
+
+An upgrade granted while the aircraft is not parked is owned but does not run its
+`NeedsParkedAircraft` module. A new aircraft is still taxiing when `GrantUpgradeCreate` fires,
+so list the alternate switch module before the default one. The alternate can then remove
+the default upgrade on the first order.
+
+## Skirmish AI skips unavailable structures
+
+Skirmish AI checks whether an available builder can construct each candidate before it
+selects a build order. A structure missing from the builders' current command sets
+stays on the build list and can become eligible after an upgrade. Super Weapon General
+can list both power buildings in AIData and build the one unlocked by its branch choice.
+
+This changes the simulation.
+
+## Script control for automatic team reinforcement
+
+- Use **Enable or disable automatic reinforcement** under **Team > AI** to change whether an existing team can receive automatic replacements. The change applies when the AI next looks for a team to reinforce. Replacements already queued can finish.
+
+## AI team hit and run
+
+- Enable **Hit and run** in the WorldBuilder Team Behavior tab. Idle and attack-moving units can join a teammate's attack. The team withdraws along a shared route, and turrets can return fire at enemies in range. Ground units and mobile aircraft such as helicopters can take part. Aircraft with jet AI use their own return-to-airfield behavior.
+- **Attack after** resumes the attack when the chosen percentage of attackers have fired and reloaded in the current volley (default 50%), or after a delay from the start of the retreat (default 5 seconds). If fewer units fired than the reload threshold, the team waits for all of those units to reload.
+- **Retreat after** withdraws the team when the chosen percentage of attackers have fired (default 50%), or after a delay from the first shot of the current volley (default 5 seconds).
+- Use **Enable or disable hit-and-run behavior** under **Team > AI** to change the setting on a team during play.
 
 ## AI construction uses legal, reachable sites
 
@@ -32,6 +87,25 @@ Map `AIData` overrides can change the distances. Larger searches check more cand
 
 This changes the simulation and can change older replay playback. Multiplayer clients need
 matching engine versions.
+
+## AI builds at valid team positions
+
+The build-nearest-team script action queues construction at the team position when
+that position is clear and its terrain allows the building. Otherwise the AI searches
+nearby as before.
+
+The skirmish AI's sneak attack follows the same rule. When the spot it picks is clear and
+buildable, the attack goes there. Before, the AI fired a sneak attack only when that spot
+was blocked and a nearby site was found, so GLA skirmish AI now uses it more often.
+
+This changes the simulation and can change older replay playback. ([#273](https://github.com/triatomic/contraZH/issues/273))
+
+## Black Lotus cash hacking stops when the target is destroyed
+
+Black Lotus stops hacking when the target building is destroyed or reduced to a rebuild hole.
+She plays her cash hack completion line after each successful withdrawal.
+
+This changes the simulation and can change older replay playback. ([#252](https://github.com/triatomic/contraZH/issues/252))
 
 ## The Demolisher keeps attacking after its first shot
 
@@ -85,6 +159,50 @@ to curved and linear flight paths, including projectiles that tumble or keep a f
 
 Changes the simulation and older replay playback for affected shots.
 
+## Capture orders stop when ownership changes
+
+Infantry and Black Lotus abandon capture orders when the building becomes theirs or an ally's,
+even while they are still approaching. Units hunting with a capture ability can then look for
+another target.
+
+## AI supply centers count their collectors and queues
+
+`ResourceGatherersEasy`, `ResourceGatherersNormal` and `ResourceGatherersHard` set the target
+number of collectors per supply center. The target includes collectors that come with the center.
+The AI counts active collectors and queued replacements, moves available collectors to centers
+that are short, and fills remaining vacancies at those centers. Mobile supply truck crews count
+toward their own workforce.
+
+## Scripted building commands respect prerequisites
+
+Team command-button scripts can use a building's abilities once construction finishes.
+Upgrade commands check funds, required sciences and queue space. A command that fails these
+checks must be issued again. Special powers still fire regardless of their timer, required
+science and cost, as in retail.
+
+## AI anti-air units keep moving between shots
+
+AI units following attack waypoints or attack-moving keep moving past aircraft outside
+weapon range. They stop to fire at aircraft in range, and can switch away from a lower
+priority ground target. Saved units regain their scripted attack priorities on load.
+
+## Tunnel evacuation requires an open endpoint
+
+AI tunnel guards and evacuation orders use completed, registered tunnel entrances.
+An unfinished entrance cannot unload units from the shared network.
+
+## AI supply sites track their warehouse
+
+The standard and rotated supply placement actions can rebuild after their warehouse runs
+dry, so the first supply center can keep unlocking prerequisite buildings. Use **Build
+near a supply source and rebuild while supplies remain** for expansion centers. Its
+standard and rotated versions skip rebuilding when the selected warehouse is empty,
+missing, or enemy-owned.
+
+A planned rebuild reserves its warehouse so placement scripts look for another site.
+The warehouse and rebuild rule survive save and load. Older saves without a warehouse
+association use the planned center's position to check reservations.
+
 ## AI supply sources respect allied bases
 
 AI supply construction skips sources already occupied by another player's supply center or
@@ -94,6 +212,11 @@ allied structures, so an ally's base supplies are protected before its supply ce
 GLA trucks using the [nearest-free-supply actions](contraZH-Maps-and-Setup.md#move-to-a-free-supply-source)
 reserve separate sources while travelling and keep valid assignments after arrival.
 ([#220](https://github.com/triatomic/contraZH/issues/220))
+
+## Supply center orders account for clustered piles
+
+When the AI chooses a supply site, an existing or queued center covers the nearby piles
+at that site. Separate permanent docks can each have a supply center.
 
 ## GLA supply trucks keep their sources and workers
 
@@ -116,8 +239,48 @@ replaces workers at each truck. Workers gather from that truck's source and unlo
 producer truck. Living and queued workers count toward each truck's crew limit. The migrated
 GLA scripts use one repeatable truck template per faction instead of four numbered slots.
 
+When no free idle builder is available, GLA AI can recruit a worker from a supply truck
+for construction. The original truck fills the vacancy through its normal crew production.
+
 Changes the simulation and requires the matching migrated skirmish scripts.
 ([#222](https://github.com/triatomic/contraZH/issues/222))
+
+## Team health script condition
+
+The `TEAM_HAS_HEALTHY_OBJECT_TYPE` condition checks a team for a living unit of a specified type or list at or above a minimum health percentage.
+
+## Scripted base emergencies
+
+`AI_PLAYER_SET_BASE_DEFENSE` sets the defended area, the distance to watch outside its edge, and a threshold for the build cost of visible enemy ground forces. The alert clears after five seconds below half the threshold.
+
+`AI_PLAYER_SET_BASE_EVACUATION_POWER` registers a special power, danger radius, and wait for a player and area. Hostile launches that overlap the defended area scatter mobile units toward the base perimeter. The units return after the last registered strike expires.
+
+## Scripted construction power placement
+
+`TEAM_PLACE_CONSTRUCTION_POWER_NEAR_ENEMY` finds a legal landing position on the launcher’s side of the enemy perimeter. Placement checks run without drawing red tiles. An idle launcher can move closer when a legal target is outside its firing range.
+
+## Scripted perimeter scouting
+
+`AI_PLAYER_SCOUT_BASE_APPROACHES` can assign scouts to perimeter and forward supply positions. It rotates scan targets and spaces scans from multiple ready vehicles.
+
+## Skirmish structure staffing and secure development
+
+Scripted staffing fills owned garrisons and can replace an inert placeholder rider. AI defenses can rotate to face the enemy when the footprint fits.
+
+Secure development tracks local safety and rechecks cash reserves before construction. Its safety timer and cooldown survive a save and load.
+
+## Supply center footprint checks
+
+Skirmish supply center placement checks finished centers and scaffolds owned by every player. The footprint check also runs when the builder starts construction.
+
+## Area attacks honor nearby target priorities
+
+Skirmish units assigned a priority set by an object-type script can switch to a higher-priority
+target outside their attack area. Ordinary area attacks retain their scripted boundaries.
+
+## Scripted supply escorts
+
+A team can guard a moving supply truck. Supply defense orders can share a site across nearby piles and rebuild while their assigned source has supplies.
 
 ## Recycled supply centers accept automatic deliveries
 
@@ -346,6 +509,27 @@ no longer treat rubble and broken bridge pieces as reachable.
 
 Changes build legality and pathfinding; affects replays.
 
+## AI construction waits for replacement builders
+
+Campaign and skirmish AI check builder availability once per construction pass. When
+no builder remains, the AI can request a replacement without searching for one again
+at each abandoned scaffold. Construction resumes when a replacement becomes available.
+
+## AI buildings keep damage taken during construction
+
+Finishing an AI scaffold preserves its current health. Damage taken while the building
+is under construction carries over to the completed structure.
+
+## AI construction checks its own scaffold footprints
+
+AI placement checks unfinished buildings owned by the same player, including scaffolds
+created earlier in the same frame. The engine checks again before a dozer starts construction.
+
+## Nearest-object movement waits for a target
+
+The unit and team nearest-object actions leave the current orders in place when no object
+matches the requested type or list. An empty search no longer sends the units to the map origin.
+
 ## Allied scaffolds no longer lure your builders
 
 An ally's unfinished building showed the resume-construction cursor, and a dozer or worker sent
@@ -568,6 +752,10 @@ with nothing to fire.
 Changes the simulation; affects replays.
 ([#80](https://github.com/triatomic/contraZH/issues/80))
 
+## Disabled units in the path
+
+Ground units route around vehicles that cannot yield because they are disabled or have lost their pilot.
+
 ## Pathfinding
 
 See [Pathfinding Improvements](contraZH-Pathfinding-Improvements.md) for search limits, queue retries,
@@ -582,3 +770,30 @@ it after losing a target mid-turn.
 
 Changes the simulation in GO 60 Hz builds; affects replays.
 ([#153](https://github.com/triatomic/contraZH/issues/153))
+
+## Skirmish combat orders
+
+Dedicated interceptors can stay on the airfield until a visible enemy aircraft is airborne.
+Skirmish hero ability hunts can resume after a blocked approach or a target owner's defeat.
+
+Changes the simulation and affects replays.
+
+## Skirmish construction and hero orders
+
+Unused AIData entries no longer block secure development from placing an extra superweapon. Hero ability hunts wait for the unit to leave its production building before choosing a target.
+
+## Skirmish factory production and command buttons
+
+Players with parallel team production enabled can use all eligible owned factories, including
+those outside their AI build lists. World Builder has separate actions for ready special powers,
+proximity weapon toggles, and approach-path traps. A script can also run a subroutine on each
+owned object of a type and test named special-power readiness or completed player upgrades.
+
+## Supply recovery, special abilities and late-game checks
+
+When skirmish AI has lost every working supply center of a type, it can rebuild at the nearest
+eligible stocked source even if the source is below the usual expansion threshold. It only
+queues a supply-site structure after finding a legal position.
+Parallel factory searches use the player's own objects, and the base planner skips safety checks
+for buildings it cannot start. Superweapon limits count structures under construction.
+The weapon cooldown module keeps the first shot when a rider switch activates a weapon.

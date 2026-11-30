@@ -105,6 +105,7 @@ enum
 	GWS_TAB_PANE					= 0x00004000,
 	GWS_COMBO_BOX					= 0x00008000,
 
+	GWS_END, // keep after the last named flag
 
 	GWS_ALL_SLIDER = GWS_VERT_SLIDER | GWS_HORZ_SLIDER,  // for convenience
 
@@ -198,6 +199,11 @@ enum GadgetGameMessage CPP_11(: Int)
 	// Slider messages
 	GPM_SET_PROGRESS,
 
+#if defined(GENONLINE)
+	// Entry field completion request. mData1 is the window. mData2 is TRUE when Shift is held.
+	GEM_TAB_COMPLETE,
+
+#endif
 };
 
 // border types
@@ -266,6 +272,7 @@ typedef struct _SliderData
 	// should not be initialized by the user
 	Real				numTicks;					// Number of ticks between min and max
 	Int					position;					// Current position of the slider
+	Bool				hideValue;				// No number is drawn above the thumb
 
 } SliderData;
 
@@ -298,6 +305,11 @@ typedef struct _EntryData
 	UnsignedShort charPos;			// Position of current character
 	UnsignedShort conCharPos;		// Position of current construct character
 
+#if defined(GENONLINE)
+	Bool completionEnabled;					// If TRUE Tab sends GEM_TAB_COMPLETE to the owner
+	DisplayString *completionHint;	// Grey suffix drawn after the text
+
+#endif
 } EntryData;
 
 // TextData -------------------------------------------------------------------

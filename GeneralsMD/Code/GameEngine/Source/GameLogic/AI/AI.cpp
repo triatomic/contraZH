@@ -64,7 +64,12 @@ void TAiData::addFactionBuildList(AISideBuildList *buildList)
 	AISideBuildList *info = m_sideBuildLists;
 	while (info) {
 		if (buildList->m_side == info->m_side) {
+#if defined(GENONLINE)
+			if (info->m_buildList)
+				deleteInstance(info->m_buildList);
+#else
 			deleteInstance(info->m_buildList);
+#endif
 			info->m_buildList = buildList->m_buildList;
 			buildList->m_buildList = nullptr;
 			buildList->m_next = nullptr;
@@ -109,7 +114,13 @@ AISideBuildList::AISideBuildList( AsciiString side ) :
 
 AISideBuildList::~AISideBuildList()
 {
+#if defined(GENONLINE)
+	if (m_buildList) {
+		deleteInstance(m_buildList); // note - deletes all in the list.
+	}
+#else
 	deleteInstance(m_buildList); // note - deletes all in the list.
+#endif
 	m_buildList = nullptr;
 }
 
@@ -359,7 +370,7 @@ void AI::reset()
 void AI::update()
 {
 	// Do pathfinding.
-#if defined(GENERALS_ONLINE_HIGH_FPS_SERVER)
+#if defined(GENONLINE)
 	if (TheGameLogic->HasLegacyFrameAdvanced())
 	{
 		m_pathfinder->processPathfindQueue();
@@ -724,9 +735,13 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 			}
 		}
 
-		Real distSqr = ThePartitionManager->getDistanceSquared(me, theEnemy, FROM_BOUNDINGSPHERE_2D);
-		Real dist = WWMath::Sqrtf(distSqr);
-		Int modifier = (Int)WWMath::Div_Safe(dist, getAiData()->m_attackPriorityDistanceModifier);
+		Int modifier = 0;
+		if (!(qualifiers & IGNORE_ATTACK_PRIORITY_DISTANCE))
+		{
+			Real distSqr = ThePartitionManager->getDistanceSquared(me, theEnemy, FROM_BOUNDINGSPHERE_2D);
+			Real dist = WWMath::Sqrtf(distSqr);
+			modifier = (Int)WWMath::Div_Safe(dist, getAiData()->m_attackPriorityDistanceModifier);
+		}
 		Int modPriority = curPriority-modifier;
 		if (modPriority < 1)
 			modPriority = 1;

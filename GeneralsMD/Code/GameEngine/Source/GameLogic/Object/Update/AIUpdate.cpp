@@ -126,7 +126,12 @@ AIUpdateModuleData::~AIUpdateModuleData()
 		if (m_turretData[i])
 		{
 			TurretAIData* td = const_cast<TurretAIData*>(m_turretData[i]);
+#if defined(GENONLINE)
+			if (td)
+				deleteInstance(td);
+#else
 			deleteInstance(td);
+#endif
 		}
 	}
 }
@@ -340,6 +345,7 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_objectToGuard = INVALID_ID;
 	m_areaToGuard = nullptr;
 	m_attackInfo = nullptr;
+	m_localAttackAreaRetargeting = FALSE;
 	m_waypointCount = 0;
 	m_waypointIndex = 0;
 	m_completedWaypoint = nullptr;
@@ -847,7 +853,12 @@ AIUpdateInterface::~AIUpdateInterface()
 
 	for (int i = 0; i < MAX_TURRETS; i++)
 	{
+#if defined(GENONLINE)
+		if (m_turretAI[i])
+			deleteInstance(m_turretAI[i]);
+#else
 		deleteInstance(m_turretAI[i]);
+#endif
 		m_turretAI[i] = nullptr;
 	}
 	m_stateMachine = nullptr;
@@ -1901,7 +1912,7 @@ Bool AIUpdateInterface::blockedBy(Object *other)
 
 	Coord3D ourDir = getCollisionDirection(obj);
 	Coord3D theirDir = getCollisionDirection(other);
-	Bool otherMoving = ( aiOther->m_locomotorGoalType != NONE );
+	Bool otherMoving = !aiOther->isAiSuspendedByDisable() && aiOther->m_locomotorGoalType != NONE;
 	Coord3D otherPos = *other->getPosition();
 	Real dx = pos.x-otherPos.x;
 	Real dy = pos.y-otherPos.y;
@@ -2055,7 +2066,8 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 	}
 
 	Bool selfMoving = isMoving();
-	Bool otherMoving = ( aiOther && aiOther->isMoving() );
+	const Bool otherSuspended = aiOther->isAiSuspendedByDisable();
+	Bool otherMoving = !otherSuspended && aiOther->isMoving();
 	if (!isDoingGroundMovement()) return FALSE;
 	if (!aiOther->isDoingGroundMovement()) return FALSE;
 	if (selfMoving)
@@ -2085,6 +2097,12 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 			if (maxSpeed < m_curMaxBlockedSpeed)
 			{
 				m_curMaxBlockedSpeed = maxSpeed;
+			}
+
+			if (otherSuspended)
+			{
+				m_isBlockedAndStuck = TRUE;
+				return FALSE;
 			}
 
 			if (!aiOther->isMovingAwayFrom(getObject())) {
@@ -2257,7 +2275,7 @@ Bool AIUpdateInterface::computeQuickPath( const Coord3D *destination )
 
 
 	// First, see if our path already goes to the destination.
-	if (m_path) {
+	if (m_path && !Pathfinder::usesTeamThreatRouting(getObject())) {
 		PathNode *closeNode = nullptr;
 		closeNode = m_path->getLastNode();
 		if (closeNode && closeNode->getNextOptimized()==nullptr) {
@@ -2323,10 +2341,10 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 	m_pathWasCapped = FALSE;
 	Region3D extent;
 	TheTerrainLogic->getMaximumPathfindExtent(&extent);
-	if (!extent.isInRegionNoZ(*destination)) {
+	if (!extent.containsWithin(destination->asCoord2D())) {
 		// We're going off the map.
 		Coord3D pos = *getObject()->getPosition();
-		if (!extent.isInRegionNoZ(pos))	{
+		if (!extent.containsWithin(pos.asCoord2D()))	{
 			// We're starting off the map.  Since we're off the map, we can't pathfind so just build a path.
 			return computeQuickPath(destination);
 		}
@@ -2350,7 +2368,7 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 	// sanity check - if destination cell is invalid, don't bother pathing
 
 	LocomotorSurfaceTypeMask surfaces = m_locomotorSet.getValidSurfaces();
-	if (!m_isFinalGoal && TheAI->pathfinder()->isLinePassable( getObject(), surfaces,
+	if (!m_isBlockedAndStuck && !m_isFinalGoal && !Pathfinder::usesTeamThreatRouting(getObject()) && TheAI->pathfinder()->isLinePassable( getObject(), surfaces,
 			getObject()->getLayer(), *getObject()->getPosition(), originalDestination, false, true, m_locomotorSet.getRequiredWaterLevel())) {
 		return computeQuickPath(destination);
 	}
@@ -2366,6 +2384,10 @@ Bool AIUpdateInterface::computePath( PathfindServicesInterface *pathServices, Co
 		if (m_isBlockedAndStuck) {
 			theNewPath = pathServices->patchPath( getObject(), m_locomotorSet,
 				getPath(), m_isBlockedAndStuck);
+			if (theNewPath && m_path)
+			{
+				theNewPath->setTeamRouteThreats(m_path->getTeamRouteThreats());
+			}
 			m_pathWasCapped = (theNewPath != nullptr) && patchingCappedPath;
 		}	else {
 			theNewPath = pathServices->findPath( getObject(), m_locomotorSet, getObject()->getPosition(),
@@ -2726,9 +2748,17 @@ Bool AIUpdateInterface::computeAttackPath( PathfindServicesInterface *pathServic
 void AIUpdateInterface::destroyPath()
 {
 	// destroy previous path
+#if defined(GENONLINE)
+	if (m_path)
+		deleteInstance(m_path);
+#else
 	deleteInstance(m_path);
 	m_path = nullptr;
+#endif
 
+#if defined(GENONLINE)
+	m_path = nullptr;
+#endif
 	m_waitingForPath = FALSE; // we no longer need it.
 	//CRCDEBUG_LOG(("AIUpdateInterface::destroyPath() - m_isAttackPath = FALSE for object %d", getObject()->getID()));
 	m_isAttackPath = FALSE;
@@ -3060,11 +3090,11 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 		m_curMaxBlockedSpeed = FAST_AS_POSSIBLE;
 	}
 
-	if (m_curLocomotor != nullptr
-			&& m_locomotorGoalType == NONE
-			&& m_doFinalPosition == FALSE
-			&& m_isBlocked == FALSE
-			&& requiresConstantCalling == FALSE)
+	if (m_curLocomotor != nullptr &&
+			m_locomotorGoalType == NONE &&
+			m_doFinalPosition == FALSE &&
+			m_isBlocked == FALSE &&
+			requiresConstantCalling == FALSE)
 	{
 		return UPDATE_SLEEP_FOREVER;
 	}
@@ -3088,7 +3118,7 @@ void AIUpdateInterface::setLocomotorGoalPositionExplicit(const Coord3D& newPos)
 	m_locomotorGoalType = POSITION_EXPLICIT;
 	m_locomotorGoalData = newPos;
 #ifdef RTS_DEBUG
-if (_isnan(m_locomotorGoalData.x) || _isnan(m_locomotorGoalData.y) || _isnan(m_locomotorGoalData.z))
+if (std::isnan(m_locomotorGoalData.x) || std::isnan(m_locomotorGoalData.y) || std::isnan(m_locomotorGoalData.z))
 {
 	DEBUG_CRASH(("NAN in setLocomotorGoalPositionExplicit"));
 }
@@ -3102,7 +3132,7 @@ void AIUpdateInterface::setLocomotorGoalOrientation(Real angle)
 	m_locomotorGoalData.x = angle;
 	m_locomotorGoalTurnByReversing = FALSE;
 #ifdef RTS_DEBUG
-if (_isnan(m_locomotorGoalData.x) || _isnan(m_locomotorGoalData.y) || _isnan(m_locomotorGoalData.z))
+if (std::isnan(m_locomotorGoalData.x) || std::isnan(m_locomotorGoalData.y) || std::isnan(m_locomotorGoalData.z))
 {
 	DEBUG_CRASH(("NAN in setLocomotorGoalOrientation"));
 }
@@ -3117,7 +3147,7 @@ void AIUpdateInterface::setLocomotorGoalOrientationByReversing(Real angle)
 	// Not saved/CRC'd (keeps retail CRC): the aim state re-issues this goal every update.
 	m_locomotorGoalTurnByReversing = TRUE;
 #ifdef RTS_DEBUG
-if (_isnan(m_locomotorGoalData.x) || _isnan(m_locomotorGoalData.y) || _isnan(m_locomotorGoalData.z))
+if (std::isnan(m_locomotorGoalData.x) || std::isnan(m_locomotorGoalData.y) || std::isnan(m_locomotorGoalData.z))
 {
 	DEBUG_CRASH(("NAN in setLocomotorGoalOrientation"));
 }
@@ -3135,8 +3165,8 @@ void AIUpdateInterface::setLocomotorGoalNone()
 Bool AIUpdateInterface::isDoingGroundMovement() const
 {
 
-  if (getObject()->isDisabledByType( DISABLED_UNMANNED )
-   && getObject()->isKindOf( KINDOF_PRODUCED_AT_HELIPAD ) )
+  if (getObject()->isDisabledByType( DISABLED_UNMANNED ) &&
+   getObject()->isKindOf( KINDOF_PRODUCED_AT_HELIPAD ) )
   {
     return TRUE; // an unmanned helicopter gets grounded, eventually.
   }
@@ -3353,6 +3383,12 @@ void AIUpdateInterface::joinTeam()
 	}
 	if (other) {
 		AIUpdateInterface* ai = other->getAI();
+		Object *victim = ai->getCurrentVictim();
+		if (team->doesHitAndRun() && ai->isAttacking() && victim && !victim->isEffectivelyDead())
+		{
+			aiAttackObject(victim, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+			return;
+		}
 		if (ai->isIdle()) {
 			aiMoveToPosition(other->getPosition(), CMD_FROM_AI);
 			return;
@@ -5109,7 +5145,7 @@ void AIUpdateInterface::privateGuardPosition( const Coord3D *pos, GuardMode guar
 		// Clip to playable area.
 		Region3D r;
 		TheTerrainLogic->getExtent(&r);
-		if (!r.isInRegionNoZ(adjPos))
+		if (!r.containsWithin(adjPos.asCoord2D()))
 			adjPos = TheTerrainLogic->findClosestEdgePoint(&adjPos);
 	}
 	m_locationToGuard = adjPos;
@@ -5664,6 +5700,71 @@ void AIUpdateInterface::setLoadFactors(Real speed, Real turnRate, Real accel, Re
 
 
 //----------------------------------------------------------------------------------------------
+class PartitionFilterAttackMoveAircraft : public PartitionFilter
+{
+public:
+	PartitionFilterAttackMoveAircraft(const Object *source, const AttackPriorityInfo *priorities = nullptr, Int minimumPriority = 0) :
+		m_source(source), m_priorities(priorities), m_minimumPriority(minimumPriority) {}
+
+	virtual Bool allow(Object *target) override
+	{
+		if (!target->isKindOf(KINDOF_AIRCRAFT) || !target->isAirborneTarget())
+		{
+			return m_priorities == nullptr;
+		}
+		if (m_priorities && !target->isSignificantlyAboveTerrain() &&
+			TheAI->getAiData()->m_attackUsesLineOfSight && m_source->isKindOf(KINDOF_ATTACK_NEEDS_LINE_OF_SIGHT))
+		{
+			PartitionFilterLineOfSight lineOfSight(m_source);
+			if (!lineOfSight.allow(target))
+			{
+				return FALSE;
+			}
+		}
+		return (!m_priorities || m_priorities->getPriority(target->getTemplate()) > m_minimumPriority) &&
+			m_source->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, target, CMD_FROM_AI) == ATTACKRESULT_POSSIBLE;
+	}
+
+#if defined(RTS_DEBUG)
+	virtual const char *debugGetName() override { return "PartitionFilterAttackMoveAircraft"; }
+#endif
+
+private:
+	const Object *m_source;
+	const AttackPriorityInfo *m_priorities;
+	Int m_minimumPriority;
+};
+
+//----------------------------------------------------------------------------------------------
+Object *AIUpdateInterface::getHigherPriorityAircraft(const Object *groundTarget)
+{
+	Object *obj = getObject();
+	const AttackPriorityInfo *priorities = getAttackInfo();
+	if (obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER || !priorities ||
+		priorities == TheScriptEngine->getDefaultAttackInfo() ||
+		(groundTarget->isKindOf(KINDOF_AIRCRAFT) && groundTarget->isAirborneTarget()) ||
+		isFireSuppressedByHoldFire() || obj->testStatus(OBJECT_STATUS_IS_USING_ABILITY))
+	{
+		return nullptr;
+	}
+
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (now < m_nextMoodCheckTime)
+	{
+		return nullptr;
+	}
+	m_nextMoodCheckTime = now + getAIUpdateModuleData()->m_moodAttackCheckRate;
+
+	const Real range = TheAI->getAdjustedVisionRangeForObject(obj, AI_VISIONFACTOR_OWNERTYPE | AI_VISIONFACTOR_MOOD);
+	if (range <= 0.0f)
+	{
+		return nullptr;
+	}
+	PartitionFilterAttackMoveAircraft aircraft(obj, priorities, priorities->getPriority(groundTarget->getTemplate()));
+	return TheAI->findClosestEnemy(obj, range, AI::CAN_ATTACK | AI::ATTACK_BUILDINGS, priorities, &aircraft);
+}
+
+//----------------------------------------------------------------------------------------------
 /**
  * Return the next object that our mood suggests we should attack.
  */
@@ -5722,18 +5823,45 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		{
 			if( !canAutoAcquireWhileStealthed() )
 			{
-  			const Object *container = obj->getContainedBy();
-  			if( ! (container && container->getContain()->isPassengerAllowedToFire()) )
-  			{
+				//He's stealthed and idle, but if he's garrisoned, then that's a whole different matter....
+				const Object *container = obj->getContainedBy();
+				if( !container )
+				{
+					//Not contained
+					return nullptr;
+				}
+
+#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
+				// TheSuperHackers @bugfix Caball009 22/09/2026 Return early to prevent a crash.
+				// This is needed when a Tunnel Network with units is transferred to another player and then sold or destroyed.
+				// The units are not properly transferred and are left in an invalid state.
+				if (!container->getContain())
+				{
+					// remove all such units from the tunnel tracker and destroy them
+					TheGameLogic->friend_destroyInTunnelContain(obj);
+
+					return nullptr;
+				}
+#endif
+
+				if( !container->getContain()->isPassengerAllowedToFire() )
+				{
 					// Sorry, stealthed and not allowed to idle fire when stealthed.
 					// Being in a firing container is an exception to this veto.
-  				return nullptr;
-  			}
+					return nullptr;
+				}
 			}
 		}
 	}
 
 	UnsignedInt now = TheGameLogic->getFrame();
+
+	// The attack approach state refuses to chase aircraft on these orders.
+	const AIStateType state = getAIStateType();
+	const Bool requireAircraftInRange = obj->getControllingPlayer()->getPlayerType() == PLAYER_COMPUTER &&
+		(state == AI_ATTACK_MOVE_TO || state == AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS ||
+			state == AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM);
+	PartitionFilterAttackMoveAircraft attackMoveAircraft(obj);
 
 	// Check if team auto targets same victim.
 	Object *teamVictim = nullptr;
@@ -5749,8 +5877,11 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 			}
 		}
 
-		if (teamVictim && getAttitude()>=ATTITUDE_NORMAL)
+		if (teamVictim && getAttitude() >= ATTITUDE_NORMAL &&
+			(!requireAircraftInRange || attackMoveAircraft.allow(teamVictim)))
+		{
 			return teamVictim;
+		}
 	}
 
 	DEBUG_ASSERTCRASH(m_nextMoodCheckTime != 0, ("m_nextMoodCheckTime should never be zero here."));
@@ -5797,7 +5928,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		//Do not allow units that healed me to get acquired! They are our friends!!!
 		if( bmi->getLastDamageInfo()->in.m_damageType != DAMAGE_HEALING )
 		{
-			return TheGameLogic->findObjectByID(bmi->getLastDamageInfo()->in.m_sourceID);
+			Object *attacker = TheGameLogic->findObjectByID(bmi->getLastDamageInfo()->in.m_sourceID);
+			return attacker && (!requireAircraftInRange || attackMoveAircraft.allow(attacker)) ? attacker : nullptr;
 		}
 	}
 	UnsignedInt flags = AI::CAN_ATTACK;
@@ -5826,15 +5958,16 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	// Instead of shroud affecting the ability to attack, it affects the ability to target.
 	// The same checks apply as the old WeaponSet check (now commented out, search for getShroudedStatus)
-	if( calledByAI
-			&& obj->getControllingPlayer()
-			&& obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN
+	if( calledByAI &&
+			obj->getControllingPlayer() &&
+			obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN
 		)
 	{
 		flags |= AI::UNFOGGED;
 	}
 
-	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo());
+	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
+		requireAircraftInRange ? &attackMoveAircraft : nullptr);
 
 /*
 DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %s finds %s %08lx",
@@ -6010,10 +6143,18 @@ void AIUpdateInterface::evaluateMoraleBonus( Bool inHorde, Bool allowNationalism
 		evaluateNationalismBonusClassic(inHorde, allowNationalism);
 		break;
 
+#if defined(GENONLINE)
+#if !RETAIL_COMPATIBLE_CRC && defined(GENONLINE_ENABLE_CONTROVERSIAL_NON_RETAIL_CHANGES)
+	case HORDEACTION_HORDE_FIXED:
+		evaluateNationalismBonus(inHorde, allowNationalism);
+		break;
+#endif
+#else
 #if !RETAIL_COMPATIBLE_CRC
 	case HORDEACTION_HORDE_FIXED:
 		evaluateNationalismBonus(inHorde, allowNationalism);
 		break;
+#endif
 #endif
 	}
 }
@@ -6331,10 +6472,10 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 100;
+	const XferVersion currentVersion = 101;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
-  XferVersion version = isInFormationMove ? currentVersion : baseVersion;
+  XferVersion version = m_localAttackAreaRetargeting ? currentVersion : (isInFormationMove ? 100 : baseVersion);
   xfer->xferVersion( &version, currentVersion );
 
  // extend base class
@@ -6385,9 +6526,8 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	xfer->xferAsciiString(&attackName);
 	if (xfer->getXferMode() == XFER_LOAD)
 	{
-		if (attackName.isNotEmpty()) {
-			m_attackInfo = TheScriptEngine->getAttackInfo(attackName);
-		}
+		// The script engine restores the priority tables after the units are read.
+		m_attackInfoNameOnLoad = attackName;
 	}
 
 	xfer->xferInt(&m_waypointCount);
@@ -6635,6 +6775,14 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		m_formationSpeed = 0.0f;
 		m_formationReturnPending = FALSE;
 	}
+	if (version >= 101)
+	{
+		xfer->xferBool(&m_localAttackAreaRetargeting);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_localAttackAreaRetargeting = FALSE;
+	}
 
 }
 
@@ -6644,6 +6792,12 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 void AIUpdateInterface::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
+
+	if (m_attackInfoNameOnLoad.isNotEmpty())
+	{
+		m_attackInfo = TheScriptEngine->getAttackInfo(m_attackInfoNameOnLoad);
+		m_attackInfoNameOnLoad.clear();
+	}
 
 	if (m_fixLocoInPostProcess && m_curLocomotorSet!=LOCOMOTORSET_INVALID)
 	{
@@ -6671,6 +6825,12 @@ void AIUpdateInterface::loadPostProcess()
 			m_pathfindGoalCell.y = -1;
 			TheAI->pathfinder()->updateGoal(getObject(), &goalPos, getObject()->getLayer());
 		}
+	}
+
+	// TheSuperHackers @bugfix bobtista 11/10/2026 The pathfind queue is not saved, so queue the pending request again.
+	if (m_waitingForPath && m_queueForPathFrame == 0)
+	{
+		TheAI->pathfinder()->queueForPath(getObject()->getID());
 	}
 
 }

@@ -215,7 +215,11 @@ UpdateSleepTime SpawnBehavior::update()
 				if ( runtimeProduced && burstInitCount > 0)
 				{
 					--burstInitCount;
+#if defined(GENONLINE)
+					birthFrame += (listIndex*ConvertBaseFramesToFrames(SPAWN_DELAY_MIN_FRAMES));
+#else
 					birthFrame += (listIndex*SPAWN_DELAY_MIN_FRAMES);
+#endif
 				}
 				m_replacementTimes.push_back( runtimeProduced  );// Set all spawns to be created in rapid succession
 			}
@@ -590,6 +594,32 @@ Object *SpawnBehavior::reclaimOrphanSpawn()
 	}
 
 	return orphanData.m_closest;
+}
+
+//-------------------------------------------------------------------------------------------------
+Int SpawnBehavior::countPendingOneShotSpawns(KindOfType kind) const
+{
+	if (!m_active || m_oneShotCountdown <= 0)
+	{
+		return 0;
+	}
+
+	const std::vector<AsciiString> &names = getSpawnBehaviorModuleData()->m_spawnTemplateNameData;
+	std::vector<AsciiString>::const_iterator name = m_templateNameIterator;
+	Int count = 0;
+	for (Int i = 0; i < m_oneShotCountdown; ++i)
+	{
+		const ThingTemplate *unit = TheThingFactory->findTemplate(*name);
+		if (unit && unit->isKindOf(kind))
+		{
+			++count;
+		}
+		if (++name == names.end())
+		{
+			name = names.begin();
+		}
+	}
+	return count;
 }
 
 //-------------------------------------------------------------------------------------------------

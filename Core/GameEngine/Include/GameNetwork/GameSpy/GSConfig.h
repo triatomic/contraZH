@@ -29,9 +29,14 @@
 
 #pragma once
 
+#if defined(GENONLINE)
+#include "GameNetwork/Online/IOnlineConfig.h"
+#else
 #include "Common/AsciiString.h"
 #include "Common/STLTypedefs.h"
+#endif
 
+#if !defined(GENONLINE)
 class GameSpyConfigInterface
 {
 public:
@@ -75,3 +80,4 @@ public:
 };
 
 extern GameSpyConfigInterface *TheGameSpyConfig;
+#endif

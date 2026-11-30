@@ -50,6 +50,42 @@ class RTS2DScene;
 class RTS3DInterfaceScene;
 class TextureClass;
 
+// TheSuperHackers @info Number of quantized ticks per second. One tick is 1 s / 62500 = 16 microseconds.
+// A 16 bit tick count therefore covers frame durations from 16 us up to 65535 ticks = ~1.049 s.
+constexpr const Real QuantizedTicksPerSecond = 62500.0f;
+
+// TheSuperHackers @info Stores a frame duration as a 16 bit count of 16 us ticks.
+// Durations above ~1.049 s are clamped to 65535 ticks, and durations of zero or less to 1 tick.
+class QuantizedUnsignedShort
+{
+public:
+	QuantizedUnsignedShort() : m_value(0) {}
+	explicit QuantizedUnsignedShort(UnsignedShort val) : m_value(val) {}
+
+	static QuantizedUnsignedShort fromSeconds(Real seconds)
+	{
+		Int64 ticks = (Int64)(seconds * QuantizedTicksPerSecond + 0.5f);
+		if (ticks >= 65535)
+		{
+			return QuantizedUnsignedShort(65535);
+		}
+		if (ticks <= 0)
+		{
+			return QuantizedUnsignedShort(1);
+		}
+		return QuantizedUnsignedShort((UnsignedShort)ticks);
+	}
+
+	UnsignedShort getValue() const { return m_value; }
+	void setValue(UnsignedShort val) { m_value = val; }
+
+	Real toFPS() const { return QuantizedTicksPerSecond / (Real)m_value; }
+	Real toSeconds() const { return (Real)m_value / QuantizedTicksPerSecond; }
+
+private:
+	UnsignedShort m_value;
+};
+
 
 //=============================================================================
 /** W3D implementation of the game display which is responsible for creating
@@ -80,7 +116,13 @@ public:
 	// Drawing management
 	virtual void setClipRegion( IRegion2D *region ) override;	///< Set clip rectangle for 2D draw operations.
 	virtual Bool	isClippingEnabled() override { return m_isClippedEnabled; }
+#if defined(GENONLINE)
+	virtual void	enableClipping(Bool onoff) override { m_isClippedEnabled = onoff; }
+	// GenOnline @feature arcticdolphin 08/11/2026 Read back the clip rectangle so a draw can restore it.
+	virtual Bool	getClipRegion(IRegion2D* region) override { *region = m_clipRegion; return TRUE; }	///< Fill the clip rectangle.
+#else
 	virtual void	enableClipping( Bool onoff ) override { m_isClippedEnabled = onoff; }
+#endif
 
 	virtual void update() override; ///< Update the client state of the display
 	virtual void step() override; ///< Do one fixed time step
@@ -101,6 +143,10 @@ public:
 
 	/// draw a line on the display in screen coordinates
 	virtual void drawLine( Int startX, Int startY, Int endX, Int endY,
+												 Real lineWidth, UnsignedInt lineColor1, UnsignedInt lineColor2 ) override;
+
+	/// draw a line on the display at sub-pixel coordinates with the specified 2 colors
+	virtual void drawSubPixelLine( Real startX, Real startY, Real endX, Real endY,
 												 Real lineWidth, UnsignedInt lineColor1, UnsignedInt lineColor2 ) override;
 
 	/// draw a rect border on the display in pixel coordinates with the specified color
@@ -145,6 +191,7 @@ public:
 #endif
 	virtual void preloadModelAssets( AsciiString model ) override;			///< preload model asset
 	virtual void preloadTextureAssets( AsciiString texture ) override;	///< preload texture asset
+	virtual void invalidateTextures( const FilenameList &files ) override;
 
 	/// @todo Need a scene abstraction
 	static RTS3DScene *m_3DScene;							///< our 3d scene representation
@@ -154,6 +201,7 @@ public:
 
 	void drawFPSStats();								///< draw the fps on the screen
 	virtual Real getAverageFPS() override;						///< return the average FPS.
+	virtual Real getLow1PercentFPS() override;					///< return the 1% low FPS.
 	virtual Real getCurrentFPS() override;						///< return the current FPS.
 	virtual Int getLastFrameDrawCalls() override;				///< returns the number of draw calls issued in the previous frame
 	virtual Bool toggleFaceCulling() override;
@@ -170,7 +218,10 @@ protected:
 	void drawShaderDrawCounts();				///< draws the draw call count of each shader pair
 	void calculateTerrainLOD();						///< Calculate terrain LOD.
 	void renderLetterBox(UnsignedInt time);							///< draw letter box border
-	void updateAverageFPS();	///< calculate the average fps over the last 30 frames.
+	void updatePerformanceMetrics(); ///< update the average and 1% low fps metrics.
+	void addFpsSample(Real elapsedSeconds); ///< add a new sample to the history buffer.
+	Real calculateAverageFPS(Real timeWindowSeconds); ///< calculate average FPS over a time window.
+	Real calculateLow1PercentFPS(Real timeWindowSeconds); ///< calculate 1% low FPS over a time window.
 	void setup2DRenderState(TextureClass *tex, DrawImageMode mode, Bool grayscale);
 	TextureClass *getImageTexture(const Image *image);	///< cached texture lookup for mapped images
 	void releaseImageTextures();
@@ -183,8 +234,16 @@ protected:
 	Render2DClass *m_2DRender;								///< interface for common 2D functions
 	IRegion2D m_clipRegion;									///< the clipping region for images
 	Bool m_isClippedEnabled;	///<used by 2D drawing operations to define clip re
-	Real m_averageFPS;		///<average fps over the last 30 frames.
+	Real m_averageFPS;		///< average fps over the last 1.0s.
+	Real m_low1PercentFPS;	///<1% low fps.
 	Real m_currentFPS;		///<current fps value.
+
+	enum { FPS_HISTORY_SIZE = 4096 }; ///< fps time windows cover at most this many frames, so at very high frame rates they span less time
+	QuantizedUnsignedShort m_durationHistory[FPS_HISTORY_SIZE];
+	Int  m_historyOffset;
+	Int  m_historyCount;
+	Int64 m_lastUpdateTime64;
+	UnsignedInt m_lastLow1PercentUpdateMs;
 
 	TextureClass *m_batchTexture;
 	DrawImageMode m_batchMode;

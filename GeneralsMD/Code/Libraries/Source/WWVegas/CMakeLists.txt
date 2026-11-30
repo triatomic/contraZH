@@ -3,16 +3,19 @@ add_library(z_wwcommon INTERFACE)
 
 target_link_libraries(z_wwcommon INTERFACE
     core_wwcommon
-    d3d8lib
-    milesloader
-    stlport
 )
 
 target_include_directories(z_wwcommon INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
-add_subdirectory(WWAudio)
+if(RTS_BUILD_GENERALS_ONLINE)
+    if(RTS_NEEDS_LEGACY_MEDIA)
+        add_subdirectory(WWAudio)
+    endif()
+else()
+    add_subdirectory(WWAudio)
+endif()
 add_subdirectory(WW3D2)
 add_subdirectory(WWDownload)
 

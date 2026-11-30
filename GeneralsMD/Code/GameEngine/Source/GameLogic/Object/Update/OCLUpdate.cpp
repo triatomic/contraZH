@@ -219,7 +219,7 @@ UpdateSleepTime OCLUpdate::update()
 			// Loop through the list of faction ocls to find the matching faction that triggers the specific ocls
 			for (OCLUpdateModuleData::FactionOCLList::const_iterator it = data->m_factionOCL.begin(); it != data->m_factionOCL.end(); ++it)
 			{
-				OCLUpdateModuleData::FactionOCLInfo info = *it;
+				const OCLUpdateModuleData::FactionOCLInfo &info = *it;
 				if (playerFactionName == info.m_factionName)
 				{
 					ObjectCreationList::create( info.m_ocl, getObject(), &creationCoord, getObject()->getPosition(), getObject()->getOrientation() );
@@ -259,8 +259,13 @@ Bool OCLUpdate::shouldCreate()
 // ------------------------------------------------------------------------------------------------
 void OCLUpdate::setNextCreationFrame()
 {
+#if defined(GENONLINE)
+	UnsignedInt delay = GameLogicRandomFramesInBaseFrames( getOCLUpdateModuleData()->m_minDelay,
+																						getOCLUpdateModuleData()->m_maxDelay );
+#else
 	UnsignedInt delay = GameLogicRandomValue( getOCLUpdateModuleData()->m_minDelay,
 																						getOCLUpdateModuleData()->m_maxDelay );
+#endif
 	m_timerStartedFrame = TheGameLogic->getFrame();
 	m_nextCreationFrame = m_timerStartedFrame + delay;
 

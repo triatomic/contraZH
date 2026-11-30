@@ -53,6 +53,11 @@
 
 #include <Utility/hash_map_adapter.h>
 
+#if defined(GENONLINE)
+#include <string>
+#include <vector>
+
+#endif
 #include "WWLib/mutex.h"
 
 //----------------------------------------------------------------------------
@@ -63,7 +68,15 @@
 //           Type Defines
 //----------------------------------------------------------------------------
 
-typedef std::set<AsciiString, rts::less_than_nocase<AsciiString>/**/> FilenameList;
+// Orders file names case insensitive.
+// TheSuperHackers @tweak Also orders file names path separator insensitive,
+// so that the kind and number of path separators make no difference.
+struct FilenameLess
+{
+	bool operator()(const AsciiString& a, const AsciiString& b) const;
+};
+
+typedef std::set<AsciiString, FilenameLess> FilenameList;
 typedef FilenameList::iterator FilenameListIter;
 typedef UnsignedByte FileInstance;
 
@@ -126,6 +139,31 @@ struct FileInfo {
 	Int timestampLow;
 };
 
+#if defined(GENONLINE)
+//===============================
+//===============================
+/**
+  * The data.exclude patterns for the game folder. An entry is game:<pattern>, user:<pattern> or an absolute pattern, where * matches any text
+  * including folders and ? one character. A pattern ending in a slash is a folder and everything in it. Matching ignores case and slash direction.
+  * A path is tested as a key: game:<path relative to the game folder>, user:<path relative to the user data folder> or the absolute path.
+  */
+class PathExcludeList
+{
+public:
+	static Bool parse(const std::string& text, std::string* pattern, AsciiString* reason);	///< FALSE and a reason for an entry that is not valid
+	static std::string makeKey(const Char* path);	///< key of a path that is relative to the game folder or absolute
+	static std::string makeKey(const Char* path, const Char* userDataPath);	///< same, a path inside the user data folder becomes user:<path>
+
+	void set(const std::vector<std::string>& entries);	///< entries that are not valid are dropped
+	Bool isEmpty() const { return m_patterns.empty(); }
+	Bool matches(const std::string& key) const;
+	Bool matchesPath(const Char* path) const { return !m_patterns.empty() && matches(makeKey(path)); }
+
+private:
+	std::vector<std::string> m_patterns;
+};
+
+#endif
 //===============================
 // FileSystem
 //===============================
@@ -166,6 +204,12 @@ public:
 
 	Bool createDirectory(AsciiString directory); ///< create a directory of the given name.
 
+#if defined(GENONLINE)
+	/// Loose files of the game folder that match are treated as if they did not exist: not opened, not found, not listed. Files that are written and files outside the game folder are not affected.
+	void setExcludedPaths(const std::vector<std::string>& entries) { m_excludedPaths.set(entries); }
+	const PathExcludeList& getExcludedPaths() const { return m_excludedPaths; }
+
+#endif
 	static AsciiString normalizePath(const AsciiString& path);	///< normalizes a file path. The path can refer to a directory. File path must be absolute, but does not need to exist. Returns an empty string on failure.
 	static Bool isPathInDirectory(const AsciiString& testPath, const AsciiString& basePath);	///< determines if a file path is within a base path. Both paths must be absolute, but do not need to exist.
 
@@ -173,6 +217,22 @@ public:
 	static bool removeExtension(UnicodeString& path);
 
 	static void setLiveLooseFiles(Bool live);	///< check the loose file on every read, even when a probe found only the archived one
+	static Bool isLiveLooseFiles();	///< whether every read checks the loose file
+
+	void clearExistenceCache();	///< forget every cached probe, for when the archive directory tree changes
+
+	/// Appends the native separator to nonempty paths unless either separator is already at the end.
+	/// Existing separators are not converted.
+	static void ensureTrailingPathSeparatorInPath(AsciiString& path);
+
+	/// Writes the key form of a path: lowercase ascii with every run of separators as one backslash,
+	/// except that on Windows the separator pair at the start of a UNC or device path stays a pair.
+	/// Two paths refer to the same game file exactly when their keys are equal.
+	/// Returns FALSE and writes an empty key if the key does not fit.
+	static Bool makePathKey(Char* key, size_t keySize, const Char* path);
+
+	/// Compares the key forms of two paths like strcmp, without building them.
+	static Int comparePath(const Char* a, const Char* b);
 
 protected:
 	Bool isKnownArchiveOnlyRead(const Char *filename, Int access) const;	///< whether a read can skip the loose file the probe already missed
@@ -180,6 +240,12 @@ protected:
 
 	static Bool s_liveLooseFiles;
 
+#if defined(GENONLINE)
+	Bool isLooseFileExcluded(const Char *filename) const;
+
+	PathExcludeList m_excludedPaths;
+
+#endif
 #if ENABLE_FILESYSTEM_EXISTENCE_CACHE
 	struct FileExistData
 	{
@@ -205,3 +271,8 @@ extern FileSystem*	TheFileSystem;
 //----------------------------------------------------------------------------
 //           Inlining
 //----------------------------------------------------------------------------
+
+inline bool FilenameLess::operator()(const AsciiString& a, const AsciiString& b) const
+{
+	return FileSystem::comparePath(a.str(), b.str()) < 0;
+}

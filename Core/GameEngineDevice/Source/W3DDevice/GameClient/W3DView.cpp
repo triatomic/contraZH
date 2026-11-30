@@ -99,6 +99,7 @@
 #include "WW3D2/light.h"
 #include "WW3D2/predlod.h"
 #include "WW3D2/ww3d.h"
+#include "WW3D2/Renderer.h"
 
 #include "W3DDevice/GameClient/CameraShakeSystem.h"
 
@@ -112,10 +113,14 @@ static const Real DRAWABLE_OVERSCAN = 75.0f;  ///< 3D world coords of how much t
 
 constexpr const Real NearZ = MAP_XY_FACTOR; ///< Set the near to MAP_XY_FACTOR. Improves z buffer resolution.
 
-//=================================================================================================
-inline Real minf(Real a, Real b) { if (a < b) return a; else return b; }
-inline Real maxf(Real a, Real b) { if (a > b) return a; else return b; }
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineInit.h"
+#include "GameNetwork/GenOnline/GenOnlineForkMatchSettings.h"
+class GenOnlineLobbyInterface;
+#endif
 
+#endif
 //-------------------------------------------------------------------------------------------------
 // Normalizes angle to +- PI.
 //-------------------------------------------------------------------------------------------------
@@ -169,6 +174,10 @@ W3DView::W3DView()
 
 	m_3DCamera = nullptr;
 	m_2DCamera = nullptr;
+#if defined(GENONLINE)
+	m_defaultMaxHeightAboveGround = 0.0f;
+	m_scrollStartHeight = 0.0f;
+#endif
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	m_cameraCheatMode = CAMERA_CHEAT_OFF;
@@ -455,8 +464,6 @@ void W3DView::buildCameraPosition( Vector3& sourcePos, Vector3& targetPos )
 void W3DView::buildCameraTransform( Matrix3D *transform, const Vector3 &sourcePos, const Vector3 &targetPos )
 {
 	//m_3DCamera->Set_View_Plane(DEG_TO_RADF(50.0f));
-	//DEBUG_LOG(("zoom %f, SourceZ %f, posZ %f, groundLevel %f CamOffZ %f",
-	//			zoom, sourcePos.Z, pos.z, groundLevel, getCameraOffsetZ()));
 
 	// build new camera transform
 	transform->Make_Identity();
@@ -711,7 +718,7 @@ void W3DView::clipCameraIntoAreaConstraints()
 Bool W3DView::isWithinCameraAreaConstraints() const
 {
 	const Coord3D &pos = getPosition();
-	return m_cameraAreaConstraints.isInRegion(pos.x, pos.y);
+	return m_cameraAreaConstraints.containsWithin(pos.x, pos.y);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -806,6 +813,29 @@ Real W3DView::getMaxZoom(Real x, Real y) const
 	return getMaxHeight(x, y) / getCameraOffsetZ();
 }
 
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Real W3DView::getDefaultMaxHeight(Real x, Real y) const
+{
+#if PRESERVE_RETAIL_SCRIPTED_CAMERA
+	if (!m_isUserControlled)
+	{
+		return getHeightAroundPos(x, y) + m_defaultMaxHeightAboveGround;
+	}
+#endif
+
+	return m_pos.z + m_defaultMaxHeightAboveGround;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Real W3DView::getDefaultMaxZoom(Real x, Real y) const
+{
+	return getDefaultMaxHeight(x, y) / getCameraOffsetZ();
+}
+
+#endif
 //-------------------------------------------------------------------------------------------------
 /** set the transform matrix of m_3DCamera, based on m_pos & m_angle */
 //-------------------------------------------------------------------------------------------------
@@ -2009,6 +2039,14 @@ void W3DView::update()
 		updateCameraAreaConstraints();
 	}
 
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 28/11/2026 The terrain defers part of a large recenter to its next update, so a single camera jump such as a reset needs one more pass to fill the edge.
+	if (TheTerrainRenderObject && TheTerrainRenderObject->hasPendingCenterUpdate())
+	{
+		m_recalcCamera = true;
+	}
+
+#endif
 	// (gth) C&C3 if m_isCameraSlaved then force the camera to update each frame
 	if (m_recalcCamera || m_isCameraSlaved)
 	{
@@ -2111,7 +2149,8 @@ Bool W3DView::setViewFilterMode(FilterModes filterMode)
 	if (m_viewFilterMode != FM_NULL_MODE &&
 		m_viewFilter != FT_NULL_FILTER) {
 		if (!W3DShaderManager::filterSetup(m_viewFilter, m_viewFilterMode))
-		{	//setup failed so restore previous mode.
+		{
+			//setup failed so restore previous mode.
 			m_viewFilterMode = oldMode;
 			return FALSE;
 		}
@@ -2130,7 +2169,8 @@ Bool W3DView::setViewFilter(FilterTypes filter)
 	if (m_viewFilterMode != FM_NULL_MODE &&
 		m_viewFilter != FT_NULL_FILTER) {
 		if (!W3DShaderManager::filterSetup(m_viewFilter, m_viewFilterMode))
-		{	//setup failed so restore previous mode.
+		{
+			//setup failed so restore previous mode.
 			m_viewFilter = oldFilter;
 			return FALSE;
 		};
@@ -2249,7 +2289,7 @@ void W3DView::draw()
 		//The pass that rendered into a texture may have left the z-buffer in a weird state
 		//so clear it before rendering normal scene.
 		///@todo: Don't clear z-buffer unless shader uses z-bias or anything else that would cause <= z to fail on normal render.
-		DX8Wrapper::Clear(false, true, Vector3(0.0f,0.0f,0.0f), TheWaterTransparency->m_minWaterOpacity);	// Clear z but not color
+		Renderer::Clear(false, true, Vector3(0.0f,0.0f,0.0f), TheWaterTransparency->m_minWaterOpacity);	// Clear z but not color
 		W3DDisplay::m_3DScene->setCustomPassMode(SCENE_PASS_DEFAULT);
 		W3DDisplay::m_3DScene->doRender( m_3DCamera );
 		Coord2D deltaScroll;
@@ -2630,7 +2670,7 @@ void W3DView::cameraCheatZoomBy( Real spin )
 	}
 
 	// A proportional step feels even across the whole range: fine when close, fast when far.
-	const Real step = maxf(5.0f, m_focusDistance * 0.15f);
+	const Real step = max(5.0f, m_focusDistance * 0.15f);
 	m_focusDistance = clamp(10.0f, m_focusDistance - spin * step, 400.0f);
 }
 
@@ -3122,8 +3162,7 @@ void W3DView::setPitchToDefault()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-#if defined(GENERALS_ONLINE)
-// GeneralsOnline port: bForceDefaultCam is unused, the lobby camera limit arrives through GameInfo
+#if defined(GENONLINE)
 void W3DView::setDefaultView(Real pitch, Real angle, Real maxHeight, bool bForceDefaultCam)
 #else
 void W3DView::setDefaultView(Real pitch, Real angle, Real maxHeight)
@@ -3132,23 +3171,75 @@ void W3DView::setDefaultView(Real pitch, Real angle, Real maxHeight)
 	// MDC - we no longer want to rotate maps (design made all of them right to begin with)
 	//	m_defaultAngle = angle * WWMATH_PI/180.0f;
 	setDefaultPitch(pitch);
-#if defined(GENERALS_ONLINE_WIDESCREEN)
-	// A wider aspect than 4:3 shows less map vertically, so the camera may rise to compensate.
-	const Real baseAspectRatio = (Real)DEFAULT_DISPLAY_WIDTH / (Real)DEFAULT_DISPLAY_HEIGHT;
-	const Real currentAspectRatio = (Real)TheDisplay->getWidth() / (Real)TheDisplay->getHeight();
-	const Real aspectWidthScale = fabs(1.0f + (currentAspectRatio - baseAspectRatio));
-	m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight * maxHeight * aspectWidthScale;
+#if defined(GENONLINE)
+
+	// GenOnline's camera heights and aspect scale apply in an online match only.
+	if (!GenOnlineForkIsOnlineMatch())
+	{
+		m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight*maxHeight;
+		if (m_minHeightAboveGround > m_maxHeightAboveGround)
+		{
+			m_maxHeightAboveGround = m_minHeightAboveGround;
+		}
+		m_defaultMaxHeightAboveGround = m_maxHeightAboveGround;
+		return;
+	}
+	GenOnlineForkSaveMatchSettings();
+
+    // TODO_GENONLINE: Better way of doing this
+#if defined(GENONLINE)
+    if (bForceDefaultCam)
+    {
+        // safety for shellmap, etc
+        TheWritableGlobalData->m_minCameraHeight = 120.f;
+        TheWritableGlobalData->m_maxCameraHeight = 310.f;
+    }
+    else
+    {
+        TheWritableGlobalData->m_minCameraHeight = GenOnlineServicesManager::Settings.Camera_GetMinHeight();
+        TheWritableGlobalData->m_maxCameraHeight = GenOnlineServicesManager::Settings.DetermineCameraMaxHeight();
+    }
+
+#endif
+
+#if defined(GENONLINE)
+    Real baseAspectRatio = 800.0f / 600.0f;
+    Real currentAspectRatio = (float)TheDisplay->getWidth() / (float)TheDisplay->getHeight();
+    Real aspectWidthScale = fabs((1 + (currentAspectRatio - baseAspectRatio)));
+
+    m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight * maxHeight * aspectWidthScale;
+    // GenOnline @tweak arcticdolphin 28/11/2026 The scroll start height leaves out the height factor of map scripts.
+    m_scrollStartHeight = TheGlobalData->m_maxCameraHeight * aspectWidthScale;
+#else
+    m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight * maxHeight;
+#endif
+
+	//m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight*maxHeight;
 #else
 	m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight*maxHeight;
 #endif
 	if (m_minHeightAboveGround > m_maxHeightAboveGround)
 		m_maxHeightAboveGround = m_minHeightAboveGround;
+#if defined(GENONLINE)
+
+	m_defaultMaxHeightAboveGround = m_maxHeightAboveGround;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void W3DView::setHeightAboveGround(Real z)
 {
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+	if (GenOnlineForkIsOnlineMatch() && ThePlayerList && ThePlayerList->getLocalPlayer() && ThePlayerList->getLocalPlayer()->isPlayerObserver())
+	{
+		const Real cameraHeightForReset = 500.0f;
+		m_maxHeightAboveGround = z > cameraHeightForReset ? (float)GENONLINE_MAX_LOBBY_CAMERA_ZOOM : cameraHeightForReset;
+	}
+#endif
+
+#endif
 	View::setHeightAboveGround(z);
 
 	stopDoingScriptedCamera();
@@ -3179,8 +3270,13 @@ void W3DView::setZoom(Real z)
 void W3DView::setZoomToDefault()
 {
 	// default zoom has to be max, otherwise players will just zoom to max always
+#if defined(GENONLINE)
+	m_heightAboveGround = m_defaultMaxHeightAboveGround;
+	m_zoom = getDefaultMaxZoom(m_pos.x, m_pos.y);
+#else
 	m_heightAboveGround = m_maxHeightAboveGround;
 	m_zoom = getMaxZoom(m_pos.x, m_pos.y);
+#endif
 
 	stopDoingScriptedCamera();
 	m_CameraArrivedAtWaypointOnPathFlag = false;
@@ -3539,8 +3635,7 @@ void W3DView::lookAt( const Coord3D *o )
 		}
 	}
 
-	Coord2D pos2D = { pos.x, pos.y };
-	setPosition2D(pos2D);
+	setPosition2D(pos.asCoord2D());
 
 	resetPivotToGround();
 
@@ -3767,13 +3862,21 @@ void W3DView::cameraModFinalZoom( Real finalZoom, Real easeIn, Real easeOut )
 	if (hasScriptedState(Scripted_Rotate))
 	{
 		Real time = (m_rcInfo.numFrames + m_rcInfo.numHoldFrames - m_rcInfo.curFrame)*TheW3DFrameLengthInMsec;
+#if defined(GENONLINE)
+		zoomCamera( finalZoom*getDefaultMaxZoom(m_pos.x, m_pos.y), time, time*easeIn, time*easeOut );
+#else
 		zoomCamera( finalZoom*getMaxZoom(m_pos.x, m_pos.y), time, time*easeIn, time*easeOut );
+#endif
 	}
 	if (hasScriptedState(Scripted_MoveOnWaypointPath))
 	{
 		Coord3D pos = m_mcwpInfo.waypoints[m_mcwpInfo.numWaypoints];
 		Real time = m_mcwpInfo.totalTimeMilliseconds - m_mcwpInfo.elapsedTimeMilliseconds;
+#if defined(GENONLINE)
+		zoomCamera( finalZoom*getDefaultMaxZoom(pos.x, pos.y), time, time*easeIn, time*easeOut );
+#else
 		zoomCamera( finalZoom*getMaxZoom(pos.x, pos.y), time, time*easeIn, time*easeOut );
+#endif
 	}
 }
 
@@ -4008,7 +4111,11 @@ void W3DView::resetCamera(const Coord3D *location, Int milliseconds, Real easeIn
 	// m_mcwpInfo.cameraAngle[2] = m_defaultAngle;
 	View::setAngle(m_mcwpInfo.cameraAngle[0]);
 
+#if defined(GENONLINE)
+	zoomCamera( getDefaultMaxZoom(location->x, location->y), milliseconds, easeIn, easeOut );
+#else
 	zoomCamera( getMaxZoom(location->x, location->y), milliseconds, easeIn, easeOut );
+#endif
 
 	pitchCamera( 1.0f, milliseconds, easeIn, easeOut );
 }
@@ -4367,10 +4474,10 @@ void W3DView::moveAlongWaypointPath(Real milliseconds)
 		setPosition(pos);
 		// Note - assuming that the scripter knows what he is doing, we adjust the constraints so that
 		// the scripted action can occur.
-		m_cameraAreaConstraints.lo.x = minf(m_cameraAreaConstraints.lo.x, pos.x);
-		m_cameraAreaConstraints.hi.x = maxf(m_cameraAreaConstraints.hi.x, pos.x);
-		m_cameraAreaConstraints.lo.y = minf(m_cameraAreaConstraints.lo.y, pos.y);
-		m_cameraAreaConstraints.hi.y = maxf(m_cameraAreaConstraints.hi.y, pos.y);
+		m_cameraAreaConstraints.lo.x = min(m_cameraAreaConstraints.lo.x, pos.x);
+		m_cameraAreaConstraints.hi.x = max(m_cameraAreaConstraints.hi.x, pos.x);
+		m_cameraAreaConstraints.lo.y = min(m_cameraAreaConstraints.lo.y, pos.y);
+		m_cameraAreaConstraints.hi.y = max(m_cameraAreaConstraints.hi.y, pos.y);
 		return;
 	}
 
@@ -4474,10 +4581,10 @@ void W3DView::moveAlongWaypointPath(Real milliseconds)
 	setPosition(result);
 	// Note - assuming that the scripter knows what he is doing, we adjust the constraints so that
 	// the scripted action can occur.
-	m_cameraAreaConstraints.lo.x = minf(m_cameraAreaConstraints.lo.x, result.x);
-	m_cameraAreaConstraints.hi.x = maxf(m_cameraAreaConstraints.hi.x, result.x);
-	m_cameraAreaConstraints.lo.y = minf(m_cameraAreaConstraints.lo.y, result.y);
-	m_cameraAreaConstraints.hi.y = maxf(m_cameraAreaConstraints.hi.y, result.y);
+	m_cameraAreaConstraints.lo.x = min(m_cameraAreaConstraints.lo.x, result.x);
+	m_cameraAreaConstraints.hi.x = max(m_cameraAreaConstraints.hi.x, result.x);
+	m_cameraAreaConstraints.lo.y = min(m_cameraAreaConstraints.lo.y, result.y);
+	m_cameraAreaConstraints.hi.y = max(m_cameraAreaConstraints.hi.y, result.y);
 
 }
 

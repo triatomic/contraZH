@@ -31,7 +31,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameClient/Color.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
-#include "W3DDevice/GameClient/W3DParticleAtlas.h"
+#include "W3DDevice/GameClient/W3DTextureAtlas.h"
 #include "W3DDevice/GameClient/W3DTerrainParticles.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
@@ -84,7 +84,7 @@ static const ShaderClass &shaderForType(ParticleSystemInfo::ParticleShaderType t
 	}
 }
 
-// Atlas pages hold alpha art with its colour times its alpha and additive art with no alpha, so one blend draws both.
+// Alpha sprites send colour times alpha and additive sprites send no alpha, so one blend draws both.
 static ShaderClass premultipliedShader()
 {
 	ShaderClass shader = ShaderClass::_PresetAlphaSpriteShader;
@@ -96,7 +96,7 @@ W3DParticleSystemManager::W3DParticleSystemManager()
 {
 	PointGroupClass::Set_Ground_Height_Func(getParticleGroundHeight);
 
-	m_batchBillboard = true;
+	m_batchParticleAlignment = ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD;
 	m_batchPremultiplied = false;
 	m_batchShaderType = ParticleSystemInfo::INVALID_SHADER;
 	m_batchEffects = 0;
@@ -150,9 +150,9 @@ W3DParticleSystemManager::~W3DParticleSystemManager()
 void W3DParticleSystemManager::reset()
 {
 	ParticleSystemManager::reset();
-	if (TheW3DParticleAtlas)
+	if (TheW3DTextureAtlas)
 	{
-		TheW3DParticleAtlas->reset();
+		TheW3DTextureAtlas->reset();
 	}
 }
 
@@ -639,7 +639,7 @@ void W3DParticleSystemManager::flushSmudgeBatch(RenderInfoClass &rinfo, Unsigned
 	m_batchTexture = m_smudgeTexture;
 	m_batchPremultiplied = false;
 	m_batchShaderType = ParticleSystemInfo::ALPHA;
-	m_batchBillboard = true;
+	m_batchParticleAlignment = ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD;
 	m_batchEffects = SoftParticleHookClass::EFFECT_SMUDGE;
 	m_batchEffectData = nullptr;
 	flushParticleBatch(rinfo, pointCount);
@@ -649,7 +649,7 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 {
 	const Bool drawSmudge = TheSmudgeManager && !TheSmudgeManager->isReplaced() && TheSmudgeManager->getHardwareSupport() && TheGlobalData->m_useHeatEffects;
 	const Bool batchParticles = TheGlobalData->m_batchParticles;
-	const Bool useAtlas = TheGlobalData->m_particleAtlas && pass == DRAW_MAIN && TheW3DParticleAtlas != nullptr;
+	const Bool useAtlas = TheGlobalData->m_textureAtlas && pass == DRAW_MAIN && TheW3DTextureAtlas != nullptr;
 
 	unsigned int personalities[MAX_POINTS_PER_GROUP];
 
@@ -725,7 +725,7 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 		// flat plane, so a wide one cuts through a hillside no matter how its corners are placed.
 		// This renderer instead builds a mesh from the terrain's own heightmap cells, the same way
 		// projected decals do, so the particle inherits the ground geometry exactly.
-		const Bool useTerrainConformingParticles = !sys->shouldBillboard() &&
+		const Bool useTerrainConformingParticles = sys->isFieldParticle() &&
 				sys->getVolumeParticleDepth() == DEFAULT_VOLUME_PARTICLE_DEPTH &&
 				sys->shouldConformToTerrain();
 
@@ -737,17 +737,17 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 		Bool atlased = FALSE;
 		if (useAtlas && effects == 0 && sys->isUsingParticles() && !useTerrainConformingParticles)
 		{
-			const W3DParticleAtlas::TextureMode mode = (shaderType == ParticleSystemInfo::ALPHA) ? W3DParticleAtlas::ALPHA :
-				(shaderType == ParticleSystemInfo::ADDITIVE) ? W3DParticleAtlas::ADDITIVE : W3DParticleAtlas::UNMODIFIED;
-			TextureClass *page = TheW3DParticleAtlas->find(texture.Peek(), mode, atlasRect);
+			const W3DTextureAtlas::TextureMode mode = (shaderType == ParticleSystemInfo::ALPHA) ? W3DTextureAtlas::ALPHA : W3DTextureAtlas::UNMODIFIED;
+			TextureClass *page = TheW3DTextureAtlas->find(texture.Peek(), mode, atlasRect);
 			if (page != nullptr)
 			{
 				batchTexture = page;
 				atlased = TRUE;
-				premultiplied = mode != W3DParticleAtlas::UNMODIFIED;
+				premultiplied = shaderType == ParticleSystemInfo::ALPHA || shaderType == ParticleSystemInfo::ADDITIVE;
 			}
 		}
 		const Bool premultipliedAlpha = premultiplied && shaderType == ParticleSystemInfo::ALPHA;
+		const Bool premultipliedAdditive = premultiplied && shaderType == ParticleSystemInfo::ADDITIVE;
 
 		const Bool canBatch = (batchParticles || atlased) && sys->isUsingParticles() && !useTerrainConformingParticles;
 		if (!canBatch || finishedBatch(*sys, batchTexture, premultiplied, effects, effectData))
@@ -810,7 +810,7 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 			pos = p->getPosition();
 			psize = p->getSize() * bloomZoomScale(rinfo.Camera, pos, zoomReference);
 
-			m_fieldParticleCount += ( sys->getPriority() == AREA_EFFECT && sys->m_isGroundAligned != FALSE );
+			m_fieldParticleCount += ( sys->getPriority() == AREA_EFFECT && sys->isFieldParticle() );
 
 			//@todo lorenzen sez: use pointer arithmetic for these arrays
 			personalities[pointCount] = p->getPersonality();
@@ -835,6 +835,11 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 				RGBAArray[pointCount].X = clamp(0.0f, RGBAArray[pointCount].X, 1.0f) * alpha;
 				RGBAArray[pointCount].Y = clamp(0.0f, RGBAArray[pointCount].Y, 1.0f) * alpha;
 				RGBAArray[pointCount].Z = clamp(0.0f, RGBAArray[pointCount].Z, 1.0f) * alpha;
+			}
+			else if (premultipliedAdditive)
+			{
+				// the shared blend adds a sprite whose alpha is zero
+				RGBAArray[pointCount].W = 0.0f;
 			}
 
 			angleArray[pointCount] = (uint8)(p->getAngle() * 255.0f / (2.0f * PI));
@@ -945,7 +950,7 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 			/// @todo Use both QUADS and TRIS for particles
 			m_pointGroup->Set_Point_Mode( PointGroupClass::QUADS );
 			m_pointGroup->Set_Arrays( m_posBuffer, m_RGBABuffer, nullptr, m_sizeBuffer, m_angleBuffer, nullptr, pointCount );
-			m_pointGroup->Set_Billboard(sys->shouldBillboard());
+			m_pointGroup->Set_Billboard(sys->getParticleAlignment() == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD);
 
 			/// @todo Support animated texture particles
 			/// @todo lorenzen sez: unimplemented code wastes cpu cycles
@@ -1004,7 +1009,7 @@ Bool W3DParticleSystemManager::finishedBatch(const ParticleSystem& system, const
 	return texture.Peek() != m_batchTexture.Peek() ||
 		premultiplied != m_batchPremultiplied ||
 		(!premultiplied && system.getShaderType() != m_batchShaderType) ||
-		system.shouldBillboard() != m_batchBillboard ||
+		system.getParticleAlignment() != m_batchParticleAlignment ||
 		effects != m_batchEffects ||
 		effectData != m_batchEffectData;
 }
@@ -1014,7 +1019,7 @@ void W3DParticleSystemManager::initializeBatch(const ParticleSystem& system, con
 	m_batchTexture = texture;
 	m_batchPremultiplied = premultiplied;
 	m_batchShaderType = system.getShaderType();
-	m_batchBillboard = system.shouldBillboard();
+	m_batchParticleAlignment = system.getParticleAlignment();
 	m_batchEffects = effects;
 	m_batchEffectData = effectData;
 }
@@ -1029,7 +1034,7 @@ void W3DParticleSystemManager::flushParticleBatch(RenderInfoClass& rinfo, Unsign
 		m_pointGroup->Set_Point_Mode(PointGroupClass::QUADS);
 		m_pointGroup->Set_Arrays(m_posBuffer, m_RGBABuffer, nullptr, m_sizeBuffer, m_angleBuffer, nullptr, pointCount);
 		m_pointGroup->Set_Texture_UV_Rects(m_uvRectBuffer);
-		m_pointGroup->Set_Billboard(m_batchBillboard);
+		m_pointGroup->Set_Billboard(m_batchParticleAlignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD);
 		m_pointGroup->Set_Point_Frame(0);
 		m_pointGroup->Set_Effects(m_batchEffects, m_batchEffectData);
 		m_pointGroup->Render(rinfo);
@@ -1040,7 +1045,7 @@ void W3DParticleSystemManager::flushParticleBatch(RenderInfoClass& rinfo, Unsign
 	}
 
 	m_batchTexture.Clear();
-	m_batchBillboard = false;
+	m_batchParticleAlignment = ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD;
 	m_batchPremultiplied = false;
 	m_batchShaderType = ParticleSystemInfo::INVALID_SHADER;
 	m_batchEffects = 0;

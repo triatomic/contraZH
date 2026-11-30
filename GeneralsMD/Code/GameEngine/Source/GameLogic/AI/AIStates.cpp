@@ -261,6 +261,171 @@ void AttackStateMachine::loadPostProcess()
 //----------------------------------------------------------------------------------------------------------
 static Bool inWeaponRangeObject(State *thisState, void* userData);
 
+static Team *getHitAndRunTeam(Object *obj)
+{
+	Team *team = obj->getTeam();
+	if (!team || !team->doesHitAndRun() || !Team::canHitAndRun(obj))
+	{
+		return nullptr;
+	}
+
+	const Player *player = team->getControllingPlayer();
+	return player && player->getPlayerType() == PLAYER_COMPUTER ? team : nullptr;
+}
+
+static Bool isHitAndRunOrigin(const Coord3D *point)
+{
+	return point && std::abs(point->x) < PATHFIND_CELL_SIZE_F && std::abs(point->y) < PATHFIND_CELL_SIZE_F;
+}
+
+static Object *getHitAndRunAttackTarget(Object *obj)
+{
+	Team *team = getHitAndRunTeam(obj);
+	if (!team || team->getHitAndRunRetreatPoint())
+	{
+		return nullptr;
+	}
+
+	for (DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance())
+	{
+		Object *member = iter.cur();
+		if (member == obj || !Team::canHitAndRun(member) || !member->getAI()->isAttacking())
+		{
+			continue;
+		}
+
+		Object *target = member->getAI()->getCurrentVictim();
+		if (!target || target->isEffectivelyDead() || obj->getRelationship(target) != ENEMIES)
+		{
+			continue;
+		}
+
+		const CanAttackResult result = obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, target, CMD_FROM_AI);
+		if (result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+		{
+			return target;
+		}
+	}
+	return nullptr;
+}
+
+class AIHitAndRunRetreatState : public AIInternalMoveToState
+{
+	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(AIHitAndRunRetreatState, "AIHitAndRunRetreatState")
+public:
+	AIHitAndRunRetreatState(StateMachine *machine) :
+		AIInternalMoveToState(machine, "AIHitAndRunRetreatState"), m_leg(0), m_moving(false)
+	{
+	}
+
+	virtual StateReturnType onEnter() override
+	{
+		m_leg = 0;
+		startNextLeg(getMachineOwner()->getTeam());
+		return STATE_CONTINUE;
+	}
+
+	virtual StateReturnType update() override
+	{
+		Team *team = getHitAndRunTeam(getMachineOwner());
+		if (!team || !team->getHitAndRunRetreatPoint())
+		{
+			return STATE_SUCCESS;
+		}
+		if (m_moving)
+		{
+			AIUpdateInterface *ai = getMachineOwner()->getAI();
+			Path *path = ai->getPath();
+			const Bool originGoal = !ai->isWaitingForPath() && path && path->getLastNode() &&
+				isHitAndRunOrigin(path->getLastNode()->getPosition());
+			if (originGoal || AIInternalMoveToState::update() != STATE_CONTINUE)
+			{
+				stopMoving(EXIT_NORMAL);
+				startNextLeg(team);
+			}
+		}
+		returnFire();
+		return STATE_CONTINUE;
+	}
+
+	void xferLeg(Xfer *xfer) { xfer->xferInt(&m_leg); }
+
+	virtual void onExit(StateExitType status) override
+	{
+		if (m_moving)
+		{
+			stopMoving(status);
+		}
+	}
+
+protected:
+	virtual Bool computePath() override
+	{
+		return !isHitAndRunOrigin(getGoalPos()) && AIInternalMoveToState::computePath();
+	}
+
+	virtual void xfer(Xfer *xfer) override
+	{
+		AIInternalMoveToState::xfer(xfer);
+		xfer->xferBool(&m_moving);
+	}
+
+private:
+	void startNextLeg(const Team *team)
+	{
+		while (const Coord3D *point = team->getHitAndRunRetreatPoint(m_leg))
+		{
+			++m_leg;
+			setGoalPos(point);
+			setAdjustsDestination(getMachineOwner()->getAI()->isDoingGroundMovement());
+			m_moving = true;
+			if (AIInternalMoveToState::onEnter() == STATE_CONTINUE)
+			{
+				return;
+			}
+			stopMoving(EXIT_NORMAL);
+		}
+	}
+
+	void returnFire()
+	{
+		Object *obj = getMachineOwner();
+		AIUpdateInterface *ai = obj->getAI();
+		const BodyModuleInterface *body = obj->getBodyModule();
+		Object *attacker = body ? TheGameLogic->findObjectByID(body->getClearableLastAttacker()) : nullptr;
+		if (!attacker || attacker->isEffectivelyDead() || obj->getRelationship(attacker) != ENEMIES)
+		{
+			return;
+		}
+
+		WeaponSlotType slot;
+		const Weapon *weapon = obj->getCurrentWeapon(&slot);
+		if (!weapon || !weapon->isWithinAttackRange(obj, attacker))
+		{
+			return;
+		}
+		const WhichTurretType turret = ai->getWhichTurretForWeaponSlot(slot, nullptr);
+		if (turret != TURRET_INVALID)
+		{
+			Object *target = ai->getTurretTargetObject(turret);
+			if (!target || !weapon->isWithinAttackRange(obj, target))
+			{
+				ai->setTurretTargetObject(turret, attacker);
+			}
+		}
+	}
+
+	void stopMoving(StateExitType status)
+	{
+		AIInternalMoveToState::onExit(status);
+		m_moving = false;
+	}
+
+	Int m_leg;
+	Bool m_moving;
+};
+EMPTY_DTOR(AIHitAndRunRetreatState)
+
 //----------------------------------------------------------------------------------------------------------
 /**
  * Create an AI state machine. Define all of the states the machine
@@ -328,6 +493,10 @@ AttackStateMachine::AttackStateMachine( Object *obj, AIAttackState* att, AsciiSt
 								AttackStateMachine::AIM_AT_TARGET,
 								attackingObject ? objectConditions : positionConditions );
 
+	defineState(AttackStateMachine::HIT_AND_RUN_WITHDRAW, newInstance(AIMoveToState)(this),
+		AttackStateMachine::HIT_AND_RUN_WAIT, AttackStateMachine::HIT_AND_RUN_WAIT);
+	defineState(AttackStateMachine::HIT_AND_RUN_WAIT, newInstance(AIIdleState)(this, AIIdleState::DO_NOT_LOOK_FOR_TARGETS),
+		AttackStateMachine::HIT_AND_RUN_WAIT, AttackStateMachine::HIT_AND_RUN_WAIT);
 
 	if (obj->isKindOf(KINDOF_IMMOBILE) == FALSE)
 	{
@@ -690,6 +859,7 @@ AIStateMachine::AIStateMachine( Object *obj, AsciiString name ) : StateMachine( 
 	defineState( AI_IDLE,																	newInstance(AIIdleState)( this, AIIdleState::LOOK_FOR_TARGETS), AI_IDLE, AI_IDLE );
 	defineState( AI_MOVE_TO,															newInstance(AIMoveToState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_MOVE_OUT_OF_THE_WAY,									newInstance(AIMoveOutOfTheWayState)( this ), AI_IDLE, AI_IDLE );
+	defineState(AI_HIT_AND_RUN_RETREAT, newInstance(AIHitAndRunRetreatState)(this), AI_IDLE, AI_IDLE);
 	defineState( AI_MOVE_AND_TIGHTEN,											newInstance(AIMoveAndTightenState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_MOVE_AWAY_FROM_REPULSORS,							newInstance(AIMoveAwayFromRepulsorsState)( this ), AI_WANDER_IN_PLACE, AI_WANDER_IN_PLACE );
 	defineState( AI_WANDER_IN_PLACE,											newInstance(AIWanderInPlaceState)( this ), AI_MOVE_AWAY_FROM_REPULSORS, AI_MOVE_AWAY_FROM_REPULSORS );
@@ -736,7 +906,14 @@ AIStateMachine::AIStateMachine( Object *obj, AsciiString name ) : StateMachine( 
 //----------------------------------------------------------------------------------------------------------
 AIStateMachine::~AIStateMachine()
 {
+#if defined(GENONLINE)
+	if (m_goalSquad)
+	{
+		deleteInstance(m_goalSquad);
+	}
+#else
 	deleteInstance(m_goalSquad);
+#endif
 }
 
 
@@ -754,7 +931,7 @@ void AIStateMachine::crc( Xfer *xfer )
 void AIStateMachine::xfer( Xfer *xfer )
 {
   // version
-  XferVersion currentVersion = 2;
+  XferVersion currentVersion = 3;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -827,6 +1004,10 @@ void AIStateMachine::xfer( Xfer *xfer )
 	}
 
 	xfer->xferUnsignedInt(&m_temporaryStateFramEnd);
+	if (version >= 3 && id == AI_HIT_AND_RUN_RETREAT && m_temporaryState)
+	{
+		static_cast<AIHitAndRunRetreatState *>(m_temporaryState)->xferLeg(xfer);
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -886,11 +1067,19 @@ StateReturnType AIStateMachine::updateStateMachine()
 	#endif
 	//end -extraLogging
 
+	const Team *team = getHitAndRunTeam(getOwner());
+	if (team && team->getHitAndRunRetreatPoint() && getOwner()->getAI()->isSameMachine(this) &&
+		getTemporaryState() != AI_HIT_AND_RUN_RETREAT && !isLocked())
+	{
+		setTemporaryState(AI_HIT_AND_RUN_RETREAT, 60 * LOGICFRAMES_PER_SECOND);
+	}
+
 	if (m_temporaryState)
 	{
+		const Bool wasRetreating = getTemporaryState() == AI_HIT_AND_RUN_RETREAT;
 		// execute this state
 		StateReturnType status = m_temporaryState->update();
-		if (m_temporaryStateFramEnd < TheGameLogic->getFrame()) {
+		if (!wasRetreating && m_temporaryStateFramEnd < TheGameLogic->getFrame()) {
 			// ran out of time.
 			if (status == STATE_CONTINUE) {
 				status = STATE_SUCCESS;
@@ -914,6 +1103,43 @@ StateReturnType AIStateMachine::updateStateMachine()
 		{
 			m_temporaryState->onExit(EXIT_NORMAL);
 			m_temporaryState = nullptr;
+			if (wasRetreating && getCurrentStateID() != INVALID_STATE_ID)
+			{
+				StateID order = getCurrentStateID();
+				if ((order == AI_ATTACK_MOVE_TO || order == AI_MOVE_TO) && !getGoalObject() &&
+					isHitAndRunOrigin(getGoalPosition()))
+				{
+					const Coord3D *givenGoal = getOwner()->getAI()->getGivenGoal();
+					if (givenGoal && !isHitAndRunOrigin(givenGoal))
+					{
+						setGoalPosition(givenGoal);
+					}
+					else
+					{
+						order = AI_IDLE;
+					}
+				}
+				else if (order == AI_FOLLOW_WAYPOINT_PATH_AS_TEAM || order == AI_FOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS ||
+					order == AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_TEAM || order == AI_ATTACKFOLLOW_WAYPOINT_PATH_AS_INDIVIDUALS)
+				{
+					// onEnter restarts a path from its first point, so resume at the point the unit was heading to
+					const Waypoint *way = static_cast<AIFollowWaypointPathState *>(internalGetState(order))->getCurrentWaypoint();
+					if (way)
+					{
+						setGoalWaypoint(way);
+					}
+				}
+				else if (order == AI_FOLLOW_PATH)
+				{
+					const Int index = static_cast<AIFollowPathState *>(internalGetState(order))->getCurPathIndex();
+					if (index > 0 && index < (Int)m_goalPath.size())
+					{
+						m_goalPath.erase(m_goalPath.begin(), m_goalPath.begin() + index);
+						m_goalPathInfo.erase(m_goalPathInfo.begin(), m_goalPathInfo.begin() + index);
+					}
+				}
+				setState(order);
+			}
 		}
 	}
 	StateReturnType retType = StateMachine::updateStateMachine();
@@ -1338,7 +1564,7 @@ Bool outOfWeaponRangePosition( State *thisState, void* userData )
  */
 static Bool cannotPossiblyAttackObject( State *thisState, void* userData )
 {
-	AbleToAttackType attackType = (AbleToAttackType)(UnsignedInt)userData;
+	AbleToAttackType attackType = (AbleToAttackType)(uintptr_t)userData;
 	Object *obj = thisState->getMachineOwner();
 	Object *victim = thisState->getMachineGoalObject();
 
@@ -1538,7 +1764,11 @@ StateReturnType AIIdleState::update()
 			if ((moodAdjust & MAA_Affect_Range_IgnoreAll) == 0)
 			{
 				// If we're supposed to attack based on mood, etc, then we will do so.
-				Object* enemy = ai->getNextMoodTarget( true, true );
+				Object *enemy = getHitAndRunAttackTarget(obj);
+				if (!enemy)
+				{
+					enemy = ai->getNextMoodTarget( true, true );
+				}
 				if (enemy)
 				{
 	 				ai->aiAttackObject(enemy, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
@@ -2252,6 +2482,23 @@ AIAttackMoveStateMachine::AIAttackMoveStateMachine(Object *owner, AsciiString na
 }
 
 //----------------------------------------------------------------------------------------------------------
+static void switchToHigherPriorityAircraft(AIUpdateInterface *ai, StateMachine *attackMachine)
+{
+	Object *target = attackMachine->getGoalObject();
+	if (attackMachine->getCurrentStateID() != AI_ATTACK_OBJECT || !target)
+	{
+		return;
+	}
+
+	Object *aircraft = ai->getHigherPriorityAircraft(target);
+	if (aircraft)
+	{
+		attackMachine->setGoalObject(aircraft);
+		attackMachine->setState(AI_ATTACK_OBJECT);
+	}
+}
+
+//-----------------------------------------------------------------------------------------------------------
 AIAttackMoveStateMachine::~AIAttackMoveStateMachine()
 {
 }
@@ -2397,6 +2644,11 @@ StateReturnType AIMoveToState::update()
 			}
 		}
 
+	}
+
+	if (TheAI->pathfinder()->shouldRepathAroundTeamThreats(obj))
+	{
+		computePath();
 	}
 
 	return AIInternalMoveToState::update();
@@ -3647,7 +3899,7 @@ StateReturnType AIFollowPathState::update()
 			m_retryCount--;
 		}	else {
 			ppi = ai->friend_getPathPointInfo(m_index);
-			if (ppi->m_cmdNodeID == obj->getCurrentCommand() && ppi->m_cmdNodeID != obj->getLastCommandInMoveStreak())
+			if (ppi && ppi->m_cmdNodeID == obj->getCurrentCommand() && ppi->m_cmdNodeID != obj->getLastCommandInMoveStreak())
 				TheCommandSequence->removeCurrentCommand(obj);
 			++m_index;
 		}
@@ -3972,6 +4224,7 @@ StateReturnType AIAttackMoveToState::update()
 	{
 		ai->setLocomotorGoalNone();
 		owner->clearModelConditionState(MODELCONDITION_MOVING);
+		switchToHigherPriorityAircraft(ai, m_attackMoveMachine);
 		m_attackMoveMachine->updateStateMachine();
 
 		// if the machine is now idling, then we need to attempt to get a new target
@@ -4004,8 +4257,11 @@ StateReturnType AIAttackMoveToState::update()
 			return STATE_CONTINUE;
 		}
 
-		Object* nextObjectToAttack;
-		nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false );
+		Object *nextObjectToAttack = getHitAndRunAttackTarget(owner);
+		if (!nextObjectToAttack)
+		{
+			nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false );
+		}
 		if (nextObjectToAttack != nullptr)
 		{
 			ai->friend_endingMove();
@@ -4346,9 +4602,9 @@ void AIFollowWaypointPathState::computeGoal(Bool useGroupOffsets)
 	Region3D extent;
 	TheTerrainLogic->getMaximumPathfindExtent(&extent);
 
-	if (extent.isInRegionNoZ(dest)) {
+	if (extent.containsWithin(dest.asCoord2D())) {
 		// The waypoint is on the map.  Check & see if the adjusted position is off map [8/28/2003]
-		if (!extent.isInRegionNoZ(m_goalPosition)) {
+		if (!extent.containsWithin(m_goalPosition.asCoord2D())) {
 			// clamp to in region. [8/28/2003]
 			if (m_goalPosition.x < extent.lo.x+PATHFIND_CELL_SIZE_F) {
 				m_goalPosition.x = extent.lo.x+PATHFIND_CELL_SIZE_F;
@@ -4365,7 +4621,13 @@ void AIFollowWaypointPathState::computeGoal(Bool useGroupOffsets)
 		}
 	}
 
-	if (!extent.isInRegionNoZ(m_goalPosition)) {
+	if (hasNextWaypoint() && m_goalLayer == LAYER_GROUND && extent.containsWithin(dest.asCoord2D()) &&
+		extent.containsWithin(m_goalPosition.asCoord2D()))
+	{
+		TheAI->pathfinder()->adjustThreatenedWaypoint(obj, m_goalPosition);
+	}
+
+	if (!extent.containsWithin(m_goalPosition.asCoord2D())) {
 		setAdjustsDestination(false); // moving off the map.
 		ai->getCurLocomotor()->setAllowInvalidPosition(true); // allow it to move off the map.
 		m_appendGoalPosition = true; // Moving off the map.
@@ -4581,13 +4843,23 @@ StateReturnType AIFollowWaypointPathState::update()
 		}
 	}
 
+	if (!m_appendGoalPosition && TheAI->pathfinder()->shouldRepathAroundTeamThreats(obj))
+	{
+		if (hasNextWaypoint() && m_goalLayer == LAYER_GROUND)
+		{
+			computeGoal(false);
+		}
+		computePath();
+	}
+
 	// do movement
 	StateReturnType status = AIInternalMoveToState::update();
 
 	// We may want to allow ourselves to bail out of this one early. In order to do this, we check and
 	// see if we're moving as a group, and then if our team is owned by an AI Skirmish player.
 	// If it is, then we compute the group centroid, and see if it is within some distance of the
-	if (m_moveAsGroup) {
+	Path *path = ai->getPath();
+	if (m_moveAsGroup && (!path || path->getTeamRouteThreats().empty())) {
 		if (obj->getControllingPlayer()->isSkirmishAIPlayer()) {
 			Team *team = obj->getTeam();
 			AIGroupPtr group = TheAI->createGroup();
@@ -4870,6 +5142,7 @@ StateReturnType AIAttackFollowWaypointPathState::update()
 	{
 		ai->setLocomotorGoalNone();
 		owner->clearModelConditionState(MODELCONDITION_MOVING);
+		switchToHigherPriorityAircraft(ai, m_attackFollowMachine);
 		m_attackFollowMachine->updateStateMachine();
 
 		// if the machine is now idling, then we need to attempt to get a new target
@@ -4895,9 +5168,9 @@ StateReturnType AIAttackFollowWaypointPathState::update()
 			return STATE_CONTINUE;
 		}
 
-		Object* nextObjectToAttack;
+		Object *nextObjectToAttack = getHitAndRunAttackTarget(owner);
+		if (!nextObjectToAttack)
 		{
-
 			nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false );
 		}
 		if (nextObjectToAttack != nullptr)
@@ -5363,8 +5636,26 @@ StateReturnType AIAttackAimAtTargetState::onEnter()
 	Object *containedBy = source->getContainedBy();
 	ContainModuleInterface *contain = containedBy ? containedBy->getContain() : nullptr;
 
+#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
+	if( containedBy && weapon )
+#else
 	if( containedBy && weapon && contain && contain->isEnclosingContainerFor( source ) )
-	{                                          // non enclosing garrison containers do not use firepoints. Lorenzen, 6/11/03
+#endif
+	{
+#if RTS_GENERALS && RETAIL_COMPATIBLE_CRC
+		// TheSuperHackers @bugfix Caball009 22/09/2026 Return early to prevent a crash.
+		// This is needed when a Tunnel Network with units is transferred to another player and then sold or destroyed.
+		// The units are not properly transferred and are left in an invalid state.
+		if (!contain)
+		{
+			// remove all such units from the tunnel tracker and destroy them
+			TheGameLogic->friend_destroyInTunnelContain(source);
+
+			return STATE_FAILURE;
+		}
+#endif
+
+		// non enclosing garrison containers do not use firepoints. Lorenzen, 6/11/03
 		if (victim)
 		{
 			inFiringRange = contain->attemptBestFirePointPosition( source, weapon, victim );
@@ -5913,6 +6204,16 @@ StateReturnType AIAttackFireWeaponState::onEnter()
 			obj->preFireCurrentWeapon(victim);
 		}
 	}
+#if defined(GENONLINE)
+
+	// Each step of the aim and fire states takes one base frame, so the weapon is checked every two base frames at every logic frame rate.
+	if (LOGICFRAMES_PER_BASEFRAME > 1)
+	{
+		m_actFrame = TheGameLogic->getFrame() + LOGICFRAMES_PER_BASEFRAME;
+		if (m_actFrame < m_exitFrame + 2 * LOGICFRAMES_PER_BASEFRAME)
+			m_actFrame = m_exitFrame + 2 * LOGICFRAMES_PER_BASEFRAME;
+	}
+#endif
 	return STATE_CONTINUE;
 }
 
@@ -5925,6 +6226,11 @@ StateReturnType AIAttackFireWeaponState::update()
 {
 	// contained by AIAttackState, so no separate timer
 
+#if defined(GENONLINE)
+	if (LOGICFRAMES_PER_BASEFRAME > 1 && TheGameLogic->getFrame() < m_actFrame)
+		return STATE_CONTINUE;
+
+#endif
 	Object *obj = getMachineOwner();
 	Object* victim = getMachineGoalObject();
 
@@ -5943,6 +6249,7 @@ StateReturnType AIAttackFireWeaponState::update()
 
 	const AIUpdateInterface* ai = obj->getAI();
 	const CommandSourceType cmdSource = ai->getLastCommandSource();
+	Team *team = getHitAndRunTeam(obj);
 	const Bool fireAllAtGround = !m_att->isAttackingObject() && ai->forceFiresAllWeapons() && !obj->isCurWeaponLocked();
 	if (fireAllAtGround && !m_att->ownsWeaponSlot(wslot))
 	{
@@ -5953,6 +6260,13 @@ StateReturnType AIAttackFireWeaponState::update()
 			return STATE_FAILURE;
 		}
 		weapon = obj->getWeaponInWeaponSlot(wslot);
+	}
+
+	if (team && team->getHitAndRunRetreatPoint() &&
+		(!victim || obj->getRelationship(victim) != ENEMIES || !weapon->isWithinAttackRange(obj, victim) ||
+		 (ai->mustHoldStillToFire() && ai->isMoving())))
+	{
+		return STATE_FAILURE;
 	}
 
 	WeaponStatus status = weapon->getStatus();
@@ -6089,11 +6403,44 @@ StateReturnType AIAttackFireWeaponState::update()
 	}
 
 
+	if (team && ai->isAttacking())
+	{
+		const UnsignedInt now = TheGameLogic->getFrame();
+		for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
+		{
+			const Weapon *fired = obj->getWeaponInWeaponSlot((WeaponSlotType)slot);
+			if (fired && fired->getLastShotFrame() == now && fired->getStatus() != OUT_OF_AMMO)
+			{
+				team->recordHitAndRunShot(obj->getID(), fired->getPossibleNextShotFrame());
+			}
+		}
+	}
+
 	m_att->notifyFired();
 
 	return STATE_SUCCESS;
 }
 
+#if defined(GENONLINE)
+// ------------------------------------------------------------------------------------------------
+/** Xfer method */
+// ------------------------------------------------------------------------------------------------
+void AIAttackFireWeaponState::xfer( Xfer *xfer )
+{
+  // version
+  const XferVersion currentVersion = 2;
+  XferVersion version = currentVersion;
+  xfer->xferVersion( &version, currentVersion );
+
+	// Version 2 keeps the fire gate frames, so a loaded game gates the next shot like a running game.
+	if (version >= 2)
+	{
+		xfer->xferUnsignedInt(&m_exitFrame);
+		xfer->xferUnsignedInt(&m_actFrame);
+	}
+}
+
+#endif
 //----------------------------------------------------------------------------------------------------------
 /**
 	Stop firing.
@@ -6101,6 +6448,9 @@ StateReturnType AIAttackFireWeaponState::update()
 void AIAttackFireWeaponState::onExit( StateExitType status )
 {
 	// contained by AIAttackState, so no separate timer
+#if defined(GENONLINE)
+	m_exitFrame = TheGameLogic->getFrame();
+#endif
 	Object *obj = getMachineOwner();
 	obj->clearStatus( MAKE_OBJECT_STATUS_MASK2( OBJECT_STATUS_IS_FIRING_WEAPON, OBJECT_STATUS_IGNORING_STEALTH ) );
 
@@ -6378,6 +6728,13 @@ StateReturnType AIAttackState::update()
 	}
 
 	Object* source = getMachineOwner();
+	const StateID attackState = m_attackMachine->getCurrentStateID();
+	if (attackState == AttackStateMachine::HIT_AND_RUN_WITHDRAW || attackState == AttackStateMachine::HIT_AND_RUN_WAIT)
+	{
+		m_attackMachine->setGoalObject(getMachineGoalObject());
+		m_attackMachine->setGoalPosition(getMachineGoalPosition());
+		return CONVERT_SLEEP_TO_CONTINUE(m_attackMachine->setState(AttackStateMachine::CHASE_TARGET));
+	}
 
 	// if all of our weapons are out of ammo, can't attack.
 	// (this can happen for units which never auto-reload, like the Raptor)
@@ -6799,7 +7156,7 @@ Object *AIAttackSquadState::chooseVictim()
 		case DIFFICULTY_EASY:
 		{
 			// pick a random unit
-			VecObjectPtr objects = victimSquad->getLiveObjects();
+			const VecObjectPtr& objects = victimSquad->getLiveObjects();
 			Int numUnits = objects.size();
 			if (numUnits == 0)
 			{
@@ -6827,7 +7184,7 @@ Object *AIAttackSquadState::chooseVictim()
 		case DIFFICULTY_HARD:
 		{
 			// everyone picks the same unit
-			VecObjectPtr objects = victimSquad->getLiveObjects();
+			const VecObjectPtr& objects = victimSquad->getLiveObjects();
 			if (!objects.empty())
 			{
 				return objects[0];
@@ -8226,6 +8583,20 @@ StateReturnType AIAttackAreaState::update()
 
 		// do NOT do line of sight check - we want to find everything
 		Object *victim = TheAI->findClosestEnemy( owner, 9999.9f, AI::CAN_ATTACK, info, &polyFilter );
+		if (info && info != TheScriptEngine->getDefaultAttackInfo() && ai->allowsLocalAttackAreaRetargeting() &&
+			owner->getControllingPlayer()->isSkirmishAIPlayer())
+		{
+			const Real vision = TheAI->getAdjustedVisionRangeForObject(owner, AI_VISIONFACTOR_OWNERTYPE | AI_VISIONFACTOR_MOOD);
+			if (vision > 0.0f)
+			{
+				Object *localTarget = TheAI->findClosestEnemy(owner, vision,
+					AI::CAN_ATTACK | AI::ATTACK_BUILDINGS | AI::CAN_SEE | AI::IGNORE_ATTACK_PRIORITY_DISTANCE, info);
+				if (localTarget && (!victim || info->getPriority(localTarget->getTemplate()) > info->getPriority(victim->getTemplate())))
+				{
+					victim = localTarget;
+				}
+			}
+		}
 		m_attackMachine->setGoalObject( victim );
 
 		if (m_attackMachine->getCurrentStateID() == AI_IDLE && victim)

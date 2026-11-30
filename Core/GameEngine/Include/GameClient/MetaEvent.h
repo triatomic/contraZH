@@ -41,8 +41,8 @@ enum MappableKeyCategories CPP_11(: Int)
 	CATEGORY_TEAM,
 	CATEGORY_MISC,
 	CATEGORY_DEBUG,
-#if defined(GENERALS_ONLINE)
-	CATEGORY_GO,		///< Generals Online keys, the GO section of the Hotkeys screen
+#if defined(GENONLINE)
+	CATEGORY_GO,		///< GenOnline's keys, the GO section of the Hotkeys screen
 #endif
 
 	CATEGORY_NUM_CATEGORIES
@@ -58,11 +58,12 @@ static const LookupListRec CategoryListName[] =
 	{"TEAM",							CATEGORY_TEAM},
 	{"MISC",							CATEGORY_MISC},
 	{"DEBUG",							CATEGORY_DEBUG},
-#if defined(GENERALS_ONLINE)
+#if defined(GENONLINE)
 	{"GO",								CATEGORY_GO},
 #endif
 	{ nullptr, 0}
 };
+static_assert(ARRAY_SIZE(CategoryListName) == CATEGORY_NUM_CATEGORIES + 1, "Incorrect array size");
 
 
 // -------------------------------------------------------------------------------
@@ -344,6 +345,8 @@ enum CommandUsableInType CPP_11(: Int)
 	COMMANDUSABLE_GAME				= (1 << 1), // Command is usable when not in Shell
 	COMMANDUSABLE_OBSERVER		= (1 << 2), // TheSuperHackers @feature Command is usable when observing
 
+	COMMAND_USABLE_IN_TYPE_END, // keep after the last named flag
+
 	COMMANDUSABLE_EVERYWHERE = ~0,
 };
 
@@ -355,6 +358,7 @@ static const char* const TheCommandUsableInNames[] =
 
 	nullptr
 };
+static_assert(equalsEnumBitFlagsCount(ARRAY_SIZE(TheCommandUsableInNames) - 1, COMMAND_USABLE_IN_TYPE_END), "Incorrect array size");
 
 // -------------------------------------------------------------------------------
 class MetaMapRec : public MemoryPoolObject

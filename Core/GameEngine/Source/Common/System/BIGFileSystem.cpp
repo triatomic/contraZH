@@ -36,6 +36,10 @@
 #include "Common/GameAudio.h"
 #include "Common/GameMemory.h"
 #include "Common/LocalFileSystem.h"
+#if defined(GENONLINE)
+#include "../GenOnlineInclude.h"
+#include "../GenOnlineInit.h"
+#endif
 
 #if RTS_ZEROHOUR
 #include "Common/Registry.h"
@@ -44,7 +48,35 @@
 #include "Utility/endian_compat.h"
 
 
-static const char *BIGFileIdentifier = "BIGF";
+static const char BIGFileIdentifier[] = { 'B', 'I', 'G', 'F' };
+
+struct BIGFileHeader {
+	char identifier[sizeof(BIGFileIdentifier)];
+	UnsignedInt archiveFileSize; // little endian, retail reads it as Int so 2 GB max
+	UnsignedInt numFiles; // big endian
+	UnsignedInt firstEntryOffset; // big endian
+};
+
+struct BIGFileEntryHeader {
+	UnsignedInt fileOffset; // big endian
+	UnsignedInt fileSize; // big endian
+};
+
+static_assert(sizeof(BIGFileHeader) == 16, "Incorrect BIG header size");
+static_assert(sizeof(BIGFileEntryHeader) == 8, "Incorrect BIG entry header size");
+
+// Returns the length of the string, or -1 if it is truncated or does not fit the buffer.
+static Int readNullTerminatedString(File *fp, char *buffer, Int bufferSize) {
+	for (Int i = 0; i < bufferSize; ++i) {
+		if (fp->read(buffer + i, 1) != 1) {
+			return -1;
+		}
+		if (buffer[i] == 0) {
+			return i;
+		}
+	}
+	return -1;
+}
 
 BIGFileSystem::BIGFileSystem() : ArchiveFileSystem() {
 }
@@ -62,6 +94,14 @@ void BIGFileSystem::init() {
 
 #if RTS_ZEROHOUR
     // load original Generals assets
+#if defined(GENONLINE)
+    // The Steam install ships them in ZH_Generals, which the scan above already mounted. Mounting the Generals install as well would only add its mods.
+    if (TheLocalFileSystem->doesFileExist("ZH_Generals\\INI.big")) {
+      m_generalsBaseSource = "ZH_Generals folder";
+      return;
+    }
+
+#endif
     AsciiString installPath;
     GetStringFromGeneralsRegistry("", "InstallPath", installPath );
     // Self-contained folders (mods, repacks) carry the Generals archives in a subfolder, which the
@@ -77,8 +117,15 @@ void BIGFileSystem::init() {
     }
     //@todo this will need to be ramped up to a crash for release
     DEBUG_ASSERTCRASH(!installPath.isEmpty() || hasGeneralsArchives, ("Be 1337! Go install Generals!"));
+#if defined(GENONLINE)
+    if (!installPath.isEmpty()) {
+      m_generalsBaseSource.format("Generals install folder %s", installPath.str());
+      loadArchiveFilesFromDirectory(installPath, "*.big");
+    }
+#else
     if (!installPath.isEmpty())
       loadArchiveFilesFromDirectory(installPath, "*.big");
+#endif
 #endif
 }
 
@@ -91,13 +138,18 @@ void BIGFileSystem::update() {
 void BIGFileSystem::postProcessLoad() {
 }
 
+#if defined(GENONLINE)
+ArchiveFile * BIGFileSystem::openArchiveFile(const Char *filename, ArchivePathFilter includePath) {
+#else
 ArchiveFile * BIGFileSystem::openArchiveFile(const Char *filename) {
+#endif
 	File *fp = TheLocalFileSystem->openFile(filename, File::READ | File::BINARY);
 	AsciiString archiveFileName;
 	archiveFileName = filename;
 	archiveFileName.toLower();
-	Int archiveFileSize = 0;
-	Int numLittleFiles = 0;
+	UnsignedInt archiveFileSize = 0;
+	UnsignedInt numLittleFiles = 0;
+	BIGFileHeader header;
 
 	DEBUG_LOG(("BIGFileSystem::openArchiveFile - opening BIG file %s", filename));
 
@@ -108,91 +160,61 @@ ArchiveFile * BIGFileSystem::openArchiveFile(const Char *filename) {
 
 	AsciiString asciibuf;
 	char buffer[_MAX_PATH];
-	// read the "BIG" at the beginning of the file.
-	buffer[4] = 0;
-	if (fp->read(buffer, 4) != 4 || strcmp(buffer, BIGFileIdentifier) != 0) {
-		DEBUG_CRASH(("Error reading BIG file identifier in file %s", filename));
+	if (fp->read(&header, sizeof(header)) != sizeof(header) || memcmp(header.identifier, BIGFileIdentifier, sizeof(BIGFileIdentifier)) != 0) {
+		DEBUG_CRASH(("Error reading BIG file header in file %s", filename));
 		fp->close();
 		fp = nullptr;
 		return nullptr;
 	}
 
-	// read in the file size.
-	if (fp->read(&archiveFileSize, 4) != 4) {
-		DEBUG_CRASH(("Error reading BIG file size in file %s", filename));
-		fp->close();
-		fp = nullptr;
-		return nullptr;
-	}
+	archiveFileSize = letoh(header.archiveFileSize);
+	numLittleFiles = betoh(header.numFiles);
 
-	DEBUG_LOG(("BIGFileSystem::openArchiveFile - size of archive file is %d bytes", archiveFileSize));
+	DEBUG_LOG(("BIGFileSystem::openArchiveFile - size of archive file is %u bytes", archiveFileSize));
 
 //	char t;
 
-	// read in the number of files contained in this BIG file.
-	// change the order of the bytes cause the file size is in reverse byte order for some reason.
-	if (fp->read(&numLittleFiles, 4) != 4) {
-		DEBUG_CRASH(("Error reading BIG file count in file %s", filename));
-		fp->close();
-		fp = nullptr;
-		return nullptr;
-	}
-	numLittleFiles = betoh(numLittleFiles);
-
-	DEBUG_LOG(("BIGFileSystem::openArchiveFile - %d are contained in archive", numLittleFiles));
+	DEBUG_LOG(("BIGFileSystem::openArchiveFile - %u are contained in archive", numLittleFiles));
 //	for (Int i = 0; i < 2; ++i) {
 //		t = buffer[i];
 //		buffer[i] = buffer[(4-i)-1];
 //		buffer[(4-i)-1] = t;
 //	}
 
-	// seek to the beginning of the directory listing.
-	fp->seek(0x10, File::START);
 	// read in each directory listing.
 	ArchivedFileInfo fileInfo;
 	ArchiveFile *archiveFile = NEW ArchiveFile(filename, AsciiString::TheEmptyString);
 
 	Bool corrupt = FALSE;
-	for (Int i = 0; i < numLittleFiles; ++i) {
-		Int filesize = 0;
-		Int fileOffset = 0;
-		if (fp->read(&fileOffset, 4) != 4 || fp->read(&filesize, 4) != 4) {
+	for (UnsignedInt i = 0; i < numLittleFiles; ++i) {
+		BIGFileEntryHeader entry;
+		if (fp->read(&entry, sizeof(entry)) != sizeof(entry)) {
 			corrupt = TRUE;
 			break;
 		}
-
-		filesize = betoh(filesize);
-		fileOffset = betoh(fileOffset);
 
 		fileInfo.m_archiveFilename = archiveFileName;
-		fileInfo.m_offset = fileOffset;
-		fileInfo.m_size = filesize;
+		fileInfo.m_offset = betoh(entry.fileOffset);
+		fileInfo.m_size = betoh(entry.fileSize);
 
 		// read in the path name of the file.
-		// the name must terminate within the buffer
-		Int pathIndex = -1;
-		Bool terminated = FALSE;
-		while (++pathIndex < (Int)sizeof(buffer)) {
-			if (fp->read(buffer + pathIndex, 1) != 1)
-				break;
-			if (buffer[pathIndex] == 0) {
-				terminated = TRUE;
-				break;
-			}
-		}
-		if (!terminated) {
+		const Int pathIndex = readNullTerminatedString(fp, buffer, sizeof(buffer));
+		if (pathIndex < 0) {
 			corrupt = TRUE;
 			break;
 		}
 
-		Int filenameIndex = pathIndex;
-		while ((filenameIndex >= 0) && (buffer[filenameIndex] != '\\') && (buffer[filenameIndex] != '/')) {
-			--filenameIndex;
+#if defined(GENONLINE)
+		if (includePath != nullptr && !includePath(buffer)) {
+			continue;
 		}
 
-		fileInfo.m_filename = (char *)(buffer + filenameIndex + 1);
+#endif
+		char *leafName = getFileName(buffer);
+
+		fileInfo.m_filename = leafName;
 		fileInfo.m_filename.toLower();
-		buffer[filenameIndex + 1] = 0;
+		*leafName = 0;
 
 		AsciiString path;
 		path = buffer;
@@ -200,7 +222,7 @@ ArchiveFile * BIGFileSystem::openArchiveFile(const Char *filename) {
 		AsciiString debugpath;
 		debugpath = path;
 		debugpath.concat(fileInfo.m_filename);
-//		DEBUG_LOG(("BIGFileSystem::openArchiveFile - adding file %s to archive file %s, file number %d", debugpath.str(), fileInfo->m_archiveFilename.str(), i));
+//		DEBUG_LOG(("BIGFileSystem::openArchiveFile - adding file %s to archive file %s, file number %d", debugpath.str(), fileInfo.m_archiveFilename.str(), i));
 
 		archiveFile->addFile(path, &fileInfo);
 	}
@@ -237,6 +259,13 @@ void BIGFileSystem::closeArchiveFile(const Char *filename) {
 
 	// may need to do some other processing here first.
 
+	for (MountedArchiveList::iterator mountIt = m_mountedArchives.begin(); mountIt != m_mountedArchives.end(); ++mountIt) {
+		if (mountIt->archiveFile == it->second) {
+			m_mountedArchives.erase(mountIt);
+			break;
+		}
+	}
+
 	delete (it->second);
 	m_archiveFileMap.erase(it);
 }
@@ -252,6 +281,43 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 	FilenameList filenameList;
 	TheLocalFileSystem->getFileListInDirectory(dir, "", fileMask, filenameList, TRUE);
 
+	// The launcher disables an interface pack by renaming its archives to .ctr, so those mount too
+	FilenameList disabledList;
+	TheLocalFileSystem->getFileListInDirectory(dir, "", "*.ctr", disabledList, TRUE);
+	for (FilenameListIter disabledIt = disabledList.begin(); disabledIt != disabledList.end(); ++disabledIt) {
+		if (getArchivePack(*disabledIt) != ArchivePack_None) {
+			filenameList.insert(*disabledIt);
+		}
+	}
+
+	if (m_interfaceStyle == InterfaceStyle_Unset) {
+		Bool hasProBig = FALSE;
+		Bool hasContraBig = FALSE;
+		for (FilenameListIter styleIt = filenameList.begin(); styleIt != filenameList.end(); ++styleIt) {
+			if (!styleIt->endsWithNoCase(".big")) {
+				continue;
+			}
+			const ArchivePack pack = getArchivePack(*styleIt);
+			if (pack == ArchivePack_Pro) {
+				hasProBig = TRUE;
+			}
+			else if (pack == ArchivePack_Contra) {
+				hasContraBig = TRUE;
+			}
+		}
+
+		if (hasContraBig && hasProBig) {
+			m_interfaceStyle = InterfaceStyle_Contra;
+		}
+		else if (hasProBig) {
+			m_interfaceStyle = InterfaceStyle_Pro;
+		}
+		else {
+			m_interfaceStyle = InterfaceStyle_Classic;
+		}
+		DEBUG_LOG(("BIGFileSystem::loadArchiveFilesFromDirectory - archive extensions select interface style %d", m_interfaceStyle));
+	}
+
 	Bool actuallyAdded = FALSE;
 	FilenameListIter it = filenameList.begin();
 	while (it != filenameList.end()) {
@@ -265,12 +331,29 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 		}
 #endif
 
+#if defined(GENONLINE)
+#if RTS_ZEROHOUR
+		const Bool zeroHour = TRUE;
+#else
+		const Bool zeroHour = FALSE;
+#endif
+		// The first scan is the game folder, the second one the Generals install: the retail archives are the bottom of the lookup
+		const Int priority = overwrite ? getNextModPriority() : getGameFolderArchivePriority((*it), dir.isNotEmpty(), zeroHour);
+		if (priority == ARCHIVE_PRIORITY_EXCLUDED) {
+			it++;
+			continue;
+		}
+
+#endif
 		ArchiveFile *archiveFile = openArchiveFile((*it).str());
 
 		if (archiveFile != nullptr) {
 			DEBUG_LOG(("BIGFileSystem::loadArchiveFilesFromDirectory - loading %s into the directory tree.", (*it).str()));
-			loadIntoDirectoryTree(archiveFile, overwrite);
-			m_archiveFileMap[(*it)] = archiveFile;
+#if defined(GENONLINE)
+			mountArchiveFile(*it, archiveFile, priority);
+#else
+			mountArchiveFile(*it, archiveFile, overwrite);
+#endif
 			DEBUG_LOG(("BIGFileSystem::loadArchiveFilesFromDirectory - %s inserted into the archive file map.", (*it).str()));
 			actuallyAdded = TRUE;
 		}
@@ -283,14 +366,35 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 
 void BIGFileSystem::loadMods()
 {
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+	const GenOnlineSettings& settings = GenOnlineServicesManager::Settings;
+	// The excludes take effect here and not at settings load, so the reads before loadMods, like GameData.ini, see the game folder and the retail archives in full.
+	applyDataExcludes(settings.Data_ExcludePaths());
+
+	// Order, highest first: loose files of the game folder, the GO menu layouts of the genonline_ data packs, -mod and -modDir, the BIGs of the game folders that are not retail (data.exclude removes some),
+	// the data packs of data.include or the baseline pack, the retail archives. The BIGs of the game folders were mounted by init().
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "Generals data: %s", m_generalsBaseSource.isEmpty() ? "none" : m_generalsBaseSource.str());
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "Game folder archives above the data packs: %d", static_cast<int>(m_gameFolderArchives.size()));
+	for (const AsciiString& gameFolderArchive : m_gameFolderArchives)
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "  %s", gameFolderArchive.str());
+
+	setInterfaceStyle(AsciiString(settings.UI_Style().c_str()));
+	mountDataPacks(settings.Data_HasInclude() ? &settings.Data_Include() : nullptr);
+#endif
+
+#endif
 	if (TheGlobalData->m_modBIG.isNotEmpty())
 	{
 		ArchiveFile *archiveFile = openArchiveFile(TheGlobalData->m_modBIG.str());
 
 		if (archiveFile != nullptr) {
 			DEBUG_LOG(("BIGFileSystem::loadMods - loading %s into the directory tree.", TheGlobalData->m_modBIG.str()));
-			loadIntoDirectoryTree(archiveFile, TRUE);
-			m_archiveFileMap[TheGlobalData->m_modBIG] = archiveFile;
+#if defined(GENONLINE)
+			mountArchiveFile(TheGlobalData->m_modBIG, archiveFile, getNextModPriority());
+#else
+			mountArchiveFile(TheGlobalData->m_modBIG, archiveFile, TRUE);
+#endif
 			DEBUG_LOG(("BIGFileSystem::loadMods - %s inserted into the archive file map.", TheGlobalData->m_modBIG.str()));
 		}
 		else

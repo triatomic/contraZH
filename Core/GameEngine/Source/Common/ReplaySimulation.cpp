@@ -20,15 +20,19 @@
 
 #include "Common/ReplaySimulation.h"
 
+#include "Common/CRCDebug.h"
 #include "Common/GameEngine.h"
+#if defined(GENONLINE)
+#include "Common/GlobalData.h"
+#endif
 #include "Common/LocalFileSystem.h"
 #include "Common/Recorder.h"
+#if defined(GENONLINE)
+#include "Common/StatsExporter.h"
+#endif
 #include "Common/WorkerProcess.h"
 #include "GameLogic/GameLogic.h"
 #include "GameClient/GameClient.h"
-#if defined(GENERALS_ONLINE)
-#include "Common/StatsExporter.h"
-#endif
 
 
 Bool ReplaySimulation::s_isRunning = false;
@@ -80,15 +84,13 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 	DWORD totalStartTimeMillis = GetTickCount();
 	for (size_t i = 0; i < filenames.size(); i++)
 	{
-		AsciiString filename = filenames[i];
+		const AsciiString &filename = filenames[i];
 		printf("Simulating Replay \"%s\"\n", filename.str());
 		fflush(stdout);
 		DWORD startTimeMillis = GetTickCount();
-#if defined(GENERALS_ONLINE)
+#if defined(GENONLINE)
 		if (TheGlobalData->m_exportStats)
-		{
 			StatsExporterBeginRecording();
-		}
 #endif
 		if (TheRecorder->simulateReplay(filename))
 		{
@@ -106,11 +108,9 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 					fflush(stdout);
 				}
 				TheGameLogic->UPDATE();
-#if defined(GENERALS_ONLINE)
+#if defined(GENONLINE)
 				if (TheGlobalData->m_exportStats)
-				{
 					StatsExporterCollectSnapshot();
-				}
 #endif
 				if (TheRecorder->sawCRCMismatch())
 				{
@@ -123,11 +123,10 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 			printf("Elapsed Time: %02d:%02d Game Time: %02d:%02d/%02d:%02d\n",
 					realTimeSec/60, realTimeSec%60, gameTimeSec/60, gameTimeSec%60, totalTimeSec/60, totalTimeSec%60);
 			fflush(stdout);
-#if defined(GENERALS_ONLINE)
-			if (TheGlobalData->m_exportStats)
-			{
-				ExportGameStatsJSON(TheRecorder->getReplayDir(), filename);
-			}
+#if defined(GENONLINE)
+			// GenOnline @feature arcticdolphin 21/11/2026 A replay whose stats could not be exported fails the run so a replay server notices
+			if (TheGlobalData->m_exportStats && !ExportGameStatsJSON(TheRecorder->getReplayDir(), filename))
+				numErrors++;
 #endif
 		}
 		else
@@ -190,16 +189,24 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 			UnicodeString filenameWide;
 			filenameWide.translate(filenames[filenamePositionStarted]);
 			UnicodeString command;
-			command.format(L"\"%s\"%s%s -replay \"%s\"",
+			// Pass -useCwd, so that the worker keeps the working directory that it inherits from this process.
+#if defined(GENONLINE)
+			command.format(L"\"%s\"%s%s%s%s -useCwd -replay \"%s\"",
 				exePath,
 				TheGlobalData->m_windowed ? L" -win" : L"",
 				TheGlobalData->m_headless ? L" -headless" : L"",
+				TheGlobalData->m_exportStats ? L" -exportStats" : L"",
+				TheDebugIgnoreReplaySyncErrors ? L" -ignoreReplaySyncErrors" : L"",
 				filenameWide.str());
-#if defined(GENERALS_ONLINE)
-			if (TheGlobalData->m_exportStats)
-			{
-				command.concat(L" -exportStats");
-			}
+#else
+			command.format(L"\"%s\"%s%s%s -useCwd -replay \"%s\"",
+				exePath,
+				TheGlobalData->m_windowed ? L" -win" : L"",
+				TheGlobalData->m_headless ? L" -headless" : L"",
+				TheDebugIgnoreReplaySyncErrors ? L" -ignoreReplaySyncErrors" : L"",
+				filenameWide.str());
+#endif
+#if defined(GENONLINE)
 			if (!TheGlobalData->m_statsUrl.isEmpty())
 			{
 				UnicodeString statsUrlWide;
@@ -245,7 +252,8 @@ std::vector<AsciiString> ReplaySimulation::resolveFilenameWildcards(const std::v
 	{
 		if (filename->find('*') || filename->find('?'))
 		{
-			AsciiString dir1 = TheRecorder->getReplayDir();
+			// An absolute path is searched as is, a relative path is searched in the replay directory.
+			AsciiString dir1 = isAbsolutePath(filename->str()) ? AsciiString::TheEmptyString : TheRecorder->getReplayDir();
 			AsciiString dir2 = *filename;
 			AsciiString wildcard = *filename;
 			{
@@ -253,7 +261,7 @@ std::vector<AsciiString> ReplaySimulation::resolveFilenameWildcards(const std::v
 				while (len)
 				{
 					char c = dir2.getCharAt(len-1);
-					if (c == '/' || c == '\\')
+					if (isPathSeparator(c))
 					{
 						wildcard.set(wildcard.str()+dir2.getLength());
 						break;

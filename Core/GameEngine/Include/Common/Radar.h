@@ -171,6 +171,7 @@ public:
 
 	// is the game window parameter the radar window
 	Bool isRadarWindow( GameWindow *window ) { return (m_radarWindow == window) && (m_radarWindow != nullptr); }
+	void refreshRadarWindow();	///< find the radar window again after the control bar was rebuilt
 
 	Bool radarToWorld( const ICoord2D *radar, Coord3D *world );		///< radar point to world point on terrain
 	Bool radarToWorld2D( const ICoord2D *radar, Coord3D *world );		///< radar point to world point (x,y only!)
@@ -234,6 +235,13 @@ public:
 
 	virtual void notifyViewChanged() {} ///< signals that the camera view has changed
 
+#if defined(GENONLINE)
+	Real getTerrainAverageZForStats() const { return m_terrainAverageZ; } ///< the height the minimap view box is projected at, read only
+
+	/// Copies the terrain image of the minimap as RGBA bytes (R first), row-major, into `rgba`. FALSE when there is no image to read. Read-only.
+	virtual Bool getTerrainImageForStats( UnsignedByte *rgba, UnsignedInt capacity, Int *width, Int *height ) { return FALSE; }
+
+#endif
 protected:
 
 	// snapshot methods

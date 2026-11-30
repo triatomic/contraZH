@@ -6,6 +6,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * Most changes are client-side and read from `Options.ini`; each setting states its default.
 * [Gameplay Fixes](contraZH-Gameplay-Fixes.md) are always on and fix retail simulation bugs.
 * A few simulation rules are read from the mod's `GameData.ini`; each states its default.
+* The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.
 * NVIDIA cards now load DXT1 textures natively, as AMD and Intel cards do. This halves their memory use and makes one-bit alpha visible.
 * DDS textures whose size is not a power of two, such as 510 x 510 or 600 x 600, now load every mip level correctly. Their lower mips drew as coloured block noise from a distance.
 * The map editor has its own page, [WorldBuilder Qt](WorldBuilder-Qt.md).
@@ -13,6 +14,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * The FXList [Shockwave](dx9-Effect-Shaders.md#shockwave-fxlistini) block can ripple water. `Rings` sets how many waves ride in the ring, and `AllowedSurface = WATER` plays it only over water, on the water surface, so a tank shell that lands in a lake bends the water around it.
 * W3DView carries the [W3DView+](https://github.com/triatomic/w3dviewerPlus) changes: dark mode, a Material Viewer with a Qt material panel, bone and sub-object overlays, a frame scrubber, a ground plane, MSAA and texture filter menus, folder loading and asset reload. Both viewports also have a view cube at the top right, and the `7` key shows the poly and vertex totals. The asset tree lists one node per object, with its meshes, skeleton, animations and textures inside, and a filter box on the toolbar that also searches mesh and bone names. The Material Viewer draws the light of a material with `Specular To Diffuse` ticked. W3DView also answers a local MCP server that reads a model's meshes, counts, W3D properties, passes, vertex materials, shaders, textures and texture paths, opens a model, lists its animations and jumps to a frame, searches and hides its meshes, and screenshots it from view cube sides; see [W3DView](contraZH-W3DView.md).
 * The Options menu can be [tabbed](contraZH-Options.md#options-menu-tabs): a layout with `Tab<Name>` and `Page<Name>` windows shows one page at a time, with F-key and PageUp/PageDown switching.
+* Horizontal sliders show their current value as a number above the arrow. Scroll speed, texture resolution and the skirmish game speed slider do not.
 * The [idle unit tracker](contraZH-Options.md) option (`QueueBar`) shows buttons at the top right for idle infantry, vehicles, aircraft and support units, each with a count of the units idle for 2 seconds or more; clicking one selects an idle unit, and Shift + click selects all of them.
 * The idle worker button on the control bar shows how many workers are idle, up to 99. The count is drawn from mapped images named `IdleWorkerCount<state><slot><digit>`, each the size of the whole button with one digit already in place. State is `E` enabled, `H` hilite or `P` pushed; slot is `S` for a lone digit, `T` for tens or `O` for ones. A control bar without these images shows no count.
 * [Smart selection](contraZH-Options.md#smart-selection) shows the selection as a row of cameos above the command bar, and the [command groups](contraZH-Options.md#command-group-row) as a box of cameos at the top left of the screen.
@@ -22,7 +24,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * A network mismatch writes `MismatchInfo.txt` to the user data folder (the previous one is kept as `MismatchInfoPrev.txt`): the frame, every player's CRC, separate CRCs for objects, the partition manager, the player list and the AI, and one CRC per object. A diff of two players' files names the objects that differ.
 * When more than 128 one-shot sound effects are waiting to play, the oldest are dropped down to 64. Loops, stops, pauses, music and speech are never dropped and do not count toward the limit.
 * On laptops with two GPUs, the game, WorldBuilder and GUIEdit ask the NVIDIA or AMD driver to run them on the dedicated GPU.
-* Synced with TheSuperHackers/GeneralsGameCode as of August 2026 and with GeneralsGameCode_Modding
+* Synced with TheSuperHackers/GeneralsGameCode as of November 2026 and with GeneralsGameCode_Modding
 as of October 2026. The only casualty was the texture filter option, replaced by TheSuperHackers'
 version - see [Rendering](contraZH-Options.md#rendering) for the renamed `AnisotropyLevel` key.
 * Upstream's WorldBuilder MCP server is not included; contraZH has its own, see
@@ -45,7 +47,8 @@ version - see [Rendering](contraZH-Options.md#rendering) for the renamed `Anisot
 * [ParticleSystem.ini](contraZH-ParticleSystems.md) - new ParticleSystem.ini keys
 * [ObjectCreationList.ini](contraZH-Object-Creation-List.md) - new ObjectCreationList.ini nuggets
 * [ChatCommands.ini](contraZH-ChatCommands.md) - new chat command fields: health, ownership, EMP, crew kill, player control and typed spawns
-* [Extend Blocks](contraZH-Extend.md) - inheriting Armor, Locomotor, Weapon, Object, OCL, FXList and ParticleSystem entries
+* [Extend Blocks](contraZH-Extend.md) - inheriting Armor, CommandSet, Locomotor, Weapon, Object, OCL, FXList and ParticleSystem entries
 * [Animation2D.ini](contraZH-Animation2D.md) - direct textures in Animation2D.ini
 * [Debug and Cheat Features](contraZH-Debug-and-Cheats.md) - debug overlays, cheat hotkeys and the debug panel with its Cheats tab in cheat builds
 * [Generals Online (experimental)](contraZH-Generals-Online.md) - the experimental Generals Online build
+* [Requirements](contraZH-Requirements.md) - the files the Generals Online build adds, and the libraries linked into its exe

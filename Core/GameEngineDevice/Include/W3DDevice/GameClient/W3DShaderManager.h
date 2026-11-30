@@ -146,7 +146,7 @@ public:
 	static void setPixelLights(const PixelLight *lights, Int count);
 	static Int getPixelLightCount();
 	static const PixelLight &getPixelLight(Int index);
-	/// Lists in rising order every light that could reach a ground rectangle, for the caller to test against its own shape.
+	/// Lists in no set order every light that could reach a ground rectangle, for the caller to test against its own shape.
 	static void gatherPixelLights(Real minX, Real minY, Real maxX, Real maxY, std::vector<Int> &lights);
 	/// Lights the draws that follow in batches under the terrain, road, flat terrain
 	/// or point light shader in use. Null indices take the first count except object-only lights.
@@ -160,8 +160,7 @@ public:
 	static Bool supportsTerrainSeabed();
 	/// Lights a terrain draw as setDrawPixelLights does, through the seabed shaders when it has standing water.
 	static void setDrawTerrain(const Int *indices, Int count, Bool seabed);
-	/// The first lights, nearest the middle of the view, that reach the box, as many as one ground draw takes.
-	static Int pickPixelLights(const AABoxClass &box, Int *lights);
+	/// Every ground light that reaches the box, most important first.
 	static Int pickPixelLights(const AABoxClass &box, std::vector<Int> &lights);
 	static void filterPixelLights(const AABoxClass &box, std::vector<Int> &lights);
 	/// Whether any surface draws point lights per pixel, so the scene has to pick them.
@@ -252,6 +251,9 @@ protected:
 	static ChipsetType m_currentChipset;	///<last video card chipset that was detected.
 	static GraphicsVenderID m_currentVendor;	///<last video card vendor
 	static __int64 m_driverVersion;			///<driver version of last chipset.
+	static Bool m_chipsetKnown;			///<whether m_chipset holds the device's chipset.
+	static ChipsetType m_chipset;		///<chipset the device reported.
+	static ChipsetType queryChipset();	///<asks the device which chipset it has.
 	static ShaderTypes m_currentShader;	///<last shader that was set.
 	static Int m_currentShaderPass;		///<pass of last shader that was set.
 

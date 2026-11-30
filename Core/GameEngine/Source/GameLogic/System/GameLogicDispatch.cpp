@@ -59,6 +59,10 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CommandSequence.h"
 #include "GameLogic/GameLogic.h"
+#if defined(GENONLINE)
+#include "Common/LocalApiLive.h"
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#endif
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/ObjectCreationList.h"
@@ -276,6 +280,13 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 		return;
 	}
 
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+	// Every way a match ends (quit, replay left early, disconnect) passes here. A no-op if ENDED already went out.
+	LocalApiLiveGameDataCleared();
+#endif
+
+#endif
 	setClearingGameData( TRUE );
 
 	PathProfile::End_Match();	// TheSuperHackers @feature simonx645 16/11/2026 -pathProfile: the match's summary
@@ -444,6 +455,12 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 
 				if(TheStatsCollector)
 					TheStatsCollector->collectMsgStats(msg);
+#if defined(GENONLINE)
+
+#if defined(GENONLINE)
+				LocalApiLiveCommand(msgPlayer->getPlayerIndex(), msg->getType());
+#endif
+#endif
 			}
 		}
 	}
@@ -461,7 +478,7 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 		commandName = " (CRC message!)";
 	}
 #if 0
-	if (commandName.isNotEmpty() /*&& msg->getType() != GameMessage::MSG_FRAME_TICK*/)
+	if (commandName.isNotEmpty())
 	{
 		DEBUG_LOG(("Frame %d: GameLogic::logicMessageDispatcher() saw a %s from player %d (%ls)", getFrame(), commandName.str(),
 			msgPlayer->getPlayerIndex(), msgPlayer->getPlayerDisplayName().str()));
@@ -472,14 +489,19 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 	// process the message
 	switch( msgType )
 	{
+		case GameMessage::MSG_CLEAR_GAME_DATA:
+		{
+			onClearGameData(msg, currentlySelectedGroup);
+			break;
+		}
 		case GameMessage::MSG_NEW_GAME:
 		{
 			onNewGame(msg);
 			break;
 		}
-		case GameMessage::MSG_CLEAR_GAME_DATA:
+		case GameMessage::MSG_LOGIC_CRC_PLAYBACK:
 		{
-			onClearGameData(msg, currentlySelectedGroup);
+			onLogicCrcForPlayback(msg);
 			break;
 		}
 		case GameMessage::MSG_META_BEGIN_PATH_BUILD:
@@ -1182,6 +1204,23 @@ bool GameLogic::onNewGame(MAYBE_UNUSED GameMessage *msg)
 	return true;
 }
 
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+void GameLogic::processPendingGameExit()
+{
+	for (GameMessage* msg = TheCommandList->getFirstMessage(); msg != nullptr; msg = msg->next()) {
+		if (msg->getType() == GameMessage::MSG_CLEAR_GAME_DATA) {
+			TheCommandList->removeMessage(msg);
+			deleteInstance(msg);
+			AIGroupPtr selectedGroup = nullptr;
+			onClearGameData(nullptr, selectedGroup);
+			return;
+		}
+	}
+}
+#endif
+
+#endif
 bool GameLogic::onClearGameData(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySelectedGroup)
 {
 #if defined(RTS_DEBUG)
@@ -1199,6 +1238,17 @@ bool GameLogic::onClearGameData(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 	}
 	currentlySelectedGroup = nullptr;
 	clearGameData();
+
+	return true;
+}
+
+bool GameLogic::onLogicCrcForPlayback(MAYBE_UNUSED GameMessage *msg)
+{
+	const UnsignedInt newCRC = msg->getArgument(0)->integer;
+	//DEBUG_LOG(("Saw CRC of %X from playback. Our CRC is %X. Arg count is %d",
+		//newCRC, getCRC(), msg->getArgumentCount()));
+
+	TheRecorder->handleCRCMessage(newCRC, -1, true);
 
 	return true;
 }
@@ -2778,7 +2828,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 	Coord3D pos = msg->getArgument( 0 )->location;
 	Region3D r;
 	TheTerrainLogic->getExtent(&r);
-	if (!r.isInRegionNoZ(pos))
+	if (!r.containsWithin(pos.asCoord2D()))
 		pos = TheTerrainLogic->findClosestEdgePoint(&pos);
 	const ThingTemplate *thing = TheThingFactory->findTemplate( msgPlayer->getPlayerTemplate()->getBeaconTemplate() );
 
@@ -2807,6 +2857,9 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 		Object *object = TheThingFactory->newObject( thing, msgPlayer->getDefaultTeam() );
 		object->setPosition( &pos );
 		object->setProducer(nullptr);
+#if defined(GENONLINE)
+		LocalApiLiveBeacon(msgPlayer->getPlayerIndex(), &pos);
+#endif
 
 		if (msgPlayer->getRelationship( ThePlayerList->getLocalPlayer()->getDefaultTeam() ) == ALLIES || ThePlayerList->getLocalPlayer()->isPlayerObserver())
 		{
@@ -2952,6 +3005,10 @@ bool GameLogic::onSetBeaconText(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 						s.concat( msg->getArgument(i)->wChar );
 					}
 
+#if defined(GENONLINE)
+					// GenOnline @feature arcticdolphin 28/11/2026 Beacon text of another player follows the chat filter option and the own beacon stays as written.
+					FilterInboundChat(s, ThePlayerList->getNthPlayer(msg->getPlayerIndex()) == ThePlayerList->getLocalPlayer());
+#endif
 					if (s.isEmpty())
 						beaconDrawable->clearCaptionText();
 					else
@@ -2967,6 +3024,9 @@ bool GameLogic::onSetBeaconText(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &curre
 bool GameLogic::onSelfDestruct(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
+#if defined(GENONLINE)
+	LocalApiLivePlayerLeft(msgPlayer->getPlayerIndex(), "self_destruct");
+#endif
 
 	if (msg->getArgument(0)->boolean)
 	{
@@ -3021,6 +3081,9 @@ bool GameLogic::onSetReplayCamera(MAYBE_UNUSED GameMessage *msg)
 			const Real zoom = msg->getArgument( 3 )->real;
 			const Mouse::MouseCursor mouseCursor = static_cast<Mouse::MouseCursor>(msg->getArgument( 4 )->integer);
 			const ICoord2D mousePos = msg->getArgument( 5 )->pixel;
+#if defined(GENONLINE)
+			const UnsignedInt userActionCount = TheTacticalView->getUserActionCount();
+#endif
 
 			// TheSuperHackers @info Definitely call in user mode to ensure the camera operates with auto-zoom
 			// over terrain elevations, because the Replay Camera does not store the absolute camera location,
@@ -3048,6 +3111,11 @@ bool GameLogic::onSetReplayCamera(MAYBE_UNUSED GameMessage *msg)
 				TheTacticalView->set3DCameraLookAt(camPos, camDir, 0.0f);
 			}
 
+#if defined(GENONLINE)
+			// The recorded camera is not the user at this PC: tools that watch for user camera input do not count it.
+			TheTacticalView->restoreUserActionCount( userActionCount );
+
+#endif
 			// TheSuperHackers @fix Lock the new location to avoid user input from changing the camera in this frame.
 			TheTacticalView->lockUserControlUntilFrame( getFrame() + 1 );
 
@@ -3127,7 +3195,7 @@ bool GameLogic::onLogicCrc(MAYBE_UNUSED GameMessage *msg)
 		//DEBUG_LOG(("Saw CRC of %X from player %d.  Our CRC is %X.  Arg count is %d",
 			//newCRC, msgPlayer->getPlayerIndex(), getCRC(), msg->getArgumentCount()));
 
-		TheRecorder->handleCRCMessage(newCRC, msgPlayer->getPlayerIndex(), (msg->getArgument(1)->boolean));
+		TheRecorder->handleCRCMessage(newCRC, msgPlayer->getPlayerIndex(), false);
 	}
 
 	return true;

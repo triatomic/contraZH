@@ -150,6 +150,8 @@ public:
 		MSG_CLEAR_GAME_DATA,												///< Clear all game data in memory
 		MSG_NEW_GAME,																///< Start a new game
 
+		MSG_LOGIC_CRC_PLAYBACK,                     ///< TheSuperHackers @tweak CRC from the logic used internally for replay playback.
+
 		// "meta" messages should be thought of as "virtual keystrokes" -- they exist
 		// solely to provide an abstraction layer useful for keyboard/mouse remapping.
 		// they should NEVER be sent over the network.
@@ -225,7 +227,7 @@ public:
 		MSG_META_VIEW_LAST_RADAR_EVENT,							///< center view on last radar event
 		MSG_META_SELECT_HERO,                       ///< selects player's hero character, if exists...
 		MSG_META_SELECT_ALL,                        ///< selects all units across screen
-		MSG_META_SELECT_ALL_AIRCRAFT,								///< selects all air units just like select all
+		MSG_META_SELECT_ALL_AIRCRAFT,								///< selects all air units just like select all, Added in Zero Hour
 		MSG_META_SCATTER,														///< selected units scatter
 		MSG_META_STOP,															///< selected units stop
 		MSG_META_DEPLOY,														///< selected units 'deploy'
@@ -250,6 +252,13 @@ public:
 		MSG_META_CYCLE_HEALTH_BAR_MODE,							///< TheSuperHackers @feature Cycle HealthBarDisplayMode in game
 		MSG_META_CYCLE_HOUSE_COLOR_MODE,						///< TheSuperHackers @feature Cycle HouseColorMode in game
 
+#if defined(GENONLINE)
+		MSG_META_INCREASE_OBSERVER_STATS_FONT,                ///< Generals Online @feature Increase observer overlay size
+		MSG_META_DECREASE_OBSERVER_STATS_FONT,                ///< Generals Online @feature Decrease observer overlay size
+		MSG_META_INCREASE_OBSERVER_NOTIFICATION_FONT,         ///< Generals Online @feature Increase observer notification size
+		MSG_META_DECREASE_OBSERVER_NOTIFICATION_FONT,         ///< Generals Online @feature Decrease observer notification size
+
+#endif
 		MSG_META_BEGIN_PATH_BUILD,									///< enter path-building mode
 		MSG_META_END_PATH_BUILD,										///< exit path-building mode
 		MSG_META_BEGIN_FORCEATTACK,									///< enter force-attack mode
@@ -277,9 +286,23 @@ public:
 		MSG_META_END_CAMERA_ZOOM_IN,
 		MSG_META_BEGIN_CAMERA_ZOOM_OUT,
 		MSG_META_END_CAMERA_ZOOM_OUT,
+#if defined(GENONLINE)
+		MSG_META_BEGIN_CAMERA_PITCH_UP,
+		MSG_META_END_CAMERA_PITCH_UP,
+		MSG_META_ALT_BEGIN_CAMERA_PITCH_UP,
+		MSG_META_ALT_END_CAMERA_PITCH_UP,
+		MSG_META_BEGIN_CAMERA_PITCH_DOWN,
+		MSG_META_END_CAMERA_PITCH_DOWN,
+		MSG_META_ALT_BEGIN_CAMERA_PITCH_DOWN,
+		MSG_META_ALT_END_CAMERA_PITCH_DOWN,
+#endif
 		MSG_META_CAMERA_RESET,
-    MSG_META_TOGGLE_CAMERA_TRACKING_DRAWABLE,
-		MSG_META_TOGGLE_FAST_FORWARD_REPLAY,				///< Toggle the fast forward feature
+#if defined(GENONLINE)
+		MSG_META_CAMERA_PITCH_RESET,
+		MSG_META_ALT_CAMERA_PITCH_RESET,
+#endif
+    MSG_META_TOGGLE_CAMERA_TRACKING_DRAWABLE, // Added in Zero Hour
+		MSG_META_TOGGLE_FAST_FORWARD_REPLAY,				///< Toggle the fast forward feature, // Added in Zero Hour
 		MSG_META_TOGGLE_PAUSE,											///< TheSuperHackers @feature Toggle game pause
 		MSG_META_TOGGLE_PAUSE_ALT,									///< TheSuperHackers @feature Toggle game pause (alternative mapping)
 		MSG_META_STEP_FRAME,												///< TheSuperHackers @feature Step one frame
@@ -287,7 +310,7 @@ public:
 		MSG_META_DEMO_INSTANT_QUIT,									///< bail out of game immediately
 
 
-#if defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)//may be defined in GameCommon.h
+#if defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE) // All MSG_CHEAT messages added in Zero Hour
     MSG_CHEAT_RUNSCRIPT1,										///< run script named "KEY_F1"
 		MSG_CHEAT_RUNSCRIPT2,										///< run script named "KEY_F2"
 		MSG_CHEAT_RUNSCRIPT3,										///< run script named "KEY_F3"
@@ -384,12 +407,12 @@ public:
 		MSG_META_DEMO_ENSHROUD,											///< re-shroud the world for the local player
 		MSG_META_DEMO_DESHROUD,											///< de-shroud the world for the local player
 		MSG_META_DEBUG_SHOW_EXTENTS,								///< show object extents
-    MSG_META_DEBUG_SHOW_AUDIO_LOCATIONS,	  		///< show audio objects and radii
+    MSG_META_DEBUG_SHOW_AUDIO_LOCATIONS,	  		///< show audio objects and radii, Added in Zero Hour
     MSG_META_DEBUG_SHOW_HEALTH,									///< show object health
 		MSG_META_DEBUG_GIVE_VETERANCY,							///< give a veterancy level to selected objects
 		MSG_META_DEBUG_TAKE_VETERANCY,							///< take a veterancy level from selected objects
 		MSG_META_DEMO_TOGGLE_AI_DEBUG,							///< show/hide the ai debug stats
-		MSG_META_DEMO_TOGGLE_SUPPLY_CENTER_PLACEMENT, ///<start/stop dumping to file all thoughts about placing SupplyCenters
+		MSG_META_DEMO_TOGGLE_SUPPLY_CENTER_PLACEMENT, ///<start/stop dumping to file all thoughts about placing SupplyCenters, Added in Zero Hour
 		MSG_META_DEMO_TOGGLE_CAMERA_DEBUG,					///< show/hide the camera debug stats
 		MSG_META_DEMO_TOGGLE_AVI,										///< start capturing video
 		MSG_META_DEMO_TOGGLE_BW_VIEW,								///< enable/disable black & white camera mode
@@ -440,9 +463,9 @@ public:
 		MSG_META_DEBUG_TOGGLE_NETWORK,							///< toggle between having and not having network traffic.
 		MSG_META_DEBUG_DUMP_PLAYER_OBJECTS,					///< Dump numbers of objects owned by each player to the script debug window
 		MSG_META_DEBUG_DUMP_ALL_PLAYER_OBJECTS,			///< Dump numbers of objects owned by each player to the script debug window, and additional object info
-		MSG_META_DEBUG_OBJECT_ID_PERFORMANCE,				///< Run a mess of ObjectID lookups to see performance
-		MSG_META_DEBUG_DRAWABLE_ID_PERFORMANCE,			///< Run a mess of DrawableID lookups to see performance
-		MSG_META_DEBUG_SLEEPY_UPDATE_PERFORMANCE,		///< Peek at the size of the sleepy update vector
+		MSG_META_DEBUG_OBJECT_ID_PERFORMANCE,				///< Run a mess of ObjectID lookups to see performance, Added in Zero Hour
+		MSG_META_DEBUG_DRAWABLE_ID_PERFORMANCE,			///< Run a mess of DrawableID lookups to see performance, Added in Zero Hour
+		MSG_META_DEBUG_SLEEPY_UPDATE_PERFORMANCE,		///< Peek at the size of the sleepy update vector, Added in Zero Hour
 
 		MSG_META_DEBUG_WIN,													///< Instant Win
 		MSG_META_DEMO_TOGGLE_DEBUG_STATS,						///< show/hide the debug stats
@@ -502,13 +525,13 @@ public:
 		MSG_META_SPECIAL_POWER_16,
 #endif
 
-#if defined(GENERALS_ONLINE)
-		MSG_META_TOGGLE_NETWORK_STATS,							///< GO's per connection network stats overlay
-		MSG_META_TAKE_SCREENSHOT_ALT,								///< GO's second key for the JPEG screenshot
-		MSG_META_TOGGLE_BUDDY_OVERLAY,							///< open or close the buddy overlay
+#if defined(GENONLINE)
+		MSG_META_TOGGLE_NETWORK_STATS,							///< GenOnline's network overlay, off then basic then detailed
+		MSG_META_TAKE_SCREENSHOT_ALT,								///< second key for the JPEG screenshot
+		MSG_META_TOGGLE_BUDDY_OVERLAY,							///< open or close GenOnline's buddy overlay
 		MSG_META_TOGGLE_BUDDY_OVERLAY_ALT,					///< second key for the buddy overlay
-#endif
 
+#endif
 		MSG_END_META_MESSAGES,											///< Marker to delineate "meta" messages
 
 		MSG_MOUSEOVER_DRAWABLE_HINT,								///< (drawableid) the given drawable is under the mouse, regardless of button states
@@ -535,7 +558,7 @@ public:
 		MSG_ADD_WAYPOINT_HINT,											///< (location) If clicked, a waypoint will be added for currently selected units.
 		//Context command hints
 		MSG_HIJACK_HINT,								///< if clicked, selected unit(s) will attempt to take over vehicle.
-		MSG_SABOTAGE_HINT,
+		MSG_SABOTAGE_HINT, // Added in Zero Hour
 		MSG_FIREBOMB_HINT,								///< throw a molotov cocktail
 		MSG_CONVERT_TO_CARBOMB_HINT,								///< if clicked, selected unit(s) will attempt to convert clicked object into a carbomb.
 		MSG_CAPTUREBUILDING_HINT,
@@ -672,8 +695,8 @@ public:
 		MSG_SET_REPLAY_CAMERA,											///< Track camera pos for replays
 		MSG_SELF_DESTRUCT,													///< Destroys a player's units (for copy protection or to quit to observer)
 		MSG_CREATE_FORMATION,												///< Creates a formation.
-		MSG_LOGIC_CRC,															///< CRC from the logic passed around in a network game :)
-		MSG_SET_MINE_CLEARING_DETAIL,								///< CRC from the logic passed around in a network game :)
+		MSG_LOGIC_CRC,															///< CRC from the logic passed around in a network game
+		MSG_SET_MINE_CLEARING_DETAIL,								///< Order selected unit(s) to clear mines
 		MSG_ENABLE_RETALIATION_MODE,								///< Turn retaliation mode on or off for the specified player.
 		MSG_DO_SPECIAL_POWER_AT_MULTIPLE_LOCATIONS,	///< N-point: (spID, count, coord*count, options, sourceID) - all target points committed in one message (chronosphere = 2)
 		MSG_DO_REVERSE_MOVETO,											///< (location) move to the location driving in reverse
@@ -885,7 +908,7 @@ public:
 
 protected:
 
-	Bool isRedundantMessage(const GameMessage *msg) const;
+	Bool isRedundantNetworkMessage(const GameMessage *msg) const;
 
 	struct TranslatorData
 	{

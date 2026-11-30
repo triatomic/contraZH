@@ -99,10 +99,18 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 			{
 				BitSet( instData->m_state, WIN_STATE_HILITED );
 
+#if defined(GENONLINE)
+				if( instData->getOwner() != nullptr )
+					TheWindowManager->winSendSystemMsg( instData->getOwner(),
+																							GBM_MOUSE_ENTERING,
+																							(WindowMsgData)window,
+																							mData1 );
+#else
 				TheWindowManager->winSendSystemMsg( instData->getOwner(),
 																						GBM_MOUSE_ENTERING,
 																						(WindowMsgData)window,
 																						mData1 );
+#endif
 
 				//TheWindowManager->winSetFocus( window );
 			}
@@ -122,10 +130,18 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 			if(BitIsSet( instData->getStyle(), GWS_MOUSE_TRACK ) )
 			{
 				BitClear( instData->m_state, WIN_STATE_HILITED );
+#if defined(GENONLINE)
+				if( instData->getOwner() != nullptr )
+					TheWindowManager->winSendSystemMsg( instData->getOwner(),
+																							GBM_MOUSE_LEAVING,
+																							(WindowMsgData)window,
+																							mData1 );
+#else
 				TheWindowManager->winSendSystemMsg( instData->getOwner(),
 																						GBM_MOUSE_LEAVING,
 																						(WindowMsgData)window,
 																						mData1 );
+#endif
 			}
 
 			//
@@ -149,8 +165,14 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 		case GWM_LEFT_DRAG:
 		{
 
+#if defined(GENONLINE)
+			if( instData->getOwner() != nullptr )
+				TheWindowManager->winSendSystemMsg( instData->getOwner(), GGM_LEFT_DRAG,
+																						(WindowMsgData)window, mData1 );
+#else
 			TheWindowManager->winSendSystemMsg( instData->getOwner(), GGM_LEFT_DRAG,
 																					(WindowMsgData)window, mData1 );
+#endif
 			break;
 
 		}
@@ -194,8 +216,14 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 			}
 
 			if (buttonTriggersOnMouseDown(window)) {
+#if defined(GENONLINE)
+				if( instData->getOwner() != nullptr )
+					TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
+																							(WindowMsgData)window, mData1 );
+#else
 				TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
 																						(WindowMsgData)window, mData1 );
+#endif
 			}
 
 			break;
@@ -213,14 +241,26 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 					BitIsSet( window->winGetStatus(), WIN_STATUS_CHECK_LIKE ) == FALSE )
 			{
 
-				if (!buttonTriggersOnMouseDown(window)) {
-					// If it didn't trigger on mouse down, trigger on the mouse up. jba  [8/6/2003]
-					TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
-																							(WindowMsgData)window, mData1 );
-				}
-
+#if defined(GENONLINE)
 				BitClear( instData->m_state, WIN_STATE_SELECTED );
 
+#endif
+				if (!buttonTriggersOnMouseDown(window)) {
+					// If it didn't trigger on mouse down, trigger on the mouse up. jba  [8/6/2003]
+#if defined(GENONLINE)
+					if( instData->getOwner() != nullptr )
+						TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
+																								(WindowMsgData)window, mData1 );
+#else
+					TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
+																							(WindowMsgData)window, mData1 );
+#endif
+				}
+
+#if !defined(GENONLINE)
+				BitClear( instData->m_state, WIN_STATE_SELECTED );
+
+#endif
 			}
 			else
 			{
@@ -266,8 +306,14 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 					else
 						BitSet( instData->m_state, WIN_STATE_SELECTED );
 
+#if defined(GENONLINE)
+					if( instData->getOwner() != nullptr )
+						TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED_RIGHT,
+																								(WindowMsgData)window, mData1 );
+#else
 					TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED_RIGHT,
 																							(WindowMsgData)window, mData1 );
+#endif
 
 				}
 				else
@@ -302,8 +348,14 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 						BitIsSet( window->winGetStatus(), WIN_STATUS_CHECK_LIKE ) == FALSE )
 				{
 
+#if defined(GENONLINE)
+					if( instData->getOwner() != nullptr )
+						TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED_RIGHT,
+																								(WindowMsgData)window, mData1 );
+#else
 					TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED_RIGHT,
 																							(WindowMsgData)window, mData1 );
+#endif
 
 					BitClear( instData->m_state, WIN_STATE_SELECTED );
 
@@ -348,8 +400,14 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 								BitIsSet( window->winGetStatus(), WIN_STATUS_CHECK_LIKE ) == FALSE )
 						{
 
+#if defined(GENONLINE)
+							if( instData->getOwner() != nullptr )
+								TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
+																										(WindowMsgData)window, 0 );
+#else
 							TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
 																									(WindowMsgData)window, 0 );
+#endif
 
 							BitClear( instData->m_state, WIN_STATE_SELECTED );
 
@@ -372,8 +430,14 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 							else
 								BitSet( instData->m_state, WIN_STATE_SELECTED );
 
+#if defined(GENONLINE)
+							if( instData->getOwner() != nullptr )
+								TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
+																										(WindowMsgData)window, mData1 );
+#else
 							TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
 																									(WindowMsgData)window, mData1 );
+#endif
 
 						}
 						else
@@ -593,6 +657,9 @@ void GadgetButtonSetText( GameWindow *g, UnicodeString text )
 
 PushButtonData * getNewPushButtonData()
 {
+	if( TheWindowManager->isDummy() )
+		return nullptr;
+
 	PushButtonData *p = NEW PushButtonData;
 	if(!p)
 		return nullptr;
@@ -611,6 +678,20 @@ PushButtonData * getNewPushButtonData()
 	return p;
 }
 
+static PushButtonData *getOrCreatePushButtonData( GameWindow *g )
+{
+	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
+	if( pData == nullptr )
+	{
+		pData = getNewPushButtonData();
+		if( pData == nullptr )
+			return nullptr;
+
+		g->winSetUserData( pData );
+	}
+	return pData;
+}
+
 // GadgetButtonSetBorder ======================================================
 /** Set to draw the special borders in the game */
 //=============================================================================
@@ -619,14 +700,12 @@ void GadgetButtonSetBorder( GameWindow *g, Color color, Bool drawBorder = TRUE )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
-	{
-		pData = getNewPushButtonData();
-	}
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
+		return;
+
 	pData->drawBorder = drawBorder;
 	pData->colorBorder = color;
-	g->winSetUserData(pData);
 }
 
 // GadgetButtonDrawClock ======================================================
@@ -638,15 +717,13 @@ void GadgetButtonDrawClock( GameWindow *g, Int percent, Color color )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
-	{
-		pData = getNewPushButtonData();
-	}
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
+		return;
+
 	pData->drawClock = NORMAL_CLOCK;
 	pData->percentClock = percent;
 	pData->colorClock = color;
-	g->winSetUserData(pData);
 
 }
 
@@ -659,15 +736,13 @@ void GadgetButtonDrawInverseClock( GameWindow *g, Int percent, Color color )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
-	{
-		pData = getNewPushButtonData();
-	}
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
+		return;
+
 	pData->drawClock = INVERSE_CLOCK;
 	pData->percentClock = percent;
 	pData->colorClock = color;
-	g->winSetUserData(pData);
 
 }
 
@@ -681,13 +756,13 @@ void GadgetButtonDrawCountdown( GameWindow *g, Int seconds )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
 	{
-		pData = getNewPushButtonData();
+		return;
 	}
+
 	pData->countdownSeconds = seconds;
-	g->winSetUserData(pData);
 
 }
 
@@ -701,13 +776,13 @@ void GadgetButtonDrawHealthBar( GameWindow *g, Real ratio )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
 	{
-		pData = getNewPushButtonData();
+		return;
 	}
+
 	pData->healthRatio = ratio;
-	g->winSetUserData(pData);
 
 }
 
@@ -720,14 +795,14 @@ void GadgetButtonDrawAmmoBar( GameWindow *g, Int ammoInClip, Int clipSize )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
 	{
-		pData = getNewPushButtonData();
+		return;
 	}
+
 	pData->ammoInClip = ammoInClip;
 	pData->ammoClipSize = clipSize;
-	g->winSetUserData(pData);
 
 }
 
@@ -741,13 +816,13 @@ void GadgetButtonSetCornerLetter( GameWindow *g, Int letter )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
 	{
-		pData = getNewPushButtonData();
+		return;
 	}
+
 	pData->cornerLetter = (UnsignedShort)letter;
-	g->winSetUserData(pData);
 
 }
 
@@ -762,13 +837,13 @@ void GadgetButtonDrawAutoQueue( GameWindow *g )
 		return;
 	}
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if( !pData )
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
 	{
-		pData = getNewPushButtonData();
+		return;
 	}
+
 	pData->autoQueue = TRUE;
-	g->winSetUserData(pData);
 
 }
 
@@ -777,13 +852,11 @@ void GadgetButtonDrawOverlayImage( GameWindow *g, const Image *image )
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
-	{
-		pData = getNewPushButtonData();
-	}
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
+		return;
+
 	pData->overlayImage = image;
-	g->winSetUserData(pData);
 }
 
 
@@ -795,13 +868,11 @@ void GadgetButtonSetData(GameWindow *g, void *data)
 	if( g == nullptr )
 		return;
 
-	PushButtonData *pData = (PushButtonData *)g->winGetUserData();
-	if(!pData)
-	{
-		pData = getNewPushButtonData();
-	}
+	PushButtonData *pData = getOrCreatePushButtonData( g );
+	if( pData == nullptr )
+		return;
+
 	pData->userData = data;
-	g->winSetUserData(pData);
 }
 
 // GadgetButtonGetData ======================================================

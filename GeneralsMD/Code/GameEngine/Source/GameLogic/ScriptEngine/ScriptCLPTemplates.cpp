@@ -490,6 +490,12 @@ void ScriptEngine::initCLPTemplates()
 	curTemplate->m_uiStrings[3] = " available resources, rotated ";
 	curTemplate->m_uiStrings[4] = " degrees.\n\nNOTE:\nIf the angle is set to 361.00, randomize diagonally (45, -45, 135, -135).\nIf the angle is set to 362.00, randomize (0 - 359).";
 
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER_ROTATED_WHILE_SUPPLIES_REMAIN];
+	*curTemplate = m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_SUPPLY_ROTATED];
+	curTemplate->m_internalName = "AI_PLAYER_BUILD_SUPPLY_CENTER_ROTATED_WHILE_SUPPLIES_REMAIN";
+	curTemplate->m_uiName = "CLP_AI/Player/AI/Rotated/Build near a supply source and rebuild while supplies remain.";
+	curTemplate->m_uiStrings[4] = " degrees. Rebuild while supplies remain.\n\nNOTE:\nIf the angle is set to 361.00, randomize diagonally (45, -45, 135, -135).\nIf the angle is set to 362.00, randomize (0 - 359).";
+
 	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED];
 	curTemplate->m_internalName = "AI_PLAYER_BUILD_TYPE_NEAREST_TYPE_ROTATED";
 	curTemplate->m_uiName = "CLP_AI/Player/AI/Rotated/AI player build nearest objectType with custom rotation.";
@@ -1764,6 +1770,17 @@ void ScriptEngine::initCLPTemplates()
 	curTemplate->m_numUiStrings = 2;
 	curTemplate->m_uiStrings[0] = "Control of all units/structures inside area ";
 	curTemplate->m_uiStrings[1] = " transfers to ";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SET_PARALLEL_TEAM_PRODUCTION];
+	curTemplate->m_internalName = "AI_PLAYER_SET_PARALLEL_TEAM_PRODUCTION";
+	curTemplate->m_uiName = "CLP_AI/Production/Set parallel team production.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Set parallel team production for ";
+	curTemplate->m_uiStrings[1] = " to ";
+	curTemplate->m_uiStrings[2] = ".";
 
 	curTemplate = &m_conditionTemplates[Condition::KD_RATIO];
 	curTemplate->m_internalName = "KD_RATIO";

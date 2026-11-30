@@ -933,7 +933,7 @@ m_isSupplyBuilding(false),
 m_desiredGatherers(0),
 m_currentGatherers(0),
 m_automaticallyBuild(true),
-#if defined(RTS_ZEROHOUR)
+#if RTS_ZEROHOUR
 m_buildOnce(false),
 m_ignoreNearbyEnemies(false),
 #endif
@@ -945,6 +945,11 @@ m_buildingName(AsciiString::TheEmptyString)
 	m_rallyPointOffset.x = 0.0f;
 	m_rallyPointOffset.y = 0.0f;
 	m_selected = FALSE;
+#if RTS_ZEROHOUR
+	m_supplySiteSourceID = INVALID_ID;
+	m_supplySiteRequiresSupplies = FALSE;
+	m_initialBuildCashReserve = 0;
+#endif
 
 	Int i;
 	for (i=0; i<MAX_RESOURCE_GATHERERS; i++)
@@ -1033,8 +1038,8 @@ void BuildListInfo::xfer( Xfer *xfer )
 {
 
 	// version
-#if defined(RTS_ZEROHOUR)
-	XferVersion currentVersion = 4;
+#if RTS_ZEROHOUR
+	XferVersion currentVersion = 6;
 #else
 	XferVersion currentVersion = 2;
 #endif
@@ -1067,13 +1072,30 @@ void BuildListInfo::xfer( Xfer *xfer )
 	if (version>=2) {
 		xfer->xferInt(&m_currentGatherers);
 	}
-#if defined(RTS_ZEROHOUR)
+#if RTS_ZEROHOUR
 	if (version >= 3)
 	{
-		xfer->xferBool(&m_buildOnce);
+		xfer->xferObjectID(&m_supplySiteSourceID);
 	}
 	if (version >= 4)
 	{
+		xfer->xferBool(&m_supplySiteRequiresSupplies);
+	}
+	else if (version == 3 && xfer->getXferMode() == XFER_LOAD)
+	{
+		m_supplySiteRequiresSupplies = m_supplySiteSourceID != INVALID_ID;
+	}
+	if (version >= 5)
+	{
+		xfer->xferUnsignedInt(&m_initialBuildCashReserve);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_initialBuildCashReserve = 0;
+	}
+	if (version >= 6)
+	{
+		xfer->xferBool(&m_buildOnce);
 		xfer->xferBool(&m_ignoreNearbyEnemies);
 	}
 #endif

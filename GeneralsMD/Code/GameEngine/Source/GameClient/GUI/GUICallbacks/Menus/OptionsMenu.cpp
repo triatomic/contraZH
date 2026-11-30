@@ -32,6 +32,7 @@
 
 #include "gamespy/ghttp/ghttp.h"
 
+#include "Common/ArchiveFileSystem.h"
 #include "Common/AudioAffect.h"
 #include "Common/AudioSettings.h"
 #include "Common/GameAudio.h"
@@ -70,6 +71,9 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameNetwork/FirewallHelper.h"
+#if defined(GENONLINE)
+#include "GameNetwork/Online/IOnlineGameHooks.h"
+#endif
 #include "GameNetwork/IPEnumeration.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
@@ -88,6 +92,10 @@
 
 #include "OptionsMenuTabs.inl"
 
+#if defined(GENONLINE)
+#include "../GenOnlineInit.h"
+
+#endif
 // This is for non-RC builds only!!!
 #define VERBOSE_VERSION L"Release"
 
@@ -210,12 +218,18 @@ static GameWindow *   buttonMainDefaults          = nullptr;
 static GameWindow *   comboBoxHealthBars          = nullptr;
 static GameWindow *   comboBoxAlliedDecals        = nullptr;
 static GameWindow *   comboBoxHouseColors         = nullptr;
+static GameWindow *   comboBoxInterfaceStyle      = nullptr;
 static GameWindow *   comboBoxBuildTimers         = nullptr;
 static GameWindow *   comboBoxActionLines         = nullptr;
 static GameWindow *   comboBoxCastMode            = nullptr;
 static GameWindow *   comboBoxTextureFilter       = nullptr;
 static GameWindow *   comboBoxAnisotropy          = nullptr;
 static GameWindow *   comboBoxRenderFPSLimit      = nullptr;
+static GameWindow *   comboBoxCursorCapture       = nullptr;
+static GameWindow *   checkScreenEdgeScrollWindowed = nullptr;
+static GameWindow *   sliderMoneyVolume           = nullptr;
+static GameWindow *   sliderSystemTimeFontSize    = nullptr;
+static GameWindow *   sliderGameTimeFontSize      = nullptr;
 static GameWindow *   checkNumericalHealth        = nullptr;
 static GameWindow *   checkSmartPips              = nullptr;
 static GameWindow *   checkSelectionCircle        = nullptr;
@@ -246,9 +260,9 @@ static GameWindow *   textEntryKeyboardOverlayBackdropBlue    = nullptr;
 static GameWindow *   textEntryKeyboardOverlayBackdropOpacity = nullptr;
 static NameKeyType    checkBloomID                = NAMEKEY_INVALID;
 static GameWindow *   checkBloom                  = nullptr;
-static GameWindow *   textEntryBloomStrength      = nullptr;
-static GameWindow *   textEntryBloomThreshold     = nullptr;
-static GameWindow *   textEntryBloomSize          = nullptr;
+static GameWindow *   controlBloomStrength        = nullptr;
+static GameWindow *   controlBloomThreshold       = nullptr;
+static GameWindow *   controlBloomSize            = nullptr;
 static GameWindow *   checkBloomDebug             = nullptr;
 static GameWindow *   checkLaserRef               = nullptr;
 static GameWindow *   checkShadowMap              = nullptr;
@@ -286,11 +300,22 @@ static const Int ShadowMapResolutions[] = { 512, 1024, 2048, 4096 };
 static const Int SuperSamplingPercents[] = { 100, 150, 200, WW3D::SUPER_SAMPLING_16K };
 static const char *const PathTracingModeNames[] = { "Off", "Quality", "Fast" };
 static const Int RenderFPSLimits[] = { 30, 60, 120, 240, 0 };
+// Combo order None, In game, Always, Auto
+static const CursorCaptureMode CursorCapturePresets[] =
+{
+	0,
+	CursorCaptureMode_EnabledInWindowedGame | CursorCaptureMode_EnabledInFullscreenGame,
+	CursorCaptureMode_EnabledInWindowedGame | CursorCaptureMode_EnabledInWindowedMenu | CursorCaptureMode_EnabledInFullscreenGame | CursorCaptureMode_EnabledInFullscreenMenu,
+	CursorCaptureMode_Default,
+};
+static const Int DefaultTimeFontSize = 8;
 static_assert( ARRAY_SIZE(HealthBarModeNames) == HealthBarDisplayMode_Count, "HealthBarModeNames out of date" );
 static const char *const AlliedDecalModeNames[] = { "Hidden", "House", "Army" };
 static_assert( ARRAY_SIZE(AlliedDecalModeNames) == AlliedDecalMode_Count, "AlliedDecalModeNames out of date" );
 static const char *const HouseColorModeNames[] = { "Default", "Basic" };
 static_assert( ARRAY_SIZE(HouseColorModeNames) == HouseColorMode_Count, "HouseColorModeNames out of date" );
+static const char *const InterfaceStyleNames[] = { "Classic", "Pro", "Contra" };
+static_assert( ARRAY_SIZE(InterfaceStyleNames) == InterfaceStyle_Count, "InterfaceStyleNames out of date" );
 static_assert( ARRAY_SIZE(BuildTimerModeNames) == BuildTimerDisplayMode_Count, "BuildTimerModeNames out of date" );
 static const char *const ActionLineModeNames[] = { "Off", "All", "AttackOnly" };
 static_assert( ARRAY_SIZE(ActionLineModeNames) == ActionLineMode_Count, "ActionLineModeNames out of date" );
@@ -446,6 +471,14 @@ static void setEntryInt( GameWindow *entry, Int value )
 	}
 }
 
+static void setSliderPos( GameWindow *slider, Int pos )
+{
+	if (slider)
+	{
+		GadgetSliderSetPosition( slider, pos );
+	}
+}
+
 static AsciiString getEntryAscii( GameWindow *entry, const AsciiString &fallback )
 {
 	if (!entry)
@@ -471,6 +504,28 @@ static Int getEntryInt( GameWindow *entry, Int minVal, Int maxVal, Int fallback 
 		return fallback;
 	}
 	return clamp( minVal, atoi( text.str() ), maxVal );
+}
+
+// A layout gives these values a slider, an older one a text entry
+static void setIntControl( GameWindow *control, Int value )
+{
+	if (control && BitIsSet( control->winGetStyle(), GWS_HORZ_SLIDER ))
+	{
+		GadgetSliderSetPosition( control, value );
+	}
+	else
+	{
+		setEntryInt( control, value );
+	}
+}
+
+static Int getIntControl( GameWindow *control, Int minVal, Int maxVal, Int fallback )
+{
+	if (control && BitIsSet( control->winGetStyle(), GWS_HORZ_SLIDER ))
+	{
+		return clamp( minVal, GadgetSliderGetPosition( control ), maxVal );
+	}
+	return getEntryInt( control, minVal, maxVal, fallback );
 }
 
 static void showColorEntries( Color color, GameWindow *red, GameWindow *green, GameWindow *blue, GameWindow *alpha )
@@ -594,6 +649,19 @@ static Int levelIndex( const Int *levels, Int count, Int level )
 	return 0;
 }
 
+// A combination the combo does not offer selects nothing and is kept on save
+static Int cursorCaptureIndex( CursorCaptureMode mode )
+{
+	for (Int i = 0; i < ARRAY_SIZE(CursorCapturePresets); ++i)
+	{
+		if (CursorCapturePresets[i] == mode)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
 // A tabbed layout spreads the Game Options and Shaders controls over its pages
 static Bool hasGameOptions()
 {
@@ -617,13 +685,13 @@ static void updateGameOptionsEnables()
 	enableWindow( textEntryKeyboardOverlayBackdropOpacity, backdrop );
 
 	const Bool bloom = getCheck( checkBloom, TRUE );
-	enableWindow( textEntryBloomStrength, bloom );
+	enableWindow( controlBloomStrength, bloom );
 #if defined(BUILD_WITH_D3D9)
-	enableWindow( textEntryBloomThreshold, bloom );
+	enableWindow( controlBloomThreshold, bloom );
 #else
-	enableWindow( textEntryBloomThreshold, FALSE );
+	enableWindow( controlBloomThreshold, FALSE );
 #endif
-	enableWindow( textEntryBloomSize, bloom );
+	enableWindow( controlBloomSize, bloom );
 	enableWindow( checkBloomDebug, bloom );
 
 	enableWindow( checkPixelLights, getCheck( checkDynamicLights, TRUE ) );
@@ -662,6 +730,7 @@ static void populateGameOptions()
 	setComboPos( comboBoxHealthBars, pref->getHealthBarDisplayMode() );
 	setComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() );
 	setComboPos( comboBoxHouseColors, pref->getHouseColorMode() );
+	setComboPos( comboBoxInterfaceStyle, TheArchiveFileSystem->getInterfaceStyle() );
 	setComboPos( comboBoxBuildTimers, pref->getBuildTimerDisplayMode() );
 	setComboPos( comboBoxActionLines, pref->getActionLineMode() );
 	setComboPos( comboBoxCastMode, pref->getCastMode() );
@@ -679,9 +748,18 @@ static void populateGameOptions()
 
 	showColorEntries( pref->getKeyboardOverlayColor(), textEntryKeyboardOverlayRed, textEntryKeyboardOverlayGreen, textEntryKeyboardOverlayBlue, nullptr );
 	showColorEntries( pref->getKeyboardOverlayBackdropColor(), textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity );
-	setEntryInt( textEntryBloomStrength, bloomPercent( pref->getBloomStrength() ) );
-	setEntryInt( textEntryBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
-	setEntryInt( textEntryBloomSize, bloomPercent( pref->getBloomSize() ) );
+	setIntControl( controlBloomStrength, bloomPercent( pref->getBloomStrength() ) );
+	setIntControl( controlBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
+	setIntControl( controlBloomSize, bloomPercent( pref->getBloomSize() ) );
+
+	setComboPos( comboBoxCursorCapture, cursorCaptureIndex( pref->getCursorCaptureMode() ) );
+	setCheck( checkScreenEdgeScrollWindowed, (pref->getScreenEdgeScrollMode() & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
+	if (sliderMoneyVolume)
+	{
+		GadgetSliderSetPosition( sliderMoneyVolume, MIN( REAL_TO_INT( pref->getMoneyTransactionVolume() ), 100 ) );
+	}
+	setSliderPos( sliderSystemTimeFontSize, pref->getSystemTimeFontSize() );
+	setSliderPos( sliderGameTimeFontSize, pref->getGameTimeFontSize() );
 
 	updateGameOptionsEnables();
 }
@@ -701,9 +779,9 @@ static void populateShaders()
 			setCheck( check, (pref->*BoolOptions[i].read)() );
 		}
 	}
-	setEntryInt( textEntryBloomStrength, bloomPercent( pref->getBloomStrength() ) );
-	setEntryInt( textEntryBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
-	setEntryInt( textEntryBloomSize, bloomPercent( pref->getBloomSize() ) );
+	setIntControl( controlBloomStrength, bloomPercent( pref->getBloomStrength() ) );
+	setIntControl( controlBloomThreshold, bloomPercent( pref->getBloomThreshold() ) );
+	setIntControl( controlBloomSize, bloomPercent( pref->getBloomSize() ) );
 	updateGameOptionsEnables();
 }
 
@@ -734,9 +812,18 @@ static void setGameOptionsDefaults()
 
 	showColorEntries( GameMakeColor( 255, 255, 255, 255 ), textEntryKeyboardOverlayRed, textEntryKeyboardOverlayGreen, textEntryKeyboardOverlayBlue, nullptr );
 	showColorEntries( GameMakeColor( 0, 0, 0, 128 ), textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity );
-	setEntryInt( textEntryBloomStrength, 50 );
-	setEntryInt( textEntryBloomThreshold, 25 );
-	setEntryInt( textEntryBloomSize, 100 );
+	setIntControl( controlBloomStrength, 50 );
+	setIntControl( controlBloomThreshold, 25 );
+	setIntControl( controlBloomSize, 100 );
+
+	setComboPos( comboBoxCursorCapture, cursorCaptureIndex( CursorCaptureMode_Default ) );
+	setCheck( checkScreenEdgeScrollWindowed, (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
+	if (sliderMoneyVolume)
+	{
+		GadgetSliderSetPosition( sliderMoneyVolume, REAL_TO_INT( TheAudio->getAudioSettings()->m_defaultMoneyTransactionVolume * 100.0f ) );
+	}
+	setSliderPos( sliderSystemTimeFontSize, DefaultTimeFontSize );
+	setSliderPos( sliderGameTimeFontSize, DefaultTimeFontSize );
 
 	updateGameOptionsEnables();
 }
@@ -755,7 +842,11 @@ static void setDefaults()
 
 	//-------------------------------------------------------------------------------------------------
 	// language filter
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 28/11/2026 The chat filter selector of settings.client.json replaces the language filter check box.
+#else
 	GadgetCheckBoxSetChecked( checkLanguageFilter, TRUE );
+#endif
 
 	if constexpr (ModifyDisplaySettings)
 	{
@@ -924,6 +1015,9 @@ static void saveOptions()
 	//
 	//-------------------------------------------------------------------------------------------------
 	// language filter
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 28/11/2026 The chat filter selector of settings.client.json replaces the language filter check box.
+#else
 	if( GadgetCheckBoxIsChecked( checkLanguageFilter ) )
 	{
 			//GadgetCheckBoxSetChecked( checkLanguageFilter, true);
@@ -936,6 +1030,7 @@ static void saveOptions()
 			TheWritableGlobalData->m_languageFilterPref = false;
 			(*pref)["LanguageFilter"] = "false";
 	}
+#endif
 
 
 	//-------------------------------------------------------------------------------------------------
@@ -1052,7 +1147,7 @@ static void saveOptions()
 		GadgetComboBoxGetSelectedPos(comboBoxLANIP, &index);
 		if (index>=0 && TheGlobalData)
 		{
-			ip = (UnsignedInt)GadgetComboBoxGetItemData(comboBoxLANIP, index);
+			ip = (UnsignedInt)(uintptr_t)GadgetComboBoxGetItemData(comboBoxLANIP, index);
 			TheWritableGlobalData->m_defaultIP = ip;
 			pref->setLANIPAddress(ip);
 		}
@@ -1064,7 +1159,7 @@ static void saveOptions()
 		GadgetComboBoxGetSelectedPos(comboBoxOnlineIP, &index);
 		if (index>=0)
 		{
-			ip = (UnsignedInt)GadgetComboBoxGetItemData(comboBoxOnlineIP, index);
+			ip = (UnsignedInt)(uintptr_t)GadgetComboBoxGetItemData(comboBoxOnlineIP, index);
 			pref->setOnlineIPAddress(ip);
 		}
 	}
@@ -1112,6 +1207,7 @@ static void saveOptions()
 		(*pref)["AntiAliasing"] = prefString;
   }
 
+#if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
 	//-------------------------------------------------------------------------------------------------
 	// texture filter mode
 	val = getComboPos( comboBoxTextureFilter, pref->getTextureFilterMode() );
@@ -1140,6 +1236,7 @@ static void saveOptions()
 		prefString.format("%d", val);
 		(*pref)["AnisotropyLevel"] = prefString;
 	}
+#endif
 
 	//-------------------------------------------------------------------------------------------------
 	// mouse mode
@@ -1159,9 +1256,13 @@ static void saveOptions()
 	TheWritableGlobalData->m_doubleClickAttackMove = GadgetCheckBoxIsChecked( checkDoubleClickAttackMove );
 	(*pref)["UseDoubleClickAttackMove"] = TheWritableGlobalData->m_doubleClickAttackMove ? "yes" : "no";
 
-	// TheSuperHackers @todo Add combo box ?
 	{
 		CursorCaptureMode mode = pref->getCursorCaptureMode();
+		const Int preset = getComboPos( comboBoxCursorCapture, -1 );
+		if (preset >= 0 && preset < ARRAY_SIZE(CursorCapturePresets))
+		{
+			mode = CursorCapturePresets[preset];
+		}
 		(*pref)["CursorCaptureEnabledInWindowedGame"] = (mode & CursorCaptureMode_EnabledInWindowedGame) ? "yes" : "no";
 		(*pref)["CursorCaptureEnabledInWindowedMenu"] = (mode & CursorCaptureMode_EnabledInWindowedMenu) ? "yes" : "no";
 		(*pref)["CursorCaptureEnabledInFullscreenGame"] = (mode & CursorCaptureMode_EnabledInFullscreenGame) ? "yes" : "no";
@@ -1172,7 +1273,15 @@ static void saveOptions()
 	// TheSuperHackers @todo Add combo box ?
 	{
 		ScreenEdgeScrollMode mode = pref->getScreenEdgeScrollMode();
-		(*pref)["ScreenEdgeScrollEnabledInWindowedApp"] = (mode & ScreenEdgeScrollMode_EnabledInWindowedApp) ? "yes" : "no";
+		if (getCheck( checkScreenEdgeScrollWindowed, (mode & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 ))
+		{
+			mode |= ScreenEdgeScrollMode_EnabledInWindowedApp;
+		}
+		else
+		{
+			mode &= ~ScreenEdgeScrollMode_EnabledInWindowedApp;
+		}
+		(*pref)["ScreenEdgeScrollInWindowedApp"] = (mode & ScreenEdgeScrollMode_EnabledInWindowedApp) ? "yes" : "no";
 		(*pref)["ScreenEdgeScrollEnabledInFullscreenApp"] = (mode & ScreenEdgeScrollMode_EnabledInFullscreenApp) ? "yes" : "no";
 		TheLookAtTranslator->setScreenEdgeScrollMode(mode);
 	}
@@ -1319,18 +1428,18 @@ static void saveOptions()
 		TheWritableGlobalData->m_keyboardOverlayBackdropColor = saveColorEntries( "KeyboardOverlayBackdrop", GameMakeColor( 0, 0, 0, 128 ),
 			textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity );
 
-		const Int percent = getEntryInt( textEntryBloomStrength, 0, 100, bloomPercent( pref->getBloomStrength() ) );
+		const Int percent = getIntControl( controlBloomStrength, 0, 100, bloomPercent( pref->getBloomStrength() ) );
 		AsciiString prefString;
 		prefString.format( "%.2f", percent / 100.0f );
 		(*pref)["BloomStrength"] = prefString;
 		TheWritableGlobalData->m_bloomStrength = percent / 100.0f;
 
-		const Int threshold = getEntryInt( textEntryBloomThreshold, 0, 100, bloomPercent( pref->getBloomThreshold() ) );
+		const Int threshold = getIntControl( controlBloomThreshold, 0, 100, bloomPercent( pref->getBloomThreshold() ) );
 		prefString.format( "%.2f", threshold / 100.0f );
 		(*pref)["BloomThreshold"] = prefString;
 		TheWritableGlobalData->m_bloomThreshold = threshold / 100.0f;
 
-		const Int size = getEntryInt( textEntryBloomSize, 25, 400, bloomPercent( pref->getBloomSize() ) );
+		const Int size = getIntControl( controlBloomSize, 25, 400, bloomPercent( pref->getBloomSize() ) );
 		prefString.format( "%.2f", size / 100.0f );
 		(*pref)["BloomSize"] = prefString;
 		TheWritableGlobalData->m_bloomSize = size / 100.0f;
@@ -1446,9 +1555,13 @@ static void saveOptions()
 
 	//-------------------------------------------------------------------------------------------------
 	// Money tick volume
-	// TheSuperHackers @todo Add options slider ?
 	{
 		val = pref->getMoneyTransactionVolume();
+		// A stored volume above the slider's range stays while the slider sits at its top
+		if (sliderMoneyVolume && (val <= 100 || GadgetSliderGetPosition( sliderMoneyVolume ) < 100))
+		{
+			val = GadgetSliderGetPosition( sliderMoneyVolume );
+		}
 		AsciiString prefString;
 		prefString.format("%d", val);
 		(*pref)["MoneyTransactionVolume"] = prefString;
@@ -1463,7 +1576,8 @@ static void saveOptions()
 		Real gammaval=1.0f;
 		//generate a value between 0.6 and 2.0.
 		if (val < 50)
-		{	//darker gamma
+		{
+			//darker gamma
 			if (val <= 0)
 				gammaval = 0.6f;
 			else
@@ -1507,23 +1621,25 @@ static void saveOptions()
 
 	//-------------------------------------------------------------------------------------------------
 	// Set System Time Font Size
-	val = pref->getSystemTimeFontSize(); // TheSuperHackers @todo replace with options input when applicable
+	val = sliderSystemTimeFontSize ? GadgetSliderGetPosition( sliderSystemTimeFontSize ) : pref->getSystemTimeFontSize();
 	if (val >= 0)
 	{
 		AsciiString prefString;
 		prefString.format("%d", val);
 		(*pref)["SystemTimeFontSize"] = prefString;
+		TheWritableGlobalData->m_systemTimeFontSize = val;
 		TheInGameUI->refreshSystemTimeResources();
 	}
 
 	//-------------------------------------------------------------------------------------------------
 	// Set Game Time Font Size
-	val = pref->getGameTimeFontSize(); // TheSuperHackers @todo replace with options input when applicable
+	val = sliderGameTimeFontSize ? GadgetSliderGetPosition( sliderGameTimeFontSize ) : pref->getGameTimeFontSize();
 	if (val >= 0)
 	{
 		AsciiString prefString;
 		prefString.format("%d", val);
 		(*pref)["GameTimeFontSize"] = prefString;
+		TheWritableGlobalData->m_gameTimeFontSize = val;
 		TheInGameUI->refreshGameTimeResources();
 	}
 
@@ -1537,19 +1653,6 @@ static void saveOptions()
 		(*pref)["PlayerInfoListFontSize"] = prefString;
 		TheInGameUI->refreshPlayerInfoListResources();
 	}
-
-#if defined(GENERALS_ONLINE)
-	//-------------------------------------------------------------------------------------------------
-	// Set Observer Notification Font Size
-	val = pref->getObserverNotificationFontSize();
-	if (val >= 0)
-	{
-		AsciiString prefString;
-		prefString.format("%d", val);
-		(*pref)["ObserverNotificationFontSize"] = prefString;
-		TheInGameUI->refreshObserverNotificationResources();
-	}
-#endif
 
 	//-------------------------------------------------------------------------------------------------
 	// Set User Font Scaling Percentage
@@ -1590,6 +1693,32 @@ static void saveOptions()
 		prefString.format("%d", quality);
 		(*pref)["JpegQuality"] = prefString;
 		TheWritableGlobalData->m_jpegQuality = quality;
+	}
+
+#if defined(GENONLINE)
+	// The observer stats font size lives in settings.client.json so the overlay is set up again with it.
+	TheInGameUI->initObserverOverlay();
+
+	//-------------------------------------------------------------------------------------------------
+
+#endif
+	//-------------------------------------------------------------------------------------------------
+	// Interface style
+	Bool styleChanged = FALSE;
+	Bool rebuildInterface = FALSE;
+	if (comboBoxInterfaceStyle && comboBoxInterfaceStyle->winGetEnabled())
+	{
+		const Int oldStyle = TheArchiveFileSystem->getInterfaceStyle();
+		Int style = clamp( 0, getComboPos( comboBoxInterfaceStyle, oldStyle ), (Int)InterfaceStyle_Count - 1 );
+		if (style != oldStyle)
+		{
+			TheArchiveFileSystem->setInterfaceStyle( style );
+		}
+		if (TheArchiveFileSystem->getInterfaceStyle() != oldStyle)
+		{
+			styleChanged = TRUE;
+		}
+		(*pref)["InterfaceStyle"] = InterfaceStyleNames[ TheArchiveFileSystem->getInterfaceStyle() ];
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1643,10 +1772,7 @@ static void saveOptions()
 				prefString.format("%d %d", xres, yres );
 				(*pref)["Resolution"] = prefString;
 
-				// The control bar goes first so its full screen roots stay below the rebuilt shell, as at launch
-				TheInGameUI->recreateControlBar();
-				TheShell->recreateWindowLayouts();
-				TheInGameUI->refreshCustomUiResources();
+				rebuildInterface = TRUE;
 			}
 			else
 			{
@@ -1656,6 +1782,19 @@ static void saveOptions()
 	}
 
 	// MUST NEVER ADD ANOTHER OPTION HERE AT THE END !
+
+	if (styleChanged)
+	{
+		// The style reload also rebuilds everything a resolution change needs rebuilt
+		TheInGameUI->reloadInterfaceStyle();
+	}
+	else if (rebuildInterface)
+	{
+		// The control bar goes first so its full screen roots stay below the rebuilt shell, as at launch
+		TheInGameUI->recreateControlBar();
+		TheShell->recreateWindowLayouts();
+		TheInGameUI->refreshCustomUiResources();
+	}
 }
 
 static void DestroyOptionsLayout() {
@@ -1675,6 +1814,10 @@ static void showAdvancedOptions()
 		return;
 	}
 	WinAdvancedDisplay->winHide(FALSE);
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 22/11/2026 An opened combo box raises its panel, so the dialog raises itself to draw above it.
+	WinAdvancedDisplay->winBringToTop();
+#endif
 }
 
 static Bool isCustomDetailControl( GameWindow *control )
@@ -1766,6 +1909,16 @@ static GameWindow *findOptionsWindow( const char *name, NameKeyType &id )
 {
 	id = TheNameKeyGenerator->nameToKey( name );
 	return TheWindowManager->winGetWindowFromId( nullptr, id );
+}
+
+static GameWindow *findSliderOrEntry( const char *sliderName, const char *entryName )
+{
+	GameWindow *window = findOptionsWindow( sliderName );
+	if (!window)
+	{
+		window = findOptionsWindow( entryName );
+	}
+	return window;
 }
 
 // The debug view checkboxes are developer aids, so only a cheats build shows them. The layout
@@ -1945,6 +2098,7 @@ static void initGameOptionsWindows()
 	comboBoxHealthBars = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHealthBars" );
 	comboBoxAlliedDecals = findOptionsWindow( "OptionsMenu.wnd:ComboBoxAlliedDecals" );
 	comboBoxHouseColors = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHouseColors" );
+	comboBoxInterfaceStyle = findOptionsWindow( "OptionsMenu.wnd:ComboBoxInterfaceStyle" );
 	comboBoxBuildTimers = findOptionsWindow( "OptionsMenu.wnd:ComboBoxBuildTimers" );
 	comboBoxActionLines = findOptionsWindow( "OptionsMenu.wnd:ComboBoxActionLines" );
 	comboBoxCastMode = findOptionsWindow( "OptionsMenu.wnd:ComboBoxCastMode" );
@@ -1979,9 +2133,9 @@ static void initGameOptionsWindows()
 	textEntryKeyboardOverlayBackdropBlue = findOptionsWindow( "OptionsMenu.wnd:TextEntryKeyboardOverlayBackdropBlue" );
 	textEntryKeyboardOverlayBackdropOpacity = findOptionsWindow( "OptionsMenu.wnd:TextEntryKeyboardOverlayBackdropOpacity" );
 	checkBloom = findOptionsWindow( "OptionsMenu.wnd:CheckBloom", checkBloomID );
-	textEntryBloomStrength = findOptionsWindow( "OptionsMenu.wnd:TextEntryBloomStrength" );
-	textEntryBloomThreshold = findOptionsWindow( "OptionsMenu.wnd:TextEntryBloomThreshold" );
-	textEntryBloomSize = findOptionsWindow( "OptionsMenu.wnd:TextEntryBloomSize" );
+	controlBloomStrength = findSliderOrEntry( "OptionsMenu.wnd:SliderBloomStrength", "OptionsMenu.wnd:TextEntryBloomStrength" );
+	controlBloomThreshold = findSliderOrEntry( "OptionsMenu.wnd:SliderBloomThreshold", "OptionsMenu.wnd:TextEntryBloomThreshold" );
+	controlBloomSize = findSliderOrEntry( "OptionsMenu.wnd:SliderBloomSize", "OptionsMenu.wnd:TextEntryBloomSize" );
 	checkBloomDebug = findDebugViewCheck( "OptionsMenu.wnd:CheckBloomDebug" );
 	checkLaserRef = findOptionsWindow( "OptionsMenu.wnd:CheckLaserRef" );
 	checkShadowMap = findOptionsWindow( "OptionsMenu.wnd:CheckShadowMap" );
@@ -2002,6 +2156,11 @@ static void initGameOptionsWindows()
 	checkVSync = findOptionsWindow( "OptionsMenu.wnd:CheckVSync" );
 	checkLowLatency = findOptionsWindow( "OptionsMenu.wnd:CheckLowLatency" );
 	checkSmoothUnitMotion = findOptionsWindow( "OptionsMenu.wnd:CheckSmoothUnitMotion" );
+	comboBoxCursorCapture = findOptionsWindow( "OptionsMenu.wnd:ComboBoxCursorCapture" );
+	checkScreenEdgeScrollWindowed = findOptionsWindow( "OptionsMenu.wnd:CheckScreenEdgeScrollWindowed" );
+	sliderMoneyVolume = findOptionsWindow( "OptionsMenu.wnd:SliderMoneyVolume" );
+	sliderSystemTimeFontSize = findOptionsWindow( "OptionsMenu.wnd:SliderSystemTimeFontSize" );
+	sliderGameTimeFontSize = findOptionsWindow( "OptionsMenu.wnd:SliderGameTimeFontSize" );
 
 	if (ButtonGameOptions)
 	{
@@ -2012,6 +2171,7 @@ static void initGameOptionsWindows()
 	setLabelText( "OptionsMenu.wnd:HealthBarsLabel", "GUI:HealthBars" );
 	setLabelText( "OptionsMenu.wnd:AlliedDecalsLabel", "GUI:AlliedDecals" );
 	setLabelText( "OptionsMenu.wnd:HouseColorsLabel", "GUI:HouseColors" );
+	setLabelText( "OptionsMenu.wnd:InterfaceStyleLabel", "GUI:InterfaceStyle" );
 	setLabelText( "OptionsMenu.wnd:BuildTimersLabel", "GUI:BuildTimers" );
 	setLabelText( "OptionsMenu.wnd:ActionLinesLabel", "GUI:ActionLines" );
 	setLabelText( "OptionsMenu.wnd:InputGroupLabel", "GUI:GameOptionsInput" );
@@ -2056,9 +2216,9 @@ static void initGameOptionsWindows()
 	setCheckText( checkKeyboardOverlayBackdrop, "GUI:KeyboardOverlayBackdrop", "TOOLTIP:KeyboardOverlayBackdrop" );
 	setCheckText( checkBloom, "GUI:Bloom", "TOOLTIP:Bloom" );
 	setCheckText( checkBloomDebug, "GUI:BloomDebug", "TOOLTIP:BloomDebug" );
-	setTooltip( textEntryBloomStrength, "TOOLTIP:BloomStrength" );
-	setTooltip( textEntryBloomThreshold, "TOOLTIP:BloomThreshold" );
-	setTooltip( textEntryBloomSize, "TOOLTIP:BloomSize" );
+	setTooltip( controlBloomStrength, "TOOLTIP:BloomStrength" );
+	setTooltip( controlBloomThreshold, "TOOLTIP:BloomThreshold" );
+	setTooltip( controlBloomSize, "TOOLTIP:BloomSize" );
 	setCheckText( checkLaserRef, "GUI:LaserRef", "TOOLTIP:LaserRef" );
 	setCheckText( checkSpecular, "GUI:Specular", "TOOLTIP:Specular" );
 	setCheckText( checkSpecularDebug, "GUI:SpecularDebug", "TOOLTIP:SpecularDebug" );
@@ -2082,11 +2242,16 @@ static void initGameOptionsWindows()
 	setTooltip( comboBoxHealthBars, "TOOLTIP:HealthBars" );
 	setTooltip( comboBoxAlliedDecals, "TOOLTIP:AlliedDecals" );
 	setTooltip( comboBoxHouseColors, "TOOLTIP:HouseColors" );
+	setTooltip( comboBoxInterfaceStyle, "TOOLTIP:InterfaceStyle" );
 	setTooltip( comboBoxBuildTimers, "TOOLTIP:BuildTimers" );
 	setTooltip( comboBoxActionLines, "TOOLTIP:ActionLines" );
 	setTooltip( comboBoxCastMode, "TOOLTIP:CastMode" );
 	setTooltip( comboBoxTextureFilter, "TOOLTIP:TextureFilter" );
 	setTooltip( comboBoxAnisotropy, "TOOLTIP:Anisotropy" );
+	setTooltip( comboBoxCursorCapture, "TOOLTIP:CursorCapture" );
+	setTooltip( sliderMoneyVolume, "TOOLTIP:MoneyVolume" );
+	setTooltip( sliderSystemTimeFontSize, "TOOLTIP:SystemTimeFontSize" );
+	setTooltip( sliderGameTimeFontSize, "TOOLTIP:GameTimeFontSize" );
 	if (comboBoxGridHotkeyLayout)
 	{
 		comboBoxGridHotkeyLayout->winSetTooltip( TheGameText->FETCH_OR_SUBSTITUTE( "TOOLTIP:GridHotkeyRows",
@@ -2103,11 +2268,13 @@ static void initGameOptionsWindows()
 	addComboEntries( comboBoxHealthBars, "GUI:HealthBars", HealthBarDisplayMode_Count );
 	addComboEntries( comboBoxAlliedDecals, "GUI:AlliedDecals", AlliedDecalMode_Count );
 	addComboEntries( comboBoxHouseColors, "GUI:HouseColors", HouseColorMode_Count );
+	addComboEntries( comboBoxInterfaceStyle, "GUI:InterfaceStyle", InterfaceStyle_Count );
 	addComboEntries( comboBoxBuildTimers, "GUI:BuildTimers", BuildTimerDisplayMode_Count );
 	addComboEntries( comboBoxActionLines, "GUI:ActionLines", ActionLineMode_Count );
 	addComboEntries( comboBoxCastMode, "GUI:CastMode", CastMode_Count );
 	addComboEntries( comboBoxTextureFilter, "GUI:TextureFilter", TextureFilterClass::TEXTURE_FILTER_COUNT );
 	addComboEntries( comboBoxAnisotropy, "GUI:Anisotropy", ARRAY_SIZE(AnisotropyLevels) );
+	addComboEntries( comboBoxCursorCapture, "GUI:CursorCapture", ARRAY_SIZE(CursorCapturePresets) );
 	if (comboBoxGridHotkeyLayout)
 	{
 		GadgetComboBoxReset( comboBoxGridHotkeyLayout );
@@ -2226,6 +2393,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	checkDoubleClickAttackMove   = TheWindowManager->winGetWindowFromId( nullptr, checkDoubleClickAttackMoveID );
 	sliderScrollSpeedID	   = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:SliderScrollSpeed" );
 	sliderScrollSpeed		   = TheWindowManager->winGetWindowFromId( nullptr,  sliderScrollSpeedID);
+	GadgetSliderHideValue( sliderScrollSpeed, TRUE );
 	// The layout may predate these controls, so they stay optional
 	checkMaxCameraHeight = findOptionsWindow( "OptionsMenu.wnd:CheckMaxCameraHeight", checkMaxCameraHeightID );
 	textEntryMaxCameraHeight = findOptionsWindow( "OptionsMenu.wnd:TextEntryMaxCameraHeight", textEntryMaxCameraHeightID );
@@ -2307,6 +2475,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 	sliderTextureResolutionID = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:LowResSlider" );
 	sliderTextureResolution = TheWindowManager->winGetWindowFromId( nullptr, sliderTextureResolutionID );
+	GadgetSliderHideValue( sliderTextureResolution, TRUE );
 
 	check3DShadowsID = TheNameKeyGenerator->nameToKey( "OptionsMenu.wnd:Check3DShadows" );
 	check3DShadows   = TheWindowManager->winGetWindowFromId( nullptr, check3DShadowsID);
@@ -2452,6 +2621,14 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		}
 	}
 
+#if defined(GENONLINE)
+	if (comboBoxLANIP)
+		GadgetComboBoxSetText(comboBoxLANIP, L"***.***.***.***");
+
+	if (comboBoxOnlineIP)
+		GadgetComboBoxSetText(comboBoxOnlineIP, L"***.***.***.***");
+
+#endif
 #if ENABLE_GUI_HACKS
 	// TheSuperHackers @tweak 26/07/2026 The http proxy feature was obsoleted because it did nothing for the UDP game traffic or match sockets.
 	// Hide the relevant obsoleted UI elements accordingly.
@@ -2511,7 +2688,8 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	Int selectedYRes=DEFAULT_DISPLAY_HEIGHT;
 	Int selectedResIndex=-1;
 	if (!selectedResolution.isEmpty())
-	{	//try to parse 2 integers out of string
+	{
+		//try to parse 2 integers out of string
 		if (sscanf(selectedResolution.str(),"%d%d", &selectedXRes, &selectedYRes) != 2)
 		{
 			selectedXRes=DEFAULT_DISPLAY_WIDTH;
@@ -2603,6 +2781,9 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	GadgetSliderSetPosition( sliderParticleCap, TheGlobalData->m_maxParticleCount );
 
 	//set language filter
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 28/11/2026 The chat filter selector of settings.client.json replaces the language filter check box.
+#else
 	AsciiString languageFilter = (*pref)["LanguageFilter"];
 	if (languageFilter == "true" )
 	{
@@ -2614,6 +2795,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		GadgetCheckBoxSetChecked( checkLanguageFilter, false);
 		TheWritableGlobalData->m_languageFilterPref = false;
 	}
+#endif
 
 	//set replay camera
 	if (pref->saveCameraInReplays())
@@ -2715,7 +2897,11 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentID );
 	TheWindowManager->winSetFocus( parent );
 
+#if defined(GENONLINE)
+	if( (TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || GetOnlineGameHooks()->isLoggedIn() )
+#else
 	if( (TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || TheGameSpyInfo )
+#endif
 	{
 		// disable controls that you can't change the options for in game
 		comboBoxLANIP->winEnable(FALSE);
@@ -2723,7 +2909,12 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		if (comboBoxOnlineIP)
 			comboBoxOnlineIP->winEnable(FALSE);
 
+#if defined(GENONLINE)
+		if (buttonFirewallRefresh)
+			buttonFirewallRefresh->winEnable(FALSE);
+#else
 		buttonFirewallRefresh->winEnable(FALSE);
+#endif
 
 		// Trees are placed and draw modules chosen as the map loads, so these wait for the next one
 		if (TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL)
@@ -2735,6 +2926,8 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		if (comboBoxResolution)
 			comboBoxResolution->winEnable(FALSE);
 
+		// A match rebuilds its interface in place, but an online lobby must not rebuild the shell
+		enableWindow( comboBoxInterfaceStyle, TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL );
 		enableWindow( checkBorderlessWindow, FALSE );
 		enableWindow( checkWindowed, FALSE );
 
@@ -2758,6 +2951,9 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 	OptionsTabs::start();
 
+#if defined(GENONLINE)
+	GetOnlineGameHooks()->onOptionsMenuInit((TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || GetOnlineGameHooks()->isLoggedIn());
+#endif
 	TheWindowManager->winSetModal(parent);
 	ignoreSelected = FALSE;
 }
@@ -2934,6 +3130,12 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 
 					showAdvancedOptions();
 				}
+#if defined(GENONLINE)
+				else
+				{
+					GetOnlineGameHooks()->onOptionsMenuComboSelected(control);
+				}
+#endif
 			break;
 		}
 
@@ -2973,6 +3175,12 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			}
 			else if (controlID == buttonAccept )
 			{
+				const Bool quitMenuWasVisible = TheInGameUI->isQuitMenuVisible();
+#if defined(GENONLINE)
+				// Changed connection settings are tested first so a rejected address keeps the menu open.
+				if (!GetOnlineGameHooks()->onOptionsMenuAccept())
+					break;
+#endif
 				saveOptions();
 
 				if (pref)
@@ -3001,10 +3209,22 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 					}
 				}
 
+				// An interface style reload in a match closes the quit menu, which opens again in the new style
+				if (quitMenuWasVisible && !TheInGameUI->isQuitMenuVisible())
+				{
+					ToggleQuitMenu();
+				}
+
 			}
 			else if (controlID == buttonDefaults )
 			{
 				setDefaults();
+#if defined(GENONLINE)
+				GetOnlineGameHooks()->onOptionsMenuDefaults();
+			}
+			else if (GetOnlineGameHooks()->onOptionsMenuButtonSelected(control))
+			{
+#endif
 			}
 			else if (controlID == ButtonGameOptionsID )
 			{

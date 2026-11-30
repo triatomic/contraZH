@@ -109,6 +109,8 @@ enum CommandOption CPP_11(: Int)
 #if RTS_ZEROHOUR
 	REQUIRES_POWER						= 0x08000000, // this button requires sufficient player power
 #endif
+
+	COMMAND_OPTION_END // keep after the last named flag
 };
 
 #ifdef DEFINE_COMMAND_OPTION_NAMES
@@ -151,6 +153,7 @@ static const char *const TheCommandOptionNames[] =
 
 	nullptr
 };
+static_assert(equalsEnumBitFlagsCount(ARRAY_SIZE(TheCommandOptionNames) - 1, COMMAND_OPTION_END), "Incorrect array size");
 #endif  // end DEFINE_COMMAND_OPTION_NAMES
 
 //-------------------------------------------------------------------------------------------------
@@ -519,9 +522,15 @@ public:
 	CommandSet* friend_getNext() { return m_next; }
 	const FieldParse* friend_getFieldParse() const { return m_commandSetFieldParseTable; }
 	void friend_addToList(CommandSet** listHead);
+#if RTS_ZEROHOUR
+	void friend_copySlotsFrom(const CommandSet& parent);
+#endif
 
 private:
 
+#if RTS_ZEROHOUR
+	static void parseRemoveSlot( INI* ini, void *instance, void *store, const void *userData );
+#endif
 	static const FieldParse m_commandSetFieldParseTable[];		///< the parse table
 	static void parseCommandButton( INI* ini, void *instance, void *store, const void *userData );
 
@@ -750,10 +759,14 @@ public:
 	virtual void reset() override;					///< from subsystem interface
 	virtual void update() override;				///< from subsystem interface
 
+	/// take over the command data the match points into and the client state a rebuilt bar must keep, so init loads no new commands
+	void adoptFrom( ControlBar *from );
+
 	/// mark the UI as dirty so the context of everything is re-evaluated
 	void markUIDirty();
 #if defined(RTS_ZEROHOUR)
 	void setPortraitVeterancyEnabled( Bool enabled );
+	Bool isPortraitVeterancyEnabled() const { return m_portraitDraw != nullptr; }
 #endif
 
 	/// a drawable has just become selected
@@ -803,8 +816,8 @@ public:
 	void processBuildQueueClick( GameWindow *button );
 	/// the build queue box draws its frame
 	void drawBuildQueueBar();
-	/// the bar draws the smart selection row's housing in two passes, around its own art, for the money tab
-	void drawCameoRowHousing( Bool overBar );
+	/// the smart selection row's blocker draws the row's housing
+	void drawCameoRowHousing();
 
 	//-----------------------------------------------------------------------------------------------
 	// the remaining methods are used to construct the command buttons and command sets for
@@ -871,6 +884,7 @@ public:
 	void initObserverControls();
 	void populateObserverInfoWindow ();
 	void populateObserverList();
+	void showObserverPlayerInfo();	///< show the looked at player's info in place of the player list, as picking the player does
 	Bool isObserverControlBarOn() { return m_isObserverCommandBar;}
 
 	void setObserverLookAtPlayer (Player *player); ///< Sets the looked at player. Used to present information about the player.
@@ -889,6 +903,7 @@ public:
 	// Functions for repositioning/resizing the control bar
 	void switchControlBarStage( ControlBarStages stage );
 	void toggleControlBarStage();
+	ControlBarStages getControlBarStage() const { return m_currentControlBarStage; }
 
 	const Image *getStarImage();
 
@@ -905,7 +920,7 @@ public:
 	void getBackgroundMarkerPos(Int *x, Int *y);
 
 
-	static void parseCommandSetDefinition( INI *ini );
+	static void parseCommandSetDefinition( INI *ini, Bool extend = FALSE );
 	static void parseCommandButtonDefinition( INI *ini );
 
 	void drawTransitionHandler();
@@ -913,6 +928,7 @@ public:
 	void setArrowImage( const Image *arrowImage ){ m_genArrow = arrowImage;	}
 
 	void initSpecialPowershortcutBar( Player *player);
+	void populateSpecialPowerShortcut( Player *player);
 
 	void triggerRadarAttackGlow();
 
@@ -1002,7 +1018,6 @@ protected:
 
 	// the following methods are for the special power shortcut window
 
-	void populateSpecialPowerShortcut( Player *player);
 	void updateSpecialPowerShortcut();
 
 	// the following methods are for the smart selection row and the command group box
@@ -1144,6 +1159,7 @@ protected:
 	std::vector<SmartSelectionGroup> m_smartSelectionGroups;	///< one per type in a mixed selection, one per object otherwise
 	GameWindow *m_smartSelectionParent;												///< top level container for the row, created in code
 	GameWindow *m_smartSelectionMoneyWindow;									///< the money display the row must not run into
+	GameWindow *m_smartSelectionPowerWindow;									///< the power bar the row must not run into
 	GameWindow *m_cameoRowBlocker;														///< invisible top level window that keeps clicks on the housing off the world
 	GameWindow *m_smartSelectionButtons[ MAX_SMART_SELECTION_BUTTONS ];
 	ICoord2D m_smartSelectionButtonSize;

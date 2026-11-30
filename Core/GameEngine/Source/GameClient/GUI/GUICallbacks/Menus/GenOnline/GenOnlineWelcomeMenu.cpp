@@ -1,0 +1,776 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+////////////////////////////////////////////////////////////////////////////////
+//																																						//
+//  (c) 2001-2003 Electronic Arts Inc.																				//
+//																																						//
+////////////////////////////////////////////////////////////////////////////////
+
+///////////////////////////////////////////////////////////////////////////////////////
+// Author: Chris Huybregts, November 2001
+// Description: Lan Lobby Menu
+///////////////////////////////////////////////////////////////////////////////////////
+
+// INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+
+#include "GameClient/GenOnlineMenus.h"
+#include "GameClient/GenOnlineUserSection.h"
+
+#include "gamespy/peer/peer.h"
+
+#include "Common/GameEngine.h"
+#include "Common/GameSpyMiscPreferences.h"
+#include "Common/CustomMatchPreferences.h"
+#include "Common/GlobalData.h"
+#include "Common/UserPreferences.h"
+#include "Common/PlayerTemplate.h"
+
+#include "GameClient/AnimateWindowManager.h"
+#include "GameClient/Display.h"
+#include "GameClient/WindowLayout.h"
+#include "GameClient/Gadget.h"
+#include "GameClient/GameText.h"
+#include "GameClient/Shell.h"
+#include "GameClient/KeyDefs.h"
+#include "GameClient/GameWindowManager.h"
+#include "GameClient/GadgetListBox.h"
+#include "GameClient/GadgetTextEntry.h"
+#include "GameClient/GadgetStaticText.h"
+#include "GameClient/GadgetCheckBox.h"
+#include "GameClient/MessageBox.h"
+#include "GameClient/GameWindowTransitions.h"
+
+#include "GameNetwork/FirewallHelper.h"
+#include "GameNetwork/GameSpyOverlay.h"
+
+#include "GameNetwork/GameSpy/BuddyDefs.h"
+#include "GameNetwork/GameSpy/BuddyThread.h"
+#include "GameNetwork/GameSpy/PeerDefs.h"
+#include "GameNetwork/GameSpy/PeerThread.h"
+#include "GameNetwork/GameSpy/PersistentStorageDefs.h"
+#include "GameNetwork/GameSpy/PersistentStorageThread.h"
+#include "GameNetwork/GameSpy/ThreadUtils.h"
+#include "GameNetwork/GameSpy/MainMenuUtils.h"
+#include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
+
+// PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
+static Bool isShuttingDown = FALSE;
+static Bool buttonPushed = FALSE;
+static const char *nextScreen = nullptr;
+
+// window ids ------------------------------------------------------------------------------
+static NameKeyType parentWOLWelcomeID = NAMEKEY_INVALID;
+static NameKeyType buttonBackID = NAMEKEY_INVALID;
+static NameKeyType buttonQuickMatchID = NAMEKEY_INVALID;
+static NameKeyType buttonLobbyID = NAMEKEY_INVALID;
+static NameKeyType buttonBuddiesID = NAMEKEY_INVALID;
+static NameKeyType buttonLadderID = NAMEKEY_INVALID;
+static NameKeyType buttonMyInfoID = NAMEKEY_INVALID;
+
+static NameKeyType listboxInfoID = NAMEKEY_INVALID;
+static NameKeyType buttonOptionsID = NAMEKEY_INVALID;
+// Window Pointers ------------------------------------------------------------------------
+static GameWindow *parentWOLWelcome = nullptr;
+static GameWindow *buttonBack = nullptr;
+static GameWindow *buttonQuickMatch = nullptr;
+static GameWindow *buttonLobby = nullptr;
+static GameWindow *buttonBuddies = nullptr;
+static GameWindow *buttonLadder = nullptr;
+static GameWindow *buttonMyInfo = nullptr;
+static GameWindow *buttonbuttonOptions = nullptr;
+static WindowLayout *welcomeLayout = nullptr;
+static Bool s_welcomeOpen = FALSE;
+static GameWindow *listboxInfo = nullptr;
+
+static GameWindow *staticTextServerName = nullptr;
+static GameWindow *staticTextLastUpdated = nullptr;
+
+static GameWindow *staticTextLadderWins = nullptr;
+static GameWindow *staticTextLadderLosses = nullptr;
+static GameWindow *staticTextLadderRank = nullptr;
+static GameWindow *staticTextLadderPoints = nullptr;
+static GameWindow *staticTextLadderDisconnects = nullptr;
+
+static GameWindow *staticTextHighscoreWins = nullptr;
+static GameWindow *staticTextHighscoreLosses = nullptr;
+static GameWindow *staticTextHighscoreRank = nullptr;
+static GameWindow *staticTextHighscorePoints = nullptr;
+
+static UnicodeString gServerName;
+void GenOnlineUpdateServerDisplay(UnicodeString serverName)
+{
+	if (staticTextServerName)
+	{
+		GadgetStaticTextSetText(staticTextServerName, serverName);
+	}
+	gServerName = serverName;
+}
+
+
+static void enableControls( Bool state )
+{
+	if (buttonQuickMatch)
+		buttonQuickMatch->winEnable(state);
+	if (buttonLobby)
+		buttonLobby->winEnable(state);
+}
+
+//-------------------------------------------------------------------------------------------------
+/** This is called when a shutdown is complete for this menu */
+//-------------------------------------------------------------------------------------------------
+static void shutdownComplete( WindowLayout *layout )
+{
+
+	isShuttingDown = FALSE;
+
+	// hide the layout
+	layout->hide( TRUE );
+
+	// our shutdown is complete
+	TheShell->shutdownComplete( layout, (nextScreen != nullptr) );
+
+	if (nextScreen != nullptr)
+	{
+		TheShell->push(nextScreen);
+	}
+
+	nextScreen = nullptr;
+
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Handle Num Players Online data */
+//-------------------------------------------------------------------------------------------------
+
+static Int lastNumPlayersOnline = 0;
+static Int s_shownMOTDRevision = -1;
+
+static UnsignedByte grabUByte(const char *s)
+{
+	char tmp[5] = "0xff";
+	tmp[2] = s[0];
+	tmp[3] = s[1];
+	UnsignedByte b = strtol(tmp, nullptr, 16);
+	return b;
+}
+
+static void updateNumPlayersOnline()
+{
+	s_shownMOTDRevision = GenOnlineServicesManager::GetInstance() == nullptr ? -1 : GenOnlineServicesManager::GetInstance()->GetMOTDRevision();
+	GameWindow *playersOnlineWindow = TheWindowManager->winGetWindowFromId(
+		nullptr, NAMEKEY("WOLWelcomeMenu.wnd:StaticTextNumPlayersOnline") );
+
+	if (playersOnlineWindow)
+	{
+		UnicodeString valStr;
+		valStr.format(TheGameText->fetch("GUI:NumPlayersOnline"), lastNumPlayersOnline);
+		GadgetStaticTextSetText(playersOnlineWindow, valStr);
+	}
+
+	if (listboxInfo)
+	{
+		GadgetListBoxReset(listboxInfo);
+		AsciiString aLine;
+		UnicodeString line;
+
+		AsciiString aMotd = GenOnlineServicesManager::GetInstance() == nullptr ? AsciiString() : AsciiString(GenOnlineServicesManager::GetInstance()->GetMOTD().c_str());
+		UnicodeString headingStr;
+		//Kris: Patch 1.01 - November 12, 2003
+		//Removed number of players from string, and removed the argument. The number is incorrect anyways...
+		//This was a Harvard initiated fix.
+		// The Generals string still holds a %d and the Zero Hour string does not, so the count is always passed.
+		headingStr.format(TheGameText->fetch("MOTD:NumPlayersHeading"), lastNumPlayersOnline);
+
+		//<hexcol>%hs for colors
+		while (headingStr.nextToken(&line, L"\n"))
+		{
+			if (line.getCharAt(line.getLength()-1) == '\r')
+				line.removeLastChar();	// there is a trailing '\r'
+
+			line.trim();
+
+			if (line.isEmpty())
+			{
+				line = L" ";
+			}
+
+			GadgetListBoxAddEntryText(listboxInfo, line, GameSpyColor[GSCOLOR_MOTD_HEADING], -1, -1);
+		}
+		GadgetListBoxAddEntryText(listboxInfo, L" ", GameSpyColor[GSCOLOR_MOTD_HEADING], -1, -1);
+
+		// END NETWORK CAPS
+		while (aMotd.nextToken(&aLine, "\n"))
+		{
+			if (aLine.getCharAt(aLine.getLength()-1) == '\r')
+				aLine.removeLastChar();	// there is a trailing '\r'
+
+			aLine.trim();
+
+			if (aLine.isEmpty())
+			{
+				aLine = " ";
+			}
+
+			Color c = GameSpyColor[GSCOLOR_MOTD];
+			if (aLine.startsWith("\\\\"))
+			{
+				aLine = aLine.str()+1;
+			}
+			else if (aLine.startsWith("\\") && aLine.getLength() > 9)
+			{
+				// take out the hex value from strings starting as "\ffffffffText"
+				UnsignedByte a, r, g, b;
+				a = grabUByte(aLine.str()+1);
+				r = grabUByte(aLine.str()+3);
+				g = grabUByte(aLine.str()+5);
+				b = grabUByte(aLine.str()+7);
+				c = GameMakeColor(r, g, b, a);
+				DEBUG_LOG(("MOTD line '%s' has color %X", aLine.str(), c));
+				aLine = aLine.str() + 9;
+			}
+			line = UnicodeString(MultiByteToWideCharSingleLine(aLine.str()).c_str());
+
+			GadgetListBoxAddEntryText(listboxInfo, line, c, -1, -1);
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Handle Overall Stats data */
+//-------------------------------------------------------------------------------------------------
+static std::map<AsciiString,float> s_winStats;
+static float s_totalWinPercent = 0;
+
+
+
+
+static void updateOverallStats()
+{
+	GenOnlineStatsInterface* pStatsInterface = GenOnlineServicesManager::GetInterface<GenOnlineStatsInterface>();
+	if (pStatsInterface == nullptr)
+	{
+		return;
+	}
+
+	pStatsInterface->GetGlobalStats([=](GlobalStats stats)
+		{
+			UnicodeString percStr;
+			AsciiString wndName;
+			GameWindow* pWin;
+
+			// calculate total win percent
+			int totalWins = 0;
+			int totalGames = 0;
+			s_totalWinPercent = 0.f;
+
+			for (int i = 0; i < stats.matches.size(); ++i)
+			{
+				totalWins += stats.wins[i];
+				totalGames += stats.matches[i];
+			}
+
+			if (totalGames <= 0)
+				totalGames = 1;  //prevent divide by zero
+
+			s_totalWinPercent = ((float)totalWins / (float)totalGames);
+
+			if (s_totalWinPercent <= 0)
+				s_totalWinPercent = 1;  //prevent divide by zero
+
+			//std::map<AsciiString, float>::iterator it;
+			//for (it = s_winStats.begin(); it != s_winStats.end(); ++it)
+			for (int i = 0; i < stats.matches.size(); ++i)
+			{
+				int wins = stats.wins[i];
+				int matches = stats.matches[i];
+
+				// div by 0 fix
+				if (matches == 0)
+				{
+					matches = 1;
+				}
+
+
+				float fThisPercent = ((float)wins / (float)matches);
+
+				std::string teamName = g_mapServiceIndexToPlayerTemplateString[i]; 
+
+				//int percent = (int)(100.0f * (fThisPercent / s_totalWinPercent));
+				//percStr.format(TheGameText->fetch("GUI:WinPercent"), percent);
+
+				percStr.format(L"%d%% (%d of %d)", (int)(100.f*fThisPercent), stats.wins[i], stats.matches[i]);
+				wndName.format("WOLWelcomeMenu.wnd:Percent%s", teamName.c_str());
+				pWin = TheWindowManager->winGetWindowFromId(NULL, NAMEKEY(wndName));
+				GadgetCheckBoxSetText(pWin, percStr);
+				//x		DEBUG_LOG(("Initialized win percent: %s -> %s %f=%s\n", wndName.str(), it->first.str(), it->second, percStr.str() ));
+			} //for
+		});
+
+	return;
+	UnicodeString percStr;
+	AsciiString wndName;
+	GameWindow* pWin;
+
+	if( s_totalWinPercent <= 0 )
+		s_totalWinPercent = 1;  //prevent divide by zero
+
+	std::map<AsciiString,float>::iterator it;
+	for( it = s_winStats.begin();  it != s_winStats.end();  ++it )
+	{
+		int percent = REAL_TO_INT(100.0f * (it->second / s_totalWinPercent));
+		percStr.format( TheGameText->fetch("GUI:WinPercent"), percent );
+		wndName.format( "WOLWelcomeMenu.wnd:Percent%s", it->first.str() );
+		pWin = TheWindowManager->winGetWindowFromId( nullptr, NAMEKEY(wndName) );
+		GadgetCheckBoxSetText( pWin, percStr );
+//x		DEBUG_LOG(("Initialized win percent: %s -> %s %f=%s", wndName.str(), it->first.str(), it->second, percStr.str() ));
+	}
+}
+
+
+//-------------------------------------------------------------------------------------------------
+/** Handle player stats */
+//-------------------------------------------------------------------------------------------------
+
+void GenOnlineUpdateLocalPlayerStats()
+{
+	GameWindow *welcomeParent = TheWindowManager->winGetWindowFromId( nullptr, NAMEKEY("WOLWelcomeMenu.wnd:WOLWelcomeMenuParent") );
+
+	if (welcomeParent)
+	{
+		GenOnlinePopulatePlayerInfoWindows( "WOLWelcomeMenu.wnd" );
+	}
+	else
+	{
+		GenOnlinePopulatePlayerInfoWindows( "WOLQuickMatchMenu.wnd" );
+	}
+}
+
+static Bool raiseMessageBoxes = FALSE;
+//-------------------------------------------------------------------------------------------------
+/** Initialize the WOL Welcome Menu */
+//-------------------------------------------------------------------------------------------------
+void GenOnlineWelcomeMenuInit( WindowLayout *layout, void *userData )
+{
+	updateNumPlayersOnline();
+
+	nextScreen = nullptr;
+	buttonPushed = FALSE;
+	isShuttingDown = FALSE;
+	s_welcomeOpen = TRUE;
+
+	welcomeLayout = layout;
+
+	//TheWOL->reset();
+
+	parentWOLWelcomeID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:WOLWelcomeMenuParent" );
+	buttonBackID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:ButtonBack" );
+	parentWOLWelcome = TheWindowManager->winGetWindowFromId( nullptr, parentWOLWelcomeID );
+	buttonBack = TheWindowManager->winGetWindowFromId( nullptr,  buttonBackID);
+	buttonOptionsID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:ButtonOptions" );
+	buttonbuttonOptions = TheWindowManager->winGetWindowFromId( nullptr,  buttonOptionsID);
+	listboxInfoID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:InfoListbox" );
+
+	listboxInfo = TheWindowManager->winGetWindowFromId( nullptr,  listboxInfoID);
+
+	staticTextServerName = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextServerName" ));
+	staticTextLastUpdated = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextLastUpdated" ));
+
+	staticTextLadderWins = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextLadderWins" ));
+	staticTextLadderLosses = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextLadderLosses" ));
+	staticTextLadderPoints = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextLadderPoints" ));
+	staticTextLadderRank = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextLadderRank" ));
+	staticTextLadderDisconnects = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextDisconnects" ));
+
+	staticTextHighscoreWins = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextHighscoreWins" ));
+	staticTextHighscoreLosses = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextHighscoreLosses" ));
+	staticTextHighscorePoints = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextHighscorePoints" ));
+	staticTextHighscoreRank = TheWindowManager->winGetWindowFromId( parentWOLWelcome,
+		TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:StaticTextHighscoreRank" ));
+
+	if (staticTextServerName)
+	{
+		GadgetStaticTextSetText(staticTextServerName, gServerName);
+	}
+
+	GameWindow *staticTextTitle = TheWindowManager->winGetWindowFromId(parentWOLWelcome, NAMEKEY("WOLWelcomeMenu.wnd:StaticTextTitle"));
+
+	if (staticTextTitle)
+	{
+		UnicodeString title;
+
+		GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+		if (pAuthInterface != nullptr)
+		{
+			title.format(L"Welcome to Generals Online, %s", pAuthInterface->GetDisplayNameW().c_str());
+			GadgetStaticTextSetText(staticTextTitle, title);
+		}
+	}
+
+	// Clear some defaults
+
+
+	//DEBUG_ASSERTCRASH(listboxInfo, ("No control found!"));
+
+	buttonQuickMatchID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:ButtonQuickMatch" );
+	buttonQuickMatch = TheWindowManager->winGetWindowFromId( parentWOLWelcome, buttonQuickMatchID );
+
+	buttonLobbyID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:ButtonCustomMatch" );
+	buttonLobby = TheWindowManager->winGetWindowFromId( parentWOLWelcome, buttonLobbyID );
+
+	buttonBuddiesID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:ButtonBuddies" );
+	buttonBuddies = TheWindowManager->winGetWindowFromId( parentWOLWelcome, buttonBuddiesID );
+
+	buttonMyInfoID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:ButtonMyInfo" );
+	buttonMyInfo = TheWindowManager->winGetWindowFromId( parentWOLWelcome, buttonMyInfoID );
+
+	buttonLadderID = TheNameKeyGenerator->nameToKey( "WOLWelcomeMenu.wnd:ButtonLadder" );
+	buttonLadder = TheWindowManager->winGetWindowFromId( parentWOLWelcome, buttonLadderID );
+
+	// Show Menu
+	layout->hide( FALSE );
+
+	// Set Keyboard to Main Parent
+	TheWindowManager->winSetFocus( parentWOLWelcome );
+
+
+	enableControls( true );
+	TheShell->showShellMap(TRUE);
+
+
+	updateNumPlayersOnline();
+	updateOverallStats();
+	GenOnlineUpdateLocalPlayerStats();
+
+	raiseMessageBoxes = TRUE;
+	TheTransitionHandler->setGroup("WOLWelcomeMenuFade");
+
+	GenOnlineUserSectionShow(parentWOLWelcome);
+
+    // Update the communicator button anytime we get notifications
+    GenOnlineSocialInterface* pSocialInterface = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
+    if (pSocialInterface != nullptr)
+    {
+        // notifiactions callback
+        pSocialInterface->RegisterForCallback_OnNumberGlobalNotificationsChanged([](int numNotifications)
+            {
+                GameWindow* button = TheWindowManager->winGetWindowFromId(nullptr, buttonBuddiesID);
+                if (button != nullptr)
+                {
+                    UnicodeString buttonText;
+                    if (numNotifications > 0)
+                    {
+                        buttonText.format(L"%s [%d]", TheGameText->fetch("GUI:Buddies").str(), numNotifications);
+                    }
+                    else
+                    {
+                        buttonText.format(L"%s", TheGameText->fetch("GUI:Buddies").str());
+                    }
+					button->winSetText(buttonText);
+                }
+            });
+
+        // And also initialize it
+        if (buttonBuddies != nullptr && pSocialInterface->GetNumTotalNotifications() > 0)
+        {
+            UnicodeString buttonText;
+            buttonText.format(L"%s [%d]", TheGameText->fetch("GUI:Buddies").str(), pSocialInterface->GetNumTotalNotifications());
+            buttonBuddies->winSetText(buttonText);
+        }
+    }
+}
+
+//-------------------------------------------------------------------------------------------------
+/** WOL Welcome Menu shutdown method */
+//-------------------------------------------------------------------------------------------------
+// A lobby invite opens the game list from the welcome screen as its Custom Match button does.
+Bool GenOnlineWelcomeMenuOpenLobby()
+{
+	if (!s_welcomeOpen || isShuttingDown || buttonPushed)
+	{
+		return FALSE;
+	}
+	buttonPushed = TRUE;
+	nextScreen = "Menus/GenOnlineCustomLobby.wnd";
+	TheShell->pop();
+	return TRUE;
+}
+
+void GenOnlineWelcomeMenuShutdown( WindowLayout *layout, void *userData )
+{
+	s_welcomeOpen = FALSE;
+	GenOnlineUserSectionHide();
+	listboxInfo = nullptr;
+	buttonBuddies = nullptr;
+
+	GenOnlineSocialInterface* pSocialInterface = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
+	if (pSocialInterface != nullptr)
+	{
+		pSocialInterface->RegisterForCallback_OnNumberGlobalNotificationsChanged(nullptr);
+	}
+
+	delete TheFirewallHelper;
+	TheFirewallHelper = nullptr;
+
+	isShuttingDown = TRUE;
+
+	// if we are shutting down for an immediate pop, skip the animations
+	Bool popImmediate = *(Bool *)userData;
+	if( popImmediate )
+	{
+
+		shutdownComplete( layout );
+		return;
+
+	}
+
+	TheShell->reverseAnimatewindow();
+	TheTransitionHandler->reverse("WOLWelcomeMenuFade");
+
+
+	RaiseGSMessageBox();
+}
+
+
+//-------------------------------------------------------------------------------------------------
+/** WOL Welcome Menu update method */
+//-------------------------------------------------------------------------------------------------
+void GenOnlineWelcomeMenuUpdate( WindowLayout * layout, void *userData)
+{
+	// We'll only be successful if we've requested to
+	if(isShuttingDown && TheShell->isAnimFinished() && TheTransitionHandler->isFinished())
+		shutdownComplete(layout);
+
+	if (raiseMessageBoxes)
+	{
+		RaiseGSMessageBox();
+		raiseMessageBoxes = FALSE;
+	}
+
+	// TODO_GENONLINE: We do this in multiple UIs, we should actually just do it in one place and send an event to every other screen
+	if (GenOnlineServicesManager::GetInstance() != nullptr && GenOnlineServicesManager::GetInstance()->IsPendingFullTeardown())
+	{
+		GenOnlineServicesManager::GetInstance()->ConsumePendingFullTeardown();
+
+		buttonPushed = TRUE;
+
+		TheShell->pop();
+
+		// Killing the websocket connection logs out, so no logout call is needed.
+		TearDownGenOnline();
+	}
+
+	GenOnlineHandleBuddyResponses();
+
+	// A MotdUpdate of the service replaces the message while the screen shows.
+	if (s_welcomeOpen && GenOnlineServicesManager::GetInstance() != nullptr && GenOnlineServicesManager::GetInstance()->GetMOTDRevision() != s_shownMOTDRevision)
+	{
+		updateNumPlayersOnline();
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** WOL Welcome Menu input callback */
+//-------------------------------------------------------------------------------------------------
+WindowMsgHandledType GenOnlineWelcomeMenuInput( GameWindow *window, UnsignedInt msg,
+																			 WindowMsgData mData1, WindowMsgData mData2 )
+{
+	switch( msg )
+	{
+
+		// --------------------------------------------------------------------------------------------
+		case GWM_CHAR:
+		{
+			UnsignedByte key = mData1;
+			UnsignedByte state = mData2;
+			if (buttonPushed)
+				break;
+
+			switch( key )
+			{
+
+				// ----------------------------------------------------------------------------------------
+				case KEY_ESC:
+				{
+
+					//
+					// send a simulated selected event to the parent window of the
+					// back/exit button
+					//
+					if( BitIsSet( state, KEY_STATE_UP ) )
+					{
+						TheWindowManager->winSendSystemMsg( window, GBM_SELECTED,
+																							(WindowMsgData)buttonBack, buttonBackID );
+
+					}
+
+					// don't let key fall through anywhere else
+					return MSG_HANDLED;
+
+				}
+
+			}
+
+		}
+
+	}
+
+	return MSG_IGNORED;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** WOL Welcome Menu window system callback */
+//-------------------------------------------------------------------------------------------------
+WindowMsgHandledType GenOnlineWelcomeMenuSystem( GameWindow *window, UnsignedInt msg,
+														 WindowMsgData mData1, WindowMsgData mData2 )
+{
+	UnicodeString txtInput;
+
+	switch( msg )
+	{
+
+
+		case GWM_CREATE:
+			{
+
+				break;
+			}
+
+		case GWM_DESTROY:
+			{
+				break;
+			}
+
+		case GWM_INPUT_FOCUS:
+			{
+				// if we're givin the opportunity to take the keyboard focus we must say we want it
+				if( mData1 == TRUE )
+					*(Bool *)mData2 = TRUE;
+
+				return MSG_HANDLED;
+			}
+
+		case GBM_SELECTED:
+			{
+				if (buttonPushed)
+					break;
+
+				GameWindow *control = (GameWindow *)mData1;
+				Int controlID = control->winGetWindowId();
+
+				if ( controlID == buttonBackID )
+				{
+					//DEBUG_ASSERTCRASH(TheGameSpyChat->getPeer(), ("No GameSpy Peer object!"));
+					//TheGameSpyChat->disconnectFromChat();
+
+					// Killing the websocket connection logs out, so no logout call is needed.
+					// The teardown runs here once, because a pending one makes the update callback pop this screen again and restart its exit animation.
+					GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::USER_REQUESTED_SILENT);
+					GenOnlineServicesManager::GetInstance()->ConsumePendingFullTeardown();
+
+					DEBUG_LOG(("Tearing down GenOnline from WOLWelcomeMenuSystem(GBM_SELECTED)\n"));
+
+					buttonPushed = TRUE;
+
+					TheShell->pop();
+					TearDownGenOnline();
+
+					/// @todo: log out instead of disconnecting
+					//TheWOL->addCommand( WOL::WOLCOMMAND_LOGOUT );
+					/**
+					closeAllOverlays();
+					TheShell->pop();
+					delete TheWOL;
+					TheWOL = nullptr;
+					delete TheWOLGame;
+					TheWOLGame = nullptr;
+					**/
+
+				}
+				else if (controlID == buttonOptionsID)
+				{
+					GameSpyOpenOverlay( GSOVERLAY_OPTIONS );
+				}
+				else if (controlID == buttonQuickMatchID)
+				{
+					GameSpyMiscPreferences mPref;
+					if ((TheDisplay->getWidth() != 800 || TheDisplay->getHeight() != 600) && mPref.getQuickMatchResLocked())
+					{
+						GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"), TheGameText->fetch("GUI:QuickMatch800x600"));
+					}
+					else
+					{
+						buttonPushed = TRUE;
+						nextScreen = "Menus/GenOnlineQuickMatchMenu.wnd";
+						TheShell->pop();
+					}
+				}
+				else if (controlID == buttonMyInfoID )
+				{
+					// TODO_GENONLINE: This needs work for unicode once we support this
+					GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+					if (pAuthInterface != nullptr)
+					{
+						GenOnlineSetLookAtPlayer(pAuthInterface->GetUserID(), UnicodeString(pAuthInterface->GetDisplayNameW().c_str()));
+						GameSpyToggleOverlay(GSOVERLAY_PLAYERINFO);
+					}
+				}
+				else if (controlID == buttonLobbyID)
+				{
+					//TheGameSpyChat->clearGroupRoomList();
+					//peerListGroupRooms(TheGameSpyChat->getPeer(), ListGroupRoomsCallback, nullptr, PEERTrue);
+
+					buttonPushed = TRUE;
+					nextScreen = "Menus/GenOnlineCustomLobby.wnd";
+					TheShell->pop();
+
+
+				}
+				else if (controlID == buttonBuddiesID)
+				{
+					GameSpyToggleOverlay( GSOVERLAY_BUDDY );
+				}
+				else if (controlID == buttonLadderID)
+				{
+					TheShell->push("Menus/WOLLadderScreen.wnd");
+				}
+				break;
+			}
+
+		case GEM_EDIT_DONE:
+			{
+				break;
+			}
+		default:
+			return MSG_IGNORED;
+
+	}
+
+	return MSG_HANDLED;
+}

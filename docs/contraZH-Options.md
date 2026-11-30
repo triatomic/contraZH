@@ -58,6 +58,17 @@ disguised unit takes the color of the side it pretends to be, and an observer wa
 sees the default colors. Only this client's view changes. `Ctrl + Shift + G` cycles it in game for the
 session. Needs `ComboBoxHouseColors` and `HouseColorsLabel` in `OptionsMenu.wnd` for the menu
 control.)
+* `InterfaceStyle = Classic` - (`Classic` | `Pro` | `Contra`. Picks the control bar and menu art.
+`Classic` is the mod's original control bar and uses no style archive. `Pro` adds the archives
+named `*ControlBarPro*`. `Contra` is the mod's own version of the Pro bar and adds the archives
+named `*ControlBarContra*` on top of the Pro ones. The game mounts these archives whether they
+end in `.big` or `.ctr`, and keeps only the chosen style's files visible. Without this key, the
+style whose archives end in `.big` is used, as the launcher sets it; once the key is saved it
+wins over the launcher. The Interface style combo applies the change at once, in the main menu
+or during a match. A style with no archive present falls back to `Classic`. Between archives the
+one that sorts earlier by name still wins, so a `ControlBarContra` archive must sort before the
+Pro ones, and a loose file wins over every archive. Needs `ComboBoxInterfaceStyle` and
+`InterfaceStyleLabel` in `OptionsMenu.wnd` for the menu control.)
 * `NumericalHealth = No` - (Yes prints hit points beside the health bar, wherever a bar shows.)
 * `VeterancyLevel = No` - (Yes draws a beveled, antialiased gold veterancy icon that fills from bottom to top on the
 selected unit's portrait, with outlined current XP / next-rank XP text below it. A single chevron,
@@ -200,6 +211,19 @@ Shaders panels. The tab logic is adapted from the tabbed menu by simonx645.
 * Controls are still found by name, so they can sit on any page.
 * A `TabHotkeys` button needs no page. It opens the [Hotkeys screen](#hotkeys-screen) over the menu,
   and the page that was showing stays. The stepping keys skip it.
+* **Display > Cursor capture** offers None, In game, Always and Auto. In game captures the cursor in
+  matches, Always also captures it in menus, and Auto captures it in game when windowed and always when
+  fullscreen. It writes the four `CursorCaptureEnabledIn*` keys. A hand-edited combination that no entry
+  matches shows no selection and stays as it is.
+* **Controls > Edge scroll when windowed** scrolls the camera when the cursor touches the screen edge
+  in windowed and borderless mode. It writes `ScreenEdgeScrollInWindowedApp` and is on by default.
+  TheSuperHackers' `ScreenEdgeScrollEnabledInWindowedApp` is ignored, because older saves wrote it
+  as `no` before the checkbox existed. It needs the cursor captured in game, so it does nothing with
+  **Cursor capture** on None.
+* **Audio > Money volume** sets `MoneyTransactionVolume`, 0-100.
+* **Interface > System clock size** and **Game timer size** are sliders that set `SystemTimeFontSize`
+  and `GameTimeFontSize`, 0-30. 0 hides the clock or the timer. A larger value set in `Options.ini`
+  is kept until the slider is moved.
 
 ## Hotkeys screen
 
@@ -374,8 +398,8 @@ the command bar when the layout has no such window.
 
 ## Action lines
 
-A faint line from each selected unit to where its order sends it, fading in from the unit and
-ending in a small dot. Units moving together share one line. Lines last as long as the order and follow a
+A dashed line from each selected unit to where its order sends it, fading in
+from the unit and ending in an outlined dot. Units moving together share one line. Lines last as long as the order and follow a
 chased target.
 
 * `ActionLines = Off` - (`Off` | `All` | `AttackOnly`. Game Options > Action lines. `AttackOnly` draws
@@ -469,7 +493,7 @@ The glow is screen blended, so pixels that are already bright take little of it 
 
 * `Bloom = Yes` - (No turns the glow off. Also `Bloom` on the Graphics page,
 applied on Accept.)
-* `BloomStrength = 0.5` - (0 to 1. 0 is off. The box beside `Bloom` on the Graphics page.)
+* `BloomStrength = 0.5` - (0 to 1. 0 is off. The slider beside `Bloom` on the Graphics page.)
 * `BloomThreshold = 0.25` - (0 to 1. Only source brightness above this value feeds the glow, fading
 in over a soft knee below it. Uses the brightest RGB channel and preserves its color. `Threshold %` on the Graphics page,
 from 0 to 100. Requires the Direct3D 9 pixel shader.)
@@ -485,6 +509,9 @@ puts the strength box beside the checkbox.
 `python scripts/add_bloom_controls.py <game-folder>` adds the threshold and size rows and their
 labels to the loose menu and string files, keeping copies under the game folder's sibling
 `_bak_to_delete` directory.
+Strength, threshold and size are sliders when the layout has `SliderBloomStrength`,
+`SliderBloomThreshold` and `SliderBloomSize`, as the tabbed layout does. Otherwise the exe reads the
+`TextEntryBloom*` boxes.
 Cheat builds also let you adjust threshold and size live in the
 [`Ctrl + Shift + Tab` panel](contraZH-Debug-and-Cheats.md#debug-panel), without saving them.
 The FX tuner's `Bloom` checkbox updates its previews and writes the global `Bloom` setting to
@@ -704,6 +731,10 @@ colours weighted by width, times the laser texture's average colour, normalised 
 * `LaserGroundGlowRadius = 0` - (How far the light reaches from the beam, in world units. 0 takes it
 from the beam, as below. Also `GroundGlowRadius` on the module.)
 
+A `W3DLaserDraw` module can also turn the glow off for its own beam.
+
+* `GroundGlow = Yes` - (No keeps that beam from lighting the ground, which `LaserShader = No` does not.)
+
 Notes:
 * Each light's reach is `GroundGlowRadius` on the module, else `LaserGroundGlowRadius`, else the
 laser's `OuterBeamWidth`, at least 15, plus a 6 unit soft edge. Long beams spread and dim their twelve lights.
@@ -716,14 +747,11 @@ lasers hit brightens modestly instead of compounding. `LaserGroundGlowOverlap = 
 
 ### EasyMilitaryDrag
 
-* `EasyMilitaryDrag = No` - (Yes leaves builders out of a drag selection, so boxing over a base picks
-up the army without dragging workers along.)
+* `EasyMilitaryDrag = No` - Set to Yes to leave units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`
+  out of a drag selection. A unit tagged only `DOZER` remains eligible for a normal drag.
 
-Builders are `KINDOF_DOZER` and `KINDOF_IGNORES_SELECT_ALL`, as for Select All.
+`NOT_MILITARY` applies only to EasyMilitaryDrag. Select All still excludes units tagged `DOZER`
+or `IGNORES_SELECT_ALL`.
 
-`KindOf = NOT_MILITARY` marks any other unit as a builder for this option only. Select All still
-picks it up.
-
-Notes:
-* Ctrl while dragging selects **only** builders.
-* A drag that would select only structures ignores the filter.
+* Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
+* A normal drag that would select no units falls back to selection without the filter.

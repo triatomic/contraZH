@@ -20,32 +20,32 @@
 
 #include "ref_ptr.h"
 #include "refcount.h"
+#include <Lib/PathUtil.h>
+#include <Lib/Profile.h>
 #include "Utility/STLUtils.h"
 #include "Utility/stringex.h"
 #include <Utility/stdio_adapter.h>
 #include <Utility/utility_adapter.h>
-#include <rts/profile.h>
 
+#if defined(GENONLINE)
+#include "../../../../GameEngine/Include/GameNetwork/GenOnline/GenOnlineDefines.h"
+
+#endif
 #ifndef SAFE_RELEASE
 #define SAFE_RELEASE(p) { if(p) { (p)->Release(); (p)=nullptr; } }
 #endif
-
-// This macro serves as a general way to determine the number of elements within an array.
-#ifndef ARRAY_SIZE
-#if defined(_MSC_VER) && _MSC_VER < 1300
-#define ARRAY_SIZE(arr) (sizeof(arr) / sizeof(arr[0]))
-#else
-template <typename Type, size_t Size> char (*ArraySizeHelper(Type(&)[Size]))[Size];
-#define ARRAY_SIZE(arr) sizeof(*ArraySizeHelper(arr))
-#endif
-#endif // ARRAY_SIZE
 
 enum
 {
 	// TheSuperHackers @info The original WWSync was 33 ms, ~30 fps, integer.
 	// Changing this will require tweaking all Drawable code that concerns the ww3d time step, including locomotion physics.
-#if defined(GENERALS_ONLINE_HIGH_FPS_SERVER)
+#if defined(GENONLINE)
+	// GenOnline runs the logic at 60 Hz. Other builds keep the retail 30 Hz.
+#if defined(GENONLINE)
 	WWSyncPerSecond = 60,
+#else
+	WWSyncPerSecond = 30,
+#endif
 #else
 	WWSyncPerSecond = 30,
 #endif
@@ -54,8 +54,6 @@ enum
 
 #if defined(_MSC_VER) && _MSC_VER < 1300
 typedef unsigned MemValueType;
-typedef long Interlocked32; // To use with Interlocked functions
 #else
 typedef unsigned long long MemValueType;
-typedef volatile long Interlocked32; // To use with Interlocked functions
 #endif

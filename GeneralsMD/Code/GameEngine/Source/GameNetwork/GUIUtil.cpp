@@ -223,8 +223,8 @@ void PopulateColorComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myG
 		if (!def || availableColors[c] == false)
 			continue;
 
-#if defined(GENERALS_ONLINE)
-		Bool bFoundColorName = FALSE;
+#if defined(GENONLINE)
+		bool bFoundColorName = false;
 		colorName = TheGameText->fetch(def->getTooltipName().str(), &bFoundColorName);
 
 		if (!bFoundColorName) // use raw instead
@@ -343,30 +343,30 @@ void PopulatePlayerTemplateComboBox(Int comboBox, GameWindow *comboArray[], Game
 
 // -----------------------------------------------------------------------------
 
-#if defined(GENERALS_ONLINE)
+#if defined(GENONLINE)
 // team colors for UI (team combo + minimap start positions).
 UnsignedInt GetTeamUiColor(Int teamNumber)
 {
-	switch (teamNumber)
-	{
-		case 0:
-			return GameMakeColor(255, 60, 60, 255);   // Red
+    switch (teamNumber)
+    {
+        case 0:
+            return GameMakeColor(255, 60, 60, 255);   // Red
 
-		case 1:
-			return GameMakeColor(60, 255, 60, 255);   // Green
+        case 1:
+            return GameMakeColor(60, 255, 60, 255);   // Green
 
-		case 2:
-			return GameMakeColor(60, 120, 255, 255);  // Blue
+        case 2:
+            return GameMakeColor(60, 120, 255, 255);  // Blue
 
-		case 3:
-			return GameMakeColor(255, 220, 60, 255);  // Yellow
-	}
+        case 3:
+            return GameMakeColor(255, 220, 60, 255);  // Yellow
+    }
 
-	// Default: white (none)
-	return GameMakeColor(255, 255, 255, 255);
+    // Default: white (none) 
+    return GameMakeColor(255, 255, 255, 255);
 }
-#endif
 
+#endif
 void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
 {
 	Int numTeams = MAX_SLOTS/2;
@@ -389,15 +389,15 @@ void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGa
 		AsciiString teamStr;
 		teamStr.format("Team:%d", c + 1);
 		teamName = TheGameText->fetch(teamStr.str());
-#if defined(GENERALS_ONLINE)
-		UnsignedInt teamColor = GetTeamUiColor(c);
-		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], teamName, teamColor);
+#if defined(GENONLINE)
+        UnsignedInt teamColor = GetTeamUiColor(c);
+        newIndex = GadgetComboBoxAddEntry(comboArray[comboBox],teamName,teamColor);
+        GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
+    }
 #else
 		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], teamName, def->getColor());
-#endif
 		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
 	}
-#if !defined(GENERALS_ONLINE)
 	GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
 #endif
 }
@@ -511,7 +511,14 @@ void PopulateStartingCashComboBox(GameWindow *comboBox, GameInfo *myGame)
 {
   GadgetComboBoxReset(comboBox);
 
+#if defined(GENONLINE)
+  // GenOnline @bugfix arcticdolphin 26/11/2026 The online amounts follow the INI amounts, so the list sorts them and shows each once.
+  MultiplayerStartingMoneyList startingCashMap = TheMultiplayerSettings->getStartingMoneyList();
+  std::sort(startingCashMap.begin(), startingCashMap.end(), [](const Money &a, const Money &b) { return a.countMoney() < b.countMoney(); });
+  startingCashMap.erase(std::unique(startingCashMap.begin(), startingCashMap.end(), [](const Money &a, const Money &b) { return a.amountEqual(b); }), startingCashMap.end());
+#else
   const MultiplayerStartingMoneyList & startingCashMap = TheMultiplayerSettings->getStartingMoneyList();
+#endif
   Int currentSelectionIndex = -1;
 
   for (MultiplayerStartingMoneyList::const_iterator it = startingCashMap.begin(); it != startingCashMap.end(); it++ )
@@ -526,15 +533,14 @@ void PopulateStartingCashComboBox(GameWindow *comboBox, GameInfo *myGame)
     }
   }
 
-#if defined(GENERALS_ONLINE)
-  // NGMP: safety
-  // TODO_NGMP: Why can we get in here with no data during lobby creation? async?
+#if defined(GENONLINE)
+  // TODO_GENONLINE: Find why lobby creation can get here with no data, maybe async.
   if (myGame->getStartingCash().countMoney() == 0)
   {
 	  currentSelectionIndex = 0;
   }
-#endif
 
+#endif
   if ( currentSelectionIndex == -1 )
   {
     DEBUG_CRASH( ("Current selection for starting cash not found in list") );
@@ -640,12 +646,16 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 			else
 			{
 				GadgetComboBoxSetSelectedPos(comboPlayer[i], slot->getState(), TRUE);
+#if defined(GENONLINE)
+				if (buttonAccept && buttonAccept[i])
+					buttonAccept[i]->winHide(TRUE);
+
+				// GenOnline: Support host migration, names can change for non-human occupied slots during migration
+				GadgetComboBoxSetText(comboPlayer[i], slot->getName());
+#else
         if( buttonAccept &&  buttonAccept[i] )
 				  buttonAccept[i]->winHide(TRUE);
 
-#if defined(GENERALS_ONLINE)
-				// NGMP: Support host migration, names can change for non-human occupied slots during migration
-				GadgetComboBoxSetText(comboPlayer[i], slot->getName());
 #endif
 			}
 /*
@@ -667,7 +677,7 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 				max = GadgetComboBoxGetLength(comboColor[i]);
 				for (idx=0; idx<max; ++idx)
 				{
-					Int color = (Int)GadgetComboBoxGetItemData(comboColor[i], idx);
+					Int color = (Int)(intptr_t)GadgetComboBoxGetItemData(comboColor[i], idx);
 					if (color == slot->getColor())
 					{
 						GadgetComboBoxSetSelectedPos(comboColor[i], idx, TRUE);
@@ -680,7 +690,7 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 				max = GadgetComboBoxGetLength(comboTeam[i]);
 				for (idx=0; idx<max; ++idx)
 				{
-					Int team = (Int)GadgetComboBoxGetItemData(comboTeam[i], idx);
+					Int team = (Int)(intptr_t)GadgetComboBoxGetItemData(comboTeam[i], idx);
 					if (team == slot->getTeamNumber())
 					{
 						GadgetComboBoxSetSelectedPos(comboTeam[i], idx, TRUE);
@@ -693,7 +703,7 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 				max = GadgetComboBoxGetLength(comboPlayerTemplate[i]);
 				for (idx=0; idx<max; ++idx)
 				{
-					Int playerTemplate = (Int)GadgetComboBoxGetItemData(comboPlayerTemplate[i], idx);
+					Int playerTemplate = (Int)(intptr_t)GadgetComboBoxGetItemData(comboPlayerTemplate[i], idx);
 					if (playerTemplate == slot->getPlayerTemplate())
 					{
 						GadgetComboBoxSetSelectedPos(comboPlayerTemplate[i], idx, TRUE);

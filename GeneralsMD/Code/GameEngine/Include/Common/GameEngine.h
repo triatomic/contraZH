@@ -30,6 +30,7 @@
 
 #include "Common/SubsystemInterface.h"
 #include "Common/GameType.h"
+#include "Common/OSDisplay.h"
 
 // forward declarations
 class AudioManager;
@@ -47,15 +48,15 @@ class ModuleFactory;
 class ThingFactory;
 class FunctionLexicon;
 class Radar;
-class WebBrowser;
 class ParticleSystemManager;
 
-#if defined(GENERALS_ONLINE)
-class GeneralsOnlineDiscordRPC;
+#if defined(GENONLINE)
+void TearDownGenOnline();
 
-void TearDownGeneralsOnline();
+/**
+ * The implementation of the game engine
+ */
 #endif
-
 class GameEngine : public SubsystemInterface
 {
 public:
@@ -74,14 +75,23 @@ public:
 	static Bool isGameHalted(); ///< Returns true if the game is paused or the network is stalling.
 
 	Real getLogicFrameProgress() const; ///< How far rendering is between the last two logic frames, 0 to 1.
+	UnsignedInt getLogicFramesStepped() const; ///< Logic frames run in this update, above 1 only when catching up.
 
 	virtual void setQuitting( Bool quitting );				///< set quitting status
 	virtual Bool getQuitting();						///< is app getting ready to quit.
 
 	virtual Bool isMultiplayerSession();
 	virtual void serviceWindowsOS() {};		///< service the native OS
+	virtual void setBusyState(Bool busyDisplay, Bool busySystem) {}	///< tell the OS to keep the display and/or system awake
+	// Display a warning box to the user with the specified localized prompt, message, and
+	// buttons. (Feel free to add buttons as appropriate to the OSDisplayButtonType enum).
+	// This function will return the button pressed to close the dialog.
+	virtual OSDisplayButtonType displayWarningBox(AsciiString p, AsciiString m, UnsignedInt buttonFlags, UnsignedInt otherFlags) { return OSDBT_ERROR; }
 	virtual Bool isActive() {return m_isActive;}	///< returns whether app has OS focus.
 	virtual void setIsActive(Bool isActive) { m_isActive = isActive; };
+#if defined(GENONLINE)
+	virtual Bool isInputSuspended() { return FALSE; }	///< true while a frame runs from a Windows modal loop, the input is not read
+#endif
 
 protected:
 
@@ -90,6 +100,10 @@ protected:
 	Bool canUpdateGameLogic(UnsignedInt logicTimeQueryFlags);
 	Bool canUpdateNetworkGameLogic();
 	Bool canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags);
+#if defined(GENONLINE)
+	Bool canUpdateGameLogicFromBacklog();	///< another logic frame already due this drawn frame, without crediting more time
+	Int getCatchUpFrames() const;			///< logic frames per drawn frame at most, 1 outside online matches
+#endif
 
 	virtual FileSystem *createFileSystem();								///< Factory for FileSystem classes
 	virtual LocalFileSystem *createLocalFileSystem() = 0;	///< Factory for LocalFileSystem classes
@@ -101,18 +115,18 @@ protected:
 	virtual ThingFactory *createThingFactory() = 0;				///< Factory for the thing factory
 	virtual FunctionLexicon *createFunctionLexicon() = 0;	///< Factory for Function Lexicon
 	virtual Radar *createRadar(Bool dummy) = 0;						///< Factory for radar
-	virtual WebBrowser *createWebBrowser() = 0;						///< Factory for embedded browser
 	virtual ParticleSystemManager* createParticleSystemManager(Bool dummy) = 0;
 	virtual AudioManager *createAudioManager(Bool dummy) = 0;				///< Factory for Audio Manager
 
 	Real m_logicTimeAccumulator; ///< Frame time accumulated towards submitting a new logic frame
 	Real m_logicFrameProgress; ///< Accumulated time over the logic step, 1 when logic steps every render frame
+#if defined(GENONLINE)
+	UnsignedInt m_logicFramesStepped; ///< Logic frames run in this update
+	Bool m_logicDecoupled; ///< Logic steps on accumulated time, below the render rate
+#endif
 
 	Bool m_quitting; ///< true when we need to quit the game
 	Bool m_isActive; ///< app has OS focus.
-#if defined(GENERALS_ONLINE)
-	GeneralsOnlineDiscordRPC* m_discordRichPresence;
-#endif
 };
 
 inline void GameEngine::setQuitting( Bool quitting ) { m_quitting = quitting; }

@@ -269,6 +269,7 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 	CASE_LABEL(MSG_MOUSE_RIGHT_DOUBLE_CLICK)
 	CASE_LABEL(MSG_CLEAR_GAME_DATA)
 	CASE_LABEL(MSG_NEW_GAME)
+	CASE_LABEL(MSG_LOGIC_CRC_PLAYBACK)
 	CASE_LABEL(MSG_BEGIN_META_MESSAGES)
 	CASE_LABEL(MSG_META_SAVE_VIEW1)
 	CASE_LABEL(MSG_META_SAVE_VIEW2)
@@ -355,6 +356,12 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 	CASE_LABEL(MSG_META_HELP)
 #endif
 
+#if defined(GENONLINE)
+	CASE_LABEL(MSG_META_INCREASE_OBSERVER_STATS_FONT)
+	CASE_LABEL(MSG_META_DECREASE_OBSERVER_STATS_FONT)
+	CASE_LABEL(MSG_META_INCREASE_OBSERVER_NOTIFICATION_FONT)
+	CASE_LABEL(MSG_META_DECREASE_OBSERVER_NOTIFICATION_FONT)
+#endif
 	CASE_LABEL(MSG_META_INCREASE_MAX_RENDER_FPS)
 	CASE_LABEL(MSG_META_DECREASE_MAX_RENDER_FPS)
 	CASE_LABEL(MSG_META_INCREASE_LOGIC_TIME_SCALE)
@@ -386,12 +393,6 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 	CASE_LABEL(MSG_META_SPECIAL_POWER_15)
 	CASE_LABEL(MSG_META_SPECIAL_POWER_16)
 #endif
-#if defined(GENERALS_ONLINE)
-	CASE_LABEL(MSG_META_TOGGLE_NETWORK_STATS)
-	CASE_LABEL(MSG_META_TAKE_SCREENSHOT_ALT)
-	CASE_LABEL(MSG_META_TOGGLE_BUDDY_OVERLAY)
-	CASE_LABEL(MSG_META_TOGGLE_BUDDY_OVERLAY_ALT)
-#endif
 	CASE_LABEL(MSG_META_BEGIN_FORCEATTACK)
 	CASE_LABEL(MSG_META_END_FORCEATTACK)
 	CASE_LABEL(MSG_META_BEGIN_FORCEMOVE)
@@ -415,7 +416,23 @@ const char *GameMessage::getCommandTypeAsString(GameMessage::Type t)
 	CASE_LABEL(MSG_META_END_CAMERA_ZOOM_IN)
 	CASE_LABEL(MSG_META_BEGIN_CAMERA_ZOOM_OUT)
 	CASE_LABEL(MSG_META_END_CAMERA_ZOOM_OUT)
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 23/11/2026 Camera pitch and observer font messages.
+	CASE_LABEL(MSG_META_BEGIN_CAMERA_PITCH_UP)
+	CASE_LABEL(MSG_META_END_CAMERA_PITCH_UP)
+	CASE_LABEL(MSG_META_ALT_BEGIN_CAMERA_PITCH_UP)
+	CASE_LABEL(MSG_META_ALT_END_CAMERA_PITCH_UP)
+	CASE_LABEL(MSG_META_BEGIN_CAMERA_PITCH_DOWN)
+	CASE_LABEL(MSG_META_END_CAMERA_PITCH_DOWN)
+	CASE_LABEL(MSG_META_ALT_BEGIN_CAMERA_PITCH_DOWN)
+	CASE_LABEL(MSG_META_ALT_END_CAMERA_PITCH_DOWN)
+#endif
 	CASE_LABEL(MSG_META_CAMERA_RESET)
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 23/11/2026 Camera pitch and observer font messages.
+	CASE_LABEL(MSG_META_CAMERA_PITCH_RESET)
+	CASE_LABEL(MSG_META_ALT_CAMERA_PITCH_RESET)
+#endif
 	CASE_LABEL(MSG_META_TOGGLE_CAMERA_TRACKING_DRAWABLE)
 	CASE_LABEL(MSG_META_TOGGLE_FAST_FORWARD_REPLAY)
 	CASE_LABEL(MSG_META_TOGGLE_PAUSE)
@@ -1189,16 +1206,6 @@ void MessageStream::propagateMessages()
 	{
 		for( msg=m_firstMessage; msg; msg=next )
 		{
-			// TheSuperHackers @tweak Delete messages that we know are redundant. This can reduce network traffic.
-			// @info If there is a need to look back on previous messages, then first invalidate the messages in this loop
-			// before deleting them later.
-			if (isRedundantMessage(msg))
-			{
-				next = msg->next();
-				deleteInstance(msg);
-				continue;
-			}
-
 			if (ss->m_translator
 #if defined(RTS_DEBUG)
 				&& !isInvalidDebugCommand(msg->getType())
@@ -1218,9 +1225,19 @@ void MessageStream::propagateMessages()
 		}
 	}
 
-
-	// transfer all messages that reached the end of the stream to TheCommandList
+	// Transfer all messages that reached the end of the stream to TheCommandList.
+	// Note that the client translators above can also create game messages.
 	TheCommandList->appendMessageList( m_firstMessage );
+
+	// TheSuperHackers @tweak Delete network messages that are redundant. This can reduce network traffic.
+	for( msg=TheCommandList->getFirstMessage(); msg; msg=next )
+	{
+		next = msg->next();
+		if (isRedundantNetworkMessage(msg))
+		{
+			deleteInstance(msg);
+		}
+	}
 
 	// clear the stream
 	m_firstMessage = nullptr;
@@ -1228,7 +1245,7 @@ void MessageStream::propagateMessages()
 
 }
 
-Bool MessageStream::isRedundantMessage(const GameMessage *msg) const
+Bool MessageStream::isRedundantNetworkMessage(const GameMessage *msg) const
 {
 	switch (msg->getType())
 	{
@@ -1262,6 +1279,15 @@ Bool MessageStream::isRedundantMessage(const GameMessage *msg) const
 		case GameMessage::MSG_SELECT_TEAM8:
 		case GameMessage::MSG_SELECT_TEAM9:
 			return true;
+		}
+		break;
+	}
+	case GameMessage::MSG_SET_REPLAY_CAMERA:
+	{
+		for (const GameMessage* msgNext = msg->next(); msgNext; msgNext = msgNext->next())
+		{
+			if (msgNext->getType() == GameMessage::MSG_SET_REPLAY_CAMERA)
+				return true;
 		}
 		break;
 	}

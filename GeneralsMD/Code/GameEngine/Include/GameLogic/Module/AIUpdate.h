@@ -124,6 +124,8 @@ enum AutoAcquireStates CPP_11(: Int)
 	AAS_Idle_Not_While_Attacking	= 0x08,
 	AAS_Idle_Attack_Buildings			= 0x10,
 	AAS_Idle_Not_While_Moving			= 0x20,
+
+	AUTO_ACQUIRE_STATES_END // keep after the last named flag
 };
 
 #ifdef DEFINE_AUTOACQUIRE_NAMES
@@ -138,6 +140,7 @@ static const char *const TheAutoAcquireEnemiesNames[] =
 
 	nullptr
 };
+static_assert(equalsEnumBitFlagsCount(ARRAY_SIZE(TheAutoAcquireEnemiesNames) - 1, AUTO_ACQUIRE_STATES_END), "Incorrect array size");
 #endif
 
 
@@ -572,7 +575,12 @@ public:
 	virtual CommandSourceType getLastCommandSource() const { return m_lastCommandSource; }
 
 	const AttackPriorityInfo* getAttackInfo(void) { return m_attackInfo; }
-	void setAttackInfo(const AttackPriorityInfo* info) { m_attackInfo = info; }
+	void setAttackInfo(const AttackPriorityInfo* info, Bool localRetargeting = FALSE)
+	{
+		m_attackInfo = info;
+		m_localAttackAreaRetargeting = localRetargeting;
+	}
+	Bool allowsLocalAttackAreaRetargeting() const { return m_localAttackAreaRetargeting; }
 
 	void setCurPathfindCell(const ICoord2D &cell) {m_pathfindCurCell = cell;}
 	void setPathfindGoalCell(const ICoord2D &cell) {m_pathfindGoalCell = cell;}
@@ -614,6 +622,7 @@ public:
 	///< States that are doing idle checks should call with calledDuringIdle set true so that they check their
 
 	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle );
+	Object *getHigherPriorityAircraft(const Object *groundTarget);
 	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
 
 	// This function will return a combination of MoodMatrixParameter flags.
@@ -739,6 +748,8 @@ protected:
 
 public:
 
+	void notifyTeamRetreat() { wakeUpNow(); }
+
 	Bool isSameMachine(AIStateMachine* stateMachine) { return stateMachine == m_stateMachine; }
 
 	StateID getCurrentStateID() const { return getStateMachine()->getCurrentStateID(); }	///< return the id of the current state of the machine
@@ -829,6 +840,8 @@ private:
 
 	// Attack Info --------------------------------------------------------------------------------------------
 	const AttackPriorityInfo*	m_attackInfo;
+	AsciiString m_attackInfoNameOnLoad;
+	Bool m_localAttackAreaRetargeting;
 
 	// "Planning Mode" -----------------------------------------------------------------------------------------
 	enum { MAX_WAYPOINTS = 16 };

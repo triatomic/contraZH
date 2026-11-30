@@ -158,6 +158,7 @@ public:
 	HealthBarDisplayMode getHealthBarDisplayMode() const;
 	AlliedDecalMode getAlliedDecalMode() const;
 	HouseColorMode getHouseColorMode() const;
+	Int getInterfaceStyle() const;	///< an InterfaceStyle, or InterfaceStyle_Unset when none is saved
 	BuildTimerDisplayMode getBuildTimerDisplayMode() const;
 	ActionLineMode getActionLineMode() const;
 	CastMode getCastMode() const;
@@ -316,12 +317,6 @@ public:
 	Real getResolutionFontAdjustment();
 
 	Bool getShowMoneyPerMinute() const;
-#if defined(GENERALS_ONLINE)
-	Int getObserverNotificationFontSize() const;
-	Bool getObserverNotificationSpecialPowerUsage() const;
-	Bool getObserverNotificationSpecialPowerPurchase() const;
-	Bool getObserverNotificationMilestone() const;
-#endif
 
 	Bool getSmartSelectionEnabled() const;
 	Bool getSmartSelectionUseMouse() const;

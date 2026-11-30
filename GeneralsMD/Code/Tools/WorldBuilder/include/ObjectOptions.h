@@ -24,6 +24,9 @@
 #include "ObjectPreview.h"
 #include "OptionsPanel.h"
 #include "Common/AsciiString.h"
+#include <map>
+#include <string>
+#include <utility>
 class WorldHeightMapEdit;
 class MapObject;
 /////////////////////////////////////////////////////////////////////////////
@@ -92,12 +95,18 @@ protected:
 	MapObject					*m_objectsList;
 	ObjectPreview			m_objectPreview;
 	Bool m_objectsListModified;
+	std::map<std::pair<HTREEITEM, std::string>, HTREEITEM> m_treeCategories;	///< category item by parent and label
+	static AsciiString m_lastNamedLookup;
+	static MapObject *m_lastNamedObject;
+	static MapObject *m_lastNamedList;	///< list head the last lookup searched
+	static Bool m_lastNamedValid;
 	// HTREEITEM m_lastFoundItem;
 
 protected:
 	void addObject( MapObject *mapObject, const char *pPath,
 									Int objectNdx, HTREEITEM parent );
 	HTREEITEM findOrAdd(HTREEITEM parent, const char *pLabel);
+	void clearObjectTree();
 	// HTREEITEM getNextItem(HTREEITEM hItem);
 	void ExpandAllItems(CTreeCtrl& treeCtrl, HTREEITEM hItem);
 	HTREEITEM findOrDont(const char *pLabel);
@@ -109,7 +118,7 @@ protected:
 public:
 	static const char * getCurObjectName() {return m_currentObjectName;};
 	static MapObject *duplicateCurMapObjectForPlace(const Coord3D* loc, Real angle, Bool checkPlayers = true);
-	static MapObject *getObjectNamed(AsciiString name);
+	static MapObject *getObjectNamed(const AsciiString& name);
 	static Int getObjectNamedIndex(const AsciiString& name);
 	static void selectObject(const MapObject* pObj);
 	static Real getCurObjectHeight();

@@ -30,8 +30,6 @@
  *                                                                                             *
  *                    $Revision:: 21                                                          $*
  *                                                                                             *
- *---------------------------------------------------------------------------------------------*
- * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #pragma once
@@ -40,7 +38,7 @@
 #include "WWLib/simplevec.h"
 #include "WWMath/vector2.h"
 
-#include "shader.h"
+#include "WW3D2/shader.h"
 #include "WWLib/widestring.h"
 #include "WWMath/rect.h"
 #include "WWLib/bittype.h"
@@ -147,6 +145,8 @@ public:
 
 	// Color access
 	SimpleDynVecClass<unsigned long> &	Get_Color_Array ()	{ return Colors; }
+
+	int	Get_Vertex_Count() const	{ return Vertices.Count(); }
 
 	// statics to access the Screen Resolution in Pixels
 	static void	Set_Screen_Resolution( const RectClass & screen )	{ ScreenResolution = screen; }

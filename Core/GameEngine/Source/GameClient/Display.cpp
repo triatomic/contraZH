@@ -197,6 +197,20 @@ void Display::setHeight( UnsignedInt height )
 
 }
 
+#if defined(GENONLINE)
+// Return the ratio of the current display width relative to the default resolution
+Real Display::getWidthScale(void)
+{
+	return (Real)m_width / DEFAULT_DISPLAY_WIDTH;
+}
+
+// Return the ratio of the current display height relative to the default resolution
+Real Display::getHeightScale(void)
+{
+	return (Real)m_height / DEFAULT_DISPLAY_HEIGHT;
+}
+
+#endif
 //============================================================================
 // Display::playMovie
 //============================================================================
@@ -263,16 +277,27 @@ void Display::update()
 		if ( m_videoStream->isFrameReady())
 		{
 			m_videoStream->frameDecompress();
+#if defined(GENONLINE)
+			m_videoStream->frameRender(m_videoBuffer);
+			if (!m_videoStream->isPlaybackComplete())
+#else
 			m_videoStream->frameRender( m_videoBuffer );
 			if( m_videoStream->frameIndex() != m_videoStream->frameCount() - 1)
 			{
+#endif
 				m_videoStream->frameNext();
+#if !defined(GENONLINE)
 			}
 			else
 			{
 				stopMovie();
 			}
+#endif
 		}
+#if defined(GENONLINE)
+		if (m_videoStream->isPlaybackComplete())
+			stopMovie();
+#endif
 	}
 }
 

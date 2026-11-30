@@ -249,36 +249,6 @@ static Bool clpPlaceNear(const Coord3D *location, const ThingTemplate *tmpl, Rea
 }
 
 //-------------------------------------------------------------------------------------------------
-/** True if the player's build list still has an unbuilt supply center near pos. */
-//-------------------------------------------------------------------------------------------------
-static Bool clpHasPendingSupplyCenter(Player *player, const Coord3D *pos, Real radius)
-{
-	for( BuildListInfo *info = player->getBuildList(); info; info = info->getNext() )
-	{
-		if( info->getObjectID() != INVALID_ID || !info->isBuildable() )
-		{
-			continue;
-		}
-		if( !info->isPriorityBuild() && !info->isAutomaticBuild() )
-		{
-			continue;
-		}
-		const ThingTemplate *tmpl = TheThingFactory->findTemplate( info->getTemplateName(), FALSE );
-		if( !tmpl || !tmpl->isKindOf( KINDOF_CASH_GENERATOR ) )
-		{
-			continue;
-		}
-		Real dx = info->getLocation()->x - pos->x;
-		Real dy = info->getLocation()->y - pos->y;
-		if( dx * dx + dy * dy <= radius * radius )
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
-}
-
-//-------------------------------------------------------------------------------------------------
 /** Stock getPlayerSuperweaponValue, with objects of objectType worth five times as much. */
 //-------------------------------------------------------------------------------------------------
 static Int clpSuperweaponValueType(const Coord3D *center, Int playerNdx, Real radius, const AsciiString &objectType, Bool includeMilitaryUnits, const Player *viewer)
@@ -525,7 +495,7 @@ void ScriptActions::doBuildNearApproachPath(const AsciiString& buildingType, con
 	if (found)
 	{
 		buildPos.z = 0.0f;
-		player->addToPriorityBuildList(tmpl->getName(), &buildPos, 0.0f, buildOnce, ignoreNearbyEnemies);
+		player->addToPriorityBuildList(tmpl->getName(), &buildPos, 0.0f, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
@@ -621,7 +591,7 @@ void AIPlayer::clpBuildNearPosition(const ThingTemplate *tmpl, const Coord3D *lo
 	if( found )
 	{
 		pos.z = 0;
-		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle, buildOnce, ignoreNearbyEnemies );
+		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies );
 	}
 }
 
@@ -666,7 +636,7 @@ void AIPlayer::clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real a
 	if( found )
 	{
 		pos.z = 0;
-		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle, buildOnce, ignoreNearbyEnemies );
+		m_player->addToPriorityBuildList( tmpl->getName(), &pos, angle, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies );
 	}
 }
 
@@ -674,7 +644,7 @@ void AIPlayer::clpBuildNearestTeam(const ThingTemplate *tmpl, Team *team, Real a
 /** Stock buildBySupplies with a script angle. Supply centers face their dock and skip docks that
 	already have one queued. */
 //-------------------------------------------------------------------------------------------------
-void AIPlayer::clpBuildBySupplies(Int minimumCash, const ThingTemplate *tTemplate, Real angle, Bool buildOnce, Bool ignoreNearbyEnemies)
+void AIPlayer::clpBuildBySupplies(Int minimumCash, const ThingTemplate *tTemplate, Real angle, Bool requiresSupplies, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	if( !tTemplate )
 	{
@@ -691,7 +661,7 @@ void AIPlayer::clpBuildBySupplies(Int minimumCash, const ThingTemplate *tTemplat
 			bestSupplyWarehouse = curWarehouse;
 		}
 	}
-	if( !bestSupplyWarehouse )
+	if( !bestSupplyWarehouse || (isCashGenerator && !canBuildAtSupplySite(bestSupplyWarehouse->getID())) )
 	{
 		return;
 	}
@@ -748,7 +718,7 @@ void AIPlayer::clpBuildBySupplies(Int minimumCash, const ThingTemplate *tTemplat
 	if( valid )
 	{
 		newPos.z = 0;
-		m_player->addToPriorityBuildList( tTemplate->getName(), &newPos, angle, buildOnce, ignoreNearbyEnemies );
+		m_player->addToPriorityBuildList( tTemplate->getName(), &newPos, angle, bestSupplyWarehouse->getID(), requiresSupplies, buildOnce, ignoreNearbyEnemies );
 	}
 	else
 	{
@@ -811,7 +781,7 @@ Object *AIPlayer::clpFindSupplyCenter(Int minimumCash)
 			{
 				continue;
 			}
-			if( clpHasPendingSupplyCenter( m_player, &center, radius ) )
+			if( hasSupplyCenterAtSite( obj->getID(), &center, radius, TRUE ) )
 			{
 				continue;
 			}
@@ -1127,7 +1097,7 @@ void AISkirmishPlayer::clpBuildBaseDefense(const AsciiString &thingName, Bool fl
 		}
 		if( canBuild )
 		{
-			m_player->addToPriorityBuildList( thingName, &buildPos, placeAngle, buildOnce, ignoreNearbyEnemies );
+			m_player->addToPriorityBuildList( thingName, &buildPos, placeAngle, INVALID_ID, FALSE, buildOnce, ignoreNearbyEnemies );
 			break;
 		}
 	}
@@ -1280,7 +1250,7 @@ void ScriptActions::doBuildObjectNearestTeamAngle(const AsciiString& playerName,
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildSupplyCenterAngle(const AsciiString& player, const AsciiString& buildingType, Int cash, Real angle, Bool buildOnce, Bool ignoreNearbyEnemies)
+void ScriptActions::doBuildSupplyCenterAngle(const AsciiString& player, const AsciiString& buildingType, Int cash, Real angle, Bool requiresSupplies, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player *thePlayer = TheScriptEngine->getPlayerFromAsciiString( player );
 	if( !thePlayer )
@@ -1298,7 +1268,7 @@ void ScriptActions::doBuildSupplyCenterAngle(const AsciiString& player, const As
 	{
 		return;
 	}
-	ai->clpBuildBySupplies( cash, tmpl, angle * (PI / 180.0f), buildOnce, ignoreNearbyEnemies );
+	ai->clpBuildBySupplies( cash, tmpl, angle * (PI / 180.0f), requiresSupplies, buildOnce, ignoreNearbyEnemies );
 }
 
 //-------------------------------------------------------------------------------------------------

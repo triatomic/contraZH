@@ -329,8 +329,17 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 
 	m_lifetime = info->m_lifetime;
 	m_lifetimeLeft = info->m_lifetime;
-#if defined(GENERALS_ONLINE_HIGH_FPS_RENDER)
-	m_createTimestamp = TheGameClient->getFrameLegacy();
+#if defined(GENONLINE)
+	
+#if defined(GENONLINE_RUN_FAST)
+	m_createTimestamp = TheGameLogic->getFrame();
+#else
+#if defined(GENONLINE)
+	m_createTimestamp = TheGameLogic->getFrameLegacy();
+#else
+	m_createTimestamp = TheGameClient->getFrame();
+#endif
+#endif
 #else
 	m_createTimestamp = TheGameClient->getFrame();
 #endif
@@ -384,6 +393,10 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 	m_inSystemList = m_inOverallList = FALSE;
 	m_systemPrev = m_systemNext = m_overallPrev = m_overallNext = nullptr;
 
+	m_xferSystemUnderControl = false;
+	m_xferSystemUnderControlID = INVALID_PARTICLE_SYSTEM_ID;
+	m_systemUnderControl = nullptr;
+
 	// add this particle to the global list, retaining particle creation order
 	TheParticleSystemManager->addParticle(this, system->getPriority() );
 
@@ -402,7 +415,7 @@ Particle::~Particle()
 	m_system->removeParticle( this );
 
 	// if this particle was controlling another particle system, destroy that system
-	if (m_systemUnderControl)
+	if (!m_xferSystemUnderControl && m_systemUnderControl)
 	{
 		m_systemUnderControl->detachControlParticle( this );
 		m_systemUnderControl->destroy();
@@ -454,7 +467,20 @@ Bool Particle::update()
 	m_accel.y = 0.0f;
 	m_accel.z = 0.0f;
 
+#if defined(GENONLINE)
+	UnsignedInt frameCount = getElapsedFrames();
+
+	// An age counts steps, so base frames that passed without a particle step move the creation forward.
+	const UnsignedInt skippedFrames = TheParticleSystemManager->getSkippedBaseFrames();
+	if (skippedFrames > 0 && frameCount > 0)
+	{
+		const UnsignedInt takenFrames = min( skippedFrames, frameCount - 1 );
+		m_createTimestamp += takenFrames;
+		frameCount -= takenFrames;
+	}
+#else
 	const UnsignedInt frameCount = getElapsedFrames();
+#endif
 
 	// TheSuperHackers @info Skip the rest of the logic update on the creation frame. No render update has
 	// integrated this particle yet, so its rates must stay at their initial values for this frame, and testing
@@ -682,10 +708,15 @@ ParticlePriorityType Particle::getPriority()
 // ------------------------------------------------------------------------------------------------
 UnsignedInt Particle::getElapsedFrames() const
 {
-#if defined(GENERALS_ONLINE_HIGH_FPS_RENDER)
-	return TheGameClient->getFrameLegacy() - m_createTimestamp;
+#if defined(GENONLINE_RUN_FAST)
+	return TheGameLogic->getFrame() - m_createTimestamp;
+#else
+#if defined(GENONLINE)
+	// update() steps on the logic base frame, so an age counted on it matches the steps a particle has taken.
+	return TheGameLogic->getFrameLegacy() - m_createTimestamp;
 #else
 	return TheGameClient->getFrame() - m_createTimestamp;
+#endif
 #endif
 }
 
@@ -807,9 +838,23 @@ void Particle::xfer( Xfer *xfer )
 	xfer->xferDrawableID( &drawableID );	//saving for backwards compatibility when we supported drawables.
 
 	// system under control as an id
-	ParticleSystemID systemUnderControlID = m_systemUnderControl ? m_systemUnderControl->getSystemID() : INVALID_PARTICLE_SYSTEM_ID;
-	xfer->xferUser( &systemUnderControlID, sizeof( ParticleSystemID ) );
+	if (xfer->getXferMode() == XFER_SAVE)
+	{
+		ParticleSystemID systemUnderControlID = INVALID_PARTICLE_SYSTEM_ID;
+		if (m_systemUnderControl && !m_systemUnderControl->isDestroyed() && m_systemUnderControl->isSaveable())
+			systemUnderControlID = m_systemUnderControl->getSystemID();
 
+		xfer->xferUser(&systemUnderControlID, sizeof(systemUnderControlID));
+	}
+	else
+	{
+		ParticleSystemID systemUnderControlID;
+		xfer->xferUser(&systemUnderControlID, sizeof(systemUnderControlID));
+
+		m_systemUnderControl = nullptr;
+		m_xferSystemUnderControlID = systemUnderControlID;
+		m_xferSystemUnderControl = true;
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -821,27 +866,31 @@ void Particle::loadPostProcess()
 	// call base class post process
 	ParticleInfo::loadPostProcess();
 
-	// tidy up the m_systemUnderControl pointer
-	if( m_systemUnderControlID != INVALID_PARTICLE_SYSTEM_ID )
+	// use the ID to set the m_systemUnderControl pointer
+	if( m_xferSystemUnderControlID != INVALID_PARTICLE_SYSTEM_ID )
 	{
-		ParticleSystem *system;
-
 		// find system
-		system = TheParticleSystemManager->findParticleSystem( m_systemUnderControlID );
+		ParticleSystem *system = TheParticleSystemManager->findParticleSystem( m_xferSystemUnderControlID );
 
-		// set us as the control particle for this system
-		system->setControlParticle( this );
-		controlParticleSystem( system );
+		m_xferSystemUnderControl = false;
+		m_xferSystemUnderControlID = INVALID_PARTICLE_SYSTEM_ID;
+		m_systemUnderControl = system;
 
 		// sanity
-		if( m_systemUnderControlID == INVALID_PARTICLE_SYSTEM_ID )
+		if( system != nullptr )
 		{
-
-			DEBUG_CRASH(( "Particle::loadPostProcess - Unable to find system under control pointer" ));
-			throw SC_INVALID_DATA;
-
+			// set us as the control particle for this system
+			system->setControlParticle(this);
 		}
-
+		else
+		{
+			DEBUG_CRASH(("Particle::loadPostProcess - Unable to find system under control pointer"));
+		}
+	}
+	else
+	{
+		m_xferSystemUnderControl = false;
+		m_systemUnderControl = nullptr;
 	}
 
 }
@@ -854,7 +903,7 @@ void Particle::loadPostProcess()
 ParticleSystemInfo::ParticleSystemInfo()
 {
 	m_priority = PARTICLE_PRIORITY_LOWEST;
-	m_isGroundAligned = false;
+	m_particleAlignment = PARTICLE_ALIGNMENT_BILLBOARD;
 	// TheSuperHackers @feature off by default; modders opt in per effect with ConformToTerrain = Yes
 	m_conformToTerrain = false;
 	m_isEmitAboveGroundOnly = false;
@@ -943,7 +992,8 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 	// version 4 adds m_electricShader
 	// version 5 adds m_laserShader
 	// version 6 adds m_cryoShader
-	XferVersion currentVersion = 6;
+	// version 7 serializes the particle alignment as an enum instead of a boolean
+	XferVersion currentVersion = 7;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1129,8 +1179,19 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 	// is emission volume hollow
 	xfer->xferBool( &m_isEmissionVolumeHollow );
 
-	// is ground aligned
-	xfer->xferBool( &m_isGroundAligned );
+	// particle alignment
+	if (version <= 6)
+	{
+		// TheSuperHackers @info Preserve save compatibility by mapping all non-billboard alignments to ground-aligned particles.
+		Bool groundAligned = m_particleAlignment > PARTICLE_ALIGNMENT_BILLBOARD;
+		xfer->xferBool( &groundAligned );
+		if (xfer->getXferMode() == XFER_LOAD)
+			m_particleAlignment = groundAligned ? PARTICLE_ALIGNMENT_XYPLANAR : PARTICLE_ALIGNMENT_BILLBOARD;
+	}
+	else
+	{
+		xfer->xferUser( &m_particleAlignment, sizeof( ParticleAlignmentType ) );
+	}
 
 	// TheSuperHackers @feature terrain conforming flag, appended so version 1 saves still load
 	if( version >= 2 )
@@ -1236,6 +1297,8 @@ void ParticleSystemInfo::validate()
 
 #if !ENABLE_TERRAIN_CONFORMING_PARTICLES
 	m_conformToTerrain = false;
+	if (m_particleAlignment == PARTICLE_ALIGNMENT_CONFORMING)
+		m_particleAlignment = PARTICLE_ALIGNMENT_XYPLANAR;
 #endif
 }
 
@@ -1323,10 +1386,14 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 
 	m_delayLeft = (UnsignedInt)sysTemplate->m_initialDelay.getValue();
 
-#if defined(GENERALS_ONLINE_HIGH_FPS_RENDER)
-	m_startTimestamp = TheGameClient->getFrameLegacy();
+#if defined(GENONLINE_RUN_FAST)
+	m_startTimestamp = TheGameLogic->getFrame();
+#else
+#if defined(GENONLINE)
+	m_startTimestamp = TheGameLogic->getFrameLegacy();
 #else
 	m_startTimestamp = TheGameClient->getFrame();
+#endif
 #endif
 	m_systemLifetimeLeft = sysTemplate->m_systemLifetime;
 	if (sysTemplate->m_systemLifetime)
@@ -1359,7 +1426,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_emissionVolume = sysTemplate->m_emissionVolume;
 
 	m_isEmissionVolumeHollow = sysTemplate->m_isEmissionVolumeHollow;
-	m_isGroundAligned = sysTemplate->m_isGroundAligned;
+	m_particleAlignment = sysTemplate->m_particleAlignment;
 	m_conformToTerrain = sysTemplate->m_conformToTerrain;
 	m_isEmitAboveGroundOnly = sysTemplate->m_isEmitAboveGroundOnly;
 	m_isParticleUpTowardsEmitter = sysTemplate->m_isParticleUpTowardsEmitter;
@@ -1604,7 +1671,7 @@ void ParticleSystem::attachToDrawable( const Drawable *draw )
 		m_attachedToDrawableID = draw->getID();
 		m_attachedToObjectID = INVALID_ID;
 
-#if defined(GENERALS_ONLINE_HIGH_FPS_RENDER)
+#if defined(GENONLINE)
 		// Info: One-frame attached systems can otherwise lose their only burst when the drawable is created and destroyed
 		// between legacy particle updates at 60Hz.
 		if (m_systemLifetimeLeft == 1 && m_delayLeft == 0 && getParticleCount() == 0)
@@ -2097,20 +2164,28 @@ Particle *ParticleSystem::createParticle( const ParticleInfo *info,
 				 TheGameLODManager->isParticleSkipped()) )
 			return nullptr;
 
-		if ( getParticleCount() > 0 && priority == AREA_EFFECT && m_isGroundAligned && TheParticleSystemManager->getFieldParticleCount() > (UnsignedInt)TheGlobalData->m_maxFieldParticleCount )
+		if ( getParticleCount() > 0 && priority == AREA_EFFECT && isFieldParticle() && TheParticleSystemManager->getFieldParticleCount() > (UnsignedInt)TheGlobalData->m_maxFieldParticleCount )
 			return nullptr;
 
 		// ALWAYS_RENDER particles are exempt from all count limits, and are always created, regardless of LOD issues.
 		if (priority != ALWAYS_RENDER)
 		{
+#if defined(GENONLINE)
+			int numInExcess = TheParticleSystemManager->getParticleCount() - (UnsignedInt)TheGlobalData->getEffectiveMaxParticleCount();
+#else
 			int numInExcess = TheParticleSystemManager->getParticleCount() - (UnsignedInt)TheGlobalData->m_maxParticleCount;
+#endif
 			if ( numInExcess > 0)
 			{
 				if( TheParticleSystemManager->removeOldestParticles((UnsignedInt) numInExcess, priority) != numInExcess )
 					return nullptr;  // could not remove enough particles, don't create new stuff
 			}
 
+#if defined(GENONLINE)
+			if (TheGlobalData->getEffectiveMaxParticleCount() == 0)
+#else
 			if (TheGlobalData->m_maxParticleCount == 0)
+#endif
 				return nullptr;
 		}
 
@@ -2261,10 +2336,14 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 		// system actually "starts" once initial delay is over
 		/// @todo reset start time when system is stopped/started
 		if (m_delayLeft == 0)
-#if defined(GENERALS_ONLINE_HIGH_FPS_RENDER)
-			m_startTimestamp = TheGameClient->getFrameLegacy();
+#if defined(GENONLINE_RUN_FAST)
+			m_startTimestamp = TheGameLogic->getFrame();
+#else
+#if defined(GENONLINE)
+			m_startTimestamp = TheGameLogic->getFrameLegacy();
 #else
 			m_startTimestamp = TheGameClient->getFrame();
+#endif
 #endif
 
 		return true;
@@ -2381,9 +2460,15 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 	// If we have been "destroyed", wait for all of our particles to die off,
 	// then destroy ourselves (return false).
 	//
+	// TheSuperHackers @bugfix Mauller 30/08/2026 Delay destruction to prevent finite-lifetime slave particle systems being orphaned.
+	// Orphaned particle systems lack positional data, render at the world origin and do not complete their full lifecycle.
 	if (m_isDestroyed && !m_systemParticlesHead)
-		return false;
+	{
+		if (m_slaveSystem && !m_slaveSystem->isSystemForever())
+			return true;
 
+		return false;
+	}
 
 	// monitor particle system lifetime
 	if (m_isForever == false)
@@ -2398,7 +2483,12 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 
 		// check if time is up
 		if (m_systemLifetimeLeft == 0)
-			return false;
+		{
+			if (m_slaveSystem && !m_slaveSystem->isSystemForever())
+				m_isDestroyed = true;
+			else
+				return false;
+		}
 	}
 
 	return true;
@@ -3199,7 +3289,7 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "VolCylinderLength",			INI::parseReal,																nullptr,		offsetof( ParticleSystemTemplate, m_emissionVolume.cylinder.length ) },
 
 	{ "IsHollow",								INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmissionVolumeHollow ) },
-	{ "IsGroundAligned",				INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isGroundAligned ) },
+	{ "IsGroundAligned",				INI::parseIndexList,		GroundAlignmentTypeNames,		offsetof( ParticleSystemTemplate, m_particleAlignment ) },
 	{ "ConformToTerrain",					INI::parseBool,																			nullptr,		offsetof( ParticleSystemTemplate, m_conformToTerrain ) },
 	{ "IsEmitAboveGroundOnly",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmitAboveGroundOnly) },
 	{ "IsParticleUpTowardsEmitter",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isParticleUpTowardsEmitter) },
@@ -3550,6 +3640,11 @@ ParticleSystemManager::ParticleSystemManager()
 	m_localPlayerIndex = 0;
 	m_drawnLogicFramePhase = 1.0f;
 	m_updateCount = 0;
+#if defined(GENONLINE)
+	m_particleBaseFrame = 0;
+	m_skippedBaseFrames = 0;
+	m_hasParticleBaseFrame = FALSE;
+#endif
 
 	m_particleCount = 0;
 	m_fieldParticleCount = 0;
@@ -3637,6 +3732,9 @@ void ParticleSystemManager::reset()
 	m_uniqueSystemID = INVALID_PARTICLE_SYSTEM_ID;
 
 	m_drawnLogicFramePhase = 1.0f;
+#if defined(GENONLINE)
+	m_hasParticleBaseFrame = FALSE;
+#endif
 
 	// leave templates as-is
 }
@@ -3647,15 +3745,18 @@ void ParticleSystemManager::reset()
 //DECLARE_PERF_TIMER(ParticleSystemManager)
 void ParticleSystemManager::update()
 {
-#if defined(GENERALS_ONLINE_HIGH_FPS_RENDER)
-	// Particle lifetimes and key frames are authored in retail frames, so the simulation
-	// steps on the legacy frame rather than the faster logic frame.
-	if (!TheGameClient->HasLegacyFrameAdvanced())
+
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 22/11/2026 Particles step once per base frame of the logic clock, the rate their INI timings are written for.
+	const UnsignedInt baseFrame = TheGameLogic->getFrame() / LOGICFRAMES_PER_BASEFRAME;
+	if (m_hasParticleBaseFrame && baseFrame == m_particleBaseFrame)
 	{
 		return;
 	}
+	m_skippedBaseFrames = (m_hasParticleBaseFrame && baseFrame > m_particleBaseFrame + 1) ? baseFrame - m_particleBaseFrame - 1 : 0;
+	m_particleBaseFrame = baseFrame;
+	m_hasParticleBaseFrame = TRUE;
 #endif
-
 	//USE_PERF_TIMER(ParticleSystemManager)
 
 	// TheSuperHackers @tweak Complete the render update of the previous logic frame before the logic update
@@ -3676,7 +3777,11 @@ void ParticleSystemManager::update()
 
 	++m_updateCount;
 
+#if defined(GENONLINE)
+	const Bool drawSmudge = TheSmudgeManager && !TheSmudgeManager->isReplaced() && TheSmudgeManager->getHardwareSupport() && TheGlobalData->drawsHeatEffects();
+#else
 	const Bool drawSmudge = TheSmudgeManager && !TheSmudgeManager->isReplaced() && TheSmudgeManager->getHardwareSupport() && TheGlobalData->m_useHeatEffects;
+#endif
 
 	if (drawSmudge)
 	{
@@ -3719,9 +3824,21 @@ void ParticleSystemManager::draw()
 {
 	// TheSuperHackers @tweak Integrate the part of the logic frame that the render time
 	// has advanced into since the last render update.
-#if defined(GENERALS_ONLINE_HIGH_FPS_RENDER)
-	// Particles step on the legacy frame, so they blend by its phase, not the faster logic frame's.
-	const Real logicFramePhase = TheGameClient->getLegacyFramePhase();
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 22/11/2026 One particle step spans a base frame, so the render integration follows the
+	// phase of that base frame, not of a single logic frame.
+	Real logicFramePhase = TheFramePacer->getLogicFramePhase();
+	if (m_hasParticleBaseFrame)
+	{
+		const UnsignedInt baseStart = m_particleBaseFrame * LOGICFRAMES_PER_BASEFRAME;
+		const UnsignedInt frame = TheGameLogic->getFrame();
+		UnsignedInt framesIn = frame > baseStart ? frame - baseStart : 0;
+		if (framesIn >= LOGICFRAMES_PER_BASEFRAME)
+		{
+			framesIn = LOGICFRAMES_PER_BASEFRAME - 1;
+		}
+		logicFramePhase = (framesIn + logicFramePhase) / LOGICFRAMES_PER_BASEFRAME;
+	}
 #else
 	const Real logicFramePhase = TheFramePacer->getLogicFramePhase();
 #endif
@@ -3806,7 +3923,7 @@ ParticleSystem *ParticleSystemManager::findParticleSystem( ParticleSystemID id )
 	ParticleSystemIDMap::const_iterator it = m_systemMap.find(id);
 	if (it != m_systemMap.end())
 	{
-		return it->second;
+		return *it->second;
 	}
 
 	return nullptr;
@@ -3972,8 +4089,7 @@ void ParticleSystemManager::removeParticle( Particle *particleToRemove)
 void ParticleSystemManager::friend_addParticleSystem( ParticleSystem *particleSystemToAdd )
 {
 	DEBUG_ASSERTCRASH(particleSystemToAdd != nullptr, ("ParticleSystemManager::friend_addParticleSystem: ParticleSystem is null"));
-	m_allParticleSystemList.push_back(particleSystemToAdd);
-	m_systemMap[particleSystemToAdd->getSystemID()] = particleSystemToAdd;
+	m_systemMap[particleSystemToAdd->getSystemID()] = m_allParticleSystemList.insert(m_allParticleSystemList.end(), particleSystemToAdd);
 	++m_particleSystemCount;
 }
 
@@ -3982,9 +4098,19 @@ void ParticleSystemManager::friend_addParticleSystem( ParticleSystem *particleSy
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::friend_removeParticleSystem( ParticleSystem *particleSystemToRemove )
 {
-	ParticleSystemListIt it = std::find(m_allParticleSystemList.begin(), m_allParticleSystemList.end(), particleSystemToRemove);
+	ParticleSystemListIt it;
+	ParticleSystemIDMap::iterator mapIt = m_systemMap.find(particleSystemToRemove->getSystemID());
+	if (mapIt != m_systemMap.end() && *mapIt->second == particleSystemToRemove)
+	{
+		it = mapIt->second;
+		m_systemMap.erase(mapIt);
+	}
+	else
+	{
+		// The map holds one system per ID, so a second system under the same ID is found by search.
+		it = std::find(m_allParticleSystemList.begin(), m_allParticleSystemList.end(), particleSystemToRemove);
+	}
 	if (it != m_allParticleSystemList.end()) {
-		m_systemMap.erase((*it)->getSystemID());
 		m_allParticleSystemList.erase(it);
 		--m_particleSystemCount;
 	} else {

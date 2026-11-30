@@ -34,11 +34,41 @@
 #include "Win32Device/Common/Win32LocalFile.h"
 #include <io.h>
 
-Win32LocalFileSystem::Win32LocalFileSystem() : LocalFileSystem()
+static const UnsignedInt MISSES_BEFORE_DIRECTORY_LISTING = 8;
+static const size_t MAX_DIRECTORY_LISTINGS = 64;
+
+static Bool copyFileDirectory(Char *directory, size_t directorySize, const Char *path)
+{
+	const Char *separator = getLastPathSeparator(path);
+	if (separator == nullptr) {
+		return FALSE;
+	}
+
+	size_t length = separator - path;
+	while (length > 0 && isPathSeparator(path[length - 1])) {
+		--length;
+	}
+
+	if (length == 0 || length >= directorySize) {
+		return FALSE;
+	}
+
+	memcpy(directory, path, length);
+	directory[length] = '\0';
+	return TRUE;
+}
+
+Win32LocalFileSystem::Win32LocalFileSystem(Bool cacheMissingDirectories) : LocalFileSystem(), m_cacheMissingDirectories(cacheMissingDirectories), m_ownerThreadId(GetCurrentThreadId())
 {
 }
 
 Win32LocalFileSystem::~Win32LocalFileSystem() {
+	for (std::map<AsciiString, void *>::iterator it = m_treeWatches.begin(); it != m_treeWatches.end(); ++it) {
+		FindCloseChangeNotification(it->second);
+	}
+	for (std::map<AsciiString, DirectoryListing>::iterator it = m_directoryListings.begin(); it != m_directoryListings.end(); ++it) {
+		FindCloseChangeNotification(it->second.m_watch);
+	}
 }
 
 //DECLARE_PERF_TIMER(Win32LocalFileSystem_openFile)
@@ -47,7 +77,12 @@ File * Win32LocalFileSystem::openFile(const Char *filename, Int access, size_t b
 	//USE_PERF_TIMER(Win32LocalFileSystem_openFile)
 
 	// sanity check
-	if (strlen(filename) <= 0) {
+	if (*filename == '\0') {
+		return nullptr;
+	}
+
+	const Bool isRead = (access & (File::WRITE | File::CREATE)) == 0;
+	if (isRead && (isInMissingDirectory(filename) || isKnownMissingFile(filename))) {
 		return nullptr;
 	}
 
@@ -74,6 +109,11 @@ File * Win32LocalFileSystem::openFile(const Char *filename, Int access, size_t b
 	if (file->open(filename, access, bufferSize) == FALSE) {
 		deleteInstance(file);
 		file = nullptr;
+
+		// The probe tells a missing directory from a missing file and remembers the directory
+		if (isRead && isMissingDirectoryCacheActive()) {
+			doesFileExist(filename);
+		}
 	} else {
 		file->deleteOnClose();
 	}
@@ -116,54 +156,312 @@ void Win32LocalFileSystem::reset()
 Bool Win32LocalFileSystem::doesFileExist(const Char *filename) const
 {
 	//USE_PERF_TIMER(Win32LocalFileSystem_doesFileExist)
-	if (_access(filename, 0) == 0) {
+	if (isInMissingDirectory(filename) || isKnownMissingFile(filename)) {
+		return FALSE;
+	}
+
+	if (GetFileAttributesA(filename) != INVALID_FILE_ATTRIBUTES) {
 		return TRUE;
 	}
+
+	const DWORD error = GetLastError();
+	if (error == ERROR_PATH_NOT_FOUND) {
+		// A directory the missing-directory cache refuses counts as a miss in its parent's listing
+		Char directory[_MAX_PATH];
+		if (!noteMissingDirectory(filename) && copyFileDirectory(directory, ARRAY_SIZE(directory), filename)) {
+			noteMissingFile(directory);
+		}
+	} else if (error == ERROR_FILE_NOT_FOUND) {
+		noteMissingFile(filename);
+	}
+
 	return FALSE;
+}
+
+Bool Win32LocalFileSystem::makeDirectoryKey(Char *key, size_t keySize, const Char *path, Bool pathIsFile)
+{
+	if (isPathSeparator(path[0]) || (path[0] != '\0' && path[1] == ':')) {
+		return FALSE;
+	}
+
+	size_t length = strlen(path);
+	if (pathIsFile) {
+		const Char *separator = getLastPathSeparator(path);
+		if (separator == nullptr) {
+			return FALSE;
+		}
+		length = separator - path;
+	}
+
+	while (length > 0 && isPathSeparator(path[length - 1])) {
+		--length;
+	}
+
+	Char directory[_MAX_PATH];
+	if (length == 0 || length >= ARRAY_SIZE(directory)) {
+		return FALSE;
+	}
+
+	memcpy(directory, path, length);
+	directory[length] = '\0';
+	return FileSystem::makePathKey(key, keySize, directory);
+}
+
+Bool Win32LocalFileSystem::isMissingDirectoryCacheActive() const
+{
+	return m_cacheMissingDirectories && !FileSystem::isLiveLooseFiles();
+}
+
+Bool Win32LocalFileSystem::isInMissingDirectory(const Char *filename) const
+{
+	Char key[_MAX_PATH];
+	if (!isMissingDirectoryCacheActive() || !makeDirectoryKey(key, ARRAY_SIZE(key), filename, TRUE)) {
+		return FALSE;
+	}
+
+	FastCriticalSectionClass::LockClass lock(m_missingDirectoriesMutex);
+	return m_missingDirectories.find(AsciiString(key)) != m_missingDirectories.end();
+}
+
+Bool Win32LocalFileSystem::noteMissingDirectory(const Char *filename) const
+{
+	Char key[_MAX_PATH];
+	if (!isMissingDirectoryCacheActive() || !makeDirectoryKey(key, ARRAY_SIZE(key), filename, TRUE)) {
+		return FALSE;
+	}
+
+	// AsciiString reference counts are not atomic, so the key string lives only under the lock
+	FastCriticalSectionClass::LockClass lock(m_missingDirectoriesMutex);
+	m_missingDirectories.insert(AsciiString(key));
+	return TRUE;
+}
+
+void Win32LocalFileSystem::forgetMissingDirectory(const Char *directory)
+{
+	Char key[_MAX_PATH];
+	if (!m_cacheMissingDirectories || !makeDirectoryKey(key, ARRAY_SIZE(key), directory, FALSE)) {
+		return;
+	}
+
+	FastCriticalSectionClass::LockClass lock(m_missingDirectoriesMutex);
+	m_missingDirectories.erase(AsciiString(key));
+}
+
+Bool Win32LocalFileSystem::makeFileKeys(Char *directoryKey, size_t directoryKeySize, Char *nameKey, size_t nameKeySize, const Char *filename)
+{
+	Char directory[_MAX_PATH];
+	if (!copyFileDirectory(directory, ARRAY_SIZE(directory), filename) || directory[strlen(directory) - 1] == ':') {
+		return FALSE;
+	}
+
+	const Char *name = getLastPathSeparator(filename) + 1;
+	const size_t nameLength = strlen(name);
+	if (nameLength == 0 || name[nameLength - 1] == '.') {
+		return FALSE;
+	}
+
+	// Short-name aliases, streams, wildcards and non-ASCII case rules need the disk
+	for (const Char *ch = name; *ch != '\0'; ++ch) {
+		const UnsignedByte c = (UnsignedByte)*ch;
+		if (c <= 0x20 || c >= 0x7F || strchr("~:*?\"<>|", c) != nullptr) {
+			return FALSE;
+		}
+	}
+
+	return FileSystem::makePathKey(directoryKey, directoryKeySize, directory) && FileSystem::makePathKey(nameKey, nameKeySize, name);
+}
+
+Bool Win32LocalFileSystem::isAbsentFromListing(const Char *path, Bool &unlisted) const
+{
+	unlisted = FALSE;
+	Char directoryKey[_MAX_PATH];
+	Char nameKey[_MAX_PATH];
+	if (!makeFileKeys(directoryKey, ARRAY_SIZE(directoryKey), nameKey, ARRAY_SIZE(nameKey), path)) {
+		return FALSE;
+	}
+
+	const AsciiString directoryString(directoryKey);
+	std::map<AsciiString, DirectoryListing>::iterator it = m_directoryListings.find(directoryString);
+	if (it == m_directoryListings.end()) {
+		unlisted = TRUE;
+		return FALSE;
+	}
+
+	if (WaitForSingleObject(it->second.m_watch, 0) != WAIT_TIMEOUT) {
+		FindCloseChangeNotification(it->second.m_watch);
+		m_directoryListings.erase(it);
+		m_directoryMissCounts.erase(directoryString);
+		unlisted = TRUE;
+		return FALSE;
+	}
+
+	return it->second.m_names.find(AsciiString(nameKey)) == it->second.m_names.end();
+}
+
+Bool Win32LocalFileSystem::isKnownMissingFile(const Char *filename) const
+{
+	if (!isMissingDirectoryCacheActive()) {
+		return FALSE;
+	}
+
+	FastCriticalSectionClass::LockClass lock(m_watchMutex);
+	Bool unlisted;
+	if (isAbsentFromListing(filename, unlisted)) {
+		return TRUE;
+	}
+
+	// A directory absent from its parent's listing holds no files
+	Char directory[_MAX_PATH];
+	if (!unlisted || !copyFileDirectory(directory, ARRAY_SIZE(directory), filename)) {
+		return FALSE;
+	}
+
+	return isAbsentFromListing(directory, unlisted);
+}
+
+void Win32LocalFileSystem::noteMissingFile(const Char *filename) const
+{
+	Char directoryKey[_MAX_PATH];
+	Char nameKey[_MAX_PATH];
+	if (!isMissingDirectoryCacheActive() || !makeFileKeys(directoryKey, ARRAY_SIZE(directoryKey), nameKey, ARRAY_SIZE(nameKey), filename)) {
+		return;
+	}
+
+	const Bool isOwnerThread = GetCurrentThreadId() == m_ownerThreadId;
+	FastCriticalSectionClass::LockClass lock(m_watchMutex);
+	const AsciiString directoryString(directoryKey);
+	if (m_directoryListings.find(directoryString) != m_directoryListings.end()) {
+		return;
+	}
+
+	UnsignedInt &missCount = m_directoryMissCounts[directoryString];
+	if (missCount < MISSES_BEFORE_DIRECTORY_LISTING) {
+		++missCount;
+	}
+	if (missCount < MISSES_BEFORE_DIRECTORY_LISTING || !isOwnerThread || m_directoryListings.size() >= MAX_DIRECTORY_LISTINGS) {
+		return;
+	}
+
+	// The watch exists before the enumeration so no change falls between them
+	HANDLE watch = FindFirstChangeNotificationA(directoryKey, FALSE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME);
+	if (watch == INVALID_HANDLE_VALUE) {
+		m_directoryMissCounts.erase(directoryString);
+		return;
+	}
+
+	AsciiString search = directoryString;
+	search.concat("\\*");
+	std::set<AsciiString> names;
+	WIN32_FIND_DATAA findData;
+	HANDLE findHandle = FindFirstFileA(search.str(), &findData);
+	Bool listed = (findHandle != INVALID_HANDLE_VALUE);
+	if (listed) {
+		for (;;) {
+			if (strcmp(findData.cFileName, ".") != 0 && strcmp(findData.cFileName, "..") != 0) {
+				Char entryKey[_MAX_PATH];
+				if (!FileSystem::makePathKey(entryKey, ARRAY_SIZE(entryKey), findData.cFileName)) {
+					listed = FALSE;
+					break;
+				}
+				names.insert(AsciiString(entryKey));
+			}
+			if (!FindNextFileA(findHandle, &findData)) {
+				listed = (GetLastError() == ERROR_NO_MORE_FILES);
+				break;
+			}
+		}
+		FindClose(findHandle);
+	}
+
+	if (!listed) {
+		FindCloseChangeNotification(watch);
+		m_directoryMissCounts.erase(directoryString);
+		return;
+	}
+
+	DirectoryListing &listing = m_directoryListings[directoryString];
+	listing.m_watch = watch;
+	listing.m_names.swap(names);
+}
+
+Bool Win32LocalFileSystem::hasDirectoryTreeChanged(const AsciiString& directory)
+{
+	Char path[_MAX_PATH];
+	size_t length = directory.getLength();
+	if (length >= ARRAY_SIZE(path)) {
+		return TRUE;
+	}
+
+	memcpy(path, directory.str(), length);
+	while (length > 0 && isPathSeparator(path[length - 1])) {
+		--length;
+	}
+	path[length] = '\0';
+
+	Char key[_MAX_PATH];
+	if (!FileSystem::makePathKey(key, ARRAY_SIZE(key), path)) {
+		return TRUE;
+	}
+
+	// A thread's exit cancels the notifications it armed, so only the owner thread arms them
+	const Bool isOwnerThread = GetCurrentThreadId() == m_ownerThreadId;
+	FastCriticalSectionClass::LockClass lock(m_watchMutex);
+	const AsciiString keyString(key);
+	std::map<AsciiString, void *>::iterator it = m_treeWatches.find(keyString);
+	if (it == m_treeWatches.end()) {
+		if (isOwnerThread) {
+			HANDLE watch = FindFirstChangeNotificationA(key, TRUE, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE);
+			if (watch != INVALID_HANDLE_VALUE) {
+				m_treeWatches[keyString] = watch;
+			}
+		}
+		return TRUE;
+	}
+
+	if (WaitForSingleObject(it->second, 0) == WAIT_TIMEOUT) {
+		return FALSE;
+	}
+
+	if (!isOwnerThread || !FindNextChangeNotification(it->second)) {
+		FindCloseChangeNotification(it->second);
+		m_treeWatches.erase(it);
+	}
+	return TRUE;
 }
 
 void Win32LocalFileSystem::getFileListInDirectory(const AsciiString& currentDirectory, const AsciiString& originalDirectory, const AsciiString& searchName, FilenameList & filenameList, Bool searchSubdirectories) const
 {
-	HANDLE fileHandle = nullptr;
-	WIN32_FIND_DATA findData;
+	AsciiString directory = originalDirectory;
+	directory.concat(currentDirectory);
 
-	AsciiString asciisearch;
-	asciisearch = originalDirectory;
-	asciisearch.concat(currentDirectory);
+	AsciiString asciisearch = directory;
 	asciisearch.concat(searchName);
 
-	Bool done = FALSE;
+	WIN32_FIND_DATA findData;
+	HANDLE fileHandle = FindFirstFile(asciisearch.str(), &findData);
+	Bool done = (fileHandle == INVALID_HANDLE_VALUE);
 
-	fileHandle = FindFirstFile(asciisearch.str(), &findData);
-	done = (fileHandle == INVALID_HANDLE_VALUE);
-
-	while (!done)	{
+	for (; !done; done = (FindNextFile(fileHandle, &findData) == 0))	{
 		if (!(findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
 				(strcmp(findData.cFileName, ".") != 0 && strcmp(findData.cFileName, "..") != 0)) {
-			// if we haven't already, add this filename to the list.
+				// if we haven't already, add this filename to the list.
 				// a stl set should only allow one copy of each filename
-				AsciiString newFilename;
-				newFilename = originalDirectory;
-				newFilename.concat(currentDirectory);
+				AsciiString newFilename = directory;
 				newFilename.concat(findData.cFileName);
 				if (filenameList.find(newFilename) == filenameList.end()) {
 					filenameList.insert(newFilename);
 				}
 		}
-
-		done = (FindNextFile(fileHandle, &findData) == 0);
 	}
 	FindClose(fileHandle);
 
 	if (searchSubdirectories) {
-		AsciiString subdirsearch;
-		subdirsearch = originalDirectory;
-		subdirsearch.concat(currentDirectory);
+		AsciiString subdirsearch = directory;
 		subdirsearch.concat("*");
 		fileHandle = FindFirstFile(subdirsearch.str(), &findData);
-		done = fileHandle == INVALID_HANDLE_VALUE;
+		done = (fileHandle == INVALID_HANDLE_VALUE);
 
-		while (!done) {
+		for (; !done; done = (FindNextFile(fileHandle, &findData) == 0)) {
 			// A leading dot covers . and .. and hidden folders; a "*." search would also drop "Map v1.2"
 			if ((findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && findData.cFileName[0] != '.') {
 
@@ -175,8 +473,6 @@ void Win32LocalFileSystem::getFileListInDirectory(const AsciiString& currentDire
 					// recursively add files in subdirectories if required.
 					getFileListInDirectory(tempsearchstr, originalDirectory, searchName, filenameList, searchSubdirectories);
 			}
-
-			done = (FindNextFile(fileHandle, &findData) == 0);
 		}
 
 		FindClose(fileHandle);
@@ -206,6 +502,8 @@ Bool Win32LocalFileSystem::getFileInfo(const AsciiString& filename, FileInfo *fi
 
 Bool Win32LocalFileSystem::createDirectory(AsciiString directory)
 {
+	forgetMissingDirectory(directory.str());
+
 	if ((!directory.isEmpty()) && (directory.getLength() < _MAX_DIR)) {
 		return (CreateDirectory(directory.str(), nullptr) != 0);
 	}

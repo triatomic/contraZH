@@ -30,6 +30,10 @@
 
 #include "Common/GameCommon.h"
 
+#if defined(GENONLINE)
+#include "WWMath/wwmath.h"
+
+#endif
 const char *const TheVeterancyNames[] =
 {
 	"REGULAR",
@@ -55,9 +59,9 @@ static_assert(ARRAY_SIZE(TheRelationshipNames) == RELATIONSHIP_COUNT + 1, "Incor
 // TheSuperHackers @todo DO NOT USE THIS FUNCTION! Use WWMath::Normalize_Angle instead. Delete this.
 Real normalizeAngle(Real angle)
 {
-	DEBUG_ASSERTCRASH(!_isnan(angle), ("Angle is NAN in normalizeAngle!"));
+	DEBUG_ASSERTCRASH(!std::isnan(angle), ("Angle is NAN in normalizeAngle!"));
 
-	if( _isnan(angle) )
+	if( std::isnan(angle) )
 		return 0;// ARGH!!!! Don't assert and then not handle it!  Error bad!  Fix error!
 
 	while (angle > PI)
@@ -82,3 +86,36 @@ extern Real stdAngleDiffMod(Real a1, Real a2) {
 	return WWMath::Normalize_Angle(nmod(a1 - a2, TWO_PI));
 	//return normalizeAngle(nmod(a1 - a2, 2 * PI));
 }
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+Real ConvertDurationFromMsecsToFramesRoundedUp(Real msec)
+{
+	const Real baseFrames = ConvertFramesToBaseFramesReal(ConvertDurationFromMsecsToFrames(msec));
+	return WWMath::Ceilf(baseFrames) * (Real)LOGICFRAMES_PER_BASEFRAME;
+}
+
+//-------------------------------------------------------------------------------------------------
+Int DivideFramesInBaseFrames(Int frames, Real divisor)
+{
+	const Int baseFrames = ConvertFramesToBaseFrames(frames);
+	return ConvertBaseFramesToFrames(REAL_TO_INT_FLOOR(baseFrames / divisor));
+}
+
+//-------------------------------------------------------------------------------------------------
+Int MultiplyFramesInBaseFrames(Int frames, Real factor)
+{
+	const Int baseFrames = ConvertFramesToBaseFrames(frames);
+	return ConvertBaseFramesToFrames((Int)(baseFrames * factor));
+}
+
+//-------------------------------------------------------------------------------------------------
+Real ConvertBaseFrameFactorToFrameFactor(Real factorPerBaseFrame)
+{
+	// A root of a factor that is not positive has no real value, so the factor stays unchanged.
+	if (LOGICFRAMES_PER_BASEFRAME == 1 || factorPerBaseFrame <= 0.0f)
+		return factorPerBaseFrame;
+
+	return WWMath::Powf(factorPerBaseFrame, 1.0f / (Real)LOGICFRAMES_PER_BASEFRAME);
+}
+
+#endif

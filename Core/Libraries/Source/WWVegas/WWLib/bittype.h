@@ -31,15 +31,21 @@
  *                                                                         *
  *                  Last Update : February 24, 1997 [GH]                   *
  *                                                                         *
- *-------------------------------------------------------------------------*
- * Functions:                                                              *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #pragma once
 
 typedef unsigned char	uint8;
 typedef unsigned short	uint16;
+#if defined(GENONLINE)
+#if defined(_MSC_VER)
+typedef unsigned __int32	uint32;
+#else
 typedef unsigned long	uint32;
+#endif
+#else
+typedef unsigned long	uint32;
+#endif
 typedef unsigned int    uint;
 
 typedef signed char		sint8;

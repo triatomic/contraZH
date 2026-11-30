@@ -53,6 +53,8 @@
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/TerrainLogic.h"
+#include "GameLogic/PolygonTrigger.h"
+#include <math.h>
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
@@ -60,6 +62,7 @@
 #include "GameLogic/ScriptCLP.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/RebuildHoleBehavior.h"
+#include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/PartitionManager.h"
@@ -86,8 +89,17 @@ m_dozerQueuedForRepair(false),
 m_supplySourceAttackCheckFrame(0),
 m_attackedSupplyCenter(INVALID_ID),
 m_teamSeconds(10),
-m_curWarehouseID(INVALID_ID)
+m_curWarehouseID(INVALID_ID),
+m_parallelTeamProduction(false),
+m_nextSecureDevelopment(0),
+m_secureDevelopmentEnabled(false),
+m_baseDefenseBuffer(0.0f),
+m_baseDefenseCost(0),
+m_baseThreatened(false),
+m_baseClearFrame(0),
+m_nextBaseEmergencyCheck(0)
 {
+	m_baseDefenseTarget.zero();
 	m_frameLastBuildingBuilt = TheGameLogic->getFrame();
 	p->setCanBuildUnits(false); // turn off ai production by default.
 
@@ -124,10 +136,6 @@ void AIPlayer::onStructureProduced( Object *factory, Object *bldg )
 		Dict d;
 		d.setAsciiString(TheKey_objectName, info->getBuildingName());
 		d.setAsciiString(TheKey_objectScriptAttachment, info->getScript());
-		// TheSuperHackers @bugfix bobtista 31/10/2025 Preserve scaffold health when AI building construction completes instead of resetting to initial health.
-#if RETAIL_COMPATIBLE_CRC
-		d.setInt(TheKey_objectInitialHealth, info->getHealth());
-#endif
 		d.setBool(TheKey_objectUnsellable, info->getUnsellable());
 
 		info->setUnderConstruction(false);
@@ -185,15 +193,16 @@ void AIPlayer::onStructureProduced( Object *factory, Object *bldg )
 }
 
 // ------------------------------------------------------------------------------------------------
-/** See if the building is a supply center, and see how many supply trucks we want. */
+static Bool isStationarySupplyCenter(const Object *object)
+{
+	static const NameKeyType key = NAMEKEY("SupplyCenterDockUpdate");
+	return object->isStructure() && object->findUpdateModule(key) != nullptr;
+}
+
 // ------------------------------------------------------------------------------------------------
 void AIPlayer::checkForSupplyCenter( BuildListInfo *info, Object *bldg )
 {
-	class SupplyCenterDockUpdate;
-	// if it is a supply center, I must have boxes
-	static const NameKeyType key_centerUpdate = NAMEKEY("SupplyCenterDockUpdate");
-	SupplyCenterDockUpdate *centerModule = (SupplyCenterDockUpdate*)bldg->findUpdateModule( key_centerUpdate );
-	if( centerModule  )
+	if (isStationarySupplyCenter(bldg))
 	{
 		info->setSupplyBuilding(true);
 		Int desiredGatherers = 0;
@@ -213,220 +222,181 @@ void AIPlayer::checkForSupplyCenter( BuildListInfo *info, Object *bldg )
 			}
 			resInfo = resInfo->m_next;
 		}
-		info->setSupplyBuilding(true);
-		info->setCurrentGatherers(-1);
-		info->setDesiredGatherers(desiredGatherers+1); // get a freebie with the supply depots.
+		info->setDesiredGatherers(MAX(0, desiredGatherers));
 	}
 }
 
 // ------------------------------------------------------------------------------------------------
-/** Queue up a supply truck to be built. */
-// ------------------------------------------------------------------------------------------------
+static Bool canStaffSupplyCenter(Object *center, Player *player)
+{
+	if (!center || center->getControllingPlayer() != player || center->isEffectivelyDead() ||
+		center->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || center->testStatus(OBJECT_STATUS_SOLD) ||
+		!isStationarySupplyCenter(center))
+	{
+		return FALSE;
+	}
+
+	Real radius = SUPPLY_CENTER_CLOSE_DIST + center->getGeometryInfo().getBoundingCircleRadius();
+	PartitionFilterAcceptByKindOf sourceFilter(MAKE_KINDOF_MASK(KINDOF_SUPPLY_SOURCE), KINDOFMASK_NONE);
+	PartitionFilterPlayer otherPlayer(player, false);
+	PartitionFilterOnMap onMap;
+	PartitionFilter *filters[] = { &sourceFilter, &otherPlayer, &onMap, nullptr };
+	ObjectIterator *sources = ThePartitionManager->iterateObjectsInRange(center->getPosition(), radius,
+		FROM_BOUNDINGSPHERE_2D, filters);
+	MemoryPoolObjectHolder hold(sources);
+	static const NameKeyType warehouseKey = NAMEKEY("SupplyWarehouseDockUpdate");
+	for (Object *source = sources->first(); source; source = sources->next())
+	{
+		const SupplyWarehouseDockUpdate *warehouse = (SupplyWarehouseDockUpdate *)source->findUpdateModule(warehouseKey);
+		if (warehouse && !source->isEffectivelyDead() && warehouse->getBoxesStored() > 0 &&
+			player->getRelationship(source->getTeam()) != ENEMIES)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 void AIPlayer::queueSupplyTruck()
 {
-	Bool truckInQueue = false;
-	for ( DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamBuildQueue(); !iter.done(); iter.advance())
+	typedef std::map<ObjectID, BuildListInfo *> SupplyCenters;
+	SupplyCenters centers;
+	for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
 	{
-		TeamInQueue *team = iter.cur();
-		WorkOrder *order;
-		for( order = team->m_workOrders; order; order = order->m_next )
+		if (!info->isSupplyBuilding())
 		{
-			// GLA dozers (workers) are also resource gatherers, so make sure it isn't a worker. jba.
-			if (order->m_isResourceGatherer) {
-				truckInQueue = true;
-			}
+			continue;
+		}
+		info->setCurrentGatherers(0);
+		Object *center = TheGameLogic->findObjectByID(info->getObjectID());
+		if (canStaffSupplyCenter(center, m_player))
+		{
+			checkForSupplyCenter(info, center);
+			centers.insert(std::make_pair(center->getID(), info));
 		}
 	}
-
-	if (truckInQueue) {
-		return; // already building a supply truck.
+	if (centers.empty())
+	{
+		return;
 	}
-	Int totalHarvesters = 0;
 
-	// See how many harvesters we have servicing this supply src.
-	// Scan my units.
-	Player::PlayerTeamList::const_iterator it;
-	for (it = m_player->getPlayerTeams()->begin(); it != m_player->getPlayerTeams()->end(); ++it) {
-		for (DLINK_ITERATOR<Team> iter = (*it)->iterate_TeamInstanceList(); !iter.done(); iter.advance()) {
-			Team *team = iter.cur();
-			if (!team) {
+	ResourceGatheringManager *resources = m_player->getResourceGatheringManager();
+	typedef std::pair<Object *, BuildListInfo *> Collector;
+	std::vector<Collector> collectors;
+	for (Object *unit = TheGameLogic->getFirstObject(); unit; unit = unit->getNextObject())
+	{
+		if (unit->getControllingPlayer() != m_player || !unit->isKindOf(KINDOF_HARVESTER) ||
+			unit->isEffectivelyDead() || !unit->getAI())
+		{
+			continue;
+		}
+		SupplyTruckAIInterface *supplyAI = unit->getAI()->getSupplyTruckAIInterface();
+		if (!supplyAI || resources->getWorkerSupplyTruck(unit))
+		{
+			continue;
+		}
+		if (!supplyAI->isOnSupplyAutopilot() && !supplyAI->isForcedIntoWantingState())
+		{
+			// A worker without a preferred dock is serving as a dozer, since dozer tasks clear it.
+			DozerAIInterface *dozerAI = unit->getAI()->getDozerAIInterface();
+			if (!unit->getAI()->isIdle() || !supplyAI->isAvailableForSupplying() ||
+				(dozerAI && (dozerAI->isAnyTaskPending() || supplyAI->getPreferredDockID() == INVALID_ID)))
+			{
 				continue;
 			}
-			for (DLINK_ITERATOR<Object> objIter = team->iterate_TeamMemberList(); !objIter.done(); objIter.advance()) {
-				Object *obj = objIter.cur();
-				if (!obj)  continue;
-				if (!obj->isKindOf(KINDOF_HARVESTER)) continue;
-				if (!obj->getAI()) continue;
+			supplyAI->setForceWantingState(TRUE);
+		}
 
-				SupplyTruckAIInterface* supplyTruckAI = obj->getAI()->getSupplyTruckAIInterface();
-				if( supplyTruckAI )	{
-					totalHarvesters++;
-				}
+		ObjectID preferredDock = supplyAI->getPreferredDockID();
+		SupplyCenters::const_iterator center = centers.find(preferredDock);
+		if (preferredDock == INVALID_ID)
+		{
+			center = centers.find(unit->getProducerID());
+		}
+		if (center == centers.end())
+		{
+			Object *dock = resources->findBestSupplyCenter(unit);
+			if (dock)
+			{
+				center = centers.find(dock->getID());
 			}
 		}
+		BuildListInfo *assignment = center != centers.end() ? center->second : nullptr;
+		if (assignment)
+		{
+			assignment->setCurrentGatherers(assignment->getCurrentGatherers() + 1);
+		}
+		collectors.push_back(Collector(unit, assignment));
 	}
 
-	/* Find the info building this. */
-	for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
+	for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
 	{
-		if (info->isSupplyBuilding() == false) continue;
-		Int desiredGatherers = info->getDesiredGatherers();
-		Int curGatherers = info->getCurrentGatherers();
-
-		if (curGatherers>=desiredGatherers) {
-			// Check & see if any have died.
-			Object *supplyCenter = TheGameLogic->findObjectByID(info->getObjectID());
-			// Check for supplies.
-			if (supplyCenter) {
-				if (supplyCenter->isKindOf(KINDOF_REBUILD_HOLE)) {
-					continue; // don't consider rebuild holes.
-				}
-				// Make sure we have a supplies near it.
-				Coord3D center = *supplyCenter->getPosition();
-				Real radius = SUPPLY_CENTER_CLOSE_DIST + supplyCenter->getGeometryInfo().getBoundingCircleRadius();
-
-				PartitionFilterAcceptByKindOf f1(MAKE_KINDOF_MASK(KINDOF_SUPPLY_SOURCE), KINDOFMASK_NONE);
-				PartitionFilterPlayer f2(m_player, false);	// Only find other.
-				PartitionFilterOnMap filterMapStatus;
-
-				PartitionFilter *filters[] = { &f1, &f2, &filterMapStatus, nullptr };
-
-				Object *supplySource = ThePartitionManager->getClosestObject(&center, radius, FROM_BOUNDINGSPHERE_2D, filters);
-				if (!supplySource) {
-					// No supplies.
-					continue;
-				}
-				static const NameKeyType key_warehouseUpdate = NAMEKEY("SupplyWarehouseDockUpdate");
-				SupplyWarehouseDockUpdate *warehouseModule = (SupplyWarehouseDockUpdate*)supplySource->findUpdateModule( key_warehouseUpdate );
-				if( warehouseModule )	{
-					Int availableCash = warehouseModule->getBoxesStored()*TheGlobalData->m_baseValuePerSupplyBox;
-					if (availableCash<=0) continue;
-					if( m_player->getRelationship(supplySource->getTeam()) == ENEMIES ) {
-						continue;
-					}
-				}
-				// Ok, it has supplies available near it.
-				checkForSupplyCenter(info, supplyCenter);
-				Int curGatherers = 0;
-				// See how many harvesters we have servicing this supply src.
-				// Scan my units.
-				Player::PlayerTeamList::const_iterator it;
-				for (it = m_player->getPlayerTeams()->begin(); it != m_player->getPlayerTeams()->end(); ++it) {
-					for (DLINK_ITERATOR<Team> iter = (*it)->iterate_TeamInstanceList(); !iter.done(); iter.advance()) {
-						Team *team = iter.cur();
-						if (!team) {
-							continue;
-						}
-						for (DLINK_ITERATOR<Object> objIter = team->iterate_TeamMemberList(); !objIter.done(); objIter.advance()) {
-							Object *obj = objIter.cur();
-							if (!obj)  continue;
-							if (!obj->isKindOf(KINDOF_HARVESTER)) continue;
-							if (!obj->getAI()) continue;
-
-							SupplyTruckAIInterface* supplyTruckAI = obj->getAI()->getSupplyTruckAIInterface();
-							if( supplyTruckAI )	{
-								ObjectID dock = supplyTruckAI->getPreferredDockID();
-								if (dock == supplyCenter->getID()) {
-									curGatherers++;
-									if (!supplyTruckAI->isCurrentlyFerryingSupplies()) {
-										// Note - although this is the ai, we are sending in CMD_FROM_PLAYER.
-										// This causes the dock object to stick in the docking interface.
-										// The supply truck ai issues dock commands, and they become confused.
-										// Thus, player.  jba.  ;(
-										obj->getAI()->aiDock(supplyCenter, CMD_FROM_PLAYER);
-									}
-								}
-							}
-						}
-					}
-				}
-				//DEBUG_LOG(("Expected %d harvesters, found %d, need %d", info->getDesiredGatherers(),
-				//	curGatherers, info->getDesiredGatherers()-curGatherers) );
-				info->setCurrentGatherers(curGatherers);
-			}
-		} else {
-			/* See if we have any "loose" harvesters (cause my supply center got nuked.) */
-			Player::PlayerTeamList::const_iterator it;
-			for (it = m_player->getPlayerTeams()->begin(); it != m_player->getPlayerTeams()->end(); ++it) {
-				for (DLINK_ITERATOR<Team> iter = (*it)->iterate_TeamInstanceList(); !iter.done(); iter.advance()) {
-					Team *team = iter.cur();
-					if (!team) continue;
-					for (DLINK_ITERATOR<Object> objIter = team->iterate_TeamMemberList(); !objIter.done(); objIter.advance()) {
-						Object *obj = objIter.cur();
-						if (!obj)  continue;
-						if (!obj->isKindOf(KINDOF_HARVESTER)) continue;
-						if (!obj->getAI()) continue;
-
-						SupplyTruckAIInterface* supplyTruckAI = obj->getAI()->getSupplyTruckAIInterface();
-						if( supplyTruckAI )	{
-							ObjectID dock = supplyTruckAI->getPreferredDockID();
-							if (TheGameLogic->findObjectByID(dock)!=nullptr) continue;
-							if (supplyTruckAI->isCurrentlyFerryingSupplies() || supplyTruckAI->isForcedIntoWantingState())
-							{
-								// This thinks he is a gatherer, but doesn't have a preferred dock id.
-								Object *center = TheGameLogic->findObjectByID(info->getObjectID());
-								if (center) {
-									info->setCurrentGatherers(info->getCurrentGatherers()+1);
-									// Note - although this is the ai, we are sending in CMD_FROM_PLAYER.
-									// This causes the dock object to stick in the docking interface.
-									// The supply truck ai issues dock commands, and they become confused.
-									// Thus, player.  jba.  ;(
-									obj->getAI()->aiDock(center, CMD_FROM_PLAYER);
-									DEBUG_LOG(("Re-attaching supply truck to supply center."));
-									return;
-								}
-							}
-						}
-					}
-				}
-			}
-			if (totalHarvesters >= desiredGatherers*3) {
-				continue; // we got lotsa gatherers.
-			}
-			Bool canBuildUnits = m_player->getCanBuildUnits();
-			// If we need a supply truck thingy, turn on unit building for a moment.
-			m_player->setCanBuildUnits(true);
-			const ThingTemplate *tTemplate = TheThingFactory->firstTemplate();
-			while (tTemplate) {
-				Bool isSupplyTruck = tTemplate->isKindOf(KINDOF_HARVESTER);
-				if (isSupplyTruck) {
-					Object *factory = findFactory(tTemplate, false);
-					if (factory) {
-						// we can build one.
-						WorkOrder *order = newInstance(WorkOrder);
-						order->m_thing = tTemplate;
-						order->m_factoryID = INVALID_ID;
-						order->m_numRequired = 1;
-						order->m_required = true;
-						order->m_isResourceGatherer =true;
-						// prepend to head of list
-						order->m_next = nullptr;
-						TeamInQueue *team = newInstance(TeamInQueue);
-						// Put in front of queue.
-						prependTo_TeamBuildQueue(team);
-						team->m_priorityBuild = true;
-						team->m_workOrders = order;
-						team->m_frameStarted = TheGameLogic->getFrame();
-						// Stick it on the default team
-						team->m_team = m_player->getDefaultTeam();
-						AsciiString teamName = "Supply truck - building one at the ";
-						teamName.concat(factory->getTemplate()->getName());
-						TheScriptEngine->AppendDebugMessage(teamName, false);
-						m_teamDelay = 0;
-						if (info->getCurrentGatherers()==-1) {
-							// First one is automatic. jba.
-							order->m_factoryID = factory->getID();
-							info->setCurrentGatherers(0);
-						}	else {
-							startTraining( order, team->m_priorityBuild, team->m_team->getName());
-						}
-						break;
-					}
-				}
-				tTemplate = tTemplate->friend_getNextTemplate();
-			}
-			m_player->setCanBuildUnits(canBuildUnits);
+		SupplyCenters::const_iterator staffable = centers.find(info->getObjectID());
+		if (staffable == centers.end() || staffable->second != info)
+		{
+			continue;
 		}
+
+		Object *center = TheGameLogic->findObjectByID(info->getObjectID());
+		ProductionUpdateInterface *production = center->getProductionUpdateInterface();
+		const SpawnBehaviorInterface *spawner = center->getSpawnBehaviorInterface();
+		Int queued = spawner ? spawner->countPendingOneShotSpawns(KINDOF_HARVESTER) : 0;
+		if (production)
+		{
+			for (const ProductionEntry *entry = production->firstProduction(); entry; entry = production->nextProduction(entry))
+			{
+				if (entry->getProductionType() == PRODUCTION_UNIT && entry->getProductionObject()->isKindOf(KINDOF_HARVESTER))
+				{
+					queued += entry->getProductionQuantityRemaining();
+				}
+			}
+		}
+
+		Int needed = info->getDesiredGatherers() - info->getCurrentGatherers() - queued;
+		for (std::vector<Collector>::iterator it = collectors.begin(); needed > 0 && it != collectors.end(); ++it)
+		{
+			BuildListInfo *oldCenter = it->second;
+			if (oldCenter && oldCenter->getCurrentGatherers() <= oldCenter->getDesiredGatherers())
+			{
+				continue;
+			}
+
+			it->first->getAI()->getSupplyTruckAIInterface()->setPreferredDockID(center->getID());
+			if (oldCenter)
+			{
+				oldCenter->setCurrentGatherers(oldCenter->getCurrentGatherers() - 1);
+			}
+			it->second = info;
+			info->setCurrentGatherers(info->getCurrentGatherers() + 1);
+			--needed;
+		}
+
+		if (needed <= 0 || !production || production->firstProduction())
+		{
+			continue;
+		}
+		const CommandSet *commands = TheControlBar->findCommandSet(center->getCommandSetString());
+		if (!commands)
+		{
+			continue;
+		}
+
+		Bool canBuildUnits = m_player->getCanBuildUnits();
+		m_player->setCanBuildUnits(true);
+		for (Int i = 0; i < MAX_COMMANDS_PER_SET; ++i)
+		{
+			const CommandButton *button = commands->getCommandButton(i);
+			if (button && button->getCommandType() == GUI_COMMAND_UNIT_BUILD)
+			{
+				const ThingTemplate *unit = button->getThingTemplate();
+				if (unit && unit->isKindOf(KINDOF_HARVESTER) &&
+					production->queueCreateUnit(unit, production->requestUniqueUnitID()))
+				{
+					break;
+				}
+			}
+		}
+		m_player->setCanBuildUnits(canBuildUnits);
 	}
 }
 
@@ -515,10 +485,12 @@ Object *AIPlayer::buildStructureNow(const ThingTemplate *bldgPlan, BuildListInfo
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildListInfo *info)
+Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildListInfo *info, Object *dozer)
 {
-	// Find a dozer.
-	Object *dozer = findDozer(info->getLocation());
+	if (dozer == nullptr)
+	{
+		dozer = findDozer(info->getLocation());
+	}
 	if (dozer==nullptr) {
 		return nullptr;
 	}
@@ -706,6 +678,110 @@ Object *AIPlayer::buildStructureWithDozer(const ThingTemplate *bldgPlan, BuildLi
 }
 
 // ------------------------------------------------------------------------------------------------
+Bool AIPlayer::canBuildAtSupplySite(ObjectID sourceID) const
+{
+	if (sourceID == INVALID_ID)
+	{
+		return TRUE;
+	}
+
+	Object *source = TheGameLogic->findObjectByID(sourceID);
+	if (!source || source->isEffectivelyDead() || source->isOffMap() ||
+		m_player->getRelationship(source->getTeam()) == ENEMIES)
+	{
+		return FALSE;
+	}
+
+	static const NameKeyType key = NAMEKEY("SupplyWarehouseDockUpdate");
+	const SupplyWarehouseDockUpdate *warehouse = static_cast<SupplyWarehouseDockUpdate *>(source->findUpdateModule(key));
+	return warehouse && warehouse->getBoxesStored() > 0;
+}
+
+// ------------------------------------------------------------------------------------------------
+Bool AIPlayer::hasSupplyCenterAtSite(ObjectID sourceID, const Coord3D *sourcePosition, Real legacyRadius, Bool includePending)
+{
+	const Object *source = TheGameLogic->findObjectByID(sourceID);
+	for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+	{
+		ObjectID boundSource = info->getSupplySiteSourceID();
+		if (boundSource != sourceID)
+		{
+			const Object *otherSource = TheGameLogic->findObjectByID(boundSource);
+			if (otherSource && !otherSource->isEffectivelyDead())
+			{
+				if (!source || !ResourceGatheringManager::suppliesShareSite(source, otherSource))
+				{
+					continue;
+				}
+			}
+			else
+			{
+				if (!sourcePosition)
+				{
+					continue;
+				}
+				Real dx = info->getLocation()->x - sourcePosition->x;
+				Real dy = info->getLocation()->y - sourcePosition->y;
+				if (dx * dx + dy * dy > legacyRadius * legacyRadius)
+				{
+					continue;
+				}
+			}
+		}
+
+		const ThingTemplate *plan = TheThingFactory->findTemplate(info->getTemplateName(), FALSE);
+		if (!plan || !plan->isKindOf(KINDOF_CASH_GENERATOR))
+		{
+			continue;
+		}
+
+		const Object *building = TheGameLogic->findObjectByID(info->getObjectID());
+		if (building && building->getControllingPlayer() == m_player && !building->isEffectivelyDead() &&
+			!building->testStatus(OBJECT_STATUS_SOLD) && !building->isKindOf(KINDOF_REBUILD_HOLE))
+		{
+			return TRUE;
+		}
+
+		// Skirmish priority orders can rebuild after the initial build consumes their allowance.
+		if (includePending && (!info->supplySiteRequiresSupplies() || canBuildAtSupplySite(boundSource)) &&
+			((isSkirmishAI() && info->isPriorityBuild()) ||
+			(info->isBuildable() && (info->isPriorityBuild() || info->isAutomaticBuild()))))
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
+// ------------------------------------------------------------------------------------------------
+Bool AIPlayer::hasBaseBuilder() const
+{
+	const Player::PlayerTeamList *teams = m_player->getPlayerTeams();
+	for (Player::PlayerTeamList::const_iterator it = teams->begin(); it != teams->end(); ++it)
+	{
+		for (DLINK_ITERATOR<Team> team = (*it)->iterate_TeamInstanceList(); !team.done(); team.advance())
+		{
+			for (DLINK_ITERATOR<Object> member = team.cur()->iterate_TeamMemberList(); !member.done(); member.advance())
+			{
+				Object *object = member.cur();
+				if (!object->isKindOf(KINDOF_DOZER) || object->isEffectivelyDead() || object->isOffMap() ||
+					object->isDisabledByType(DISABLED_UNMANNED))
+				{
+					continue;
+				}
+				AIUpdateInterface *ai = object->getAIUpdateInterface();
+				if (ai && ai->getDozerAIInterface())
+				{
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** Build our base. */
 // ------------------------------------------------------------------------------------------------
 void AIPlayer::processBaseBuilding()
@@ -716,6 +792,8 @@ void AIPlayer::processBaseBuilding()
 	//
 	if (m_readyToBuildStructure)
 	{
+		const Bool hasBuilder = hasBaseBuilder();
+		Bool needsBuilder = false;
 
 		for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 		{
@@ -761,7 +839,15 @@ void AIPlayer::processBaseBuilding()
 							// make sure dozer is working on him.
 							ObjectID builder = bldg->getBuilderID();
 							Object* myDozer = TheGameLogic->findObjectByID(builder);
-							if (myDozer==nullptr) {
+							if (!myDozer || myDozer->isEffectivelyDead() || myDozer->isOffMap() ||
+								myDozer->getControllingPlayer() != m_player || myDozer->isDisabledByType(DISABLED_UNMANNED))
+							{
+								bldg->setBuilder(nullptr);
+								if (!hasBuilder)
+								{
+									needsBuilder = true;
+									continue;
+								}
 								DEBUG_LOG(("AI's Dozer got killed.  Find another dozer."));
  								myDozer = findDozer(bldg->getPosition());
 								if (myDozer==nullptr || myDozer->getAI()==nullptr) {
@@ -795,7 +881,7 @@ void AIPlayer::processBaseBuilding()
 				}
 			}
 			// check if this building has any "rebuilds" left
-			if (info->isBuildable())
+			if (info->isBuildable() && (!info->supplySiteRequiresSupplies() || canBuildAtSupplySite(info->getSupplySiteSourceID())))
 			{
 				Object *bldg = TheGameLogic->findObjectByID( info->getObjectID() );
 
@@ -804,6 +890,12 @@ void AIPlayer::processBaseBuilding()
 
 
 #ifdef USE_DOZER
+					if (!hasBuilder)
+					{
+						needsBuilder = true;
+						continue;
+					}
+
 					// dozer-construct the building
 					bldg = buildStructureWithDozer(bldgPlan, info);
 					// store the object with the build order
@@ -864,6 +956,10 @@ void AIPlayer::processBaseBuilding()
 #endif
 				}
 			}
+		}
+		if (needsBuilder)
+		{
+			queueDozer();
 		}
 	}
 }
@@ -926,13 +1022,16 @@ void AIPlayer::guardSupplyCenter( Team *team, Int minSupplies )
 		Coord3D location = *warehouse->getPosition();
 		// It's probably a defensive move - position towards the enemy.
 		Region2D bounds;
-		Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-		getPlayerStructureBounds(&bounds, enemyNdx);
+		const Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer();
 		Coord3D offset;
 		offset.zero();
-		offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-		offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-		offset.normalize();
+		if (enemy)
+		{
+			getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+			offset.normalize();
+		}
 		Real radius = warehouse->getGeometryInfo().getBoundingCircleRadius()*0.8f;
 
 		location.x -= offset.x*radius;
@@ -949,7 +1048,11 @@ Bool AIPlayer::isSupplySourceAttacked()
 {
 	// TheSuperHackers @bugfix WebbontheWeb 27/09/2026 No longer scans for supply source attacks for just the last 10 frames.
 	// A prior EA comment indicated that the intent was to look for 10 seconds into the attack history.
+#if defined(GENONLINE)
+	const Int RefreshRate = ConvertBaseFramesToFrames(10);
+#else
 	const Int RefreshRate = 10;
+#endif
 #if RETAIL_COMPATIBLE_CRC
 	const Int ScanWindow = 10;
 #else
@@ -1015,13 +1118,13 @@ Bool AIPlayer::isSupplySourceSafe( Int minSupplies )
 {
 	Object *warehouse = findSupplyCenter(minSupplies);
 	if (warehouse==nullptr) return true; // it's safe cause it doesn't exist.
-	return (isLocationSafe(warehouse->getPosition(), warehouse->getTemplate()));
+	return (isLocationSafe(warehouse->getPosition(), warehouse->getTemplate(), FALSE));
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Is this location safe for building this thing? */
 //-------------------------------------------------------------------------------------------------
-Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
+Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing, Bool forConstruction )
 {
 	if (tthing == nullptr) return 0;
 
@@ -1046,6 +1149,7 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	PartitionFilterRejectByKindOf	filterHarvesters(MAKE_KINDOF_MASK(KINDOF_HARVESTER), KINDOFMASK_NONE);
 
 	PartitionFilterRejectByKindOf	filterDozer(MAKE_KINDOF_MASK(KINDOF_DOZER), KINDOFMASK_NONE);
+	PartitionFilterRejectByKindOf filterBuildSafety(MAKE_KINDOF_MASK(KINDOF_IGNORES_AI_BUILD_SAFETY), KINDOFMASK_NONE);
 
 	PartitionFilter *filters[16];
 	Int numFilters = 0;
@@ -1057,6 +1161,10 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 	filters[numFilters++] = &filterInsignificant;
 	filters[numFilters++] = &filterHarvesters;
 	filters[numFilters++] = &filterDozer;
+	if (forConstruction)
+	{
+		filters[numFilters++] = &filterBuildSafety;
+	}
 	filters[numFilters] = nullptr;
 
 	Object *enemy = ThePartitionManager->getClosestObject(  pos, radius, FROM_BOUNDINGSPHERE_2D, filters );
@@ -1071,7 +1179,7 @@ Bool AIPlayer::isLocationSafe(const Coord3D *pos, const ThingTemplate *tthing )
 // ------------------------------------------------------------------------------------------------
 /** Invoked when a unit I am training comes into existence */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::onUnitProduced( Object *factory, Object *unit )
+void AIPlayer::onUnitProduced( Object *factory, Object *unit, Int productionID )
 {
 	Bool found = false;
 	// TheSuperHackers @fix Mauller 26/04/2025 Fixes uninitialized variable.
@@ -1105,7 +1213,9 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 		if (found) break;
 		for( order = team->m_workOrders; order; order = order->m_next )
 		{
-			if (order->m_factoryID == factory->getID() && order->m_numCompleted < order->m_numRequired && unit->getTemplate()->isEquivalentTo(order->m_thing))
+			if ((order->m_factoryID == factory->getID() || !order->m_parallelAssignments.empty()) &&
+				order->m_numCompleted < order->m_numRequired && unit->getTemplate()->isEquivalentTo(order->m_thing) &&
+				(order->m_factoryID == factory->getID() || order->completeParallelAssignment(factory->getID(), productionID)))
 			{
 				// found associated order, mark it complete.
 				order->m_numCompleted++;
@@ -1125,7 +1235,10 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 					}
 				}
 
-				order->m_factoryID = INVALID_ID; // no longer using this factory.
+				if (order->m_factoryID == factory->getID())
+				{
+					order->m_factoryID = INVALID_ID;
+				}
 				if (ai) {
 					// tell it to start gathering resources.
 					// Here is the special bit for this exit style, force wanting on SupplyTruck types
@@ -1137,24 +1250,9 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 							supplyTruck = false;
 						}
 						supplyTruckAI->setForceWantingState(supplyTruck);
-						if (supplyTruck) {
-							// assign to a supply depot.
-							for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
-							{
-								if (info->isSupplyBuilding() && info->getDesiredGatherers()>0 &&
-									info->getDesiredGatherers()>info->getCurrentGatherers()) {
-										Object *obj = TheGameLogic->findObjectByID(info->getObjectID());
-										if (obj) {
-											info->setCurrentGatherers(info->getCurrentGatherers()+1);
-											// Note - although this is the ai, we are sending in CMD_FROM_PLAYER.
-											// This causes the dock object to stick in the docking interface.
-											// The supply truck ai issues dock commands, and they become confused.
-											// Thus, player.  jba.  ;(
-											ai->aiDock(obj, CMD_FROM_PLAYER);
-										}
-									}
-							}
-
+						if (supplyTruck && isStationarySupplyCenter(factory))
+						{
+							supplyTruckAI->setPreferredDockID(factory->getID());
 						}
 					}
 				}
@@ -1163,6 +1261,18 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 			}
 		}
 	}
+	if (!found && unit->isKindOf(KINDOF_HARVESTER) && isStationarySupplyCenter(factory))
+	{
+		AIUpdateInterface *ai = unit->getAIUpdateInterface();
+		SupplyTruckAIInterface *supplyAI = ai ? ai->getSupplyTruckAIInterface() : nullptr;
+		if (supplyAI)
+		{
+			supplyTruck = true;
+			supplyAI->setPreferredDockID(factory->getID());
+			supplyAI->setForceWantingState(true);
+		}
+	}
+
 	if (!supplyTruck && unit->isKindOf(KINDOF_DOZER)) {
 		if (m_dozerQueuedForRepair) {
 			m_repairDozer = unit->getID();
@@ -1172,7 +1282,7 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit )
 			m_structureTimer = 1;
 		}
 	}
-	if (!found) {
+	if (!found && !supplyTruck) {
 		DEBUG_LOG(("***AI PLAYER-Unit not found in production queue."));
 	}
 
@@ -1191,10 +1301,10 @@ Bool AIPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord
 	Region2D bounds;
 	getPlayerStructureBounds(&bounds, playerNdx);
 
-	if( bounds.hi.x == 0
-		&& bounds.lo.x == 0
-		&& bounds.hi.y == 0
-		&& bounds.lo.y == 0
+	if( bounds.hi.x == 0 &&
+		bounds.lo.x == 0 &&
+		bounds.hi.y == 0 &&
+		bounds.lo.y == 0
 		)
 	{
 		Region3D bounds3D;
@@ -1289,11 +1399,13 @@ Bool AIPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord
 	if (!success)
 		return false;
 
+#if !defined(GENONLINE)
 	if (cash <= 0 && clpAIUsesTargetingRestrictions(m_player))
 	{
 		return false;
 	}
 
+#endif
 	//Fine tune that position by looking at a even smaller radius.
 	Coord3D veryBestPos;
 	xCount = 11;
@@ -1465,9 +1577,55 @@ Bool AIPlayer::startTraining( WorkOrder *order, Bool busyOK, AsciiString teamNam
 	* If busyOK is true, it will return a busy factory if there are no idle ones.  This is
 	* used for script invoked teams "push" to the front of the queue. */
 // ------------------------------------------------------------------------------------------------
+namespace
+{
+struct ParallelFactorySearch
+{
+	const ThingTemplate *unit;
+	Bool busyOK;
+	Object *factory;
+};
+
+Bool isUsableParallelFactory(Object *factory)
+{
+	return !factory->isEffectivelyDead() && !factory->isOffMap() && !factory->isDisabled() &&
+		!factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && !factory->testStatus(OBJECT_STATUS_SOLD) &&
+		factory->getProductionUpdateInterface();
+}
+
+void findOwnedParallelFactory(Object *factory, void *context)
+{
+	ParallelFactorySearch &search = *static_cast<ParallelFactorySearch *>(context);
+	if ((search.factory && search.factory->getProductionUpdateInterface()->getProductionCount() == 0) ||
+		!isUsableParallelFactory(factory))
+	{
+		return;
+	}
+	if ((search.busyOK || factory->getProductionUpdateInterface()->getProductionCount() == 0) &&
+		TheBuildAssistant->isPossibleToMakeUnit(factory, search.unit))
+	{
+		search.factory = factory;
+	}
+}
+
+void collectIdleParallelFactory(Object *factory, void *context)
+{
+	if (isUsableParallelFactory(factory) && factory->getProductionUpdateInterface()->getProductionCount() == 0)
+	{
+		static_cast<std::vector<Object *> *>(context)->push_back(factory);
+	}
+}
+}
+
 Object *AIPlayer::findFactory(const ThingTemplate *thing, Bool busyOK)
 {
 	Object *busyFactory = nullptr; // We prefer a factory that isn't busy.
+	if (m_parallelTeamProduction)
+	{
+		ParallelFactorySearch search = { thing, busyOK, nullptr };
+		m_player->iterateObjects(findOwnedParallelFactory, &search);
+		return search.factory;
+	}
 	for( BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext() )
 	{
 		Object *factory = TheGameLogic->findObjectByID( info->getObjectID() );
@@ -1517,6 +1675,10 @@ Bool AIPlayer::isPossibleToBuildTeam( TeamPrototype *proto, Bool requireIdleFact
 		if (thing) {
 			Int thingCost = thing->calcCostToBuild(m_player);
 			if (nullptr == findFactory(thing, true)) {
+				if (m_parallelTeamProduction && unitInfo[i].minUnits == 0)
+				{
+					continue;
+				}
 				// Couldn't find a factory.
 				return false;
 			}
@@ -1609,14 +1771,14 @@ Bool AIPlayer::selectTeamToReinforce( Int minPriority )
 			}
 		}
 		if (busy) continue;
-		if (proto->getTemplateInfo()->m_automaticallyReinforce && proto->getTemplateInfo()->m_productionPriority>curPriority) {
+		if (proto->getTemplateInfo()->m_productionPriority>curPriority) {
 			// Check the team instances.
 			for (DLINK_ITERATOR<Team> iter = proto->iterate_TeamInstanceList(); !iter.done(); iter.advance())
 			{
 				Team *team = iter.cur();
-				if (team->hasAnyUnits() == false)
+				if (!team->isAutoReinforceEnabled() || !team->hasAnyUnits())
 				{
-					continue; // empty.
+					continue;
 				}
 				const TCreateUnitsInfo *unitInfo = &team->getPrototype()->getTemplateInfo()->m_unitsInfo[0];
 				for( int i=0; i<team->getPrototype()->getTemplateInfo()->m_numUnitsInfo; i++ )
@@ -1914,7 +2076,7 @@ void AIPlayer::buildUpgrade(const AsciiString &upgrade)
 // ------------------------------------------------------------------------------------------------
 /** Build a supply center near a supply source with minimumCash or more resources. */
 // ------------------------------------------------------------------------------------------------
-void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bool buildOnce, Bool ignoreNearbyEnemies)
+void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bool requiresSupplies, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	const ThingTemplate* tTemplate = TheThingFactory->findTemplate(thingName);
 	if (!tTemplate)
@@ -1923,9 +2085,19 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		return;
 	}
 
-	Object *bestSupplyWarehouse = findSupplyCenter(minimumCash);
+	const Bool isSupplyCenter = tTemplate->isKindOf(KINDOF_CASH_GENERATOR);
+	if (isSupplyCenter && isSkirmishAI())
+	{
+		Int functioningCenters = 0;
+		m_player->countObjectsByThingTemplate(1, &tTemplate, TRUE, &functioningCenters, TRUE);
+		if (functioningCenters == 0)
+		{
+			minimumCash = 1;
+		}
+	}
+	Object *bestSupplyWarehouse = findSupplyCenter(minimumCash, isSupplyCenter);
 
-	if (!tTemplate->isKindOf(KINDOF_CASH_GENERATOR)) {
+	if (!isSupplyCenter) {
 		// Build by the current warehouse.
 		Object *curWarehouse = TheGameLogic->findObjectByID(m_curWarehouseID);
 		if (curWarehouse) {
@@ -1934,7 +2106,7 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 	}
 
 
-	if (bestSupplyWarehouse) {
+	if (bestSupplyWarehouse && (!isSupplyCenter || canBuildAtSupplySite(bestSupplyWarehouse->getID()))) {
 		Coord3D location;
 		location = *bestSupplyWarehouse->getPosition();
 		// offset back towards the base.
@@ -1946,11 +2118,14 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		if (!tTemplate->isKindOf(KINDOF_CASH_GENERATOR)) {
 			// It's probably a defensive structure - build towards the enemy.
 			Region2D bounds;
-			Int enemyNdx = TheScriptEngine->getSkirmishEnemyPlayer()->getPlayerIndex();
-			getPlayerStructureBounds(&bounds, enemyNdx);
-			offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
-			offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
-			offset.normalize();
+			Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer();
+			if (enemy)
+			{
+				getPlayerStructureBounds(&bounds, enemy->getPlayerIndex());
+				offset.x = location.x - (bounds.lo.x+bounds.hi.x)*0.5f;
+				offset.y = location.y - (bounds.lo.y+bounds.hi.y)*0.5f;
+				offset.normalize();
+			}
 			radius = bestSupplyWarehouse->getGeometryInfo().getBoundingCircleRadius();
 		}
 		location.x -= offset.x*radius;
@@ -1962,11 +2137,11 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 		}
 
  		// validate the the position to build at is valid
-		Bool valid=false;
+		Bool valid = TheBuildAssistant->isLocationLegalToBuild(&location, tTemplate, angle,
+			BuildAssistant::CLEAR_PATH | BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
+			nullptr, m_player) == LBC_OK;
 		Coord3D newPos = location;
-		if( TheBuildAssistant->isLocationLegalToBuild( &location, tTemplate, angle,
-																									 BuildAssistant::NO_OBJECT_OVERLAP,
-																									 nullptr, m_player ) != LBC_OK ) {
+		if (!valid) {
 			// Warn.
 			const Coord3D *warehouseLocation = bestSupplyWarehouse->getPosition();
 			AsciiString debugMessage;
@@ -2055,8 +2230,12 @@ void AIPlayer::buildBySupplies(Int minimumCash, const AsciiString& thingName, Bo
 			location = newPos;
 		}
 		TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
+		if (!valid)
+		{
+			return;
+		}
 		location.z = 0; // All build list locations are ground relative.
-		m_player->addToPriorityBuildList(thingName, &location, angle, buildOnce, ignoreNearbyEnemies);
+		m_player->addToPriorityBuildList(thingName, &location, angle, bestSupplyWarehouse->getID(), requiresSupplies, buildOnce, ignoreNearbyEnemies);
 		m_curWarehouseID = bestSupplyWarehouse->getID();
 	}
 }
@@ -2082,9 +2261,11 @@ Bool AIPlayer::calcClosestConstructionZoneLocation( const ThingTemplate *constru
 	Real angle = constructTemplate->getPlacementViewAngle();
 
  	// validate the the position to build at is valid
-	Bool valid=false;
+	Bool valid = TheBuildAssistant->isLocationLegalToBuild( location, constructTemplate, angle,
+																												BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP,
+																												nullptr, m_player ) == LBC_OK;
 	Coord3D newPos = *location;
-	if( TheBuildAssistant->isLocationLegalToBuild( location, constructTemplate, angle, BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player ) != LBC_OK )
+	if( !valid )
 	{
 		// Warn.
 		AsciiString bldgName = constructTemplate->getName();
@@ -2185,18 +2366,255 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 		return;
 	}
 
-	// offset back towards the base.
-	Coord2D offset;
-	offset.x = location->x - m_baseCenter.x;
-	offset.y = location->y - m_baseCenter.y;
-	offset.normalize();
+	buildSpecificBuildingNearPosition(tTemplate, location, INVALID_ID, buildOnce, ignoreNearbyEnemies);
+}
 
-	Real angle = tTemplate->getPlacementViewAngle();
+Object *AIPlayer::findActiveSupplyNear(Object *center) const
+{
+	ResourceGatheringManager *manager = m_player->getResourceGatheringManager();
+	Object *assigned = manager ? manager->getAssignedSupplySource(center) : nullptr;
+	if (assigned && canBuildAtSupplySite(assigned->getID()) &&
+		ResourceGatheringManager::isAtSupplySource(center, assigned))
+	{
+		return assigned;
+	}
+	if (!center->isKindOf(KINDOF_STRUCTURE))
+	{
+		return nullptr;
+	}
+	return findActiveSupplyNear(center->getPosition());
+}
+
+Object *AIPlayer::findActiveSupplyNear(const Coord3D *position) const
+{
+	PartitionFilterAcceptByKindOf sourceKind(MAKE_KINDOF_MASK(KINDOF_SUPPLY_SOURCE), KINDOFMASK_NONE);
+	PartitionFilterAlive alive;
+	PartitionFilterOnMap onMap;
+	PartitionFilter *filters[] = { &sourceKind, &alive, &onMap, nullptr };
+	ObjectIterator *sources = ThePartitionManager->iterateObjectsInRange(position, 300.0f,
+		FROM_BOUNDINGSPHERE_2D, filters, ITER_SORTED_NEAR_TO_FAR);
+	MemoryPoolObjectHolder holder(sources);
+	for (Object *source = sources->first(); source; source = sources->next())
+	{
+		if (canBuildAtSupplySite(source->getID()))
+		{
+			return source;
+		}
+	}
+	return nullptr;
+}
+
+Real AIPlayer::getSkirmishPlacementAngle(const ThingTemplate *building, const Coord3D &position, Real fallback) const
+{
+	if (!m_player->isSkirmishAIPlayer() || (!building->isKindOf(KINDOF_FS_BASE_DEFENSE) && !building->isKindOf(KINDOF_MINE)))
+	{
+		return fallback;
+	}
+	Player *enemy = m_player->getCurrentEnemy();
+	if (enemy && enemy->getMpStartIndex() >= 0)
+	{
+		AsciiString name;
+		name.format("Player_%d_Start", enemy->getMpStartIndex() + 1);
+		const Waypoint *start = TheTerrainLogic->getWaypointByName(name);
+		if (start)
+		{
+			const Coord3D &target = *start->getLocation();
+			return WWMath::Atan2(target.y - position.y, target.x - position.x);
+		}
+	}
+	return WWMath::Atan2(position.y - m_baseCenter.y, position.x - m_baseCenter.x);
+}
+
+void AIPlayer::developSecureSite(const ThingTemplate *building, Int reserve, Int limit, const ThingTemplate *supplyType)
+{
+	m_secureDevelopmentEnabled = true;
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (!building || !m_baseCenterSet)
+	{
+		return;
+	}
+
+	const AsciiString &name = building->getName();
+	const Bool superweapon = building->isKindOf(KINDOF_FS_SUPERWEAPON);
+	Object *source = nullptr;
+	if (supplyType)
+	{
+		std::map<ObjectID, UnsignedInt> secureNow;
+		for (Object *center = TheGameLogic->getFirstObject(); center; center = center->getNextObject())
+		{
+			if (center->getTemplate() != supplyType || center->getControllingPlayer() != m_player ||
+				center->isEffectivelyDead() || center->isOffMap() || center->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			{
+				continue;
+			}
+			const Coord3D &pos = *center->getPosition();
+			const Real dx = pos.x - m_baseCenter.x;
+			const Real dy = pos.y - m_baseCenter.y;
+			if (dx * dx + dy * dy < 650.0f * 650.0f)
+			{
+				continue;
+			}
+			Object *warehouse = findActiveSupplyNear(center);
+			if (!warehouse || !isLocationSafe(warehouse->getPosition(), warehouse->getTemplate(), FALSE))
+			{
+				continue;
+			}
+			UnsignedInt since = m_secureSupplySince[warehouse->getID()];
+			if (!since)
+			{
+				since = frame;
+			}
+			secureNow[warehouse->getID()] = since;
+			if (frame < since + 180 * LOGICFRAMES_PER_SECOND || source)
+			{
+				continue;
+			}
+			Bool alreadyDeveloped = false;
+			for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+			{
+				if (info->getTemplateName() == name && info->getSupplySiteSourceID() == warehouse->getID() &&
+					(info->isBuildable() || TheGameLogic->findObjectByID(info->getObjectID())))
+				{
+					alreadyDeveloped = true;
+					break;
+				}
+			}
+			if (!alreadyDeveloped)
+			{
+				source = warehouse;
+			}
+		}
+		m_secureSupplySince.swap(secureNow);
+		if (!source)
+		{
+			return;
+		}
+	}
+	if (isBaseEvacuating() || isBaseThreatened() || (!superweapon && frame < m_nextSecureDevelopment) || !hasBaseBuilder() ||
+		(!supplyType && frame < m_player->getAttackedFrame() + 60 * LOGICFRAMES_PER_SECOND) ||
+		m_player->getMoney()->countMoney() < reserve + building->calcCostToBuild(m_player) ||
+		!m_player->canBuild(building) || !m_player->canBuildMoreOfType(building))
+	{
+		return;
+	}
+	Int count = 0;
+	m_player->countObjectsByThingTemplate(1, &building, TRUE, &count, FALSE);
+	for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+	{
+		if (info->getTemplateName() != name || !info->isBuildable())
+		{
+			continue;
+		}
+		Object *planned = superweapon ? TheGameLogic->findObjectByID(info->getObjectID()) : nullptr;
+		if ((planned && planned->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION)) ||
+			(info->getObjectID() == INVALID_ID &&
+				(!superweapon || info->isPriorityBuild() || info->isAutomaticBuild()) &&
+				(!info->supplySiteRequiresSupplies() || canBuildAtSupplySite(info->getSupplySiteSourceID()))))
+		{
+			return;
+		}
+	}
+	if (count >= limit)
+	{
+		return;
+	}
+	Bool healthyBase = false;
+	for (Object *factory = TheGameLogic->getFirstObject(); factory; factory = factory->getNextObject())
+	{
+		if (factory->getControllingPlayer() == m_player && !factory->isEffectivelyDead() &&
+			!factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) && (factory->isKindOf(KINDOF_FS_WARFACTORY) ||
+				factory->isKindOf(KINDOF_FS_BARRACKS)) &&
+			factory->getBodyModule() && factory->getBodyModule()->getHealth() >= 0.65f * factory->getBodyModule()->getMaxHealth())
+		{
+			healthyBase = true;
+			break;
+		}
+	}
+	if (!healthyBase)
+	{
+		return;
+	}
+	const Coord3D &position = source ? *source->getPosition() : m_baseCenter;
+	if (isLocationSafe(&position, building, FALSE))
+	{
+		const BuildListInfo *before = m_player->getBuildList();
+		buildSpecificBuildingNearPosition(building, &position, source ? source->getID() : INVALID_ID);
+		if (before != m_player->getBuildList())
+		{
+			m_player->getBuildList()->setInitialBuildCashReserve(max(0, reserve));
+			if (!superweapon)
+			{
+				m_nextSecureDevelopment = frame + 55 * LOGICFRAMES_PER_SECOND;
+			}
+			TheScriptEngine->AppendDebugMessage("AI secure development queued", false);
+		}
+	}
+}
+
+void AIPlayer::maintainSupplyTruckDefense(const AsciiString &thingName, Object *truck, Object *source)
+{
+	if (!canBuildAtSupplySite(source->getID()))
+	{
+		return;
+	}
+
+	const ThingTemplate *building = TheThingFactory->findTemplate(thingName);
+	if (!building || !building->isKindOf(KINDOF_STRUCTURE))
+	{
+		return;
+	}
+
+	const Coord3D *sourcePosition = source->getPosition();
+	for (BuildListInfo *info = m_player->getBuildList(); info; info = info->getNext())
+	{
+		if (info->getTemplateName() != thingName)
+		{
+			continue;
+		}
+
+		const ObjectID previousSourceID = info->getSupplySiteSourceID();
+		if (previousSourceID == source->getID())
+		{
+			return;
+		}
+
+		const Object *previousSource = TheGameLogic->findObjectByID(previousSourceID);
+		Bool sameSite;
+		if (previousSource && !previousSource->isEffectivelyDead())
+		{
+			sameSite = ResourceGatheringManager::suppliesShareSite(source, previousSource);
+		}
+		else
+		{
+			const Coord3D *previousPosition = info->getLocation();
+			const Real radius = SUPPLY_CENTER_CLOSE_DIST + source->getGeometryInfo().getBoundingCircleRadius();
+			const Real dx = previousPosition->x - sourcePosition->x;
+			const Real dy = previousPosition->y - sourcePosition->y;
+			sameSite = dx * dx + dy * dy <= radius * radius;
+		}
+
+		if (sameSite)
+		{
+			if (info->supplySiteRequiresSupplies() && !canBuildAtSupplySite(previousSourceID))
+			{
+				info->setSupplySite(source->getID(), TRUE);
+			}
+			return;
+		}
+	}
+
+	buildSpecificBuildingNearPosition(building, truck->getPosition(), source->getID());
+}
+
+void AIPlayer::buildSpecificBuildingNearPosition(const ThingTemplate *tTemplate, const Coord3D *location, ObjectID supplySource, Bool buildOnce, Bool ignoreNearbyEnemies)
+{
+	Real angle = getSkirmishPlacementAngle(tTemplate, *location, tTemplate->getPlacementViewAngle());
 
  	// validate the the position to build at is valid
-	Bool valid=false;
+	const UnsignedInt buildFlags = BuildAssistant::CLEAR_PATH | BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP;
+	Bool valid = TheBuildAssistant->isLocationLegalToBuild( location, tTemplate, angle, buildFlags, nullptr, m_player ) == LBC_OK;
 	Coord3D newPos = *location;
-	if( TheBuildAssistant->isLocationLegalToBuild( location, tTemplate, angle, BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player ) != LBC_OK )
+	if( !valid )
 	{
 		// Warn.
 		AsciiString bldgName = tTemplate->getName();
@@ -2261,7 +2679,11 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 	if( valid )
 	{
 		newPos.z = 0; // All build list locations are ground relative.
-		m_player->addToPriorityBuildList( thingName, &newPos, angle, buildOnce, ignoreNearbyEnemies );
+		m_player->addToPriorityBuildList( tTemplate->getName(), &newPos, angle, supplySource, supplySource != INVALID_ID, buildOnce, ignoreNearbyEnemies );
+		if (supplySource != INVALID_ID && !buildOnce)
+		{
+			m_player->getBuildList()->setNumRebuilds(BuildListInfo::UNLIMITED_REBUILDS);
+		}
 	}
 
 	TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.
@@ -2271,7 +2693,7 @@ void AIPlayer::buildSpecificBuildingNearestTeam( const AsciiString &thingName, c
 // ------------------------------------------------------------------------------------------------
 /** Find a supply center we haven't built a supply depot near yet. */
 // ------------------------------------------------------------------------------------------------
-Object *AIPlayer::findSupplyCenter(Int minimumCash)
+Object *AIPlayer::findSupplyCenter(Int minimumCash, Bool skipPlanned)
 {
 	Object *bestSupplyWarehouse = nullptr;
 	Real bestDistSqr = 0;
@@ -2299,7 +2721,9 @@ Object *AIPlayer::findSupplyCenter(Int minimumCash)
 					continue;
 				}
 
-				if (!ResourceGatheringManager::isSupplySourceAvailable(obj, m_player))
+				Real radius = SUPPLY_CENTER_CLOSE_DIST + obj->getGeometryInfo().getBoundingCircleRadius();
+				if (!ResourceGatheringManager::isSupplySourceAvailable(obj, m_player) ||
+					(skipPlanned && hasSupplyCenterAtSite(obj->getID(), obj->getPosition(), radius, TRUE)))
 				{
 					continue;
 				}
@@ -2429,7 +2853,7 @@ void AIPlayer::updateBridgeRepair()
 		if (m_dozerQueuedForRepair) {
 			return; // we're waiting for one.
 		}
-		dozer = findDozer(&bridgePos);
+		dozer = findDozer(&bridgePos, nullptr, false);
 		if (dozer) {
 			m_repairDozer = dozer->getID();
 			m_repairDozerOrigin = *dozer->getPosition();
@@ -2552,6 +2976,10 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 					order->m_thing = thing;
 					order->m_factoryID = INVALID_ID;
 					order->m_numRequired = count;
+					if (m_parallelTeamProduction)
+					{
+						order->m_required = false;
+					}
 					// prepend to head of list
 					order->m_next = orders;
 					orders = order;
@@ -2733,18 +3161,82 @@ void AIPlayer::processTeamBuilding()
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+void AIPlayer::setParallelTeamProduction(Bool enabled)
+{
+	if (m_parallelTeamProduction != enabled)
+	{
+		m_parallelTeamProduction = enabled;
+		m_teamDelay = 0;
+	}
+}
+
+void AIPlayer::queueParallelTeamUnits(WorkOrder *order, const std::vector<Object *> &factories)
+{
+	Int remaining = order->m_numRequired - order->m_numCompleted - (Int)order->m_parallelAssignments.size();
+	if (order->m_factoryID != INVALID_ID)
+	{
+		--remaining;
+	}
+	for (std::vector<Object *>::const_iterator it = factories.begin(); remaining > 0 && it != factories.end(); ++it)
+	{
+		Object *factory = *it;
+		ProductionUpdateInterface *production = factory->getProductionUpdateInterface();
+		if (production->getProductionCount() != 0 || !TheBuildAssistant->isPossibleToMakeUnit(factory, order->m_thing))
+		{
+			continue;
+		}
+
+		ProductionID productionID = production->requestUniqueUnitID();
+		if (production->queueCreateUnit(order->m_thing, productionID))
+		{
+			WorkOrder::FactoryAssignment assignment = { factory->getID(), productionID };
+			order->m_parallelAssignments.push_back(assignment);
+			--remaining;
+		}
+	}
+}
+
 void AIPlayer::queueUnits()
 {
 
 	queueSupplyTruck();
+
+	std::vector<Object *> factories;
+	if (m_parallelTeamProduction)
+	{
+		m_player->iterateObjects(collectIdleParallelFactory, &factories);
+	}
 
 	// For each member of the current team to build, try to find a faction building to build it.
 	//
 	for ( DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamBuildQueue(); !iter.done(); iter.advance())
 	{
 		TeamInQueue *team = iter.cur();
+		const Bool parallelBuildExpired = m_parallelTeamProduction && team->isBuildTimeExpired();
 		for( WorkOrder *order = team->m_workOrders; order; order = order->m_next )
 		{
+			if (order->m_isResourceGatherer)
+			{
+				order->validateFactory(m_player);
+				Object *factory = TheGameLogic->findObjectByID(order->m_factoryID);
+				ProductionUpdateInterface *production = factory ? factory->getProductionUpdateInterface() : nullptr;
+				if (!production || !production->countUnitTypeInQueue(order->m_thing))
+				{
+					order->m_numCompleted = order->m_numRequired;
+				}
+				continue;
+			}
+
+			if (m_parallelTeamProduction || !order->m_parallelAssignments.empty())
+			{
+				order->validateParallelAssignments(m_player);
+			}
+			if (parallelBuildExpired)
+			{
+				order->validateFactory(m_player);
+				continue;
+			}
+
 			// check if there is a unit on the map that we can steal (recruit) instead of building
 			// @todo: Should this try to alter the home location of the recruiting area to
 			// the center of the team, or to the home area of this player?
@@ -2755,7 +3247,7 @@ void AIPlayer::queueUnits()
 			} else {
 				hasHome = getBaseCenter(&home);
 			}
-			while (order->isWaitingToBuild()) {
+			while (order->isWaitingToBuild() && order->m_numCompleted + (Int)order->m_parallelAssignments.size() < order->m_numRequired) {
 
 				Object *unit = team->m_team->tryToRecruit(order->m_thing, &home, TheAI->getAiData()->m_maxRecruitDistance);
 				if (unit)
@@ -2783,7 +3275,12 @@ void AIPlayer::queueUnits()
 					break;
 				}
 			}
-			if (order->isWaitingToBuild())
+			if (m_parallelTeamProduction && order->m_numRequired > 1)
+			{
+				order->validateFactory(m_player);
+				queueParallelTeamUnits(order, factories);
+			}
+			else if (order->isWaitingToBuild() && order->m_parallelAssignments.empty())
 			{
 
 				// start the creation of a new unit
@@ -2820,7 +3317,8 @@ void AIPlayer::doBaseBuilding()
 			if (m_readyToBuildStructure) {
 				processBaseBuilding();
 			}
-			if (m_buildDelay<1) {	// processBaseBuilding may reset m_buildDelay.
+			if (m_buildDelay<1) {
+				// processBaseBuilding may reset m_buildDelay.
 				m_buildDelay = 2*LOGICFRAMES_PER_SECOND; // check again in 2 seconds.
 			}
 			// Note that this timer gets shortcut when a building is completed.
@@ -2835,7 +3333,8 @@ void AIPlayer::doBaseBuilding()
 void AIPlayer::checkReadyTeams()
 {
 	// See if any ready teams are gathered at their rally point
-	{	// needed to scope iter.  silly ms c++.
+	{
+		// needed to scope iter.  silly ms c++.
 		for ( DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamReadyQueue(); !iter.done(); iter.advance())
 		{
 			TeamInQueue *team = iter.cur();
@@ -2916,7 +3415,8 @@ void AIPlayer::checkReadyTeams()
 void AIPlayer::checkQueuedTeams()
 {
 	// See if any teams are expired.
-	{	// needed to scope iter.  silly ms c++.
+	{
+		// needed to scope iter.  silly ms c++.
 		for ( DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamBuildQueue(); !iter.done(); iter.advance())
 		{
 			TeamInQueue *team = iter.cur();
@@ -2945,7 +3445,8 @@ void AIPlayer::checkQueuedTeams()
 	}
 
 	// See if any teams are ready.
-	{	// needed to scope iter.  silly ms c++.
+	{
+		// needed to scope iter.  silly ms c++.
 		for ( DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamBuildQueue(); !iter.done(); iter.advance())
 		{
 			TeamInQueue *team = iter.cur();
@@ -3090,8 +3591,275 @@ void AIPlayer::doUpgradesAndSkills()
  * Perform computer-controlled player AI
  */
 //DECLARE_PERF_TIMER(AIPlayer_update)
+static Real distanceSquaredToBaseArea(const PolygonTrigger *area, const Coord3D &position)
+{
+	ICoord3D point;
+	point.x = (Int)position.x;
+	point.y = (Int)position.y;
+	point.z = (Int)position.z;
+	if (area->pointInTrigger(point))
+	{
+		return 0.0f;
+	}
+
+	Real nearest = HUGE_VALF;
+	for (Int i = 0; i < area->getNumPoints(); ++i)
+	{
+		const ICoord3D *a = area->getPoint(i);
+		const ICoord3D *b = area->getPoint((i + 1) % area->getNumPoints());
+		const Real x = (Real)(b->x - a->x);
+		const Real y = (Real)(b->y - a->y);
+		const Real lengthSquared = x * x + y * y;
+		const Real fraction = lengthSquared > 0.0f ?
+			max(0.0f, min(1.0f, ((position.x - a->x) * x + (position.y - a->y) * y) / lengthSquared)) : 0.0f;
+		const Real dx = position.x - a->x - fraction * x;
+		const Real dy = position.y - a->y - fraction * y;
+		nearest = min(nearest, dx * dx + dy * dy);
+	}
+	return nearest;
+}
+
+void AIPlayer::setBaseDefense(const AsciiString &area, Real buffer, Int cost)
+{
+	m_baseDefenseArea = area;
+	m_baseDefenseBuffer = max(0.0f, buffer);
+	m_baseDefenseCost = max(0, cost);
+	m_baseThreatened = false;
+	m_baseClearFrame = 0;
+}
+
+void AIPlayer::setBaseEvacuationPower(const AsciiString &area, const AsciiString &power, Real radius, Real seconds)
+{
+	m_baseEvacuationArea = area;
+	for (std::vector<BaseEvacuationPower>::iterator it = m_baseEvacuationPowers.begin(); it != m_baseEvacuationPowers.end(); ++it)
+	{
+		if (it->name == power)
+		{
+			m_baseEvacuationPowers.erase(it);
+			break;
+		}
+	}
+	if (radius > 0.0f && seconds > 0.0f)
+	{
+		BaseEvacuationPower entry;
+		entry.name = power;
+		entry.radius = radius;
+		entry.frames = (UnsignedInt)(seconds * LOGICFRAMES_PER_SECOND);
+		m_baseEvacuationPowers.push_back(entry);
+	}
+}
+
+Bool AIPlayer::findEvacuationDestination(Object *object, const PolygonTrigger *area, Coord3D &destination) const
+{
+	const Coord3D &position = *object->getPosition();
+	AIUpdateInterface *ai = object->getAIUpdateInterface();
+	const UnsignedInt id = (UnsignedInt)object->getID();
+	const Real clearance = (2 + id % 4) * PATHFIND_CELL_SIZE_F;
+	const Real lateralOffset = ((Int)((id / 4) % 5) - 2) * PATHFIND_CELL_SIZE_F;
+	Real nearest = HUGE_VALF;
+	Bool found = false;
+	for (Int i = 0; i < area->getNumPoints(); ++i)
+	{
+		const ICoord3D *a = area->getPoint(i);
+		const ICoord3D *b = area->getPoint((i + 1) % area->getNumPoints());
+		const Real x = (Real)(b->x - a->x);
+		const Real y = (Real)(b->y - a->y);
+		const Real length = WWMath::Sqrt(x * x + y * y);
+		if (length <= 0.0f)
+		{
+			continue;
+		}
+		const Real alongX = x / length;
+		const Real alongY = y / length;
+		const Real along = max(0.0f, min(length,
+			(position.x - a->x) * alongX + (position.y - a->y) * alongY + lateralOffset));
+		for (Int side = -1; side <= 1; side += 2)
+		{
+			Coord3D candidate;
+			candidate.x = a->x + along * alongX - side * clearance * alongY;
+			candidate.y = a->y + along * alongY + side * clearance * alongX;
+			candidate.z = TheTerrainLogic->getGroundHeight(candidate.x, candidate.y);
+			const Real dx = candidate.x - position.x;
+			const Real dy = candidate.y - position.y;
+			if (dx * dx + dy * dy >= nearest || distanceSquaredToBaseArea(area, candidate) <= 0.0f ||
+				!TheAI->pathfinder()->adjustDestination(object, ai->getLocomotorSet(), &candidate) ||
+				distanceSquaredToBaseArea(area, candidate) <= 0.0f)
+			{
+				continue;
+			}
+			const Real adjustedX = candidate.x - position.x;
+			const Real adjustedY = candidate.y - position.y;
+			const Real distance = adjustedX * adjustedX + adjustedY * adjustedY;
+			if (distance < nearest)
+			{
+				nearest = distance;
+				destination = candidate;
+				found = true;
+			}
+		}
+	}
+	return found;
+}
+
+void AIPlayer::onHostilePowerLaunched(const AsciiString &power, const Coord3D &target)
+{
+	for (std::vector<BaseEvacuationPower>::const_iterator it = m_baseEvacuationPowers.begin(); it != m_baseEvacuationPowers.end(); ++it)
+	{
+		if (it->name != power)
+		{
+			continue;
+		}
+		const PolygonTrigger *area = TheTerrainLogic->getTriggerAreaByName(m_baseEvacuationArea);
+		if (!area || distanceSquaredToBaseArea(area, target) > it->radius * it->radius)
+		{
+			return;
+		}
+
+		BaseStrike strike;
+		strike.target = target;
+		strike.radius = it->radius;
+		strike.endFrame = TheGameLogic->getFrame() + it->frames;
+		m_baseStrikes.push_back(strike);
+		for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+		{
+			AIUpdateInterface *ai = object->getAIUpdateInterface();
+			if (object->getControllingPlayer() != m_player || !ai || object->isEffectivelyDead() ||
+				object->isOffMap() || object->isKindOf(KINDOF_IMMOBILE) || object->isKindOf(KINDOF_STRUCTURE) ||
+				object->getContainedBy() || (!object->isKindOf(KINDOF_VEHICLE) && !object->isKindOf(KINDOF_INFANTRY)))
+			{
+				continue;
+			}
+
+			std::vector<EvacuatingUnit>::iterator unit = m_evacuatingUnits.begin();
+			while (unit != m_evacuatingUnits.end() && unit->id != object->getID())
+			{
+				++unit;
+			}
+			if (unit != m_evacuatingUnits.end() || distanceSquaredToBaseArea(area, *object->getPosition()) > 0.0f)
+			{
+				continue;
+			}
+
+			Coord3D destination;
+			if (findEvacuationDestination(object, area, destination))
+			{
+				EvacuatingUnit entry;
+				entry.id = object->getID();
+				entry.home = *object->getPosition();
+				entry.destination = destination;
+				m_evacuatingUnits.push_back(entry);
+				ai->aiMoveToPosition(&destination, CMD_FROM_SCRIPT);
+			}
+		}
+		TheScriptEngine->AppendDebugMessage("AI base evacuation started", false);
+		return;
+	}
+}
+
+void AIPlayer::updateBaseEmergency()
+{
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (frame < m_nextBaseEmergencyCheck)
+	{
+		return;
+	}
+	m_nextBaseEmergencyCheck = frame + LOGICFRAMES_PER_SECOND;
+	for (std::vector<BaseStrike>::iterator it = m_baseStrikes.begin(); it != m_baseStrikes.end(); )
+	{
+		if (frame >= it->endFrame)
+		{
+			it = m_baseStrikes.erase(it);
+		}
+		else
+		{
+			++it;
+		}
+	}
+	for (std::vector<EvacuatingUnit>::const_iterator it = m_evacuatingUnits.begin(); it != m_evacuatingUnits.end(); ++it)
+	{
+		Object *object = TheGameLogic->findObjectByID(it->id);
+		AIUpdateInterface *ai = object ? object->getAIUpdateInterface() : nullptr;
+		if (!ai || object->isEffectivelyDead() || object->getControllingPlayer() != m_player || object->getContainedBy())
+		{
+			continue;
+		}
+		if (m_baseStrikes.empty())
+		{
+			SupplyTruckAIInterface *supplyAI = ai->getSupplyTruckAIInterface();
+			ResourceGatheringManager *resources = m_player->getResourceGatheringManager();
+			DozerAIInterface *dozerAI = ai->getDozerAIInterface();
+			if (supplyAI && resources && (!dozerAI || !dozerAI->isAnyTaskPending()) &&
+				resources->getWorkerSupplyTruck(object))
+			{
+				supplyAI->setForceWantingState(true);
+			}
+			else
+			{
+				ai->aiMoveToPosition(&it->home, CMD_FROM_SCRIPT);
+			}
+		}
+		else
+		{
+			const Real dx = object->getPosition()->x - it->destination.x;
+			const Real dy = object->getPosition()->y - it->destination.y;
+			if (!ai->isMoving() && dx * dx + dy * dy > 4 * PATHFIND_CELL_SIZE_F * PATHFIND_CELL_SIZE_F)
+			{
+				ai->aiMoveToPosition(&it->destination, CMD_FROM_SCRIPT);
+			}
+		}
+	}
+	if (m_baseStrikes.empty() && !m_evacuatingUnits.empty())
+	{
+		m_evacuatingUnits.clear();
+		TheScriptEngine->AppendDebugMessage("AI base evacuation ended", false);
+	}
+
+	const PolygonTrigger *area = m_baseDefenseCost > 0 ? TheTerrainLogic->getTriggerAreaByName(m_baseDefenseArea) : nullptr;
+	if (!area)
+	{
+		return;
+	}
+	Int hostileCost = 0;
+	Int highestThreatCost = 0;
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->isEffectivelyDead() || object->isOffMap() || object->isKindOf(KINDOF_STRUCTURE) ||
+			object->isKindOf(KINDOF_AIRCRAFT) || !object->isAbleToAttack() || object->getContainedBy() ||
+			(!object->isKindOf(KINDOF_VEHICLE) && !object->isKindOf(KINDOF_INFANTRY)) ||
+			m_player->getRelationship(object->getTeam()) != ENEMIES ||
+			object->getShroudedStatus(m_player->getPlayerIndex()) != OBJECTSHROUD_CLEAR ||
+			(object->testStatus(OBJECT_STATUS_STEALTHED) && !object->testStatus(OBJECT_STATUS_DETECTED)))
+		{
+			continue;
+		}
+		if (distanceSquaredToBaseArea(area, *object->getPosition()) <= m_baseDefenseBuffer * m_baseDefenseBuffer)
+		{
+			const Int cost = object->getTemplate()->calcCostToBuild(object->getControllingPlayer());
+			hostileCost += cost;
+			if (cost > highestThreatCost)
+			{
+				highestThreatCost = cost;
+				m_baseDefenseTarget = *object->getPosition();
+			}
+		}
+	}
+	if (hostileCost >= (m_baseThreatened ? m_baseDefenseCost / 2 : m_baseDefenseCost))
+	{
+		m_baseThreatened = true;
+		m_baseClearFrame = frame + 5 * LOGICFRAMES_PER_SECOND;
+	}
+	else if (frame >= m_baseClearFrame)
+	{
+		m_baseThreatened = false;
+	}
+}
+
 void AIPlayer::update()
 {
+	if (m_baseDefenseCost > 0 || !m_baseStrikes.empty())
+	{
+		updateBaseEmergency();
+	}
 	//USE_PERF_TIMER(AIPlayer_update)
 
 	doBaseBuilding();		// See if it's time to build another building.
@@ -3214,7 +3982,8 @@ void AIPlayer::computeCenterAndRadiusOfBase(Coord3D *center, Real *radius)
  */
 Bool AIPlayer::dozerInQueue()
 {
-	{	// needed to scope iter.  silly ms c++.
+	{
+		// needed to scope iter.  silly ms c++.
 		for ( DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamBuildQueue(); !iter.done(); iter.advance())
 		{
 			TeamInQueue *team = iter.cur();
@@ -3288,9 +4057,9 @@ enum GameDifficulty AIPlayer::getAIDifficulty() const
 
 //----------------------------------------------------------------------------------------------------------
 /**
- * Finds a dozer that isn't building or collecting resources.
+ * Finds a builder, falling back to truck workers for construction.
  */
-Object * AIPlayer::findDozer( const Coord3D *pos )
+Object * AIPlayer::findDozer( const Coord3D *pos, const ThingTemplate *plan, Bool recruitTruckWorkers )
 {
 	// Add any factories placed to the build list.
 	Object *obj;
@@ -3298,12 +4067,15 @@ Object * AIPlayer::findDozer( const Coord3D *pos )
 	Bool needDozer = true;
 	Object *closestDozer=nullptr;
 	Real closestDistSqr = 0;
+	Object *closestTruckWorker = nullptr;
+	Real closestTruckWorkerDistSqr = 0;
+	ResourceGatheringManager *resources = m_player->getResourceGatheringManager();
 
 	for( obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject() )
 	{
 
 		Player *owner = obj->getControllingPlayer();
-		if (owner==m_player) {
+		if (owner==m_player && !obj->isEffectivelyDead()) {
 			// See if it's a dozer.
 			if (obj->isKindOf(KINDOF_DOZER)) {
 
@@ -3317,9 +4089,27 @@ Object * AIPlayer::findDozer( const Coord3D *pos )
 				if (dozerAI) {
 					// Since workers can be dozers, hmmm....
 					SupplyTruckAIInterface* supplyTruckAI = ai->getSupplyTruckAIInterface();
+					const Bool isWorker = ai->getWorkerAIInterface() != nullptr;
+					const Bool usable = !obj->isDisabled() && !obj->getContainedBy() && !obj->isOffMap();
+					if (isWorker && resources->getWorkerSupplyTruck(obj))
+					{
+						if (recruitTruckWorkers && usable && !dozerAI->isAnyTaskPending() && obj->getID() != m_repairDozer &&
+							(!plan || TheBuildAssistant->canMakeUnit(obj, plan, false) == CANMAKE_OK))
+						{
+							Real dx = pos->x - obj->getPosition()->x;
+							Real dy = pos->y - obj->getPosition()->y;
+							Real distSqr = dx * dx + dy * dy;
+							if (!closestTruckWorker || distSqr < closestTruckWorkerDistSqr)
+							{
+								closestTruckWorker = obj;
+								closestTruckWorkerDistSqr = distSqr;
+							}
+						}
+						continue;
+					}
 					if( !dozerAI->isAnyTaskPending() && supplyTruckAI ) {
 						// If it is gathering supplies, don't steal it.
-						if (supplyTruckAI->isCurrentlyFerryingSupplies() || supplyTruckAI->isForcedIntoWantingState())
+						if (supplyTruckAI->isOnSupplyAutopilot() || supplyTruckAI->isForcedIntoWantingState())
 						{
 							continue;
 						}
@@ -3328,16 +4118,25 @@ Object * AIPlayer::findDozer( const Coord3D *pos )
 						continue; // don't steal the repair dozer.
 					}
 					needDozer = false; // dozer exists, may be busy.
+
+					// A disabled or contained dozer still counts, so a short EMP does not queue a second one.
+					if (!usable)
+					{
+						continue;
+					}
 					if (dozerAI->isTaskPending(DOZER_TASK_BUILD)) {
 						continue; // already building.
 					}
-					if (!dozerAI->isAnyTaskPending()) {
-						dozer = obj; // prefer an idle dozer
+					if (plan && TheBuildAssistant->canMakeUnit(obj, plan, false) != CANMAKE_OK)
+					{
+						continue;
 					}
-					if (dozer==nullptr) {
-						dozer = obj; // but we'll take one doing stuff.
+					const Bool idle = !dozerAI->isAnyTaskPending() && (!isWorker || ai->isIdle());
+					if (idle || dozer == nullptr)
+					{
+						dozer = obj;
 					}
-					if (dozer && !dozerAI->isAnyTaskPending()) {
+					if (idle) {
 						// Got a good one, track closest.
 						Real distSqr;
 						Real dx, dy;
@@ -3357,10 +4156,17 @@ Object * AIPlayer::findDozer( const Coord3D *pos )
 		}
 
 	}
+	if (closestDozer)
+	{
+		return closestDozer;
+	}
+	if (closestTruckWorker)
+	{
+		return closestTruckWorker;
+	}
 	if (needDozer) {
 		queueDozer();
 	}
-	if (closestDozer) return closestDozer;
 	return dozer;
 }
 
@@ -3379,13 +4185,14 @@ void AIPlayer::crc( Xfer *xfer )
 	* 2: added m_teamSeconds delay.
 	* 3: Added m_curWarehouseID.
 	* 1: Reset back to 1 with major save file changes.
+	* 2: Parallel team production mode.
 */
 // ------------------------------------------------------------------------------------------------
 void AIPlayer::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3545,6 +4352,84 @@ void AIPlayer::xfer( Xfer *xfer )
 	xfer->xferBool( &m_dozerQueuedForRepair );
 	xfer->xferBool( &m_dozerIsRepairing );
 	xfer->xferInt( &m_bridgeTimer );
+	if (version >= 2)
+	{
+		xfer->xferBool(&m_parallelTeamProduction);
+	}
+	if (version >= 3)
+	{
+		xfer->xferAsciiString(&m_baseDefenseArea);
+		xfer->xferAsciiString(&m_baseEvacuationArea);
+		xfer->xferReal(&m_baseDefenseBuffer);
+		xfer->xferInt(&m_baseDefenseCost);
+		xfer->xferBool(&m_baseThreatened);
+		xfer->xferCoord3D(&m_baseDefenseTarget);
+		xfer->xferUnsignedInt(&m_baseClearFrame);
+		xfer->xferUnsignedInt(&m_nextBaseEmergencyCheck);
+
+		UnsignedInt count = (UnsignedInt)m_baseEvacuationPowers.size();
+		xfer->xferUnsignedInt(&count);
+		m_baseEvacuationPowers.resize(count);
+		for (UnsignedInt i = 0; i < count; ++i)
+		{
+			xfer->xferAsciiString(&m_baseEvacuationPowers[i].name);
+			xfer->xferReal(&m_baseEvacuationPowers[i].radius);
+			xfer->xferUnsignedInt(&m_baseEvacuationPowers[i].frames);
+		}
+		count = (UnsignedInt)m_baseStrikes.size();
+		xfer->xferUnsignedInt(&count);
+		m_baseStrikes.resize(count);
+		for (UnsignedInt i = 0; i < count; ++i)
+		{
+			xfer->xferCoord3D(&m_baseStrikes[i].target);
+			xfer->xferReal(&m_baseStrikes[i].radius);
+			xfer->xferUnsignedInt(&m_baseStrikes[i].endFrame);
+		}
+		count = (UnsignedInt)m_evacuatingUnits.size();
+		xfer->xferUnsignedInt(&count);
+		m_evacuatingUnits.resize(count);
+		for (UnsignedInt i = 0; i < count; ++i)
+		{
+			xfer->xferObjectID(&m_evacuatingUnits[i].id);
+			xfer->xferCoord3D(&m_evacuatingUnits[i].home);
+			xfer->xferCoord3D(&m_evacuatingUnits[i].destination);
+		}
+	}
+	if (version >= 4)
+	{
+		xfer->xferBool(&m_secureDevelopmentEnabled);
+		xfer->xferUnsignedInt(&m_nextSecureDevelopment);
+		UnsignedInt count = (UnsignedInt)m_secureSupplySince.size();
+		xfer->xferUnsignedInt(&count);
+		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			m_secureSupplySince.clear();
+			for (UnsignedInt i = 0; i < count; ++i)
+			{
+				ObjectID source;
+				UnsignedInt since;
+				xfer->xferObjectID(&source);
+				xfer->xferUnsignedInt(&since);
+				m_secureSupplySince[source] = since;
+			}
+		}
+		else
+		{
+			for (std::map<ObjectID, UnsignedInt>::const_iterator it = m_secureSupplySince.begin(); it != m_secureSupplySince.end(); ++it)
+			{
+				ObjectID source = it->first;
+				UnsignedInt since = it->second;
+				xfer->xferObjectID(&source);
+				xfer->xferUnsignedInt(&since);
+			}
+		}
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_secureDevelopmentEnabled = FALSE;
+		m_nextSecureDevelopment = 0;
+		m_secureSupplySince.clear();
+	}
 
 }
 
@@ -3570,6 +4455,7 @@ TeamInQueue::~TeamInQueue()
 	// If we have a team, activate it.  If it is empty, Team.cpp will remove empty active teams.
 	if (m_team) m_team->setActive();
 	m_workOrders = nullptr;
+
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3610,7 +4496,7 @@ Bool TeamInQueue::isMinimumBuilt()
 
 	for( order = m_workOrders; order; order = order->m_next )
 	{
-		Int count = order->m_numCompleted;
+		Int count = order->m_numCompleted + (Int)order->m_parallelAssignments.size();
 		if (order->m_factoryID != INVALID_ID) {
 			count++; // we have one building.
 		}
@@ -3648,7 +4534,7 @@ Bool TeamInQueue::areBuildsComplete()
 
 	for( order = m_workOrders; order; order = order->m_next )
 	{
-		if (order->m_factoryID != INVALID_ID) {
+		if (order->m_factoryID != INVALID_ID || !order->m_parallelAssignments.empty()) {
 			return false; // we have one building.
 		}
 	}
@@ -3659,7 +4545,12 @@ Bool TeamInQueue::areBuildsComplete()
 // ------------------------------------------------------------------------------------------------
 void TeamInQueue::disband()
 {
-	Team *newTeam = m_team->getPrototype()->getControllingPlayer()->getDefaultTeam();
+	Player *player = m_team->getPrototype()->getControllingPlayer();
+	for (WorkOrder *order = m_workOrders; order; order = order->m_next)
+	{
+		order->cancelParallelAssignments(player);
+	}
+	Team *newTeam = player->getDefaultTeam();
 	AsciiString teamName = m_team->getPrototype()->getName();
 	teamName.concat(" - team disbanded, build time expired.");
 	TheScriptEngine->AppendDebugMessage(teamName, false);
@@ -3810,6 +4701,55 @@ void WorkOrder::validateFactory( Player *thisPlayer )
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
+Bool WorkOrder::completeParallelAssignment(ObjectID factoryID, Int productionID)
+{
+	for (std::vector<FactoryAssignment>::iterator it = m_parallelAssignments.begin(); it != m_parallelAssignments.end(); ++it)
+	{
+		if (it->factoryID == factoryID && it->productionID == productionID)
+		{
+			m_parallelAssignments.erase(it);
+			return true;
+		}
+	}
+	return false;
+}
+
+void WorkOrder::validateParallelAssignments(Player *player)
+{
+	for (std::vector<FactoryAssignment>::iterator it = m_parallelAssignments.begin(); it != m_parallelAssignments.end(); )
+	{
+		Object *factory = TheGameLogic->findObjectByID(it->factoryID);
+		ProductionUpdateInterface *production = factory && factory->getControllingPlayer() == player ? factory->getProductionUpdateInterface() : nullptr;
+		const ProductionEntry *entry = production ? production->firstProduction() : nullptr;
+		while (entry && entry->getProductionID() != it->productionID)
+		{
+			entry = production->nextProduction(entry);
+		}
+		if (entry)
+		{
+			++it;
+		}
+		else
+		{
+			it = m_parallelAssignments.erase(it);
+		}
+	}
+}
+
+void WorkOrder::cancelParallelAssignments(Player *player)
+{
+	for (std::vector<FactoryAssignment>::const_iterator it = m_parallelAssignments.begin(); it != m_parallelAssignments.end(); ++it)
+	{
+		Object *factory = TheGameLogic->findObjectByID(it->factoryID);
+		ProductionUpdateInterface *production = factory && factory->getControllingPlayer() == player ? factory->getProductionUpdateInterface() : nullptr;
+		if (production)
+		{
+			production->cancelUnitCreate((ProductionID)it->productionID);
+		}
+	}
+	m_parallelAssignments.clear();
+}
+
 void WorkOrder::crc( Xfer *xfer )
 {
 
@@ -3818,13 +4758,14 @@ void WorkOrder::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info:
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: Parallel factory assignments. */
 // ------------------------------------------------------------------------------------------------
 void WorkOrder::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -3848,6 +4789,18 @@ void WorkOrder::xfer( Xfer *xfer )
 
 	// is resource gatherer
 	xfer->xferBool( &m_isResourceGatherer );
+
+	if (version >= 2)
+	{
+		UnsignedShort assignmentCount = (UnsignedShort)m_parallelAssignments.size();
+		xfer->xferUnsignedShort(&assignmentCount);
+		m_parallelAssignments.resize(assignmentCount);
+		for (UnsignedShort i = 0; i < assignmentCount; ++i)
+		{
+			xfer->xferObjectID(&m_parallelAssignments[i].factoryID);
+			xfer->xferInt(&m_parallelAssignments[i].productionID);
+		}
+	}
 
 }
 
@@ -3913,10 +4866,7 @@ void AIPlayer::getPlayerStructureBounds(Region2D *bounds, Int playerNdx, Bool co
 					}
 					else
 					{
-						if (objBounds.lo.x>pos.x) objBounds.lo.x = pos.x;
-						if (objBounds.lo.y>pos.y) objBounds.lo.y = pos.y;
-						if (objBounds.hi.x<pos.x) objBounds.hi.x = pos.x;
-						if (objBounds.hi.y<pos.y) objBounds.hi.y = pos.y;
+						objBounds.uniteWith(pos.asCoord2D());
 					}
 					if (firstStructure)
 					{
@@ -3926,10 +4876,7 @@ void AIPlayer::getPlayerStructureBounds(Region2D *bounds, Int playerNdx, Bool co
 					}
 					else
 					{
-						if (bounds->lo.x>pos.x) bounds->lo.x = pos.x;
-						if (bounds->lo.y>pos.y) bounds->lo.y = pos.y;
-						if (bounds->hi.x<pos.x) bounds->hi.x = pos.x;
-						if (bounds->hi.y<pos.y) bounds->hi.y = pos.y;
+						bounds->uniteWith(pos.asCoord2D());
 					}
 				}
 			}

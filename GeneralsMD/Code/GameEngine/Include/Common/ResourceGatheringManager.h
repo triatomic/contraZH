@@ -57,6 +57,7 @@ public:
 
 	Object *findFreeSupplySource( Object *mover, const Coord3D *position, Int minimumCash );
 	static Bool isSupplySourceAvailable( Object *source, const Player *player, const Object *mover = nullptr, Bool separateSources = false );
+	static Bool suppliesShareSite( const Object *source, const Object *other );
 	static Bool isAtSupplySource( const Object *mover, const Object *source );
 	void manageSupplyTruck( Object *truck );
 	Bool hasFreeSupplySource( const Player *player, Int minimumCash );

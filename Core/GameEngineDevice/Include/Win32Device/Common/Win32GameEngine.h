@@ -37,12 +37,13 @@
 #include "GameClient/ParticleSys.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/NetworkInterface.h"
+#if !defined(GENONLINE)
 #include "MilesAudioDevice/MilesAudioManager.h"
+#endif
 #include "Win32Device/Common/Win32LocalFileSystem.h"
 #include "W3DDevice/Common/W3DModuleFactory.h"
 #include "W3DDevice/GameLogic/W3DGameLogic.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
-#include "W3DDevice/GameClient/W3DWebBrowser.h"
 #include "W3DDevice/Common/W3DFunctionLexicon.h"
 #include "W3DDevice/Common/W3DRadar.h"
 #include "W3DDevice/Common/W3DThingFactory.h"
@@ -65,7 +66,16 @@ public:
 	virtual void reset() override;															///< reset engine
 	virtual void update() override;														///< update the game engine
 	virtual void serviceWindowsOS() override;									///< allow windows maintenance in background
+	virtual void setBusyState(Bool busyDisplay, Bool busySystem) override;	///< tell the OS to keep the display and/or system awake
+	virtual OSDisplayButtonType displayWarningBox(AsciiString p, AsciiString m, UnsignedInt buttonFlags, UnsignedInt otherFlags) override;
 
+#if defined(GENONLINE)
+	static Bool shouldKeepRunningInBackground();								///< network games and online sessions never stop for the window state
+	Bool stepFrameFromModalLoop();														///< runs one frame from a Windows modal loop, FALSE if it must not
+	void releaseInputForModalLoop();													///< drops the held input state when a Windows modal loop starts or ends
+	virtual Bool isInputSuspended() override { return m_isInModalStep; }	///< a modal loop frame never reads the input
+
+#endif
 protected:
 
 	virtual GameLogic *createGameLogic() override;							///< factory for game logic
@@ -77,13 +87,16 @@ protected:
 	virtual ArchiveFileSystem *createArchiveFileSystem() override;	///< factory for archive file system
 	virtual NetworkInterface *createNetwork();				///< Factory for the network
 	virtual Radar *createRadar(Bool dummy) override;						///< Factory for radar
-	virtual WebBrowser *createWebBrowser() override;						///< Factory for embedded browser
 	virtual AudioManager *createAudioManager(Bool dummy) override;				///< Factory for audio device
 	virtual ParticleSystemManager* createParticleSystemManager(Bool dummy) override;
 
 
 protected:
 	UINT m_previousErrorMode;
+#if defined(GENONLINE)
+	Bool m_isAtFrameBoundary;															///< the engine is in the message service that ends the frame
+	Bool m_isInModalStep;																	///< a modal loop runs the frame and pumps the messages
+#endif
 };
 
 // INLINE -----------------------------------------------------------------------------------------
@@ -92,7 +105,7 @@ inline GameClient *Win32GameEngine::createGameClient() { return NEW W3DGameClien
 inline ModuleFactory *Win32GameEngine::createModuleFactory() { return NEW W3DModuleFactory; }
 inline ThingFactory *Win32GameEngine::createThingFactory() { return NEW W3DThingFactory; }
 inline FunctionLexicon *Win32GameEngine::createFunctionLexicon() { return NEW W3DFunctionLexicon; }
-inline LocalFileSystem *Win32GameEngine::createLocalFileSystem() { return NEW Win32LocalFileSystem; }
+inline LocalFileSystem *Win32GameEngine::createLocalFileSystem() { return NEW Win32LocalFileSystem(TRUE); }
 inline ArchiveFileSystem *Win32GameEngine::createArchiveFileSystem() { return NEW BIGFileSystem; }
 inline ParticleSystemManager* Win32GameEngine::createParticleSystemManager(Bool dummy)
 {
@@ -108,10 +121,11 @@ inline Radar *Win32GameEngine::createRadar(Bool dummy)
 		return NEW RadarDummy;
 	return NEW W3DRadar;
 }
-inline WebBrowser *Win32GameEngine::createWebBrowser() { return NEW CComObject<W3DWebBrowser>; }
+#if !defined(GENONLINE)
 inline AudioManager *Win32GameEngine::createAudioManager(Bool dummy)
 {
 	if (dummy)
 		return NEW MilesAudioManagerDummy;
 	return NEW MilesAudioManager;
 }
+#endif

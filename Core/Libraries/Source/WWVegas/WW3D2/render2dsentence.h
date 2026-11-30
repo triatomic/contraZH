@@ -30,8 +30,6 @@
  *                                                                                             *
  *                    $Revision:: 6                                                           $*
  *                                                                                             *
- *---------------------------------------------------------------------------------------------*
- * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #pragma once
@@ -57,6 +55,9 @@ class FontCharsClassCharDataStruct
 public:
 	WCHAR				Value;
 	short				Width;
+#if defined(GENONLINE)
+	short				LeftOffset; // GenOnline @bugfix arcticdolphin 08/11/2026 Columns of left overhang stored before the glyph origin.
+#endif
 	uint8 *			Buffer;
 };
 
@@ -111,6 +112,10 @@ public:
 	void	Blit_Char( WCHAR ch, uint16 *dest_ptr, int dest_stride, int x, int y );
 
 	void	Free_Glyph_Cache();
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 08/11/2026 Retail UI faces resolve to the registered GO UI font while this is on.
+	static void	Set_UI_Font_Substitution( bool enable );
+#endif
 
 private:
 
@@ -122,6 +127,7 @@ private:
 	const FontCharsClassCharDataStruct *	Store_GDI_Char( WCHAR ch );
 	void							Update_Current_Buffer( int char_width );
 	const FontCharsClassCharDataStruct	*	Get_Char_Data( WCHAR ch );
+	const FontCharsClass *			Get_Char_Font( WCHAR ch ) const;
 
 	void							Grow_Unicode_Array( WCHAR ch );
 	void							Free_Character_Arrays();
@@ -153,6 +159,9 @@ private:
 	uint16								FirstUnicodeChar;
 	uint16								LastUnicodeChar;
 	bool									IsBold;
+#if defined(GENONLINE)
+	bool									IsUIFont; // GenOnline @bugfix arcticdolphin 08/11/2026 Set when a retail face resolved to the GO UI font.
+#endif
 };
 
 /*
@@ -211,14 +220,13 @@ public:
 	//
 	void	Build_Sentence (const WCHAR *text, int *hkX, int *hkY);
 	void	Draw_Sentence (uint32 color = 0xFFFFFFFF);
+	bool	Has_Sentence_Data () const						{ return SentenceData.Count () > 0; }
 
 	//
 	//	Texture hint
 	//
 	void	Set_Texture_Size_Hint( int hint )				{ TextureSizeHint = hint; }
 	int	Get_Texture_Size_Hint() const				{ return TextureSizeHint; }
-
-	void	Set_Mono_Spaced( bool onoff )						{ MonoSpaced = onoff; }
 
 private:
 
@@ -275,7 +283,6 @@ private:
 	int													CurrTextureSize;
 	int													TextureSizeHint;
 	SurfaceClass *							CurSurface;
-	bool												MonoSpaced;
 	float												WrapWidth;
 	bool												Centered;			// Determines whether or not to center each line
 	RectClass										ClipRect;

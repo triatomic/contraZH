@@ -33,6 +33,7 @@
 #include "Common/FileSystem.h"
 #include "Common/FramePacer.h"
 #include "Common/GameState.h"
+#include "Common/GameUtility.h"
 #include "Common/LatchRestore.h"
 #include "Common/MessageStream.h"
 #include "Common/PerfTimer.h"
@@ -78,7 +79,7 @@ static HMODULE st_DebugDLL;
 #define DEFINE_PARTICLE_SYSTEM_NAMES 1
 #include "GameClient/ParticleSys.h"
 #include "Common/MapObject.h"
-#include "../../GameEngineDevice/Include/W3DDevice/GameClient/W3DAssetManagerExposed.h"
+#include "WW3D2/assetmgr.h"
 
 static void _addUpdatedParticleSystem( AsciiString particleSystemName );
 static void _appendAllParticleSystems();
@@ -451,6 +452,7 @@ m_fade(FADE_NONE),
 m_freezeByScript(FALSE),
 m_frameObjectCountChanged(0),
 m_closeWindowTimer(0),
+m_letterBoxActive(FALSE),
 m_curFadeFrame(0),
 m_curFadeValue(0.0f),
 m_endGameTimer(0),
@@ -924,6 +926,12 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " build a ";
 	curTemplate->m_uiStrings[2] = " near a supply source with at least ";
 	curTemplate->m_uiStrings[3] = " available resources.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER_WHILE_SUPPLIES_REMAIN];
+	*curTemplate = m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER];
+	curTemplate->m_internalName = "AI_PLAYER_BUILD_SUPPLY_CENTER_WHILE_SUPPLIES_REMAIN";
+	curTemplate->m_uiName = "Player_/AI/Build near a supply source and rebuild while supplies remain.";
+	curTemplate->m_uiStrings[3] = " available resources and rebuild while supplies remain.";
 
   curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM];
 	curTemplate->m_internalName = "AI_PLAYER_BUILD_TYPE_NEAREST_TEAM";
@@ -3686,6 +3694,32 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[2] = " on nearest object of type ";
 	curTemplate->m_uiStrings[3] = ".";
 
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_ENEMY_OBJECTTYPE];
+	curTemplate->m_internalName = "TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_ENEMY_OBJECTTYPE";
+	curTemplate->m_uiName = "Team_/ Use command ability -- all -- nearest enemy object type.";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[2] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = " ";
+	curTemplate->m_uiStrings[1] = " use ";
+	curTemplate->m_uiStrings[2] = " on nearest enemy object of type ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_FRIENDLY_OBJECTTYPE];
+	curTemplate->m_internalName = "TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_FRIENDLY_OBJECTTYPE";
+	curTemplate->m_uiName = "Team_/ Use command ability -- all -- nearest own or allied object type.";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[2] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = " ";
+	curTemplate->m_uiStrings[1] = " use ";
+	curTemplate->m_uiStrings[2] = " on nearest own or allied object of type ";
+	curTemplate->m_uiStrings[3] = ".";
+
  	curTemplate = &m_actionTemplates[ScriptAction::TEAM_PARTIAL_USE_COMMANDBUTTON];
 	curTemplate->m_internalName = "TEAM_PARTIAL_USE_COMMANDBUTTON";
 	curTemplate->m_uiName = "Team_/ Use command ability -- partial -- self.";
@@ -4111,6 +4145,252 @@ void ScriptEngine::init()
 	curTemplate->m_numUiStrings = 2;
 	curTemplate->m_uiStrings[0] = "Build a shipyard ";
 	curTemplate->m_uiStrings[1] = ", at next free shipyard waypoint.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_SET_AUTO_REINFORCE];
+	curTemplate->m_internalName = "TEAM_SET_AUTO_REINFORCE";
+	curTemplate->m_uiName = "Team_/AI/Enable or disable automatic reinforcement.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Set automatic reinforcement for team ";
+	curTemplate->m_uiStrings[1] = " to ";
+	curTemplate->m_uiStrings[2] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_SET_HIT_AND_RUN];
+	curTemplate->m_internalName = "TEAM_SET_HIT_AND_RUN";
+	curTemplate->m_uiName = "Team_/AI/Enable or disable hit-and-run behavior.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Set hit-and-run behavior for team ";
+	curTemplate->m_uiStrings[1] = " to ";
+	curTemplate->m_uiStrings[2] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SET_BASE_DEFENSE];
+	curTemplate->m_internalName = "AI_PLAYER_SET_BASE_DEFENSE";
+	curTemplate->m_uiName = "Skirmish_/Player/Configure base defense";
+	curTemplate->m_numParameters = 4;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[2] = Parameter::REAL;
+	curTemplate->m_parameters[3] = Parameter::INT;
+	curTemplate->m_numUiStrings = 5;
+	curTemplate->m_uiStrings[0] = "Set defense for ";
+	curTemplate->m_uiStrings[1] = " around ";
+	curTemplate->m_uiStrings[2] = " with perimeter buffer ";
+	curTemplate->m_uiStrings[3] = " and enemy cost threshold ";
+	curTemplate->m_uiStrings[4] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SET_BASE_EVACUATION_POWER];
+	curTemplate->m_internalName = "AI_PLAYER_SET_BASE_EVACUATION_POWER";
+	curTemplate->m_uiName = "Skirmish_/Player/Configure evacuation for a special power";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[2] = Parameter::SPECIAL_POWER;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_parameters[4] = Parameter::REAL;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Set evacuation for ";
+	curTemplate->m_uiStrings[1] = " inside ";
+	curTemplate->m_uiStrings[2] = " when targeted by ";
+	curTemplate->m_uiStrings[3] = " with danger radius ";
+	curTemplate->m_uiStrings[4] = " and wait in seconds ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_INTERCEPT_BASE_THREAT];
+	curTemplate->m_internalName = "TEAM_INTERCEPT_BASE_THREAT";
+	curTemplate->m_uiName = "Team_/AI/Intercept the threat to base";
+	curTemplate->m_numParameters = 1;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_numUiStrings = 2;
+	curTemplate->m_uiStrings[0] = "Send ";
+	curTemplate->m_uiStrings[1] = " to intercept the base threat.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_INTERCEPT_VISIBLE_AIRCRAFT];
+	curTemplate->m_internalName = "TEAM_INTERCEPT_VISIBLE_AIRCRAFT";
+	curTemplate->m_uiName = "Skirmish_/Team/Intercept visible aircraft";
+	curTemplate->m_numParameters = 1;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_numUiStrings = 2;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " intercept nearby visible enemy aircraft.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_USE_READY_POWER];
+	curTemplate->m_internalName = "AI_PLAYER_USE_READY_POWER";
+	curTemplate->m_uiName = "Skirmish_/Player/Use a ready special power";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " use ready special power on each ";
+	curTemplate->m_uiStrings[2] = " with button ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES];
+	curTemplate->m_internalName = "AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES";
+	curTemplate->m_uiName = "Skirmish_/Player/Toggle a weapon near enemies";
+	curTemplate->m_numParameters = 4;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_numUiStrings = 5;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " use each ";
+	curTemplate->m_uiStrings[2] = " to toggle button ";
+	curTemplate->m_uiStrings[3] = " when visible enemies are within ";
+	curTemplate->m_uiStrings[4] = " world units.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS];
+	curTemplate->m_internalName = "AI_PLAYER_PLACE_APPROACH_TRAPS";
+	curTemplate->m_uiName = "Skirmish_/Player/Place traps on approach paths";
+	curTemplate->m_numParameters = 6;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_parameters[4] = Parameter::OBJECT_TYPE_LIST;
+	curTemplate->m_parameters[5] = Parameter::INT;
+	curTemplate->m_numUiStrings = 7;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " place traps with each ";
+	curTemplate->m_uiStrings[2] = " using button ";
+	curTemplate->m_uiStrings[3] = " within ";
+	curTemplate->m_uiStrings[4] = " world units. Count ";
+	curTemplate->m_uiStrings[5] = " toward a maximum of ";
+	curTemplate->m_uiStrings[6] = " deployed or in flight.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_RUN_OBJECT_SCRIPT_FOR_TYPE];
+	curTemplate->m_internalName = "PLAYER_RUN_OBJECT_SCRIPT_FOR_TYPE";
+	curTemplate->m_uiName = "Player_/Scripting/Run a subroutine for each object of a type";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::SCRIPT_SUBROUTINE;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "For player ";
+	curTemplate->m_uiStrings[1] = ", run on each ";
+	curTemplate->m_uiStrings[2] = " the subroutine ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::NAMED_USE_COMMAND_BUTTON];
+	curTemplate->m_internalName = "NAMED_USE_COMMAND_BUTTON";
+	curTemplate->m_uiName = "Unit_/Use a command button";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::UNIT;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " use button ";
+	curTemplate->m_uiStrings[2] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_MANAGE_RAID_TRANSPORT];
+	curTemplate->m_internalName = "AI_PLAYER_MANAGE_RAID_TRANSPORT";
+	curTemplate->m_uiName = "Skirmish_/Player/Manage a raid transport";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEAM;
+	curTemplate->m_parameters[2] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[3] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[4] = Parameter::SKIRMISH_WAYPOINT_PATH;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " operate raid team ";
+	curTemplate->m_uiStrings[2] = " with passenger ";
+	curTemplate->m_uiStrings[3] = " and transport ";
+	curTemplate->m_uiStrings[4] = " via the ";
+	curTemplate->m_uiStrings[5] = " approach.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_STAFF_OWNED_STRUCTURES];
+	curTemplate->m_internalName = "TEAM_STAFF_OWNED_STRUCTURES";
+	curTemplate->m_uiName = "Team_/AI/Staff owned structures";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " enter owned ";
+	curTemplate->m_uiStrings[2] = " with free slots.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_DEVELOP_SECURE_SITE];
+	curTemplate->m_internalName = "AI_PLAYER_DEVELOP_SECURE_SITE";
+	curTemplate->m_uiName = "Skirmish_/Player/Develop a secure site";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::INT;
+	curTemplate->m_parameters[3] = Parameter::INT;
+	curTemplate->m_parameters[4] = Parameter::TEXT_STRING;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " build ";
+	curTemplate->m_uiStrings[2] = " with a cash reserve of ";
+	curTemplate->m_uiStrings[3] = " and a limit of ";
+	curTemplate->m_uiStrings[4] = " near a secure supply center type ";
+	curTemplate->m_uiStrings[5] = " (empty for the main base).";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_MAINTAIN_FIXED_SUPPLY_DEFENSE];
+	curTemplate->m_internalName = "TEAM_MAINTAIN_FIXED_SUPPLY_DEFENSE";
+	curTemplate->m_uiName = "Team_/AI/Guard a fixed supply center and build defenses";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " guard a ";
+	curTemplate->m_uiStrings[2] = " and build ";
+	curTemplate->m_uiStrings[3] = " near active supply sites.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SCOUT_BASE_APPROACHES];
+	curTemplate->m_internalName = "AI_PLAYER_SCOUT_BASE_APPROACHES";
+	curTemplate->m_uiName = "Skirmish_/Player/Scout base approaches and remote supplies";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEAM;
+	curTemplate->m_parameters[2] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[3] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[4] = Parameter::SPECIAL_POWER;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " patrol with ";
+	curTemplate->m_uiStrings[2] = " around ";
+	curTemplate->m_uiStrings[3] = " and scan with ";
+	curTemplate->m_uiStrings[4] = " using ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_PLACE_CONSTRUCTION_POWER_NEAR_ENEMY];
+	curTemplate->m_internalName = "TEAM_PLACE_CONSTRUCTION_POWER_NEAR_ENEMY";
+	curTemplate->m_uiName = "Team_/AI/Place a construction power near the enemy base";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[2] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_parameters[4] = Parameter::REAL;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " place ";
+	curTemplate->m_uiStrings[2] = " near ";
+	curTemplate->m_uiStrings[3] = " at a minimum range of ";
+	curTemplate->m_uiStrings[4] = " and a maximum range of ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_MAINTAIN_SUPPLY_TRUCK_DEFENSE];
+	curTemplate->m_internalName = "TEAM_MAINTAIN_SUPPLY_TRUCK_DEFENSE";
+	curTemplate->m_uiName = "Team_/AI/Guard a mobile supply center and maintain a defense.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Have team ";
+	curTemplate->m_uiStrings[1] = " guard its truck and maintain one ";
+	curTemplate->m_uiStrings[2] = " while supplies remain.";
 
 	curTemplate = &m_actionTemplates[ScriptAction::TEAM_MANAGE_SUPPLY_TRUCKS];
 	curTemplate->m_internalName = "TEAM_MANAGE_SUPPLY_TRUCKS";
@@ -5009,6 +5289,64 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[0] = " ";
 	curTemplate->m_uiStrings[1] = " emptied its contents.";
 
+	curTemplate = &m_conditionTemplates[Condition::PLAYER_BELOW_TEAM_PREFIX_LIMIT];
+	curTemplate->m_internalName = "PLAYER_BELOW_TEAM_PREFIX_LIMIT";
+	curTemplate->m_uiName = "Skirmish_/Player/Combined team limit by name prefix";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEXT_STRING;
+	curTemplate->m_parameters[2] = Parameter::INT;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has fewer teams whose names start with ";
+	curTemplate->m_uiStrings[2] = " than ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::PLAYER_BELOW_TOTAL_TEAM_INSTANCES];
+	curTemplate->m_internalName = "PLAYER_BELOW_TOTAL_TEAM_INSTANCES";
+	curTemplate->m_uiName = "Skirmish_/Player/Combined team instance limit";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEAM;
+	curTemplate->m_parameters[2] = Parameter::TEAM;
+	curTemplate->m_parameters[3] = Parameter::TEAM;
+	curTemplate->m_parameters[4] = Parameter::INT;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has fewer instances of ";
+	curTemplate->m_uiStrings[2] = ", ";
+	curTemplate->m_uiStrings[3] = ", and ";
+	curTemplate->m_uiStrings[4] = " combined than ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::TEAM_HAS_HEALTHY_OBJECT_TYPE];
+	curTemplate->m_internalName = "TEAM_HAS_HEALTHY_OBJECT_TYPE";
+	curTemplate->m_uiName = "Team_/Health/Team has an object of a type at a minimum health.";
+	curTemplate->m_numParameters = 4;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::REAL;
+	curTemplate->m_parameters[3] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 5;
+	curTemplate->m_uiStrings[0] = "Team ";
+	curTemplate->m_uiStrings[1] = " has an object of type ";
+	curTemplate->m_uiStrings[2] = " at or above ";
+	curTemplate->m_uiStrings[3] = "% health is ";
+	curTemplate->m_uiStrings[4] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::AI_PLAYER_BASE_RESPONSE_IS_ACTIVE];
+	curTemplate->m_internalName = "AI_PLAYER_BASE_RESPONSE_IS_ACTIVE";
+	curTemplate->m_uiName = "Skirmish_/Player/Base emergency response is active";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_parameters[2] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " selects evacuation (instead of defense) ";
+	curTemplate->m_uiStrings[2] = " and its active state is ";
+	curTemplate->m_uiStrings[3] = ".";
+
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_SPECIAL_POWER_READY];
 	curTemplate->m_internalName = "SKIRMISH_SPECIAL_POWER_READY";
 	curTemplate->m_uiName = "Skirmish_/ Player's special power is ready to fire.";
@@ -5063,6 +5401,41 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " has ";
 	curTemplate->m_uiStrings[2] = " ";
 	curTemplate->m_uiStrings[3] = " within area ";
+
+	curTemplate = &m_conditionTemplates[Condition::NAMED_SPECIAL_POWER_READY];
+	curTemplate->m_internalName = "NAMED_SPECIAL_POWER_READY";
+	curTemplate->m_uiName = "Unit_/Named unit special power is ready";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::UNIT;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Unit ";
+	curTemplate->m_uiStrings[1] = " can use special power button ";
+	curTemplate->m_uiStrings[2] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::PLAYER_UPGRADE_COMPLETED];
+	curTemplate->m_internalName = "PLAYER_UPGRADE_COMPLETED";
+	curTemplate->m_uiName = "Player_/Check whether an upgrade is complete";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::UPGRADE;
+	curTemplate->m_parameters[2] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has completed upgrade ";
+	curTemplate->m_uiStrings[2] = " is ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::AI_PLAYER_HAS_INTERCEPTOR_TARGET];
+	curTemplate->m_internalName = "AI_PLAYER_HAS_INTERCEPTOR_TARGET";
+	curTemplate->m_uiName = "Skirmish_/Player/Has an interceptor opponent or an airborne target";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has a non-GLA opponent, requiring a visible airborne target ";
+	curTemplate->m_uiStrings[2] = ".";
 
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_PLAYER_FACTION];
 	curTemplate->m_internalName = "SKIRMISH_PLAYER_FACTION";
@@ -5399,6 +5772,7 @@ void ScriptEngine::reset()
 	m_numFlags = 1;
 	m_endGameTimer = -1;
 	m_closeWindowTimer = -1;
+	m_letterBoxActive = FALSE;
 
 	m_callingTeam = nullptr;
 	m_callingObject = nullptr;
@@ -5609,7 +5983,11 @@ void ScriptEngine::newMap()
 	m_maxFade = 0.0f;
 	m_fadeFramesIncrease = 0;
 	m_fadeFramesHold = 0;
+#if defined(GENONLINE)
+	m_fadeFramesDecrease = ConvertBaseFramesToFrames(FRAMES_TO_FADE_IN_AT_START);
+#else
 	m_fadeFramesDecrease = FRAMES_TO_FADE_IN_AT_START;
+#endif
 	m_curFadeValue = 0.0f;
 
 }
@@ -5638,6 +6016,9 @@ void ScriptEngine::update()
 	DEBUG_LOG(("\n"));
 */
 #endif
+#endif
+#if defined(GENONLINE)
+	const bool legacyFrameAdvanced = TheGameLogic->HasLegacyFrameAdvanced();
 #endif
 	if (m_firstUpdate) {
 		createNamedCache();
@@ -5686,16 +6067,15 @@ void ScriptEngine::update()
 	for (i=1; i<m_numCounters; i++) {
 		if (m_counters[i].isCountdownTimer) {
 			// If counter has any time left, decrement.  Counters go to -1 and stop.
-#if defined(GENERALS_ONLINE_HIGH_FPS_SERVER)
-			// Script timers count 30 Hz frames, as authored in the map.
-			if (m_counters[i].value >= 0 && TheGameLogic->HasLegacyFrameAdvanced()) {
-				m_counters[i].value--;
-			}
-#else
 			if (m_counters[i].value >= 0) {
+#if defined(GENONLINE)
+				if (legacyFrameAdvanced) {
+					m_counters[i].value--;
+				}
+#else
 				m_counters[i].value--;
-			}
 #endif
+			}
 		}
 	}
 
@@ -5835,31 +6215,40 @@ void ScriptEngine::startQuickEndGameTimer()
 //-------------------------------------------------------------------------------------------------
 /** startEndGameTimer */
 //-------------------------------------------------------------------------------------------------
-#if defined(GENERALS_ONLINE)
+#if defined(GENONLINE)
 void ScriptEngine::startEndGameTimer(bool bExtendForErrorMsg)
+#else
+void ScriptEngine::startEndGameTimer()
+#endif
 {
+#if defined(GENONLINE)
+#if defined(GENONLINE)
 	if (bExtendForErrorMsg)
 	{
-		m_endGameTimer = FRAMES_TO_SHOW_WIN_LOSE_MESSAGE * 5;
+		m_endGameTimer = ConvertBaseFramesToFrames(FRAMES_TO_SHOW_WIN_LOSE_MESSAGE) * 5;
 	}
 	else
 	{
-		m_endGameTimer = FRAMES_TO_SHOW_WIN_LOSE_MESSAGE;
+		m_endGameTimer = ConvertBaseFramesToFrames(FRAMES_TO_SHOW_WIN_LOSE_MESSAGE);
 	}
-}
 #else
-void ScriptEngine::startEndGameTimer()
-{
-	m_endGameTimer = FRAMES_TO_SHOW_WIN_LOSE_MESSAGE;
-}
+	m_endGameTimer = ConvertBaseFramesToFrames(FRAMES_TO_SHOW_WIN_LOSE_MESSAGE);
 #endif
+#else
+	m_endGameTimer = FRAMES_TO_SHOW_WIN_LOSE_MESSAGE;
+#endif
+}
 
 //-------------------------------------------------------------------------------------------------
 /** startCloseWindowTimer */
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::startCloseWindowTimer()
 {
+#if defined(GENONLINE)
+	m_closeWindowTimer = ConvertBaseFramesToFrames(FRAMES_TO_SHOW_WIN_LOSE_MESSAGE);
+#else
 	m_closeWindowTimer = FRAMES_TO_SHOW_WIN_LOSE_MESSAGE;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5953,6 +6342,10 @@ Player *ScriptEngine::getSkirmishEnemyPlayer()
 	Bool is_GeneralsChallengeContext = TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
 	if (m_currentPlayer) {
 		Player *enemy = m_currentPlayer->getCurrentEnemy();
+		if (enemy == nullptr && m_currentPlayer->isSkirmishAIPlayer())
+		{
+			return nullptr;
+		}
 		if (enemy==nullptr) {
 			// get the human player.
 			Int i;
@@ -6954,7 +7347,7 @@ void ScriptEngine::setTimer( ScriptAction *pAction, Bool millisecondTimer, Bool 
 			Real randomValue = pAction->getParameter(2)->getReal();
 			value = GameLogicRandomValue(value, randomValue);
 		}
-#if defined(GENERALS_ONLINE_HIGH_FPS_SERVER)
+#if defined(GENONLINE)
 		m_counters[counterNdx].value = REAL_TO_INT_CEIL(value * (Real)BaseFps);
 #else
 		m_counters[counterNdx].value = REAL_TO_INT_CEIL(ConvertDurationFromMsecsToFrames(value*1000));
@@ -7015,7 +7408,7 @@ void ScriptEngine::adjustTimer( ScriptAction *pAction, Bool millisecondTimer, Bo
 		Real value = pAction->getParameter(0)->getReal();
 		if (!add)
 			value = -value;
-#if defined(GENERALS_ONLINE_HIGH_FPS_SERVER)
+#if defined(GENONLINE)
 		m_counters[counterNdx].value += REAL_TO_INT_CEIL(value * (Real)BaseFps);
 #else
 		m_counters[counterNdx].value += REAL_TO_INT_CEIL(ConvertDurationFromMsecsToFrames(value*1000));
@@ -7515,7 +7908,11 @@ Bool ScriptEngine::isSpeechComplete( const AsciiString& testSpeech, Bool removeF
 		PairAsciiStringUINT newPair;
 		AudioEventRTS event(testSpeech);
 		Real audioLength = TheAudio->getAudioLengthMS(&event);
+#if defined(GENONLINE)
+		UnsignedInt frameCount = ConvertBaseFramesToFrames(REAL_TO_UNSIGNEDINT(ConvertFramesToBaseFramesReal(audioLength / MSEC_PER_LOGICFRAME_REAL)));
+#else
 		UnsignedInt frameCount = REAL_TO_UNSIGNEDINT(audioLength / MSEC_PER_LOGICFRAME_REAL);
+#endif
 
 		newPair.first = testSpeech;
 		newPair.second = frameCount + TheGameLogic->getFrame();
@@ -7550,7 +7947,11 @@ Bool ScriptEngine::isAudioComplete( const AsciiString& testAudio, Bool removeFro
 		PairAsciiStringUINT newPair;
 		AudioEventRTS event(testAudio);
 		Real audioLength = TheAudio->getAudioLengthMS(&event);
+#if defined(GENONLINE)
+		UnsignedInt frameCount = ConvertBaseFramesToFrames(REAL_TO_UNSIGNEDINT(ConvertFramesToBaseFramesReal(audioLength / MSEC_PER_LOGICFRAME_REAL)));
+#else
 		UnsignedInt frameCount = REAL_TO_UNSIGNEDINT(audioLength / MSEC_PER_LOGICFRAME_REAL);
+#endif
 
 		newPair.first = testAudio;
 		newPair.second = frameCount + TheGameLogic->getFrame();
@@ -7581,7 +7982,7 @@ Bool ScriptEngine::isSpecialPowerTriggered( Int playerIndex, const AsciiString& 
 
 	for (ListAsciiStringObjectIDIt findIt = specialList->begin(); findIt != specialList->end(); ++findIt)
 	{
-		AsciiStringObjectIDPair pair = *findIt;
+		const AsciiStringObjectIDPair &pair = *findIt;
 		if (pair.first == completedPower && (sourceObj == INVALID_ID || sourceObj == pair.second))
 		{
 			if (removeFromList) {
@@ -7606,7 +8007,7 @@ Bool ScriptEngine::isSpecialPowerMidway( Int playerIndex, const AsciiString& com
 
 	for (ListAsciiStringObjectIDIt findIt = specialList->begin(); findIt != specialList->end(); ++findIt)
 	{
-		AsciiStringObjectIDPair pair = *findIt;
+		const AsciiStringObjectIDPair &pair = *findIt;
 		if (pair.first == completedPower && (sourceObj == INVALID_ID || sourceObj == pair.second))
 		{
 			if (removeFromList) {
@@ -7631,7 +8032,7 @@ Bool ScriptEngine::isSpecialPowerComplete( Int playerIndex, const AsciiString& c
 
 	for (ListAsciiStringObjectIDIt findIt = specialList->begin(); findIt != specialList->end(); ++findIt)
 	{
-		AsciiStringObjectIDPair pair = *findIt;
+		const AsciiStringObjectIDPair &pair = *findIt;
 		if (pair.first == completedPower && (sourceObj == INVALID_ID || sourceObj == pair.second))
 		{
 			if (removeFromList) {
@@ -7656,7 +8057,7 @@ Bool ScriptEngine::isUpgradeComplete( Int playerIndex, const AsciiString& upgrad
 
 	for (ListAsciiStringObjectIDIt findIt = specialList->begin(); findIt != specialList->end(); ++findIt)
 	{
-		AsciiStringObjectIDPair pair = *findIt;
+		const AsciiStringObjectIDPair &pair = *findIt;
 		if (pair.first == upgrade && (sourceObj == INVALID_ID || sourceObj == pair.second))
 		{
 			if (removeFromList) {
@@ -7773,7 +8174,7 @@ void ScriptEngine::adjustToppleDirection( Object *object, Coord2D *direction)
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::adjustToppleDirection( Object *object, Coord3D *direction)
 {
-	AsciiString objName = object->getName();
+	const AsciiString &objName = object->getName();
 	if (objName.isEmpty() || !direction) {
 		return;
 	}
@@ -7794,7 +8195,7 @@ void ScriptEngine::adjustToppleDirection( Object *object, Coord3D *direction)
 //-------------------------------------------------------------------------------------------------
 Bool ScriptEngine::evaluateConditions( Script *pScript, Team *thisTeam, Player *player )
 {
-	LatchRestore<Team*> latch(m_callingTeam, thisTeam);
+	LatchRestore<Team*> latch(m_callingTeam, thisTeam ? thisTeam : m_callingTeam);
 	if (thisTeam) player = thisTeam->getControllingPlayer();
 	if (player==nullptr) player=m_currentPlayer;
 	LatchRestore<Player*> latch2(m_currentPlayer, player);
@@ -7823,7 +8224,8 @@ Bool ScriptEngine::evaluateConditions( Script *pScript, Team *thisTeam, Player *
 			}
 			pCondition = pCondition->getNext();
 		}
-		if (andTerm) { // The outer list is OR'ed - so any true inner means we are true.
+		if (andTerm) {
+			// The outer list is OR'ed - so any true inner means we are true.
 			testValue = true;
 			break;
 		}
@@ -8022,8 +8424,24 @@ void ScriptEngine::removeAllSequentialScripts(Object *obj)
 
 void ScriptEngine::removeAllSequentialScripts(Team *team)
 {
-	// this function will remove all pending scripts for this team, so just call it.
-	notifyOfTeamDestruction(team);
+	if (!team)
+	{
+		return;
+	}
+
+	VecSequentialScriptPtrIt it;
+	for (it = m_sequentialScripts.begin(); it != m_sequentialScripts.end(); )
+	{
+		SequentialScript *seqScript = *it;
+		if (seqScript && seqScript->m_teamToExecOn == team)
+		{
+			it = cleanupSequentialScript(it, TRUE);
+		}
+		else
+		{
+			++it;
+		}
+	}
 }
 
 void ScriptEngine::notifyOfObjectCreationOrDestruction()
@@ -8033,28 +8451,21 @@ void ScriptEngine::notifyOfObjectCreationOrDestruction()
 
 void ScriptEngine::notifyOfTeamDestruction(Team *teamDestroyed)
 {
-	if (!teamDestroyed) {
+	if (!teamDestroyed)
+	{
 		return;
 	}
 
-	VecSequentialScriptPtrIt it;
-	for (it = m_sequentialScripts.begin(); it != m_sequentialScripts.end(); /* empty */) {
-		SequentialScript *seqScript = (*it);
-		if (!seqScript) {
-			continue;
-		}
-
-		if (seqScript->m_teamToExecOn == teamDestroyed) {
-			it = cleanupSequentialScript(it, TRUE);
-			continue;
-		}
-		++it;
-	}
+	removeAllSequentialScripts(teamDestroyed);
 
 	if (m_callingTeam == teamDestroyed)
+	{
 		m_callingTeam = nullptr;
+	}
 	if (m_conditionTeam == teamDestroyed)
+	{
 		m_conditionTeam = nullptr;
+	}
 }
 
 void ScriptEngine::setSequentialTimer(Object *obj, Int frameCount)
@@ -8258,7 +8669,8 @@ void ScriptEngine::evaluateAndProgressAllSequentialScripts()
 						itAdvanced = true;
 					}
 
-					if (itAdvanced) {	// check to make sure they aren't dead.
+					if (itAdvanced) {
+						// check to make sure they aren't dead.
 						if (obj && obj->isEffectivelyDead()) {
 							it = cleanupSequentialScript(it, true);
 							continue;
@@ -8653,6 +9065,22 @@ void ScriptEngine::doFreezeTime()
 void ScriptEngine::doUnfreezeTime()
 {
 	m_freezeByScript = FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Report the scripted letterbox opening or closing. */
+//-------------------------------------------------------------------------------------------------
+void ScriptEngine::friend_notifyLetterBoxActive(Bool active)
+{
+	m_letterBoxActive = active;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Is the letterbox active right now? */
+//-------------------------------------------------------------------------------------------------
+Bool ScriptEngine::isLetterBoxActive() const
+{
+	return m_letterBoxActive;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -9071,6 +9499,7 @@ void ScriptEngine::setGlobalDifficulty( GameDifficulty difficulty )
 	* 3: Added m_objectsShouldReceiveDifficultyBonus (JKMCD)
 	* 4: current music track info
 	* 5: add ChooseVictimAlwaysUsesNormal
+	* 6: TheSuperHackers @tweak Serialize m_letterBoxActive
 	*/
 // ------------------------------------------------------------------------------------------------
 void ScriptEngine::xfer( Xfer *xfer )
@@ -9078,7 +9507,11 @@ void ScriptEngine::xfer( Xfer *xfer )
 	Int i;
 
 	// version
+#if RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion currentVersion = 5;
+#else
+	const XferVersion currentVersion = 6;
+#endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -9537,6 +9970,18 @@ void ScriptEngine::xfer( Xfer *xfer )
 		m_ChooseVictimAlwaysUsesNormal = false;
 	}
 
+	if (version >= 6)
+	{
+		xfer->xferBool(&m_letterBoxActive);
+	}
+	else
+	{
+		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			m_letterBoxActive = FALSE;
+		}
+	}
+
 	if( xfer->getXferMode() == XFER_LOAD ) {
 		// We are doing a load.  If there is no fade active, do a black fade in to start.
 		if (m_fade == FADE_NONE) {
@@ -9546,7 +9991,11 @@ void ScriptEngine::xfer( Xfer *xfer )
 			m_maxFade = 0.0f;
 			m_fadeFramesIncrease = 0;
 			m_fadeFramesHold = 0;
+#if defined(GENONLINE)
+			m_fadeFramesDecrease = ConvertBaseFramesToFrames(FRAMES_TO_FADE_IN_AT_START);
+#else
 			m_fadeFramesDecrease = FRAMES_TO_FADE_IN_AT_START;
+#endif
 			m_curFadeValue = 0.0f;
 		}
 	}
@@ -9568,6 +10017,8 @@ void ScriptEngine::loadPostProcess()
 		event.setPlayerIndex(ThePlayerList->getLocalPlayer()->getPlayerIndex());
 		TheAudio->addAudioEvent(&event);
 	}
+
+	rts::enableLetterBox(isLetterBoxActive());
 
 }
 
@@ -10013,7 +10464,7 @@ static const std::string F_VOLSPHERERAD	=	"VolSphereRadius";
 static const std::string F_VOLCYLRAD =		"VolCylinderRadius";
 static const std::string F_VOLCYLLEN =		"VolCylinderLength";
 static const std::string F_ISHOLLOW =			"IsHollow";
-static const std::string F_ISXYPLANAR =		"IsGroundAligned";
+static const std::string F_PARTICLEALIGNMENT =		"IsGroundAligned";
 static const std::string F_ISEMITABOVEGROUNDONLY
 																			=		"IsEmitAboveGroundOnly";
 static const std::string F_ISPARTICLEUPTOWARDSEMITTER
@@ -10315,7 +10766,7 @@ void _writeSingleParticleSystem( File *out, ParticleSystemTemplate *templ )
 	}
 
 	thisEntry.append(SEP_HEAD).append(F_ISHOLLOW).append(EQ_WITH_SPACES).append((templ->m_isEmissionVolumeHollow ? STR_TRUE : STR_FALSE)).append(SEP_EOL);
-	thisEntry.append(SEP_HEAD).append(F_ISXYPLANAR).append(EQ_WITH_SPACES).append((templ->m_isGroundAligned ? STR_TRUE : STR_FALSE)).append(SEP_EOL);
+	thisEntry.append(SEP_HEAD).append(F_PARTICLEALIGNMENT).append(EQ_WITH_SPACES).append(GroundAlignmentTypeNames[templ->m_particleAlignment]).append(SEP_EOL);
 	thisEntry.append(SEP_HEAD).append(F_ISEMITABOVEGROUNDONLY).append(EQ_WITH_SPACES).append((templ->m_isEmitAboveGroundOnly ? STR_TRUE : STR_FALSE)).append(SEP_EOL);
 	thisEntry.append(SEP_HEAD).append(F_ISPARTICLEUPTOWARDSEMITTER).append(EQ_WITH_SPACES).append((templ->m_isParticleUpTowardsEmitter ? STR_TRUE : STR_FALSE)).append(SEP_EOL);
 
@@ -10431,7 +10882,8 @@ static void _reloadParticleSystemFromINI( AsciiString particleSystemName )
 			iniFile->nextLine(linebuff, INI_MAX_CHARS_PER_LINE);
 		}
 
-		{	// copy it to a temp file
+		{
+			// copy it to a temp file
 			if (iniFile->eof()) {
 				throw 0;
 			}
@@ -10545,7 +10997,7 @@ static void _updateCurrentParticleCount()
 static void _reloadTextures()
 {
 	// Need no interaction with the particle editor now.
-	ReloadAllTextures();
+	WW3DAssetManager::Get_Instance()->Release_All_Textures();
 }
 
 #ifdef DO_VTUNE_STUFF

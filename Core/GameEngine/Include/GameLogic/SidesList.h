@@ -298,11 +298,16 @@ protected:
 	ObjectID m_objectID;								///< the object on the map instantiated by this info
 	UnsignedInt m_objectTimestamp;			///< frame when object was built
 	Bool		 m_underConstruction;				///< True if being constructed by dozer.
+#if RTS_ZEROHOUR
+	ObjectID m_supplySiteSourceID;
+	Bool m_supplySiteRequiresSupplies;
+	UnsignedInt m_initialBuildCashReserve;
+#endif
 	ObjectID m_resourceGatherers[MAX_RESOURCE_GATHERERS];	///< gatherers for this supply center type building.
 	Bool		 m_isSupplyBuilding;				///< Uses gatherers to get supplies.
 	Int			 m_desiredGatherers;				///< Number of gatherers desired.
 	Int			 m_currentGatherers;				///< Number of gatherers available.
-#if defined(RTS_ZEROHOUR)
+#if RTS_ZEROHOUR
 	Bool     m_buildOnce;
 	Bool     m_ignoreNearbyEnemies;
 #endif
@@ -358,7 +363,7 @@ public:
 	Bool isUnderConstruction() {return m_underConstruction;}
 	void setUnderConstruction(Bool construction) { m_underConstruction=construction;}
 	void markPriorityBuild() {m_priorityBuild = true; }
-#if defined(RTS_ZEROHOUR)
+#if RTS_ZEROHOUR
 	void limitToOneBuild(Bool alreadyBuilt = false)
 	{
 		m_buildOnce = true;
@@ -369,6 +374,15 @@ public:
 	Bool isLimitedToOneBuild() const {return m_buildOnce;}
 	Bool hasUsedOneBuild() const {return m_buildOnce && m_numRebuilds == 0;}
 	Bool isPriorityBuild() {return m_priorityBuild && !hasUsedOneBuild();}
+	ObjectID getSupplySiteSourceID() const { return m_supplySiteSourceID; }
+	Bool supplySiteRequiresSupplies() const { return m_supplySiteRequiresSupplies; }
+	UnsignedInt getInitialBuildCashReserve() const { return m_initialBuildCashReserve; }
+	void setInitialBuildCashReserve(UnsignedInt reserve) { m_initialBuildCashReserve = reserve; }
+	void setSupplySite(ObjectID id, Bool requiresSupplies)
+	{
+		m_supplySiteSourceID = id;
+		m_supplySiteRequiresSupplies = requiresSupplies;
+	}
 #else
 	Bool isPriorityBuild() {return m_priorityBuild;}
 #endif

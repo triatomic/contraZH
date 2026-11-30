@@ -33,6 +33,7 @@
 #include "Common/AudioHandleSpecialValues.h"
 #include "Common/FramePacer.h"
 #include "Common/GameAudio.h"
+#include "Common/GameUtility.h"
 #include "Common/MapObject.h"							// For MAP_XY_FACTOR
 #include "Common/PartitionSolver.h"
 #include "Common/Player.h"
@@ -49,6 +50,7 @@
 #include "GameClient/Anim2D.h"
 #include "GameClient/CampaignManager.h"
 #include "GameClient/CommandXlat.h"
+#include "Common/BuildAssistant.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/Eva.h"
@@ -65,6 +67,7 @@
 #include "GameClient/Snow.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/AIPlayer.h"
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -72,6 +75,7 @@
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/DeliverPayloadAIUpdate.h"
+#include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/TransportContain.h"
@@ -79,6 +83,7 @@
 #include "GameLogic/Module/RailroadGuideAIUpdate.h"
 #include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/ObjectTypes.h"
+#include "GameLogic/SidesList.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptActions.h"
@@ -658,7 +663,7 @@ void ScriptActions::doCreateReinforcements(const AsciiString& team, const AsciiS
 
 		PartitionSolver partition(vecOfUnits, vecOfTransports, PREFER_FAST_SOLUTION);
 		partition.solve();
-		SolutionVec solution = partition.getSolution();
+		const SolutionVec& solution = partition.getSolution();
 		for (size_t i = 0; i < solution.size(); ++i) {
 			Object *unit = TheGameLogic->findObjectByID(solution[i].first);
 			Object *trans = TheGameLogic->findObjectByID(solution[i].second);
@@ -1136,11 +1141,11 @@ void ScriptActions::doBuildBuilding(const AsciiString& buildingType, Bool buildO
 //-------------------------------------------------------------------------------------------------
 /** doBuildSupplyCenter */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doBuildSupplyCenter(const AsciiString& player, const AsciiString& buildingType, Int cash, Bool buildOnce, Bool ignoreNearbyEnemies)
+void ScriptActions::doBuildSupplyCenter(const AsciiString& player, const AsciiString& buildingType, Int cash, Bool requiresSupplies, Bool buildOnce, Bool ignoreNearbyEnemies)
 {
 	Player* thePlayer = TheScriptEngine->getPlayerFromAsciiString(player);
 	if (thePlayer) {
-		thePlayer->buildBySupplies(cash, buildingType, buildOnce, ignoreNearbyEnemies);
+		thePlayer->buildBySupplies(cash, buildingType, requiresSupplies, buildOnce, ignoreNearbyEnemies);
 	}
 }
 
@@ -1556,7 +1561,7 @@ void ScriptActions::doLoadAllTransports(const AsciiString& teamName)
 
 	PartitionSolver partition(vecOfUnits, vecOfTransports, PREFER_FAST_SOLUTION);
 	partition.solve();
-	SolutionVec solution = partition.getSolution();
+	const SolutionVec& solution = partition.getSolution();
 	for (size_t i = 0; i < solution.size(); ++i) {
 		Object *unit = TheGameLogic->findObjectByID(solution[i].first);
 		Object *trans = TheGameLogic->findObjectByID(solution[i].second);
@@ -3040,13 +3045,15 @@ void ScriptActions::doCameraMotionBlurJump(const AsciiString& waypointName, Bool
 		passed = TRUE;
 		if (saturate) {
 			if (!TheTacticalView->setViewFilterMode(FM_VIEW_MB_IN_AND_OUT_SATURATE))
-			{	//failed to set filter so restore default state
+			{
+				//failed to set filter so restore default state
 				TheTacticalView->setViewFilter(FT_NULL_FILTER);
 				passed = FALSE;
 			}
 		} else {
 			if (!TheTacticalView->setViewFilterMode(FM_VIEW_MB_IN_AND_OUT_ALPHA))
-			{	//failed to set filter so restore default state
+			{
+				//failed to set filter so restore default state
 				TheTacticalView->setViewFilter(FT_NULL_FILTER);
 				passed = FALSE;
 			};
@@ -3088,7 +3095,8 @@ void ScriptActions::doCameraMotionBlur(Bool zoomIn, Bool saturate)
 			}
 		}
 		if (!TheTacticalView->setViewFilterMode(mode))
-		{	//failed to set the filter so restore everything to normal
+		{
+			//failed to set the filter so restore everything to normal
 			TheTacticalView->setViewFilter(FT_NULL_FILTER);
 		}
 	}
@@ -3886,16 +3894,8 @@ void ScriptActions::doPlayerExitAllBuildings(const AsciiString& playerName)
 //-------------------------------------------------------------------------------------------------
 void ScriptActions::doLetterBoxMode(Bool startLetterbox)
 {
-	if (startLetterbox)
-	{
-		HideControlBar(TRUE);
-		TheDisplay->enableLetterBox(TRUE);
-	}
-	else
-	{
-		ShowControlBar(FALSE);
-		TheDisplay->enableLetterBox(FALSE);
-	}
+	TheScriptEngine->friend_notifyLetterBoxActive(startLetterbox);
+	rts::enableLetterBox(startLetterbox);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3912,7 +3912,8 @@ void ScriptActions::doBlackWhiteMode(Bool startBWMode, Int frames)
 	else
 	{
 		if ((TheTacticalView->getViewFilterType()) == FT_VIEW_BW_FILTER)
-		{	//mode already set, turn it off
+		{
+			//mode already set, turn it off
 			TheTacticalView->setFadeParameters(frames, -1);
 		}
 	}
@@ -4578,6 +4579,774 @@ void ScriptActions::doTeamUseCommandButtonAbilityOnNamed( const AsciiString& tea
 }
 
 //-------------------------------------------------------------------------------------------------
+static Real scoutingDistanceSquared(const Coord3D &a, const Coord3D &b)
+{
+	const Real dx = a.x - b.x;
+	const Real dy = a.y - b.y;
+	return dx * dx + dy * dy;
+}
+
+class DefensiveButtonTargetFilter : public PartitionFilter
+{
+public:
+	Bool allow(Object *target) override
+	{
+		return !target->getContainedBy() && (target->isKindOf(KINDOF_VEHICLE) ||
+			target->isKindOf(KINDOF_INFANTRY) || target->isKindOf(KINDOF_AIRCRAFT));
+	}
+};
+
+static void useSkirmishRouteOrDefenseButton(Player *player, const ThingTemplate *type, const CommandButton *button,
+	Real threshold, const AsciiString &limitTypes, Int limit)
+{
+	if (!player || !player->isSkirmishAIPlayer() || !type || !button)
+	{
+		return;
+	}
+
+	const Bool toggle = button->getCommandType() == GUI_COMMAND_TOGGLE_FIRE_WEAPON;
+	const Bool positional = BitIsSet(button->getOptions(), NEED_TARGET_POS);
+	const SpecialPowerTemplate *power = button->getSpecialPowerTemplate();
+	ObjectTypes *counted = positional ? TheScriptEngine->getObjectTypes(limitTypes) : nullptr;
+	const PolygonTrigger *homeArea = positional ? TheScriptEngine->getQualifiedTriggerAreaByName("[Skirmish]MyOuterPerimeter") : nullptr;
+	if (positional && (!counted || !homeArea || limit <= 0 || player->getMpStartIndex() < 0))
+	{
+		return;
+	}
+	std::vector<Coord3D> trapSites;
+	if (positional)
+	{
+		Player *enemy = player->getCurrentEnemy();
+		const Char *routes[] = { "Center", "Flank", "Backdoor" };
+		AsciiString labels[6];
+		Int numLabels = 0;
+		for (Int i = 0; i < ARRAY_SIZE(routes); ++i)
+		{
+			labels[numLabels++].format("%s%d", routes[i], player->getMpStartIndex() + 1);
+			if (enemy && enemy->getMpStartIndex() >= 0)
+			{
+				labels[numLabels++].format("%s%d", routes[i], enemy->getMpStartIndex() + 1);
+			}
+		}
+		for (Waypoint *way = TheTerrainLogic->getFirstWaypoint(); way; way = way->getNext())
+		{
+			const Coord3D &position = *way->getLocation();
+			ICoord3D point = { (Int)position.x, (Int)position.y, (Int)position.z };
+			if (homeArea->pointInTrigger(point) || TheTerrainLogic->isUnderwater(position.x, position.y))
+			{
+				continue;
+			}
+			for (Int i = 0; i < numLabels; ++i)
+			{
+				if (TheTerrainLogic->isPurposeOfPath(way, labels[i]))
+				{
+					trapSites.push_back(position);
+					break;
+				}
+			}
+		}
+		if (trapSites.empty())
+		{
+			return;
+		}
+	}
+	Int count = 0;
+	if (counted)
+	{
+		for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+		{
+			if (object->getControllingPlayer() == player && !object->isEffectivelyDead() && counted->isInSet(object->getTemplate()))
+			{
+				++count;
+			}
+		}
+		if (count >= limit)
+		{
+			return;
+		}
+	}
+
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->getTemplate() != type || object->getControllingPlayer() != player || object->isEffectivelyDead() ||
+			object->isOffMap() || object->getContainedBy() || object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+		{
+			continue;
+		}
+		if (toggle)
+		{
+			PartitionFilterPlayerAffiliation hostile(player, ALLOW_ENEMIES, true);
+			PartitionFilterAlive alive;
+			PartitionFilterOnMap onMap;
+			PartitionFilterFairAITarget visible(player);
+			DefensiveButtonTargetFilter targets;
+			PartitionFilter *filters[] = { &hostile, &alive, &onMap, &visible, &targets, nullptr };
+			const Bool enemyNear = ThePartitionManager->getClosestObject(object->getPosition(), threshold, FROM_CENTER_2D, filters) != nullptr;
+			const WeaponSlotType slot = button->getWeaponSlot();
+			const Bool firing = object->isFiringWeaponSlot(slot);
+			if (!enemyNear && firing)
+			{
+				object->stopFiringWeaponSlot(slot);
+			}
+			else if (enemyNear && !firing)
+			{
+				object->doCommandButton(button, CMD_FROM_SCRIPT);
+			}
+			continue;
+		}
+
+		SpecialPowerModuleInterface *module = power ? object->getSpecialPowerModule(power) : nullptr;
+		const UnsignedInt options = button->getOptions() | COMMAND_FIRED_BY_SCRIPT;
+		if (!module || !module->isReadyForCommand(options) || !TheSpecialPowerStore->canUseSpecialPower(object, power))
+		{
+			continue;
+		}
+		if (!positional)
+		{
+			object->doCommandButton(button, CMD_FROM_SCRIPT);
+			continue;
+		}
+
+		AIUpdateInterface *movement = object->getAIUpdateInterface();
+		const Coord3D &origin = *object->getPosition();
+		ICoord3D originPoint = { (Int)origin.x, (Int)origin.y, (Int)origin.z };
+		if (!movement || movement->isMoving() || movement->isAttacking() || !homeArea->pointInTrigger(originPoint) ||
+			player->getMoney()->countMoney() < (UnsignedInt)power->getCost() + 1500)
+		{
+			continue;
+		}
+		const Weapon *launcher = object->getWeaponInWeaponSlot(SECONDARY_WEAPON);
+		if (!launcher)
+		{
+			continue;
+		}
+		const Real minRange = launcher->getTemplate()->getMinimumAttackRange();
+		const Real maxRange = min(threshold, launcher->getAttackRange(object));
+		Coord3D launchPosition;
+		Bool canReposition = false;
+		for (std::vector<Coord3D>::const_iterator site = trapSites.begin(); site != trapSites.end(); ++site)
+		{
+			Coord3D target = *site;
+			target.z = TheTerrainLogic->getGroundHeight(target.x, target.y);
+			const Real distanceSquared = scoutingDistanceSquared(origin, target);
+			if (distanceSquared > (maxRange + 350.0f) * (maxRange + 350.0f))
+			{
+				continue;
+			}
+			Bool nearTrap = false;
+			for (Object *trap = TheGameLogic->getFirstObject(); trap; trap = trap->getNextObject())
+			{
+				if (counted->isInSet(trap->getTemplate()) && !trap->isEffectivelyDead() &&
+					scoutingDistanceSquared(target, *trap->getPosition()) < 175.0f * 175.0f)
+				{
+					nearTrap = true;
+					break;
+				}
+			}
+			if (nearTrap)
+			{
+				continue;
+			}
+			if (distanceSquared >= minRange * minRange && distanceSquared <= maxRange * maxRange)
+			{
+				object->doCommandButtonAtPosition(button, &target, CMD_FROM_SCRIPT);
+				return;
+			}
+			if (!canReposition && distanceSquared > maxRange * maxRange)
+			{
+				const Real offset = (minRange + maxRange) * 0.5f / WWMath::Sqrt(distanceSquared);
+				Coord3D position = { target.x + offset * (origin.x - target.x),
+					target.y + offset * (origin.y - target.y), origin.z };
+				ICoord3D stand = { (Int)position.x, (Int)position.y, (Int)position.z };
+				if (homeArea->pointInTrigger(stand) && !TheTerrainLogic->isUnderwater(position.x, position.y))
+				{
+					position.z = TheTerrainLogic->getGroundHeight(position.x, position.y);
+					launchPosition = position;
+					canReposition = true;
+				}
+			}
+		}
+		if (canReposition)
+		{
+			movement->aiMoveToPosition(&launchPosition, CMD_FROM_AI);
+			return;
+		}
+	}
+}
+
+static void interceptVisibleAircraft(Team *team)
+{
+	Player *player = team ? team->getControllingPlayer() : nullptr;
+	Player *enemy = player ? player->getCurrentEnemy() : nullptr;
+	if (!enemy || !enemy->isPlayerActive() || enemy->getSide().startsWith("GLA"))
+	{
+		return;
+	}
+	for (DLINK_ITERATOR<Object> it = team->iterate_TeamMemberList(); !it.done(); it.advance())
+	{
+		Object *aircraft = it.cur();
+		AIUpdateInterface *ai = aircraft->getAIUpdateInterface();
+		if (!ai || !ai->isIdle() || aircraft->isDisabled() || aircraft->isEffectivelyDead() || aircraft->isOutOfAmmo())
+		{
+			continue;
+		}
+
+		PartitionFilterPlayer enemyOwner(enemy, true);
+		PartitionFilterAcceptByKindOf air(MAKE_KINDOF_MASK(KINDOF_AIRCRAFT), KINDOFMASK_NONE);
+		PartitionFilterFreeOfFog visible(player->getPlayerIndex());
+		PartitionFilterOnMap onMap;
+		PartitionFilterAlive alive;
+		PartitionFilterPossibleToAttack attackable(ATTACK_NEW_TARGET, aircraft, CMD_FROM_SCRIPT);
+		PartitionFilter *filters[] = { &enemyOwner, &air, &visible, &onMap, &alive, &attackable, nullptr };
+		ObjectIterator *objects = ThePartitionManager->iterateObjectsInRange(aircraft, REALLY_FAR, FROM_BOUNDINGSPHERE_2D,
+			filters, ITER_SORTED_NEAR_TO_FAR);
+		MemoryPoolObjectHolder holder(objects);
+		for (Object *target = objects->first(); target; target = objects->next())
+		{
+			if (target->testStatus(OBJECT_STATUS_AIRBORNE_TARGET))
+			{
+				ai->aiAttackObject(target, 1, CMD_FROM_SCRIPT);
+				break;
+			}
+		}
+	}
+}
+
+static void moveRaidTransport(AIUpdateInterface *ai, const Coord3D &position)
+{
+	const Coord3D *goal = ai->getGoalPosition();
+	if (!ai->isMoving() || !goal || scoutingDistanceSquared(*goal, position) > 30.0f * 30.0f)
+	{
+		ai->aiMoveToPosition(&position, CMD_FROM_SCRIPT);
+	}
+}
+
+static void manageRaidTransport(Player *player, Team *team, const ThingTemplate *passengerType,
+	const ThingTemplate *transportType, const AsciiString &route)
+{
+	AIPlayer *ownerAI = player ? player->getAIPlayer() : nullptr;
+	Coord3D home;
+	if (!ownerAI || !ownerAI->getBaseCenter(&home) || !passengerType || !transportType)
+	{
+		return;
+	}
+
+	Object *passenger = nullptr;
+	if (team && team->getControllingPlayer() == player)
+	{
+		for (DLINK_ITERATOR<Object> it = team->iterate_TeamMemberList(); !it.done(); it.advance())
+		{
+			Object *member = it.cur();
+			if (member->getTemplate() == passengerType && !member->isEffectivelyDead())
+			{
+				passenger = member;
+				break;
+			}
+		}
+	}
+
+	Object *transport = nullptr;
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->getControllingPlayer() == player && object->getTemplate() == transportType &&
+			!object->isEffectivelyDead() && !object->isOffMap())
+		{
+			transport = object;
+			break;
+		}
+	}
+	AIUpdateInterface *transportAI = transport ? transport->getAIUpdateInterface() : nullptr;
+	if (!transportAI)
+	{
+		return;
+	}
+	const Real homeDistance = scoutingDistanceSquared(*transport->getPosition(), home);
+	const Real homeRadius = 150.0f;
+	if (!passenger)
+	{
+		if (team && transport->getTeam() == team)
+		{
+			transport->setTeam(player->getDefaultTeam());
+			TheScriptEngine->AppendDebugMessage("Raid transport released to return to base", false);
+		}
+		if (homeDistance > homeRadius * homeRadius)
+		{
+			moveRaidTransport(transportAI, home);
+		}
+		return;
+	}
+
+	if (team->getState() == "Raid Unloading" && passenger->getContainedBy() != transport)
+	{
+		team->setState("Raid On Ground");
+		TheScriptEngine->AppendDebugMessage("Raid passenger unloaded", false);
+		return;
+	}
+	if (team->getState() == "Raid On Ground" || team->getState() == "Raid Ground Fighting")
+	{
+		return;
+	}
+
+	if (passenger->getContainedBy() != transport)
+	{
+		if (homeDistance > homeRadius * homeRadius)
+		{
+			moveRaidTransport(transportAI, home);
+			return;
+		}
+		if (transport->getTeam() != team)
+		{
+			transport->setTeam(team);
+		}
+		AIUpdateInterface *passengerAI = passenger->getAIUpdateInterface();
+		ContainModuleInterface *contain = transport->getContain();
+		if (passengerAI && contain && !passengerAI->isMoving() && contain->isValidContainerFor(passenger, TRUE))
+		{
+			passengerAI->aiEnter(transport, CMD_FROM_SCRIPT);
+		}
+		return;
+	}
+
+	Player *enemy = player->getCurrentEnemy();
+	if (!enemy || enemy->getMpStartIndex() < 0)
+	{
+		return;
+	}
+	AsciiString name;
+	name.format("Player_%d_Start", enemy->getMpStartIndex() + 1);
+	const Waypoint *start = TheTerrainLogic->getWaypointByName(name);
+	if (!start)
+	{
+		return;
+	}
+	Coord3D drop = *start->getLocation();
+	drop.x += (home.x - drop.x) * 0.20f;
+	drop.y += (home.y - drop.y) * 0.20f;
+	name.format("%s%d", route.str(), enemy->getMpStartIndex() + 1);
+	const Waypoint *approach = TheTerrainLogic->getClosestWaypointOnPath(&drop, name);
+	if (approach && scoutingDistanceSquared(*approach->getLocation(), home) > 400.0f * 400.0f)
+	{
+		drop = *approach->getLocation();
+	}
+	if (scoutingDistanceSquared(*transport->getPosition(), drop) <= 90.0f * 90.0f ||
+		team->getState() == "Raid Unloading")
+	{
+		if (team->getState() != "Raid Unloading" || transportAI->isIdle())
+		{
+			team->setState("Raid Unloading");
+			transportAI->aiEvacuate(false, CMD_FROM_SCRIPT);
+		}
+	}
+	else
+	{
+		moveRaidTransport(transportAI, drop);
+	}
+}
+
+static void staffOwnedStructures(Team *team, const ThingTemplate *building)
+{
+	if (!team || !building)
+	{
+		return;
+	}
+	std::map<ObjectID, Int> assigned;
+	Player *player = team->getControllingPlayer();
+	std::vector<Object*> units;
+	for (DLINK_ITERATOR<Team> instance = team->getPrototype()->iterate_TeamInstanceList(); !instance.done(); instance.advance())
+	{
+		for (DLINK_ITERATOR<Object> member = instance.cur()->iterate_TeamMemberList(); !member.done(); member.advance())
+		{
+			units.push_back(member.cur());
+		}
+	}
+	for (size_t i = 0; i < units.size(); ++i)
+	{
+		Object *unit = units[i];
+		AIUpdateInterface *ai = unit->getAIUpdateInterface();
+		if (!ai || unit->getContainedBy() || unit->isEffectivelyDead() || unit->isDisabled())
+		{
+			continue;
+		}
+		const HackInternetAIInterface *hacker = ai->getHackInternetAIInterface();
+		if (!ai->isIdle() && (!hacker || !hacker->isHacking()))
+		{
+			continue;
+		}
+		Object *best = nullptr;
+		Real nearest = HUGE_VALF;
+		Int fewestOccupants = INT_MAX;
+		for (Object *target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
+		{
+			if (target->getTemplate() != building || target->getControllingPlayer() != player ||
+				target->isEffectivelyDead() || target->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+			{
+				continue;
+			}
+			ContainModuleInterface *contain = target->getContain();
+			if (!contain || !contain->isValidContainerFor(unit, TRUE))
+			{
+				continue;
+			}
+			Int occupied = assigned[target->getID()];
+			const ContainedItemsList *occupants = contain->getContainedItemsList();
+			if (occupants)
+			{
+				for (ContainedItemsList::const_iterator occupant = occupants->begin(); occupant != occupants->end(); ++occupant)
+				{
+					if (!(*occupant)->isKindOf(KINDOF_INERT))
+					{
+						++occupied;
+					}
+				}
+			}
+			if (occupied >= contain->getContainMax())
+			{
+				continue;
+			}
+			const Real distance = scoutingDistanceSquared(*target->getPosition(), *unit->getPosition());
+			if (occupied < fewestOccupants || (occupied == fewestOccupants && distance < nearest))
+			{
+				fewestOccupants = occupied;
+				nearest = distance;
+				best = target;
+			}
+		}
+		if (best)
+		{
+			++assigned[best->getID()];
+			ai->aiEnter(best, CMD_FROM_SCRIPT);
+			TheScriptEngine->AppendDebugMessage("AI garrison crew dispatched", false);
+		}
+	}
+}
+
+static void maintainFixedSupplyDefense(Team *team, const ThingTemplate *centerType, const AsciiString &defense)
+{
+	Player *player = team ? team->getControllingPlayer() : nullptr;
+	AIPlayer *aiPlayer = player ? player->getAIPlayer() : nullptr;
+	const Coord3D *teamPosition = team ? team->getEstimateTeamPosition() : nullptr;
+	if (!aiPlayer || !centerType || !teamPosition || aiPlayer->isBaseEvacuating())
+	{
+		return;
+	}
+	Object *guardedCenter = nullptr;
+	Real guardDistance = HUGE_VALF;
+	for (Object *center = TheGameLogic->getFirstObject(); center; center = center->getNextObject())
+	{
+		if (center->getTemplate() != centerType || center->getControllingPlayer() != player ||
+			center->isEffectivelyDead() || center->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+		{
+			continue;
+		}
+		Object *source = aiPlayer->findActiveSupplyNear(center);
+		if (source)
+		{
+			aiPlayer->maintainSupplyTruckDefense(defense, center, source);
+			const Real distance = scoutingDistanceSquared(*teamPosition, *center->getPosition());
+			if (distance < guardDistance)
+			{
+				guardedCenter = center;
+				guardDistance = distance;
+			}
+		}
+	}
+	if (guardedCenter)
+	{
+		for (DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance())
+		{
+			Object *member = iter.cur();
+			AIUpdateInterface *ai = member->getAIUpdateInterface();
+			if (ai && !member->isEffectivelyDead() &&
+				(ai->getGuardTargetType() != GUARDTARGET_OBJECT || ai->getGuardObject() != guardedCenter->getID()))
+			{
+				ai->aiGuardObject(guardedCenter, GUARDMODE_NORMAL, CMD_FROM_SCRIPT);
+			}
+		}
+	}
+}
+
+static void scoutBaseApproaches(Player *player, Team *scouts, const PolygonTrigger *area,
+	const ThingTemplate *scanner, const SpecialPowerTemplate *power)
+{
+	AIPlayer *aiPlayer = player ? player->getAIPlayer() : nullptr;
+	if (!aiPlayer || aiPlayer->isBaseEvacuating() || !area || !area->isValid() || !scanner || !power)
+	{
+		return;
+	}
+
+	std::vector<Object*> scanners;
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->getTemplate() == scanner && object->getControllingPlayer() == player &&
+			!object->isEffectivelyDead() && !object->isOffMap() && !object->getContainedBy())
+		{
+			scanners.push_back(object);
+		}
+	}
+	if (scanners.empty())
+	{
+		return;
+	}
+
+	Coord3D center;
+	area->getCenterPoint(&center);
+	Region3D bounds;
+	TheTerrainLogic->getExtent(&bounds);
+	std::vector<Coord3D> posts;
+	std::vector<Coord3D> targets;
+	for (Int i = 0; i < area->getNumPoints(); ++i)
+	{
+		const ICoord3D *a = area->getPoint(i);
+		const ICoord3D *b = area->getPoint((i + 1) % area->getNumPoints());
+		Coord3D post;
+		post.x = (a->x + b->x) * 0.5f;
+		post.y = (a->y + b->y) * 0.5f;
+		const Real distance = WWMath::Sqrt(scoutingDistanceSquared(post, center));
+		if (distance < 1.0f)
+		{
+			continue;
+		}
+		Coord3D scan;
+		scan.x = post.x + (post.x - center.x) * 320.0f / distance;
+		scan.y = post.y + (post.y - center.y) * 320.0f / distance;
+		if (scan.x > bounds.lo.x && scan.x < bounds.hi.x && scan.y > bounds.lo.y && scan.y < bounds.hi.y)
+		{
+			scan.z = TheTerrainLogic->getGroundHeight(scan.x, scan.y);
+			targets.push_back(scan);
+		}
+		post.x += (center.x - post.x) * 0.15f;
+		post.y += (center.y - post.y) * 0.15f;
+		post.z = TheTerrainLogic->getGroundHeight(post.x, post.y);
+		posts.push_back(post);
+	}
+
+	std::vector<PolygonTrigger*> perimeters;
+	for (PolygonTrigger *trigger = PolygonTrigger::getFirstPolygonTrigger(); trigger; trigger = trigger->getNext())
+	{
+		if (trigger->isValid() && strncmp(trigger->getTriggerName().str(), OUTER_PERIMETER, sizeof(OUTER_PERIMETER) - 1) == 0)
+		{
+			perimeters.push_back(trigger);
+		}
+	}
+	std::vector<Coord3D> supplies;
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (!object->isKindOf(KINDOF_SUPPLY_SOURCE) || object->isEffectivelyDead() || object->isOffMap())
+		{
+			continue;
+		}
+		static const NameKeyType warehouseKey = NAMEKEY("SupplyWarehouseDockUpdate");
+		const SupplyWarehouseDockUpdate *warehouse = (SupplyWarehouseDockUpdate *)object->findUpdateModule(warehouseKey);
+		if (!warehouse || warehouse->getBoxesStored() <= 0)
+		{
+			continue;
+		}
+		const Coord3D &position = *object->getPosition();
+		ICoord3D point;
+		point.x = (Int)position.x;
+		point.y = (Int)position.y;
+		point.z = (Int)position.z;
+		Bool inBase = false;
+		for (size_t i = 0; i < perimeters.size() && !inBase; ++i)
+		{
+			inBase = perimeters[i]->pointInTrigger(point);
+		}
+		if (!inBase)
+		{
+			supplies.push_back(position);
+			targets.push_back(position);
+		}
+	}
+
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (scouts && scouts->getControllingPlayer() == player && !posts.empty())
+	{
+		const size_t leg = frame / (30 * LOGICFRAMES_PER_SECOND);
+		size_t index = 0;
+		for (DLINK_ITERATOR<Object> iter = scouts->iterate_TeamMemberList(); !iter.done(); iter.advance(), ++index)
+		{
+			Object *van = iter.cur();
+			AIUpdateInterface *ai = van->getAIUpdateInterface();
+			if (!ai || !ai->isIdle() || van->isDisabled() || van->isEffectivelyDead() || van->getContainedBy())
+			{
+				continue;
+			}
+			Coord3D destination = posts[(leg + index * (posts.size() / 2)) % posts.size()];
+			if (index == 2 && !supplies.empty())
+			{
+				destination = supplies[leg % supplies.size()];
+				const Real distance = WWMath::Sqrt(scoutingDistanceSquared(destination, center));
+				if (distance > 90.0f)
+				{
+					destination.x += (center.x - destination.x) * 90.0f / distance;
+					destination.y += (center.y - destination.y) * 90.0f / distance;
+					destination.z = TheTerrainLogic->getGroundHeight(destination.x, destination.y);
+				}
+			}
+			if (scoutingDistanceSquared(destination, *van->getPosition()) > 35.0f * 35.0f &&
+				TheAI->pathfinder()->adjustDestination(van, ai->getLocomotorSet(), &destination))
+			{
+				ai->aiMoveToPosition(&destination, CMD_FROM_SCRIPT);
+				TheScriptEngine->AppendDebugMessage("AI radar scout dispatched", false);
+			}
+		}
+	}
+
+	if (targets.empty())
+	{
+		return;
+	}
+	const size_t start = (frame / (10 * LOGICFRAMES_PER_SECOND)) % targets.size();
+	const Real spacing = 2.0f * power->getRadiusCursorRadius();
+	std::vector<Coord3D> scanned;
+	for (size_t i = 0; i < scanners.size(); ++i)
+	{
+		Object *van = scanners[i];
+		SpecialPowerModuleInterface *module = van->getSpecialPowerModule(power);
+		if (!module || !module->isReadyForCommand(COMMAND_FIRED_BY_SCRIPT) || van->isDisabled())
+		{
+			continue;
+		}
+		for (size_t offset = 0; offset < targets.size(); ++offset)
+		{
+			const Coord3D &target = targets[(start + offset) % targets.size()];
+			if (ThePartitionManager->getShroudStatusForPlayer(player->getPlayerIndex(), &target) == CELLSHROUD_CLEAR)
+			{
+				continue;
+			}
+			Bool overlaps = false;
+			for (size_t j = 0; j < scanned.size() && !overlaps; ++j)
+			{
+				overlaps = scoutingDistanceSquared(target, scanned[j]) < spacing * spacing;
+			}
+			if (!overlaps)
+			{
+				van->doSpecialPowerAtLocation(power, &target, INVALID_ANGLE, COMMAND_FIRED_BY_SCRIPT, FALSE);
+				scanned.push_back(target);
+				TheScriptEngine->AppendDebugMessage("AI radar scan ordered", false);
+				break;
+			}
+		}
+	}
+}
+
+static void placeTeamConstructionPowerNearEnemy(Team *team, const CommandButton *button,
+	const PolygonTrigger *area, Real minRange, Real maxRange)
+{
+	Player *enemy = TheScriptEngine->getSkirmishEnemyPlayer();
+	if (!team || !button || !enemy || minRange < 0.0f || maxRange <= minRange ||
+		button->getCommandType() != GUI_COMMAND_SPECIAL_POWER_CONSTRUCT)
+	{
+		return;
+	}
+
+	const ThingTemplate *building = button->getThingTemplate();
+	const SpecialPowerTemplate *power = button->getSpecialPowerTemplate();
+	if (!building || !power)
+	{
+		return;
+	}
+
+	Coord3D center;
+	Real perimeter = 240.0f;
+	if (area && area->isValid())
+	{
+		area->getCenterPoint(&center);
+		perimeter = area->getRadius();
+	}
+	else
+	{
+		AsciiString startName;
+		startName.format("Player_%d_Start", enemy->getMpStartIndex() + 1);
+		const Waypoint *start = TheTerrainLogic->getWaypointByName(startName);
+		if (!start)
+		{
+			return;
+		}
+		center = *start->getLocation();
+	}
+
+	const Real angle = building->getPlacementViewAngle();
+	UnsignedInt buildOptions = BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP |
+		BuildAssistant::NO_PLACEMENT_FEEDBACK;
+	if (!BitIsSet(button->getOptions(), SKIP_CLEAR_PATH_CHECK))
+	{
+		buildOptions |= BuildAssistant::CLEAR_PATH | BuildAssistant::USE_QUICK_PATHFIND;
+	}
+	for (DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance())
+	{
+		Object *launcher = iter.cur();
+		if (launcher->isEffectivelyDead() || launcher->isDisabled())
+		{
+			continue;
+		}
+		SpecialPowerModuleInterface *module = launcher->getSpecialPowerModule(power);
+		if (!module || !module->isReadyForCommand(COMMAND_FIRED_BY_SCRIPT) ||
+			!TheSpecialPowerStore->canUseSpecialPower(launcher, power))
+		{
+			continue;
+		}
+
+		const Coord3D *origin = launcher->getPosition();
+		const Real bearing = WWMath::Atan2(origin->y - center.y, origin->x - center.x);
+		const Real offsets[] = { 0.0f, 0.26f, -0.26f, 0.52f, -0.52f, 0.79f, -0.79f };
+		const Real rings[] = { 0.75f, 0.55f, 0.95f, 0.35f, 1.15f };
+		Coord3D approach;
+		Real approachDistanceSquared = 0.0f;
+		Bool placed = FALSE;
+		for (Int ring = 0; ring < ARRAY_SIZE(rings) && !placed; ++ring)
+		{
+			const Real radius = perimeter * rings[ring];
+			for (Int offset = 0; offset < ARRAY_SIZE(offsets); ++offset)
+			{
+				Coord3D target;
+				target.x = center.x + radius * WWMath::Cos(bearing + offsets[offset]);
+				target.y = center.y + radius * WWMath::Sin(bearing + offsets[offset]);
+				const Real dx = target.x - origin->x;
+				const Real dy = target.y - origin->y;
+				const Real distanceSquared = dx * dx + dy * dy;
+				if (distanceSquared < minRange * minRange ||
+					(distanceSquared > maxRange * maxRange && approachDistanceSquared > 0.0f &&
+						distanceSquared >= approachDistanceSquared))
+				{
+					continue;
+				}
+				target.z = TheTerrainLogic->getGroundHeight(target.x, target.y);
+				if (TheBuildAssistant->isLocationLegalToBuild(&target, building, angle, buildOptions,
+					launcher, launcher->getControllingPlayer()) != LBC_OK)
+				{
+					continue;
+				}
+
+				if (distanceSquared > maxRange * maxRange)
+				{
+					approachDistanceSquared = distanceSquared;
+					approach = target;
+					continue;
+				}
+				launcher->doSpecialPowerAtLocation(power, &target, angle, COMMAND_FIRED_BY_SCRIPT, FALSE);
+				TheScriptEngine->AppendDebugMessage("AI construction power ordered", false);
+				placed = TRUE;
+				break;
+			}
+		}
+
+		AIUpdateInterface *ai = launcher->getAIUpdateInterface();
+		if (!placed && approachDistanceSquared > 0.0f && ai && ai->isIdle())
+		{
+			const Real fraction = 1.0f - (0.85f * maxRange) / WWMath::Sqrt(approachDistanceSquared);
+			approach.x = origin->x + (approach.x - origin->x) * fraction;
+			approach.y = origin->y + (approach.y - origin->y) * fraction;
+			approach.z = TheTerrainLogic->getGroundHeight(approach.x, approach.y);
+			if (TheAI->pathfinder()->adjustDestination(launcher, ai->getLocomotorSet(), &approach))
+			{
+				ai->aiMoveToPosition(&approach, CMD_FROM_SCRIPT);
+			}
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void ScriptActions::doTeamUseCommandButtonAbilityAtWaypoint( const AsciiString& team, const AsciiString& ability, const AsciiString& waypoint )
 {
 	Team *theTeam = TheScriptEngine->getTeamNamed( team );
@@ -4588,8 +5357,21 @@ void ScriptActions::doTeamUseCommandButtonAbilityAtWaypoint( const AsciiString& 
 		return;
 	}
 
-	Waypoint *pWaypoint = TheTerrainLogic->getWaypointByName( waypoint );
-	if( !pWaypoint )
+	Player *owner = theTeam->getControllingPlayer();
+	const Bool home = waypoint == "[Skirmish]MyStart";
+	const Bool enemy = waypoint == "[Skirmish]EnemyStart";
+	AsciiString resolvedWaypoint = waypoint;
+	if (home || enemy)
+	{
+		Player *baseOwner = home ? owner : (owner ? owner->getCurrentEnemy() : nullptr);
+		if (!owner || !owner->isSkirmishAIPlayer() || !baseOwner || baseOwner->getMpStartIndex() < 0)
+		{
+			return;
+		}
+		resolvedWaypoint.format("Player_%d_Start", baseOwner->getMpStartIndex() + 1);
+	}
+	const Waypoint *pWaypoint = TheTerrainLogic->getWaypointByName(resolvedWaypoint);
+	if (!pWaypoint)
 	{
 		return;
 	}
@@ -4612,6 +5394,24 @@ void ScriptActions::doTeamUseCommandButtonAbilityAtWaypoint( const AsciiString& 
 #else
 	theTeam->getTeamAsAIGroup(theGroup.Peek());
 #endif
+	if (home || enemy)
+	{
+		for (DLINK_ITERATOR<Object> it = theTeam->iterate_TeamMemberList(); !it.done(); it.advance())
+		{
+			Object *unit = it.cur();
+			AIUpdateInterface *ai = unit->getAIUpdateInterface();
+			if (!ai || unit->isEffectivelyDead() || unit->isDisabled())
+			{
+				continue;
+			}
+			Coord3D destination = *pWaypoint->getLocation();
+			if (TheAI->pathfinder()->adjustDestination(unit, ai->getLocomotorSet(), &destination))
+			{
+				unit->doCommandButtonAtPosition(commandButton, &destination, CMD_FROM_SCRIPT);
+			}
+		}
+		return;
+	}
 	theGroup->groupDoCommandButtonAtPosition( commandButton, pWaypoint->getLocation(), CMD_FROM_SCRIPT );
 }
 
@@ -5117,7 +5917,8 @@ void ScriptActions::doForceObjectSelection(const AsciiString& teamName, const As
 		}
 
 		if (obj->getTemplate() && obj->getTemplate()->getName() == objectType) {
-			if (bestGuess == nullptr || obj->getID() < bestGuess->getID()) { // lower ID means its newer
+			if (bestGuess == nullptr || obj->getID() < bestGuess->getID()) {
+				// lower ID means its newer
 				bestGuess = obj;
 			}
 		}
@@ -5323,7 +6124,12 @@ void ScriptActions::doMoveUnitTowardsNearest( const AsciiString& unitName, const
 		PartitionFilterPolygonTrigger acceptWithin(trig);
 		PartitionFilterSameMapStatus filterMapStatus(obj);
 
-		PartitionFilter *filters[] = { &thingsToAccept, &acceptWithin, &filterMapStatus, nullptr };
+		PartitionFilter *filters[] = {
+			&thingsToAccept,
+			&acceptWithin,
+			&filterMapStatus,
+			nullptr
+		};
 
 		bestObj = ThePartitionManager->getClosestObject( obj->getPosition(), REALLY_FAR, FROM_CENTER_2D, filters );
 		if( !bestObj )
@@ -5350,7 +6156,12 @@ void ScriptActions::doMoveUnitTowardsNearest( const AsciiString& unitName, const
 				if( thisType )
 				{
 					PartitionFilterThing f2( thisType, true );
-					PartitionFilter *filters[] = { &f2, &acceptWithin, &filterMapStatus, nullptr };
+					PartitionFilter *filters[] = {
+						&f2,
+						&acceptWithin,
+						&filterMapStatus,
+						nullptr
+					};
 
 					Object *obj = ThePartitionManager->getClosestObject( &pos, REALLY_FAR, FROM_CENTER_2D, filters, &dist );
 					if( obj )
@@ -5366,6 +6177,10 @@ void ScriptActions::doMoveUnitTowardsNearest( const AsciiString& unitName, const
 		}
 	}
 
+	if (!bestObj)
+	{
+		return;
+	}
 	ai->chooseLocomotorSet( LOCOMOTORSET_NORMAL );
 	ai->aiMoveToObject( bestObj, CMD_FROM_SCRIPT );
 }
@@ -5407,7 +6222,12 @@ void ScriptActions::doMoveTeamTowardsNearest( const AsciiString& teamName, const
 		return;
 	}
 
-	Coord3D teamPos = *team->getEstimateTeamPosition();
+	const Coord3D *teamPosition = team->getEstimateTeamPosition();
+	if (!teamPosition)
+	{
+		return;
+	}
+	Coord3D teamPos = *teamPosition;
 	PartitionFilterSameMapStatus filterMapStatus( teamObj );
 	PartitionFilterPolygonTrigger acceptWithin( trig );
 	Object *bestObj = nullptr;
@@ -5417,7 +6237,12 @@ void ScriptActions::doMoveTeamTowardsNearest( const AsciiString& teamName, const
 	{
 		//Find the closest specified template.
 		PartitionFilterThing thingsToAccept( templ, true );
-		PartitionFilter *filters[] = { &thingsToAccept, &acceptWithin, &filterMapStatus, nullptr };
+		PartitionFilter *filters[] = {
+			&thingsToAccept,
+			&acceptWithin,
+			&filterMapStatus,
+			nullptr
+		};
 		bestObj = ThePartitionManager->getClosestObject( &teamPos, REALLY_FAR, FROM_CENTER_2D, filters );
 		if (!bestObj)
 		{
@@ -5439,7 +6264,12 @@ void ScriptActions::doMoveTeamTowardsNearest( const AsciiString& teamName, const
 				if( thisType )
 				{
 					PartitionFilterThing thingToAccept( thisType, true );
-					PartitionFilter *filters[] = { &thingToAccept, &acceptWithin, &filterMapStatus, nullptr };
+					PartitionFilter *filters[] = {
+						&thingToAccept,
+						&acceptWithin,
+						&filterMapStatus,
+						nullptr
+					};
 
 					Object *obj = ThePartitionManager->getClosestObject( &teamPos, REALLY_FAR, FROM_CENTER_2D, filters, &dist );
 					if( obj )
@@ -5453,6 +6283,10 @@ void ScriptActions::doMoveTeamTowardsNearest( const AsciiString& teamName, const
 				}
 			}
 		}
+	}
+	if (!bestObj)
+	{
+		return;
 	}
 	for( iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance() )
 	{
@@ -5899,7 +6733,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestBuildingClass( const AsciiStr
 //-------------------------------------------------------------------------------------------------
 /** doTeamUseCommandButtonOnNearestObjectType */
 //-------------------------------------------------------------------------------------------------
-void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString& teamName, const AsciiString& commandAbility, const AsciiString& objectType )
+void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString& teamName, const AsciiString& commandAbility, const AsciiString& objectType, UnsignedInt affiliation, Bool match )
 {
 	Team *team = TheScriptEngine->getTeamNamed(teamName);
 	if (!team) {
@@ -5929,26 +6763,28 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 		return;
 	}
 
+	PartitionFilterPlayerAffiliation filterAffiliation(team->getControllingPlayer(), affiliation, match);
 	Object *bestObj = nullptr;
 
 	//First look for a specific object type (object lists will fail)
 	const ThingTemplate *thingTemplate = TheThingFactory->findTemplate( objectType, FALSE );
 	if( thingTemplate )
 	{
-		PartitionFilterPlayerAffiliation f1(team->getControllingPlayer(), ALLOW_ENEMIES | ALLOW_NEUTRAL, true);
 		PartitionFilterThing f2(thingTemplate, true);
 		PartitionFilterValidCommandButtonTarget f3(srcObj, commandButton, true, CMD_FROM_SCRIPT);
 		PartitionFilterFairAITarget filterFair(team->getControllingPlayer());
 		PartitionFilterSameMapStatus filterMapStatus(srcObj);
-		PartitionFilter *filters[] = { &f1, &f2, &f3, &filterMapStatus, &filterFair, nullptr };
+		PartitionFilter *filters[] = { &filterAffiliation, &f2, &f3, &filterMapStatus, &filterFair, nullptr };
 
 		Coord3D pos;
 		theGroup->getCenter(&pos);
 
 		bestObj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
+#if defined(GENONLINE)
 #if RETAIL_COMPATIBLE_CRC
 		if (!bestObj)
 			return;
+#endif
 #endif
 	}
 	else
@@ -5956,7 +6792,6 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 		ObjectTypes *objectTypes = TheScriptEngine->getObjectTypes( objectType );
 		if( objectTypes )
 		{
-			PartitionFilterPlayerAffiliation f1(team->getControllingPlayer(), ALLOW_ENEMIES | ALLOW_NEUTRAL, true);
 			PartitionFilterValidCommandButtonTarget f3(srcObj, commandButton, true, CMD_FROM_SCRIPT);
 			PartitionFilterFairAITarget filterFair(team->getControllingPlayer());
 			PartitionFilterSameMapStatus f4(srcObj);
@@ -5973,7 +6808,7 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 				if( thisType )
 				{
 					PartitionFilterThing f2( thisType, true );
-					PartitionFilter *filters[] = { &f1, &f2, &f3, &f4, &filterFair, nullptr };
+					PartitionFilter *filters[] = { &filterAffiliation, &f2, &f3, &f4, &filterFair, nullptr };
 
 					Object *obj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters, &dist );
 					if( obj )
@@ -5989,9 +6824,15 @@ void ScriptActions::doTeamUseCommandButtonOnNearestObjectType( const AsciiString
 		}
 	}
 
+#if defined(GENONLINE)
 #if !RETAIL_COMPATIBLE_CRC
 	if (!bestObj)
 		return;
+#endif
+#else
+	if (!bestObj) {
+		return;
+	}
 #endif
 
 	// already been checked for validity
@@ -6061,7 +6902,12 @@ void ScriptActions::doTeamCaptureNearestUnownedFactionUnit( const AsciiString& t
 	Coord3D pos;
 	theGroup->getCenter(&pos);
 
-	PartitionFilter *filters[] = { &f1, &f2, &filterMapStatus, nullptr };
+	PartitionFilter *filters[] = {
+		&f1,
+		&f2,
+		&filterMapStatus,
+		nullptr
+	};
 	Object *obj = ThePartitionManager->getClosestObject(&pos, REALLY_FAR, FROM_CENTER_2D, filters);
 	if (!obj) {
 		return;
@@ -6255,7 +7101,11 @@ void ScriptActions::doOverrideHulkLifetime( Real seconds )
 	else
 	{
 		// Convert real seconds into frames.
+#if defined(GENONLINE)
+		Int frames = ConvertBaseFramesToFrames((Int)ConvertFramesToBaseFramesReal(ConvertDurationFromSecsToFrames(seconds)));
+#else
 		Int frames = (Int)(seconds * LOGICFRAMES_PER_SECOND);
+#endif
 		TheGameLogic->setHulkMaxLifetimeOverride(frames);
 	}
 }
@@ -6502,6 +7352,51 @@ void ScriptActions::doTeamManageSupplyTrucks(const AsciiString& teamName, const 
 			continue;
 		}
 		manager->maintainSupplyWorkers(truck, workerTemplate, workers);
+	}
+}
+
+void ScriptActions::doTeamMaintainSupplyTruckDefense(const AsciiString& teamName, const AsciiString& buildingType)
+{
+	Team *team = TheScriptEngine->getTeamNamed(teamName);
+	Player *player = team ? team->getControllingPlayer() : nullptr;
+	ResourceGatheringManager *manager = player ? player->getResourceGatheringManager() : nullptr;
+	AIPlayer *aiPlayer = player ? player->getAIPlayer() : nullptr;
+	if (!manager || !aiPlayer)
+	{
+		return;
+	}
+
+	Object *truck = nullptr;
+	for (DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance())
+	{
+		Object *member = iter.cur();
+		if (!member->isEffectivelyDead() && member->isKindOf(KINDOF_CASH_GENERATOR) && !member->isKindOf(KINDOF_STRUCTURE))
+		{
+			truck = member;
+			break;
+		}
+	}
+
+	if (!truck)
+	{
+		return;
+	}
+
+	for (DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance())
+	{
+		Object *member = iter.cur();
+		AIUpdateInterface *ai = member->getAIUpdateInterface();
+		if (member != truck && !member->isEffectivelyDead() && ai &&
+			(ai->getGuardTargetType() != GUARDTARGET_OBJECT || ai->getGuardObject() != truck->getID()))
+		{
+			ai->aiGuardObject(truck, GUARDMODE_NORMAL, CMD_FROM_SCRIPT);
+		}
+	}
+
+	Object *source = manager->getAssignedSupplySource(truck);
+	if (source && ResourceGatheringManager::isAtSupplySource(truck, source))
+	{
+		aiPlayer->maintainSupplyTruckDefense(buildingType, truck, source);
 	}
 }
 
@@ -6797,7 +7692,9 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doBuildBuilding(pAction->getParameter(0)->getString(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER:
-			doBuildSupplyCenter(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
+		case ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER_WHILE_SUPPLIES_REMAIN:
+			doBuildSupplyCenter(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt(),
+				pAction->getActionType() == ScriptAction::AI_PLAYER_BUILD_SUPPLY_CENTER_WHILE_SUPPLIES_REMAIN, pAction->isBuildOnce(), pAction->ignoresNearbyEnemies());
 			return;
 		case ScriptAction::AI_PLAYER_BUILD_TYPE_NEAREST_TEAM:
 			doBuildObjectNearestTeam( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), pAction->isBuildOnce(), pAction->ignoresNearbyEnemies() );
@@ -7226,6 +8123,26 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 		case ScriptAction::MAP_SHROUD_ALL:
 			doShroudMapEntire(pAction->getParameter(0)->getString());
 			return;
+		case ScriptAction::TEAM_SET_AUTO_REINFORCE:
+		{
+			Team *team = TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString());
+			if (team)
+			{
+				team->setAutoReinforce(pAction->getParameter(1)->getInt() != 0);
+			}
+			break;
+		}
+
+		case ScriptAction::TEAM_SET_HIT_AND_RUN:
+		{
+			Team *team = TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString());
+			if (team)
+			{
+				team->setHitAndRun(pAction->getParameter(1)->getInt() != 0);
+			}
+			break;
+		}
+
 		case ScriptAction::TEAM_AVAILABLE_FOR_RECRUITMENT:
 			doTeamAvailableForRecruitment(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
 			return;
@@ -7525,6 +8442,7 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doNamedFireWeaponFollowingWaypointPath(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString() );
 			return;
 
+		case ScriptAction::NAMED_USE_COMMAND_BUTTON:
 		case ScriptAction::NAMED_USE_COMMANDBUTTON_ABILITY:
 			doNamedUseCommandButtonAbility( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString() );
 			return;
@@ -7743,7 +8661,13 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doTeamUseCommandButtonOnNearestBuildingClass(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt());
 			return;
 		case ScriptAction::TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_OBJECTTYPE:
-			doTeamUseCommandButtonOnNearestObjectType(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString());
+			doTeamUseCommandButtonOnNearestObjectType(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), ALLOW_ENEMIES | ALLOW_NEUTRAL | ALLOW_ALLIES, true);
+			return;
+		case ScriptAction::TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_ENEMY_OBJECTTYPE:
+			doTeamUseCommandButtonOnNearestObjectType(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), ALLOW_ALLIES | ALLOW_NEUTRAL, false);
+			return;
+		case ScriptAction::TEAM_ALL_USE_COMMANDBUTTON_ON_NEAREST_FRIENDLY_OBJECTTYPE:
+			doTeamUseCommandButtonOnNearestObjectType(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString(), ALLOW_ALLIES, true);
 			return;
 		case ScriptAction::TEAM_PARTIAL_USE_COMMANDBUTTON:
 			doTeamPartialUseCommandButton(pAction->getParameter(0)->getReal(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString());
@@ -7885,6 +8809,156 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 
 		case ScriptAction::TEAM_GUARD_SUPPLY_CENTER:
 			doGuardSupplyCenter(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getInt());
+			return;
+
+		case ScriptAction::AI_PLAYER_SET_BASE_DEFENSE:
+		case ScriptAction::AI_PLAYER_SET_BASE_EVACUATION_POWER:
+		{
+			Player *player = TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString());
+			AIPlayer *ai = player ? player->getAIPlayer() : nullptr;
+			PolygonTrigger *area = TheScriptEngine->getQualifiedTriggerAreaByName(pAction->getParameter(1)->getString());
+			if (ai && area)
+			{
+				if (pAction->getActionType() == ScriptAction::AI_PLAYER_SET_BASE_DEFENSE)
+				{
+					ai->setBaseDefense(area->getTriggerName(), pAction->getParameter(2)->getReal(), pAction->getParameter(3)->getInt());
+				}
+				else
+				{
+					ai->setBaseEvacuationPower(area->getTriggerName(), pAction->getParameter(2)->getString(),
+						pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getReal());
+				}
+			}
+			return;
+		}
+
+		case ScriptAction::TEAM_INTERCEPT_VISIBLE_AIRCRAFT:
+			interceptVisibleAircraft(TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString()));
+			return;
+
+		case ScriptAction::AI_PLAYER_USE_READY_POWER:
+		case ScriptAction::AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES:
+		case ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS:
+		{
+			const ScriptAction::ScriptActionType action = pAction->getActionType();
+			const CommandButton *button = TheControlBar->findCommandButton(pAction->getParameter(2)->getString());
+			if (!button ||
+				(action == ScriptAction::AI_PLAYER_USE_READY_POWER &&
+					(!button->getSpecialPowerTemplate() || BitIsSet(button->getOptions(), NEED_TARGET_POS | NEED_TARGET_ENEMY_OBJECT | NEED_TARGET_ALLY_OBJECT | NEED_TARGET_NEUTRAL_OBJECT))) ||
+				(action == ScriptAction::AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES && button->getCommandType() != GUI_COMMAND_TOGGLE_FIRE_WEAPON) ||
+				(action == ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS &&
+					(!button->getSpecialPowerTemplate() || !BitIsSet(button->getOptions(), NEED_TARGET_POS))))
+			{
+				return;
+			}
+			const Bool traps = action == ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS;
+			useSkirmishRouteOrDefenseButton(TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString()),
+				TheThingFactory->findTemplate(pAction->getParameter(1)->getString()), button,
+				action == ScriptAction::AI_PLAYER_USE_READY_POWER ? 0.0f : pAction->getParameter(3)->getReal(),
+				traps ? pAction->getParameter(4)->getString() : AsciiString::TheEmptyString,
+				traps ? pAction->getParameter(5)->getInt() : 0);
+			return;
+		}
+
+		case ScriptAction::PLAYER_RUN_OBJECT_SCRIPT_FOR_TYPE:
+		{
+			Player *player = TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString());
+			const ThingTemplate *type = TheThingFactory->findTemplate(pAction->getParameter(1)->getString());
+			if (!player || !type)
+			{
+				return;
+			}
+			std::vector<ObjectID> objects;
+			for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+			{
+				if (object->getControllingPlayer() == player && object->getTemplate() == type)
+				{
+					objects.push_back(object->getID());
+				}
+			}
+			for (std::vector<ObjectID>::const_iterator id = objects.begin(); id != objects.end(); ++id)
+			{
+				Object *object = TheGameLogic->findObjectByID(*id);
+				if (object && object->getControllingPlayer() == player && !object->isEffectivelyDead() &&
+					!object->isOffMap() && !object->getContainedBy() && !object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				{
+					TheScriptEngine->runObjectScript(pAction->getParameter(2)->getString(), object);
+				}
+			}
+			return;
+		}
+
+		case ScriptAction::AI_PLAYER_MANAGE_RAID_TRANSPORT:
+			manageRaidTransport(TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString()),
+				TheScriptEngine->getTeamNamed(pAction->getParameter(1)->getString()),
+				TheThingFactory->findTemplate(pAction->getParameter(2)->getString()),
+				TheThingFactory->findTemplate(pAction->getParameter(3)->getString()), pAction->getParameter(4)->getString());
+			return;
+
+		case ScriptAction::TEAM_STAFF_OWNED_STRUCTURES:
+			staffOwnedStructures(TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString()),
+				TheThingFactory->findTemplate(pAction->getParameter(1)->getString()));
+			return;
+
+		case ScriptAction::AI_PLAYER_DEVELOP_SECURE_SITE:
+		{
+			Player *player = TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString());
+			if (player && player->getAIPlayer())
+			{
+				const AsciiString &type = pAction->getParameter(4)->getString();
+				const ThingTemplate *supply = type.isEmpty() ? nullptr : TheThingFactory->findTemplate(type);
+				if (type.isEmpty() || supply)
+				{
+					player->getAIPlayer()->developSecureSite(TheThingFactory->findTemplate(pAction->getParameter(1)->getString()),
+						pAction->getParameter(2)->getInt(), pAction->getParameter(3)->getInt(), supply);
+				}
+			}
+			return;
+		}
+
+		case ScriptAction::TEAM_MAINTAIN_FIXED_SUPPLY_DEFENSE:
+			maintainFixedSupplyDefense(TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString()),
+				TheThingFactory->findTemplate(pAction->getParameter(1)->getString()), pAction->getParameter(2)->getString());
+			return;
+
+		case ScriptAction::AI_PLAYER_SCOUT_BASE_APPROACHES:
+			scoutBaseApproaches(TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString()),
+				TheScriptEngine->getTeamNamed(pAction->getParameter(1)->getString()),
+				TheScriptEngine->getQualifiedTriggerAreaByName(pAction->getParameter(2)->getString()),
+				TheThingFactory->findTemplate(pAction->getParameter(3)->getString()),
+				TheSpecialPowerStore->findSpecialPowerTemplate(pAction->getParameter(4)->getString()));
+			return;
+
+		case ScriptAction::TEAM_PLACE_CONSTRUCTION_POWER_NEAR_ENEMY:
+			placeTeamConstructionPowerNearEnemy(TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString()),
+				TheControlBar->findCommandButton(pAction->getParameter(1)->getString()),
+				TheScriptEngine->getQualifiedTriggerAreaByName(pAction->getParameter(2)->getString()),
+				pAction->getParameter(3)->getReal(), pAction->getParameter(4)->getReal());
+			return;
+
+		case ScriptAction::TEAM_INTERCEPT_BASE_THREAT:
+		{
+			Team *team = TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString());
+			Player *player = team ? team->getControllingPlayer() : nullptr;
+			AIPlayer *ai = player ? player->getAIPlayer() : nullptr;
+			if (ai && ai->isBaseThreatened())
+			{
+				AIGroupPtr group = TheAI->createGroup();
+				if (group)
+				{
+#if RETAIL_COMPATIBLE_AIGROUP
+					team->getTeamAsAIGroup(group);
+#else
+					team->getTeamAsAIGroup(group.Peek());
+#endif
+					group->groupGuardPosition(&ai->getBaseDefenseTarget(), GUARDMODE_NORMAL, false, CMD_FROM_SCRIPT);
+				}
+			}
+			return;
+		}
+
+		case ScriptAction::TEAM_MAINTAIN_SUPPLY_TRUCK_DEFENSE:
+			doTeamMaintainSupplyTruckDefense(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
 			return;
 
 		case ScriptAction::TEAM_MANAGE_SUPPLY_TRUCKS:

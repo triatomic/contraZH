@@ -354,8 +354,20 @@ extern void ToggleInGameChat( Bool immediate = TRUE );
 extern void HideInGameChat( Bool immediate = TRUE );
 extern void ShowInGameChat( Bool immediate = TRUE );
 void ResetInGameChat();
+void ResetInGameChatWindow();
 void SetInGameChatType( InGameChatType chatType );
 Bool IsInGameChatActive();
+#if defined(GENONLINE)
+Bool SubmitInGameChatLine( const UnicodeString& text, InGameChatType chatType );
+/// Handles a line as if it was typed into the chat box of that menu. Returns FALSE if the menu is not open.
+Bool LanLobbyMenuSubmitChatLine( UnicodeString text );
+Bool LanGameOptionsMenuSubmitChatLine( UnicodeString text );
+
+/// Stats pipe lobby control: each game setup screen describes its controls (FALSE when it is not open), and the OK path of the map selector runs without the selector.
+struct StatsLobbyScreen;
+Bool SkirmishGameOptionsMenuStatsLobby( StatsLobbyScreen& out );
+Bool LanGameOptionsMenuStatsLobby( StatsLobbyScreen& out );
+#endif
 
 
 // Diplomacy Controls --------------------------------------------------------------------------------
@@ -379,6 +391,7 @@ WindowMsgHandledType QueueBarSystem( GameWindow *window, UnsignedInt msg, Window
 // Disconnect Menu --------------------------------------------------------------------------------
 extern void ShowDisconnectWindow();
 extern void HideDisconnectWindow();
+extern void ResetDisconnectWindow();
 extern WindowMsgHandledType DisconnectControlSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 extern WindowMsgHandledType DisconnectControlInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 

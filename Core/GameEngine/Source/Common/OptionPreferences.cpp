@@ -31,6 +31,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/ArchiveFileSystem.h"
 #include "Common/AudioSettings.h"
 #include "Common/GameAudio.h"
 #include "Common/GameLOD.h"
@@ -279,6 +280,31 @@ HouseColorMode OptionPreferences::getHouseColorMode(void) const
 		return (HouseColorMode)mode;
 
 	return HouseColorMode_Default;
+}
+
+// Options.ini: InterfaceStyle = Classic | Pro | Contra
+Int OptionPreferences::getInterfaceStyle(void) const
+{
+	OptionPreferences::const_iterator it = find("InterfaceStyle");
+	if (it == end())
+	{
+		return InterfaceStyle_Unset;
+	}
+
+	if (stricmp(it->second.str(), "Classic") == 0)
+	{
+		return InterfaceStyle_Classic;
+	}
+	if (stricmp(it->second.str(), "Pro") == 0)
+	{
+		return InterfaceStyle_Pro;
+	}
+	if (stricmp(it->second.str(), "Contra") == 0)
+	{
+		return InterfaceStyle_Contra;
+	}
+
+	return InterfaceStyle_Unset;
 }
 
 // TheSuperHackers @feature Draw each command bar cameo's keyboard hotkey over the cameo.
@@ -996,7 +1022,8 @@ CursorCaptureMode OptionPreferences::getCursorCaptureMode() const
 
 Bool OptionPreferences::getScreenEdgeScrollEnabledInWindowedApp() const
 {
-	OptionPreferences::const_iterator it = find("ScreenEdgeScrollEnabledInWindowedApp");
+	// Not TSH's ScreenEdgeScrollEnabledInWindowedApp, because saves from before the checkbox hold it as no
+	OptionPreferences::const_iterator it = find("ScreenEdgeScrollInWindowedApp");
 	if (it == end())
 		return (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0;
 
@@ -1545,46 +1572,15 @@ Bool OptionPreferences::getShowMoneyPerMinute() const
 	return FALSE;
 }
 
-#if defined(GENERALS_ONLINE)
-Int OptionPreferences::getObserverNotificationFontSize() const
-{
-	OptionPreferences::const_iterator it = find("ObserverNotificationFontSize");
-	if (it == end())
-		return TheGlobalData->m_observerNotificationFontSize;
-
-	return clamp(0, atoi(it->second.str()), 15);
-}
-
-static Bool getYesNoPreference(const OptionPreferences &prefs, const char *key, Bool defaultValue)
-{
-	OptionPreferences::const_iterator it = prefs.find(key);
-	if (it == prefs.end())
-		return defaultValue;
-
-	return stricmp(it->second.str(), "yes") == 0;
-}
-
-Bool OptionPreferences::getObserverNotificationSpecialPowerUsage() const
-{
-	return getYesNoPreference(*this, "ObserverNotificationSpecialPowerUsage", TheGlobalData->m_observerNotificationSpecialPowerUsage);
-}
-
-Bool OptionPreferences::getObserverNotificationSpecialPowerPurchase() const
-{
-	return getYesNoPreference(*this, "ObserverNotificationSpecialPowerPurchase", TheGlobalData->m_observerNotificationSpecialPowerPurchase);
-}
-
-Bool OptionPreferences::getObserverNotificationMilestone() const
-{
-	return getYesNoPreference(*this, "ObserverNotificationMilestone", TheGlobalData->m_observerNotificationMilestone);
-}
-#endif
-
 Real OptionPreferences::getGameWindowTransitionSpeedMultiplier() const
 {
 	OptionPreferences::const_iterator it = find("GameWindowTransitionSpeedMultiplier");
 	if (it == end())
+#if defined(GENONLINE)
+		return 2.5f;
+#else
 		return 1.0f;
+#endif
 
 	Real speed = (Real) atof(it->second.str());
 	return clamp(1.0f, speed, 1000.0f);

@@ -180,26 +180,11 @@ void GameWindow::unlinkFromTransitionWindows()
 //=============================================================================
 void GameWindow::normalizeWindowRegion()
 {
-	Int temp;
-
-	if( m_region.lo.x > m_region.hi.x)
-	{
-
-		temp = m_region.lo.x;
-		m_region.lo.x = m_region.hi.x;
-		m_region.hi.x = temp;
-
-	}
+	if( m_region.lo.x > m_region.hi.x )
+		std::swap( m_region.lo.x, m_region.hi.x );
 
 	if( m_region.lo.y > m_region.hi.y )
-	{
-
-		temp = m_region.lo.y;
-		m_region.lo.y = m_region.hi.y;
-		m_region.hi.y = temp;
-
-	}
-
+		std::swap( m_region.lo.y, m_region.hi.y );
 }
 
 // GameWindow::findFirstLeaf ==================================================
@@ -1432,6 +1417,25 @@ GameWindow *GameWindow::winPointInChild( Int x, Int y, Bool ignoreEnableCheck, B
 	GameWindow *child;
 	ICoord2D origin;
 
+#if defined(GENONLINE)
+	// The open list of a combo box is hit tested before the rects of its parents.
+	GameWindow *open = TheWindowManager ? TheWindowManager->winGetLoneWindow() : nullptr;
+	if( open && open != this && BitIsSet( open->winGetStyle(), GWS_COMBO_BOX ) && winIsChild( open ) )
+	{
+		GameWindow *list = GadgetComboBoxGetListBox( open );
+		Bool reachable = list && !list->winIsHidden();
+		for( parent = open; parent && reachable; parent = parent->m_parent )
+		{
+			reachable = !BitIsSet( parent->m_status, WIN_STATUS_HIDDEN ) &&
+				( ignoreEnableCheck || BitIsSet( parent->m_status, WIN_STATUS_ENABLED ) );
+		}
+		if( reachable && open->winPointInWindow( x, y ) )
+		{
+			return open->winPointInChild( x, y, ignoreEnableCheck, playDisabledSound );
+		}
+	}
+
+#endif
 	for( child = m_child; child; child = child->m_next )
 	{
 

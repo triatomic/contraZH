@@ -35,6 +35,8 @@ static void drawFramerateBar();
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 #include <numeric>
+#include <algorithm>
+#include <functional>
 #include <stdlib.h>
 #include <windows.h>
 #include <io.h>
@@ -42,6 +44,9 @@ static void drawFramerateBar();
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/FramePacer.h"
+#if defined(GENONLINE)
+#include "Common/AdaptiveQuality.h"
+#endif
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
 #include "Common/PerfTimer.h"
@@ -84,7 +89,7 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DVideoBuffer.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShadowMap.h"
-#include "W3DDevice/GameClient/W3DParticleAtlas.h"
+#include "W3DDevice/GameClient/W3DTextureAtlas.h"
 #include "W3DDevice/GameClient/W3DSlopeMap.h"
 #include "W3DDevice/GameClient/W3DShockwave.h"
 #include "W3DDevice/GameClient/W3DDisruption.h"
@@ -97,6 +102,7 @@ static void drawFramerateBar();
 #include "WWLib/registry.h"
 #include "WW3D2/ww3d.h"
 #include "WW3D2/texturefilter.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/predlod.h"
 #include "WW3D2/part_emt.h"
 #include "WW3D2/part_ldr.h"
@@ -106,7 +112,6 @@ static void drawFramerateBar();
 #include "WW3D2/render2dsentence.h"
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/textureloader.h"
-#include "WW3D2/dx8webbrowser.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/hlod.h"
 #include "WW3D2/meshmatdesc.h"
@@ -144,6 +149,9 @@ static Int theFlashCount = 0;
 #ifdef DUMP_PERF_STATS
 
 #include <cstdarg>
+#if defined(GENONLINE)
+#include "../GenOnlineDefines.h"
+#endif
 
 class StatDumpClass
 {
@@ -163,7 +171,7 @@ StatDumpClass::StatDumpClass( const char *fname )
 {
 	char buffer[ _MAX_PATH ];
 	GetModuleFileName( nullptr, buffer, sizeof( buffer ) );
-	if (char *pEnd = strrchr(buffer, '\\'))
+	if (char *pEnd = getLastPathSeparator(buffer))
 	{
 		*pEnd = 0;
 	}
@@ -392,6 +400,55 @@ inline Int64 getPerformanceCounterFrequency()
 	return tmp;
 }
 
+#if defined(GENONLINE)
+// Startup splash window created by WinMain; the game window stays hidden until handed over here
+HWND ApplicationSplashHWnd = nullptr;
+
+// Show the game window and close the splash
+static void finishStartupSplash()
+{
+	extern HWND ApplicationHWnd;
+	if (ApplicationSplashHWnd == nullptr)
+		return;
+
+	if (ApplicationHWnd != nullptr)
+	{
+		::ShowWindow(ApplicationHWnd, SW_SHOW);
+		::SetForegroundWindow(ApplicationHWnd);
+		::SetFocus(ApplicationHWnd);
+	}
+	::DestroyWindow(ApplicationSplashHWnd);
+	ApplicationSplashHWnd = nullptr;
+}
+
+// Windowed hand-over, once per frame until done: the first frame shows the game window behind the
+// splash without activating it, the next one (after a presented frame) closes the splash
+static void updateStartupSplash()
+{
+	extern HWND ApplicationHWnd;
+	if (ApplicationSplashHWnd == nullptr || ApplicationHWnd == nullptr)
+		return;
+
+	if (!::IsWindowVisible(ApplicationHWnd))
+	{
+		// The game window can still have its creation size at the first frames, so it is shown once it has the requested resolution or after about 10 seconds.
+		static Int s_sizeWaitFrames = 0;
+		RECT client;
+		::GetClientRect(ApplicationHWnd, &client);
+		if (++s_sizeWaitFrames < 600
+			&& (client.right - client.left != (LONG)TheGlobalData->m_xResolution || client.bottom - client.top != (LONG)TheGlobalData->m_yResolution))
+		{
+			return;
+		}
+		::SetWindowPos(ApplicationHWnd, ApplicationSplashHWnd, 0, 0, 0, 0,
+			SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+		return;
+	}
+
+	finishStartupSplash();
+}
+
+#endif
 // W3DDisplay::W3DDisplay =====================================================
 /** */
 //=============================================================================
@@ -405,6 +462,7 @@ W3DDisplay::W3DDisplay()
 	m_2DScene = nullptr;
 	m_3DInterfaceScene = nullptr;
 	m_averageFPS = TheGlobalData->m_framesPerSecondLimit;
+	m_low1PercentFPS = TheGlobalData->m_framesPerSecondLimit;
 #if defined(RTS_DEBUG)
 	m_timerAtCumuFPSStart = 0;
 #endif
@@ -430,6 +488,13 @@ W3DDisplay::W3DDisplay()
 	for (i = 0; i < ShaderDrawCounterClass::MAX_LINES; i++)
 		m_shaderDrawStrings[i] = nullptr;
 	m_shaderDrawRefreshTime = 0;
+
+	m_historyOffset = 0;
+	m_historyCount = 1;
+	m_lastUpdateTime64 = 0;
+	m_lastLow1PercentUpdateMs = 0;
+	m_currentFPS = 30.0f;
+	std::fill(m_durationHistory, m_durationHistory + FPS_HISTORY_SIZE, QuantizedUnsignedShort((UnsignedShort)(QuantizedTicksPerSecond / 30)));
 
 #ifdef PROFILER_ENABLED
 	m_profilerFrameCapture = NEW W3DProfilerFrameCapture();
@@ -508,16 +573,14 @@ W3DDisplay::~W3DDisplay()
 	delete TheW3DShadowMap;
 	TheW3DShadowMap = nullptr;
 
-	delete TheW3DParticleAtlas;
-	TheW3DParticleAtlas = nullptr;
+	delete TheW3DTextureAtlas;
+	TheW3DTextureAtlas = nullptr;
 
 	m_assetManager->Free_Assets();
 	delete m_assetManager;
 	if (!TheGlobalData->m_headless)
 		WW3D::Shutdown();
 	WWMath::Shutdown();
-	if (!TheGlobalData->m_headless)
-		DX8WebBrowser::Shutdown();
 	delete TheW3DFileSystem;
 	TheW3DFileSystem = nullptr;
 
@@ -575,7 +638,8 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, 
 		if (isResolutionSupported(resolutions[res]))
 		{
 			if (numResolutions == modeIndex)
-			{	//found the mode
+			{
+				//found the mode
 				*xres=resolutions[res].Width;
 				*yres=resolutions[res].Height;
 				*bitDepth=resolutions[res].BitDepth;
@@ -591,7 +655,7 @@ void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate
 	if (m_windowed)
 		return;	//we don't allow gamma to change in window because it would affect desktop.
 
-	DX8Wrapper::Set_Gamma(gamma,bright,contrast,calibrate, false);
+	Renderer::Set_Gamma(gamma,bright,contrast,calibrate, false);
 }
 
 // Gives the game window the frame its mode needs; the wrapper then sizes and centres it from that style.
@@ -739,7 +803,10 @@ void W3DDisplay::setup2DRenderState(TextureClass *tex, DrawImageMode mode, Bool 
 {
 	if (m_isBatching)
 	{
-		if (!m_batchNeedsInit && m_batchTexture == tex && m_batchMode == mode && m_batchGrayscale == grayscale)
+		// 16-bit indices address 65536 vertices, so a full batch draws before it takes more
+		const Int MAX_BATCH_VERTICES = 65536 - 256;
+		if (!m_batchNeedsInit && m_batchTexture == tex && m_batchMode == mode && m_batchGrayscale == grayscale &&
+			m_2DRender && m_2DRender->Get_Vertex_Count() < MAX_BATCH_VERTICES)
 		{
 			return;
 		}
@@ -1037,10 +1104,35 @@ void W3DDisplay::init()
 			}
 
 			// TheSuperHackers @feature Mauller 13/03/2026 Add native MSAA support, must be set before creating render device
+#if defined(GENONLINE)
+#if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
+			WW3D::Set_MSAA_Mode((WW3D::MultiSampleModeEnum)TheWritableGlobalData->m_antiAliasLevel);
+			WW3D::Set_Super_Sampling(TheGlobalData->m_superSampling);
+#else
+			WW3D::Set_MSAA_Mode(WW3D::MultiSampleModeEnum::MULTISAMPLE_MODE_NONE);
+#endif
+			WW3D::Set_VSync_Mode(TheGlobalData->m_vsync);
+			WW3D::Set_Low_Latency(TheGlobalData->m_lowLatency != FALSE);
+
+			// exclusive fullscreen needs the game window visible and in the foreground when the device is
+			// created, and the mode switch blanks the screen anyway, so hand over from the splash now
+			if (!getWindowed())
+			{
+				finishStartupSplash();
+			}
+
+			// exclusive fullscreen needs the game window visible and in the foreground when the device is
+			// created, and the mode switch blanks the screen anyway, so hand over from the splash now
+			if (!getWindowed())
+			{
+				finishStartupSplash();
+			}
+#else
 			WW3D::Set_MSAA_Mode((WW3D::MultiSampleModeEnum)TheWritableGlobalData->m_antiAliasLevel);
 			WW3D::Set_Super_Sampling(TheGlobalData->m_superSampling);
 			WW3D::Set_VSync_Mode(TheGlobalData->m_vsync);
 			WW3D::Set_Low_Latency(TheGlobalData->m_lowLatency != FALSE);
+#endif
 
 			renderDeviceError = WW3D::Set_Render_Device(
 				0,
@@ -1052,6 +1144,7 @@ void W3DDisplay::init()
 
 			// TheSuperHackers @info Update the MSAA mode that was set as some GPU's may not support certain levels
 			// Texture filtering must also be updated after render device initialization
+#if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
 			if (renderDeviceError == WW3D_ERROR_OK) {
 				TheWritableGlobalData->m_antiAliasLevel = (UnsignedInt)WW3D::Get_MSAA_Mode();
 				TheWritableGlobalData->m_superSampling = WW3D::Get_Super_Sampling();
@@ -1060,6 +1153,7 @@ void W3DDisplay::init()
 				WW3D::Set_Anisotropy_Level(TheWritableGlobalData->m_textureAnisotropyLevel);
 				TheWritableGlobalData->m_textureAnisotropyLevel = WW3D::Get_Anisotropy_Level();
 			}
+#endif
 
 			++attempt;
 		}
@@ -1112,7 +1206,7 @@ void W3DDisplay::init()
 		TheW3DShadowMap = NEW W3DShadowMap;
 		TheW3DShadowMap->init();
 
-		TheW3DParticleAtlas = NEW W3DParticleAtlas;
+		TheW3DTextureAtlas = NEW W3DTextureAtlas;
 		clock.mark("scene setup and shadow map");
 
 		W3DShaderManager::init();
@@ -1140,13 +1234,11 @@ void W3DDisplay::init()
 			m_nativeDebugDisplay->setFontHeight( 13 );
 			m_nativeDebugDisplay->setFontWidth( 9 );
 		}
-
-		DX8WebBrowser::Initialize();
-		clock.mark("debug display and web browser");
 	}
 
 	// we're now online
 	m_initialized = true;
+	m_lastUpdateTime64 = getPerformanceCounter();
 	if( TheGlobalData->m_displayDebug )
 	{
 		m_debugDisplayCallback = StatDebugDisplay;
@@ -1197,14 +1289,77 @@ void W3DDisplay::reset()
 
 const UnsignedInt START_CUMU_FRAME = LOGICFRAMES_PER_SECOND / 2;	// skip first half-sec
 
-void W3DDisplay::updateAverageFPS()
+void W3DDisplay::addFpsSample(Real elapsedSeconds)
 {
-	constexpr const Int FPS_HISTORY_SIZE = 30;
+	QuantizedUnsignedShort duration = QuantizedUnsignedShort::fromSeconds(elapsedSeconds);
 
-	static Int64 lastUpdateTime64 = 0;
-	static Int historyOffset = 0;
-	static Real fpsHistory[FPS_HISTORY_SIZE] = {0};
+	m_currentFPS = 1.0f / elapsedSeconds;
+	m_durationHistory[m_historyOffset] = duration;
 
+	m_historyOffset = (m_historyOffset + 1) & (FPS_HISTORY_SIZE - 1);
+	if (m_historyCount < FPS_HISTORY_SIZE)
+	{
+		m_historyCount++;
+	}
+}
+
+Real W3DDisplay::calculateAverageFPS(Real timeWindowSeconds)
+{
+	UnsignedInt unitsSum = 0;
+	Int samples = 0;
+	const UnsignedInt windowUnits = (UnsignedInt)(timeWindowSeconds * QuantizedTicksPerSecond);
+
+	for (Int i = 0; i < m_historyCount; ++i)
+	{
+		Int idx = (m_historyOffset - 1 - i) & (FPS_HISTORY_SIZE - 1);
+		unitsSum += m_durationHistory[idx].getValue();
+		samples++;
+
+		if (unitsSum >= windowUnits)
+		{
+			break;
+		}
+	}
+
+	return (Real)samples * QuantizedTicksPerSecond / (Real)unitsSum;
+}
+
+Real W3DDisplay::calculateLow1PercentFPS(Real timeWindowSeconds)
+{
+	UnsignedInt unitsSum = 0;
+	Int sampleCount = 0;
+	const UnsignedInt windowUnits = (UnsignedInt)(timeWindowSeconds * QuantizedTicksPerSecond);
+	UnsignedShort sortBuffer[FPS_HISTORY_SIZE];
+
+	Int i;
+	for (i = 0; i < m_historyCount; ++i)
+	{
+		Int idx = (m_historyOffset - 1 - i) & (FPS_HISTORY_SIZE - 1);
+		const UnsignedShort units = m_durationHistory[idx].getValue();
+		unitsSum += units;
+		sortBuffer[sampleCount++] = units;
+
+		if (unitsSum >= windowUnits)
+		{
+			break;
+		}
+	}
+
+	const Int low1PercentSampleCount = std::max((sampleCount + 50) / 100, 1);
+
+	std::nth_element(sortBuffer, sortBuffer + low1PercentSampleCount, sortBuffer + sampleCount, std::greater<UnsignedShort>());
+
+	UnsignedInt durationUnitsSum = 0;
+	for (i = 0; i < low1PercentSampleCount; ++i)
+	{
+		durationUnitsSum += sortBuffer[i];
+	}
+
+	return (Real)low1PercentSampleCount * QuantizedTicksPerSecond / (Real)durationUnitsSum;
+}
+
+void W3DDisplay::updatePerformanceMetrics()
+{
 	const Int64 freq64 = getPerformanceCounterFrequency();
 	const Int64 time64 = getPerformanceCounter();
 
@@ -1215,23 +1370,13 @@ void W3DDisplay::updateAverageFPS()
 	}
 #endif
 
-	const Int64 timeDiff = time64 - lastUpdateTime64;
+	const Int64 timeDiff = time64 - m_lastUpdateTime64;
+	Real elapsedSeconds = (Real)timeDiff / (Real)freq64;
 
-	// convert elapsed time to seconds
-	Real elapsedSeconds = (Real)timeDiff/(Real)freq64;
+	addFpsSample(elapsedSeconds);
+	m_averageFPS = calculateAverageFPS(1.0f); // 1.0s window for smooth Dynamic LOD tracking and UI matching
 
-	// append new sample to fps history.
-	if (historyOffset >= FPS_HISTORY_SIZE)
-		historyOffset = 0;
-
-	m_currentFPS = 1.0f/elapsedSeconds;
-	fpsHistory[historyOffset++] = m_currentFPS;
-
-	// determine average frame rate over our past history.
-	const Real sum = std::accumulate(fpsHistory, fpsHistory + FPS_HISTORY_SIZE, 0.0f);
-	m_averageFPS = sum / FPS_HISTORY_SIZE;
-
-	lastUpdateTime64 = time64;
+	m_lastUpdateTime64 = time64;
 }
 
 #if defined(RTS_DEBUG)	//debug hack to view object under mouse stats
@@ -1698,6 +1843,21 @@ void W3DDisplay::gatherDebugStats()
 			// Network performance stats
 			unibuffer.format(L"Run Ahead: %d, Net FPS: %d, Packet arrival cushion: %d",
 				TheNetwork->getRunAhead(), TheNetwork->getFrameRate(), TheNetwork->getPacketArrivalCushion());
+#if defined(GENONLINE)
+
+			for (Int slot = 0; slot < MAX_SLOTS; ++slot) {
+				const ConnectionStats* stats = TheNetwork->getConnectionStats(slot);
+				if (stats != nullptr && stats->getSampleCount() > 0) {
+					UnicodeString statsstr;
+					if (stats->getLatePercent() > 0.0f) {
+						statsstr.format(L" P%d %.0fms j%.1f l%.0f/%.0f%%", slot, stats->getLatency(), stats->getJitter(), stats->getLossPercent(), stats->getLatePercent());
+					} else {
+						statsstr.format(L" P%d %.0fms j%.1f l%.0f%%", slot, stats->getLatency(), stats->getJitter(), stats->getLossPercent());
+					}
+					unibuffer.concat(statsstr);
+				}
+			}
+#endif
 			m_displayStrings[NetStats]->setText( unibuffer );
 
 			// Client frame rate averages for all players in the game.  This only works right for the packet router.
@@ -2003,7 +2163,8 @@ void W3DDisplay::calculateTerrainLOD()
 			// start render block
 			updateViews();
 			if (WW3D::Begin_Render( true, true, Vector3( 0.0f, 0.0f, 0.0f ) ) == WW3D_ERROR_OK)
-			{	// draw all views of the world
+			{
+				// draw all views of the world
 				drawViews();
 				// render is all done!
 				WW3D::End_Render();
@@ -2044,6 +2205,18 @@ void W3DDisplay::calculateTerrainLOD()
 Real W3DDisplay::getAverageFPS()
 {
 	return m_averageFPS;
+}
+
+Real W3DDisplay::getLow1PercentFPS()
+{
+	const UnsignedInt now = timeGetTime();
+	const UnsignedInt elapsedMs = now - m_lastLow1PercentUpdateMs;
+	if (elapsedMs >= 1000)
+	{
+		m_low1PercentFPS = calculateLow1PercentFPS(3.0f);
+		m_lastLow1PercentUpdateMs = now - (elapsedMs % 1000);
+	}
+	return m_low1PercentFPS;
 }
 
 Real W3DDisplay::getCurrentFPS()
@@ -2178,17 +2351,24 @@ void W3DDisplay::draw()
 	if (TheGlobalData->m_headless)
 		return;
 
+#if defined(GENONLINE)
+	updateStartupSplash();
+
+#endif
 	// TheSuperHackers @feature bobtista 10/07/2026 Show messages for screenshots finished by the screenshot thread.
 	W3D_UpdateScreenshotMessages();
 
-	updateAverageFPS();
+#if !defined(GENONLINE)
+	updatePerformanceMetrics();
+#endif
 	if (TheGlobalData->m_enableDynamicLOD && TheGameLogic->getShowDynamicLOD())
 	{
 		DynamicGameLODLevel lod=TheGameLODManager->findDynamicLODLevel(m_averageFPS);
 		TheGameLODManager->setDynamicLODLevel(lod);
 	}
 	else
-	{	//if dynamic LOD is turned off, force highest LOD
+	{
+		//if dynamic LOD is turned off, force highest LOD
 		TheGameLODManager->setDynamicLODLevel(DYNAMIC_GAME_LOD_VERY_HIGH);
 	}
 
@@ -2256,12 +2436,20 @@ AGAIN:
   	//
 	//PredictiveLODOptimizerClass::Optimize_LODs( 5000 );
 
+#if !defined(GENONLINE)
 	Bool freezeTime = TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted();
 
+#endif
 	/// @todo: I'm assuming the first view is our main 3D view.
 	W3DView *primaryW3DView=(W3DView *)getFirstView();
 
+#if defined(GENONLINE)
+	const Bool freezeTime = TheFramePacer->isTimeFrozen();
+
+	if ((!freezeTime || TheFramePacer->isGameHalted()) && TheScriptEngine->isTimeFast())
+#else
 	if (!freezeTime && TheScriptEngine->isTimeFast())
+#endif
 	{
 		return;
 	}
@@ -2297,6 +2485,22 @@ AGAIN:
 		// limit the framerate, because while fast time is on, the game logic is running as fast as it can.
 	}
 
+#if defined(GENONLINE)
+	// Never skipped while time is frozen because scripted cameras render in the loop below.
+	const Bool skipRender = !freezeTime && AdaptiveQuality::get().shouldSkipRender();
+
+	// Only rendered frames enter the fps history so skipped frames do not inflate the shown fps.
+	if (!skipRender)
+	{
+		updatePerformanceMetrics();
+	}
+
+	if (skipRender && m_cinematicText != AsciiString::TheEmptyString && m_cinematicTextFrames != 0)
+	{
+		m_cinematicTextFrames--;
+	}
+
+#endif
 	Bool viewsUpdated = TRUE;
 
 	do {
@@ -2329,6 +2533,9 @@ AGAIN:
 
 		// start render block
 	    if ( (TheGameLogic->getFrame() % 30 == 1) || ( ! (!TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode && TheFramePacer->isFastForwardAvailable())) )
+#if defined(GENONLINE)
+		if (!skipRender)
+#endif
 		{
 			//USE_PERF_TIMER(BigAssRenderLoop)
 			static Bool couldRender = true;
@@ -2405,6 +2612,10 @@ AGAIN:
 				{
 					// TheSuperHackers @bugfix Mauller 20/07/2025 scale videos based on screen size so they are shown in their original aspect
 					drawScaledVideoBuffer( m_videoBuffer, m_videoStream );
+#if defined(GENONLINE)
+					// GenOnline @bugfix arcticdolphin 21/11/2026 The frame rate, latency and clock are drawn again because the video covers them.
+					TheInGameUI->postWindowDraw();
+#endif
 				}
 
 				// render letter box before debug display so debug info isn't hidden
@@ -2480,8 +2691,17 @@ AGAIN:
 					m_profilerFrameCapture->Capture(getWidth(), getHeight());
 				}
 #endif
+#if defined(GENONLINE)
+				// Sorted geometry is drawn here so that only the Present below is timed as a wait.
+				SortingRendererClass::Flush();
+				AdaptiveQuality::get().notePresentMode(WW3D::Is_Windowed(), WW3D::Get_Ext_Swap_Interval() != (long)D3DPRESENT_INTERVAL_IMMEDIATE);
+				const long long presentStart = AdaptiveQuality::now();
+#endif
 				// render is all done!
 				WW3D::End_Render();
+#if defined(GENONLINE)
+				AdaptiveQuality::get().addPresentWait(AdaptiveQuality::now() - presentStart);
+#endif
 			}
 			else
 			{
@@ -2495,7 +2715,11 @@ AGAIN:
 
 		if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript() || TheGameLogic->isGamePaused())
 		{
+#if defined(GENONLINE)
+			break; // We're frozen for debug or for pause, and need to break out of the loop.
+#else
 			freezeTime = false; // We're frozen for debug or for pause, and need to continue out of the loop.
+#endif
 		}
 
 	} while (freezeTime && !TheTacticalView->isCameraMovementFinished());
@@ -2532,7 +2756,8 @@ void W3DDisplay::renderLetterBox(UnsignedInt currentTime)
 #endif
 		}
 		else
-		{	//letter box is disabled, but may still be fading out
+		{
+			//letter box is disabled, but may still be fading out
 			if (m_letterBoxFadeLevel != 0.0f)
 			{
 				m_letterBoxFadeLevel = 1.0f - (currentTime - m_letterBoxFadeStartTime)/LETTER_BOX_FADE_TIME;
@@ -2550,7 +2775,8 @@ void W3DDisplay::renderLetterBox(UnsignedInt currentTime)
 #endif
 			}
 			else
-			{	//box has finished fading out
+			{
+				//box has finished fading out
 #ifdef SLIDE_LETTERBOX
 				TheTacticalView->setOrigin(0, 0);
 #else
@@ -2587,6 +2813,10 @@ void W3DDisplay::createLightPulse( const Coord3D *pos, const RGBColor *color,
 {
 	if (m_3DScene == nullptr || !TheGlobalData->m_useDynamicLights)
 		return;
+#if defined(GENONLINE)
+	if (AdaptiveQualityLevels::lightPulsesOff(TheGlobalData->m_adaptiveQualityLevel))
+		return;
+#endif
 	if (innerRadius+attenuationWidth<2.0*PATHFIND_CELL_SIZE_F + 1.0f) {
 		return; // it basically won't make any visual difference.  jba.
 	}
@@ -2647,7 +2877,8 @@ void W3DDisplay::enableLetterBox(Bool enable)
 	if (enable)
 	{
 		if (!m_letterBoxEnabled)
-		{	//letterbox mode not previously enabled
+		{
+			//letterbox mode not previously enabled
 			m_letterBoxEnabled = TRUE;
 			m_letterBoxFadeStartTime = timeGetTime();
 
@@ -2661,7 +2892,8 @@ void W3DDisplay::enableLetterBox(Bool enable)
 	else
 	{
 		if (m_letterBoxEnabled)
-		{	//letterbox mode no previously disabled
+		{
+			//letterbox mode no previously disabled
 			m_letterBoxEnabled = FALSE;
 			m_letterBoxFadeStartTime = timeGetTime();
 
@@ -2743,6 +2975,25 @@ void W3DDisplay::drawLine( Int startX, Int startY,
 		m_2DRender->Render();
 	}
 
+}
+
+// W3DDisplay::drawSubPixelLine ===============================================
+/** draw a line on the display at sub-pixel coordinates with the specified 2 colors */
+//=============================================================================
+void W3DDisplay::drawSubPixelLine( Real startX, Real startY,
+													 Real endX, Real endY,
+													 Real lineWidth,
+													 UnsignedInt lineColor1, UnsignedInt lineColor2 )
+{
+	setup2DRenderState(nullptr, DRAW_IMAGE_ALPHA, FALSE);
+
+	m_2DRender->Add_Line( Vector2( startX, startY ), Vector2( endX, endY ),
+												lineWidth, lineColor1, lineColor2 );
+
+	if (!m_isBatching)
+	{
+		m_2DRender->Render();
+	}
 }
 
 
@@ -3195,14 +3446,43 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 	RectClass screen_rect(startX,startY,endX,endY);
 	RectClass uv_rect(uv->lo.x,uv->lo.y,uv->hi.x,uv->hi.y);
 
+#if defined(GENONLINE)
+	const Bool rotated = BitIsSet( image->getStatus(), IMAGE_STATUS_ROTATED_90_CLOCKWISE );
+
+	// A stretched image samples half a texel inside its rect so atlas neighbours do not bleed in.
+	const Int imageWidth = image->getImageWidth();
+	const Int imageHeight = image->getImageHeight();
+	const Bool stretchedX = endX - startX != imageWidth;
+	const Bool stretchedY = endY - startY != imageHeight;
+	const Int texelsU = rotated ? imageHeight : imageWidth;
+	const Int texelsV = rotated ? imageWidth : imageHeight;
+	if ((rotated ? stretchedY : stretchedX) && texelsU > 1)
+	{
+		const Real insetU = 0.5f * uv_rect.Width() / (Real)texelsU;
+		uv_rect.Left += insetU;
+		uv_rect.Right -= insetU;
+	}
+	if ((rotated ? stretchedX : stretchedY) && texelsV > 1)
+	{
+		const Real insetV = 0.5f * uv_rect.Height() / (Real)texelsV;
+		uv_rect.Top += insetV;
+		uv_rect.Bottom -= insetV;
+	}
+
+#endif
 	if (m_isClippedEnabled)
-	{	//need to clip this quad to clip rectangle
+	{
+		//need to clip this quad to clip rectangle
 		if (screen_rect.Left < m_clipRegion.lo.x || screen_rect.Right > m_clipRegion.hi.x || screen_rect.Top < m_clipRegion.lo.y || screen_rect.Bottom > m_clipRegion.hi.y)
 		{
 			RectClass clipped_rect;
 			RectClass clipped_uv_rect;
 
+#if defined(GENONLINE)
+			if( rotated )
+#else
 			if( BitIsSet( image->getStatus(), IMAGE_STATUS_ROTATED_90_CLOCKWISE ) )
+#endif
 			{
 
 
@@ -3270,7 +3550,11 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 	}
 
 	// if rotated 90 degrees clockwise we have to adjust the uv coords
+#if defined(GENONLINE)
+	if( rotated )
+#else
 	if( BitIsSet( image->getStatus(), IMAGE_STATUS_ROTATED_90_CLOCKWISE ) )
+#endif
 	{
 
 		m_2DRender->Add_Tri( Vector2( screen_rect.Left, screen_rect.Top ),
@@ -3322,7 +3606,7 @@ VideoBuffer*	W3DDisplay::createVideoBuffer()
 
 	// first try to use the native format
 
-	WW3DFormat displayFormat = DX8Wrapper::getBackBufferFormat();
+	WW3DFormat displayFormat = Renderer::Get_Back_Buffer_Format();
 
 	if ( DX8Wrapper::Get_Current_Caps()->Support_Texture_Format( displayFormat ))
 	{
@@ -3603,6 +3887,55 @@ void W3DDisplay::preloadTextureAssets( AsciiString texture )
 }
 
 //-------------------------------------------------------------------------------------------------
+/** A texture asked for as foo.tga may load from foo.dds, so names compare without folder and extension */
+//-------------------------------------------------------------------------------------------------
+static AsciiString getTextureStem( const char *path )
+{
+	const char *name = path;
+	for( const char *c = path; *c; ++c )
+	{
+		if( *c == '\\' || *c == '/' )
+		{
+			name = c + 1;
+		}
+	}
+	const char *dot = strrchr( name, '.' );
+	AsciiString stem;
+	if( dot != nullptr )
+	{
+		stem.set( name, (int)( dot - name ) );
+	}
+	else
+	{
+		stem.set( name );
+	}
+	return stem;
+}
+
+//-------------------------------------------------------------------------------------------------
+static bool isTextureNamedInList( const char *textureName, void *userData )
+{
+	const FilenameList *stems = (const FilenameList *)userData;
+	return stems->find( getTextureStem( textureName ) ) != stems->end();
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DDisplay::invalidateTextures( const FilenameList &files )
+{
+	// a FilenameList ignores case, as texture names do
+	FilenameList stems;
+	for( FilenameList::const_iterator it = files.begin(); it != files.end(); ++it )
+	{
+		stems.insert( getTextureStem( it->str() ) );
+	}
+	if( !stems.empty() )
+	{
+		WW3D::_Invalidate_Textures( isTextureNamedInList, &stems );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void W3DDisplay::doSmartAssetPurgeAndPreload(const char* usageFileName)
 {
@@ -3651,11 +3984,7 @@ void W3DDisplay::dumpAssetUsage(const char* mapname)
 	DynamicVectorClass<StringClass> names(8000);
 	m_assetManager->Create_Asset_List(names);
 
-	const char* leafname = strrchr(mapname, '\\');
-	if (leafname)
-		++leafname;					// point to first character after the last backslash
-	else
-		leafname = mapname;		// point to the start of the filename
+	const char* leafname = getFileName(mapname);
 
 	char buf[256];
 	int idx = 1;

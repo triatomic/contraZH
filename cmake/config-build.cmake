@@ -8,9 +8,9 @@ option(RTS_BUILD_OPTION_PROFILE_TRACY "Build code with Tracy profiling enabled."
 option(RTS_BUILD_OPTION_DEBUG "Build code with the \"Debug\" configuration." OFF)
 option(RTS_BUILD_OPTION_ASAN "Build code with Address Sanitizer." OFF)
 option(RTS_BUILD_OPTION_VC6_FULL_DEBUG "Build VC6 with full debug info." OFF)
-option(RTS_BUILD_OPTION_FFMPEG "Enable FFmpeg support" OFF)
 option(RTS_BUILD_GENERALS_ONLINE "Build the Generals Online services stack for Zero Hour (replaces GameSpy online when ON)" OFF)
 option(RTS_GENERALS_ONLINE_60HZ "Run the Generals Online simulation at 60 Hz like the official client; OFF runs the classic 30 Hz" ON)
+option(RTS_GENERALS_ONLINE_DETERMINISTIC_MATH "Use GameMath in the Generals Online build, for a client that must match other operating systems; OFF uses the CPU's float math" OFF)
 
 set(RTS_D3D_BACKEND "D3D8" CACHE STRING "Direct3D backend to render with.")
 set_property(CACHE RTS_D3D_BACKEND PROPERTY STRINGS "D3D8" "D3D9")
@@ -33,11 +33,21 @@ add_feature_info(GeneralsStuff RTS_BUILD_GENERALS "Build Generals code")
 add_feature_info(ProfileBuild RTS_BUILD_OPTION_PROFILE "Building as a \"Profile\" build")
 add_feature_info(DebugBuild RTS_BUILD_OPTION_DEBUG "Building as a \"Debug\" build")
 add_feature_info(AddressSanitizer RTS_BUILD_OPTION_ASAN "Building with address sanitizer")
+if(RTS_BUILD_GENERALS_ONLINE)
+    # Declared before GenOnline's hook, which would otherwise default the DSN to its crash report server.
+    set(GENONLINE_SENTRY_DSN "" CACHE STRING "Crash report DSN of release builds, a DSN enables crash reports")
+    option(GENONLINE_FORK_VCRUNTIME_CHECK "Build GenOnline's VC++ runtime check, which can download and run the redistributable" OFF)
+    include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/config-build.cmake)
+    if(RTS_GENERALS_ONLINE_DETERMINISTIC_MATH)
+        add_compile_definitions(USE_DETERMINISTIC_MATH=1)
+    endif()
+endif()
 add_feature_info(WorldBuilderQt RTS_ENABLE_WORLDBUILDER_QT "Building WorldBuilder with an embedded Qt event loop (experimental)")
 add_feature_info(Vc6FullDebug RTS_BUILD_OPTION_VC6_FULL_DEBUG "Building VC6 with full debug info")
 add_feature_info(FFmpegSupport RTS_BUILD_OPTION_FFMPEG "Building with FFmpeg support")
 add_feature_info(GeneralsOnline RTS_BUILD_GENERALS_ONLINE "Building the Generals Online network stack")
 add_feature_info(GeneralsOnline60Hz RTS_GENERALS_ONLINE_60HZ "Running the Generals Online simulation at 60 Hz")
+add_feature_info(GeneralsOnlineDeterministicMath RTS_GENERALS_ONLINE_DETERMINISTIC_MATH "Using GameMath in the Generals Online build")
 add_feature_info(GameMcp RTS_BUILD_OPTION_GAME_MCP "Building the game with the MCP bridge")
 
 set(RTS_BUILD_OUTPUT_SUFFIX "" CACHE STRING "Suffix appended to output names of installable targets")
@@ -62,24 +72,26 @@ if(RTS_BUILD_GENERALS)
     add_feature_info(GeneralsDocs RTS_BUILD_GENERALS_DOCS "Build Generals Documentation")
 endif()
 
+
 if(NOT IS_VS6_BUILD)
     # Because we set CMAKE_CXX_STANDARD_REQUIRED and CMAKE_CXX_EXTENSIONS in the compilers.cmake this should be enforced.
-    target_compile_features(core_config INTERFACE cxx_std_20)
+    target_compile_features(deps_config INTERFACE cxx_std_20)
 endif()
 
 if(IS_VS6_BUILD AND RTS_BUILD_OPTION_VC6_FULL_DEBUG)
-    target_compile_options(core_config INTERFACE ${RTS_FLAGS} /Zi)
+    target_compile_options(deps_config INTERFACE ${RTS_FLAGS} /Zi)
 else()
-    target_compile_options(core_config INTERFACE ${RTS_FLAGS})
+    target_compile_options(deps_config INTERFACE ${RTS_FLAGS})
 endif()
+
+if(UNIX)
+    target_compile_definitions(deps_config INTERFACE _UNIX)
+endif()
+
 
 # This disables a lot of warnings steering developers to use windows only functions/function names.
 if(MSVC)
     target_compile_definitions(core_config INTERFACE _CRT_NONSTDC_NO_WARNINGS _CRT_SECURE_NO_WARNINGS $<$<CONFIG:DEBUG>:_DEBUG_CRT>)
-endif()
-
-if(UNIX)
-    target_compile_definitions(core_config INTERFACE _UNIX)
 endif()
 
 if(RTS_BUILD_OPTION_DEBUG)
@@ -94,11 +106,4 @@ endif()
 
 if(RTS_BUILD_OPTION_GAME_MCP)
     target_compile_definitions(core_config INTERFACE RTS_GAME_MCP)
-endif()
-
-# Define a dummy Tracy target when the build option is disabled.
-if(RTS_BUILD_OPTION_PROFILE_TRACY)
-    include(cmake/tracy.cmake)
-else()
-    add_library(core_profile_tracy INTERFACE)
 endif()

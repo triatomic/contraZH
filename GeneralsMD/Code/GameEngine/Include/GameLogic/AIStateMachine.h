@@ -104,6 +104,7 @@ enum AIStateType CPP_11(: Int)
 	AI_BUSY,																	///< This is a state that things will be in when they are busy doing random stuff that doesn't require AI interaction.
 	AI_EXIT_INSTANTLY,												///< exit this obj, without waiting -- do it in the onEnter! This frame!
 	AI_GUARD_RETALIATE,												///< attacks attacker but with restrictions (hybrid of attack and guard).
+	AI_HIT_AND_RUN_RETREAT,
 };
 
 struct PathPointInfo
@@ -213,6 +214,8 @@ enum StateType CPP_11(: Int)
 		APPROACH_TARGET,											///< Approach a non-moving target.
 		AIM_AT_TARGET,												///< rotate to face GoalObject or GoalPosition
 		FIRE_WEAPON,													///< fire the machine owner's current weapon
+		HIT_AND_RUN_WITHDRAW,
+		HIT_AND_RUN_WAIT,
 	};
 	AttackStateMachine( Object *owner, AIAttackState* att, AsciiString name, Bool follow, Bool attackingObject, Bool forceAttacking );
 
@@ -653,6 +656,7 @@ public:
 	virtual StateReturnType onEnter() override;
 	virtual void onExit( StateExitType status ) override;
 	virtual StateReturnType update() override;
+	const Waypoint *getCurrentWaypoint() const { return m_currentWaypoint; }
 
 protected:
 	// snapshot interface
@@ -849,13 +853,13 @@ public:
 	virtual StateReturnType onEnter() override;
 	virtual void onExit( StateExitType status ) override;
 	virtual StateReturnType update() override;
+	Int getCurPathIndex() const { return m_index; }
 
 	// ShigureUi 28/10/2026 only used by AIStateMachine::addToGoalPath()
 	void friend_recheckFinalDestination(Int index);
 
 protected:
 
-	Int getCurPathIndex() const { return m_index; }
 	void setAdjustFinalDestination(Bool b) { m_adjustFinal = b; }
 	void setAdjustFinalDestinationEvenIfNotDoingGroundMovement(Bool b) { m_adjustFinalOverride = b; }
 
@@ -990,7 +994,13 @@ class AIAttackFireWeaponState : public State
 public:
 	AIAttackFireWeaponState( StateMachine *machine, NotifyWeaponFiredInterface* att ) :
 		State( machine, "AIAttackFireWeaponState" ),
+#if defined(GENONLINE)
+		m_att(att),
+		m_exitFrame(0),
+		m_actFrame(0)
+#else
 		m_att(att)
+#endif
 	{
 	}
 	virtual Bool isAttack() const override { return TRUE; }
@@ -1000,10 +1010,18 @@ public:
 protected:
 	// snapshot interface STUBBED.
 	virtual void crc( Xfer *xfer ) override {};
+#if defined(GENONLINE)
+	virtual void xfer( Xfer *xfer ) override;
+#else
 	virtual void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv );}
+#endif
 	virtual void loadPostProcess() override {};
 private:
 	NotifyWeaponFiredInterface *const m_att;		// this is NOT owned by us and should not be freed
+#if defined(GENONLINE)
+	UnsignedInt m_exitFrame;	///< Logic frame of the last exit from this state
+	UnsignedInt m_actFrame;	///< First logic frame on which update acts after this state starts
+#endif
 };
 EMPTY_DTOR(AIAttackFireWeaponState)
 

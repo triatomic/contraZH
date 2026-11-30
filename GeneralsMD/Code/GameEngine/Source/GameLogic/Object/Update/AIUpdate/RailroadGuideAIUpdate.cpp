@@ -357,7 +357,8 @@ void RailroadBehavior::onCollide( Object *other, const Coord3D *loc, const Coord
 	Real dot = delta.x * myDir->x + delta.y * myDir->y + delta.z * myDir->z;
 
 	if (other->isEffectivelyDead())
-	{// we just run over debris, instead of shoving it around
+	{
+		// we just run over debris, instead of shoving it around
 		delta.scale( MIN(0.3f,m_pullInfo.speed * 0.66f) );
 	}
 	else
@@ -779,12 +780,17 @@ UpdateSleepTime RailroadBehavior::update()
 
 		if ( m_conductorState == COAST )
 		{
+#if defined(GENONLINE)
+			conductorPullInfo.speed *= ConvertBaseFrameFactorToFrameFactor(modData->m_friction);
+#else
 			conductorPullInfo.speed *= modData->m_friction;
+#endif
 			TheAudio->removeAudioEvent( m_runningSound.getPlayingHandle() );
 		}
 
-#if defined(GENERALS_ONLINE_HIGH_FPS_SERVER)
-		conductorPullInfo.trackDistance += conductorPullInfo.speed * 0.5f;
+#if defined(GENONLINE)
+        // compensate for 60hz update rate so movement matches retail 30hz
+        conductorPullInfo.trackDistance += conductorPullInfo.speed / (Real)LOGICFRAMES_PER_BASEFRAME;
 #else
 		conductorPullInfo.trackDistance += conductorPullInfo.speed ;
 #endif
@@ -1475,7 +1481,8 @@ void RailroadBehavior::FindPosByPathDistance( Coord3D *pos, const Real dist, con
 					}
 
 					if ( edge && ! m_inTunnel )
-					{//play my clickety clack sound, `cause I just rode over a join IN the tracks
+					{
+						//play my clickety clack sound, `cause I just rode over a join IN the tracks
 						TheAudio->addAudioEvent( &m_clicketyClackSound );
 						m_clicketyClackSound.setPosition( getObject()->getPosition() );
 						m_clicketyClackSound.setVolume( (Real)conductorPullInfo.speed / 10.0f );//assumed max speed

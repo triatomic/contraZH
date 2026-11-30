@@ -67,6 +67,9 @@
 #include "GameLogic/ObjectIter.h"
 #include "GameLogic/LineFormation.h"
 #include "GameLogic/PartitionManager.h"
+#if defined(GENONLINE)
+#include "Common/LocalApiLive.h"
+#endif
 
 
 /**
@@ -920,7 +923,7 @@ static void clampToMap(Coord3D *dest, PlayerType pt)
 	extent.hi.y -= PATHFIND_CELL_SIZE_F;
 	extent.lo.x += PATHFIND_CELL_SIZE_F;
 	extent.lo.y += PATHFIND_CELL_SIZE_F;
-	if (!extent.isInRegionNoZ(*dest)) {
+	if (!extent.containsWithin(dest->asCoord2D())) {
 		// clamp to in region. [8/28/2003]
 		if (dest->x < extent.lo.x) {
 			dest->x = extent.lo.x;
@@ -1893,7 +1896,7 @@ void clampWaypointPosition( Coord3D &position, Int margin )
   mapExtent.lo.x += margin;
   mapExtent.lo.y += margin;
 
-	if ( mapExtent.isInRegionNoZ( position ) == FALSE )
+	if ( mapExtent.containsWithin( position.asCoord2D() ) == FALSE )
   {
     if ( position.x > mapExtent.hi.x )
       position.x = mapExtent.hi.x;
@@ -1944,14 +1947,23 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 		cmdNode = TheCommandSequence->newSinglePosCommand(CommandSequence::COMMAND_DO_MOVETO, pos);
 
 
+	Bool routeAroundThreats = false;
+	if (cmdSource == CMD_FROM_SCRIPT)
+	{
+		routeAroundThreats = std::find_if(m_memberList.begin(), m_memberList.end(), Pathfinder::teamAvoidsThreats) != m_memberList.end();
+	}
+
 	Group_Goal_Scope groupGoalScope;	// "groupgoals": the table is emptied however this returns
 	if (!addWaypoint && !isFormation && !reverse) {
 		if (PathTuning::GroupGoals) {
 			Group_Goals_Assign(m_memberList, pos, cmdSource);
 		}
-		friend_computeGroundPath(pos, cmdSource);
-		friend_moveInfantryToPos(pos, cmdNode, cmdSource, columnUnits);
-		friend_moveVehicleToPos(pos, cmdNode, cmdSource, columnUnits);
+		if (!routeAroundThreats)
+		{
+			friend_computeGroundPath(pos, cmdSource);
+			friend_moveInfantryToPos(pos, cmdNode, cmdSource, columnUnits);
+			friend_moveVehicleToPos(pos, cmdNode, cmdSource, columnUnits);
+		}
 	}
 	if (m_dirty)
 		recompute();
@@ -2010,7 +2022,7 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 		}
 	}
 
-	if (isFormation && !reverse) {
+	if (isFormation && !reverse && !routeAroundThreats) {
 		friend_computeGroundPath(pos, cmdSource);
 		friend_moveFormationToPos(pos, cmdSource);
 		return;
@@ -3329,6 +3341,18 @@ void AIGroup::groupEvacuate( Bool isWaypoint, CommandSourceType cmdSource )
 		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
 		if (ai)
 		{
+#if defined(GENONLINE)
+			ContainModuleInterface *statsContain = (*i)->getContain();
+			// capture the passenger count before the evacuation clears it
+			if( statsContain != nullptr && statsContain->getContainCount() > 0
+				&& (*i)->getControllingPlayer() != nullptr )
+			{
+				LocalApiLiveEvacuate(
+					(*i)->getControllingPlayer()->getPlayerIndex(),
+					(*i)->getTemplate(),
+					statsContain->getContainCount() );
+			}
+#endif
 			const JetAIUpdate *jetAI = ai->getJetAIUpdate();
 			if( (*i)->isKindOf( KINDOF_AIRCRAFT ) && (*i)->isAirborneTarget() &&
 				!(jetAI && jetAI->returnsToBaseAfterUnload()) )
@@ -3391,6 +3415,16 @@ void AIGroup::groupEvacuate( Bool isWaypoint, CommandSourceType cmdSource )
 			ContainModuleInterface *contain = (*i)->getContain();
 			if( contain )
 			{
+#if defined(GENONLINE)
+				// capture the passenger count before the evacuation clears it
+				if( contain->getContainCount() > 0 && (*i)->getControllingPlayer() != nullptr )
+				{
+					LocalApiLiveEvacuate(
+						(*i)->getControllingPlayer()->getPlayerIndex(),
+						(*i)->getTemplate(),
+						contain->getContainCount() );
+				}
+#endif
 				contain->orderAllPassengersToExit( cmdSource, FALSE );
 			}
 		}

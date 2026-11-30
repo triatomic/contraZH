@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include "Common/FileSystem.h"
 #include "Common/SubsystemInterface.h"
 #include "GameClient/Color.h"
 #include "GameClient/GameFont.h"
@@ -102,6 +103,13 @@ public:
 	virtual void dumpAssetUsage(const char* mapname) = 0;
 #endif
 
+#if defined(GENONLINE)
+	//---------------------------------------------------------------------------------------
+	// Display scaling methods
+	Real getWidthScale();
+	Real getHeightScale();
+
+#endif
 	//---------------------------------------------------------------------------------------
 	// View management
 	virtual void attachView( View *view );												///< Attach the given view to the world
@@ -123,7 +131,13 @@ public:
 	// Drawing management
 	virtual void setClipRegion( IRegion2D *region ) = 0;	///< Set clip rectangle for 2D draw operations.
 	virtual	Bool isClippingEnabled() = 0;
+#if defined(GENONLINE)
+	virtual	void enableClipping(Bool onoff) = 0;
+	// GenOnline @feature arcticdolphin 08/11/2026 Read back the clip rectangle so a draw can restore it.
+	virtual Bool getClipRegion(IRegion2D* /*region*/) { return FALSE; }	///< Fill the clip rectangle, FALSE when the display does not track one.
+#else
 	virtual	void enableClipping( Bool onoff ) = 0;
+#endif
 
 	// TheSuperHackers @performance Batching 2D draw operations to reduce state changes and draw call overhead.
 	virtual void beginBatch(); 									///< start batching 2D draw operations.
@@ -150,6 +164,12 @@ public:
 	/// draw a line on the display in pixel coordinates with the specified 2 colors
 	virtual void drawLine( Int startX, Int startY, Int endX, Int endY,
 												 Real lineWidth, UnsignedInt lineColor1, UnsignedInt lineColor2 ) = 0;
+	/// draw a line on the display at sub-pixel coordinates with the specified 2 colors
+	virtual void drawSubPixelLine( Real startX, Real startY, Real endX, Real endY,
+												 Real lineWidth, UnsignedInt lineColor1, UnsignedInt lineColor2 )
+	{
+		drawLine( REAL_TO_INT( startX ), REAL_TO_INT( startY ), REAL_TO_INT( endX ), REAL_TO_INT( endY ), lineWidth, lineColor1, lineColor2 );
+	}
 	/// draw a rect border on the display in pixel coordinates with the specified color
 	virtual void drawOpenRect( Int startX, Int startY, Int width, Int height,
 														 Real lineWidth, UnsignedInt lineColor ) = 0;
@@ -188,6 +208,7 @@ public:
 #endif
 	virtual void preloadModelAssets( AsciiString model ) = 0;	///< preload model asset
 	virtual void preloadTextureAssets( AsciiString texture ) = 0;	///< preload texture asset
+	virtual void invalidateTextures( const FilenameList &files ) {}	///< reload the textures named like the files, ignoring extensions, on their next use
 
 	virtual void takeScreenShot(ScreenshotFormat format, Int jpegQuality = DEFAULT_JPEG_QUALITY) = 0;			///< saves screenshot in specified format
 	virtual void toggleMovieCapture() = 0;							///< starts saving frames to an avi or frame sequence
@@ -201,6 +222,7 @@ public:
 	virtual void setCinematicTextFrames( Int frames ) { m_cinematicTextFrames = frames; }
 
 	virtual Real getAverageFPS() = 0;	///< returns the average FPS.
+	virtual Real getLow1PercentFPS() = 0;	///< returns the 1% low FPS.
 	virtual Real getCurrentFPS() = 0;	///< returns the current FPS.
 	virtual Int getLastFrameDrawCalls() = 0;  ///< returns the number of draw calls issued in the previous frame
 	virtual Bool toggleFaceCulling() { return TRUE; }	///< toggles back face culling and returns whether it is now on

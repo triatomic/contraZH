@@ -323,6 +323,9 @@ public:
 
 	/// return t if the player has the given science, either intrinsically, via specialization, or via capture.
 	Bool hasScience(ScienceType t) const;
+#if defined(GENONLINE)
+	const ScienceVec& getSciences() const { return m_sciences; }	///< read-only view of the purchased and intrinsic sciences
+#endif
 	Bool isScienceDisabled( ScienceType t ) const;	///< Can't purchase this science because of script reasons.
 	Bool isScienceHidden( ScienceType t ) const;		///< This science is effectively hidden due to  script reasons.
 
@@ -393,6 +396,11 @@ public:
 	void disableRadar();	///< No matter how many radar producers I have, I do not have radar
 	void enableRadar();	///< remove the restriction imposed by disableRadar
 	Bool hasRadar() const;///< A positive number of radar producers, plus my radar is not disabled
+#if defined(GENONLINE)
+	Int getRadarCount() const { return m_radarCount; }///< radar producers owned, whether or not the radar is powered
+	Int getRadarStateForStats() const;///< 0 none, 1 producers exist but the radar is off, 2 active, read only
+	Int getActiveBattlePlan() const;///< the BattlePlanStatus affecting my troops: first of bombardment, hold the line, search and destroy with a non-zero count
+#endif
 	Bool okToPlayRadarEdgeSound();///< just like it "sounds"
 	//Battle plans effect the players abilities... so may as well add it here. Also
 	//it's possible for multiple strategy centers to have the same plan, so we need
@@ -487,7 +495,7 @@ public:
 	Bool getListInScoreScreen();
 
 	/// A unit was just created and is ready to control
-	void onUnitCreated( Object *factory, Object *unit );
+	void onUnitCreated( Object *factory, Object *unit, Int productionID = 0 );
 
 	/// A team is about to be destroyed.
 	void preTeamDestroy( const Team *team );
@@ -600,7 +608,7 @@ public:
 	void setBuildList(BuildListInfo *pBuildList);			///< sets the build list.
 	BuildListInfo *getBuildList() { return m_pBuildList; }		///< returns the build list. (build list might be modified by the solo AI)
 	void addToBuildList(Object *obj);			///< Adds this to the build list.	 Used for factories placed instead of in build list.
-	void addToPriorityBuildList(AsciiString templateName, Coord3D *pos, Real angle, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);			///< Adds this to the build list.	 Used for factories placed instead of in build list.
+	void addToPriorityBuildList(AsciiString templateName, Coord3D *pos, Real angle, ObjectID supplySource = INVALID_ID, Bool requiresSupplies = FALSE, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);			///< Adds this to the build list.	 Used for factories placed instead of in build list.
 
 	// CLP_AI script support; clpPrependToBuildList is defined in ScriptActionsCLPAI.cpp.
 	AIPlayer *getAIPlayer() const { return m_ai; }
@@ -621,7 +629,7 @@ public:
 	typedef std::list<TeamPrototype*> PlayerTeamList;
 	const PlayerTeamList* getPlayerTeams() const { return &m_playerTeamPrototypes; }
 
-	Int getMpStartIndex() {return m_mpStartIndex;}
+	Int getMpStartIndex() const {return m_mpStartIndex;}
 
 	/// Set that all units should begin hunting.
 	void setUnitsShouldHunt(Bool unitsShouldHunt, CommandSourceType source);
@@ -643,7 +651,7 @@ public:
 	void buildSpecificBuilding(const AsciiString &thingName, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 
 	/// Build a building near a supply dump with at least cash.  Gets passed to aiPlayer.
-	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
+	void buildBySupplies(Int minimumCash, const AsciiString &thingName, Bool requiresSupplies, Bool buildOnce = false, Bool ignoreNearbyEnemies = false);
 
 	/// Build an instance of a specific building nearest specified team.  Gets passed to aiPlayer.
 	void buildSpecificBuildingNearestTeam( const AsciiString &thingName, const Team *team, Bool buildOnce = false, Bool ignoreNearbyEnemies = false );

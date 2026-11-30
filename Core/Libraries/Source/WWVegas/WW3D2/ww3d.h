@@ -30,8 +30,6 @@
  *                                                                                             *
  *                    $Revision:: 42                                                          $*
  *                                                                                             *
- *---------------------------------------------------------------------------------------------*
- * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #pragma once
@@ -41,6 +39,9 @@
 #include "WW3D2/layer.h"
 #include "WW3D2/w3derr.h"
 #include "WW3D2/robjlist.h"
+#if defined(GENONLINE)
+#include "../../../GameEngine/Include/GameNetwork/GenOnline/GenOnlineDefines.h"
+#endif
 
 class		SceneClass;
 class		CameraClass;
@@ -58,9 +59,11 @@ class		LightEnvironmentClass;
 class		MaterialPassClass;
 class 	StaticSortListClass;
 
-#define MESH_RENDER_SNAPSHOT_ENABLED
-#define SNAPSHOT_SAY(x) if (WW3D::Is_Snapshot_Activated()) { RENDER_LOG(x); }
-//#define SNAPSHOT_SAY(x)
+#ifdef DEBUG_LOGGING
+	#define SNAPSHOT_SAY(x) if (WW3D::Is_Snapshot_Activated()) { RENDER_LOG(x); }
+#else
+	#define SNAPSHOT_SAY(x)
+#endif
 
 /**
 ** WW3D
@@ -246,6 +249,7 @@ public:
 	static bool					Is_Large_Texture_Extra_Reduction_Enabled();
 	static void					_Invalidate_Mesh_Cache();
 	static void					_Invalidate_Textures();
+	static void					_Invalidate_Textures(bool (*is_stale)(const char *texture_name, void *user_data), void *user_data);	///< only the textures is_stale picks
 
 	static void					Set_Thumbnail_Enabled(bool b) { ThumbnailEnabled=b; }
 	static bool					Get_Thumbnail_Enabled() { return ThumbnailEnabled; }

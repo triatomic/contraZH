@@ -65,6 +65,30 @@
 #include "GameClient/TintStatus.h"
 
 #include "GameNetwork/FirewallHelper.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineInit.h"
+#endif
+
+#include <float.h>
+#include <stdlib.h>
+
+double GlobalData::scanExperienceBonus(const char* token)
+{
+	char* end;
+	const double percent = strtod(token, &end);
+	if( end == token || (*end != '\0' && (*end != '%' || end[1] != '\0'))
+		|| !(percent >= -DBL_MAX && percent <= DBL_MAX) )
+	{
+		throw INI_INVALID_DATA;
+	}
+	return percent;
+}
+
+//-------------------------------------------------------------------------------------------------
+static void parseExperienceBonus(INI* ini, void* instance, void* store, const void* userData)
+{
+	*(double*)store = GlobalData::scanExperienceBonus(ini->getNextToken());
+}
 
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
 GlobalData* TheWritableGlobalData = nullptr;				///< The global data singleton
@@ -200,6 +224,51 @@ const SubdualValue* GlobalData::findSubdualDefault( const ThingTemplate* tmpl, S
 }
 
 
+#if defined(GENONLINE)
+#ifndef WC_NO_BEST_FIT_CHARS
+#define WC_NO_BEST_FIT_CHARS 0x00000400
+#endif
+
+//-------------------------------------------------------------------------------------------------
+// Converts to the process code page that every char* file API uses; fails instead of mangling characters it can't represent
+static Bool wideToProcessCodePage(const wchar_t* widePath, AsciiString& out)
+{
+	const Bool isUtf8 = GetACP() == CP_UTF8;
+	const UINT codePage = isUtf8 ? CP_UTF8 : CP_ACP;
+	const DWORD flags = isUtf8 ? 0 : WC_NO_BEST_FIT_CHARS;
+	BOOL usedDefaultChar = FALSE;
+	BOOL* pUsedDefaultChar = isUtf8 ? nullptr : &usedDefaultChar;
+
+	const int len = WideCharToMultiByte(codePage, flags, widePath, -1, nullptr, 0, nullptr, pUsedDefaultChar);
+	if (len <= 0 || usedDefaultChar)
+		return FALSE;
+
+	char* buffer = new char[len];
+	const int written = WideCharToMultiByte(codePage, flags, widePath, -1, buffer, len, nullptr, pUsedDefaultChar);
+	if (written > 0 && !usedDefaultChar)
+		out = buffer;
+	delete[] buffer;
+	return written > 0 && !usedDefaultChar;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Narrow form of a wide path; falls back to the ASCII 8.3 short path when the code page can't hold it (pre UTF-8 Windows)
+static AsciiString widePathToFileApiPath(const wchar_t* widePath)
+{
+	AsciiString path;
+	if (wideToProcessCodePage(widePath, path))
+		return path;
+
+	wchar_t shortPath[_MAX_PATH + 1];
+	const DWORD shortLen = GetShortPathNameW(widePath, shortPath, _MAX_PATH + 1);
+	if (shortLen > 0 && shortLen <= _MAX_PATH && wideToProcessCodePage(shortPath, path))
+		return path;
+
+	DEBUG_LOG(("Documents path can't be represented in code page %u and has no short name", GetACP()));
+	return AsciiString::TheEmptyString;
+}
+
+#endif
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -238,7 +307,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "QueueReorder",							INI::parseBool,				nullptr,			offsetof( GlobalData, m_queueReorder ) },
 	{ "NoOccupantFriendlyFire",			INI::parseBool,				nullptr,			offsetof( GlobalData, m_noOccupantFriendlyFire ) },
 	{ "BatchParticles",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_batchParticles ) },
-	{ "ParticleAtlas",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_particleAtlas ) },
+	{ "TextureAtlas",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_textureAtlas ) },
 	{ "SkipTranslucencySort",			INI::parseBool,				nullptr,			offsetof( GlobalData, m_skipTranslucencySort ) },
 	{ "BackToFront",							INI::parseBool,				nullptr,			offsetof( GlobalData, m_backToFront ) },
 	{ "DumpAssetUsage",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_dumpAssetUsage ) },
@@ -728,6 +797,17 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "MovementPenaltyDamageState",	INI::parseIndexList,	TheBodyDamageTypeNames,	 offsetof( GlobalData, m_movementPenaltyDamageState ) },
 
 // you cannot set this; it always has a value of 100%.
+	{ "ExperienceValueBonus_Veteran",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceValueBonus[LEVEL_VETERAN]) },
+	{ "ExperienceValueBonus_Elite",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceValueBonus[LEVEL_ELITE]) },
+	{ "ExperienceValueBonus_Heroic",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceValueBonus[LEVEL_HEROIC]) },
+	{ "ExperienceValueBonus_Four",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceValueBonus[LEVEL_FOUR]) },
+	{ "ExperienceValueBonus_Five",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceValueBonus[LEVEL_FIVE]) },
+	{ "ExperienceRequiredBonus_Veteran",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceRequiredBonus[LEVEL_VETERAN]) },
+	{ "ExperienceRequiredBonus_Elite",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceRequiredBonus[LEVEL_ELITE]) },
+	{ "ExperienceRequiredBonus_Heroic",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceRequiredBonus[LEVEL_HEROIC]) },
+	{ "ExperienceRequiredBonus_Four",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceRequiredBonus[LEVEL_FOUR]) },
+	{ "ExperienceRequiredBonus_Five",	parseExperienceBonus, nullptr,	offsetof( GlobalData, m_experienceRequiredBonus[LEVEL_FIVE]) },
+
 //{ "HealthBonus_Regular",				INI::parsePercentToReal, nullptr,	offsetof( GlobalData, m_healthBonus[LEVEL_REGULAR]) },
 	{ "HealthBonus_Veteran",				INI::parsePercentToReal, nullptr,	offsetof( GlobalData, m_healthBonus[LEVEL_VETERAN]) },
 	{ "HealthBonus_Elite",					INI::parsePercentToReal, nullptr,	offsetof( GlobalData, m_healthBonus[LEVEL_ELITE]) },
@@ -943,7 +1023,7 @@ GlobalData::GlobalData()
   m_queueReorder = FALSE;
   m_noOccupantFriendlyFire = FALSE;
   m_batchParticles = FALSE;
-  m_particleAtlas = FALSE;
+  m_textureAtlas = FALSE;
   m_skipTranslucencySort = FALSE;
   m_backToFront = FALSE;
   m_useBloom = TRUE;
@@ -1050,6 +1130,9 @@ GlobalData::GlobalData()
 	m_useTreeSway = TRUE;
 	m_useDrawModuleLOD = FALSE;
 	m_useHeatEffects = TRUE;
+#if defined(GENONLINE)
+	m_adaptiveQualityLevel = 0;
+#endif
 	m_useFpsLimit = FALSE;
 	m_weaponScatterOnWaterSurfaceDefault = FALSE;
 	m_reverseMoveIgnoreAngleThreshold = FALSE;
@@ -1064,6 +1147,9 @@ GlobalData::GlobalData()
 	m_framesPerSecondLimit = 0;
 	m_chipSetType = 0;
 	m_headless = FALSE;
+#if defined(GENONLINE)
+	m_exportStats = FALSE;
+#endif
 	m_windowed = 0;
 	m_borderlessWindow = FALSE;
 	// GameData XResolution, -xres and Options.ini override the desktop default
@@ -1509,8 +1595,16 @@ GlobalData::GlobalData()
 
 	m_antiAliasLevel = WW3D::MultiSampleModeEnum::MULTISAMPLE_MODE_NONE;
 	m_superSampling = 100;
+#if defined(GENONLINE)
+
+#if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
 	m_textureFilteringMode = TextureFilterClass::TextureFilterMode::TEXTURE_FILTER_ANISOTROPIC;
 	m_textureAnisotropyLevel = TextureFilterClass::AnisotropicFilterMode::TEXTURE_FILTER_ANISOTROPIC_8X;
+#endif
+#else
+	m_textureFilteringMode = TextureFilterClass::TextureFilterMode::TEXTURE_FILTER_ANISOTROPIC;
+	m_textureAnisotropyLevel = TextureFilterClass::AnisotropicFilterMode::TEXTURE_FILTER_ANISOTROPIC_8X;
+#endif
 
 //	m_languageFilterPref = false;
 	m_languageFilterPref = true;
@@ -1530,16 +1624,22 @@ GlobalData::GlobalData()
 	m_gameTimeFontSize = 8;
 	m_playerInfoListFontSize = 8;
 
-	m_showMoneyPerMinute = FALSE;
-	m_allowMoneyPerMinuteForPlayer = FALSE;
-#if defined(GENERALS_ONLINE)
+#if defined(GENONLINE)
+	m_observerStatsFontSize = 7;
 	m_observerNotificationFontSize = 10;
 	m_observerNotificationSpecialPowerUsage = TRUE;
 	m_observerNotificationSpecialPowerPurchase = TRUE;
 	m_observerNotificationMilestone = TRUE;
-#endif
 
+#endif
+	m_showMoneyPerMinute = FALSE;
+	m_allowMoneyPerMinuteForPlayer = FALSE;
+
+#if defined(GENONLINE)
+	m_gameWindowTransitionSpeedMultiplier = 2.5f;
+#else
 	m_gameWindowTransitionSpeedMultiplier = 1.0f;
+#endif
 
 	m_debugShowGraphicalFramerate = FALSE;
 
@@ -1553,7 +1653,11 @@ GlobalData::GlobalData()
 	m_networkFPSHistoryLength = 30;
 	m_networkLatencyHistoryLength = 200;
 	m_networkRunAheadMetricsTime = 500;
+#if defined(GENONLINE)
+	m_networkCushionHistoryLength = 10 * LOGICFRAMES_PER_BASEFRAME; // the 333 ms that retail's 10 frames covered
+#else
 	m_networkCushionHistoryLength = 10;
+#endif
 	m_networkRunAheadSlack = 10;
 	m_networkKeepAliveDelay = 20;
 	m_networkDisconnectTime = 5000;
@@ -1571,13 +1675,13 @@ GlobalData::GlobalData()
 
 	m_simulateReplays.clear();
 	m_simulateReplayJobs = SIMULATE_REPLAYS_SEQUENTIAL;
-#if defined(GENERALS_ONLINE)
-	m_exportStats = FALSE;
-	m_statsUrl.clear();
-#endif
 
 	for (i = LEVEL_FIRST; i <= LEVEL_LAST; ++i)
+	{
+		m_experienceValueBonus[i] = -1.0;
+		m_experienceRequiredBonus[i] = -1.0;
 		m_healthBonus[i] = 1.0f;
+	}
 
 	for (i = 0; i < PLAYERTYPE_COUNT; ++i)
 	{
@@ -1592,7 +1696,18 @@ GlobalData::GlobalData()
 
 	m_shellMapName.set("Maps\\ShellMap1\\ShellMap1.map");
 	m_shellMapOn =TRUE;
+#if defined(GENONLINE)
+
+
+#if defined(GENONLINE) && defined(_DEBUG)
+	m_playIntro = FALSE;
+#else
 	m_playIntro = TRUE;
+#endif
+
+#else
+	m_playIntro = TRUE;
+#endif
 	m_playSizzle = TRUE;
 	m_loadScreenRender = FALSE;
 
@@ -1624,6 +1739,11 @@ GlobalData::GlobalData()
 	m_forceBenchmark = FALSE;	///<forces running of CPU detection benchmark, even on known cpu's.
 
 	m_keyboardCameraRotateSpeed = 0.1f;
+#if defined(GENONLINE)
+	m_cameraRotateFactor = 0.5f;
+	m_cameraPitchFactor = 0.5f;
+	m_cameraZoomFactor = 0.5f;
+#endif
 
 	// Set user data directory based on registry settings instead of INI parameters.
 	// This allows us to localize the leaf name.
@@ -1747,7 +1867,12 @@ GlobalData::~GlobalData()
 {
 	DEBUG_ASSERTCRASH( m_theOriginal != this || m_next == nullptr, ("~GlobalData: theOriginal is not original") );
 
+#if defined(GENONLINE)
+	if (m_weaponBonusSet)
+		deleteInstance(m_weaponBonusSet);
+#else
 	deleteInstance(m_weaponBonusSet);
+#endif
 
 	if( m_theOriginal == this )	{
 		m_theOriginal = nullptr;
@@ -2106,18 +2231,27 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_gameTimeFontSize = optionPref.getGameTimeFontSize();
 	TheWritableGlobalData->m_playerInfoListFontSize = optionPref.getPlayerInfoListFontSize();
 	TheWritableGlobalData->m_showMoneyPerMinute = optionPref.getShowMoneyPerMinute();
-#if defined(GENERALS_ONLINE)
-	TheWritableGlobalData->m_observerNotificationFontSize = optionPref.getObserverNotificationFontSize();
-	TheWritableGlobalData->m_observerNotificationSpecialPowerUsage = optionPref.getObserverNotificationSpecialPowerUsage();
-	TheWritableGlobalData->m_observerNotificationSpecialPowerPurchase = optionPref.getObserverNotificationSpecialPowerPurchase();
-	TheWritableGlobalData->m_observerNotificationMilestone = optionPref.getObserverNotificationMilestone();
-#endif
 	TheWritableGlobalData->m_gameWindowTransitionSpeedMultiplier = optionPref.getGameWindowTransitionSpeedMultiplier();
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+	// The camera factors and the observer overlay settings come from settings.client.json.
+	TheWritableGlobalData->applyGenOnlineClientSettings();
+#endif
+#else
 
+#endif
 	TheWritableGlobalData->m_antiAliasLevel = optionPref.getAntiAliasing();
 	TheWritableGlobalData->m_superSampling = optionPref.getSuperSampling();
+#if defined(GENONLINE)
+
+#if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
 	TheWritableGlobalData->m_textureFilteringMode = optionPref.getTextureFilterMode();
 	TheWritableGlobalData->m_textureAnisotropyLevel = optionPref.getTextureAnisotropyLevel();
+#endif
+#else
+	TheWritableGlobalData->m_textureFilteringMode = optionPref.getTextureFilterMode();
+	TheWritableGlobalData->m_textureAnisotropyLevel = optionPref.getTextureAnisotropyLevel();
+#endif
 	TheWritableGlobalData->m_useBloom = optionPref.getBloomEnabled();
 	TheWritableGlobalData->m_bloomStrength = optionPref.getBloomStrength();
 	TheWritableGlobalData->m_bloomThreshold = optionPref.getBloomThreshold();
@@ -2159,7 +2293,8 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	Int val=optionPref.getGammaValue();
 	//generate a value between 0.6 and 2.0.
 	if (val < 50)
-	{	//darker gamma
+	{
+		//darker gamma
 		if (val <= 0)
 			TheWritableGlobalData->m_displayGamma = 0.6f;
 		else
@@ -2176,6 +2311,24 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_yResolution = yres;
 }
 
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+void GlobalData::applyGenOnlineClientSettings()
+{
+	const GenOnlineSettings& genOnlineSettings = GenOnlineServicesManager::Settings;
+	m_cameraRotateFactor = genOnlineSettings.Camera_GetRotateFactor();
+	m_cameraPitchFactor = genOnlineSettings.Camera_GetPitchFactor();
+	m_cameraZoomFactor = genOnlineSettings.Camera_GetZoomFactor();
+	m_observerStatsFontSize = genOnlineSettings.Observer_GetStatsFontSize();
+	m_observerNotificationFontSize = genOnlineSettings.Observer_GetNotificationFontSize();
+	m_observerNotificationSpecialPowerUsage = genOnlineSettings.Observer_NotificationSpecialPowerUsage();
+	m_observerNotificationSpecialPowerPurchase = genOnlineSettings.Observer_NotificationSpecialPowerPurchase();
+	m_observerNotificationMilestone = genOnlineSettings.Observer_NotificationMilestone();
+}
+#endif
+
+#endif
 void GlobalData::parseCustomDefinition()
 {
 	if (addon::HasFullviewportDat())
@@ -2335,14 +2488,24 @@ AsciiString GlobalData::BuildUserDataPathFromRegistry()
 		HRESULT hr = pSHGetKnownFolderPath(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr, &pszPath);
 
 		if (SUCCEEDED(hr) && pszPath) {
+#if defined(GENONLINE)
+			myDocumentsDirectory = widePathToFileApiPath(pszPath);
+#else
 			myDocumentsDirectory.translate(pszPath);
+#endif
 			CoTaskMemFree(pszPath);
 		}
 	}
 	else {
+#if defined(GENONLINE)
+		wchar_t temp[_MAX_PATH + 1];
+		if (SHGetSpecialFolderPathW(nullptr, temp, CSIDL_PERSONAL, true)) {
+			myDocumentsDirectory = widePathToFileApiPath(temp);
+#else
 		char temp[_MAX_PATH + 1];
 		if (SHGetSpecialFolderPath(nullptr, temp, CSIDL_PERSONAL, true)) {
 			myDocumentsDirectory = temp;
+#endif
 		}
 	}
 

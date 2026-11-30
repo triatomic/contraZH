@@ -43,8 +43,6 @@
 //-----------------------------------------------------------------------------
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "Lib/BaseType.h"
-
 #define DEFINE_BUILDABLE_STATUS_NAMES
 #define DEFINE_OBJECT_STATUS_NAMES
 #define DEFINE_SCIENCE_AVAILABILITY_NAMES
@@ -59,6 +57,7 @@
 #include "Common/Xfer.h"
 
 #include "GameClient/ShellHooks.h"
+#include "GameClient/View.h"
 
 #include "GameLogic/AI.h"
 #include "GameLogic/Object.h"
@@ -128,8 +127,20 @@ void SignalUIInteraction(Int interaction)
 
 // Changing the order or meaning of either of these will require you to update the maps
 // in a meaningful way. If there are new entries, add them to the end, rather than the middle.
-const char *Surfaces[] = { "Ground", "Air", "Ground or Air", };
-const char *ShakeIntensities[] = { "Subtle", "Normal", "Strong", "Severe", "Cine_Extreme", "Cine_Insane" };
+const char *Surfaces[] = {
+	"Ground",
+	"Air",
+	"Ground or Air"
+};
+const char *ShakeIntensities[] = {
+	"Subtle",
+	"Normal",
+	"Strong",
+	"Severe",
+	"Cine_Extreme",
+	"Cine_Insane"
+};
+static_assert(ARRAY_SIZE(ShakeIntensities) == View::SHAKE_COUNT, "Incorrect array size");
 
 enum { K_SCRIPT_LIST_DATA_VERSION_1 = 1,
 			K_SCRIPT_GROUP_DATA_VERSION_1 = 1,
@@ -1815,7 +1826,7 @@ void Parameter::qualify(const AsciiString& qualifier,
 			}
 			break;
 		case TEAM:
-			if (m_string == THIS_TEAM) {
+			if (m_string.isEmpty() || m_string == THIS_TEAM) {
 				break;
 			}
 			FALLTHROUGH; /// otherwise drop down & qualify.
@@ -2417,6 +2428,8 @@ Bool ScriptAction::hasConstructionOptions(ScriptActionType type)
 	{
 		case SKIRMISH_BUILD_BUILDING:
 		case AI_PLAYER_BUILD_SUPPLY_CENTER:
+		case AI_PLAYER_BUILD_SUPPLY_CENTER_WHILE_SUPPLIES_REMAIN:
+		case AI_PLAYER_BUILD_SUPPLY_CENTER_ROTATED_WHILE_SUPPLIES_REMAIN:
 		case AI_PLAYER_BUILD_TYPE_NEAREST_TEAM:
 		case SKIRMISH_BUILD_BASE_DEFENSE_FRONT:
 		case SKIRMISH_BUILD_BASE_DEFENSE_FLANK:
@@ -2510,13 +2523,25 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 					break;
 				}
 			}
-			if (!match) {
+			if (!match && pScriptAction->getActionType() != ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION &&
+				pScriptAction->getActionType() != ScriptAction::RETIRED_DEFENSIVE_BUTTON_ACTION) {
 				// Invalid script [3/20/2003]
 				DEBUG_CRASH(("Invalid script action.  Making it noop. jba."));
 				pScriptAction->m_actionType = ScriptAction::NO_OP;
 				pScriptAction->m_numParms = 0;
 			}
 		}
+	}
+	if (pScriptAction->getActionType() == ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION ||
+		pScriptAction->getActionType() == ScriptAction::RETIRED_DEFENSIVE_BUTTON_ACTION)
+	{
+		const Int numParameters = file.readInt();
+		for (Int i = 0; i < numParameters; ++i)
+		{
+			deleteInstance(Parameter::ReadParameter(file));
+		}
+		pScriptAction->setActionType(ScriptAction::NO_OP);
+		return pScriptAction;
 	}
 #ifdef DEBUG_CRASHING
 	Script *pScript = (Script *)userData;

@@ -678,7 +678,8 @@ void W3DRoadBuffer::loadFloat4PtSection(RoadSegment *pRoad, Vector2 loc,
 				}
 			}
 
-			if (true) { // !nextColumn.lightGradient) {
+			if (true) {
+				// !nextColumn.lightGradient) {
 				nextColumn.collapsed = true;
 				nextColumn.vtx[0].Z = maxHeight;
 				nextColumn.vtx[1] = nextColumn.vtx[vCount-1];
@@ -1535,7 +1536,16 @@ static Bool warnSegments = true;
 //=============================================================================
 void W3DRoadBuffer::addMapObject(RoadSegment *pRoad, Bool updateTheCounts)
 {
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+	if (m_roads == nullptr)
+	{
+		allocateRoadBuffers();
+	}
+#endif
+#else
 
+#endif
 	RoadSegment cur = *pRoad;
 	Vector2 loc1, loc2;
 	loc1 = cur.m_pt1.loc;

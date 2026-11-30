@@ -36,6 +36,7 @@
 #include "Common/INI.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "GameLogic/AIPlayer.h"
 #include "Common/Science.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingFactory.h"
@@ -57,6 +58,9 @@
 #include "GameClient/Eva.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/ControlBar.h"
+#if defined(GENONLINE)
+#include "Common/LocalApiLive.h"
+#endif
 
 
 
@@ -103,11 +107,7 @@ SpecialPowerModule::SpecialPowerModule( Thing *thing, const ModuleData *moduleDa
 									: BehaviorModule( thing, moduleData )
 {
 
-#if RETAIL_COMPATIBLE_CRC
 	m_availableOnFrame = 0;
-#else
-	m_availableOnFrame = 0xFFFFFFFF;
-#endif
 	m_pausedCount = 0;
 	m_pausedOnFrame = 0;
 	m_pausedPercent = 0.0f;
@@ -319,14 +319,20 @@ Bool SpecialPowerModule::isReadyForCommand( UnsignedInt commandOptions ) const
 	{
 		return FALSE;
 	}
+#if !RETAIL_COMPATIBLE_CRC
+	if (getObject()->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+	{
+		return FALSE;
+	}
+#endif
 	if (m_pausedCount == 0)
 	{
-		return isReady();
+		return isCharged();
 	}
 	return m_pendingShotsState == PENDING_NONE && m_pausedCount == 1
 		&& BitIsSet(commandOptions, IGNORES_UNDERPOWERED)
 		&& getObject()->isDisabledByType(DISABLED_UNDERPOWERED)
-		&& (getSpecialPowerTemplate()->isSharedNSync() ? isReady() : m_pausedOnFrame >= m_availableOnFrame);
+		&& (getSpecialPowerTemplate()->isSharedNSync() ? isCharged() : m_pausedOnFrame >= m_availableOnFrame);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -336,6 +342,12 @@ Bool SpecialPowerModule::canActivateForCommand( UnsignedInt commandOptions ) con
 	{
 		return FALSE;
 	}
+#if !RETAIL_COMPATIBLE_CRC
+	if (getObject()->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+	{
+		return FALSE;
+	}
+#endif
 	return m_pausedCount == 0 || (m_pausedCount == 1
 		&& BitIsSet(commandOptions, IGNORES_UNDERPOWERED)
 		&& getObject()->isDisabledByType(DISABLED_UNDERPOWERED)
@@ -346,6 +358,17 @@ Bool SpecialPowerModule::canActivateForCommand( UnsignedInt commandOptions ) con
 /** Is this special power ready to use */
 //-------------------------------------------------------------------------------------------------
 Bool SpecialPowerModule::isReady() const
+{
+#if !RETAIL_COMPATIBLE_CRC
+	if (!canDoSpecialPower())
+		return FALSE;
+#endif
+
+	return isCharged();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool SpecialPowerModule::isCharged() const
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	// this is a cheat ... remove this for release!
@@ -394,6 +417,7 @@ Real SpecialPowerModule::getPercentReady() const
 		return 0.0f;
 	}
 
+#if RETAIL_COMPATIBLE_CRC
 	if( m_pausedCount > 0 && m_pausedPercent == 1.0f )
 	{
 			//Don't consider it ready if paused.
@@ -442,6 +466,23 @@ Real SpecialPowerModule::getPercentReady() const
 												 (Real)modData->m_specialPowerTemplate->getReloadTime());
 
 	return percent;
+#else
+	if( getObject()->testStatus( OBJECT_STATUS_UNDER_CONSTRUCTION ) )
+		return 0.0f;
+
+	if( isReady() )
+		return 1.0f;
+
+	Real percent = m_pausedPercent;
+	if( m_pausedCount == 0 )
+	{
+		const UnsignedInt readyFrame = getReadyFrame();
+		const UnsignedInt now = TheGameLogic->getFrame();
+		percent = (readyFrame > now) ? 1.0f - (readyFrame - now) / (Real)getSpecialPowerTemplate()->getReloadTime() : 1.0f;
+	}
+
+	return clamp(0.0f, percent, 0.99999f);
+#endif
 }
 
 Bool SpecialPowerModule::startsReady() const
@@ -722,7 +763,8 @@ Bool SpecialPowerModule::initiateIntentToDoSpecialPower( const Object *targetObj
 	}
 
 #if RETAIL_COMPATIBLE_CRC
-	// TheSuperHackers @info we need to leave early if we are in the MissileLauncherBuildingUpdate crash fix codepath
+	// TheSuperHackers @info Leave early when an update module refused the launch
+	// and marked this power with an invalid ready frame.
 	if (m_availableOnFrame == 0xFFFFFFFF)
 	{
 		DEBUG_ASSERTCRASH(!valid, ("Using MissileLauncherBuildingUpdate escape path when valid is set to true"));
@@ -826,6 +868,29 @@ void SpecialPowerModule::triggerSpecialPower( const Coord3D *location )
 
 	// we won't be able to use the power for X number of frames now
 	startPowerRecharge();
+#if defined(GENONLINE)
+
+	// building-capture powers report from SpecialAbilityUpdate on success instead
+	const SpecialPowerTemplate *spTemplateForStats = getSpecialPowerTemplate();
+	const Bool isBuildingCapturePower = ( spTemplateForStats != nullptr ) &&
+		( spTemplateForStats->getSpecialPowerType() == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING ||
+		  spTemplateForStats->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING );
+	if( !isBuildingCapturePower )
+	{
+		LocalApiLiveSuperweaponFired( getObject(), spTemplateForStats, location );
+		Player *statsPlayer = getObject()->getControllingPlayer();
+		if( statsPlayer != nullptr )
+		{
+			LocalApiLiveAbilityUse(
+				statsPlayer->getPlayerIndex(),
+				spTemplateForStats,
+				getObject()->getTemplate(),
+				nullptr,
+				location,
+				nullptr );
+		}
+	}
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -885,13 +950,19 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 		getSpecialPowerModuleData()->m_specialPowerTemplate->getName(),
 		getObject()->getID());
 
-#if defined(GENERALS_ONLINE)
-	// Aircraft launched by a command center power would otherwise notify twice.
-	if (TheInGameUI && !getObject()->isKindOf(KINDOF_AIRCRAFT))
+	if (location)
 	{
-		TheInGameUI->notifySpecialPowerUsed(getObject()->getControllingPlayer(), getSpecialPowerTemplate());
+		const AsciiString &power = getSpecialPowerModuleData()->m_specialPowerTemplate->getName();
+		for (Int i = 0; i < ThePlayerList->getPlayerCount(); ++i)
+		{
+			Player *player = ThePlayerList->getNthPlayer(i);
+			AIPlayer *ai = player ? player->getAIPlayer() : nullptr;
+			if (ai && player->getRelationship(getObject()->getTeam()) == ENEMIES)
+			{
+				ai->onHostilePowerLaunched(power, *location);
+			}
+		}
 	}
-#endif
 
 	// Let EVA do her thing
 	SpecialPowerType type = getSpecialPowerModuleData()->m_specialPowerTemplate->getSpecialPowerType();
@@ -1014,6 +1085,17 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 		  }
 	  }
   }
+#if defined(GENONLINE)
+  // Notify the UI that this special power was activated (for observer notifications)
+  const Object* obj = getObject();
+  const SpecialPowerTemplate* tpl = getSpecialPowerTemplate();
+  if (obj && tpl && TheInGameUI) {
+	  Player* p = obj->getControllingPlayer();
+	  if (p && !obj->isKindOf(KINDOF_AIRCRAFT)) // exclude aircraft as they are spawned by the command center which already fires its notification
+		  TheInGameUI->notifySpecialPowerUsed(p, tpl);
+  }
+
+#endif
 	// get module data
 	const SpecialPowerModuleData *modData = getSpecialPowerModuleData();
 
@@ -1033,6 +1115,23 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 
 	}
 
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool SpecialPowerModule::canDoSpecialPower() const
+{
+	if (getObject()->isDisabled())
+		return false;
+
+#if !RETAIL_COMPATIBLE_CRC
+	if (m_pausedCount > 0)
+		return false;
+
+	if (getObject()->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+		return false;
+#endif
+
+	return true;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1099,7 +1198,8 @@ void SpecialPowerModule::doSpecialPowerAtLocation( const Coord3D *loc, Real angl
 	initiateIntentToDoSpecialPower( nullptr, loc, nullptr, commandOptions );
 
 #if RETAIL_COMPATIBLE_CRC
-	// TheSuperHackers @info we need to leave early if we are in the MissileLauncherBuildingUpdate crash fix codepath
+	// TheSuperHackers @info Leave early when an update module refused the launch
+	// and marked this power with an invalid ready frame.
 	if (m_availableOnFrame == 0xFFFFFFFF)
 		return;
 #endif

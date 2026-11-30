@@ -149,6 +149,13 @@ Bool WorkerAIUpdate::isCurrentlyFerryingSupplies() const
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool WorkerAIUpdate::isOnSupplyAutopilot() const
+{
+	return isCurrentlyFerryingSupplies() ||
+		(m_supplyTruckStateMachine && m_supplyTruckStateMachine->getCurrentStateID() == ST_REGROUPING);
+}
+
+//-------------------------------------------------------------------------------------------------
 Bool WorkerAIUpdate::isAvailableForSupplying() const
 {
 	return true;
@@ -675,7 +682,15 @@ void WorkerAIUpdate::newTask( DozerTask task, Object* target )
 		// multiple dozers/workers to double up on construction efforts
 		//
 		if( task == DOZER_TASK_BUILD )
+		{
 			target->setBuilder( me );
+			Player *player = me->getControllingPlayer();
+			if (player->getPlayerType() == PLAYER_COMPUTER && player->getResourceGatheringManager()->getWorkerSupplyTruck(me))
+			{
+				me->setProducer(nullptr);
+				setForceWantingState(FALSE);
+			}
+		}
 
 		m_dockPoint[ task ][ DOZER_DOCK_POINT_START ].valid			= TRUE;
 		m_dockPoint[ task ][ DOZER_DOCK_POINT_START ].location	= position;
@@ -1229,8 +1244,8 @@ Bool WorkerAIUpdate::gainOneBox( Int remainingStock )
 // ------------------------------------------------------------------------------------------------
 Bool WorkerAIUpdate::isSupplyTruckBrainActiveAndBusy()
 {
-	return (m_workerMachine->getCurrentStateID() == AS_SUPPLY_TRUCK)
-				&& (m_supplyTruckStateMachine->getCurrentStateID() == ST_BUSY);
+	return (m_workerMachine->getCurrentStateID() == AS_SUPPLY_TRUCK) &&
+				(m_supplyTruckStateMachine->getCurrentStateID() == ST_BUSY);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1380,8 +1395,8 @@ Bool WorkerStateMachine::supplyTruckSubMachineReadyToLeave( State *thisState, vo
 	// so there is no transition out on the way in.  Active and Busy means it isn't doing
 	// anything Supply related.
 
-	return !supplyTruckSubMachineWantsToEnter( thisState, nullptr )
-				&& update->isSupplyTruckBrainActiveAndBusy();
+	return !supplyTruckSubMachineWantsToEnter( thisState, nullptr ) &&
+				update->isSupplyTruckBrainActiveAndBusy();
 }
 
 // ------------------------------------------------------------------------------------------------

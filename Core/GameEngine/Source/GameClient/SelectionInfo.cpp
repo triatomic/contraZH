@@ -442,31 +442,26 @@ Bool addDrawableToList( Drawable *draw, void *userData )
 	// over your own base picks up the army without dragging them off their work. Only drags are
 	// affected -- a point selection still picks them normally, as do double click, control groups
 	// and the select-matching hotkeys.
-	//
-	// The two kinds mirror what Select All already disqualifies: KINDOF_DOZER, and the explicit
-	// KINDOF_IGNORES_SELECT_ALL marker a mod can put on anything else it wants left alone. Note
-	// KINDOF_DOZER also catches GLA Workers, which carry it alongside KINDOF_INFANTRY and
-	// KINDOF_HARVESTER.
-	//
-	// KINDOF_NOT_MILITARY opts a unit out of drags while leaving it in Select All.
 	if (!pds->easyMilitaryDragDisabled &&
 			!pds->isPointSelection && (pds->easyMilitaryDrag || pds->easyMilitaryDragInverted))
 	{
-		const Bool isBuilder =
-				draw->isKindOf(KINDOF_DOZER) || draw->isKindOf(KINDOF_IGNORES_SELECT_ALL) ||
+		const Bool isNonMilitary =
+				draw->isKindOf(KINDOF_IGNORES_SELECT_ALL) ||
 				draw->isKindOf(KINDOF_NOT_MILITARY);
 
-		// normally drop the builders; with Ctrl held, drop everything else instead
-		const Bool wantBuilders = pds->easyMilitaryDragInverted;
-		if (isBuilder != wantBuilders)
+		const Bool wantNonMilitary = pds->easyMilitaryDragInverted;
+		if (isNonMilitary != wantNonMilitary)
+		{
 			return FALSE;
+		}
 	}
 
 	if (!draw->isSelectable())
   {
     const Object *obj = draw->getObject();
     if ( obj && obj->getContainedBy() )//hmm, interesting... he is not selectable but he is contained
-    {// What we are after here is to propagate the selection the selection ti the container
+    {
+      // What we are after here is to propagate the selection the selection ti the container
       // if the container is non-enclosing... see also SelectionXlat, in the left_click case
 
       ContainModuleInterface *contain = obj->getContainedBy()->getContain();

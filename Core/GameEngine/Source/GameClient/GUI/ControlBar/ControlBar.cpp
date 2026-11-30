@@ -156,6 +156,9 @@ static void commandButtonTooltip(GameWindow *window,
 	TheControlBar->showBuildTooltipLayout(window);
 }
 
+// ControlBar::init clears this, since an interface style switch can add or remove the count sprites
+static Bool s_idleWorkerCountImagesLoaded = FALSE;
+
 //-------------------------------------------------------------------------------------------------
 /** Draws the idle worker button, then its count from sprites the size of the button. */
 //-------------------------------------------------------------------------------------------------
@@ -166,7 +169,6 @@ static void IdleWorkerButtonDraw( GameWindow *window, WinInstanceData *instData 
 	enum { DIGIT_COUNT = 10, MAX_SHOWN_COUNT = 99 };
 
 	static const Image *images[ STATE_COUNT ][ SLOT_COUNT ][ DIGIT_COUNT ];
-	static Bool imagesLoaded = FALSE;
 
 	// Fetch the stock draw each time, since init can run again on this window.
 	GameWinDrawFunc baseDraw = TheWindowManager->getPushButtonImageDrawFunc();
@@ -181,9 +183,9 @@ static void IdleWorkerButtonDraw( GameWindow *window, WinInstanceData *instData 
 		return;
 	}
 
-	if( !imagesLoaded && TheMappedImageCollection )
+	if( !s_idleWorkerCountImagesLoaded && TheMappedImageCollection )
 	{
-		imagesLoaded = TRUE;
+		s_idleWorkerCountImagesLoaded = TRUE;
 		const char *stateLetters = "EHP";
 		const char *slotLetters = "STO";
 		for( Int state = 0; state < STATE_COUNT; ++state )
@@ -431,7 +433,7 @@ void ControlBar::populatePurchaseScience( Player* player )
 
 			setControlCommand( m_sciencePurchaseWindowsRank3[ i ], commandButton );
 			ScienceType	st = SCIENCE_INVALID;
-			ScienceVec sv = commandButton->getScienceVec();
+			const ScienceVec &sv = commandButton->getScienceVec();
 			if (! sv.empty())
 			{
 				st = sv[ 0 ];
@@ -898,6 +900,9 @@ const FieldParse CommandSet::m_commandSetFieldParseTable[] =
 	{ "30",			CommandSet::parseCommandButton, (void *)29,		offsetof( CommandSet, m_command ) },
 	{ "31",			CommandSet::parseCommandButton, (void *)30,		offsetof( CommandSet, m_command ) },
 	{ "32",			CommandSet::parseCommandButton, (void *)31,		offsetof( CommandSet, m_command ) },
+#if RTS_ZEROHOUR
+	{ "RemoveSlot", CommandSet::parseRemoveSlot, nullptr, offsetof( CommandSet, m_command ) },
+#endif
 	{ nullptr,			nullptr,														 nullptr,				0	}
 
 };
@@ -984,7 +989,7 @@ void CommandSet::parseCommandButton( INI* ini, void *instance, void *store, cons
 
 	// get the index to store the command at, and the command array itself
 	const CommandButton **buttonArray = (const CommandButton **)store;
-	Int buttonIndex = (Int)userData;
+	Int buttonIndex = (Int)(intptr_t)userData;
 
 	// sanity
 	DEBUG_ASSERTCRASH( buttonIndex < MAX_COMMANDS_PER_SET, ("parseCommandButton: button index '%d' out of range",
@@ -994,6 +999,31 @@ void CommandSet::parseCommandButton( INI* ini, void *instance, void *store, cons
 	buttonArray[ buttonIndex ] = commandButton;
 
 }
+
+#if RTS_ZEROHOUR
+void CommandSet::parseRemoveSlot( INI* ini, void *instance, void *store, const void *userData )
+{
+	const char *token = ini->getNextToken();
+	char *end;
+	const long slot = strtol(token, &end, 10);
+	if( *end != '\0' || slot < 1 || slot > MAX_COMMANDS_PER_SET )
+	{
+		DEBUG_CRASH(( "[LINE: %d in '%s'] Invalid RemoveSlot value '%s'", ini->getLineNum(), ini->getFilename().str(), token ));
+		throw INI_INVALID_DATA;
+	}
+
+	const CommandButton **buttonArray = (const CommandButton **)store;
+	buttonArray[slot - 1] = nullptr;
+}
+
+void CommandSet::friend_copySlotsFrom(const CommandSet& parent)
+{
+	for( Int i = 0; i < MAX_COMMANDS_PER_SET; ++i )
+	{
+		m_command[i] = parent.m_command[i];
+	}
+}
+#endif
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -1065,6 +1095,7 @@ ControlBar::ControlBar()
 
 	m_currContext = CB_CONTEXT_NONE;
 	m_defaultControlBarPosition.x = m_defaultControlBarPosition.y = 0;
+	m_currentControlBarStage = CONTROL_BAR_STAGE_DEFAULT;
 	m_genStarFlash = FALSE;
 	m_genStarFlashTimeAccumulator = 0.0f;
 	m_genStarOff = nullptr;
@@ -1102,6 +1133,7 @@ ControlBar::ControlBar()
 	m_specialPowerLayout = nullptr;
 	m_smartSelectionParent = nullptr;
 	m_smartSelectionMoneyWindow = nullptr;
+	m_smartSelectionPowerWindow = nullptr;
 	m_cameoRowBlocker = nullptr;
 	for( i = 0; i < MAX_SMART_SELECTION_BUTTONS; i++ )
 	{
@@ -1265,6 +1297,38 @@ ControlBar::~ControlBar()
 	}
 
 }
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void ControlBar::adoptFrom( ControlBar *from )
+{
+	DEBUG_ASSERTCRASH( m_commandButtons == nullptr && m_commandSets == nullptr, ("ControlBar::adoptFrom - this bar already has command data") );
+
+	m_commandButtons = from->m_commandButtons;
+	m_commandSets = from->m_commandSets;
+	from->m_commandButtons = nullptr;
+	from->m_commandSets = nullptr;
+
+	// the flash counts live on the adopted buttons
+	m_flash = from->m_flash;
+
+	// the logic side keeps the focus it was sent, so the new row must show and remember the same one
+	m_smartSelectionGroups = from->m_smartSelectionGroups;
+	m_smartSelectionActive = from->m_smartSelectionActive;
+	m_sentFocusGroup = from->m_sentFocusGroup;
+	m_smartSelectionLastClickSlot = from->m_smartSelectionLastClickSlot;
+	m_smartSelectionLastClickTime = from->m_smartSelectionLastClickTime;
+
+	// the old bar never destroys its markers, so the new one takes them over and replaces them
+	m_rallyPointDrawableIDs.swap( from->m_rallyPointDrawableIDs );
+
+	// queue orders still on their way to the logic side
+	m_multiSelectQueueCache = from->m_multiSelectQueueCache;
+
+	m_genStarFlash = from->m_genStarFlash;
+	m_genStarFlashTimeAccumulator = from->m_genStarFlashTimeAccumulator;
+	m_lastFlashedAtPointValue = from->m_lastFlashedAtPointValue;
+}
 void ControlBarPopupDescriptionUpdateFunc( WindowLayout *layout, void *param );
 
 //-------------------------------------------------------------------------------------------------
@@ -1274,15 +1338,21 @@ void ControlBar::init()
 {
 	INI ini;
 	m_sideSelectAnimateDown = FALSE;
-	// load the command buttons
-	ini.loadFileDirectory( "Data\\INI\\Default\\CommandButton", INI_LOAD_OVERWRITE, nullptr );
-	ini.loadFileDirectory( "Data\\INI\\CommandButton", INI_LOAD_OVERWRITE, nullptr );
+	// a bar rebuilt in place has adopted the command data and client state of the bar it replaces
+	const Bool adopted = m_commandButtons != nullptr || m_commandSets != nullptr;
+	if( !adopted )
+	{
+		// load the command buttons
+		ini.loadFileDirectory( "Data\\INI\\Default\\CommandButton", INI_LOAD_OVERWRITE, nullptr );
+		ini.loadFileDirectory( "Data\\INI\\CommandButton", INI_LOAD_OVERWRITE, nullptr );
 
-	// load the command sets
-	ini.loadFileDirectory( "Data\\INI\\CommandSet", INI_LOAD_OVERWRITE, nullptr );
+		// load the command sets
+		ini.loadFileDirectory( "Data\\INI\\CommandSet", INI_LOAD_OVERWRITE, nullptr );
 
-	// post process step after loading the command buttons and command sets
-	postProcessCommands();
+		// post process step after loading the command buttons and command sets
+		postProcessCommands();
+	}
+	s_idleWorkerCountImagesLoaded = FALSE;
 
 	// Init the scheme manager, this will call its own INI init function.
 	m_controlBarSchemeManager = NEW ControlBarSchemeManager;
@@ -1365,6 +1435,10 @@ void ControlBar::init()
 		if( m_commandWindows[ 0 ] )
 		{
 			initSmartSelectionBar( commandSize );
+		}
+		if( m_smartSelectionParent && !m_smartSelectionGroups.empty() )
+		{
+			refreshSmartSelectionButtons();
 		}
 
 
@@ -1471,6 +1545,7 @@ void ControlBar::init()
 		{
 			win->winSetTooltipFunc(commandButtonTooltip);
 		}
+		m_smartSelectionPowerWindow = win;
 		win = TheWindowManager->winGetWindowFromId(nullptr,TheNameKeyGenerator->nameToKey("ControlBar.wnd:MoneyDisplay"));
 		if(win)
 		{
@@ -1508,8 +1583,11 @@ void ControlBar::init()
 
 		m_genStarOn = TheMappedImageCollection ? (Image *)TheMappedImageCollection->findImageByName("BarButtonGenStarON") : nullptr;
 		m_genStarOff = TheMappedImageCollection ? (Image *)TheMappedImageCollection->findImageByName("BarButtonGenStarOFF") : nullptr;
-		m_genStarFlash = TRUE;
-		m_lastFlashedAtPointValue = -1;
+		if( !adopted )
+		{
+			m_genStarFlash = TRUE;
+			m_lastFlashedAtPointValue = -1;
+		}
 
 		m_rankVeteranIcon = TheMappedImageCollection ? TheMappedImageCollection->findImageByName( "SSChevron1L" ) : nullptr;
 		m_rankEliteIcon		= TheMappedImageCollection ? TheMappedImageCollection->findImageByName( "SSChevron2L" ) : nullptr;
@@ -2032,9 +2110,9 @@ void ControlBar::evaluateContextUI()
 			return;
 		}
 
-		if (obj->getControllingPlayer()
-			&& obj->getControllingPlayer()->getPlayerTemplate()
-			&& obj->getControllingPlayer()->getPlayerTemplate()->getBeaconTemplate().compare(obj->getTemplate()->getName()) == 0
+		if (obj->getControllingPlayer() &&
+			obj->getControllingPlayer()->getPlayerTemplate() &&
+			obj->getControllingPlayer()->getPlayerTemplate()->getBeaconTemplate().compare(obj->getTemplate()->getName()) == 0
 			)
 		{
 			switchToContext( CB_CONTEXT_BEACON, draw );
@@ -2252,7 +2330,7 @@ CommandButton *ControlBar::newCommandButtonOverride( CommandButton *buttonToOver
 //-------------------------------------------------------------------------------------------------
 /** Parse a command set */
 //-------------------------------------------------------------------------------------------------
-/*static*/ void ControlBar::parseCommandSetDefinition( INI *ini )
+/*static*/ void ControlBar::parseCommandSetDefinition( INI *ini, Bool extend )
 {
 	AsciiString name;
 	CommandSet *commandSet;
@@ -2260,6 +2338,21 @@ CommandButton *ControlBar::newCommandButtonOverride( CommandButton *buttonToOver
 	// read the name
 	const char* c = ini->getNextToken();
 	name.set( c );
+
+#if RTS_ZEROHOUR
+	const CommandSet *parent = nullptr;
+	if( extend )
+	{
+		const AsciiString parentName(ini->getNextToken());
+		parent = TheControlBar->findCommandSet(parentName);
+		if( !parent || name == parentName )
+		{
+			DEBUG_CRASH(( "[LINE: %d in '%s'] CommandSetExtend %s requires a distinct, previously defined parent (%s)",
+				ini->getLineNum(), ini->getFilename().str(), name.str(), parentName.str() ));
+			throw INI_INVALID_DATA;
+		}
+	}
+#endif
 
 	// find existing item if present
 	commandSet = TheControlBar->findNonConstCommandSet( name );
@@ -2285,11 +2378,24 @@ CommandButton *ControlBar::newCommandButtonOverride( CommandButton *buttonToOver
 
 		//@todo SUPPORT OVERRIDES -- JM
 	} else {
+#if RTS_ZEROHOUR
+		if( extend )
+		{
+			commandSet = (CommandSet*)commandSet->friend_getFinalOverride();
+		}
+#endif
 		commandSet = TheControlBar->newCommandSetOverride(commandSet);
 	}
 
 	// sanity
 	DEBUG_ASSERTCRASH( commandSet, ("parseCommandSetDefinition: Unable to allocate set '%s'", name.str()) );
+
+#if RTS_ZEROHOUR
+	if( parent )
+	{
+		commandSet->friend_copySlotsFrom(*parent);
+	}
+#endif
 
 	// parse the ini definition
 	ini->initFromINI( commandSet, commandSet->friend_getFieldParse() );
@@ -4004,10 +4110,10 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 	m_currentlyUsedSpecialPowersButtons = 0;
 	const PlayerTemplate *pt = player->getPlayerTemplate();
 
-	if(!player || !pt|| !player->isLocalPlayer()
-			|| pt->getSpecialPowerShortcutButtonCount() == 0
-			|| pt->getSpecialPowerShortcutWinName().isEmpty()
-			|| !player->isPlayerActive())
+	if(!player || !pt|| !player->isLocalPlayer() ||
+			pt->getSpecialPowerShortcutButtonCount() == 0 ||
+			pt->getSpecialPowerShortcutWinName().isEmpty() ||
+			!player->isPlayerActive())
 		return;
 	m_currentlyUsedSpecialPowersButtons = pt->getSpecialPowerShortcutButtonCount();
 	AsciiString layoutName, tempName, windowName, parentName;
@@ -4051,9 +4157,9 @@ void ControlBar::populateSpecialPowerShortcut( Player *player)
 {
 	const CommandSet *commandSet;
 	Int i;
-	if(!player || !player->getPlayerTemplate()
-			|| !player->isLocalPlayer() || m_currentlyUsedSpecialPowersButtons == 0
-			|| m_specialPowerShortcutButtons == nullptr || m_specialPowerShortcutButtonParents == nullptr)
+	if(!player || !player->getPlayerTemplate() ||
+			!player->isLocalPlayer() || m_currentlyUsedSpecialPowersButtons == 0 ||
+			m_specialPowerShortcutButtons == nullptr || m_specialPowerShortcutButtonParents == nullptr)
 		return;
 	for( i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; ++i )
 	{
@@ -4340,24 +4446,24 @@ Bool ControlBar::canShowSpecialPowerShortcut() const
 //-------------------------------------------------------------------------------------------------
 void ControlBar::updateSpecialPowerShortcut()
 {
-	if(!m_specialPowerShortcutParent || !m_specialPowerShortcutButtons
-	   || !ThePlayerList || !ThePlayerList->getLocalPlayer())
+	if(!m_specialPowerShortcutParent || !m_specialPowerShortcutButtons ||
+	   !ThePlayerList || !ThePlayerList->getLocalPlayer())
 		return;
 
 	const Bool hasValidShortcutButton = canShowSpecialPowerShortcut();
 
-	if( hasValidShortcutButton
-		  && m_specialPowerShortcutParent->winIsHidden()
-			&& m_contextParent[ CP_MASTER ]
-			&& !m_contextParent[ CP_MASTER ]->winIsHidden() )
+	if( hasValidShortcutButton &&
+		  m_specialPowerShortcutParent->winIsHidden() &&
+			m_contextParent[ CP_MASTER ] &&
+			!m_contextParent[ CP_MASTER ]->winIsHidden() )
 	{
 		showSpecialPowerShortcut();
 		animateSpecialPowerShortcut(TRUE);
 	}
-	else if( !hasValidShortcutButton
-					 && !m_specialPowerShortcutParent->winIsHidden()
-					 && m_animateWindowManagerForGenShortcuts
-					 && m_animateWindowManagerForGenShortcuts->isFinished() )
+	else if( !hasValidShortcutButton &&
+					 !m_specialPowerShortcutParent->winIsHidden() &&
+					 m_animateWindowManagerForGenShortcuts &&
+					 m_animateWindowManagerForGenShortcuts->isFinished() )
 	{
 		animateSpecialPowerShortcut(FALSE);
 	}
@@ -4548,8 +4654,8 @@ void ControlBar::animateSpecialPowerShortcut( Bool isOn )
 
 void ControlBar::showSpecialPowerShortcut()
 {
-	if(TheScriptEngine->isGameEnding() || !m_specialPowerShortcutParent
-		||!m_specialPowerShortcutButtons || !ThePlayerList || !ThePlayerList->getLocalPlayer())
+	if(TheScriptEngine->isGameEnding() || !m_specialPowerShortcutParent ||
+		!m_specialPowerShortcutButtons || !ThePlayerList || !ThePlayerList->getLocalPlayer())
 		return;
 	Bool dontAnimate = TRUE;
 	for( Int i = 0; i < m_currentlyUsedSpecialPowersButtons; ++i )

@@ -30,8 +30,6 @@
  *                                                                                             *
  *                    $Revision:: 7                                                           $*
  *                                                                                             *
- *---------------------------------------------------------------------------------------------*
- * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #pragma once
@@ -39,6 +37,7 @@
 #include "always.h"
 #include "wwstring.h"
 #include <Utility/bit_adapter.h>
+#include <string.h>
 
 // Class for providing hash values
 
@@ -373,7 +372,12 @@ template <class KeyType, class ValueType> inline void HashTemplateClass<KeyType,
 
 	for (i = cnt; i < (int)new_size; i++)
 		new_table[i].Next = i+1;
+#if defined(GENONLINE)
+	if (cnt < (int)new_size)
+		new_table[new_size-1].Next = NIL;
+#else
 	new_table[new_size-1].Next = NIL;
+#endif
 
 	First	= cnt;
 	Hash	= new_hash;
@@ -416,7 +420,8 @@ template <> inline unsigned int HashTemplateKeyClass<StringClass>::Get_Hash_Valu
 		}
 		return hval;
 	}
-	unsigned int hval = *((const unsigned int*)(buffer+len-8));
+	unsigned int hval;
+	memcpy(&hval, buffer+len-8, sizeof(hval));
 	hval = hval + (hval>>5) + (hval>>10) + (hval >> 20);
 	return hval;
 }

@@ -30,8 +30,6 @@
  *                                                                         *
  *                    $Revision:: 10                                      $*
  *                                                                         *
- *-------------------------------------------------------------------------*
- * Functions:                                                              *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #pragma once
@@ -256,6 +254,21 @@ public:
 	static void Set_Billboard_Shader(IDirect3DVertexShader9 *shader);
 	static void Release_Billboard_Resources();
 	static void Draw_Billboards(const BillboardInstance *instances, unsigned count, bool triangles);
+
+	// The instance buffer's size, so the most sprites one upload holds.
+	enum { MAX_BILLBOARD_UPLOAD = 8192 };
+
+	// Sprites held in the instance buffer for several draws. A later upload can drop them, and drawing them then fails.
+	struct BillboardUpload
+	{
+		BillboardUpload() : First(0), Count(0), Generation(0) {}
+		unsigned First;
+		unsigned Count;
+		unsigned Generation;
+	};
+	static bool Can_Instance_Billboards();
+	static bool Upload_Billboards(const BillboardInstance *instances, unsigned count, BillboardUpload &upload);
+	static bool Draw_Uploaded_Billboards(const BillboardUpload &upload, unsigned first, unsigned count, bool triangles);
 #endif
 
 private:
