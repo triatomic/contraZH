@@ -224,6 +224,8 @@ public:
 
 	void clearExistenceCache();	///< forget every cached probe, for when the archive directory tree changes
 
+	static AsciiString normalizePathSeparators(const AsciiString& path);	///< converts game-data path separators to the native separator.
+
 	/// Appends the native separator to nonempty paths unless either separator is already at the end.
 	/// Existing separators are not converted.
 	static void ensureTrailingPathSeparatorInPath(AsciiString& path);
