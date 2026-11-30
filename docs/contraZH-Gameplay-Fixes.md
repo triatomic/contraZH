@@ -782,11 +782,12 @@ Changes the simulation and affects replays.
 
 Unused AIData entries no longer block secure development from placing an extra superweapon. Hero ability hunts wait for the unit to leave its production building before choosing a target.
 
-## Skirmish factory production and Laser station scripts
+## Skirmish factory production and command buttons
 
 Players with parallel team production enabled can use all eligible owned factories, including
-those outside their AI build lists. Optional team filters stay empty when skirmish copies a
-script for a particular player, so Laser station commands can apply without a team filter.
+those outside their AI build lists. World Builder has separate actions for ready special powers,
+proximity weapon toggles, and approach-path traps. A script can also run a subroutine on each
+owned object of a type and test named special-power readiness or completed player upgrades.
 
 ## Supply recovery, special abilities and late-game checks
 

@@ -2473,7 +2473,8 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 					break;
 				}
 			}
-			if (!match && pScriptAction->getActionType() != ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION) {
+			if (!match && pScriptAction->getActionType() != ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION &&
+				pScriptAction->getActionType() != ScriptAction::RETIRED_DEFENSIVE_BUTTON_ACTION) {
 				// Invalid script [3/20/2003]
 				DEBUG_CRASH(("Invalid script action.  Making it noop. jba."));
 				pScriptAction->m_actionType = ScriptAction::NO_OP;
@@ -2481,7 +2482,8 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 			}
 		}
 	}
-	if (pScriptAction->getActionType() == ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION)
+	if (pScriptAction->getActionType() == ScriptAction::RETIRED_SKIRMISH_BUILD_ACTION ||
+		pScriptAction->getActionType() == ScriptAction::RETIRED_DEFENSIVE_BUTTON_ACTION)
 	{
 		const Int numParameters = file.readInt();
 		for (Int i = 0; i < numParameters; ++i)
@@ -2512,13 +2514,6 @@ ScriptAction *ScriptAction::ParseAction(DataChunkInput &file, DataChunkInfo *inf
 	// heal old files.
 	switch (pScriptAction->getActionType())
 	{
-		case AI_PLAYER_USE_DEFENSIVE_BUTTON:
-			if (pScriptAction->m_numParms == 7)
-			{
-				pScriptAction->m_parms[7] = newInstance(Parameter)(Parameter::UPGRADE, 0);
-				pScriptAction->m_numParms = 8;
-			}
-			break;
 		case SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST:
 			if (pScriptAction->m_numParms == 1)
 			{

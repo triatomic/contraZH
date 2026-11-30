@@ -4596,19 +4596,14 @@ public:
 	}
 };
 
-static void useSkirmishDefensiveButton(Player *player, const ThingTemplate *type, const CommandButton *button,
-	Real threshold, const AsciiString &limitTypes, Int limit, const AsciiString &teamName, const AsciiString &prerequisiteName)
+static void useSkirmishRouteOrDefenseButton(Player *player, const ThingTemplate *type, const CommandButton *button,
+	Real threshold, const AsciiString &limitTypes, Int limit)
 {
 	if (!player || !player->isSkirmishAIPlayer() || !type || !button)
 	{
 		return;
 	}
 
-	const Team *team = teamName.isEmpty() ? nullptr : TheScriptEngine->getTeamNamed(teamName);
-	if (!teamName.isEmpty() && (!team || team->getControllingPlayer() != player))
-	{
-		return;
-	}
 	const Bool toggle = button->getCommandType() == GUI_COMMAND_TOGGLE_FIRE_WEAPON;
 	const Bool positional = BitIsSet(button->getOptions(), NEED_TARGET_POS);
 	const SpecialPowerTemplate *power = button->getSpecialPowerTemplate();
@@ -4674,8 +4669,7 @@ static void useSkirmishDefensiveButton(Player *player, const ThingTemplate *type
 	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
 	{
 		if (object->getTemplate() != type || object->getControllingPlayer() != player || object->isEffectivelyDead() ||
-			object->isOffMap() || object->getContainedBy() || object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
-			(team && object->getTeam()->getPrototype() != team->getPrototype()))
+			object->isOffMap() || object->getContainedBy() || object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
 		{
 			continue;
 		}
@@ -4701,16 +4695,6 @@ static void useSkirmishDefensiveButton(Player *player, const ThingTemplate *type
 			continue;
 		}
 
-		if (button->getCommandType() == GUI_COMMAND_PLAYER_UPGRADE)
-		{
-			const UpgradeTemplate *prerequisite = prerequisiteName.isEmpty() ? nullptr : TheUpgradeCenter->findUpgrade(prerequisiteName);
-			if (prerequisiteName.isEmpty() || (prerequisite && player->hasUpgradeComplete(prerequisite)))
-			{
-				object->doCommandButton(button, CMD_FROM_SCRIPT);
-			}
-			continue;
-		}
-
 		SpecialPowerModuleInterface *module = power ? object->getSpecialPowerModule(power) : nullptr;
 		const UnsignedInt options = button->getOptions() | COMMAND_FIRED_BY_SCRIPT;
 		if (!module || !module->isReadyForCommand(options) || !TheSpecialPowerStore->canUseSpecialPower(object, power))
@@ -4719,11 +4703,7 @@ static void useSkirmishDefensiveButton(Player *player, const ThingTemplate *type
 		}
 		if (!positional)
 		{
-			const BodyModuleInterface *body = object->getBodyModule();
-			if (threshold <= 0.0f || (body && body->getHealth() * 100.0f < body->getMaxHealth() * threshold))
-			{
-				object->doCommandButton(button, CMD_FROM_SCRIPT);
-			}
+			object->doCommandButton(button, CMD_FROM_SCRIPT);
 			continue;
 		}
 
@@ -8457,6 +8437,7 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			doNamedFireWeaponFollowingWaypointPath(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString() );
 			return;
 
+		case ScriptAction::NAMED_USE_COMMAND_BUTTON:
 		case ScriptAction::NAMED_USE_COMMANDBUTTON_ABILITY:
 			doNamedUseCommandButtonAbility( pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString() );
 			return;
@@ -8850,13 +8831,57 @@ void ScriptActions::executeAction( ScriptAction *pAction )
 			interceptVisibleAircraft(TheScriptEngine->getTeamNamed(pAction->getParameter(0)->getString()));
 			return;
 
-		case ScriptAction::AI_PLAYER_USE_DEFENSIVE_BUTTON:
-			useSkirmishDefensiveButton(TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString()),
-				TheThingFactory->findTemplate(pAction->getParameter(1)->getString()),
-				TheControlBar->findCommandButton(pAction->getParameter(2)->getString()), pAction->getParameter(3)->getReal(),
-				pAction->getParameter(4)->getString(), pAction->getParameter(5)->getInt(), pAction->getParameter(6)->getString(),
-				pAction->getNumParameters() > 7 ? pAction->getParameter(7)->getString() : AsciiString::TheEmptyString);
+		case ScriptAction::AI_PLAYER_USE_READY_POWER:
+		case ScriptAction::AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES:
+		case ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS:
+		{
+			const ScriptAction::ScriptActionType action = pAction->getActionType();
+			const CommandButton *button = TheControlBar->findCommandButton(pAction->getParameter(2)->getString());
+			if (!button ||
+				(action == ScriptAction::AI_PLAYER_USE_READY_POWER &&
+					(!button->getSpecialPowerTemplate() || BitIsSet(button->getOptions(), NEED_TARGET_POS | NEED_TARGET_ENEMY_OBJECT | NEED_TARGET_ALLY_OBJECT | NEED_TARGET_NEUTRAL_OBJECT))) ||
+				(action == ScriptAction::AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES && button->getCommandType() != GUI_COMMAND_TOGGLE_FIRE_WEAPON) ||
+				(action == ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS &&
+					(!button->getSpecialPowerTemplate() || !BitIsSet(button->getOptions(), NEED_TARGET_POS))))
+			{
+				return;
+			}
+			const Bool traps = action == ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS;
+			useSkirmishRouteOrDefenseButton(TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString()),
+				TheThingFactory->findTemplate(pAction->getParameter(1)->getString()), button,
+				action == ScriptAction::AI_PLAYER_USE_READY_POWER ? 0.0f : pAction->getParameter(3)->getReal(),
+				traps ? pAction->getParameter(4)->getString() : AsciiString::TheEmptyString,
+				traps ? pAction->getParameter(5)->getInt() : 0);
 			return;
+		}
+
+		case ScriptAction::PLAYER_RUN_OBJECT_SCRIPT_FOR_TYPE:
+		{
+			Player *player = TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString());
+			const ThingTemplate *type = TheThingFactory->findTemplate(pAction->getParameter(1)->getString());
+			if (!player || !type)
+			{
+				return;
+			}
+			std::vector<ObjectID> objects;
+			for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+			{
+				if (object->getControllingPlayer() == player && object->getTemplate() == type)
+				{
+					objects.push_back(object->getID());
+				}
+			}
+			for (std::vector<ObjectID>::const_iterator id = objects.begin(); id != objects.end(); ++id)
+			{
+				Object *object = TheGameLogic->findObjectByID(*id);
+				if (object && object->getControllingPlayer() == player && !object->isEffectivelyDead() &&
+					!object->isOffMap() && !object->getContainedBy() && !object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+				{
+					TheScriptEngine->runObjectScript(pAction->getParameter(2)->getString(), object);
+				}
+			}
+			return;
+		}
 
 		case ScriptAction::AI_PLAYER_MANAGE_RAID_TRANSPORT:
 			manageRaidTransport(TheScriptEngine->getPlayerFromAsciiString(pAction->getParameter(0)->getString()),

@@ -41,6 +41,7 @@
 #include "Common/Team.h"
 #include "Common/ObjectStatusTypes.h"
 
+#include "Common/Upgrade.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
@@ -3027,6 +3028,24 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 
 		case Condition::SKIRMISH_VALUE_IN_AREA:
 			return evaluateSkirmishValueInArea(pCondition, pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2), pCondition->getParameter(3));
+
+		case Condition::NAMED_SPECIAL_POWER_READY:
+		{
+			Object *object = TheScriptEngine->getUnitNamed(pCondition->getParameter(0)->getString());
+			const CommandButton *button = TheControlBar->findCommandButton(pCondition->getParameter(1)->getString());
+			const SpecialPowerTemplate *power = button ? button->getSpecialPowerTemplate() : nullptr;
+			SpecialPowerModuleInterface *module = power && object ? object->getSpecialPowerModule(power) : nullptr;
+			return module && module->isReadyForCommand(button->getOptions() | COMMAND_FIRED_BY_SCRIPT) &&
+				TheSpecialPowerStore->canUseSpecialPower(object, power);
+		}
+
+		case Condition::PLAYER_UPGRADE_COMPLETED:
+		{
+			Player *player = playerFromParam(pCondition->getParameter(0));
+			const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade(pCondition->getParameter(1)->getString());
+			return player && upgrade &&
+				(player->hasUpgradeComplete(upgrade) == (pCondition->getParameter(2)->getInt() != 0));
+		}
 
 		case Condition::AI_PLAYER_HAS_INTERCEPTOR_TARGET:
 		{
