@@ -33,6 +33,7 @@
 #include "Common/MapObject.h"
 #include "Common/PlayerList.h"
 #include "Common/Player.h"
+#include "GameLogic/AIPlayer.h"
 #include "Common/ResourceGatheringManager.h"
 #include "Common/SpecialPower.h"
 #include "Common/ThingTemplate.h"
@@ -40,6 +41,7 @@
 #include "Common/Team.h"
 #include "Common/ObjectStatusTypes.h"
 
+#include "Common/Upgrade.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
@@ -2940,6 +2942,78 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::PLAYER_EXCESS_POWER_COMPARE_VALUE:
 			return evaluatePlayerHasComparisonValueExcessPower(pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2));
 
+		case Condition::PLAYER_BELOW_TEAM_PREFIX_LIMIT:
+		{
+			Player *player = playerFromParam(pCondition->getParameter(0));
+			const AsciiString &prefix = pCondition->getParameter(1)->getString();
+			if (!player || prefix.isEmpty())
+			{
+				return false;
+			}
+			Int count = 0;
+			for (Player::PlayerTeamList::const_iterator it = player->getPlayerTeams()->begin();
+				it != player->getPlayerTeams()->end(); ++it)
+			{
+				if ((*it)->getName().startsWith(prefix))
+				{
+					count += (*it)->countTeamInstances();
+				}
+			}
+			return count < pCondition->getParameter(2)->getInt();
+		}
+		case Condition::PLAYER_BELOW_TOTAL_TEAM_INSTANCES:
+		{
+			Player *player = playerFromParam(pCondition->getParameter(0));
+			if (!player)
+			{
+				return false;
+			}
+			Int count = 0;
+			for (Int i = 1; i <= 3; ++i)
+			{
+				TeamPrototype *proto = TheTeamFactory->findTeamPrototype(pCondition->getParameter(i)->getString());
+				if (!proto || proto->getControllingPlayer() != player)
+				{
+					return false;
+				}
+				count += proto->countTeamInstances();
+			}
+			return count < pCondition->getParameter(4)->getInt();
+		}
+		case Condition::TEAM_HAS_HEALTHY_OBJECT_TYPE:
+		{
+			Team *team = TheScriptEngine->getTeamNamed(pCondition->getParameter(0)->getString());
+			if (!team)
+			{
+				return false;
+			}
+			ObjectTypesTemp types;
+			objectTypesFromParam(pCondition->getParameter(1), types.m_types);
+			const Real minimum = pCondition->getParameter(2)->getReal() / 100.0f;
+			const Bool expected = pCondition->getParameter(3)->getInt() != 0;
+			for (DLINK_ITERATOR<Object> iter = team->iterate_TeamMemberList(); !iter.done(); iter.advance())
+			{
+				const Object *unit = iter.cur();
+				const BodyModuleInterface *body = unit->getBodyModule();
+				if (!unit->isEffectivelyDead() && body && body->getHealth() > 0.0f &&
+					body->getHealth() >= body->getMaxHealth() * minimum && types.m_types->isInSet(unit->getTemplate()))
+				{
+					return expected;
+				}
+			}
+			return !expected;
+		}
+		case Condition::AI_PLAYER_BASE_RESPONSE_IS_ACTIVE:
+		{
+			Player *player = playerFromParam(pCondition->getParameter(0));
+			AIPlayer *ai = player ? player->getAIPlayer() : nullptr;
+			if (!ai)
+			{
+				return false;
+			}
+			const Bool active = pCondition->getParameter(1)->getInt() ? ai->isBaseEvacuating() : ai->isBaseThreatened();
+			return active == (pCondition->getParameter(2)->getInt() != 0);
+		}
 		case Condition::SKIRMISH_SPECIAL_POWER_READY:
 			return evaluateSkirmishSpecialPowerIsReady(pCondition->getParameter(0), pCondition->getParameter(1));
 
@@ -2955,6 +3029,47 @@ Bool ScriptConditions::evaluateCondition( Condition *pCondition )
 		case Condition::SKIRMISH_VALUE_IN_AREA:
 			return evaluateSkirmishValueInArea(pCondition, pCondition->getParameter(0), pCondition->getParameter(1), pCondition->getParameter(2), pCondition->getParameter(3));
 
+		case Condition::NAMED_SPECIAL_POWER_READY:
+		{
+			Object *object = TheScriptEngine->getUnitNamed(pCondition->getParameter(0)->getString());
+			const CommandButton *button = TheControlBar->findCommandButton(pCondition->getParameter(1)->getString());
+			const SpecialPowerTemplate *power = button ? button->getSpecialPowerTemplate() : nullptr;
+			SpecialPowerModuleInterface *module = power && object ? object->getSpecialPowerModule(power) : nullptr;
+			return module && module->isReadyForCommand(button->getOptions() | COMMAND_FIRED_BY_SCRIPT) &&
+				TheSpecialPowerStore->canUseSpecialPower(object, power);
+		}
+
+		case Condition::PLAYER_UPGRADE_COMPLETED:
+		{
+			Player *player = playerFromParam(pCondition->getParameter(0));
+			const UpgradeTemplate *upgrade = TheUpgradeCenter->findUpgrade(pCondition->getParameter(1)->getString());
+			return player && upgrade &&
+				(player->hasUpgradeComplete(upgrade) == (pCondition->getParameter(2)->getInt() != 0));
+		}
+
+		case Condition::AI_PLAYER_HAS_INTERCEPTOR_TARGET:
+		{
+			Player *player = playerFromParam(pCondition->getParameter(0));
+			Player *enemy = player ? player->getCurrentEnemy() : nullptr;
+			if (!enemy || !enemy->isPlayerActive() || enemy->getSide().startsWith("GLA"))
+			{
+				return false;
+			}
+			if (!pCondition->getParameter(1)->getInt())
+			{
+				return true;
+			}
+			for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+			{
+				if (object->getControllingPlayer() == enemy && object->isKindOf(KINDOF_AIRCRAFT) &&
+					object->testStatus(OBJECT_STATUS_AIRBORNE_TARGET) && !object->isEffectivelyDead() && !object->isOffMap() &&
+					object->getShroudedStatus(player->getPlayerIndex()) == OBJECTSHROUD_CLEAR)
+				{
+					return true;
+				}
+			}
+			return false;
+		}
 		case Condition::SKIRMISH_PLAYER_FACTION:
 			return evaluateSkirmishPlayerIsFaction(pCondition->getParameter(0), pCondition->getParameter(1));
 

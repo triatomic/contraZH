@@ -495,7 +495,7 @@ public:
 	Bool getListInScoreScreen();
 
 	/// A unit was just created and is ready to control
-	void onUnitCreated( Object *factory, Object *unit );
+	void onUnitCreated( Object *factory, Object *unit, Int productionID = 0 );
 
 	/// A team is about to be destroyed.
 	void preTeamDestroy( const Team *team );
@@ -629,7 +629,7 @@ public:
 	typedef std::list<TeamPrototype*> PlayerTeamList;
 	const PlayerTeamList* getPlayerTeams() const { return &m_playerTeamPrototypes; }
 
-	Int getMpStartIndex() {return m_mpStartIndex;}
+	Int getMpStartIndex() const {return m_mpStartIndex;}
 
 	/// Set that all units should begin hunting.
 	void setUnitsShouldHunt(Bool unitsShouldHunt, CommandSourceType source);

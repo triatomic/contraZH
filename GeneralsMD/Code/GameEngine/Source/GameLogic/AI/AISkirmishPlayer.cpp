@@ -116,6 +116,8 @@ void AISkirmishPlayer::processBaseBuilding()
 	//
 	if (m_readyToBuildStructure)
 	{
+		const Bool hasBuilder = hasBaseBuilder();
+		Bool needsBuilder = false;
 		const ThingTemplate *bldgPlan=nullptr;
 		BuildListInfo	*bldgInfo = nullptr;
 		Bool isPriority = false;
@@ -172,16 +174,22 @@ void AISkirmishPlayer::processBaseBuilding()
 							ObjectID builder = bldg->getBuilderID();
 							Object* myDozer = TheGameLogic->findObjectByID(builder);
 
-              if (myDozer && ( myDozer->getControllingPlayer() != m_player || myDozer->isDisabledByType( DISABLED_UNMANNED ) ) )
+              if (myDozer && (myDozer->getControllingPlayer() != m_player || myDozer->isEffectivelyDead() ||
+                  myDozer->isOffMap() || myDozer->isDisabledByType(DISABLED_UNMANNED)))
               {
                 //I don't expect this dozer to work well with me.
                 myDozer = nullptr;
                 bldg->setBuilder( nullptr );
               }
 
-							if (myDozer==nullptr) {
+							if (myDozer==nullptr)
+							{
+								if (!hasBuilder)
+								{
+									needsBuilder = true;
+									continue;
+								}
 								DEBUG_LOG(("AI's Dozer got killed (or captured).  Find another dozer."));
-								queueDozer();
  								myDozer = findDozer(bldg->getPosition());
 								if (myDozer==nullptr || myDozer->getAI()==nullptr) {
 									continue;
@@ -212,12 +220,52 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (bldg) {
 				continue; // already built.
 			}
-			ObjectID supplySource = info->getSupplySiteSourceID();
-			if (info->supplySiteRequiresSupplies() && !canBuildAtSupplySite(supplySource))
+			const Bool priorityCandidate = info->isPriorityBuild() && !isPriority;
+			const Bool powerCandidate = powerPlan == nullptr && curPlan->isKindOf(KINDOF_FS_POWER) &&
+				!curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
+				(info->isAutomaticBuild() || isUnderPowered);
+			const Bool normalCandidate = bldgPlan == nullptr && info->isAutomaticBuild() && info->isBuildable() &&
+				m_player->getMoney()->countMoney() >= curPlan->calcCostToBuild(m_player);
+			if (!priorityCandidate && !powerCandidate && !normalCandidate)
 			{
 				continue;
 			}
-			if (supplySource != INVALID_ID && curPlan->isKindOf(KINDOF_CASH_GENERATOR) &&
+			if (needsBuilder)
+			{
+				continue;
+			}
+			if (!hasBuilder)
+			{
+				needsBuilder = true;
+				continue;
+			}
+			ObjectID supplySource = info->getSupplySiteSourceID();
+			if (m_secureDevelopmentEnabled && supplySource == INVALID_ID && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER))
+			{
+				Object *source = findActiveSupplyNear(info->getLocation());
+				if (!source)
+				{
+					continue;
+				}
+				supplySource = source->getID();
+				info->setSupplySite(supplySource, TRUE);
+			}
+			if ((info->supplySiteRequiresSupplies() ||
+				(supplySource != INVALID_ID && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER))) &&
+				!canBuildAtSupplySite(supplySource))
+			{
+				continue;
+			}
+			if (m_secureDevelopmentEnabled && curPlan->isKindOf(KINDOF_FS_SUPERWEAPON) && info->getObjectID() == INVALID_ID)
+			{
+				Int existing = 0;
+				m_player->countObjectsByThingTemplate(1, &curPlan, TRUE, &existing, FALSE);
+				if (existing >= 3)
+				{
+					continue;
+				}
+			}
+			if (supplySource != INVALID_ID && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER) &&
 				hasSupplyCenterAtSite(supplySource, nullptr, 0.0f, FALSE))
 			{
 				continue;
@@ -226,12 +274,8 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (!isLocationSafe(info->getLocation(), curPlan, TRUE)) {
 				continue;
 			}
-			const Bool priorityCandidate = info->isPriorityBuild() && !isPriority;
-			const Bool powerCandidate = powerPlan == nullptr && curPlan->isKindOf(KINDOF_FS_POWER) &&
-				!curPlan->isKindOf(KINDOF_CASH_GENERATOR) && (isUnderPowered || info->isAutomaticBuild());
-			const Bool normalCandidate = bldgPlan == nullptr && info->isAutomaticBuild() && info->isBuildable() &&
-				m_player->getMoney()->countMoney() >= curPlan->calcCostToBuild(m_player);
-			if (!priorityCandidate && !powerCandidate && !normalCandidate)
+			const UnsignedInt reserve = info->getInitialBuildCashReserve();
+			if (reserve > 0 && m_player->getMoney()->countMoney() < reserve + curPlan->calcCostToBuild(m_player))
 			{
 				continue;
 			}
@@ -254,6 +298,11 @@ void AISkirmishPlayer::processBaseBuilding()
 				powerDozer = dozer;
 			}
 		}
+		if (needsBuilder)
+		{
+			queueDozer();
+			return;
+		}
 		if (powerInfo && powerPlan && !powerPlan->isEquivalentTo(bldgPlan)) {
 			if (!powerUnderConstruction) {
 				bldgPlan = powerPlan;
@@ -263,6 +312,23 @@ void AISkirmishPlayer::processBaseBuilding()
 			}
 		}
 		if (bldgPlan && bldgInfo) {
+			if (m_secureDevelopmentEnabled && bldgPlan->isKindOf(KINDOF_FS_BASE_DEFENSE))
+			{
+				const Coord3D *position = bldgInfo->getLocation();
+				const Real facing = getSkirmishPlacementAngle(bldgPlan, *position, bldgInfo->getAngle());
+				const Real offsets[] = { 0.0f, 0.785398f, -0.785398f };
+				for (Int i = 0; i < ARRAY_SIZE(offsets); ++i)
+				{
+					const Real angle = facing + offsets[i];
+					if (TheBuildAssistant->isLocationLegalToBuild(position, bldgPlan, angle,
+						BuildAssistant::TERRAIN_RESTRICTIONS | BuildAssistant::NO_OBJECT_OVERLAP |
+							BuildAssistant::NO_PLACEMENT_FEEDBACK, buildDozer, m_player) == LBC_OK)
+					{
+						bldgInfo->setAngle(angle);
+						break;
+					}
+				}
+			}
 #ifdef USE_DOZER
 			// dozer-construct the building
 			bldg = buildStructureWithDozer(bldgPlan, bldgInfo, buildDozer);
@@ -270,6 +336,7 @@ void AISkirmishPlayer::processBaseBuilding()
 			if (bldg)
 			{
 				bldgInfo->setObjectID( bldg->getID() );
+				bldgInfo->setInitialBuildCashReserve(0);
 				bldgInfo->decrementNumRebuilds();
 
 				m_readyToBuildStructure = false;
@@ -326,9 +393,9 @@ void AISkirmishPlayer::processBaseBuilding()
 /**
  * Invoked when a unit I am training comes into existence
  */
-void AISkirmishPlayer::onUnitProduced( Object *factory, Object *unit )
+void AISkirmishPlayer::onUnitProduced( Object *factory, Object *unit, Int productionID )
 {
-	AIPlayer::onUnitProduced(factory, unit);
+	AIPlayer::onUnitProduced(factory, unit, productionID);
 }
 
 /**
@@ -503,7 +570,7 @@ void AISkirmishPlayer::acquireEnemy()
 	Real bestDistanceSqr = HUGE_DIST*HUGE_DIST;
 
 	if (m_currentEnemy) {
-		Bool inBadShape = !m_currentEnemy->hasAnyUnits() || !m_currentEnemy->hasAnyBuildFacility();
+		Bool inBadShape = !m_currentEnemy->isPlayerActive() || !m_currentEnemy->hasAnyUnits() || !m_currentEnemy->hasAnyBuildFacility();
 		if (!inBadShape) return;
 	}
 
@@ -512,7 +579,10 @@ void AISkirmishPlayer::acquireEnemy()
 	for (i=0; i<ThePlayerList->getPlayerCount(); i++) {
 		Player *curPlayer = ThePlayerList->getNthPlayer(i);
 		if (m_player->getRelationship(curPlayer->getDefaultTeam()) == ENEMIES) {
-			if (curPlayer->hasAnyObjects()==false) continue; // not much of an enemy.
+			if (!curPlayer->isPlayerActive() || !curPlayer->hasAnyObjects())
+			{
+				continue;
+			}
 			// ok, we got an enemy;
 			// If a player is out of units, or out of build facilities, we can lower his priority.
 			Bool inBadShape = !curPlayer->hasAnyUnits() || !curPlayer->hasAnyBuildFacility();
@@ -552,7 +622,12 @@ void AISkirmishPlayer::acquireEnemy()
 			}
 		}
 	}
-	if (bestEnemy!=nullptr && (bestEnemy!=m_currentEnemy)) {
+	if (!bestEnemy)
+	{
+		m_currentEnemy = nullptr;
+	}
+	else if (bestEnemy != m_currentEnemy)
+	{
 		m_currentEnemy = bestEnemy;
 		AsciiString msg = TheNameKeyGenerator->keyToName(m_player->getPlayerNameKey());
 		msg.concat(" acquiring target enemy player: ");
@@ -711,7 +786,7 @@ void AISkirmishPlayer::buildAIBaseDefenseStructure(const AsciiString &thingName,
 
 		/* See if we can build there. */
 		Bool canBuild;
-		Real placeAngle = tTemplate->getPlacementViewAngle();
+		Real placeAngle = getSkirmishPlacementAngle(tTemplate, buildPos, tTemplate->getPlacementViewAngle());
 		canBuild = LBC_OK == TheBuildAssistant->isLocationLegalToBuild(&buildPos, tTemplate, placeAngle,
 			BuildAssistant::TERRAIN_RESTRICTIONS|BuildAssistant::NO_OBJECT_OVERLAP, nullptr, m_player);
 		TheTerrainVisual->removeAllBibs();	// isLocationLegalToBuild adds bib feedback, turn it off.  jba.

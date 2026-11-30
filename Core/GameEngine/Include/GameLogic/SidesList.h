@@ -301,6 +301,7 @@ protected:
 #if RTS_ZEROHOUR
 	ObjectID m_supplySiteSourceID;
 	Bool m_supplySiteRequiresSupplies;
+	UnsignedInt m_initialBuildCashReserve;
 #endif
 	ObjectID m_resourceGatherers[MAX_RESOURCE_GATHERERS];	///< gatherers for this supply center type building.
 	Bool		 m_isSupplyBuilding;				///< Uses gatherers to get supplies.
@@ -362,6 +363,8 @@ public:
 #if RTS_ZEROHOUR
 	ObjectID getSupplySiteSourceID() const { return m_supplySiteSourceID; }
 	Bool supplySiteRequiresSupplies() const { return m_supplySiteRequiresSupplies; }
+	UnsignedInt getInitialBuildCashReserve() const { return m_initialBuildCashReserve; }
+	void setInitialBuildCashReserve(UnsignedInt reserve) { m_initialBuildCashReserve = reserve; }
 	void setSupplySite(ObjectID id, Bool requiresSupplies)
 	{
 		m_supplySiteSourceID = id;

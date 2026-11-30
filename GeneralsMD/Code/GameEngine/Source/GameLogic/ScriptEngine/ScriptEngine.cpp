@@ -4168,6 +4168,230 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " to ";
 	curTemplate->m_uiStrings[2] = ".";
 
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SET_BASE_DEFENSE];
+	curTemplate->m_internalName = "AI_PLAYER_SET_BASE_DEFENSE";
+	curTemplate->m_uiName = "Skirmish_/Player/Configure base defense";
+	curTemplate->m_numParameters = 4;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[2] = Parameter::REAL;
+	curTemplate->m_parameters[3] = Parameter::INT;
+	curTemplate->m_numUiStrings = 5;
+	curTemplate->m_uiStrings[0] = "Set defense for ";
+	curTemplate->m_uiStrings[1] = " around ";
+	curTemplate->m_uiStrings[2] = " with perimeter buffer ";
+	curTemplate->m_uiStrings[3] = " and enemy cost threshold ";
+	curTemplate->m_uiStrings[4] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SET_BASE_EVACUATION_POWER];
+	curTemplate->m_internalName = "AI_PLAYER_SET_BASE_EVACUATION_POWER";
+	curTemplate->m_uiName = "Skirmish_/Player/Configure evacuation for a special power";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[2] = Parameter::SPECIAL_POWER;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_parameters[4] = Parameter::REAL;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Set evacuation for ";
+	curTemplate->m_uiStrings[1] = " inside ";
+	curTemplate->m_uiStrings[2] = " when targeted by ";
+	curTemplate->m_uiStrings[3] = " with danger radius ";
+	curTemplate->m_uiStrings[4] = " and wait in seconds ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_INTERCEPT_BASE_THREAT];
+	curTemplate->m_internalName = "TEAM_INTERCEPT_BASE_THREAT";
+	curTemplate->m_uiName = "Team_/AI/Intercept the threat to base";
+	curTemplate->m_numParameters = 1;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_numUiStrings = 2;
+	curTemplate->m_uiStrings[0] = "Send ";
+	curTemplate->m_uiStrings[1] = " to intercept the base threat.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_INTERCEPT_VISIBLE_AIRCRAFT];
+	curTemplate->m_internalName = "TEAM_INTERCEPT_VISIBLE_AIRCRAFT";
+	curTemplate->m_uiName = "Skirmish_/Team/Intercept visible aircraft";
+	curTemplate->m_numParameters = 1;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_numUiStrings = 2;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " intercept nearby visible enemy aircraft.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_USE_READY_POWER];
+	curTemplate->m_internalName = "AI_PLAYER_USE_READY_POWER";
+	curTemplate->m_uiName = "Skirmish_/Player/Use a ready special power";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " use ready special power on each ";
+	curTemplate->m_uiStrings[2] = " with button ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES];
+	curTemplate->m_internalName = "AI_PLAYER_TOGGLE_WEAPON_NEAR_ENEMIES";
+	curTemplate->m_uiName = "Skirmish_/Player/Toggle a weapon near enemies";
+	curTemplate->m_numParameters = 4;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_numUiStrings = 5;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " use each ";
+	curTemplate->m_uiStrings[2] = " to toggle button ";
+	curTemplate->m_uiStrings[3] = " when visible enemies are within ";
+	curTemplate->m_uiStrings[4] = " world units.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_PLACE_APPROACH_TRAPS];
+	curTemplate->m_internalName = "AI_PLAYER_PLACE_APPROACH_TRAPS";
+	curTemplate->m_uiName = "Skirmish_/Player/Place traps on approach paths";
+	curTemplate->m_numParameters = 6;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_parameters[4] = Parameter::OBJECT_TYPE_LIST;
+	curTemplate->m_parameters[5] = Parameter::INT;
+	curTemplate->m_numUiStrings = 7;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " place traps with each ";
+	curTemplate->m_uiStrings[2] = " using button ";
+	curTemplate->m_uiStrings[3] = " within ";
+	curTemplate->m_uiStrings[4] = " world units. Count ";
+	curTemplate->m_uiStrings[5] = " toward a maximum of ";
+	curTemplate->m_uiStrings[6] = " deployed or in flight.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_RUN_OBJECT_SCRIPT_FOR_TYPE];
+	curTemplate->m_internalName = "PLAYER_RUN_OBJECT_SCRIPT_FOR_TYPE";
+	curTemplate->m_uiName = "Player_/Scripting/Run a subroutine for each object of a type";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::SCRIPT_SUBROUTINE;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "For player ";
+	curTemplate->m_uiStrings[1] = ", run on each ";
+	curTemplate->m_uiStrings[2] = " the subroutine ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::NAMED_USE_COMMAND_BUTTON];
+	curTemplate->m_internalName = "NAMED_USE_COMMAND_BUTTON";
+	curTemplate->m_uiName = "Unit_/Use a command button";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::UNIT;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " use button ";
+	curTemplate->m_uiStrings[2] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_MANAGE_RAID_TRANSPORT];
+	curTemplate->m_internalName = "AI_PLAYER_MANAGE_RAID_TRANSPORT";
+	curTemplate->m_uiName = "Skirmish_/Player/Manage a raid transport";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEAM;
+	curTemplate->m_parameters[2] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[3] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[4] = Parameter::SKIRMISH_WAYPOINT_PATH;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " operate raid team ";
+	curTemplate->m_uiStrings[2] = " with passenger ";
+	curTemplate->m_uiStrings[3] = " and transport ";
+	curTemplate->m_uiStrings[4] = " via the ";
+	curTemplate->m_uiStrings[5] = " approach.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_STAFF_OWNED_STRUCTURES];
+	curTemplate->m_internalName = "TEAM_STAFF_OWNED_STRUCTURES";
+	curTemplate->m_uiName = "Team_/AI/Staff owned structures";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " enter owned ";
+	curTemplate->m_uiStrings[2] = " with free slots.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_DEVELOP_SECURE_SITE];
+	curTemplate->m_internalName = "AI_PLAYER_DEVELOP_SECURE_SITE";
+	curTemplate->m_uiName = "Skirmish_/Player/Develop a secure site";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::INT;
+	curTemplate->m_parameters[3] = Parameter::INT;
+	curTemplate->m_parameters[4] = Parameter::TEXT_STRING;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " build ";
+	curTemplate->m_uiStrings[2] = " with a cash reserve of ";
+	curTemplate->m_uiStrings[3] = " and a limit of ";
+	curTemplate->m_uiStrings[4] = " near a secure supply center type ";
+	curTemplate->m_uiStrings[5] = " (empty for the main base).";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_MAINTAIN_FIXED_SUPPLY_DEFENSE];
+	curTemplate->m_internalName = "TEAM_MAINTAIN_FIXED_SUPPLY_DEFENSE";
+	curTemplate->m_uiName = "Team_/AI/Guard a fixed supply center and build defenses";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " guard a ";
+	curTemplate->m_uiStrings[2] = " and build ";
+	curTemplate->m_uiStrings[3] = " near active supply sites.";
+
+	curTemplate = &m_actionTemplates[ScriptAction::AI_PLAYER_SCOUT_BASE_APPROACHES];
+	curTemplate->m_internalName = "AI_PLAYER_SCOUT_BASE_APPROACHES";
+	curTemplate->m_uiName = "Skirmish_/Player/Scout base approaches and remote supplies";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEAM;
+	curTemplate->m_parameters[2] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[3] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[4] = Parameter::SPECIAL_POWER;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " patrol with ";
+	curTemplate->m_uiStrings[2] = " around ";
+	curTemplate->m_uiStrings[3] = " and scan with ";
+	curTemplate->m_uiStrings[4] = " using ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_PLACE_CONSTRUCTION_POWER_NEAR_ENEMY];
+	curTemplate->m_internalName = "TEAM_PLACE_CONSTRUCTION_POWER_NEAR_ENEMY";
+	curTemplate->m_uiName = "Team_/AI/Place a construction power near the enemy base";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_parameters[2] = Parameter::TRIGGER_AREA;
+	curTemplate->m_parameters[3] = Parameter::REAL;
+	curTemplate->m_parameters[4] = Parameter::REAL;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Have ";
+	curTemplate->m_uiStrings[1] = " place ";
+	curTemplate->m_uiStrings[2] = " near ";
+	curTemplate->m_uiStrings[3] = " at a minimum range of ";
+	curTemplate->m_uiStrings[4] = " and a maximum range of ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_actionTemplates[ScriptAction::TEAM_MAINTAIN_SUPPLY_TRUCK_DEFENSE];
+	curTemplate->m_internalName = "TEAM_MAINTAIN_SUPPLY_TRUCK_DEFENSE";
+	curTemplate->m_uiName = "Team_/AI/Guard a mobile supply center and maintain a defense.";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Have team ";
+	curTemplate->m_uiStrings[1] = " guard its truck and maintain one ";
+	curTemplate->m_uiStrings[2] = " while supplies remain.";
+
 	curTemplate = &m_actionTemplates[ScriptAction::TEAM_MANAGE_SUPPLY_TRUCKS];
 	curTemplate->m_internalName = "TEAM_MANAGE_SUPPLY_TRUCKS";
 	curTemplate->m_uiName = "Contra/Team_/Supply/Manage supply trucks and their workers.";
@@ -5065,6 +5289,64 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[0] = " ";
 	curTemplate->m_uiStrings[1] = " emptied its contents.";
 
+	curTemplate = &m_conditionTemplates[Condition::PLAYER_BELOW_TEAM_PREFIX_LIMIT];
+	curTemplate->m_internalName = "PLAYER_BELOW_TEAM_PREFIX_LIMIT";
+	curTemplate->m_uiName = "Skirmish_/Player/Combined team limit by name prefix";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEXT_STRING;
+	curTemplate->m_parameters[2] = Parameter::INT;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has fewer teams whose names start with ";
+	curTemplate->m_uiStrings[2] = " than ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::PLAYER_BELOW_TOTAL_TEAM_INSTANCES];
+	curTemplate->m_internalName = "PLAYER_BELOW_TOTAL_TEAM_INSTANCES";
+	curTemplate->m_uiName = "Skirmish_/Player/Combined team instance limit";
+	curTemplate->m_numParameters = 5;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::TEAM;
+	curTemplate->m_parameters[2] = Parameter::TEAM;
+	curTemplate->m_parameters[3] = Parameter::TEAM;
+	curTemplate->m_parameters[4] = Parameter::INT;
+	curTemplate->m_numUiStrings = 6;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has fewer instances of ";
+	curTemplate->m_uiStrings[2] = ", ";
+	curTemplate->m_uiStrings[3] = ", and ";
+	curTemplate->m_uiStrings[4] = " combined than ";
+	curTemplate->m_uiStrings[5] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::TEAM_HAS_HEALTHY_OBJECT_TYPE];
+	curTemplate->m_internalName = "TEAM_HAS_HEALTHY_OBJECT_TYPE";
+	curTemplate->m_uiName = "Team_/Health/Team has an object of a type at a minimum health.";
+	curTemplate->m_numParameters = 4;
+	curTemplate->m_parameters[0] = Parameter::TEAM;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::REAL;
+	curTemplate->m_parameters[3] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 5;
+	curTemplate->m_uiStrings[0] = "Team ";
+	curTemplate->m_uiStrings[1] = " has an object of type ";
+	curTemplate->m_uiStrings[2] = " at or above ";
+	curTemplate->m_uiStrings[3] = "% health is ";
+	curTemplate->m_uiStrings[4] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::AI_PLAYER_BASE_RESPONSE_IS_ACTIVE];
+	curTemplate->m_internalName = "AI_PLAYER_BASE_RESPONSE_IS_ACTIVE";
+	curTemplate->m_uiName = "Skirmish_/Player/Base emergency response is active";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_parameters[2] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " selects evacuation (instead of defense) ";
+	curTemplate->m_uiStrings[2] = " and its active state is ";
+	curTemplate->m_uiStrings[3] = ".";
+
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_SPECIAL_POWER_READY];
 	curTemplate->m_internalName = "SKIRMISH_SPECIAL_POWER_READY";
 	curTemplate->m_uiName = "Skirmish_/ Player's special power is ready to fire.";
@@ -5119,6 +5401,41 @@ void ScriptEngine::init()
 	curTemplate->m_uiStrings[1] = " has ";
 	curTemplate->m_uiStrings[2] = " ";
 	curTemplate->m_uiStrings[3] = " within area ";
+
+	curTemplate = &m_conditionTemplates[Condition::NAMED_SPECIAL_POWER_READY];
+	curTemplate->m_internalName = "NAMED_SPECIAL_POWER_READY";
+	curTemplate->m_uiName = "Unit_/Named unit special power is ready";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::UNIT;
+	curTemplate->m_parameters[1] = Parameter::COMMANDBUTTON_ALL_ABILITIES;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Unit ";
+	curTemplate->m_uiStrings[1] = " can use special power button ";
+	curTemplate->m_uiStrings[2] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::PLAYER_UPGRADE_COMPLETED];
+	curTemplate->m_internalName = "PLAYER_UPGRADE_COMPLETED";
+	curTemplate->m_uiName = "Player_/Check whether an upgrade is complete";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::UPGRADE;
+	curTemplate->m_parameters[2] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 4;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has completed upgrade ";
+	curTemplate->m_uiStrings[2] = " is ";
+	curTemplate->m_uiStrings[3] = ".";
+
+	curTemplate = &m_conditionTemplates[Condition::AI_PLAYER_HAS_INTERCEPTOR_TARGET];
+	curTemplate->m_internalName = "AI_PLAYER_HAS_INTERCEPTOR_TARGET";
+	curTemplate->m_uiName = "Skirmish_/Player/Has an interceptor opponent or an airborne target";
+	curTemplate->m_numParameters = 2;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::BOOLEAN;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = "Player ";
+	curTemplate->m_uiStrings[1] = " has a non-GLA opponent, requiring a visible airborne target ";
+	curTemplate->m_uiStrings[2] = ".";
 
 	curTemplate = &m_conditionTemplates[Condition::SKIRMISH_PLAYER_FACTION];
 	curTemplate->m_internalName = "SKIRMISH_PLAYER_FACTION";
@@ -5991,6 +6308,10 @@ Player *ScriptEngine::getSkirmishEnemyPlayer()
 	Bool is_GeneralsChallengeContext = TheCampaignManager->getCurrentCampaign() && TheCampaignManager->getCurrentCampaign()->m_isChallengeCampaign;
 	if (m_currentPlayer) {
 		Player *enemy = m_currentPlayer->getCurrentEnemy();
+		if (enemy == nullptr && m_currentPlayer->isSkirmishAIPlayer())
+		{
+			return nullptr;
+		}
 		if (enemy==nullptr) {
 			// get the human player.
 			Int i;
@@ -7840,7 +8161,7 @@ void ScriptEngine::adjustToppleDirection( Object *object, Coord3D *direction)
 //-------------------------------------------------------------------------------------------------
 Bool ScriptEngine::evaluateConditions( Script *pScript, Team *thisTeam, Player *player )
 {
-	LatchRestore<Team*> latch(m_callingTeam, thisTeam);
+	LatchRestore<Team*> latch(m_callingTeam, thisTeam ? thisTeam : m_callingTeam);
 	if (thisTeam) player = thisTeam->getControllingPlayer();
 	if (player==nullptr) player=m_currentPlayer;
 	LatchRestore<Player*> latch2(m_currentPlayer, player);
@@ -8069,8 +8390,24 @@ void ScriptEngine::removeAllSequentialScripts(Object *obj)
 
 void ScriptEngine::removeAllSequentialScripts(Team *team)
 {
-	// this function will remove all pending scripts for this team, so just call it.
-	notifyOfTeamDestruction(team);
+	if (!team)
+	{
+		return;
+	}
+
+	VecSequentialScriptPtrIt it;
+	for (it = m_sequentialScripts.begin(); it != m_sequentialScripts.end(); )
+	{
+		SequentialScript *seqScript = *it;
+		if (seqScript && seqScript->m_teamToExecOn == team)
+		{
+			it = cleanupSequentialScript(it, TRUE);
+		}
+		else
+		{
+			++it;
+		}
+	}
 }
 
 void ScriptEngine::notifyOfObjectCreationOrDestruction()
@@ -8080,28 +8417,21 @@ void ScriptEngine::notifyOfObjectCreationOrDestruction()
 
 void ScriptEngine::notifyOfTeamDestruction(Team *teamDestroyed)
 {
-	if (!teamDestroyed) {
+	if (!teamDestroyed)
+	{
 		return;
 	}
 
-	VecSequentialScriptPtrIt it;
-	for (it = m_sequentialScripts.begin(); it != m_sequentialScripts.end(); /* empty */) {
-		SequentialScript *seqScript = (*it);
-		if (!seqScript) {
-			continue;
-		}
-
-		if (seqScript->m_teamToExecOn == teamDestroyed) {
-			it = cleanupSequentialScript(it, TRUE);
-			continue;
-		}
-		++it;
-	}
+	removeAllSequentialScripts(teamDestroyed);
 
 	if (m_callingTeam == teamDestroyed)
+	{
 		m_callingTeam = nullptr;
+	}
 	if (m_conditionTeam == teamDestroyed)
+	{
 		m_conditionTeam = nullptr;
+	}
 }
 
 void ScriptEngine::setSequentialTimer(Object *obj, Int frameCount)

@@ -37,6 +37,7 @@
 #endif
 #include "Common/GlobalData.h"
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "Common/GameAudio.h"
 #include "Common/ThingFactory.h"
@@ -102,6 +103,56 @@ static Bool isDozer( Object *obj )
 
 	return FALSE;
 
+}
+
+struct AIScaffoldOverlap
+{
+	const Coord3D &position;
+	const GeometryInfo &geometry;
+	Real angle;
+	Bool blocked;
+	Bool supplyCentersOnly;
+};
+
+static void checkAIScaffoldOverlap(Object *object, void *data)
+{
+	AIScaffoldOverlap *check = static_cast<AIScaffoldOverlap *>(data);
+	if (check->blocked || !object->isKindOf(KINDOF_STRUCTURE) || object->isEffectivelyDead() ||
+		object->isOffMap() ||
+		(check->supplyCentersOnly ? !object->isKindOf(KINDOF_FS_SUPPLY_CENTER) :
+			!object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION)))
+	{
+		return;
+	}
+
+	Coord3D footprint = check->position;
+	footprint.z = object->getPosition()->z;
+	PartitionFilterWouldCollide collision(footprint, check->geometry, check->angle, true);
+	check->blocked = collision.allow(object);
+}
+
+static Bool overlapsAIConstructionFootprint(Player *player, const ThingTemplate *building, const Coord3D &position, Real angle)
+{
+	if (!player || player->getPlayerType() != PLAYER_COMPUTER || !building->isKindOf(KINDOF_STRUCTURE))
+	{
+		return false;
+	}
+
+	AIScaffoldOverlap check = {position, building->getTemplateGeometryInfo(), angle, false, false};
+	player->iterateObjects(checkAIScaffoldOverlap, &check);
+	if (player->isSkirmishAIPlayer() && building->isKindOf(KINDOF_FS_SUPPLY_CENTER))
+	{
+		check.supplyCentersOnly = true;
+		for (Int i = 0; i < ThePlayerList->getPlayerCount() && !check.blocked; ++i)
+		{
+			Player *other = ThePlayerList->getNthPlayer(i);
+			if (other)
+			{
+				other->iterateObjects(checkAIScaffoldOverlap, &check);
+			}
+		}
+	}
+	return check.blocked;
 }
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
@@ -348,6 +399,11 @@ Object *BuildAssistant::buildObjectNow( Object *constructorObject, const ThingTe
 	// A nullptr constructor Object means a script built building so let it slide.
 	if( (constructorObject != nullptr) && !isPossibleToMakeUnit(constructorObject, what) )
 		return nullptr;
+
+	if (isDozer(constructorObject) && overlapsAIConstructionFootprint(owningPlayer, what, *pos, angle))
+	{
+		return nullptr;
+	}
 
 	// clear out any objects from the building area that are "auto-clearable" when building
 	clearRemovableForConstruction( what, pos, angle );
@@ -755,6 +811,11 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 	Object *them;
 	Bool onlyCheckEnemies = (options == NO_ENEMY_OBJECT_OVERLAP);
 	MemoryPoolObjectHolder hold(iter);
+	Player *owner = thePlayer ? thePlayer : (builderObject ? builderObject->getControllingPlayer() : nullptr);
+	if (BitIsSet(options, NO_OBJECT_OVERLAP) && overlapsAIConstructionFootprint(owner, build, *worldPos, angle))
+	{
+		return LBC_OBJECTS_IN_THE_WAY;
+	}
 	for( them = iter->first(); them; them = iter->next() )
 	{
 		Bool feedbackWithFailure = TRUE;
@@ -828,7 +889,10 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 		{
 			if( feedbackWithFailure )
 			{
-				TheTerrainVisual->addFactionBib( them, TRUE );
+				if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+				{
+					TheTerrainVisual->addFactionBib( them, TRUE );
+				}
 				return LBC_OBJECTS_IN_THE_WAY;
 			}
 			return LBC_GENERIC_FAILURE;
@@ -840,7 +904,10 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 			//Kris: If object is disabled, it can't move out of the way, thus you can't build there.
 			if( feedbackWithFailure )
 			{
-				TheTerrainVisual->addFactionBib( them, TRUE );
+				if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+				{
+					TheTerrainVisual->addFactionBib( them, TRUE );
+				}
 				return LBC_OBJECTS_IN_THE_WAY;
 			}
 			return LBC_GENERIC_FAILURE;
@@ -855,7 +922,10 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 		{
 			if( feedbackWithFailure )
 			{
-				TheTerrainVisual->addFactionBib( them, TRUE );
+				if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+				{
+					TheTerrainVisual->addFactionBib( them, TRUE );
+				}
 				return LBC_OBJECTS_IN_THE_WAY;
 			}
 			return LBC_GENERIC_FAILURE;
@@ -970,7 +1040,10 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 		}
 		if (ThePartitionManager->geomCollidesWithGeom(them->getPosition(), hisBounds, them->getOrientation(),
 			worldPos, myBounds, angle)) {
-			TheTerrainVisual->addFactionBib(them, true);
+			if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+			{
+				TheTerrainVisual->addFactionBib(them, true);
+			}
 			return LBC_OBJECTS_IN_THE_WAY;
 		}
 		if (!checkMyExit && !checkHisExit && !hisExtraWidth && !myExtraWidth)
@@ -987,7 +1060,10 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 				if (shrouded)
 					return LBC_SHROUD;
 
-				TheTerrainVisual->addFactionBib(them, true);
+				if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+				{
+					TheTerrainVisual->addFactionBib(them, true);
+				}
 				return LBC_OBJECTS_IN_THE_WAY;
 			}
 			// Check for overlap of his exit rectangle with my geom info
@@ -996,7 +1072,10 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 				if (shrouded)
 					return LBC_SHROUD;
 
-				TheTerrainVisual->addFactionBib(them, true);
+				if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+				{
+					TheTerrainVisual->addFactionBib(them, true);
+				}
 				return LBC_OBJECTS_IN_THE_WAY;
 			}
 			// Check both exit rectangles together.
@@ -1005,7 +1084,10 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 				if (shrouded)
 					return LBC_SHROUD;
 
-				TheTerrainVisual->addFactionBib(them, true);
+				if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+				{
+					TheTerrainVisual->addFactionBib(them, true);
+				}
 				return LBC_OBJECTS_IN_THE_WAY;
 			}
 		}
@@ -1129,7 +1211,10 @@ LegalBuildCode BuildAssistant::isLocationLegalToBuild( const Coord3D *worldPos,
 						tooCloseGeom,
 						tooClose->getOrientation()))
 			{
-				TheTerrainVisual->addFactionBib(tooClose, true, TheGlobalData->m_SupplyBuildBorder);
+				if (!BitIsSet(options, NO_PLACEMENT_FEEDBACK))
+				{
+					TheTerrainVisual->addFactionBib(tooClose, true, TheGlobalData->m_SupplyBuildBorder);
+				}
 				return LBC_TOO_CLOSE_TO_SUPPLIES;
 			}
 		}
