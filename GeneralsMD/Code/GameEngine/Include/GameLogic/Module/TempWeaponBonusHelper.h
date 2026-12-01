@@ -61,7 +61,17 @@ public:
 
 	void doTempWeaponBonus( WeaponBonusConditionType status, UnsignedInt duration, TintStatus tintStatus = TINT_STATUS_INVALID);
 
+	void applyTempLocomotor(Int level, Real speed, UnsignedInt duration);
+	Real getTempLocomotorSpeed() const { return m_tempLocomotorSpeed; }
+
 protected:
+	UpdateSleepTime getNextBonusUpdate(UnsignedInt now) const;
+	void setTempLocomotor(Int level, Real speed);
+	void updateLocomotorSpeed();
+	Int m_tempLocomotorLevel;
+	Real m_tempLocomotorSpeed;
+	UnsignedInt m_tempLocomotorEndFrame;
+
 	WeaponBonusConditionType m_currentBonus;
 	TintStatus m_currentTint;
 	UnsignedInt m_frameToRemove;

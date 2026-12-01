@@ -35,3 +35,42 @@ Omitting `GroundCollisionAngle` preserves existing movement and collision behavi
 
 Enabling the mode changes the simulation. All players and replays need the same INI definitions
 and an executable that supports this setting.
+
+## Temporary locomotor boosts
+
+Add these fields to a `WeaponBonusUpdate` on an ability marker. A targeted `OCLSpecialPower`
+can spawn the marker with `CreateLocation = CREATE_AT_LOCATION`. A unit can also run the
+update itself to pulse around its own position.
+
+```ini
+Behavior = WeaponBonusUpdate ModuleTag_Blitz
+  TempLocomotorLevel   = TWO
+  TempLocomotorSpeed   = 130%
+  BonusDuration       = 5000
+  BonusDelay          = 10000
+  BonusRange          = 100
+  AffectsTargets      = ALLIES
+  RequiredAffectKindOf = VEHICLE
+  ForbiddenAffectKindOf = AIRCRAFT
+End
+```
+
+For a single pulse, give the marker a `DeletionUpdate` that removes it after the first
+pulse and before `BonusDelay`. The boost lasts for `BonusDuration` milliseconds on
+each recipient after the marker disappears.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `TempLocomotorLevel` | `NONE` | `ONE`, `TWO`, and `THREE` enable the effect in ascending priority. |
+| `TempLocomotorSpeed` | `100%` | Scales maximum movement speed. `130%` gives a 30% boost. Other speed modifiers and explicit speed caps still apply. |
+| `RequiredAffectKindOf` | Empty | The recipient must have every listed KindOf. |
+| `ForbiddenAffectKindOf` | Empty | The recipient is excluded if it has any listed KindOf. |
+
+A higher level replaces the active one. A lower level is ignored while a higher level
+is active. Reapplying the same level refreshes its duration and uses the new percentage.
+When the boost expires, the unit moves at the speed of its current permanent locomotor.
+Upgrades and terrain changes can still switch locomotors during the boost.
+
+The active level sets `TEMP_LOCOMOTOR_ONE`, `TEMP_LOCOMOTOR_TWO`, or
+`TEMP_LOCOMOTOR_THREE` for draw modules. Omit `BonusConditionType` for a speed-only
+marker. Set it to apply a weapon bonus alongside the speed boost.

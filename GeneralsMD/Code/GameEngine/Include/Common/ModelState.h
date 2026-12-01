@@ -315,6 +315,9 @@ enum ModelConditionFlagType CPP_11(: Int)
 
 	// Unused slot, free to take for a real condition.
 	MODELCONDITION_RESERVED_UNIQUE_SIZE_PAD,
+	MODELCONDITION_TEMP_LOCOMOTOR_ONE,
+	MODELCONDITION_TEMP_LOCOMOTOR_TWO,
+	MODELCONDITION_TEMP_LOCOMOTOR_THREE,
 //
 // Note: these values are saved in save files, so you MUST NOT REMOVE OR CHANGE
 // existing values!

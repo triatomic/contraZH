@@ -262,6 +262,8 @@ public:
 	void notifyJammingDamage( Real amount );
 	void notifyFrozenDamage( Real amount );
 	void doStatusDamage( ObjectStatusTypes status, Real duration );///< At this level, we just pass this on to our helper
+	void applyTempLocomotor(Int level, Real speed, UnsignedInt duration);
+	Real getTempLocomotorSpeed() const;
 	void doTempWeaponBonus( WeaponBonusConditionType status, UnsignedInt duration, TintStatus tintStatus = TINT_STATUS_INVALID );///< At this level, we just pass this on to our helper
 	void applyBuff(const BuffTemplate* buffTemp, UnsignedInt duration, Object* sourceObj);
 

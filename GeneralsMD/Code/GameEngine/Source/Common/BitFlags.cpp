@@ -248,6 +248,9 @@ const char* const ModelConditionFlags::s_bitNameList[] =
 	"MOVING_BACKWARDS",
 
 	"RESERVED_UNIQUE_SIZE_PAD",
+	"TEMP_LOCOMOTOR_ONE",
+	"TEMP_LOCOMOTOR_TWO",
+	"TEMP_LOCOMOTOR_THREE",
 
 	nullptr
 };

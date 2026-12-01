@@ -831,6 +831,7 @@ Locomotor::Locomotor(const LocomotorTemplate* tmpl)
 	m_donutTimer = TheGameLogic->getFrame()+DONUT_TIME_DELAY_SECONDS*LOGICFRAMES_PER_SECOND;
 
 	m_speedMultiplier = 1.0;
+	m_tempLocomotorSpeed = 1.0f;
 	m_liftMultiplier = 1.0;
 
 	m_loadSpeedFactor = 1.0f;
@@ -845,6 +846,7 @@ Locomotor::Locomotor(const Locomotor& that)
 	m_angleOffset = 0.0f;
 	m_maintainPos.zero();
 	m_template = that.m_template;
+	m_tempLocomotorSpeed = that.m_tempLocomotorSpeed;
 	m_brakingFactor = that.m_brakingFactor;
 	m_maxLift = that.m_maxLift;
 	m_maxSpeed = that.m_maxSpeed;
@@ -872,6 +874,7 @@ Locomotor& Locomotor::operator=(const Locomotor& that)
 	if (this != &that)
 	{
 		m_template = that.m_template;
+		m_tempLocomotorSpeed = that.m_tempLocomotorSpeed;
 		m_brakingFactor = that.m_brakingFactor;
 		m_maxLift = that.m_maxLift;
 		m_maxSpeed = that.m_maxSpeed;
@@ -975,6 +978,7 @@ Real Locomotor::getMaxSpeedForCondition(BodyDamageType condition) const
 
 	speed *= m_speedMultiplier;
 	speed *= m_loadSpeedFactor;
+	speed *= m_tempLocomotorSpeed;
 
 	Real maxSpeed = getMaxSpeedOverride();
 	if (speed > maxSpeed)
