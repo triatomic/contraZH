@@ -229,6 +229,10 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "SoundMoveStartDamaged",INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundMoveStartDamaged]) },
 	{ "SoundMoveLoop",				INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundMoveLoop]) },
 	{ "SoundMoveLoopDamaged",	INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundMoveLoopDamaged]) },
+#if defined(RTS_ZEROHOUR)
+	{ "KeepMoveLoop",					INI::parseBool,					nullptr,		offsetof( ThingTemplate, m_keepMoveLoop ) },
+	{ "KeepReverseMoveLoop",		INI::parseBool,					nullptr,		offsetof( ThingTemplate, m_keepReverseMoveLoop ) },
+#endif
 	{ "SoundReverseMoveLoop",	INI::parseDynamicAudioEventRTS,	nullptr,		offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundReverseMoveLoop]) },
 	{ "SoundReverseMoveLoopDamaged",INI::parseDynamicAudioEventRTS,	nullptr,	offsetof( ThingTemplate, m_audioarray.m_audio[TTAUDIO_soundReverseMoveLoopDamaged]) },
 #if RTS_GENERALS && RETAIL_COMPATIBLE_DATA
@@ -1172,6 +1176,30 @@ void ThingTemplate::parseRequiredBridgeHeight(INI* ini, void* instance, void* st
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+#if defined(RTS_ZEROHOUR)
+const AudioEventRTS *ThingTemplate::getMovementLoopSound(Bool reversing, Bool damaged, Bool &keepLoop) const
+{
+	if (reversing)
+	{
+		const AudioEventRTS *reverseLoop = damaged ? getSoundReverseMoveLoopDamaged() : getSoundReverseMoveLoop();
+		if (!reverseLoop->getEventName().isEmpty())
+		{
+			keepLoop = m_keepReverseMoveLoop;
+			return reverseLoop;
+		}
+	}
+
+	keepLoop = m_keepMoveLoop;
+	const AudioEventRTS *startSound = damaged ? getSoundMoveStartDamaged() : getSoundMoveStart();
+	if (!startSound->getEventName().isEmpty())
+	{
+		return nullptr;
+	}
+	return damaged ? getSoundMoveLoopDamaged() : getSoundMoveLoop();
+}
+#endif
+
+//-------------------------------------------------------------------------------------------------
 ThingTemplate::ThingTemplate() :
 	m_geometryInfo(GEOMETRY_SPHERE, FALSE, 1, 1, 1)
 {
@@ -1206,6 +1234,10 @@ ThingTemplate::ThingTemplate() :
 	// By default an object may reach the highest vanilla rank; MaxVeterancyLevel can cap it lower.
 	m_maxVeterancyLevel = LEVEL_HEROIC;
 	m_isTrainable = FALSE;
+#if defined(RTS_ZEROHOUR)
+	m_keepMoveLoop = FALSE;
+	m_keepReverseMoveLoop = FALSE;
+#endif
 	m_hasQuickGamePrereqs = FALSE;
 	m_enterGuard = FALSE;
 	m_hijackGuard = FALSE;

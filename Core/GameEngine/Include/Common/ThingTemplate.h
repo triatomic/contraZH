@@ -554,6 +554,11 @@ public:
 	const AudioEventRTS *getSoundMoveStartDamaged() const			{ return getAudio(TTAUDIO_soundMoveStartDamaged); }
 	const AudioEventRTS *getSoundMoveLoop() const							{ return getAudio(TTAUDIO_soundMoveLoop); }
 	const AudioEventRTS *getSoundMoveLoopDamaged() const			{ return getAudio(TTAUDIO_soundMoveLoopDamaged); }
+#if defined(RTS_ZEROHOUR)
+	Bool getKeepMoveLoop() const { return m_keepMoveLoop; }
+	Bool getKeepReverseMoveLoop() const { return m_keepReverseMoveLoop; }
+	const AudioEventRTS *getMovementLoopSound(Bool reversing, Bool damaged, Bool &keepLoop) const;
+#endif
 	const AudioEventRTS *getSoundReverseMoveLoop() const			{ return getAudio(TTAUDIO_soundReverseMoveLoop); }
 	const AudioEventRTS *getSoundReverseMoveLoopDamaged() const	{ return getAudio(TTAUDIO_soundReverseMoveLoopDamaged); }
 #if RTS_GENERALS && RETAIL_COMPATIBLE_DATA
@@ -777,6 +782,10 @@ private:
 	GeometryInfo			m_geometryInfo;			///< geometry information
 	KindOfMaskType		m_kindof;					///< kindof bits
 	AudioArray				m_audioarray;
+#if defined(RTS_ZEROHOUR)
+	Bool m_keepMoveLoop;
+	Bool m_keepReverseMoveLoop;
+#endif
 	ModuleInfo				m_behaviorModuleInfo;
 	ModuleInfo				m_drawModuleInfo;
 	ModuleInfo				m_clientUpdateModuleInfo;

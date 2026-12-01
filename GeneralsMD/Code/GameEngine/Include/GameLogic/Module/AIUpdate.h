@@ -822,6 +822,11 @@ private:
 	UnsignedInt					m_priorWaypointID;						///< ID of the path we followed to before the most recent one
 	UnsignedInt					m_currentWaypointID;					///< ID of the most recent one...
 
+	void updateRetainedMoveLoop(const AudioEventRTS *loopSound);
+	AudioHandle m_retainedMoveLoopHandle;
+	AsciiString m_retainedMoveLoopName;
+	Bool m_retainedMoveLoopNewMove;
+
 	AIStateMachine*			m_stateMachine;							///< the state machine
 	UnsignedInt					m_nextEnemyScanTime;				///< how long until the next enemy scan
 	ObjectID						m_currentVictimID;					///< if not INVALID_ID, this agent's current victim.

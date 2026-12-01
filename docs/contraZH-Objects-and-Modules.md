@@ -240,6 +240,13 @@ rules, projectile collisions and bridge deck obstruction still apply.
 Use `IgnoreLineOfSight = SECONDARY TERTIARY` to exempt both slots, or `NONE` to clear the list.
 This changes the simulation when enabled; all players and replays need the same INI.
 
+### Forward movement sounds
+
+Set `KeepMoveLoop = Yes` on the unit to keep its active `SoundMoveLoop` or
+`SoundMoveLoopDamaged` across replacement move orders that use the same event. The
+default is `No`. The matching `SoundMoveStart` or `SoundMoveStartDamaged` still takes
+precedence over the normal movement loop.
+
 ### Reverse movement sounds
 
 * `SoundReverseMoveLoop` plays while the unit moves in reverse.
@@ -247,6 +254,7 @@ This changes the simulation when enabled; all players and replays need the same 
 worse than `BODY_DAMAGED`, matching `SoundMoveLoopDamaged`.
 
 ```
+  KeepReverseMoveLoop = Yes
   SoundReverseMoveLoop = TankReverseLoop
   SoundReverseMoveLoopDamaged = TankReverseDamagedLoop
 ```
@@ -255,6 +263,11 @@ The reverse loop replaces the matching `SoundMoveLoop` or `SoundMoveLoopDamaged`
 matching reverse sound is omitted, the unit keeps its normal movement sound behavior.
 The loop switches when direction or damage state changes during movement. Reverse loops also
 play when `SoundMoveStart` or `SoundMoveStartDamaged` is set.
+
+Set `KeepReverseMoveLoop = Yes` on the unit to keep its active reverse loop across
+replacement move orders while it continues reversing with the same audio event. This
+also keeps the loop through damage changes when both fields name the same event. Each
+unit has its own loop. The default is `No`.
 
 ### CaptureTimePercent
 

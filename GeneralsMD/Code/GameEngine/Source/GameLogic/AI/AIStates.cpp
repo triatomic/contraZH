@@ -2069,24 +2069,11 @@ void AIInternalMoveToState::updateMoveSound()
 	Bool reversing = ai && ai->getCurLocomotor() && ai->getCurLocomotor()->isMovingBackwards();
 	const BodyModuleInterface *objBody = obj->getBodyModule();
 	Bool damaged = objBody && IS_CONDITION_WORSE(objBody->getDamageState(), BODY_DAMAGED);
-	const AudioEventRTS *loopSound = nullptr;
-
-	if (reversing)
+	Bool keepLoop;
+	const AudioEventRTS *loopSound = thing->getMovementLoopSound(reversing, damaged, keepLoop);
+	if (keepLoop)
 	{
-		loopSound = damaged ? thing->getSoundReverseMoveLoopDamaged() : thing->getSoundReverseMoveLoop();
-		if (loopSound->getEventName().isEmpty())
-		{
-			loopSound = nullptr;
-		}
-	}
-
-	if (!loopSound)
-	{
-		const AudioEventRTS *startSound = damaged ? thing->getSoundMoveStartDamaged() : thing->getSoundMoveStart();
-		if (startSound->getEventName().isEmpty())
-		{
-			loopSound = damaged ? thing->getSoundMoveLoopDamaged() : thing->getSoundMoveLoop();
-		}
+		loopSound = nullptr;
 	}
 
 	if (loopSound != m_moveLoopSound)
