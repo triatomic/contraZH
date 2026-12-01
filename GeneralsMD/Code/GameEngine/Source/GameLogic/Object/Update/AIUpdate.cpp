@@ -67,6 +67,7 @@
 #include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/RadiusDecalUpdate.h"
+#include "GameLogic/ArmorSet.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -1101,6 +1102,17 @@ Bool AIUpdateInterface::chooseLocomotorSetExplicit(LocomotorSetType wst)
 			const LocomotorTemplate* lt = set->at(i);
 			if (lt)
 				m_locomotorSet.addLocomotor(lt);
+		}
+		if (getJetAIUpdate())
+		{
+			if (wst == LOCOMOTORSET_SUPERSONIC)
+			{
+				getObject()->setArmorSetFlag(ARMORSET_SUPERSONIC);
+			}
+			else if (m_curLocomotorSet == LOCOMOTORSET_SUPERSONIC)
+			{
+				getObject()->clearArmorSetFlag(ARMORSET_SUPERSONIC);
+			}
 		}
 		m_curLocomotorSet = wst;
 		return TRUE;

@@ -38,6 +38,7 @@
 #include "GameLogic/CommandSequence.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/LogicRandomValue.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/CountermeasuresBehavior.h"
@@ -2360,6 +2361,7 @@ JetAIUpdateModuleData::JetAIUpdateModuleData()
 	m_minHeight = 0.0f;
 	m_parkingOffset = 0.0f;
 	m_sneakyOffsetWhenAttacking = 0.0f;
+	m_supersonicProjectileMissChance = -1.0f;
 	m_takeoffPause = 0;
 	m_attackingLoco = LOCOMOTORSET_NORMAL;
 	m_returningLoco = LOCOMOTORSET_NORMAL;
@@ -2389,6 +2391,7 @@ JetAIUpdateModuleData::JetAIUpdateModuleData()
 		{ "MinHeight",										INI::parseReal, nullptr, offsetof( JetAIUpdateModuleData, m_minHeight ) },
 		{ "ParkingOffset",								INI::parseReal, nullptr, offsetof( JetAIUpdateModuleData, m_parkingOffset ) },
 		{ "SneakyOffsetWhenAttacking",		INI::parseReal, nullptr, offsetof( JetAIUpdateModuleData, m_sneakyOffsetWhenAttacking ) },
+		{ "SupersonicProjectileMissChance",	INI::parsePercentToReal, nullptr, offsetof( JetAIUpdateModuleData, m_supersonicProjectileMissChance ) },
 		{ "AttackLocomotorType",					INI::parseIndexList, TheLocomotorSetNames, offsetof( JetAIUpdateModuleData, m_attackingLoco ) },
 		{ "AttackLocomotorPersistTime",		INI::parseDurationUnsignedInt, nullptr, offsetof( JetAIUpdateModuleData, m_attackLocoPersistTime ) },
 		{ "AttackersMissPersistTime",			INI::parseDurationUnsignedInt, nullptr, offsetof( JetAIUpdateModuleData, m_attackersMissPersistTime ) },
@@ -2907,8 +2910,35 @@ void JetAIUpdate::setLocomotorGoalNone()
 }
 
 //----------------------------------------------------------------------------------------
+Bool JetAIUpdate::rollSupersonicProjectileMiss(Coord3D* offset) const
+{
+	const JetAIUpdateModuleData* d = getJetAIUpdateModuleData();
+	const Real chance = d->m_supersonicProjectileMissChance;
+	if (getCurLocomotorSetType() != LOCOMOTORSET_SUPERSONIC || chance <= 0.0f || d->m_sneakyOffsetWhenAttacking >= 0.0f)
+	{
+		return false;
+	}
+	if (chance < 1.0f && GameLogicRandomValueReal(0.0f, 1.0f) >= chance)
+	{
+		return false;
+	}
+
+	const Coord3D* dir = getObject()->getUnitDirectionVector2D();
+	const Real distance = d->m_sneakyOffsetWhenAttacking * GameLogicRandomValueReal(0.5f, 1.0f);
+	offset->x = dir->x * distance;
+	offset->y = dir->y * distance;
+	offset->z = 0.0f;
+	return true;
+}
+
+//----------------------------------------------------------------------------------------
 Bool JetAIUpdate::getSneakyTargetingOffset(Coord3D* offset) const
 {
+	if (getJetAIUpdateModuleData()->m_supersonicProjectileMissChance >= 0.0f)
+	{
+		return false;
+	}
+
 	if (m_attackersMissExpireFrame != 0 && TheGameLogic->getFrame() < m_attackersMissExpireFrame)
 	{
 		if (offset)
@@ -3599,4 +3629,12 @@ void JetAIUpdate::loadPostProcess()
 
 	// extend base class
 	AIUpdateInterface::loadPostProcess();
+	if (getCurLocomotorSetType() == LOCOMOTORSET_SUPERSONIC)
+	{
+		getObject()->setArmorSetFlag(ARMORSET_SUPERSONIC);
+	}
+	else
+	{
+		getObject()->clearArmorSetFlag(ARMORSET_SUPERSONIC);
+	}
 }

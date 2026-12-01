@@ -75,6 +75,7 @@
 
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/AssistedTargetingUpdate.h"
+#include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
@@ -1135,6 +1136,22 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			//end -extraLogging
 
 			return 0;
+		}
+	}
+
+	if (victimObj && getProjectileTemplate() && !isProjectileDetonation)
+	{
+		const AIUpdateInterface* ai = victimObj->getAI();
+		const JetAIUpdate* jet = ai ? ai->getJetAIUpdate() : nullptr;
+		Coord3D offset;
+		if (jet && jet->rollSupersonicProjectileMiss(&offset))
+		{
+			victimPosStorage = *victimPos;
+			victimPosStorage.x += offset.x;
+			victimPosStorage.y += offset.y;
+			victimPos = &victimPosStorage;
+			victimObj = nullptr;
+			victimID = INVALID_ID;
 		}
 	}
 

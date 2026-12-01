@@ -286,6 +286,7 @@ const char* const ArmorSetFlags::s_bitNameList[] =
 	"ARMOR_RIDER14",
 	"ARMOR_RIDER15",
 	"ARMOR_RIDER16",
+	"SUPERSONIC",
 
 	nullptr
 };

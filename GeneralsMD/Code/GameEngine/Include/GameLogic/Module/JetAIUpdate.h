@@ -48,6 +48,7 @@ public:
 	Real										m_minHeight;											///< how far off the ground to lift the drawable when taxiing
 	Real										m_parkingOffset;									///< tweaking the park loc
 	Real										m_sneakyOffsetWhenAttacking;			///< our sneaky offset when attacking (or zero)
+	Real										m_supersonicProjectileMissChance;
 	Bool										m_keepsParkingSpaceWhenAirborne;	///< if t, keeps its parking space reservation even when airborne
 	Bool										m_needsRunway;										///< if t, needs runways to takeoff/land
 	UnsignedInt							m_takeoffPause;										///< pre-takeoff pause
@@ -98,6 +99,7 @@ public:
 
 	virtual Bool isAllowedToMoveAwayFromUnit() const override;
 	virtual Bool getSneakyTargetingOffset(Coord3D* offset) const override;
+	Bool rollSupersonicProjectileMiss(Coord3D* offset) const;
 	virtual void addTargeter(ObjectID id, Bool add) override;
 	virtual Bool isTemporarilyPreventingAimSuccess() const override;
 	virtual Bool isDoingGroundMovement() const override;
