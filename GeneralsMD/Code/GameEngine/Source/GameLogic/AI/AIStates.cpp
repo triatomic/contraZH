@@ -57,6 +57,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CommandSequence.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
@@ -7545,6 +7546,18 @@ StateReturnType AIEnterState::update()
 	}
 
 	StateReturnType code = AIInternalMoveToState::update();
+
+	if (code == STATE_SUCCESS && goal->isUsingAirborneLocomotor())
+	{
+		for (BehaviorModule** module = obj->getBehaviorModules(); *module; ++module)
+		{
+			CollideModuleInterface* collide = (*module)->getCollide();
+			if (collide && collide->requestLandingForEntry(goal))
+			{
+				return STATE_CONTINUE;
+			}
+		}
+	}
 
 	// if it's airborne, wait for it to land
 #if RETAIL_COMPATIBLE_CRC

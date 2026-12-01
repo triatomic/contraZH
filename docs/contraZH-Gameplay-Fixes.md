@@ -3,6 +3,15 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Helicopters land for pilots
+
+When an eligible pilot reaches an idle helicopter over land, the helicopter
+descends to let the pilot board. The pilot can board only if the helicopter
+belongs to the same player and can gain the pilot's veterancy. If the pilot
+leaves or boards, the helicopter returns to its normal flight height.
+
+This changes the simulation and can change older replay playback.
+
 ## Team scripts can issue orders after stopping a sequence
 
 Stopping a sequence keeps the team available to later actions in the same script.
