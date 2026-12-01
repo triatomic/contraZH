@@ -79,7 +79,13 @@ public:
 	VeterancyCrateCollide( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
+	Bool wouldLikeToCollideWith(const Object* other) const override;
+	Bool isPilotLandingTarget(const Object* other) const override;
+	PilotLandingResult requestLandingForEntry(Object* other, Coord3D& site) override;
+
 protected:
+
+	Bool isEligibleTarget(const Object* other) const;
 
 	/// This allows specific vetoes to certain types of crates and their data
 	virtual Bool isValidToExecute( const Object *other ) const override;

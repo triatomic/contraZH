@@ -133,6 +133,7 @@ struct FindPositionOptions
 		maxZDelta							= 1e10f;	// ie, any z delta.
 		ignoreObject					= nullptr;
 		sourceToPathToDest    = nullptr;
+		landingObject         = nullptr;
 		relationshipObject		= nullptr;
 	};
 	FindPositionFlags flags;					///< flags for finding the legal position
@@ -143,6 +144,7 @@ struct FindPositionOptions
 	const Object *ignoreObject;				///< ignore this object in legal position checks
 	const Object *sourceToPathToDest;	///< object that must be able to path to the position chosen
 	const Object *relationshipObject;	///< object to use for relationship tests
+	const Object *landingObject;
 };
 
 //=====================================

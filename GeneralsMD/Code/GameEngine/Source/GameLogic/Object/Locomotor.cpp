@@ -858,6 +858,8 @@ Locomotor::Locomotor(const LocomotorTemplate* tmpl)
 	setFlag(OFFSET_INCREASING, GameLogicRandomValue(0,1));
 	m_donutTimer = TheGameLogic->getFrame()+DONUT_TIME_DELAY_SECONDS*LOGICFRAMES_PER_SECOND;
 
+	m_pilotLandingSite.zero();
+	m_pilotLandingUntil = 0;
 	m_speedMultiplier = 1.0;
 	m_tempLocomotorSpeed = 1.0f;
 	m_liftMultiplier = 1.0;
@@ -871,6 +873,8 @@ Locomotor::Locomotor(const LocomotorTemplate* tmpl)
 //-------------------------------------------------------------------------------------------------
 Locomotor::Locomotor(const Locomotor& that)
 {
+	m_pilotLandingSite.zero();
+	m_pilotLandingUntil = 0;
 	m_angleOffset = 0.0f;
 	m_maintainPos.zero();
 	m_template = that.m_template;
@@ -901,6 +905,8 @@ Locomotor& Locomotor::operator=(const Locomotor& that)
 {
 	if (this != &that)
 	{
+		m_pilotLandingSite.zero();
+		m_pilotLandingUntil = 0;
 		m_template = that.m_template;
 		m_tempLocomotorSpeed = that.m_tempLocomotorSpeed;
 		m_brakingFactor = that.m_brakingFactor;
@@ -945,7 +951,7 @@ void Locomotor::crc( Xfer *xfer )
 void Locomotor::xfer( Xfer *xfer )
 {
 	// version
-	const XferVersion currentVersion = 3;
+	const XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -975,6 +981,19 @@ void Locomotor::xfer( Xfer *xfer )
 	if (version >= 3)
 	{
 		xfer->xferReal(&m_liftMultiplier);
+	}
+
+	if (version >= 4)
+	{
+		xfer->xferUnsignedInt(&m_pilotLandingUntil);
+	}
+	if (version >= 5)
+	{
+		xfer->xferCoord3D(&m_pilotLandingSite);
+	}
+	else
+	{
+		m_pilotLandingUntil = 0;
 	}
 
 }  // end xfer
@@ -2723,12 +2742,77 @@ PhysicsTurningType Locomotor::rotateObjAroundLocoPivot(Object* obj, const Coord3
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Locomotor::canLandForPilot(const Object* aircraft) const
+{
+	return aircraft->isKindOf(KINDOF_AIRCRAFT) && (getLegalSurfaces() & LOCOMOTORSURFACE_AIR) &&
+		(getAppearance() == LOCO_HOVER || getAppearance() == LOCO_OTHER) &&
+		getMinSpeed() <= 0.0f && getMaxLift(aircraft->getBodyModule()->getDamageState()) > 0.0f &&
+		aircraft->getContainedBy() == nullptr && !aircraft->isEffectivelyDead();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Locomotor::isLandingForPilot(const Object* aircraft) const
+{
+	return m_pilotLandingUntil > TheGameLogic->getFrame() && canLandForPilot(aircraft) &&
+		aircraft->getAI()->isIdle() && !aircraft->isDisabled() && !getFlag(PRECISE_Z_POS);
+}
+
+//-------------------------------------------------------------------------------------------------
+Real Locomotor::getPilotLandingDistance(const Object* aircraft) const
+{
+	const Real dx = aircraft->getPosition()->x - m_pilotLandingSite.x;
+	const Real dy = aircraft->getPosition()->y - m_pilotLandingSite.y;
+	return WWMath::Sqrt(dx * dx + dy * dy);
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Locomotor::isAtPilotLandingSite(const Object* aircraft) const
+{
+	return isLandingForPilot(aircraft) && !aircraft->isOverWater() && getPilotLandingDistance(aircraft) <= 1.0f;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Locomotor::requestPilotLanding(const Object* aircraft, const Object* pilot, Coord3D& site)
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (m_pilotLandingUntil <= now)
+	{
+		FindPositionOptions options;
+		options.flags = static_cast<FindPositionFlags>(FPF_IGNORE_NO_COLLIDE_OBJECTS | FPF_CLEAR_CELLS_ONLY);
+		options.maxRadius = aircraft->getGeometryInfo().getBoundingCircleRadius() * 100.0f;
+		options.landingObject = aircraft;
+		options.sourceToPathToDest = pilot;
+		options.startAngle = 0.0f;
+		if (!ThePartitionManager->findPositionAround(aircraft->getPosition(), &options, &m_pilotLandingSite) ||
+			TheTerrainLogic->isUnderwater(m_pilotLandingSite.x, m_pilotLandingSite.y))
+		{
+			return false;
+		}
+	}
+
+	// The pilot and helicopter can update in either order.
+	m_pilotLandingUntil = now + 2;
+	site = m_pilotLandingSite;
+	return true;
+}
+
+//-------------------------------------------------------------------------------------------------
 /*
 	return true if we can maintain the position without being called every frame (eg, we are
 	resting on the ground), false if not (eg, we are hovering or circling)
 */
 Bool Locomotor::handleBehaviorZ(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos)
 {
+	if (isAtPilotLandingSite(obj))
+	{
+		physics->scrubVelocity2D(0);
+		const Real ground = TheTerrainLogic->getLayerHeight(obj->getPosition()->x, obj->getPosition()->y, obj->getLayer());
+		const Real lift = calcLiftToUseAtPt(obj, physics, obj->getPosition()->z, ground, ground);
+		Coord3D force = { 0.0f, 0.0f, lift * physics->getMass() };
+		physics->applyMotiveForce(&force);
+		return TRUE;
+	}
+
 	Bool requiresConstantCalling = TRUE;
 
 	// keep the agent aligned on the terrain
@@ -3011,6 +3095,17 @@ void Locomotor::moveTowardsPositionOther(Object* obj, PhysicsBehavior *physics, 
 */
 Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 {
+	if (isLandingForPilot(obj) && !isAtPilotLandingSite(obj))
+	{
+		Bool blocked = false;
+		const Real speed = getMaxSpeedForCondition(obj->getBodyModule()->getDamageState());
+		const Bool wasUltraAccurate = isUltraAccurate();
+		setUltraAccurate(true);
+		locoUpdate_moveTowardsPosition(obj, m_pilotLandingSite, getPilotLandingDistance(obj), speed, &blocked);
+		setUltraAccurate(wasUltraAccurate);
+		return TRUE;
+	}
+
 	if (!getFlag(MAINTAIN_POS_IS_VALID))
 	{
 		m_maintainPos = *obj->getPosition();

@@ -57,6 +57,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CommandSequence.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
@@ -1729,6 +1730,12 @@ StateReturnType AIIdleState::update()
 		// if we are here, it's time to check again
 		Object *obj = getMachineOwner();
 		AIUpdateInterface *ai = obj->getAI();
+
+		const Locomotor* locomotor = ai->getCurLocomotor();
+		if (locomotor && locomotor->isLandingForPilot(obj))
+		{
+			return STATE_CONTINUE;
+		}
 
 		// do repulsor logic
 		if (obj->isKindOf(KINDOF_CAN_BE_REPULSED) && ai->isIdle())
@@ -7385,6 +7392,27 @@ void AIEnterState::loadPostProcess()
 }
 
 //----------------------------------------------------------------------------------------------------------
+static PilotLandingResult requestPilotLandingForEntry(Object* obj, Object* goal, Coord3D& site)
+{
+	if (goal->isUsingAirborneLocomotor())
+	{
+		for (BehaviorModule** module = obj->getBehaviorModules(); *module; ++module)
+		{
+			CollideModuleInterface* collide = (*module)->getCollide();
+			if (collide)
+			{
+				const PilotLandingResult result = collide->requestLandingForEntry(goal, site);
+				if (result != PILOT_LANDING_NOT_APPLICABLE)
+				{
+					return result;
+				}
+			}
+		}
+	}
+	return PILOT_LANDING_NOT_APPLICABLE;
+}
+
+//----------------------------------------------------------------------------------------------------------
 StateReturnType AIEnterState::onEnter()
 {
 	m_entryToClear = INVALID_ID;
@@ -7400,9 +7428,14 @@ StateReturnType AIEnterState::onEnter()
 			return STATE_FAILURE;
 
 		{ m_goalPosition = goal->getEnterPosition(obj->getID()); m_goalSet = TRUE; }
+		const PilotLandingResult landing = requestPilotLandingForEntry(obj, goal, m_goalPosition);
+		if (landing == PILOT_LANDING_NO_SITE)
+		{
+			return STATE_FAILURE;
+		}
 
 		ContainModuleInterface* contain = goal->getContain();
-		if (contain)
+		if (contain && landing == PILOT_LANDING_NOT_APPLICABLE)
 		{
 			contain->onObjectWantsToEnterOrExit(obj, WANTS_TO_ENTER);
 			m_entryToClear = goal->getID();
@@ -7531,7 +7564,17 @@ StateReturnType AIEnterState::update()
 		return STATE_FAILURE;
 	}
 
+	const PilotLandingResult landing = requestPilotLandingForEntry(obj, goal, m_goalPosition);
+	if (landing == PILOT_LANDING_NO_SITE)
+	{
+		return STATE_FAILURE;
+	}
+
 	StateReturnType code = AIInternalMoveToState::update();
+	if (landing == PILOT_LANDING_REQUESTED && code == STATE_SUCCESS)
+	{
+		return STATE_CONTINUE;
+	}
 
 	// if it's airborne, wait for it to land
 #if RETAIL_COMPATIBLE_CRC

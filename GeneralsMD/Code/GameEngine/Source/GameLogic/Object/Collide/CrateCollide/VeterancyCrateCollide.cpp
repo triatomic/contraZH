@@ -32,6 +32,7 @@
 #include "Common/Player.h"
 #include "Common/Xfer.h"
 #include "GameLogic/ExperienceTracker.h"
+#include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/VeterancyCrateCollide.h"
@@ -66,7 +67,7 @@ Int VeterancyCrateCollide::getLevelsToGain() const
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-Bool VeterancyCrateCollide::isValidToExecute( const Object *other ) const
+Bool VeterancyCrateCollide::isEligibleTarget( const Object *other ) const
 {
 	const VeterancyCrateCollideModuleData* d = getVeterancyCrateCollideModuleData();
 	if( !d )
@@ -79,11 +80,6 @@ Bool VeterancyCrateCollide::isValidToExecute( const Object *other ) const
 
 	if (other->isEffectivelyDead())
 		return false;
-
-	if( other->isSignificantlyAboveTerrain() )
-	{
-		return false;
-	}
 
 	Int levelsToGain = getLevelsToGain();
 	if (levelsToGain <= 0)
@@ -108,19 +104,63 @@ Bool VeterancyCrateCollide::isValidToExecute( const Object *other ) const
 			//pilots attempting to enter civilian vehicles.
 			return false;
 		}
-
-		if( other->isUsingAirborneLocomotor() )
-		{
-			// Can't upgrade a helicopter or plane, but we will think we can for a moment while it
-			// is on the ground from being built.
-			return false;
-		}
 	}
 
 	return true;
 }
 
 //-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Bool VeterancyCrateCollide::wouldLikeToCollideWith(const Object* other) const
+{
+	return isValidToExecute(other) || isPilotLandingTarget(other);
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool VeterancyCrateCollide::isPilotLandingTarget(const Object* other) const
+{
+	if (!getVeterancyCrateCollideModuleData()->m_isPilot || !isEligibleTarget(other) || !other->isUsingAirborneLocomotor())
+	{
+		return false;
+	}
+
+	return other->getAI()->getCurLocomotor()->canLandForPilot(other);
+}
+
+//-------------------------------------------------------------------------------------------------
+PilotLandingResult VeterancyCrateCollide::requestLandingForEntry(Object* other, Coord3D& site)
+{
+	if (!isPilotLandingTarget(other))
+	{
+		return PILOT_LANDING_NOT_APPLICABLE;
+	}
+
+	Locomotor* locomotor = other->getAI()->getCurLocomotor();
+	if (!locomotor->requestPilotLanding(other, getObject(), site))
+	{
+		return PILOT_LANDING_NO_SITE;
+	}
+
+	PartitionData* partition = getObject()->friend_getPartitionData();
+	if (partition && isValidToExecute(other))
+	{
+		partition->makeDirty(false);
+	}
+	return PILOT_LANDING_REQUESTED;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool VeterancyCrateCollide::isValidToExecute(const Object* other) const
+{
+	if (!isEligibleTarget(other) || other->isSignificantlyAboveTerrain())
+	{
+		return false;
+	}
+
+	return !getVeterancyCrateCollideModuleData()->m_isPilot || !other->isUsingAirborneLocomotor() ||
+		other->getAI()->getCurLocomotor()->isAtPilotLandingSite(other);
+}
+
 //-------------------------------------------------------------------------------------------------
 Bool VeterancyCrateCollide::executeCrateBehavior( Object *other )
 {

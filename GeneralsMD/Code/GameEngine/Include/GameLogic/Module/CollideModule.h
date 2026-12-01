@@ -41,11 +41,20 @@
 		belongs to, we do not need to worry about the collision module of 'other',
 		it will have its own collide action called separately */
 //-------------------------------------------------------------------------------------------------
+enum PilotLandingResult
+{
+	PILOT_LANDING_NOT_APPLICABLE,
+	PILOT_LANDING_REQUESTED,
+	PILOT_LANDING_NO_SITE
+};
+
 class CollideModuleInterface
 {
 public:
 	virtual void onCollide( Object *other, const Coord3D *loc, const Coord3D *normal ) = 0;
 	virtual Bool wouldLikeToCollideWith(const Object* other) const = 0;
+	virtual Bool isPilotLandingTarget(const Object* other) const { return false; }
+	virtual PilotLandingResult requestLandingForEntry(Object* other, Coord3D& site) { return PILOT_LANDING_NOT_APPLICABLE; }
 	virtual Bool isHijackedVehicleCrateCollide() const = 0;
 	virtual Bool isSabotageBuildingCrateCollide() const = 0;
 	virtual Bool isCarBombCrateCollide() const = 0;

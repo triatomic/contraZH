@@ -3927,6 +3927,12 @@ Bool PartitionManager::tryPosition( const Coord3D *center,
 		// very small sphere geometry around the point
 		//
 		GeometryInfo geometry( GEOMETRY_SPHERE, TRUE, 5.0f, 5.0f, 5.0f );
+		if (options->landingObject)
+		{
+			const GeometryInfo& footprint = options->landingObject->getGeometryInfo();
+			const Real radius = footprint.getBoundingCircleRadius();
+			geometry.set(GEOMETRY_CYLINDER, FALSE, footprint.getMaxHeightAbovePosition(), radius, radius);
+		}
 		ObjectIterator *iter = iteratePotentialCollisions( &pos, geometry, angle, true );
 		MemoryPoolObjectHolder hold( iter );
 //	Bool overlap = FALSE;
@@ -3937,6 +3943,10 @@ Bool PartitionManager::tryPosition( const Coord3D *center,
 			// if this is the ignore object, ignore it
 			if( them == options->ignoreObject )
 				continue;  // continue in the object iterator for loop
+			if (options->landingObject && (them == options->landingObject || them->getContainedBy() == options->landingObject))
+			{
+				continue;
+			}
 
 			// objects nothing collides with don't block the spot
 			if( BitIsSet( options->flags, FPF_IGNORE_NO_COLLIDE_OBJECTS ) == TRUE &&
