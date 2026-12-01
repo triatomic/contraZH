@@ -155,6 +155,7 @@
 #include "GameLogic/Module/CommandButtonHuntUpdate.h"
 #include "GameLogic/Module/PilotFindVehicleUpdate.h"
 #include "GameLogic/Module/DemoTrapUpdate.h"
+#include "GameLogic/Module/SpikeTrapUpdate.h"
 #include "GameLogic/Module/ParticleUplinkCannonUpdate.h"
 #include "GameLogic/Module/ChronoSphereUpdateModule.h"
 #include "GameLogic/Module/TeleportSelfSpecialPower.h"
@@ -502,6 +503,7 @@ void ModuleFactory::init()
 	addModule( CommandButtonHuntUpdate );
 	addModule( PilotFindVehicleUpdate );
 	addModule( DemoTrapUpdate );
+	addModule( SpikeTrapUpdate );
 	addModule( ParticleUplinkCannonUpdate );
 	addModule( TornadoUpdate );
 	addModule( ChronoSphereUpdateModule );

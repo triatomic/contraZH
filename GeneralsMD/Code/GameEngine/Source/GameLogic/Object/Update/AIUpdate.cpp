@@ -1528,6 +1528,13 @@ UpdateSleepTime AIUpdateInterface::update()
 
 	proceedNextCommand();
 
+	const PhysicsBehavior *physics = getObject()->getPhysics();
+	if (physics != nullptr && physics->isDrivingAgainstSpikes())
+	{
+		m_isInUpdate = FALSE;
+		return UPDATE_SLEEP_NONE;
+	}
+
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
 	UpdateSleepTime subMachineSleep = UPDATE_SLEEP_FOREVER;
 
@@ -2957,6 +2964,12 @@ DECLARE_PERF_TIMER(doLocomotor)
 UpdateSleepTime AIUpdateInterface::doLocomotor()
 {
 	USE_PERF_TIMER(doLocomotor)
+
+	const PhysicsBehavior *physics = getObject()->getPhysics();
+	if (physics != nullptr && physics->getSpikeTrap() != nullptr)
+	{
+		return UPDATE_SLEEP_NONE;
+	}
 
 	if (getObject()->isKindOf(KINDOF_IMMOBILE))
 		return UPDATE_SLEEP_FOREVER;

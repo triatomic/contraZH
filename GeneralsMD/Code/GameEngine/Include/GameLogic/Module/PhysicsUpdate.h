@@ -237,6 +237,9 @@ public:
 		frame, don't call this... apply forces instead!
 	*/
 	void resetDynamicPhysics();
+	void addSpikeTrap(ObjectID trap);
+	const Object* getSpikeTrap(Real *liftHeight = nullptr) const;
+	Bool isDrivingAgainstSpikes() const;
 
 	void setIgnoreCollisionsWith(const Object* obj);
 	Bool isIgnoringCollisionsWith(ObjectID id) const;
@@ -315,6 +318,7 @@ private:
 	ObjectID										m_currentOverlap;					///< object(s) being overlapped, if any
 	ObjectID										m_previousOverlap;				///< last frame's object(s) being overlapped
 	ObjectID										m_lastCollidee;						///< ID of the last object I collided with, can be quite old.
+	std::vector<ObjectID> m_spikeTraps;
 	UnsignedInt									m_motiveForceExpires;			///< frames at which "recent" applyMotiveForce is no longer considered
 	Real												m_extraBounciness;				///< modifier to ground stiffness
 	Real												m_extraFriction;					///< modifier to friction(s)

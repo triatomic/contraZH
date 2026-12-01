@@ -41,6 +41,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/SpikeTrapUpdate.h"
 #include "GameLogic/Module/CrushDie.h"		// for CrushEnum
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Object.h"
@@ -756,9 +757,60 @@ Bool PhysicsBehavior::constrainGroundMovement(Coord3D& pos) const
  */
 
 DECLARE_PERF_TIMER(PhysicsBehavior)
+void PhysicsBehavior::addSpikeTrap(ObjectID trap)
+{
+	if (std::find(m_spikeTraps.begin(), m_spikeTraps.end(), trap) == m_spikeTraps.end())
+	{
+		m_spikeTraps.push_back(trap);
+		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
+	}
+}
+
+const Object* PhysicsBehavior::getSpikeTrap(Real *liftHeight) const
+{
+	if (m_spikeTraps.empty() || getObject()->isEffectivelyDead() || getObject()->isAboveTerrain())
+	{
+		return nullptr;
+	}
+
+	for (std::vector<ObjectID>::const_iterator it = m_spikeTraps.begin(); it != m_spikeTraps.end(); ++it)
+	{
+		const Object *trap = TheGameLogic->findObjectByID(*it);
+		if (trap != nullptr && !trap->isEffectivelyDead() && !trap->isDestroyed())
+		{
+			const SpikeTrapUpdate *spikes = static_cast<const SpikeTrapUpdate*>(trap->findUpdateModule(NAMEKEY("SpikeTrapUpdate")));
+			if (spikes != nullptr && spikes->holds(getObject()))
+			{
+				if (liftHeight != nullptr)
+				{
+					*liftHeight = spikes->getLiftHeight();
+				}
+				return trap;
+			}
+		}
+	}
+	return nullptr;
+}
+
+Bool PhysicsBehavior::isDrivingAgainstSpikes() const
+{
+	const AIUpdateInterface *ai = getObject()->getAI();
+	return getSpikeTrap() != nullptr && ai != nullptr && ai->isMoving();
+}
+
 UpdateSleepTime PhysicsBehavior::update()
 {
 	USE_PERF_TIMER(PhysicsBehavior)
+
+	if (!m_spikeTraps.empty())
+	{
+		if (getSpikeTrap() != nullptr)
+		{
+			resetDynamicPhysics();
+			return UPDATE_SLEEP_NONE;
+		}
+		m_spikeTraps.clear();
+	}
 
 	Object*														obj = getObject();
 	const PhysicsBehaviorModuleData*	d = getPhysicsBehaviorModuleData();
@@ -2127,7 +2179,7 @@ void PhysicsBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = 3;
+	const XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -2161,6 +2213,10 @@ void PhysicsBehavior::xfer( Xfer *xfer )
 		Coord3D tmp;
 		tmp.zero();
 		xfer->xferCoord3D( &tmp );
+	}
+	if (version >= 4)
+	{
+		xfer->xferSTLObjectIDVector(&m_spikeTraps);
 	}
 
 	// turning

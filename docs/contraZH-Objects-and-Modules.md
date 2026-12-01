@@ -14,6 +14,44 @@ projectile collisions, splash damage, and instant-hit weapons can still hit the 
 An explicit `0%` enables normal targeting for all shots. Omitting the field preserves the
 original forced-miss window controlled by `AttackersMissPersistTime`.
 
+## SpikeTrapUpdate
+
+`SpikeTrapUpdate` extends when a moving ground vehicle enters its radius. It
+fires its extension weapon once, then holds eligible vehicles in place until
+the spikes retract. Vehicles caught during the hold take no extra weapon
+damage. Held vehicles keep their move orders, and their wheels and treads
+spin while they try to move.
+
+The module sets `DEPLOYED` as the spikes begin to rise and clears it when
+retraction begins. Set `StealthForbiddenConditions = ATTACKING` on
+`StealthUpdate` to reveal the trap during extension and while the spikes
+are up. Use draw transitions between the two model states. Match
+`RiseTime` to the model's extension animation.
+
+Use the Demo Trap command set and three dummy weapon slots for player controls.
+The secondary slot arms proximity mode, the primary slot selects manual mode,
+and the tertiary slot attacks immediately when the trap is ready. An attack
+leaves the selected mode in place.
+
+| Field | Controls |
+| --- | --- |
+| `Radius` | Maximum distance from the trap center to the center of a held vehicle. |
+| `ProximityRadius` | Maximum distance for an approaching vehicle to trigger extension. It defaults to `Radius`. |
+| `AffectedPlayers` | Which relationships can trigger the trap and be held. The default is `ENEMIES`. |
+| `IgnoreTargetTypes` | Vehicle kinds that cannot trigger the trap or be held. |
+| `IgnoreHoldTypes` | Vehicle kinds that can trigger the trap and take weapon damage but can drive through the spikes. The default is `HUGE_VEHICLE`. |
+| `ExtensionWeapon` | Optional weapon fired at the trap center when the spikes reach full height. Set its damage filters separately. |
+| `LiftHeight` | Visual lift supplied to the vehicle suspension. |
+| `ScanInterval` | Milliseconds between trigger checks while armed. |
+| `RiseTime` | Milliseconds between the start of extension and contact. |
+| `HoldTime` | Milliseconds the spikes stay up. |
+| `Cooldown` | Milliseconds from the start of retraction until the trap rearms. |
+
+Give the finished trap a death behavior that removes it. For example, use a
+`SlowDeathBehavior` with `DestructionDelay = 250` and an
+`InstantDeathBehavior` for `UNDER_CONSTRUCTION`. Destroying the trap releases
+its held vehicles.
+
 ## AI building-site safety
 
 Append `IGNORES_AI_BUILD_SAFETY` to an object's `KindOf` list to keep that object from

@@ -97,6 +97,7 @@
 #include "GameLogic/Module/ObjectWeaponStatusHelper.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/Module/SpikeTrapUpdate.h"
 #include "GameLogic/Module/PowerPlantUpgrade.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/RadarUpgrade.h"
@@ -1632,6 +1633,25 @@ void Object::clearSpecialModelConditionStates()
 //}
 
 //=============================================================================
+Bool Object::setWeaponLock(WeaponSlotType weaponSlot, WeaponLockType lockType)
+{
+	const Bool locked = m_weaponSet.setWeaponLock(weaponSlot, lockType);
+	if (locked && lockType == LOCKED_PERMANENTLY && isKindOf(KINDOF_DEMOTRAP))
+	{
+		static const NameKeyType spikeTrapKey = NAMEKEY("SpikeTrapUpdate");
+		SpikeTrapUpdate *spikes = static_cast<SpikeTrapUpdate*>(findUpdateModule(spikeTrapKey));
+		if (spikes != nullptr)
+		{
+			const WeaponSlotType modeSlot = spikes->selectWeaponSlot(weaponSlot);
+			if (modeSlot != weaponSlot)
+			{
+				m_weaponSet.setWeaponLock(modeSlot, lockType);
+			}
+		}
+	}
+	return locked;
+}
+
 Weapon* Object::getCurrentWeapon(WeaponSlotType* wslot)
 {
 	if (!m_weaponSet.hasAnyWeapon())

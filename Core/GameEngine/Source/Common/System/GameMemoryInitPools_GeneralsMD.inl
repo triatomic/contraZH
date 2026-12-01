@@ -198,6 +198,7 @@ static PoolSizeRec PoolSizes[] =
 	{ "CommandButtonHuntUpdate", 512, 8 },
 	{ "PilotFindVehicleUpdate", 256, 32 },
 	{ "DemoTrapUpdate", 32, 32 },
+	{ "SpikeTrapUpdate", 32, 32 },
 	{ "ParticleUplinkCannonUpdate", 16, 16 },
 	{ "TornadoUpdate", 16, 16 },
 	{ "ChronoSphereUpdateModule", 8, 8 },
