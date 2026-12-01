@@ -381,7 +381,7 @@ void W3DShadowMap::updateFrustum(const CameraClass& camera, const Vector3& light
 	// Fit to the terrain the camera can see. The frustum's own corners include the far
 	// plane, thousands of units away and below the ground, which drags the fit off the map.
 	AABoxClass visibleBox;
-	if (TheTerrainRenderObject == nullptr ||
+	if (TheTerrainRenderObject == nullptr || TheTerrainRenderObject->getMap() == nullptr ||
 		!TheTerrainRenderObject->getMaximumVisibleBox(camera.Get_Frustum(), &visibleBox, TRUE))
 	{
 		return;
@@ -415,8 +415,14 @@ void W3DShadowMap::updateFrustum(const CameraClass& camera, const Vector3& light
 	}
 	center /= (Real)pointCount;
 
-	// The stencil volumes aim each object at the sun's point, so the map takes the ray that reaches the middle of the view.
-	Vector3 lightDirection = center - lightPosWorld;
+	// The stencil volumes aim each object at the sun's point. The map aims at the map's middle, since a ray that follows the view turns every shadow while scrolling.
+	WorldHeightMap *heightMap = TheTerrainRenderObject->getMap();
+	const Real border = (Real)heightMap->getBorderSizeInline();
+	const Vector3 mapMiddle(
+		(0.5f * (Real)(heightMap->getXExtent() - 1) - border) * MAP_XY_FACTOR,
+		(0.5f * (Real)(heightMap->getYExtent() - 1) - border) * MAP_XY_FACTOR,
+		0.0f);
+	Vector3 lightDirection = mapMiddle - lightPosWorld;
 	lightDirection.Normalize();
 
 	// Shadow length is height over tan(elevation). Maps light their objects with low suns
