@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// FILE: ThermiteBehavior.h //////////////////////////////////////////////////////////////////////
+// FILE: StickyProjectileUpdate.h //////////////////////////////////////////////////////////////////////
 // Desc: Turns a detonated projectile into a timed burn. The projectile object stays alive, sticks
 //       to the object it hit or to the ground, fires Weapon on its own cadence, and dies when the
 //       lifetime runs out.
@@ -24,21 +24,22 @@
 
 #pragma once
 
-#ifndef __THERMITE_BEHAVIOR_H_
-#define __THERMITE_BEHAVIOR_H_
+#ifndef __STICKY_PROJECTILE_UPDATE_H_
+#define __STICKY_PROJECTILE_UPDATE_H_
 
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/UpgradeModule.h"
 #include "GameLogic/Weapon.h"
 
 //-------------------------------------------------------------------------------------------------
-class ThermiteBehaviorModuleData : public UpdateModuleData
+class StickyProjectileUpdateModuleData : public UpdateModuleData
 {
 public:
 
-	ThermiteBehaviorModuleData();
+	StickyProjectileUpdateModuleData();
 
 	const WeaponTemplate*	m_weaponTemplate;	///< fired at the victim or the ground on every pulse
+	UnsignedInt						m_initialDelay;
 	UnsignedInt						m_minFrames;			///< shortest burn
 	UnsignedInt						m_maxFrames;			///< longest burn
 	UpgradeMuxData				m_upgradeMuxData;	///< TriggeredBy / ConflictsWith / RequiresAllTriggers
@@ -47,15 +48,15 @@ public:
 };
 
 //-------------------------------------------------------------------------------------------------
-class ThermiteBehavior : public UpdateModule
+class StickyProjectileUpdate : public UpdateModule
 {
 
-	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( ThermiteBehavior, "ThermiteBehavior" )
-	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( ThermiteBehavior, ThermiteBehaviorModuleData )
+	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( StickyProjectileUpdate, "StickyProjectileUpdate" )
+	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( StickyProjectileUpdate, StickyProjectileUpdateModuleData )
 
 public:
 
-	ThermiteBehavior( Thing *thing, const ModuleData* moduleData );
+	StickyProjectileUpdate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
 	/// Projectile modules call this from detonate(). True means the thermite now owns the object.
@@ -74,6 +75,7 @@ protected:
 
 	Weapon*				m_weapon;
 	ObjectID			m_victimID;
+	UnsignedInt		m_firstShotFrame;
 	UnsignedInt		m_endFrame;		///< 0 until ignited
 
 };

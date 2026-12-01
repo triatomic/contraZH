@@ -45,7 +45,7 @@
 #include "GameLogic/Module/FreeFallProjectileBehavior.h"
 #include "GameLogic/Module/MissileAIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
-#include "GameLogic/Module/ThermiteBehavior.h"
+#include "GameLogic/Module/StickyProjectileUpdate.h"
 #include "GameLogic/Weapon.h"
 
 //-----------------------------------------------------------------------------
@@ -316,7 +316,7 @@ void FreeFallProjectileBehavior::detonate(Object* victim)
 	{
 		TheWeaponStore->handleProjectileDetonation(m_detonationWeaponTmpl, obj, obj->getPosition(), m_extraBonusFlags);
 
-		if (ThermiteBehavior::tryIgnite(obj, victim))
+		if (StickyProjectileUpdate::tryIgnite(obj, victim))
 		{
 			m_hasDetonated = TRUE;
 			return;

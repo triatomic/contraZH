@@ -1342,20 +1342,23 @@ End
   can also destroy the object and release its victims. A standalone tornado with
   `FullStrengthTime = 0` and no `LifetimeUpdate` starts fading after 30 seconds at full strength.
 
-### ThermiteBehavior
+### StickyProjectileUpdate
 
 Goes on a projectile object. When the projectile detonates, the projectile itself stays alive as a
 hidden burn instead of being destroyed. If the projectile hit an object, the burn sticks to that
 object and follows it around. If the projectile detonated on the ground, the burn stays where it
 landed. Every time `Weapon` is ready it fires at the stuck object, or at the ground spot, until the
-lifetime runs out. Damage, radius, pulse rate and FX all come from that weapon.
+lifetime runs out. The lifetime starts after the initial delay. The projectile attaches as
+soon as it detonates. Damage, radius, pulse rate and FX all come from the weapon.
+Existing INI files can still use the name `ThermiteBehavior`.
 
 The module is meant for an upgrade such as thermite shells, so the upgrade fields gate it. Without
 the trigger the projectile detonates and dies as usual.
 
 ```
-Behavior = ThermiteBehavior ModuleTag_Thermite
+Behavior = StickyProjectileUpdate ModuleTag_Thermite
   Weapon = FlameTankThermiteBurn  ; (required; fired on every pulse, its FireFX is the burn visual)
+  InitialDelay = 500              ; (ms from detonation to first pulse, default = 0)
   MinLifetime = 3000              ; (ms; shortest burn)
   MaxLifetime = 5000              ; (ms; longest burn, picked once per projectile)
   TriggeredBy = Upgrade_ChinaThermiteShells   ; (optional; none = always on)
