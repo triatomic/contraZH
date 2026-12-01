@@ -1350,7 +1350,6 @@ object and follows it around. If the projectile detonated on the ground, the bur
 landed. Every time `Weapon` is ready it fires at the stuck object, or at the ground spot, until the
 lifetime runs out. The lifetime starts after the initial delay. The projectile attaches as
 soon as it detonates. Damage, radius, pulse rate and FX all come from the weapon.
-Existing INI files can still use the name `ThermiteBehavior`.
 
 The module is meant for an upgrade such as thermite shells, so the upgrade fields gate it. Without
 the trigger the projectile detonates and dies as usual.

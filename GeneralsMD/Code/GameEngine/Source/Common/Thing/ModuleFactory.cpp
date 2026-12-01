@@ -431,8 +431,6 @@ void ModuleFactory::init()
 	addModule( SupplyWarehouseCripplingBehavior );
 	addModule( TechBuildingBehavior );
 	addModule( StickyProjectileUpdate );
-	addModuleInternal( StickyProjectileUpdate::friend_newModuleInstance, StickyProjectileUpdate::friend_newModuleData,
-		StickyProjectileUpdate::getModuleType(), AsciiString( "ThermiteBehavior" ), StickyProjectileUpdate::getInterfaceMask() );
 	addModule( MinefieldBehavior );
 	addModule( BattleBusSlowDeathBehavior );
 	addModule( JetSlowDeathBehavior );
