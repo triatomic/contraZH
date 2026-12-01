@@ -1,5 +1,19 @@
 # Objects & Modules
 
+## JetAIUpdate supersonic armor and projectile misses
+
+JetAIUpdate sets the `SUPERSONIC` armor condition while the active locomotor is
+`SET_SUPERSONIC`. Add a `SUPERSONIC` armor set for the attack run. For jets with an armor
+upgrade, add a combined set such as `SUPERSONIC PLAYER_UPGRADE` as well.
+
+Set `SupersonicProjectileMissChance` to opt in. Each incoming projectile rolls once at
+launch while the jet is supersonic. A miss aims at a fixed point behind the jet, between
+half and all of the distance set by a negative `SneakyOffsetWhenAttacking`. Normal
+projectile collisions, splash damage, and instant-hit weapons can still hit the jet.
+
+An explicit `0%` enables normal targeting for all shots. Omitting the field preserves the
+original forced-miss window controlled by `AttackersMissPersistTime`.
+
 ## AI building-site safety
 
 Append `IGNORES_AI_BUILD_SAFETY` to an object's `KindOf` list to keep that object from
