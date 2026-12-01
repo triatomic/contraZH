@@ -42,6 +42,9 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Locomotor.h"
+#if RTS_ZEROHOUR
+#include "GameLogic/TerrainLogic.h"
+#endif
 #include "GameClient/Drawable.h"
 #include "GameClient/ParticleSys.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
@@ -89,6 +92,12 @@ void W3DTankTruckDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "MidRightRearTireBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_midRearRightTireBoneName) },
 		{ "TireRotationMultiplier", INI::parseReal, nullptr, offsetof(W3DTankTruckDrawModuleData, m_rotationSpeedMultiplier) },
 		{ "PowerslideRotationAddition", INI::parseReal, nullptr, offsetof(W3DTankTruckDrawModuleData, m_powerslideRotationAddition) },
+#if RTS_ZEROHOUR
+		{ "LeftFrontTreadBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadPodBoneNames[FRONT_LEFT_TREAD]) },
+		{ "RightFrontTreadBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadPodBoneNames[FRONT_RIGHT_TREAD]) },
+		{ "LeftRearTreadBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadPodBoneNames[REAR_LEFT_TREAD]) },
+		{ "RightRearTreadBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadPodBoneNames[REAR_RIGHT_TREAD]) },
+#endif
 		{ "TreadDebrisLeft", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadDebrisNameLeft) },
 		{ "TreadDebrisRight", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadDebrisNameRight) },
 		{ "TreadAnimationRate", INI::parseVelocityReal, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadAnimationRate) },
@@ -105,7 +114,13 @@ W3DTankTruckDraw::W3DTankTruckDraw( Thing *thing, const ModuleData* moduleData )
 m_effectsInitialized(false), m_wasAirborne(false), m_isPowersliding(false), m_frontWheelRotation(0), m_rearWheelRotation(0),
 m_frontRightTireBone(0), m_frontLeftTireBone(0), m_rearLeftTireBone(0),m_rearRightTireBone(0),
 m_prevRenderObj(nullptr)
+#if RTS_ZEROHOUR
+, m_treadPodsConfigured(false), m_treadPodsControlled(false), m_treadPodSteering(0.0f)
+#endif
 {
+#if RTS_ZEROHOUR
+	std::fill(m_treadPodBones, m_treadPodBones + ARRAY_SIZE(m_treadPodBones), 0);
+#endif
 	//Truck Data
 	std::fill(m_truckEffectIDs, m_truckEffectIDs + ARRAY_SIZE(m_truckEffectIDs), INVALID_PARTICLE_SYSTEM_ID);
 
@@ -366,6 +381,20 @@ void W3DTankTruckDraw::updateBones() {
 		}
 	}
 
+#if RTS_ZEROHOUR
+	m_treadPodsConfigured = false;
+	m_treadPodsControlled = false;
+	m_treadPodSteering = 0.0f;
+	const W3DTankTruckDrawModuleData* data = getW3DTankTruckDrawModuleData();
+	for (Int i = 0; i < ARRAY_SIZE(m_treadPodBones); ++i)
+	{
+		const AsciiString& name = data->m_treadPodBoneNames[i];
+		const Int bone = name.isEmpty() ? 0 : getRenderObject()->Get_Bone_Index(name.str());
+		m_treadPodBones[i] = bone;
+		m_treadPodsConfigured |= bone != 0;
+	}
+#endif
+
 	m_prevRenderObj = getRenderObject();
 }
 
@@ -484,6 +513,121 @@ void W3DTankTruckDraw::onRenderObjRecreated()
 	updateTreadObjects();
 }
 
+#if RTS_ZEROHOUR
+//-------------------------------------------------------------------------------------------------
+static Matrix3D getTreadPodControl(const Matrix3D& bone, const Matrix3D& chassis, const Matrix3D& chassisInverse,
+	const Object* obj, const Locomotor* locomotor, Real steering)
+{
+	const Vector3 pivot = bone.Get_Translation();
+	Coord3D surfaceNormal = {0.0f, 0.0f, 1.0f};
+	const Real ground = TheTerrainLogic->getLayerHeight(pivot.X, pivot.Y, obj->getLayer(), &surfaceNormal);
+	Vector3 up(0.0f, 0.0f, 1.0f);
+	if (surfaceNormal.z > 0.1f)
+	{
+		up.Set(surfaceNormal.x, surfaceNormal.y, surfaceNormal.z);
+		up.Normalize();
+	}
+
+	const Vector3 heading = chassis.Get_X_Vector();
+	const Real yaw = WWMath::Atan2f(heading.Y, heading.X) + steering;
+	const Real x = Cos(yaw);
+	const Real y = Sin(yaw);
+	Vector3 forward(up.Z * x, up.Z * y, -up.X * x - up.Y * y);
+	forward.Normalize();
+	Vector3 left;
+	Vector3::Cross_Product(up, forward, &left);
+	const Matrix3D terrainRotation(forward, left, up, Vector3(0.0f, 0.0f, 0.0f));
+
+	Vector3 localPivot;
+	Matrix3D::Transform_Vector(chassisInverse, pivot, &localPivot);
+	const Real lift = WWMath::Clamp(ground + localPivot.Z - pivot.Z,
+		std::min(0.0f, locomotor->getMaxWheelExtension()), std::max(0.0f, locomotor->getMaxWheelCompression()));
+	Matrix3D correction;
+	correction.mul(terrainRotation, chassisInverse);
+	Matrix3D target;
+	target.mul(correction, bone);
+	target.Set_Translation(Vector3(pivot.X, pivot.Y, pivot.Z + lift));
+
+	Matrix3D boneInverse;
+	bone.Get_Inverse(boneInverse);
+	Matrix3D control;
+	control.mul(boneInverse, target);
+	return control;
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DTankTruckDraw::updateTreadPods()
+{
+	RenderObjClass* render = getRenderObject();
+	const Object* obj = getDrawable()->getObject();
+	const AIUpdateInterface* ai = obj ? obj->getAIUpdateInterface() : nullptr;
+	const Locomotor* locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	const PhysicsBehavior* physics = obj ? obj->getPhysics() : nullptr;
+	const Bool enabled = TheGlobalData->m_showClientPhysics && physics && locomotor &&
+		locomotor->getAppearance() == LOCO_TREADS && locomotor->hasSuspension() &&
+		!(obj->isKindOf(KINDOF_NO_MOVE_EFFECTS_ON_WATER) && obj->isOverWater() && !obj->isSignificantlyAboveTerrainOrWater());
+
+	if (m_treadPodsControlled)
+	{
+		// Read the animated pose without the previous terrain correction.
+		const Matrix3D identity(1);
+		for (Int i = 0; i < ARRAY_SIZE(m_treadPodBones); ++i)
+		{
+			const Int bone = m_treadPodBones[i];
+			if (bone)
+			{
+				render->Control_Bone(bone, identity);
+				if (!enabled)
+				{
+					render->Release_Bone(bone);
+				}
+			}
+		}
+	}
+
+	if (!enabled)
+	{
+		m_treadPodsControlled = false;
+		m_treadPodSteering = 0.0f;
+		return;
+	}
+
+	const Matrix3D& world = render->Get_Transform();
+	Vector3 x = world.Get_X_Vector();
+	Vector3 y = world.Get_Y_Vector();
+	Vector3 z = world.Get_Z_Vector();
+	x.Normalize();
+	y.Normalize();
+	z.Normalize();
+	const Matrix3D chassis(x, y, z, world.Get_Translation());
+	Matrix3D chassisInverse;
+	chassis.Get_Orthogonal_Inverse(chassisInverse);
+
+	const Real steering = (Int)physics->getTurning() * locomotor->getWheelTurnAngle();
+	m_treadPodSteering += (steering - m_treadPodSteering) * 0.25f;
+
+	Matrix3D poses[W3DTankTruckDrawModuleData::TREAD_POD_COUNT];
+	for (Int i = 0; i < ARRAY_SIZE(m_treadPodBones); ++i)
+	{
+		if (m_treadPodBones[i])
+		{
+			poses[i] = render->Get_Bone_Transform(m_treadPodBones[i]);
+		}
+	}
+	for (Int i = 0; i < ARRAY_SIZE(m_treadPodBones); ++i)
+	{
+		const Int bone = m_treadPodBones[i];
+		if (bone)
+		{
+			const Real yaw = i <= W3DTankTruckDrawModuleData::FRONT_RIGHT_TREAD ? m_treadPodSteering : 0.0f;
+			render->Capture_Bone(bone);
+			render->Control_Bone(bone, getTreadPodControl(poses[i], chassis, chassisInverse, obj, locomotor, yaw));
+		}
+	}
+	m_treadPodsControlled = true;
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 /** Map behavior states into W3D animations. */
 //-------------------------------------------------------------------------------------------------
@@ -491,6 +635,21 @@ void W3DTankTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 {
 
 	W3DModelDraw::doDrawModule(transformMtx);
+
+#if RTS_ZEROHOUR
+	if (getRenderObject() && WW3D::Get_Sync_Frame_Time() != 0)
+	{
+		if (getRenderObject() != m_prevRenderObj)
+		{
+			updateBones();
+			updateTreadObjects();
+		}
+		if (m_treadPodsConfigured)
+		{
+			updateTreadPods();
+		}
+	}
+#endif
 
 	if (!TheGlobalData->m_showClientPhysics)
 		return;
