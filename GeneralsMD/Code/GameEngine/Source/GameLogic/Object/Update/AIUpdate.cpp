@@ -335,6 +335,8 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_priorWaypointID = 0xfacade;
 	m_currentWaypointID	= 0xfacade;
 	m_stateMachine = nullptr;
+	m_retainedMoveLoopHandle = AHSV_Error;
+	m_retainedMoveLoopNewMove = FALSE;
 	m_nextEnemyScanTime = 0;
 	m_currentVictimID = INVALID_ID;
 	m_desiredSpeed = FAST_AS_POSSIBLE;
@@ -843,6 +845,11 @@ void AIUpdateInterface::onObjectCreated()
 //-------------------------------------------------------------------------------------------------
 AIUpdateInterface::~AIUpdateInterface()
 {
+	if (TheAudio && m_retainedMoveLoopHandle != AHSV_Error)
+	{
+		TheAudio->removeAudioEvent(m_retainedMoveLoopHandle);
+	}
+
 	m_locomotorSet.clear();
 	m_curLocomotor = nullptr;
 
@@ -1495,6 +1502,7 @@ UpdateSleepTime AIUpdateInterface::update()
 	// pre-DISABLEDMASK_ALL behavior where a disabled AI module's update() was not called at all.
 	if (isAiSuspendedByDisable())
 	{
+		updateRetainedMoveLoop(nullptr);
 		doLocomotor();	// self-gates: does nothing unless the loco works while disabled / maintains position
 		m_isInUpdate = FALSE;
 		return UPDATE_SLEEP_NONE;	// poll each frame so we resume full AI when the disable clears
@@ -1673,6 +1681,27 @@ UpdateSleepTime AIUpdateInterface::update()
 	if (tmp < subMachineSleep)
 		subMachineSleep = tmp;
 
+	const ThingTemplate *thing = obj->getTemplate();
+	if (thing->getKeepMoveLoop() || thing->getKeepReverseMoveLoop())
+	{
+		const AudioEventRTS *loopSound = nullptr;
+		const Bool moving = m_isMoving || m_locomotorGoalType == POSITION_ON_PATH ||
+			m_locomotorGoalType == POSITION_EXPLICIT;
+		if (moving && !isIdle() && !isAiInDeadState())
+		{
+			const BodyModuleInterface *body = obj->getBodyModule();
+			Bool damaged = body && IS_CONDITION_WORSE(body->getDamageState(), BODY_DAMAGED);
+			Bool reversing = m_curLocomotor && m_curLocomotor->isMovingBackwards();
+			Bool keepLoop;
+			loopSound = thing->getMovementLoopSound(reversing, damaged, keepLoop);
+			if (!keepLoop)
+			{
+				loopSound = nullptr;
+			}
+		}
+		updateRetainedMoveLoop(loopSound);
+	}
+
 #ifdef ALLOW_DEMORALIZE
 	RELEASE_CRASH(("If ALLOW_DEMORALIZE is ever defined, this code must be redone to do proper SLEEPY updates. (srj)"));
 	// update the demoralized frames if present
@@ -1707,6 +1736,28 @@ UpdateSleepTime AIUpdateInterface::update()
 }
 
 
+
+void AIUpdateInterface::updateRetainedMoveLoop(const AudioEventRTS *loopSound)
+{
+	const Bool newMove = m_retainedMoveLoopNewMove;
+	m_retainedMoveLoopNewMove = FALSE;
+	const AsciiString &eventName = loopSound ? loopSound->getEventName() : AsciiString::TheEmptyString;
+	if (eventName == m_retainedMoveLoopName &&
+		(!newMove || eventName.isEmpty() || TheAudio->isCurrentlyPlaying(m_retainedMoveLoopHandle)))
+	{
+		return;
+	}
+
+	TheAudio->removeAudioEvent(m_retainedMoveLoopHandle);
+	m_retainedMoveLoopHandle = AHSV_Error;
+	m_retainedMoveLoopName = eventName;
+	if (!eventName.isEmpty())
+	{
+		AudioEventRTS soundEvent = *loopSound;
+		soundEvent.setObjectID(getObject()->getID());
+		m_retainedMoveLoopHandle = TheAudio->addAudioEvent(&soundEvent);
+	}
+}
 
 //-------------------------------------------------------------------------------------------------
 /**
@@ -2771,6 +2822,7 @@ void AIUpdateInterface::destroyPath()
  */
 void AIUpdateInterface::friend_startingMove()
 {
+	m_retainedMoveLoopNewMove = TRUE;
 	m_movementComplete = FALSE; // we aren't finished moving.
 	m_isMoving = TRUE;
 	m_blockedFrames = 0;
