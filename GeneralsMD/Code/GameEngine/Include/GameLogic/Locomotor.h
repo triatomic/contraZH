@@ -354,8 +354,8 @@ public:
 
 	void setPreferredHeight( Real height ) { m_preferredHeight = height; }
 	Bool canLandForPilot(const Object* aircraft) const;
-	Bool isLandingForPilot(const Object* aircraft) const;
-	void requestPilotLanding();
+	Bool isAtPilotLandingSite(const Object* aircraft) const;
+	Bool requestPilotLanding(const Object* aircraft, const Object* pilot, Coord3D& site);
 
 	//Returns 0 for non SHIP locomotors
 	inline Int getRequireWaterLevel() const { return m_template->m_appearance == LOCO_SHIP ? m_template->m_requiredWaterLevel : 0; };
@@ -519,6 +519,9 @@ private:
 
 	Real				m_angleOffset;
 	Real				m_offsetIncrement;
+	Bool isLandingForPilot(const Object* aircraft) const;
+	Real getPilotLandingDistance(const Object* aircraft) const;
+	Coord3D m_pilotLandingSite;
 	UnsignedInt m_pilotLandingUntil;
 	UnsignedInt m_donutTimer;				///< Frame time to keep units from doing the donut. jba.
 

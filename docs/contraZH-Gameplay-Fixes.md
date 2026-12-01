@@ -5,10 +5,11 @@ it changes the simulation (older replays no longer play back identically) or onl
 
 ## Helicopters land for pilots
 
-When an eligible pilot reaches an idle helicopter over land, the helicopter
-descends to let the pilot board. The pilot can board only if the helicopter
-belongs to the same player and can gain the pilot's veterancy. If the pilot
-leaves or boards, the helicopter returns to its normal flight height.
+When an eligible pilot orders entry, an idle helicopter descends and waits for
+the pilot. Over water or blocked ground, the helicopter moves to the nearest
+passable land the pilot can reach. The pilot can board only if the helicopter
+belongs to the same player and can gain the pilot's veterancy. The helicopter
+returns to normal flight when the pilot boards or stops approaching.
 
 This changes the simulation and can change older replay playback.
 

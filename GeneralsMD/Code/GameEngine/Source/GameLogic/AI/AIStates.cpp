@@ -7399,6 +7399,27 @@ void AIEnterState::loadPostProcess()
 }
 
 //----------------------------------------------------------------------------------------------------------
+static PilotLandingResult requestPilotLandingForEntry(Object* obj, Object* goal, Coord3D& site)
+{
+	if (goal->isUsingAirborneLocomotor())
+	{
+		for (BehaviorModule** module = obj->getBehaviorModules(); *module; ++module)
+		{
+			CollideModuleInterface* collide = (*module)->getCollide();
+			if (collide)
+			{
+				const PilotLandingResult result = collide->requestLandingForEntry(goal, site);
+				if (result != PILOT_LANDING_NOT_APPLICABLE)
+				{
+					return result;
+				}
+			}
+		}
+	}
+	return PILOT_LANDING_NOT_APPLICABLE;
+}
+
+//----------------------------------------------------------------------------------------------------------
 StateReturnType AIEnterState::onEnter()
 {
 	m_entryToClear = INVALID_ID;
@@ -7414,6 +7435,10 @@ StateReturnType AIEnterState::onEnter()
 			return STATE_FAILURE;
 
 		{ m_goalPosition = goal->getEnterPosition(obj->getID()); m_goalSet = TRUE; }
+		if (requestPilotLandingForEntry(obj, goal, m_goalPosition) == PILOT_LANDING_NO_SITE)
+		{
+			return STATE_FAILURE;
+		}
 
 		ContainModuleInterface* contain = goal->getContain();
 		if (contain)
@@ -7545,18 +7570,16 @@ StateReturnType AIEnterState::update()
 		return STATE_FAILURE;
 	}
 
-	StateReturnType code = AIInternalMoveToState::update();
-
-	if (code == STATE_SUCCESS && goal->isUsingAirborneLocomotor())
+	const PilotLandingResult landing = requestPilotLandingForEntry(obj, goal, m_goalPosition);
+	if (landing == PILOT_LANDING_NO_SITE)
 	{
-		for (BehaviorModule** module = obj->getBehaviorModules(); *module; ++module)
-		{
-			CollideModuleInterface* collide = (*module)->getCollide();
-			if (collide && collide->requestLandingForEntry(goal))
-			{
-				return STATE_CONTINUE;
-			}
-		}
+		return STATE_FAILURE;
+	}
+
+	StateReturnType code = AIInternalMoveToState::update();
+	if (landing == PILOT_LANDING_REQUESTED && code == STATE_SUCCESS)
+	{
+		return STATE_CONTINUE;
 	}
 
 	// if it's airborne, wait for it to land

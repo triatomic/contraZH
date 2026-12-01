@@ -127,26 +127,30 @@ Bool VeterancyCrateCollide::wouldLikeToCollideWith(const Object* other) const
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool VeterancyCrateCollide::requestLandingForEntry(Object* other)
+PilotLandingResult VeterancyCrateCollide::requestLandingForEntry(Object* other, Coord3D& site)
 {
 	if (!getVeterancyCrateCollideModuleData()->m_isPilot || !other->isUsingAirborneLocomotor())
 	{
-		return false;
+		return PILOT_LANDING_NOT_APPLICABLE;
 	}
 
 	Locomotor* locomotor = other->getAI()->getCurLocomotor();
 	if (!locomotor->canLandForPilot(other) || !isEligibleTarget(other))
 	{
-		return false;
+		return PILOT_LANDING_NOT_APPLICABLE;
 	}
 
-	locomotor->requestPilotLanding();
+	if (!locomotor->requestPilotLanding(other, getObject(), site))
+	{
+		return PILOT_LANDING_NO_SITE;
+	}
+
 	PartitionData* partition = getObject()->friend_getPartitionData();
 	if (partition && isValidToExecute(other))
 	{
 		partition->makeDirty(false);
 	}
-	return true;
+	return PILOT_LANDING_REQUESTED;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -158,7 +162,7 @@ Bool VeterancyCrateCollide::isValidToExecute(const Object* other) const
 	}
 
 	return !getVeterancyCrateCollideModuleData()->m_isPilot || !other->isUsingAirborneLocomotor() ||
-		other->getAI()->getCurLocomotor()->isLandingForPilot(other);
+		other->getAI()->getCurLocomotor()->isAtPilotLandingSite(other);
 }
 
 //-------------------------------------------------------------------------------------------------
