@@ -925,6 +925,18 @@ void OpenContain::onCollide( Object *other, const Coord3D *loc, const Coord3D *n
 	if (ai->getEnterTarget() != getObject())
 		return;
 
+	if (getObject()->isUsingAirborneLocomotor())
+	{
+		for (BehaviorModule** module = other->getBehaviorModules(); *module; ++module)
+		{
+			CollideModuleInterface* collide = (*module)->getCollide();
+			if (collide && collide->isPilotLandingTarget(getObject()))
+			{
+				return;
+			}
+		}
+	}
+
 	// last-minute change: don't allow units from multiple (different) players to occupy the same
 	// unit. so eject everyone else if they aren't controlled by the same player. (srj)
 	for( ContainedItemsList::iterator it = m_containList.begin(); it != m_containList.end(); )

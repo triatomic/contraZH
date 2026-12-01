@@ -6,8 +6,8 @@ it changes the simulation (older replays no longer play back identically) or onl
 ## Helicopters land for pilots
 
 When an eligible pilot orders entry, an idle helicopter descends and waits for
-the pilot. Over water or blocked ground, the helicopter moves to the nearest
-passable land the pilot can reach. The pilot can board only if the helicopter
+the pilot. Over water or a structure, the helicopter moves to the nearest
+passable land with room for its full footprint that the pilot can reach. The pilot can board only if the helicopter
 belongs to the same player and can gain the pilot's veterancy. The helicopter
 returns to normal flight when the pilot boards or stops approaching.
 

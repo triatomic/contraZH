@@ -2687,9 +2687,9 @@ Bool Locomotor::requestPilotLanding(const Object* aircraft, const Object* pilot,
 	if (m_pilotLandingUntil <= now)
 	{
 		FindPositionOptions options;
-		options.flags = FPF_IGNORE_NO_COLLIDE_OBJECTS;
+		options.flags = static_cast<FindPositionFlags>(FPF_IGNORE_NO_COLLIDE_OBJECTS | FPF_CLEAR_CELLS_ONLY);
 		options.maxRadius = aircraft->getGeometryInfo().getBoundingCircleRadius() * 100.0f;
-		options.ignoreObject = aircraft;
+		options.landingObject = aircraft;
 		options.sourceToPathToDest = pilot;
 		options.startAngle = 0.0f;
 		if (!ThePartitionManager->findPositionAround(aircraft->getPosition(), &options, &m_pilotLandingSite) ||
@@ -2714,6 +2714,7 @@ Bool Locomotor::handleBehaviorZ(Object* obj, PhysicsBehavior *physics, const Coo
 {
 	if (isAtPilotLandingSite(obj))
 	{
+		physics->scrubVelocity2D(0);
 		const Real ground = TheTerrainLogic->getLayerHeight(obj->getPosition()->x, obj->getPosition()->y, obj->getLayer());
 		const Real lift = calcLiftToUseAtPt(obj, physics, obj->getPosition()->z, ground, ground);
 		Coord3D force = { 0.0f, 0.0f, lift * physics->getMass() };
@@ -3007,7 +3008,10 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 	{
 		Bool blocked = false;
 		const Real speed = getMaxSpeedForCondition(obj->getBodyModule()->getDamageState());
+		const Bool wasUltraAccurate = isUltraAccurate();
+		setUltraAccurate(true);
 		locoUpdate_moveTowardsPosition(obj, m_pilotLandingSite, getPilotLandingDistance(obj), speed, &blocked);
+		setUltraAccurate(wasUltraAccurate);
 		return TRUE;
 	}
 

@@ -113,11 +113,12 @@ Bool VeterancyCrateCollide::isEligibleTarget( const Object *other ) const
 //-------------------------------------------------------------------------------------------------
 Bool VeterancyCrateCollide::wouldLikeToCollideWith(const Object* other) const
 {
-	if (isValidToExecute(other))
-	{
-		return true;
-	}
+	return isValidToExecute(other) || isPilotLandingTarget(other);
+}
 
+//-------------------------------------------------------------------------------------------------
+Bool VeterancyCrateCollide::isPilotLandingTarget(const Object* other) const
+{
 	if (!getVeterancyCrateCollideModuleData()->m_isPilot || !isEligibleTarget(other) || !other->isUsingAirborneLocomotor())
 	{
 		return false;
@@ -129,17 +130,12 @@ Bool VeterancyCrateCollide::wouldLikeToCollideWith(const Object* other) const
 //-------------------------------------------------------------------------------------------------
 PilotLandingResult VeterancyCrateCollide::requestLandingForEntry(Object* other, Coord3D& site)
 {
-	if (!getVeterancyCrateCollideModuleData()->m_isPilot || !other->isUsingAirborneLocomotor())
+	if (!isPilotLandingTarget(other))
 	{
 		return PILOT_LANDING_NOT_APPLICABLE;
 	}
 
 	Locomotor* locomotor = other->getAI()->getCurLocomotor();
-	if (!locomotor->canLandForPilot(other) || !isEligibleTarget(other))
-	{
-		return PILOT_LANDING_NOT_APPLICABLE;
-	}
-
 	if (!locomotor->requestPilotLanding(other, getObject(), site))
 	{
 		return PILOT_LANDING_NO_SITE;

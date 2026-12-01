@@ -1731,6 +1731,12 @@ StateReturnType AIIdleState::update()
 		Object *obj = getMachineOwner();
 		AIUpdateInterface *ai = obj->getAI();
 
+		const Locomotor* locomotor = ai->getCurLocomotor();
+		if (locomotor && locomotor->isLandingForPilot(obj))
+		{
+			return STATE_CONTINUE;
+		}
+
 		// do repulsor logic
 		if (obj->isKindOf(KINDOF_CAN_BE_REPULSED) && ai->isIdle())
 		{
@@ -7435,13 +7441,14 @@ StateReturnType AIEnterState::onEnter()
 			return STATE_FAILURE;
 
 		{ m_goalPosition = goal->getEnterPosition(obj->getID()); m_goalSet = TRUE; }
-		if (requestPilotLandingForEntry(obj, goal, m_goalPosition) == PILOT_LANDING_NO_SITE)
+		const PilotLandingResult landing = requestPilotLandingForEntry(obj, goal, m_goalPosition);
+		if (landing == PILOT_LANDING_NO_SITE)
 		{
 			return STATE_FAILURE;
 		}
 
 		ContainModuleInterface* contain = goal->getContain();
-		if (contain)
+		if (contain && landing == PILOT_LANDING_NOT_APPLICABLE)
 		{
 			contain->onObjectWantsToEnterOrExit(obj, WANTS_TO_ENTER);
 			m_entryToClear = goal->getID();

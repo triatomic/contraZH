@@ -53,6 +53,7 @@ class CollideModuleInterface
 public:
 	virtual void onCollide( Object *other, const Coord3D *loc, const Coord3D *normal ) = 0;
 	virtual Bool wouldLikeToCollideWith(const Object* other) const = 0;
+	virtual Bool isPilotLandingTarget(const Object* other) const { return false; }
 	virtual PilotLandingResult requestLandingForEntry(Object* other, Coord3D& site) { return PILOT_LANDING_NOT_APPLICABLE; }
 	virtual Bool isHijackedVehicleCrateCollide() const = 0;
 	virtual Bool isSabotageBuildingCrateCollide() const = 0;

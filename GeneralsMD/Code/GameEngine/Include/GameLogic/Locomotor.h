@@ -355,6 +355,7 @@ public:
 	void setPreferredHeight( Real height ) { m_preferredHeight = height; }
 	Bool canLandForPilot(const Object* aircraft) const;
 	Bool isAtPilotLandingSite(const Object* aircraft) const;
+	Bool isLandingForPilot(const Object* aircraft) const;
 	Bool requestPilotLanding(const Object* aircraft, const Object* pilot, Coord3D& site);
 
 	//Returns 0 for non SHIP locomotors
@@ -519,7 +520,6 @@ private:
 
 	Real				m_angleOffset;
 	Real				m_offsetIncrement;
-	Bool isLandingForPilot(const Object* aircraft) const;
 	Real getPilotLandingDistance(const Object* aircraft) const;
 	Coord3D m_pilotLandingSite;
 	UnsignedInt m_pilotLandingUntil;

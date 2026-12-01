@@ -80,6 +80,7 @@ public:
 	// virtual destructor prototype provided by memory pool declaration
 
 	Bool wouldLikeToCollideWith(const Object* other) const override;
+	Bool isPilotLandingTarget(const Object* other) const override;
 	PilotLandingResult requestLandingForEntry(Object* other, Coord3D& site) override;
 
 protected:
