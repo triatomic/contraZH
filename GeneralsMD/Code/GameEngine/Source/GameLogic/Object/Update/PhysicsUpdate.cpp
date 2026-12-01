@@ -681,19 +681,19 @@ void PhysicsBehavior::setWaterImpactFX(const FXList* waterImpactFX)
 }
 
 //-------------------------------------------------------------------------------------------------
-Real PhysicsBehavior::getGroundCollisionAngle() const
+const Locomotor* PhysicsBehavior::getGroundFollowingLocomotor() const
 {
 	const Object* obj = getObject();
 	if (obj->isKindOf(KINDOF_PROJECTILE) && getFlag(STICK_TO_GROUND) && !getFlag(ALLOW_TO_FALL) && !getFlag(IS_IN_FREEFALL))
 	{
 		const AIUpdateInterface* ai = obj->getAIUpdateInterface();
 		const Locomotor* loco = ai ? ai->getCurLocomotor() : nullptr;
-		if (loco)
+		if (loco && loco->getGroundCollisionAngle() > 0.0f)
 		{
-			return loco->getGroundCollisionAngle();
+			return loco;
 		}
 	}
-	return 0.0f;
+	return nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -731,13 +731,15 @@ static Bool followGround(const Coord3D& oldPos, Coord3D& newPos, PathfindLayerEn
 //-------------------------------------------------------------------------------------------------
 Bool PhysicsBehavior::constrainGroundMovement(Coord3D& pos) const
 {
-	Real collisionAngle = getGroundCollisionAngle();
-	if (collisionAngle <= 0.0f)
+	const Locomotor* loco = getGroundFollowingLocomotor();
+	if (!loco)
 	{
 		return false;
 	}
 	const Object* obj = getObject();
-	return followGround(*obj->getPosition(), pos, obj->getLayer(), collisionAngle);
+	const Bool hitSteepGround = followGround(*obj->getPosition(), pos, obj->getLayer(), loco->getGroundCollisionAngle());
+	pos.z += loco->getGroundFollowHeight();
+	return hitSteepGround;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -758,7 +760,7 @@ UpdateSleepTime PhysicsBehavior::update()
 	Coord3D														bounceForce;
 	Bool															gotBounceForce = false;
 	Bool hitSteepGround = false;
-	Bool followsGround = getGroundCollisionAngle() > 0.0f;
+	Bool followsGround = getGroundFollowingLocomotor() != nullptr;
 
 	DEBUG_ASSERTCRASH(!getFlag(IS_IN_UPDATE), ("impossible"));
 	setFlag(IS_IN_UPDATE, true);
@@ -958,7 +960,7 @@ UpdateSleepTime PhysicsBehavior::update()
 				obj->setDisabled(DISABLED_FREEFALL);
 				obj->setModelConditionState(MODELCONDITION_FREEFALL);
 			}
-			else if (getFlag(STICK_TO_GROUND) && !getFlag(ALLOW_TO_FALL))
+			else if (!followsGround && getFlag(STICK_TO_GROUND) && !getFlag(ALLOW_TO_FALL))
 			{
 				mtx.Set_Z_Translation(groundZ);
 			}
