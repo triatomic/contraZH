@@ -355,6 +355,8 @@ LocomotorTemplate::LocomotorTemplate()
 	m_rollDamping = 0.9f;
 	m_forwardVelCoef = 0;
 	m_pitchByZVelCoef = 0;
+	m_turnRollFactor = 0.0f;
+	m_maxTurnRoll = 0.0f;
 	m_thrustRoll = 0.0f;
 	m_wobbleRate = 0.0f;
 	m_minWobble = 0.0f;
@@ -372,6 +374,10 @@ LocomotorTemplate::LocomotorTemplate()
 	m_airborneTargetingHeight = INT_MAX;
 	m_stickToGround = false;
 	m_groundCollisionAngle = 0.0f;
+	m_hoverStrafe = false;
+	m_hoverBobHeight = 0.0f;
+	m_hoverBobFrequency = 0.0f;
+	m_hoverRockAngle = 0.0f;
 	m_canMoveBackward = false;
 	m_requiresMoveToTurn = false;
 	// defaults match the values the backwards-movement logic used before these were configurable
@@ -410,6 +416,14 @@ void LocomotorTemplate::validate()
 	if (!(m_groundCollisionAngle >= 0.0f && m_groundCollisionAngle < PI/2))
 	{
 		DEBUG_CRASH(("GroundCollisionAngle must be at least 0 and less than 90 degrees"));
+		throw INI_INVALID_DATA;
+	}
+
+	if (!WWMath::Is_Valid_Float(m_hoverBobHeight) || m_hoverBobHeight < 0.0f ||
+		!WWMath::Is_Valid_Float(m_hoverBobFrequency) || m_hoverBobFrequency < 0.0f ||
+		!WWMath::Is_Valid_Float(m_hoverRockAngle) || m_hoverRockAngle < 0.0f)
+	{
+		DEBUG_CRASH(("HoverBobHeight, HoverBobFrequency and HoverRockAngle must be finite and at least 0"));
 		throw INI_INVALID_DATA;
 	}
 
@@ -578,6 +592,8 @@ const FieldParse* LocomotorTemplate::getFieldParse() const
 		{ "ForwardVelocityPitchFactor", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_forwardVelCoef) },
 		{ "LateralVelocityRollFactor", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_lateralVelCoef) },
 		{ "ForwardAccelerationPitchFactor", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_forwardAccelCoef) },
+		{ "TurnRollFactor", INI::parseAngleReal, nullptr, offsetof(LocomotorTemplate, m_turnRollFactor) },
+		{ "MaxTurnRoll", INI::parseAngleReal, nullptr, offsetof(LocomotorTemplate, m_maxTurnRoll) },
 		{ "LateralAccelerationRollFactor", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_lateralAccelCoef) },
 		{ "UniformAxialDamping", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_uniformAxialDamping) },
 		{ "TurnPivotOffset", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_turnPivotOffset) },
@@ -588,6 +604,10 @@ const FieldParse* LocomotorTemplate::getFieldParse() const
 		{ "LocomotorWorksWhenDisabled", INI::parseBool, nullptr, offsetof(LocomotorTemplate, m_locomotorWorksWhenDisabled) },
 		{ "AirborneTargetingHeight", INI::parseInt, nullptr, offsetof( LocomotorTemplate, m_airborneTargetingHeight ) },
 		{ "StickToGround",				INI::parseBool,			nullptr,	offsetof(LocomotorTemplate, m_stickToGround) },
+		{ "HoverStrafe", INI::parseBool, nullptr, offsetof(LocomotorTemplate, m_hoverStrafe) },
+		{ "HoverBobHeight", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_hoverBobHeight) },
+		{ "HoverBobFrequency", INI::parseReal, nullptr, offsetof(LocomotorTemplate, m_hoverBobFrequency) },
+		{ "HoverRockAngle", INI::parseAngleReal, nullptr, offsetof(LocomotorTemplate, m_hoverRockAngle) },
 		{ "GroundCollisionAngle",			INI::parseAngleReal,	nullptr,	offsetof(LocomotorTemplate, m_groundCollisionAngle) },
 		{ "CanMoveBackwards",				INI::parseBool,			nullptr,	offsetof(LocomotorTemplate, m_canMoveBackward) },
 		{ "RequiresMoveToTurn",				INI::parseBool,			nullptr,	offsetof(LocomotorTemplate, m_requiresMoveToTurn) },
@@ -1119,7 +1139,7 @@ void Locomotor::locoUpdate_moveTowardsAngle(Object* obj, Real goalAngle, Bool tu
 	else
 	{
 		const Bool reverseToTurn = turnByReversing && m_template->m_canMoveBackward;
-		if (!aroundCenter && (m_template->m_requiresMoveToTurn || reverseToTurn))
+		if (!aroundCenter && !getHoverStrafe() && (m_template->m_requiresMoveToTurn || reverseToTurn))
 		{
 			// can't pivot in place (or asked to turn by reversing): move toward/away from the goal angle so
 			// the appearance-specific mover (e.g. moveTowardsPositionWheels) applies MinTurnSpeed / reversing.
@@ -1307,7 +1327,7 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 	{
 		physics->scrubVelocity2D(desiredSpeed); // stop if we are about to run into the blocking object.
 		Real turnRate = getMaxTurnRate(obj->getBodyModule()->getDamageState());
-		if (m_template->m_wanderWidthFactor == 0.0f)
+		if (!getHoverStrafe() && m_template->m_wanderWidthFactor == 0.0f)
 		{
 			Coord3D turnGoal = goalPos;
 			if (isForcedReverse(obj))
@@ -1414,6 +1434,11 @@ void Locomotor::locoUpdate_moveTowardsPosition(Object* obj, const Coord3D& goalP
 			if (dist > 0.001f)
 			{
 				Real vel = WWMath::Fabs(physics->getForwardSpeed2D());
+				if (getHoverStrafe())
+				{
+					const Coord3D *velocity = physics->getVelocity();
+					vel = WWMath::Sqrt(sqr(velocity->x) + sqr(velocity->y));
+				}
 				if (vel < MIN_VEL)
 					vel = MIN_VEL;
 				if (vel > dist)
@@ -2281,10 +2306,64 @@ void Locomotor::moveTowardsPositionWings(Object* obj, PhysicsBehavior *physics, 
 }
 
 //-------------------------------------------------------------------------------------------------
+void Locomotor::applyHoverVelocity(PhysicsBehavior *physics, Real targetX, Real targetY, Real maxAcceleration)
+{
+	const Coord3D *velocity = physics->getVelocity();
+	const Real deltaX = targetX - velocity->x;
+	const Real deltaY = targetY - velocity->y;
+	const Real deltaSquared = sqr(deltaX) + sqr(deltaY);
+	if (deltaSquared == 0.0f)
+	{
+		return;
+	}
+
+	Real mass = physics->getMass();
+	if (deltaSquared > sqr(maxAcceleration))
+	{
+		mass *= maxAcceleration / WWMath::Sqrt(deltaSquared);
+	}
+	const Coord3D force = {deltaX * mass, deltaY * mass, 0.0f};
+	physics->applyMotiveForce(&force);
+}
+
+//-------------------------------------------------------------------------------------------------
 void Locomotor::moveTowardsPositionHover(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed)
 {
-	// handle the 2D component.
-	moveTowardsPositionOther(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
+	if (getHoverStrafe())
+	{
+		const BodyDamageType damage = obj->getBodyModule()->getDamageState();
+		Real speed = std::min(desiredSpeed, getMaxSpeedForCondition(damage));
+		const Real braking = getBraking();
+		if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) && braking > 0.0f)
+		{
+			speed = std::min(speed, WWMath::Sqrt(2.0f * braking * onPathDistToGoal));
+		}
+
+		const Coord3D *pos = obj->getPosition();
+		const Real dx = goalPos.x - pos->x;
+		const Real dy = goalPos.y - pos->y;
+		const Real distance = WWMath::Sqrt(sqr(dx) + sqr(dy));
+		Real targetX = 0.0f;
+		Real targetY = 0.0f;
+		if (distance > 0.001f)
+		{
+			targetX = dx * (speed / distance);
+			targetY = dy * (speed / distance);
+		}
+
+		if (speed > 0.0f && distance > std::max(speed, 0.001f))
+		{
+			physics->setTurning(rotateTowardsPosition(obj, goalPos, nullptr, true));
+		}
+
+		const Coord3D *velocity = physics->getVelocity();
+		const Real work = velocity->x * (targetX - velocity->x) + velocity->y * (targetY - velocity->y);
+		applyHoverVelocity(physics, targetX, targetY, work < 0.0f && braking > 0.0f ? braking : getMaxAcceleration(damage));
+	}
+	else
+	{
+		moveTowardsPositionOther(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
+	}
 
 	// Only hover locomotors care about their OverWater special effects.  (OverWater also affects speed, so this is not a client thing)
 	if( obj->isOverWater() )
@@ -3037,6 +3116,14 @@ void Locomotor::maintainCurrentPositionWings(Object* obj, PhysicsBehavior *physi
 void Locomotor::maintainCurrentPositionHover(Object* obj, PhysicsBehavior *physics)
 {
 	physics->setTurning(TURN_NONE);
+	if (getHoverStrafe())
+	{
+		if (physics->isMotive())
+		{
+			applyHoverVelocity(physics, 0.0f, 0.0f, getBraking());
+		}
+		return;
+	}
 	if (physics->isMotive())	// no need to stop something that isn't moving.
 	{
 		DEBUG_ASSERTCRASH(m_template->m_minSpeed == 0.0f, ("HOVER should always have zero minSpeeds (otherwise, they WING)"));

@@ -273,6 +273,9 @@ DrawableLocoInfo::DrawableLocoInfo()
 
   m_yawModulator = 0.0f;
   m_pitchModulator = 0.0f;
+	m_turnRoll = 0.0f;
+	m_turnRollHeading = 0.0f;
+	m_turnRollFrame = ~0u;
 	m_smoothedVelZ = 0.0f;
 }
 
@@ -1999,6 +2002,60 @@ void Drawable::calcPhysicsXformHoverOrWings( const Locomotor *locomotor, Physics
 
 
 	info.m_totalZ = 0.0f;
+	if (locomotor->getAppearance() == LOCO_HOVER && !obj->isEffectivelyDead() &&
+		!obj->isDisabledByType(DISABLED_HELD) && !physics->getIsStunned())
+	{
+		const Real frequency = locomotor->getHoverBobFrequency();
+		const Real bob = locomotor->getHoverBobHeight();
+		const Real rock = locomotor->getHoverRockAngle();
+		if (frequency > 0.0f && (bob > 0.0f || rock > 0.0f))
+		{
+			const double cycles = double(TheGameLogic->getFrame()) * SECONDS_PER_LOGICFRAME_REAL * frequency;
+			const Real phase = 2.0f * PI * (Real(fmod(cycles, 1.0)) + (UnsignedInt(obj->getID()) % 16) / 16.0f);
+			const Real rise = Sin(phase);
+			info.m_totalZ = bob * rise;
+			info.m_totalPitch += rock * rise;
+			info.m_totalRoll += rock * Cos(phase);
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Real Drawable::calcVehicleTurnRoll(const Locomotor *locomotor, const Object *obj, const Coord3D *dir, const Coord3D *velocity)
+{
+	const Real factor = locomotor->getTurnRollFactor();
+	const Real limit = locomotor->getMaxTurnRoll();
+	if (factor <= 0.0f || limit <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	const UnsignedInt frame = TheGameLogic->getFrame();
+	if (m_locoInfo->m_turnRollFrame == frame)
+	{
+		return m_locoInfo->m_turnRoll;
+	}
+
+	const Real heading = obj->getOrientation();
+	Real target = 0.0f;
+	if (m_locoInfo->m_turnRollFrame + 1 == frame && frame != 0 && !obj->isSignificantlyAboveTerrain())
+	{
+		const Real headingDelta = WWMath::Normalize_Angle(heading - m_locoInfo->m_turnRollHeading);
+		const Real forwardSpeed = dir->x * velocity->x + dir->y * velocity->y;
+		// The drawable applies the inverse roll about its forward axis.
+		const Real roll = -factor * forwardSpeed * headingDelta * (LOGICFRAMES_PER_SECOND * LOGICFRAMES_PER_SECOND);
+		target = WWMath::Clamp(roll, -limit, limit);
+	}
+
+	m_locoInfo->m_turnRollHeading = heading;
+	m_locoInfo->m_turnRollFrame = frame;
+	m_locoInfo->m_turnRoll += (target - m_locoInfo->m_turnRoll) * (8.0f * SECONDS_PER_LOGICFRAME_REAL);
+	if (target == 0.0f && fabs(m_locoInfo->m_turnRoll) < 0.00001f)
+	{
+		m_locoInfo->m_turnRoll = 0.0f;
+	}
+	return m_locoInfo->m_turnRoll;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2179,7 +2236,8 @@ void Drawable::calcPhysicsXformTreads( const Locomotor *locomotor, PhysicsXformI
 
 	// compute total pitch and roll of tank
 	info.m_totalPitch = m_locoInfo->m_pitch + m_locoInfo->m_accelerationPitch;
-	info.m_totalRoll = m_locoInfo->m_roll + m_locoInfo->m_accelerationRoll;
+	info.m_totalRoll = m_locoInfo->m_roll + m_locoInfo->m_accelerationRoll
+		+ calcVehicleTurnRoll(locomotor, obj, dir, physics->getVelocity());
 
 	if (physics->isMotive())
 	{
@@ -2381,7 +2439,8 @@ void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformI
 
 	// compute total pitch and roll of tank
 	info.m_totalPitch = m_locoInfo->m_pitch + m_locoInfo->m_accelerationPitch;
-	info.m_totalRoll = m_locoInfo->m_roll + m_locoInfo->m_accelerationRoll;
+	info.m_totalRoll = m_locoInfo->m_roll + m_locoInfo->m_accelerationRoll
+		+ calcVehicleTurnRoll(locomotor, obj, dir, physics->getVelocity());
 
 	if (physics->isMotive())
 	{

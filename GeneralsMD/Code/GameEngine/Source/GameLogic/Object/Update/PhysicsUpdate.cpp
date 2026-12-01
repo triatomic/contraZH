@@ -502,6 +502,13 @@ void PhysicsBehavior::applyFrictionalForces()
 
 		if (m_vel.x || m_vel.y)
 		{
+			const AIUpdateInterface *ai = isMotive() ? getObject()->getAIUpdateInterface() : nullptr;
+			const Locomotor *loco = ai ? ai->getCurLocomotor() : nullptr;
+			if (loco && loco->getHoverStrafe())
+			{
+				return;
+			}
+
 			const Coord3D *dir = getObject()->getUnitDirectionVector2D();
 			Real mass = getMass();
 
