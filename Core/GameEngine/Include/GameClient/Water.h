@@ -192,5 +192,5 @@ extern WaterSetting WaterSettings[ TIME_OF_DAY_COUNT ];
 
 extern OVERRIDE<WaterTransparencySetting> TheWaterTransparency;
 
-/// Parses a water INI file again into the water settings and every map override of them. Throws on bad data.
+/// Parses a water INI file again into the water settings, and into each map override's keys the map left alone. Throws on bad data.
 void reloadWaterINI( const AsciiString& filename );

@@ -6,7 +6,8 @@ time of day `DiffuseColor`. On shader model 3 cards the texture gives only its a
 per map in `map.ini`. WorldBuilder Qt edits a map's keys live under File > Map.ini > Water tuning.
 
 Cheat builds reload `Data\INI\Water.ini` about half a second after it is saved, so the water can be
-tuned with a map running. The saved values win over the map's `map.ini` until the map loads again.
+tuned with a map running. A key the map's `map.ini` sets keeps the map's value, and every other key
+takes the saved one.
 A deleted key keeps its value until a restart, skybox textures need a restart, and a file with an
 error is skipped until the next save.
 

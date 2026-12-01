@@ -89,25 +89,105 @@ void INI::parseWaterSettingDefinition( INI* ini )
 static WaterTransparencySetting *ReloadTarget = nullptr;
 
 //-------------------------------------------------------------------------------------------------
+// Bytes a key's parser stores, or 0 for a string or a retired key.
+static size_t plainFieldSize( INIFieldParseProc parse )
+{
+	if (parse == INI::parseReal)
+	{
+		return sizeof(Real);
+	}
+	if (parse == INI::parseBool)
+	{
+		return sizeof(Bool);
+	}
+	if (parse == INI::parseInt)
+	{
+		return sizeof(Int);
+	}
+	if (parse == INI::parseRGBColor)
+	{
+		return sizeof(RGBColor);
+	}
+	return 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool sameField( const FieldParse &field, const WaterTransparencySetting *a, const WaterTransparencySetting *b )
+{
+	const char *storeA = (const char*)a + field.offset;
+	const char *storeB = (const char*)b + field.offset;
+	if (field.parse == INI::parseAsciiString)
+	{
+		return *(const AsciiString*)storeA == *(const AsciiString*)storeB;
+	}
+	return memcmp(storeA, storeB, plainFieldSize(field.parse)) == 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+static void copyField( const FieldParse &field, WaterTransparencySetting *to, const WaterTransparencySetting *from )
+{
+	char *storeTo = (char*)to + field.offset;
+	const char *storeFrom = (const char*)from + field.offset;
+	if (field.parse == INI::parseAsciiString)
+	{
+		*(AsciiString*)storeTo = *(const AsciiString*)storeFrom;
+		return;
+	}
+	memcpy(storeTo, storeFrom, plainFieldSize(field.parse));
+}
+
+//-------------------------------------------------------------------------------------------------
 void reloadWaterINI( const AsciiString& filename )
 {
-	// Each map override gets the file too, so what was saved is what shows.
-	WaterTransparencySetting *setting = (WaterTransparencySetting*) (TheWaterTransparency.getNonOverloadedPointer());
+	WaterTransparencySetting *base = (WaterTransparencySetting*) (TheWaterTransparency.getNonOverloadedPointer());
+	if (base == nullptr)
+	{
+		return;
+	}
+
+	// A key the map never set still holds the old Water.ini value, and only those keys follow the file.
+	const FieldParse *fields = base->getFieldParse();
+	const FieldParse *field;
+	WaterTransparencySetting *setting;
+	std::vector<Bool> follows;
+	for (setting = (WaterTransparencySetting*) (base->friend_getNextOverride()); setting != nullptr; setting = (WaterTransparencySetting*) (setting->friend_getNextOverride()))
+	{
+		for (field = fields; field->token != nullptr; ++field)
+		{
+			follows.push_back(sameField(*field, setting, base));
+		}
+	}
+
+	Bool failed = FALSE;
+	ReloadTarget = base;
 	try
 	{
-		for (; setting != nullptr; setting = (WaterTransparencySetting*) (setting->friend_getNextOverride()))
-		{
-			ReloadTarget = setting;
-			INI ini;
-			ini.load( filename, INI_LOAD_MULTIFILE, nullptr );
-		}
+		INI ini;
+		ini.load( filename, INI_LOAD_MULTIFILE, nullptr );
 	}
 	catch (...)
 	{
-		ReloadTarget = nullptr;
-		throw;
+		failed = TRUE;
 	}
 	ReloadTarget = nullptr;
+
+	// A file that stopped at an error still changed the keys above it.
+	size_t next = 0;
+	for (setting = (WaterTransparencySetting*) (base->friend_getNextOverride()); setting != nullptr; setting = (WaterTransparencySetting*) (setting->friend_getNextOverride()))
+	{
+		for (field = fields; field->token != nullptr; ++field)
+		{
+			if (follows[next++])
+			{
+				copyField(*field, setting, base);
+			}
+		}
+	}
+
+	if (failed)
+	{
+		throw INI_INVALID_DATA;
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
