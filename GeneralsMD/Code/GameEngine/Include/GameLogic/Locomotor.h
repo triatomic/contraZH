@@ -418,6 +418,7 @@ public:
 
 	static Real getSurfaceHtAtPt(Real x, Real y);
 
+	void setTempLocomotorSpeed(Real multiplier) { m_tempLocomotorSpeed = multiplier; }
 	inline void applySpeedMultiplier(Real scalar) { m_speedMultiplier *= scalar; }
 	// inline void setSpeedMultiplier(Real value) { m_speedMultiplier = value; }
 	inline Real getSpeedMultiplier(void) const { return m_speedMultiplier; }
@@ -533,6 +534,7 @@ private:
 	Real				m_offsetIncrement;
 	UnsignedInt m_donutTimer;				///< Frame time to keep units from doing the donut. jba.
 
+	Real m_tempLocomotorSpeed;
 	Real			    m_speedMultiplier;  ///< scalar to max speed and acceleration
 	Real			    m_liftMultiplier;   ///< scalar to max lift
 

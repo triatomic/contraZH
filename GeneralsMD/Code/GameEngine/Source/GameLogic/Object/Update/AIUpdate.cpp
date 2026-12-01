@@ -1153,6 +1153,10 @@ void AIUpdateInterface::chooseGoodLocomotorFromCurrentSet()
 	}
 
 	m_curLocomotor = newLoco;
+	if (m_curLocomotor)
+	{
+		m_curLocomotor->setTempLocomotorSpeed(getObject()->getTempLocomotorSpeed());
+	}
 
 	if (prevLoco != m_curLocomotor)
 	{

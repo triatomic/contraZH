@@ -75,12 +75,15 @@ WeaponBonusUpdateModuleData::WeaponBonusUpdateModuleData()
 	m_bonusRange = 0;
 	m_bonusConditionType = WEAPONBONUSCONDITION_INVALID;
 	m_tintStatus = TINT_STATUS_FRENZY;
+	m_tempLocomotorLevel = 0;
+	m_tempLocomotorSpeed = 1.0f;
 }
 
 //-----------------------------------------------------------------------------
 void WeaponBonusUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
   UpdateModuleData::buildFieldParse(p);
+	static const char* const locomotorLevels[] = { "NONE", "ONE", "TWO", "THREE", nullptr };
 	static const FieldParse dataFieldParse[] =
 	{
 		{ "RequiredAffectKindOf",		KindOfMaskType::parseFromINI,		NULL, offsetof( WeaponBonusUpdateModuleData, m_requiredAffectKindOf ) },
@@ -91,6 +94,8 @@ void WeaponBonusUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "BonusDelay",							INI::parseDurationUnsignedInt,	NULL, offsetof( WeaponBonusUpdateModuleData, m_bonusDelay ) },
 		{ "BonusRange",							INI::parseReal,									NULL, offsetof( WeaponBonusUpdateModuleData, m_bonusRange ) },
 		{ "BonusConditionType",			INI::parseIndexList,	WeaponBonusConditionFlags::getBitNames(), offsetof( WeaponBonusUpdateModuleData, m_bonusConditionType ) },
+		{ "TempLocomotorLevel", INI::parseIndexList, locomotorLevels, offsetof(WeaponBonusUpdateModuleData, m_tempLocomotorLevel) },
+		{ "TempLocomotorSpeed", INI::parsePercentToReal, nullptr, offsetof(WeaponBonusUpdateModuleData, m_tempLocomotorSpeed) },
 		{ "TintStatusType",			TintStatusFlags::parseSingleBitFromINI,	NULL, offsetof( WeaponBonusUpdateModuleData, m_tintStatus ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
@@ -113,24 +118,28 @@ WeaponBonusUpdate::~WeaponBonusUpdate()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-struct tempWeaponBonusData // Hey Steven, bite me!  hahahaha  _Lowercase_ since Local to the file.
+static void applyBonuses(Object* target, const WeaponBonusUpdateModuleData* data)
 {
-	WeaponBonusConditionType m_type;
-	UnsignedInt m_duration;
-	KindOfMaskType m_requiredMask;
-	KindOfMaskType m_forbiddenMask;
-	TintStatus m_tintStatus;
-	Bool m_isAffectAirborne;
-};
-void containIteratingDoTempWeaponBonus( Object *passenger, void *voidData)
-{
-	tempWeaponBonusData *data = (tempWeaponBonusData *)voidData;
-
-	if (passenger->isKindOfMulti(data->m_requiredMask, data->m_forbiddenMask)) {
-		if (data->m_isAffectAirborne || !passenger->isAirborneTarget()) {
-			passenger->doTempWeaponBonus(data->m_type, data->m_duration, data->m_tintStatus);
-		}
+	if (!target->isKindOfMulti(data->m_requiredAffectKindOf, data->m_forbiddenAffectKindOf) ||
+		(!data->m_isAffectAirborne && target->isAirborneTarget()))
+	{
+		return;
 	}
+
+	if (data->m_bonusConditionType != WEAPONBONUSCONDITION_INVALID || !data->m_tempLocomotorLevel)
+	{
+		target->doTempWeaponBonus(data->m_bonusConditionType, data->m_bonusDuration, data->m_tintStatus);
+	}
+	if (data->m_tempLocomotorLevel)
+	{
+		target->applyTempLocomotor(data->m_tempLocomotorLevel, data->m_tempLocomotorSpeed, data->m_bonusDuration);
+	}
+}
+
+static void applyBonusesToPassenger(Object* passenger, void* context)
+{
+	const WeaponBonusUpdateModuleData* const* data = static_cast<const WeaponBonusUpdateModuleData* const*>(context);
+	applyBonuses(passenger, *data);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -160,26 +169,14 @@ UpdateSleepTime WeaponBonusUpdate::update()
 																																			FROM_CENTER_2D,
 																																			filters );
 	MemoryPoolObjectHolder hold( iter );
-	tempWeaponBonusData weaponBonusData;
-	weaponBonusData.m_type = data->m_bonusConditionType;
-	weaponBonusData.m_duration = data->m_bonusDuration;
-	weaponBonusData.m_requiredMask = data->m_requiredAffectKindOf;
-	weaponBonusData.m_forbiddenMask = data->m_forbiddenAffectKindOf;
-	weaponBonusData.m_tintStatus = data->m_tintStatus;
-	weaponBonusData.m_isAffectAirborne = data->m_isAffectAirborne;
 
 	for( Object *currentObj = iter->first(); currentObj != nullptr; currentObj = iter->next() )
 	{
-		if( currentObj->isKindOfMulti(data->m_requiredAffectKindOf, data->m_forbiddenAffectKindOf) )
-		{
-			if (data->m_isAffectAirborne || !currentObj->isAirborneTarget()) {
-				currentObj->doTempWeaponBonus(data->m_bonusConditionType, data->m_bonusDuration, data->m_tintStatus);
-			}
-		}
+		applyBonuses(currentObj, data);
 
 		if( currentObj->getContain() )
 		{
-			currentObj->getContain()->iterateContained(containIteratingDoTempWeaponBonus, &weaponBonusData, FALSE);
+			currentObj->getContain()->iterateContained(applyBonusesToPassenger, &data, FALSE);
 		}
 	}
 

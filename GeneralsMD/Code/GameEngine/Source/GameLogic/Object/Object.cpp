@@ -465,6 +465,10 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		*curB++ = m_defectionHelper;
 	}
 
+	static const NameKeyType tempWeaponBonusTag = NAMEKEY("ModuleTag_TempWeaponBonusHelper");
+	static TempWeaponBonusHelperModuleData tempWeaponBonusData;
+	tempWeaponBonusData.setModuleTagNameKey(tempWeaponBonusTag);
+
 	if (tt->canPossiblyHaveAnyWeapon())
 	{
 		// we only need a firingtracker and wshelper if we can possibly have a weapon.
@@ -480,10 +484,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		m_firingTracker = newInstance(FiringTracker)(this, &firingTrackerModuleData);
 		*curB++ = m_firingTracker;
 
-		static const NameKeyType tempWeaponBonusHelperModuleDataTagNameKey = NAMEKEY( "ModuleTag_TempWeaponBonusHelper" );
-		static TempWeaponBonusHelperModuleData tempWeaponBonusModuleData;
-		tempWeaponBonusModuleData.setModuleTagNameKey( tempWeaponBonusHelperModuleDataTagNameKey );
-		m_tempWeaponBonusHelper = newInstance(TempWeaponBonusHelper)(this, &tempWeaponBonusModuleData);
+		m_tempWeaponBonusHelper = newInstance(TempWeaponBonusHelper)(this, &tempWeaponBonusData);
 		*curB++ = m_tempWeaponBonusHelper;
 	}
 
@@ -546,6 +547,12 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 			DEBUG_ASSERTCRASH(m_physics == nullptr, ("You should never have more than one Physics module (%s)",getTemplate()->getName().str()));
 			m_physics = (PhysicsBehavior*)newMod;
 		}
+	}
+
+	if (m_ai && !m_tempWeaponBonusHelper)
+	{
+		m_tempWeaponBonusHelper = newInstance(TempWeaponBonusHelper)(this, &tempWeaponBonusData);
+		*curB++ = m_tempWeaponBonusHelper;
 	}
 
 	*curB = nullptr;
@@ -5963,10 +5970,25 @@ void Object::doStatusDamage( ObjectStatusTypes status, Real duration )
 }
 
 //-------------------------------------------------------------------------------------------------
+void Object::applyTempLocomotor(Int level, Real speed, UnsignedInt duration)
+{
+	if (m_ai && m_tempWeaponBonusHelper && !isEffectivelyDead())
+	{
+		m_tempWeaponBonusHelper->applyTempLocomotor(level, speed, duration);
+	}
+}
+
+Real Object::getTempLocomotorSpeed() const
+{
+	return m_tempWeaponBonusHelper ? m_tempWeaponBonusHelper->getTempLocomotorSpeed() : 1.0f;
+}
+
 void Object::doTempWeaponBonus( WeaponBonusConditionType status, UnsignedInt duration, TintStatus tintStatus)
 {
-	if(m_tempWeaponBonusHelper)
+	if (m_tempWeaponBonusHelper && getTemplate()->canPossiblyHaveAnyWeapon())
+	{
 		m_tempWeaponBonusHelper->doTempWeaponBonus(status, duration, tintStatus);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------

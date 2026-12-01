@@ -35,6 +35,8 @@
 
 #include "GameClient/Drawable.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Locomotor.h"
+#include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Weapon.h"
 
@@ -45,6 +47,9 @@ TempWeaponBonusHelper::TempWeaponBonusHelper( Thing *thing, const ModuleData *mo
 	m_currentBonus = WEAPONBONUSCONDITION_INVALID;
 	m_currentTint = TINT_STATUS_INVALID;
 	m_frameToRemove = 0;
+	m_tempLocomotorLevel = 0;
+	m_tempLocomotorSpeed = 1.0f;
+	m_tempLocomotorEndFrame = 0;
 
 	setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
 }
@@ -60,14 +65,88 @@ TempWeaponBonusHelper::~TempWeaponBonusHelper()
 // ------------------------------------------------------------------------------------------------
 UpdateSleepTime TempWeaponBonusHelper::update()
 {
-	DEBUG_ASSERTCRASH(m_frameToRemove <= TheGameLogic->getFrame(), ("TempWeaponBonusHelper woke up too soon.") );
-
-	clearTempWeaponBonus(); // We are sleep driven, so seeing an update means our timer is ready implicitly
-	return UPDATE_SLEEP_FOREVER;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (m_frameToRemove <= now)
+	{
+		clearTempWeaponBonus();
+	}
+	if (m_tempLocomotorLevel && m_tempLocomotorEndFrame <= now)
+	{
+		setTempLocomotor(0, 1.0f);
+		m_tempLocomotorEndFrame = 0;
+	}
+	return getNextBonusUpdate(now);
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+UpdateSleepTime TempWeaponBonusHelper::getNextBonusUpdate(UnsignedInt now) const
+{
+	UnsignedInt delay = UPDATE_SLEEP_FOREVER;
+	if (m_currentBonus != WEAPONBONUSCONDITION_INVALID)
+	{
+		delay = m_frameToRemove > now ? m_frameToRemove - now : UPDATE_SLEEP_NONE;
+	}
+	if (m_tempLocomotorLevel)
+	{
+		const UnsignedInt locomotorDelay = m_tempLocomotorEndFrame > now ? m_tempLocomotorEndFrame - now : UPDATE_SLEEP_NONE;
+		if (locomotorDelay < delay)
+		{
+			delay = locomotorDelay;
+		}
+	}
+	return UPDATE_SLEEP(delay);
+}
+
+void TempWeaponBonusHelper::applyTempLocomotor(Int level, Real speed, UnsignedInt duration)
+{
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (level < 1 || level > 3 || !(speed > 0.0f) || !duration ||
+		(level < m_tempLocomotorLevel && m_tempLocomotorEndFrame > now))
+	{
+		return;
+	}
+
+	setTempLocomotor(level, speed);
+	m_tempLocomotorEndFrame = now + duration;
+	setWakeFrame(getObject(), getNextBonusUpdate(now));
+}
+
+void TempWeaponBonusHelper::setTempLocomotor(Int level, Real speed)
+{
+	static const ModelConditionFlagType conditions[] =
+	{
+		MODELCONDITION_INVALID,
+		MODELCONDITION_TEMP_LOCOMOTOR_ONE,
+		MODELCONDITION_TEMP_LOCOMOTOR_TWO,
+		MODELCONDITION_TEMP_LOCOMOTOR_THREE
+	};
+
+	if (m_tempLocomotorLevel != level)
+	{
+		getObject()->clearAndSetModelConditionState(conditions[m_tempLocomotorLevel], conditions[level]);
+		m_tempLocomotorLevel = level;
+	}
+	if (m_tempLocomotorSpeed != speed)
+	{
+		m_tempLocomotorSpeed = speed;
+		updateLocomotorSpeed();
+	}
+}
+
+void TempWeaponBonusHelper::updateLocomotorSpeed()
+{
+	AIUpdateInterface* ai = getObject()->getAIUpdateInterface();
+	if (ai && ai->getCurLocomotor())
+	{
+		ai->getCurLocomotor()->setTempLocomotorSpeed(m_tempLocomotorSpeed);
+		if (ai->getGroup())
+		{
+			ai->getGroup()->recomputeGroupSpeed();
+		}
+	}
+}
+
 void TempWeaponBonusHelper::clearTempWeaponBonus()
 {
 	if( m_currentBonus != WEAPONBONUSCONDITION_INVALID )
@@ -115,7 +194,7 @@ void TempWeaponBonusHelper::doTempWeaponBonus( WeaponBonusConditionType status, 
 		//      getObject()->getDrawable()->setSecondMaterialPassOpacity( 1.0f );
 	}
 
-	setWakeFrame( getObject(), UPDATE_SLEEP(duration) );
+	setWakeFrame(getObject(), getNextBonusUpdate(TheGameLogic->getFrame()));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -126,20 +205,27 @@ void TempWeaponBonusHelper::crc( Xfer *xfer )
 
 	// object helper crc
 	ObjectHelper::crc( xfer );
+	if (m_tempLocomotorLevel)
+	{
+		xfer->xferInt(&m_tempLocomotorLevel);
+		xfer->xferReal(&m_tempLocomotorSpeed);
+		xfer->xferUnsignedInt(&m_tempLocomotorEndFrame);
+	}
 
 }
 
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info;
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: Active temporary locomotor */
 // ------------------------------------------------------------------------------------------------
 void TempWeaponBonusHelper::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
-	XferVersion version = currentVersion;
+	const XferVersion currentVersion = 2;
+	XferVersion version = m_tempLocomotorLevel ? currentVersion : 1;
 	xfer->xferVersion( &version, currentVersion );
 
 	// object helper base class
@@ -148,6 +234,12 @@ void TempWeaponBonusHelper::xfer( Xfer *xfer )
 	xfer->xferUser( &m_currentBonus, sizeof(WeaponBonusConditionType) );// an enum
 	xfer->xferUser( &m_currentTint, sizeof(TintStatus) );// an enum
 	xfer->xferUnsignedInt( &m_frameToRemove );
+	if (version >= 2)
+	{
+		xfer->xferInt(&m_tempLocomotorLevel);
+		xfer->xferReal(&m_tempLocomotorSpeed);
+		xfer->xferUnsignedInt(&m_tempLocomotorEndFrame);
+	}
 
 }
 
@@ -159,6 +251,10 @@ void TempWeaponBonusHelper::loadPostProcess()
 
 	// object helper base class
 	ObjectHelper::loadPostProcess();
+	if (m_tempLocomotorLevel)
+	{
+		updateLocomotorSpeed();
+	}
 
 }
 
