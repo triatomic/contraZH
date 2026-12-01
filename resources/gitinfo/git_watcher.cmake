@@ -221,7 +221,12 @@ function(GetGitState _working_dir)
         if(exit_code EQUAL 0)
             set(ENV{GIT_RELEASE_TAG} ${output})
         else()
-            set(ENV{GIT_RELEASE_TAG} "")
+            # The fork's history reaches no GenOnline tag, so the port names the release it follows.
+            set(_fork_release "")
+            if(EXISTS "${_working_dir}/GenOnline/cmake/fork-release-tag.txt")
+                file(STRINGS "${_working_dir}/GenOnline/cmake/fork-release-tag.txt" _fork_release LIMIT_COUNT 1)
+            endif()
+            set(ENV{GIT_RELEASE_TAG} "${_fork_release}")
         endif()
 
         # >>>

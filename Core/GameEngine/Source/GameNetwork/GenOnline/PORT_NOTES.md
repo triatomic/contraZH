@@ -31,6 +31,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.11 c
 - Configured with `RTS_DEBUG_MULTI_INSTANCE=ON`, so a second copy of the game can start for testing a lobby on one PC. Each extra instance keeps its own options, stats, replays and login (`credentials_env_test_Instance02.json`), so it signs in to its own account.
 - `.gitattributes` keeps the overlay port patches LF; `git apply` rejects them as CRLF.
 - The exe keeps the fork's name (`generalszh`, `generalszh_c` with cheats).
+- The build's version and its data pack name come from `GenOnline/cmake/fork-release-tag.txt`, because the fork's history reaches no GenOnline tag. Without it they follow the commit month, and the pack stops matching at the first commit of a new month. A re-sync sets the file to the new tag plus `-fork`, which keeps the build on the dev channel.
 - The data pack is not built by CMake: `python GenOnline/tools/pack_genonline_data.py zerohour 2026.11.0 <exe folder> contra`. The last argument overlays `GenOnline/data/contra`, the Contra colour theme, on the Zero Hour files.
 - The Contra theme is the `contra` entry of `THEMES` in `GenOnline/tools/genonline_ui_kit.py` plus `GenOnline/data/contra/Data/INI/GOUIColors.ini`. After a palette change run `python GenOnline/tools/genonline_ui_kit.py --theme contra` and repack.
 - The overlay's `ZZ_GenOnline_Logo.INI` is empty on purpose. The Zero Hour one redefines `GeneralsLogo` to the retail texture and would override the mod's logo. The Generals Online logo on the first load screen (`GOLoadLogo`) is kept, as its authors ask in `LoadScreen.cpp`.
@@ -97,6 +98,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; docstring names the game folder as the pack's place |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
+| `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
 
 ## Open
 

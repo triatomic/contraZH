@@ -35,6 +35,12 @@ function(genonline_version_info target game description)
     endif()
 
     _genonline_git_output(_tag describe --tags --match "v[0-9]*" HEAD)
+    # The fork's history reaches no GenOnline tag, so the port names the release it follows.
+    set(_fork_release_file "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/fork-release-tag.txt")
+    if(_tag STREQUAL "" AND EXISTS "${_fork_release_file}")
+        file(STRINGS "${_fork_release_file}" _tag LIMIT_COUNT 1)
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_fork_release_file}")
     _genonline_git_output(_sha rev-parse HEAD)
     _genonline_git_output(_short rev-parse --short HEAD)
     _genonline_git_output(_date show -s --format=%ci HEAD)
