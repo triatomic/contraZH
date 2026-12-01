@@ -208,6 +208,8 @@ private:
 	Real											m_forwardVelCoef;				///< How much we pitch in response to speed.
 	Real											m_lateralVelCoef;				///< How much we roll in response to speed.
 	Real											m_forwardAccelCoef;			///< How much we pitch in response to acceleration.
+	Real m_turnRollFactor;
+	Real m_maxTurnRoll;
 	Real											m_lateralAccelCoef;			///< How much we roll in response to acceleration.
 	Real											m_uniformAxialDamping;	///< For Attenuating the pitch and roll rates
 	Real											m_turnPivotOffset;			///< should we pivot around noncenter? (-1.0 = rear, 0.0 = center, 1.0 = front)
@@ -225,6 +227,10 @@ private:
 	Bool											m_stickToGround;				// if true, can't leave ground
 	Real											m_groundCollisionAngle;
 	Real											m_groundFollowHeight;
+	Bool m_hoverStrafe;
+	Real m_hoverBobHeight;
+	Real m_hoverBobFrequency;
+	Real m_hoverRockAngle;
 	Bool											m_canMoveBackward;				// if true, can move backwards.
 	Bool											m_requiresMoveToTurn;			///< if true, can't pivot in place (aim/face drive forward and turn via the normal mover)
 	Real											m_backwardsMoveAngleThreshold;			///< goal must be at least this far off our heading (radians) before we reverse
@@ -306,6 +312,8 @@ public:
 	Real getForwardVelCoef() const { return m_template->m_forwardVelCoef;}		///< How much we pitch in response to speed.
 	Real getLateralVelCoef() const { return m_template->m_lateralVelCoef;}			///< How much we roll in response to speed.
 	Real getForwardAccelCoef() const { return m_template->m_forwardAccelCoef;}		///< How much we pitch in response to acceleration.
+	Real getTurnRollFactor() const { return m_template->m_turnRollFactor; }
+	Real getMaxTurnRoll() const { return m_template->m_maxTurnRoll; }
 	Real getLateralAccelCoef() const { return m_template->m_lateralAccelCoef;}			///< How much we roll in response to acceleration.
 	Real getUniformAxialDamping() const { return m_template->m_uniformAxialDamping;}			///< How much we roll in response to acceleration.
 	Real getTurnPivotOffset() const { return m_template->m_turnPivotOffset;}
@@ -318,6 +326,10 @@ public:
 	Bool getStickToGround() const { return m_template->m_stickToGround; }
 	Real getGroundCollisionAngle() const { return m_template->m_groundCollisionAngle; }
 	Real getGroundFollowHeight() const { return m_template->m_groundFollowHeight; }
+	Bool getHoverStrafe() const { return getAppearance() == LOCO_HOVER && m_template->m_hoverStrafe; }
+	Real getHoverBobHeight() const { return m_template->m_hoverBobHeight; }
+	Real getHoverBobFrequency() const { return m_template->m_hoverBobFrequency; }
+	Real getHoverRockAngle() const { return m_template->m_hoverRockAngle; }
 	Real getCloseEnoughDist() const { return m_closeEnoughDist; }
 	Bool isCloseEnoughDist3D() const { return getFlag(IS_CLOSE_ENOUGH_DIST_3D); }
 	Bool hasSuspension() const {return m_template->m_hasSuspension;}
@@ -433,6 +445,7 @@ protected:
 	Bool shouldMoveBackwards(Object* obj, Real relAngle, Real onPathDistToGoal, Real forwardSpeed);	///< decide (with hysteresis) whether to reverse toward a goal that is behind us, for locos that can rotate in place (treads/hover)
 	Bool isForcedReverse(Object* obj) const;	///< a REVERSE_MOVE order is in effect and the locomotor supports it
 	void moveTowardsPositionOther(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
+	void applyHoverVelocity(PhysicsBehavior *physics, Real targetX, Real targetY, Real maxAcceleration);
 	void moveTowardsPositionHover(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 	void moveTowardsPositionThrust(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 	void moveTowardsPositionWings(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);

@@ -185,6 +185,10 @@ public:
 	Real m_smoothedVelZ;				///< z velocity filtered for PitchInDirectionOfZVelFactor
 	TWheelInfo m_wheelInfo;			///< Wheel offset & angle info for a wheeled type locomotor.
 
+	Real m_turnRoll;
+	Real m_turnRollHeading;
+	UnsignedInt m_turnRollFrame;
+
 	DrawableLocoInfo();
 	void reset();
 };
@@ -710,6 +714,7 @@ protected:
 	void calcPhysicsXformThrust(const Locomotor *locomotor, PhysicsXformInfo& info);
 	void calcPhysicsXformHoverOrWings(const Locomotor *locomotor, PhysicsXformInfo& info);
 	void calcPhysicsXformTreads(const Locomotor *locomotor, PhysicsXformInfo& info);
+	Real calcVehicleTurnRoll(const Locomotor *locomotor, const Object *obj, const Coord3D *dir, const Coord3D *velocity);
 	void calcPhysicsXformWheels(const Locomotor *locomotor, PhysicsXformInfo& info);
 	void calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXformInfo& info );
 
