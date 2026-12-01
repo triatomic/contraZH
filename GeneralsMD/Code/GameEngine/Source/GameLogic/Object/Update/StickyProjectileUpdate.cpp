@@ -16,7 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// FILE: ThermiteBehavior.cpp ////////////////////////////////////////////////////////////////////
+// FILE: StickyProjectileUpdate.cpp ////////////////////////////////////////////////////////////////////
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
@@ -28,65 +28,68 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/WeaponStatus.h"
-#include "GameLogic/Module/ThermiteBehavior.h"
+#include "GameLogic/Module/StickyProjectileUpdate.h"
 
 //-------------------------------------------------------------------------------------------------
-ThermiteBehaviorModuleData::ThermiteBehaviorModuleData()
+StickyProjectileUpdateModuleData::StickyProjectileUpdateModuleData()
 {
 	m_weaponTemplate = nullptr;
+	m_initialDelay = 0;
 	m_minFrames = 0;
 	m_maxFrames = 0;
 }
 
 //-------------------------------------------------------------------------------------------------
-/*static*/ void ThermiteBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
+/*static*/ void StickyProjectileUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
 	UpdateModuleData::buildFieldParse(p);
 
 	static const FieldParse dataFieldParse[] =
 	{
-		{ "Weapon",				INI::parseWeaponTemplate,				nullptr, offsetof( ThermiteBehaviorModuleData, m_weaponTemplate ) },
-		{ "MinLifetime",	INI::parseDurationUnsignedInt,	nullptr, offsetof( ThermiteBehaviorModuleData, m_minFrames ) },
-		{ "MaxLifetime",	INI::parseDurationUnsignedInt,	nullptr, offsetof( ThermiteBehaviorModuleData, m_maxFrames ) },
+		{ "Weapon",				INI::parseWeaponTemplate,				nullptr, offsetof( StickyProjectileUpdateModuleData, m_weaponTemplate ) },
+		{ "InitialDelay",	INI::parseDurationUnsignedInt,	nullptr, offsetof( StickyProjectileUpdateModuleData, m_initialDelay ) },
+		{ "MinLifetime",	INI::parseDurationUnsignedInt,	nullptr, offsetof( StickyProjectileUpdateModuleData, m_minFrames ) },
+		{ "MaxLifetime",	INI::parseDurationUnsignedInt,	nullptr, offsetof( StickyProjectileUpdateModuleData, m_maxFrames ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
-	p.add(UpgradeMuxData::getFieldParse(), offsetof( ThermiteBehaviorModuleData, m_upgradeMuxData ));
+	p.add(UpgradeMuxData::getFieldParse(), offsetof( StickyProjectileUpdateModuleData, m_upgradeMuxData ));
 }
 
 //-------------------------------------------------------------------------------------------------
-ThermiteBehavior::ThermiteBehavior( Thing *thing, const ModuleData* moduleData ) :
+StickyProjectileUpdate::StickyProjectileUpdate( Thing *thing, const ModuleData* moduleData ) :
 	UpdateModule( thing, moduleData ),
 	m_weapon(nullptr),
 	m_victimID(INVALID_ID),
+	m_firstShotFrame(0),
 	m_endFrame(0)
 {
 	setWakeFrame( getObject(), UPDATE_SLEEP_FOREVER );
 }
 
 //-------------------------------------------------------------------------------------------------
-ThermiteBehavior::~ThermiteBehavior()
+StickyProjectileUpdate::~StickyProjectileUpdate()
 {
 	deleteInstance(m_weapon);
 }
 
 //-------------------------------------------------------------------------------------------------
-/*static*/ Bool ThermiteBehavior::tryIgnite( Object *projectile, Object *victim )
+/*static*/ Bool StickyProjectileUpdate::tryIgnite( Object *projectile, Object *victim )
 {
-	static NameKeyType key_ThermiteBehavior = NAMEKEY( "ThermiteBehavior" );
-	ThermiteBehavior *thermite = (ThermiteBehavior*)projectile->findUpdateModule( key_ThermiteBehavior );
-	if (thermite == nullptr)
+	static NameKeyType key_StickyProjectileUpdate = NAMEKEY( "StickyProjectileUpdate" );
+	StickyProjectileUpdate *sticky = (StickyProjectileUpdate*)projectile->findUpdateModule( key_StickyProjectileUpdate );
+	if (sticky == nullptr)
 	{
 		return FALSE;
 	}
 
-	return thermite->ignite( victim );
+	return sticky->ignite( victim );
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool ThermiteBehavior::isTriggered() const
+Bool StickyProjectileUpdate::isTriggered() const
 {
-	const ThermiteBehaviorModuleData *d = getThermiteBehaviorModuleData();
+	const StickyProjectileUpdateModuleData *d = getStickyProjectileUpdateModuleData();
 	const Object *obj = getObject();
 
 	UpgradeMaskType activation, conflicting;
@@ -120,9 +123,9 @@ Bool ThermiteBehavior::isTriggered() const
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool ThermiteBehavior::ignite( Object *victim )
+Bool StickyProjectileUpdate::ignite( Object *victim )
 {
-	const ThermiteBehaviorModuleData *d = getThermiteBehaviorModuleData();
+	const StickyProjectileUpdateModuleData *d = getStickyProjectileUpdateModuleData();
 	if (d->m_weaponTemplate == nullptr || m_endFrame != 0 || !isTriggered())
 	{
 		return FALSE;
@@ -138,7 +141,8 @@ Bool ThermiteBehavior::ignite( Object *victim )
 	{
 		lifetime = 1;
 	}
-	m_endFrame = TheGameLogic->getFrame() + lifetime;
+	m_firstShotFrame = TheGameLogic->getFrame() + d->m_initialDelay;
+	m_endFrame = m_firstShotFrame + lifetime;
 	m_victimID = victim ? victim->getID() : INVALID_ID;
 
 	// held stops physics from pulling the burn off its victim
@@ -159,7 +163,7 @@ Bool ThermiteBehavior::ignite( Object *victim )
 }
 
 //-------------------------------------------------------------------------------------------------
-void ThermiteBehavior::dropToGround()
+void StickyProjectileUpdate::dropToGround()
 {
 	Object *obj = getObject();
 	m_victimID = INVALID_ID;
@@ -167,7 +171,7 @@ void ThermiteBehavior::dropToGround()
 }
 
 //-------------------------------------------------------------------------------------------------
-UpdateSleepTime ThermiteBehavior::update()
+UpdateSleepTime StickyProjectileUpdate::update()
 {
 	if (m_endFrame == 0)
 	{
@@ -201,7 +205,7 @@ UpdateSleepTime ThermiteBehavior::update()
 		obj->setPosition( &pos );
 	}
 
-	if (m_weapon->getStatus() == READY_TO_FIRE)
+	if (now >= m_firstShotFrame && m_weapon->getStatus() == READY_TO_FIRE)
 	{
 		if (victim)
 		{
@@ -217,22 +221,27 @@ UpdateSleepTime ThermiteBehavior::update()
 	{
 		return UPDATE_SLEEP_NONE;
 	}
+	if (now < m_firstShotFrame)
+	{
+		return frameToSleepTime( m_firstShotFrame );
+	}
 	return frameToSleepTime( m_weapon->getPossibleNextShotFrame(), m_endFrame );
 }
 
 //-------------------------------------------------------------------------------------------------
-void ThermiteBehavior::crc( Xfer *xfer )
+void StickyProjectileUpdate::crc( Xfer *xfer )
 {
 	UpdateModule::crc( xfer );
 }
 
 //-------------------------------------------------------------------------------------------------
 /** Version Info:
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: First shot frame */
 //-------------------------------------------------------------------------------------------------
-void ThermiteBehavior::xfer( Xfer *xfer )
+void StickyProjectileUpdate::xfer( Xfer *xfer )
 {
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -240,20 +249,24 @@ void ThermiteBehavior::xfer( Xfer *xfer )
 
 	xfer->xferObjectID( &m_victimID );
 	xfer->xferUnsignedInt( &m_endFrame );
+	if (version >= 2)
+	{
+		xfer->xferUnsignedInt( &m_firstShotFrame );
+	}
 
 	// the weapon only exists once ignited
 	if (m_endFrame != 0)
 	{
 		if (m_weapon == nullptr)
 		{
-			m_weapon = TheWeaponStore->allocateNewWeapon( getThermiteBehaviorModuleData()->m_weaponTemplate, PRIMARY_WEAPON );
+			m_weapon = TheWeaponStore->allocateNewWeapon( getStickyProjectileUpdateModuleData()->m_weaponTemplate, PRIMARY_WEAPON );
 		}
 		xfer->xferSnapshot( m_weapon );
 	}
 }
 
 //-------------------------------------------------------------------------------------------------
-void ThermiteBehavior::loadPostProcess()
+void StickyProjectileUpdate::loadPostProcess()
 {
 	UpdateModule::loadPostProcess();
 }

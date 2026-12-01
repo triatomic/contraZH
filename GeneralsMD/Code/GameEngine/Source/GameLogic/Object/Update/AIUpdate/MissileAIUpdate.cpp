@@ -41,7 +41,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
-#include "GameLogic/Module/ThermiteBehavior.h"
+#include "GameLogic/Module/StickyProjectileUpdate.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
@@ -471,7 +471,7 @@ void MissileAIUpdate::detonate( Object *victim )
 
 		TheWeaponStore->handleProjectileDetonation(m_detonationWeaponTmpl, obj, obj->getPosition(), m_extraBonusFlags, !m_noDamage );
 
-		if( ThermiteBehavior::tryIgnite( obj, victim ) )
+		if( StickyProjectileUpdate::tryIgnite( obj, victim ) )
 		{
 			// the thermite owns the object now, so skip the kill-self state
 			switchToState(DEAD);
