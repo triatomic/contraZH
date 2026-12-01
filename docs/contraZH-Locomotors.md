@@ -1,5 +1,25 @@
 # Locomotors
 
+## Independent tread pods
+
+`W3DTankTruckDraw` can move each named tread pod to the terrain under its pivot and align
+it to the local slope. The pods use visual suspension, and the chassis still uses its
+normal `TREADS` movement. Each bone is optional.
+
+The Omega Cannon's existing pivots can be configured in its draw module.
+
+```ini
+  LeftFrontTreadBone  = TIREL01
+  RightFrontTreadBone = TIRER01
+  LeftRearTreadBone   = TIREL02
+  RightRearTreadBone  = TIRER02
+```
+
+In `OmegaTankLocomotor`, set `Appearance = TREADS` and `HasSuspension = Yes`. The existing
+`MaximumWheelExtension` and `MaximumWheelCompression` settings limit the pods' vertical
+travel, and `FrontWheelTurnAngle` sets how far the front pods steer. Use the tread bone
+fields in place of the tire bone fields for these pivots.
+
 ## Ground-following projectiles
 
 `GroundCollisionAngle` lets a projectile follow terrain while colliding with steep uphill slopes.

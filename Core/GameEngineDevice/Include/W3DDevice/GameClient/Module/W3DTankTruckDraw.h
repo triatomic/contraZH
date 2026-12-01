@@ -61,6 +61,11 @@ public:
 	Real				m_rotationSpeedMultiplier;
 	Real				m_powerslideRotationAddition;
 
+#if RTS_ZEROHOUR
+	enum TreadPod { FRONT_LEFT_TREAD, FRONT_RIGHT_TREAD, REAR_LEFT_TREAD, REAR_RIGHT_TREAD, TREAD_POD_COUNT };
+	AsciiString m_treadPodBoneNames[TREAD_POD_COUNT];
+#endif
+
 	//Tank data
 	AsciiString m_treadDebrisNameLeft;
 	AsciiString m_treadDebrisNameRight;
@@ -148,6 +153,13 @@ protected:
 	void tossWheelEmitters(); ///< Destroy particle effects for wheels.
 	void enableWheelEmitters( Bool enable ); ///< Start or stop creating effects from the wheels.
 	void updateBones();
+#if RTS_ZEROHOUR
+	Int m_treadPodBones[W3DTankTruckDrawModuleData::TREAD_POD_COUNT];
+	Bool m_treadPodsConfigured;
+	Bool m_treadPodsControlled;
+	Real m_treadPodSteering;
+	void updateTreadPods();
+#endif
 
 	void stopMoveDebris(); ///< Stop creating debris from the tank treads.
 	void updateTreadObjects(); ///< Update pointers to sub-objects like treads.
