@@ -37,6 +37,7 @@
 enum ObjectID CPP_11(: Int);
 
 class FXList;
+class Locomotor;
 
 enum PhysicsTurningType CPP_11(: Int)
 {
@@ -257,7 +258,7 @@ protected:
 	Real getForwardFriction() const;
 	Real getLateralFriction() const;
 	Real getZFriction() const;
-	Real getGroundCollisionAngle() const;
+	const Locomotor* getGroundFollowingLocomotor() const;
 
 	void applyGravitationalForces();
 	void applyFrictionalForces();
