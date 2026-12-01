@@ -692,10 +692,15 @@ protected:
 		Real m_prevTotalYaw;
 		Real m_prevTotalZ;
 
+		Real m_spikePitch;
+		Real m_spikeRoll;
+		Real m_spikeZ;
+
 		UnsignedInt m_syncTime;			///< WW3D sync time of the last calculation.
 
 		PhysicsXformInfo() : m_totalPitch(0), m_totalRoll(0), m_totalYaw(0), m_totalZ(0),
-			m_prevTotalPitch(0), m_prevTotalRoll(0), m_prevTotalYaw(0), m_prevTotalZ(0), m_syncTime(~0u) { }
+			m_prevTotalPitch(0), m_prevTotalRoll(0), m_prevTotalYaw(0), m_prevTotalZ(0),
+			m_spikePitch(0), m_spikeRoll(0), m_spikeZ(0), m_syncTime(~0u) { }
 
 		void setPrevTotals()
 		{

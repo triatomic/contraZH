@@ -1748,6 +1748,9 @@ void Drawable::resetPhysicsXform()
 		m_physicsXform->m_totalRoll = 0.0;
 		m_physicsXform->m_totalYaw = 0.0;
 		m_physicsXform->m_totalZ = 0.0;
+		m_physicsXform->m_spikePitch = 0.0f;
+		m_physicsXform->m_spikeRoll = 0.0f;
+		m_physicsXform->m_spikeZ = 0.0f;
 
 		if (m_locoInfo) {
 			m_locoInfo->reset();
@@ -1760,6 +1763,10 @@ void Drawable::resetPhysicsXform()
 Bool Drawable::calcPhysicsXform(PhysicsXformInfo& info)
 {
 	Bool hasPhysicsXform = false;
+
+	info.m_totalPitch -= info.m_spikePitch;
+	info.m_totalRoll -= info.m_spikeRoll;
+	info.m_totalZ -= info.m_spikeZ;
 
 	if (const Locomotor *locomotor = getLocomotor())
 	{
@@ -1788,6 +1795,34 @@ Bool Drawable::calcPhysicsXform(PhysicsXformInfo& info)
 				hasPhysicsXform = true;
 				break;
 		}
+	}
+
+	const Object *obj = getObject();
+	if (obj != nullptr && obj->isKindOf(KINDOF_VEHICLE) && obj->getPhysics() != nullptr)
+	{
+		Real pitch = 0.0f;
+		Real roll = 0.0f;
+		Real lift = 0.0f;
+		const Object *trap = obj->getPhysics()->getSpikeTrap(&lift);
+		if (trap != nullptr)
+		{
+			const Coord3D *contact = trap->getPosition();
+			const Coord3D *pos = obj->getPosition();
+			const Coord3D *dir = obj->getUnitDirectionVector2D();
+			const Real dx = contact->x - pos->x;
+			const Real dy = contact->y - pos->y;
+			const Real scale = (0.15f * PI) / max(sqrtf(dx * dx + dy * dy), 1.0f);
+			pitch = -(dx * dir->x + dy * dir->y) * scale;
+			roll = (dx * dir->y - dy * dir->x) * scale;
+		}
+
+		info.m_spikePitch = WWMath::Lerp(info.m_spikePitch, pitch, 0.25f);
+		info.m_spikeRoll = WWMath::Lerp(info.m_spikeRoll, roll, 0.25f);
+		info.m_spikeZ = WWMath::Lerp(info.m_spikeZ, lift * 0.5f, 0.35f);
+		info.m_totalPitch += info.m_spikePitch;
+		info.m_totalRoll += info.m_spikeRoll;
+		info.m_totalZ += info.m_spikeZ;
+		hasPhysicsXform = true;
 	}
 
   if (hasPhysicsXform)

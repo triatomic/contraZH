@@ -528,6 +528,12 @@ void W3DTankTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 
 	const Coord3D *vel = physics->getVelocity();
 	Real speed = physics->getVelocityMagnitude();
+#if defined(RTS_ZEROHOUR)
+	if (physics->isDrivingAgainstSpikes())
+	{
+		speed = obj->getAI()->getCurLocomotorSpeed();
+	}
+#endif
 
 	const TWheelInfo *wheelInfo = getDrawable()->getWheelInfo();	// note, can return null!
 	if (wheelInfo && (m_frontLeftTireBone || m_rearLeftTireBone))
@@ -724,7 +730,11 @@ void W3DTankTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 				updateTreadPositions(treadScrollSpeed);
 		}
 		else*/
-		if (physics->isMotive() && physics->getVelocityMagnitude()/maxSpeed >= getW3DTankTruckDrawModuleData()->m_treadDriveSpeedFraction)
+		if (
+#if defined(RTS_ZEROHOUR)
+			physics->isDrivingAgainstSpikes() ||
+#endif
+			(physics->isMotive() && physics->getVelocityMagnitude()/maxSpeed >= getW3DTankTruckDrawModuleData()->m_treadDriveSpeedFraction))
 		{
 			//do simple scrolling based only on speed when tank is moving straight at high speed.
 			//we stop scrolling when tank slows down to reduce the appearance of sliding

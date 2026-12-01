@@ -391,7 +391,11 @@ void W3DTankDraw::doDrawModule(const Matrix3D* transformMtx)
 				m_lastDirection=dir;	//update for next frame
 		}
 		else
-		if (physics->isMotive() && physics->getVelocityMagnitude()/maxSpeed >= getW3DTankDrawModuleData()->m_treadDriveSpeedFraction)
+		if (
+#if defined(RTS_ZEROHOUR)
+			physics->isDrivingAgainstSpikes() ||
+#endif
+			(physics->isMotive() && physics->getVelocityMagnitude()/maxSpeed >= getW3DTankDrawModuleData()->m_treadDriveSpeedFraction))
 		{
 			//do simple scrolling based only on speed when tank is moving straight at high speed.
 			//we stop scrolling when tank slows down to reduce the appearance of sliding

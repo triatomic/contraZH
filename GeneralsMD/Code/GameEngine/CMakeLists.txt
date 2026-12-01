@@ -306,6 +306,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/DeliverPayloadAIUpdate.h
     Include/GameLogic/Module/DemoralizeSpecialPower.h
     Include/GameLogic/Module/DemoTrapUpdate.h
+    Include/GameLogic/Module/SpikeTrapUpdate.h
     Include/GameLogic/Module/DeployStyleAIUpdate.h
     Include/GameLogic/Module/DestroyDie.h
     Include/GameLogic/Module/DestroyModule.h
@@ -1015,6 +1016,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/CommandButtonHuntUpdate.cpp
     Source/GameLogic/Object/Update/DeletionUpdate.cpp
     Source/GameLogic/Object/Update/DemoTrapUpdate.cpp
+    Source/GameLogic/Object/Update/SpikeTrapUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/DockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/PrisonDockUpdate.cpp
     Source/GameLogic/Object/Update/DockUpdate/RailedTransportDockUpdate.cpp

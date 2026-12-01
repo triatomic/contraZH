@@ -392,6 +392,12 @@ void W3DTruckDraw::doDrawModule(const Matrix3D* transformMtx)
 
 	const Coord3D *vel = physics->getVelocity();
 	Real speed = physics->getVelocityMagnitude();
+#if defined(RTS_ZEROHOUR)
+	if (physics->isDrivingAgainstSpikes())
+	{
+		speed = obj->getAI()->getCurLocomotorSpeed();
+	}
+#endif
 
 	const TWheelInfo *wheelInfo = getDrawable()->getWheelInfo();	// note, can return null!
 	AIUpdateInterface *ai = obj->getAI();
