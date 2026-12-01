@@ -94,6 +94,8 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `GenOnlineGame.cpp` | saves the fork's render settings at match launch |
 | `GenOnlineSocialInterface.cpp` | Shift+F5 hint text |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | ten `ForkLobbyRules*` hook calls and the include |
+| `Menus/GenOnline/GenOnlineGameSetupMenu.cpp`, `GenOnlinePopupHostGame.cpp` | Limit Armies box hidden and unchecked in both games |
+| `Menus/GenOnline/GenOnlineLobbyGameDetails.cpp` | Armies row hidden in both games |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; docstring names the game folder as the pack's place |

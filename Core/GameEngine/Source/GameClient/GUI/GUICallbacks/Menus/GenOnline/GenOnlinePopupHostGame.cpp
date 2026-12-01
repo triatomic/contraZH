@@ -291,11 +291,9 @@ void GenOnlinePopupHostGameInit( WindowLayout *layout, void *userData )
   GadgetCheckBoxSetChecked( checkBoxLimitArmies, customPref.getFactionsLimited() );
 #endif
 
-#if !RTS_ZEROHOUR
-	// Generals has no armies to limit, so the box stays hidden and unchecked.
+	// The fork offers no army limit, so the box stays hidden and unchecked.
 	GadgetCheckBoxSetChecked( checkBoxLimitArmies, FALSE );
 	checkBoxLimitArmies->winHide( TRUE );
-#endif
 
 	// GenOnline @feature arcticdolphin 22/11/2026 Requiring Easy Anti-Cheat needs the host to run it.
 	checkBoxRequireEacID = TheNameKeyGenerator->nameToKey("PopupHostGame.wnd:CheckBoxRequireEac");

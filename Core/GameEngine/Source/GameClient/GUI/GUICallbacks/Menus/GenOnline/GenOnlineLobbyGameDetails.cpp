@@ -395,8 +395,7 @@ void GenOnlineLobbyGameDetailsInit(GameWindow *parent)
 	setLabel(parent, "WOLCustomLobby.wnd:StaticTextDetailsLabelCameraHeight", L"Camera height");
 	setLabel(parent, "WOLCustomLobby.wnd:StaticTextDetailsLabelAccess", L"Access");
 	setLabel(parent, "WOLCustomLobby.wnd:StaticTextDetailsLabelArmies", L"Armies");
-#if !RTS_ZEROHOUR
-	// Generals has no armies to limit, so its last row stays empty.
+	// The fork offers no army limit, so the last row stays empty.
 	for (GameWindow *window : { s_labelArmies, s_valueArmies })
 	{
 		if (window != nullptr)
@@ -404,7 +403,6 @@ void GenOnlineLobbyGameDetailsInit(GameWindow *parent)
 			window->winHide(TRUE);
 		}
 	}
-#endif
 
 	if (s_map != nullptr)
 	{

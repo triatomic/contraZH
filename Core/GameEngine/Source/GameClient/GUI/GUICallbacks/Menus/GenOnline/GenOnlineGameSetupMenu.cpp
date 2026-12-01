@@ -2024,10 +2024,9 @@ void GenOnlineInitGameGadgets()
 #if RTS_ZEROHOUR
   PopulateStartingCashComboBox(comboBoxStartingCash, theGameInfo);
 #else
-  // Generals data has no starting cash choices, superweapon limits or armies to limit, so these controls stay hidden.
+  // Generals data has no starting cash choices or superweapon limits, so these controls stay hidden.
   comboBoxStartingCash->winHide( TRUE );
   checkBoxLimitSuperweapons->winHide( TRUE );
-  checkBoxLimitArmies->winHide( TRUE );
   {
     NameKeyType labelID = TheNameKeyGenerator->nameToKey("GameSpyGameOptionsMenu.wnd:StartingCashLabel");
     GameWindow *label = TheWindowManager->winGetWindowFromId(parentWOLGameSetup, labelID);
@@ -2038,8 +2037,9 @@ void GenOnlineInitGameGadgets()
   }
 #endif
 
-  // Limit Armies can ONLY be set in the Host Game window (PopupHostGame.wnd)
+  // The fork offers no army limit, so the box stays hidden.
   checkBoxLimitArmies->winEnable( false );
+  checkBoxLimitArmies->winHide( TRUE );
   // Ditto use stats
   checkBoxUseStats->winEnable( false );
   checkBoxUseStats->winHide( TRUE );
