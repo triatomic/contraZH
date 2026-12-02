@@ -2154,6 +2154,7 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 			}
 #if RTS_ZEROHOUR
 			if (unit && unit->isDisabled() && !unit->isDisabledByType(DISABLED_HELD) && !unit->isEffectivelyDead() &&
+				!(obj->isKindOf(KINDOF_INFANTRY) && unit->isKindOf(KINDOF_INFANTRY)) &&
 				!obj->canCrushOrSquish(unit, TEST_CRUSH_OR_SQUISH))
 			{
 				return false;

@@ -2364,6 +2364,12 @@ void Locomotor::moveTowardsPositionHover(Object* obj, PhysicsBehavior *physics, 
 	{
 		const BodyDamageType damage = obj->getBodyModule()->getDamageState();
 		Real speed = std::min(desiredSpeed, getMaxSpeedForCondition(damage));
+		const Bool reverse = isForcedReverse(obj);
+		setFlag(MOVING_BACKWARDS, reverse);
+		if (reverse)
+		{
+			speed *= m_template->m_backwardsMoveSpeedFactor;
+		}
 		const Real braking = getBraking();
 		if (!getFlag(NO_SLOW_DOWN_AS_APPROACHING_DEST) && braking > 0.0f)
 		{
@@ -2384,7 +2390,13 @@ void Locomotor::moveTowardsPositionHover(Object* obj, PhysicsBehavior *physics, 
 
 		if (speed > 0.0f && distance > std::max(speed, 0.001f))
 		{
-			physics->setTurning(rotateTowardsPosition(obj, goalPos, nullptr, true));
+			Coord3D faceGoal = goalPos;
+			if (reverse)
+			{
+				faceGoal.x = 2.0f * pos->x - goalPos.x;
+				faceGoal.y = 2.0f * pos->y - goalPos.y;
+			}
+			physics->setTurning(rotateTowardsPosition(obj, faceGoal, nullptr, true));
 		}
 
 		const Coord3D *velocity = physics->getVelocity();

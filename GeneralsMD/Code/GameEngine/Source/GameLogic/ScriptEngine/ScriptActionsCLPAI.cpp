@@ -1152,6 +1152,10 @@ void AISkirmishPlayer::clpBuildSpecificBuildingNearDozer(const AsciiString &thin
 		Object *building = TheGameLogic->findObjectByID( info->getObjectID() );
 		if( (building && (!info->hasUsedOneBuild() || building->getControllingPlayer() == m_player)) || info->isPriorityBuild() )
 		{
+			if( !buildOnce )
+			{
+				info->clearBuildOnce();
+			}
 			continue;
 		}
 

@@ -31,7 +31,7 @@ model around that height while the vehicle's movement and collision use its usua
 | `HoverBobHeight` | `0` | Peak vertical movement in world units above or below the normal ride height. |
 | `HoverBobFrequency` | `0` | Bob and rock cycles per second. A positive value enables either effect when its amplitude is positive. |
 | `HoverRockAngle` | `0` | Peak pitch and roll in degrees from the thruster motion. |
-| `HoverStrafe` | `No` | Lets the vehicle move toward its next waypoint immediately while the hull turns toward it at the configured turn rate. |
+| `HoverStrafe` | `No` | Lets the vehicle move toward its next waypoint immediately while the hull turns toward it at the configured turn rate. With `CanMoveBackwards`, reverse-move orders turn the rear toward it instead. |
 
 Strafing uses the vehicle's existing speed, acceleration, and braking. Every player needs
 the same strafing setting for multiplayer and replays.

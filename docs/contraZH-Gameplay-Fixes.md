@@ -263,7 +263,7 @@ The `TEAM_HAS_HEALTHY_OBJECT_TYPE` condition checks a team for a living unit of 
 
 `AI_PLAYER_SET_BASE_DEFENSE` sets the defended area, the distance to watch outside its edge, and a threshold for the build cost of visible enemy ground forces. The alert clears after five seconds below half the threshold.
 
-`AI_PLAYER_SET_BASE_EVACUATION_POWER` registers a special power, danger radius, and wait for a player and area. Hostile launches that overlap the defended area scatter mobile units toward the base perimeter. The units return after the last registered strike expires.
+`AI_PLAYER_SET_BASE_EVACUATION_POWER` registers a special power, danger radius, and wait for a player and area. Hostile launches that overlap the defended area scatter mobile units toward the base perimeter, outside the danger radius. The units return after the last registered strike expires.
 
 ## Scripted construction power placement
 

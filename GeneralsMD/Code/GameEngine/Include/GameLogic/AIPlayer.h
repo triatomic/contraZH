@@ -363,5 +363,6 @@ protected:
 	std::vector<BaseStrike> m_baseStrikes;
 	std::vector<EvacuatingUnit> m_evacuatingUnits;
 	void updateBaseEmergency();
+	Bool isInBaseStrike(const Coord3D &position) const;
 	Bool findEvacuationDestination(Object *object, const PolygonTrigger *area, Coord3D &destination) const;
 };

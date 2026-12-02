@@ -8621,7 +8621,7 @@ StateReturnType AIAttackAreaState::update()
 			{
 				Object *localTarget = TheAI->findClosestEnemy(owner, vision,
 					AI::CAN_ATTACK | AI::ATTACK_BUILDINGS | AI::CAN_SEE | AI::IGNORE_ATTACK_PRIORITY_DISTANCE, info);
-				if (localTarget && (!victim || info->getPriority(localTarget->getTemplate()) > info->getPriority(victim->getTemplate())))
+				if (localTarget && victim && info->getPriority(localTarget->getTemplate()) > info->getPriority(victim->getTemplate()))
 				{
 					victim = localTarget;
 				}

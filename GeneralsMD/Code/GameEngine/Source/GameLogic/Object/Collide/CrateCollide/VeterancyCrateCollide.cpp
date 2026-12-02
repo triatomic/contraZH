@@ -136,7 +136,7 @@ PilotLandingResult VeterancyCrateCollide::requestLandingForEntry(Object* other, 
 	}
 
 	Locomotor* locomotor = other->getAI()->getCurLocomotor();
-	if (!locomotor->requestPilotLanding(other, getObject(), site))
+	if (!other->getAI()->isIdle() || !locomotor->requestPilotLanding(other, getObject(), site))
 	{
 		return PILOT_LANDING_NO_SITE;
 	}

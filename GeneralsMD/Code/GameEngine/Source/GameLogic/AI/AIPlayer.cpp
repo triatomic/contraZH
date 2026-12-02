@@ -3649,6 +3649,20 @@ void AIPlayer::setBaseEvacuationPower(const AsciiString &area, const AsciiString
 	}
 }
 
+Bool AIPlayer::isInBaseStrike(const Coord3D &position) const
+{
+	for (std::vector<BaseStrike>::const_iterator it = m_baseStrikes.begin(); it != m_baseStrikes.end(); ++it)
+	{
+		const Real dx = position.x - it->target.x;
+		const Real dy = position.y - it->target.y;
+		if (dx * dx + dy * dy <= it->radius * it->radius)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 Bool AIPlayer::findEvacuationDestination(Object *object, const PolygonTrigger *area, Coord3D &destination) const
 {
 	const Coord3D &position = *object->getPosition();
@@ -3683,7 +3697,7 @@ Bool AIPlayer::findEvacuationDestination(Object *object, const PolygonTrigger *a
 			const Real dy = candidate.y - position.y;
 			if (dx * dx + dy * dy >= nearest || distanceSquaredToBaseArea(area, candidate) <= 0.0f ||
 				!TheAI->pathfinder()->adjustDestination(object, ai->getLocomotorSet(), &candidate) ||
-				distanceSquaredToBaseArea(area, candidate) <= 0.0f)
+				distanceSquaredToBaseArea(area, candidate) <= 0.0f || isInBaseStrike(candidate))
 			{
 				continue;
 			}

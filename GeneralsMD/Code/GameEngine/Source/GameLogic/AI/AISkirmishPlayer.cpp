@@ -521,9 +521,17 @@ void AISkirmishPlayer::buildSpecificAIBuilding(const AsciiString &thingName, Boo
 			Object *bldg = TheGameLogic->findObjectByID( info->getObjectID() );
 			found = true;
 			if (bldg && (!info->hasUsedOneBuild() || bldg->getControllingPlayer() == m_player)) {
+				if (!buildOnce)
+				{
+					info->clearBuildOnce();
+				}
 				continue; // already built.
 			}
 			if (info->isPriorityBuild()) {
+				if (!buildOnce)
+				{
+					info->clearBuildOnce();
+				}
 				continue; // already marked for priority build.
 			}
 			foundUnbuilt = true;

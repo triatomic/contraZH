@@ -3365,7 +3365,10 @@ Real AIUpdateInterface::getLocomotorDistanceToGoal()
 				if (m_path->getLastNode()) {
 					dest = m_path->getLastNode()->getPosition();
 				}
-				Real distance = ThePartitionManager->getDistanceSquared( me, dest, FROM_CENTER_3D );
+
+				// A ground follower flies at a set height above the goal, so only the 2D distance can close.
+				const Bool raised = m_curLocomotor->getStickToGround() && m_curLocomotor->getGroundFollowHeight() > 0.0f;
+				Real distance = ThePartitionManager->getDistanceSquared( me, dest, raised ? FROM_CENTER_2D : FROM_CENTER_3D );
 				return WWMath::Sqrt( distance );// Other paths return dots of normalized vectors, so one sqrt ain't so bad
 			}
 			else
