@@ -1401,7 +1401,12 @@ GameWindow* GameWindowManager::findWindowUnderMouse(GameWindow*& toolTipWindow, 
 		if (BitIsSet(window->m_status, WIN_STATUS_ENABLED))
 		{
 			// determine which child window the mouse is in
-			return window->winPointInChild(mousePos->x, mousePos->y);
+			GameWindow* hit = window->winPointInChild(mousePos->x, mousePos->y);
+			if (hit == window && BitIsSet(window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY))
+			{
+				continue;
+			}
+			return hit;
 		}
 	}
 
@@ -3866,7 +3871,12 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 				if( BitIsSet( window->m_status, WIN_STATUS_ENABLED ) || ignoreEnabled )
 				{
 					// determine which child window the mouse is in
-					window = window->winPointInChild( x, y, ignoreEnabled );
+					GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
+					if( hit == window && BitIsSet( window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY ) )
+					{
+						continue;
+					}
+					window = hit;
 					break;  // exit for
 				}
 			}
@@ -3888,7 +3898,12 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 					if( BitIsSet( window->m_status, WIN_STATUS_ENABLED )|| ignoreEnabled)
 					{
 						// determine which child window the mouse is in
-						window = window->winPointInChild( x, y, ignoreEnabled );
+						GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
+						if( hit == window && BitIsSet( window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY ) )
+						{
+							continue;
+						}
+						window = hit;
 						break;  // exit for
 					}
 				}
@@ -3910,7 +3925,12 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 					if( BitIsSet( window->m_status, WIN_STATUS_ENABLED )|| ignoreEnabled)
 					{
 						// determine which child window the mouse is in
-						window = window->winPointInChild( x, y, ignoreEnabled );
+						GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
+						if( hit == window && BitIsSet( window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY ) )
+						{
+							continue;
+						}
+						window = hit;
 						break;  // exit for
 					}
 				}

@@ -4216,6 +4216,9 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 		}
 		layout->hide( TRUE );
 		root->winSetPosition( rootX - ( column + 1 ) * pitch, rootY );
+
+		// the column is as tall as the screen's side and mostly empty, over other parts of the interface
+		root->winSetStatus( WIN_STATUS_HIT_CHILDREN_ONLY );
 		m_specialPowerExtraLayouts[ column ] = layout;
 		m_specialPowerExtraParents[ column ] = root;
 
