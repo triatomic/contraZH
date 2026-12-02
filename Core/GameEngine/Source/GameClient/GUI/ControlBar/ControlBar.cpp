@@ -4219,7 +4219,7 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 		m_specialPowerExtraLayouts[ column ] = layout;
 		m_specialPowerExtraParents[ column ] = root;
 
-		for( Int slot = 0; slot < perColumn && slots < MAX_SPECIAL_POWER_SHORTCUTS; ++slot, ++slots )
+		for( Int slot = 0; slot < perColumn; ++slot )
 		{
 			windowName.format( buttonFormat, slot + 1 );
 			GameWindow *button = TheWindowManager->winGetWindowFromId( root, TheNameKeyGenerator->nameToKey( windowName.str() ) );
@@ -4229,10 +4229,19 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 			{
 				continue;
 			}
+
+			// populate hides only the slots it knows, so one past the cap would keep its frame on screen
+			if( slots >= MAX_SPECIAL_POWER_SHORTCUTS )
+			{
+				button->winHide( TRUE );
+				buttonParent->winHide( TRUE );
+				continue;
+			}
 			button->winSetStatus( WIN_STATUS_USE_OVERLAY_STATES );
 			button->winSetStatus( WIN_STATUS_SHORTCUT_BUTTON );
 			m_specialPowerShortcutButtons[ slots ] = button;
 			m_specialPowerShortcutButtonParents[ slots ] = buttonParent;
+			++slots;
 		}
 	}
 	m_currentlyUsedSpecialPowersButtons = slots;
