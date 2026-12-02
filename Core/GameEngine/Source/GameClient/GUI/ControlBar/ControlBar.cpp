@@ -73,6 +73,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
 #include "GameClient/Display.h"
+#include "GameClient/Mouse.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindow.h"
@@ -1136,6 +1137,8 @@ ControlBar::ControlBar()
 		m_specialPowerExtraLayouts[i] = nullptr;
 		m_specialPowerExtraParents[i] = nullptr;
 	}
+	m_specialPowerShortcutFirstTucked = 0;
+	m_specialPowerShortcutPullMax = 0;
 	m_smartSelectionParent = nullptr;
 	m_smartSelectionMoneyWindow = nullptr;
 	m_smartSelectionPowerWindow = nullptr;
@@ -4116,6 +4119,7 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 		m_specialPowerLayout = nullptr;
 	}
 	destroySpecialPowerShortcutColumns();
+	m_specialPowerShortcutPullMax = 0;
 	m_specialPowerShortcutParent = nullptr;
 	m_currentlyUsedSpecialPowersButtons = 0;
 	const PlayerTemplate *pt = player->getPlayerTemplate();
@@ -4189,6 +4193,7 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 	Int buttonWidth, unused;
 	m_specialPowerShortcutButtons[ 0 ]->winGetSize( &buttonWidth, &unused );
 	const Int pitch = MAX( buttonWidth / 2, 1 );
+	const Int pullMax = MAX( buttonWidth - pitch, 0 );
 	Int rootX, rootY;
 	m_specialPowerShortcutParent->winGetPosition( &rootX, &rootY );
 
@@ -4222,7 +4227,18 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 			break;
 		}
 		layout->hide( TRUE );
-		root->winSetPosition( rootX - ( column + 1 ) * pitch, rootY );
+
+		// the column grows to the left, its slots staying put, so a pulled out slot is still inside it
+		Int rootWidth, rootHeight;
+		root->winGetSize( &rootWidth, &rootHeight );
+		root->winSetPosition( rootX - ( column + 1 ) * pitch - pullMax, rootY );
+		root->winSetSize( rootWidth + pullMax, rootHeight );
+		for( GameWindow *child = root->winGetChild(); child; child = child->winGetNext() )
+		{
+			Int childX, childY;
+			child->winGetPosition( &childX, &childY );
+			child->winSetPosition( childX + pullMax, childY );
+		}
 		root->winSetStatus( WIN_STATUS_HIT_CHILDREN_ONLY );
 		m_specialPowerExtraLayouts[ column ] = layout;
 		m_specialPowerExtraParents[ column ] = root;
@@ -4250,10 +4266,14 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 			buttonParent->winSetStatus( WIN_STATUS_HIT_CHILDREN_ONLY );
 			m_specialPowerShortcutButtons[ slots ] = button;
 			m_specialPowerShortcutButtonParents[ slots ] = buttonParent;
+			buttonParent->winGetPosition( &m_specialPowerShortcutSlotRestX[ slots ], &unused );
+			m_specialPowerShortcutSlotPull[ slots ] = 0.0f;
 			++slots;
 		}
 	}
 	m_currentlyUsedSpecialPowersButtons = slots;
+	m_specialPowerShortcutFirstTucked = perColumn;
+	m_specialPowerShortcutPullMax = pullMax;
 
 	// a newer window lies on top, so raise the columns from the leftmost to the first
 	for( Int raise = MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS - 1; raise >= 0; --raise )
@@ -4264,6 +4284,49 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 		}
 	}
 	m_specialPowerShortcutParent->winBringToTop();
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Every frame: the tucked button under the cursor slides out to the left, the others slide back. */
+//-------------------------------------------------------------------------------------------------
+void ControlBar::updateSpecialPowerShortcutPull()
+{
+	if( m_specialPowerShortcutPullMax <= 0 )
+	{
+		return;
+	}
+
+	const MouseIO *mouse = TheMouse ? TheMouse->getMouseStatus() : nullptr;
+	GameWindow *hovered = mouse ? TheWindowManager->getWindowUnderCursor( mouse->pos.x, mouse->pos.y, TRUE ) : nullptr;
+
+	// covers most of the way in a tenth of a second at any frame rate
+	const Real step = 1.0f - (Real)exp( -TheFramePacer->getUpdateTime() / 0.05f );
+
+	for( Int i = m_specialPowerShortcutFirstTucked; i < m_currentlyUsedSpecialPowersButtons; ++i )
+	{
+		GameWindow *button = m_specialPowerShortcutButtons[ i ];
+		GameWindow *frame = m_specialPowerShortcutButtonParents[ i ];
+		if( button == nullptr || frame == nullptr )
+		{
+			continue;
+		}
+
+		const Real target = ( hovered == button && !button->winIsHidden() ) ? (Real)m_specialPowerShortcutPullMax : 0.0f;
+		Real &pull = m_specialPowerShortcutSlotPull[ i ];
+		if( pull == target )
+		{
+			continue;
+		}
+		pull += ( target - pull ) * step;
+		if( fabs( target - pull ) < 0.5f )
+		{
+			pull = target;
+		}
+
+		Int x, y;
+		frame->winGetPosition( &x, &y );
+		frame->winSetPosition( m_specialPowerShortcutSlotRestX[ i ] - REAL_TO_INT( pull + 0.5f ), y );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -4671,6 +4734,8 @@ void ControlBar::updateSpecialPowerShortcut()
 
 	if(m_specialPowerShortcutParent->winIsHidden())
 		return;
+
+	updateSpecialPowerShortcutPull();
 
 	if(!ThePlayerList->getLocalPlayer()->isPlayerActive())
 	{

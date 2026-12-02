@@ -408,6 +408,8 @@ card order, in place of the button that opens the menu. Off by default.
 32 buttons. Each extra column is another copy of the army's `GenPowersShortcutBar*.wnd`.
 * The columns overlap like a spread deck of cards. Each extra column sits half a button width left
 of the one before it and under it, so the left half of its buttons shows and takes clicks.
+* A tucked button under the cursor slides out to the left until its whole cameo shows, and slides
+back when the cursor leaves it.
 * The [special power hotkeys](contraZH-Changes.md) keep their numbering.
 * Every power on the card needs its own `Enum`, see
 [Powers Menu identities](contraZH-SpecialPowers.md#powers-menu-identities).

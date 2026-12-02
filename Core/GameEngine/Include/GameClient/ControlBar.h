@@ -1160,6 +1160,13 @@ protected:
 	void hideSpecialPowerShortcutColumns( Bool hide );
 	Int collectSpecialPowerShortcutButtons( Player *player, const CommandSet *bar, const CommandButton **buttons );
 
+	// A tucked slot under the cursor pulls out to the left until its whole button shows.
+	Int m_specialPowerShortcutFirstTucked;	///< the first slot of the extra columns
+	Int m_specialPowerShortcutPullMax;	///< how far a slot pulls out, 0 while there is one column
+	Int m_specialPowerShortcutSlotRestX[ MAX_SPECIAL_POWER_SHORTCUTS ];	///< a tucked slot's place inside its column
+	Real m_specialPowerShortcutSlotPull[ MAX_SPECIAL_POWER_SHORTCUTS ];	///< how far it is pulled out now
+	void updateSpecialPowerShortcutPull();
+
 	struct SmartSelectionGroup
 	{
 		const ThingTemplate *thingTemplate;	///< always a reskin root, so reskins share a group
