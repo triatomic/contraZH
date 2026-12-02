@@ -4171,7 +4171,8 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Loads the shortcut layout once more per extra column, each copy one slot width further left. */
+/** Loads the shortcut layout once more per extra column. The columns lie like a spread deck of
+	* cards: each shows the left half of its buttons from under the column to its right. */
 //-------------------------------------------------------------------------------------------------
 void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName )
 {
@@ -4185,15 +4186,21 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 		return;
 	}
 
-	Int pitch, slotWidth, unused;
-	m_specialPowerShortcutParent->winGetSize( &pitch, &unused );
-	if( m_specialPowerShortcutButtonParents[ 0 ] )
-	{
-		m_specialPowerShortcutButtonParents[ 0 ]->winGetSize( &slotWidth, &unused );
-		pitch = MAX( pitch, slotWidth );
-	}
+	Int buttonWidth, unused;
+	m_specialPowerShortcutButtons[ 0 ]->winGetSize( &buttonWidth, &unused );
+	const Int pitch = MAX( buttonWidth / 2, 1 );
 	Int rootX, rootY;
 	m_specialPowerShortcutParent->winGetPosition( &rootX, &rootY );
+
+	// a frame or an empty stretch of an upper column must not take clicks meant for the button under it
+	m_specialPowerShortcutParent->winSetStatus( WIN_STATUS_HIT_CHILDREN_ONLY );
+	for( Int first = 0; first < perColumn; ++first )
+	{
+		if( m_specialPowerShortcutButtonParents[ first ] )
+		{
+			m_specialPowerShortcutButtonParents[ first ]->winSetStatus( WIN_STATUS_HIT_CHILDREN_ONLY );
+		}
+	}
 
 	AsciiString buttonFormat, parentFormat, windowName;
 	buttonFormat = layoutName;
@@ -4216,8 +4223,6 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 		}
 		layout->hide( TRUE );
 		root->winSetPosition( rootX - ( column + 1 ) * pitch, rootY );
-
-		// the column is as tall as the screen's side and mostly empty, over other parts of the interface
 		root->winSetStatus( WIN_STATUS_HIT_CHILDREN_ONLY );
 		m_specialPowerExtraLayouts[ column ] = layout;
 		m_specialPowerExtraParents[ column ] = root;
@@ -4242,12 +4247,23 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 			}
 			button->winSetStatus( WIN_STATUS_USE_OVERLAY_STATES );
 			button->winSetStatus( WIN_STATUS_SHORTCUT_BUTTON );
+			buttonParent->winSetStatus( WIN_STATUS_HIT_CHILDREN_ONLY );
 			m_specialPowerShortcutButtons[ slots ] = button;
 			m_specialPowerShortcutButtonParents[ slots ] = buttonParent;
 			++slots;
 		}
 	}
 	m_currentlyUsedSpecialPowersButtons = slots;
+
+	// a newer window lies on top, so raise the columns from the leftmost to the first
+	for( Int raise = MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS - 1; raise >= 0; --raise )
+	{
+		if( m_specialPowerExtraParents[ raise ] )
+		{
+			m_specialPowerExtraParents[ raise ]->winBringToTop();
+		}
+	}
+	m_specialPowerShortcutParent->winBringToTop();
 }
 
 //-------------------------------------------------------------------------------------------------

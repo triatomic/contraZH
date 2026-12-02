@@ -406,6 +406,8 @@ card order, in place of the button that opens the menu. Off by default.
 * A power appears once its science is bought, like the bar's other powers.
 * The bar grows leftwards by whole columns when the buttons outnumber one column's slots, up to
 32 buttons. Each extra column is another copy of the army's `GenPowersShortcutBar*.wnd`.
+* The columns overlap like a spread deck of cards. Each extra column sits half a button width left
+of the one before it and under it, so the left half of its buttons shows and takes clicks.
 * The [special power hotkeys](contraZH-Changes.md) keep their numbering.
 * Every power on the card needs its own `Enum`, see
 [Powers Menu identities](contraZH-SpecialPowers.md#powers-menu-identities).

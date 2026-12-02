@@ -188,7 +188,7 @@ enum
 	WIN_STATUS_COUNT_BADGE				= 0x08000000,		// TheSuperHackers @feature Push button text drawn bottom right on a plate, code only like SHORTCUT_BUTTON
 	WIN_STATUS_RIGHT_CLICK_ON_PRESS	= 0x10000000,		// Push button sends GBM_SELECTED_RIGHT on the right press, even while disabled, code only like SHORTCUT_BUTTON
 	WIN_STATUS_COUNT_FOOTER				= 0x20000000,		// TheSuperHackers @feature Push button text drawn bottom centre inside the button's frame, code only like SHORTCUT_BUTTON
-	WIN_STATUS_HIT_CHILDREN_ONLY	= 0x40000000,		// A top level window takes the mouse only where a child does, so windows behind its empty area stay clickable
+	WIN_STATUS_HIT_CHILDREN_ONLY	= 0x40000000,		// The mouse goes to the windows behind wherever the cursor is over this window and over no control in it
 };
 
 

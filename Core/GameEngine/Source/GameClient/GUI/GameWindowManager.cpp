@@ -1383,6 +1383,19 @@ bool GameWindowManager::isMouseWithinWindow(GameWindow* window, const ICoord2D* 
 		mousePos->y <= window->m_region.hi.y);
 }
 
+// True when the cursor is over a WIN_STATUS_HIT_CHILDREN_ONLY window of this top level window and
+// over no control of it, so the search goes on to the windows behind.
+static Bool passesMouseBehind( GameWindow *topLevel, GameWindow *hit, Int x, Int y )
+{
+	if( !BitIsSet( hit->winGetStatus(), WIN_STATUS_HIT_CHILDREN_ONLY ) )
+	{
+		return FALSE;
+	}
+
+	// a disabled control still covers what lies behind it
+	return BitIsSet( topLevel->winPointInChild( x, y, TRUE )->winGetStatus(), WIN_STATUS_HIT_CHILDREN_ONLY );
+}
+
 GameWindow* GameWindowManager::findWindowUnderMouse(GameWindow*& toolTipWindow, const ICoord2D* mousePos, unsigned int requiredStatusMask, unsigned int forbiddenStatusMask)
 {
 	for (GameWindow* window = m_windowList; window; window = window->m_next)
@@ -1402,7 +1415,7 @@ GameWindow* GameWindowManager::findWindowUnderMouse(GameWindow*& toolTipWindow, 
 		{
 			// determine which child window the mouse is in
 			GameWindow* hit = window->winPointInChild(mousePos->x, mousePos->y);
-			if (hit == window && BitIsSet(window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY))
+			if (passesMouseBehind(window, hit, mousePos->x, mousePos->y))
 			{
 				continue;
 			}
@@ -3872,7 +3885,7 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 				{
 					// determine which child window the mouse is in
 					GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
-					if( hit == window && BitIsSet( window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY ) )
+					if( passesMouseBehind( window, hit, x, y ) )
 					{
 						continue;
 					}
@@ -3899,7 +3912,7 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 					{
 						// determine which child window the mouse is in
 						GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
-						if( hit == window && BitIsSet( window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY ) )
+						if( passesMouseBehind( window, hit, x, y ) )
 						{
 							continue;
 						}
@@ -3926,7 +3939,7 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 					{
 						// determine which child window the mouse is in
 						GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
-						if( hit == window && BitIsSet( window->m_status, WIN_STATUS_HIT_CHILDREN_ONLY ) )
+						if( passesMouseBehind( window, hit, x, y ) )
 						{
 							continue;
 						}
