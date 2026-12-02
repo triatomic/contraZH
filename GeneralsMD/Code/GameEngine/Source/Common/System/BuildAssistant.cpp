@@ -811,11 +811,6 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 	Object *them;
 	Bool onlyCheckEnemies = (options == NO_ENEMY_OBJECT_OVERLAP);
 	MemoryPoolObjectHolder hold(iter);
-	Player *owner = thePlayer ? thePlayer : (builderObject ? builderObject->getControllingPlayer() : nullptr);
-	if (BitIsSet(options, NO_OBJECT_OVERLAP) && overlapsAIConstructionFootprint(owner, build, *worldPos, angle))
-	{
-		return LBC_OBJECTS_IN_THE_WAY;
-	}
 	for( them = iter->first(); them; them = iter->next() )
 	{
 		Bool feedbackWithFailure = TRUE;
@@ -931,6 +926,13 @@ LegalBuildCode BuildAssistant::isLocationClearOfObjects( const Coord3D *worldPos
 			return LBC_GENERIC_FAILURE;
 		}
 
+	}
+
+	// The scaffold scan walks the owner's objects, so it runs after the cheaper partition check.
+	Player *owner = thePlayer ? thePlayer : (builderObject ? builderObject->getControllingPlayer() : nullptr);
+	if (BitIsSet(options, NO_OBJECT_OVERLAP) && overlapsAIConstructionFootprint(owner, build, *worldPos, angle))
+	{
+		return LBC_OBJECTS_IN_THE_WAY;
 	}
 
 	if (onlyCheckEnemies)

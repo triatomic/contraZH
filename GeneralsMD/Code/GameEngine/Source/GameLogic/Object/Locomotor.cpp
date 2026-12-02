@@ -2791,7 +2791,8 @@ Bool Locomotor::requestPilotLanding(const Object* aircraft, const Object* pilot,
 	{
 		FindPositionOptions options;
 		options.flags = static_cast<FindPositionFlags>(FPF_IGNORE_NO_COLLIDE_OBJECTS | FPF_CLEAR_CELLS_ONLY);
-		options.maxRadius = aircraft->getGeometryInfo().getBoundingCircleRadius() * 100.0f;
+		// Every candidate runs a path check, and the pilot has to walk to the site.
+		options.maxRadius = std::min(aircraft->getGeometryInfo().getBoundingCircleRadius() * 100.0f, 200.0f);
 		options.landingObject = aircraft;
 		options.sourceToPathToDest = pilot;
 		options.startAngle = 0.0f;

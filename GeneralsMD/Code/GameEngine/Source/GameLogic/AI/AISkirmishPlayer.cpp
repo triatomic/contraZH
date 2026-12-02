@@ -264,15 +264,6 @@ void AISkirmishPlayer::processBaseBuilding()
 			{
 				continue;
 			}
-			if (m_secureDevelopmentEnabled && curPlan->isKindOf(KINDOF_FS_SUPERWEAPON) && info->getObjectID() == INVALID_ID)
-			{
-				Int existing = 0;
-				m_player->countObjectsByThingTemplate(1, &curPlan, TRUE, &existing, FALSE);
-				if (existing >= 3)
-				{
-					continue;
-				}
-			}
 			if (supplySource != INVALID_ID && curPlan->isKindOf(KINDOF_FS_SUPPLY_CENTER) &&
 				hasSupplyCenterAtSite(supplySource, nullptr, 0.0f, FALSE))
 			{
