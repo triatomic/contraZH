@@ -322,6 +322,7 @@ public:
 	Bool getSmartSelectionUseMouse() const;
 	Bool getSmartCommandGroupEnabled() const;
 	Bool getBuildQueueBarEnabled() const;
+	Bool getSidePowersEnabled() const;
 
 	Real getGameWindowTransitionSpeedMultiplier() const;
 

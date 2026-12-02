@@ -43,8 +43,9 @@ The enum does not supply an OCL, weapon, unit or update module.
 For enums from `SPECIAL_ION_CANNON` onward, `BehaviorEnum` chooses the ActionManager target checks.
 When omitted or `SPECIAL_INVALID`, the engine uses the fallback table below. Older enums ignore
 `BehaviorEnum`. Resolution happens once, so use a concrete behavior from the first table rather
-than another custom enum. `BehaviorEnum` does not copy EVA defaults, AI exceptions or
-`SpecialAbilityUpdate` effects, which check the original `Enum`.
+than another custom enum. `BehaviorEnum` also carries the launched and ready EVA defaults, the
+skirmish AI exceptions and the sneak-attack placement check of the behavior it names. It does not
+copy `SpecialAbilityUpdate` effects or detected EVA defaults, which check the original `Enum`.
 
 ### Original target checks
 
@@ -131,8 +132,7 @@ dead, chronodisabled and shrouded targets before applying the enum-specific rule
 * Paradrops and crate drops fall through to the jumpjet terrain check, so cliffs are rejected too.
 * `SPECIAL_SNEAK_ATTACK` checks its reference building's placement angle, terrain, clear path,
   overlap and revealed shroud. Retail-compatible builds only check shroud. Custom enums using
-  `BehaviorEnum = SPECIAL_SNEAK_ATTACK` do not enter this identity-based placement branch and
-  currently fail the location check. Use the original enum for this behavior.
+  `BehaviorEnum = SPECIAL_SNEAK_ATTACK` get the same placement check.
 * Capture rejects allied, immune, unfinished, sold, unrevealed and undetected stealthed buildings.
   Enemy buildings need not be `CAPTURABLE`; neutral buildings must be. Visible garrison occupants
   and containers that appear friendly also prevent capture.
@@ -187,7 +187,8 @@ its default neutron-missile target checks do not implement battle plans.
 
 ### Effects and identity checks
 
-The following checks use the original `Enum`, even when `BehaviorEnum` is set.
+The following checks use the original `Enum`, even when `BehaviorEnum` is set. The last two rows
+are the exception: a custom enum whose `BehaviorEnum` names one of those enums gets the same handling.
 
 | Enum | Hardcoded behavior |
 | --- | --- |
@@ -203,8 +204,8 @@ The following checks use the original `Enum`, even when `BehaviorEnum` is set.
 | `SPECIAL_TANKHUNTER_TNT_ATTACK` | SquishCollide prevents the target from crushing the caster while this ability is active. |
 | `SPECIAL_INFANTRY_CAPTURE_BUILDING`, `SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK` | CommandButtonHuntUpdate allows capture targets such as oil derricks and avoids rehacking disabled vehicles. Its timed-charge and TNT flags are inside the infantry-capture branch and cannot currently be set. |
 | `SPECIAL_CHANGE_BATTLE_PLANS`, `SPECIAL_TOGGLE_DRAWBRIDGE` | ControlBarCommand chooses dedicated battle-plan or drawbridge button handling. |
-| `SPECIAL_CLUSTER_MINES`, `NUKE_SPECIAL_CLUSTER_MINES` | Skirmish AI favors approaches to its own base when finding a superweapon target. Custom mine enums do not inherit this exception. |
-| `SPECIAL_SNEAK_ATTACK` | AI target scoring favors poorly defended valuable areas and script firing paths validate the destination. Custom sneak-attack enums do not inherit these identity checks. |
+| `SPECIAL_CLUSTER_MINES`, `NUKE_SPECIAL_CLUSTER_MINES` | Skirmish AI favors approaches to its own base when finding a superweapon target. |
+| `SPECIAL_SNEAK_ATTACK` | AI target scoring favors poorly defended valuable areas and script firing paths validate the destination. |
 
 SpecialAbilityUpdate creates preparation lasers for the hacker and three Black Lotus abilities,
 triggers radar infiltration events and destroys their special objects when preparation ends.
@@ -231,8 +232,9 @@ Detected events run when structure construction completes. A template with custo
 events takes precedence over the structure's vanilla defaults. Launched events run through
 SpecialPowerModule; ready events run through the public countdown UI after frame zero.
 A custom `EvaLaunchedOwn/Ally/Enemy` or `EvaReadyOwn/Ally/Enemy` replaces the corresponding
-relationship's default when supplied. New enums never inherit defaults through `BehaviorEnum`.
-Define the event in Eva.ini and wire it to the SpecialPower template explicitly.
+relationship's default when supplied. A custom enum inherits the launched and ready defaults of
+its `BehaviorEnum`, never the detected ones. For any other announcement, define the event in
+Eva.ini and wire it to the SpecialPower template explicitly.
 
 ### Source map
 
@@ -264,7 +266,7 @@ End
 ```
 
 `BehaviorEnum` still accepts compiled behavior names. It selects target checks, and does not
-copy hardcoded effects or EVA defaults. This example borrows the jumpjet terrain checks and
+copy hardcoded `SpecialAbilityUpdate` effects. This example borrows the jumpjet terrain checks and
 requires a suitable module, such as `TeleportSelfSpecialPower`, referencing this template on
 the caster. An omitted behavior uses the existing neutron-missile targeting fallback.
 
@@ -349,6 +351,110 @@ A custom cursor changes the decal, not target legality or the power's effects.
   IDs do not make different definitions compatible, or make these definitions work in older builds.
 * Existing saves keep the same built-in mask format. Saves using custom powers require those
   power templates and modules to remain installed; renaming a custom identity changes its ID.
+
+## Powers Menu identities
+
+The shortcut bar finds a power's source object, cooldown and ready count by `Enum`, so two powers
+of one army that share an enum can show each other's state. Every power on a
+`*_SpecialPowersCommandSet` card therefore needs an `Enum` no other template uses. Contra's
+SpecialPower.ini gives each of the 81 that shared one a `CONTRA_POWER_` identity, and keeps the
+old enum as `BehaviorEnum`, so target checks, EVA defaults and AI handling stay as they were.
+A custom name may not contain `SPECIAL_`.
+
+```ini
+SpecialPower SuperweaponComancheReinforcement
+  Enum                = CONTRA_POWER_COMANCHE_REINFORCEMENT
+  BehaviorEnum        = SPECIAL_CLUSTER_MINES
+End
+```
+
+`build/side_power_enums.py --ini` rewrites the game's SpecialPower.ini this way and stages the
+result in `build/side-powers`. A power keeps its enum when a template outside the menus shares
+it, or when it is the one menu power the enum is named after.
+
+| Template | Enum | BehaviorEnum |
+| --- | --- | --- |
+| `SuperweaponVDB` | `CONTRA_POWER_VDB` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponCarpetBombUSA` | `CONTRA_POWER_CARPET_BOMB_USA` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponKamikazePlane` | `CONTRA_POWER_KAMIKAZE_PLANE` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponCarpetBombSWG` | `CONTRA_POWER_CARPET_BOMB_SWG` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponGLACarpetBomb` | `CONTRA_POWER_GLA_CARPET_BOMB` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponCarpetBombNuke` | `CONTRA_POWER_CARPET_BOMB_NUKE` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponSatelliteMW` | `CONTRA_POWER_SATELLITE_MW` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponClusterTomahawk` | `CONTRA_POWER_CLUSTER_TOMAHAWK` | `SPECIAL_CARPET_BOMB` |
+| `SuperweaponVDB_Boss` | `CONTRA_POWER_VDB_BOSS` | `SPECIAL_ANTHRAX_BOMB` |
+| `SuperweaponShockwaveBomb` | `CONTRA_POWER_SHOCKWAVE_BOMB` | `SPECIAL_ANTHRAX_BOMB` |
+| `SuperweaponAnthraxBomb` | `CONTRA_POWER_ANTHRAX_BOMB` | `SPECIAL_ANTHRAX_BOMB` |
+| `SuperweaponNemesisGunship` | `CONTRA_POWER_NEMESIS_GUNSHIP` | `SPECIAL_ANTHRAX_BOMB` |
+| `SuperweaponSalvageDrop` | `CONTRA_POWER_SALVAGE_DROP` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponClusterMines` | `CONTRA_POWER_CLUSTER_MINES` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponDemoralize` | `CONTRA_POWER_DEMORALIZE` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponNanoSwarm` | `CONTRA_POWER_NANO_SWARM` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponToxinPollution` | `CONTRA_POWER_TOXIN_POLLUTION` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponAcidPollution` | `CONTRA_POWER_ACID_POLLUTION` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponDeployStinger` | `CONTRA_POWER_DEPLOY_STINGER` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponDeployObstacle` | `CONTRA_POWER_DEPLOY_OBSTACLE` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponBenzinDrop` | `CONTRA_POWER_BENZIN_DROP` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponAALaser` | `CONTRA_POWER_AA_LASER` | `SPECIAL_BATTLESHIP_BOMBARDMENT` |
+| `SuperweaponEMPPulse` | `CONTRA_POWER_EMP_PULSE` | `SPECIAL_EMP_PULSE` |
+| `SuperweaponECMBomb` | `CONTRA_POWER_ECM_BOMB` | `SPECIAL_EMP_PULSE` |
+| `SuperweaponNeutronBomb` | `CONTRA_POWER_NEUTRON_BOMB` | `SPECIAL_EMP_PULSE` |
+| `SuperweaponIllusion` | `CONTRA_POWER_ILLUSION` | `SPECIAL_EMP_PULSE` |
+| `SuperweaponA10ThunderboltMissileStrike` | `CONTRA_POWER_A10_THUNDERBOLT_MISSILE_STRIKE` | `SPECIAL_A10_THUNDERBOLT_STRIKE` |
+| `SpecialPowerSealDrop` | `CONTRA_POWER_SEAL_DROP` | `SPECIAL_A10_THUNDERBOLT_STRIKE` |
+| `SuperweaponZipperCall` | `CONTRA_POWER_ZIPPER_CALL` | `SPECIAL_A10_THUNDERBOLT_STRIKE` |
+| `SuperweaponArtilleryBarrage` | `CONTRA_POWER_ARTILLERY_BARRAGE` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponArtilleryBarrage_Flam` | `CONTRA_POWER_ARTILLERY_BARRAGE_FLAM` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponArtilleryBarrage_Tank` | `CONTRA_POWER_ARTILLERY_BARRAGE_TANK` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponShredderSwarm` | `CONTRA_POWER_SHREDDER_SWARM` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponArtilleryBarrage_Aslt` | `CONTRA_POWER_ARTILLERY_BARRAGE_ASLT` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponPlasmaBarrage` | `CONTRA_POWER_PLASMA_BARRAGE` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SpecialPowerSpySatellite` | `CONTRA_POWER_SPY_SATELLITE` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SpecialPowerClearMines` | `CONTRA_POWER_CLEAR_MINES` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponTerrorCell` | `CONTRA_POWER_TERROR_CELL` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponMissileStrike` | `CONTRA_POWER_MISSILE_STRIKE` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponNavalStrike` | `CONTRA_POWER_NAVAL_STRIKE` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponOrbitalPlasmaStrike` | `CONTRA_POWER_ORBITAL_PLASMA_STRIKE` | `SPECIAL_ARTILLERY_BARRAGE` |
+| `SuperweaponFrenzy` | `CONTRA_POWER_FRENZY` | `SPECIAL_FRENZY` |
+| `SpecialPowerSpyDrone` | `CONTRA_POWER_SPY_DRONE` | `SPECIAL_FRENZY` |
+| `SuperweaponBlitz` | `CONTRA_POWER_BLITZ` | `SPECIAL_FRENZY` |
+| `SuperweaponRebelAmbush_Chem` | `CONTRA_POWER_REBEL_AMBUSH_CHEM` | `SPECIAL_AMBUSH` |
+| `SuperweaponRebelAmbush_Demo` | `CONTRA_POWER_REBEL_AMBUSH_DEMO` | `SPECIAL_AMBUSH` |
+| `SuperweaponRebelAmbush_Boss` | `CONTRA_POWER_REBEL_AMBUSH_BOSS` | `SPECIAL_AMBUSH` |
+| `SuperweaponSaboAmbush` | `CONTRA_POWER_SABO_AMBUSH` | `SPECIAL_AMBUSH` |
+| `SuperweaponHijackerAmbush` | `CONTRA_POWER_HIJACKER_AMBUSH` | `SPECIAL_AMBUSH` |
+| `SuperweaponPanicAttack` | `CONTRA_POWER_PANIC_ATTACK` | `SPECIAL_AMBUSH` |
+| `SuperweaponRebelAmbush_Camp` | `CONTRA_POWER_REBEL_AMBUSH_CAMP` | `SPECIAL_AMBUSH` |
+| `SpecialPowerSniperAmbush` | `CONTRA_POWER_SNIPER_AMBUSH` | `INFA_SPECIAL_PARADROP_AMERICA` |
+| `SpecialPowerDozerDrop` | `CONTRA_POWER_DOZER_DROP` | `INFA_SPECIAL_PARADROP_AMERICA` |
+| `SpecialPowerComandoParadrop` | `CONTRA_POWER_COMANDO_PARADROP` | `INFA_SPECIAL_PARADROP_AMERICA` |
+| `Infa_SuperweaponHazardTeamParadrop` | `CONTRA_POWER_HAZARD_TEAM_PARADROP` | `INFA_SPECIAL_PARADROP_AMERICA` |
+| `Infa_SuperweaponSpecOpsTeamParadrop` | `CONTRA_POWER_SPEC_OPS_TEAM_PARADROP` | `INFA_SPECIAL_PARADROP_AMERICA` |
+| `Infa_SuperweaponBreakthroughTeamParadrop` | `CONTRA_POWER_BREAKTHROUGH_TEAM_PARADROP` | `INFA_SPECIAL_PARADROP_AMERICA` |
+| `SuperweaponEarlyEmergencyRepair` | `CONTRA_POWER_EARLY_EMERGENCY_REPAIR` | `EARLY_SPECIAL_REPAIR_VEHICLES` |
+| `SuperweaponGPSScrambler` | `CONTRA_POWER_GPS_SCRAMBLER` | `SPECIAL_GPS_SCRAMBLER` |
+| `SuperweaponGPSScramblerBoss` | `CONTRA_POWER_GPS_SCRAMBLER_BOSS` | `SPECIAL_GPS_SCRAMBLER` |
+| `SuperweaponSneakAttack1` | `CONTRA_POWER_SNEAK_ATTACK1` | `SPECIAL_SNEAK_ATTACK` |
+| `SuperweaponSneakAttack1_Aslt` | `CONTRA_POWER_SNEAK_ATTACK1_ASLT` | `SPECIAL_SNEAK_ATTACK` |
+| `Tank_SuperweaponTankParadrop` | `CONTRA_POWER_TANK_PARADROP` | `SPECIAL_TANK_PARADROP` |
+| `SuperweaponLaserFenceSupport1` | `CONTRA_POWER_LASER_FENCE_SUPPORT1` | `AIRF_SPECIAL_A10_THUNDERBOLT_STRIKE` |
+| `SuperweaponLaserFenceSupport2` | `CONTRA_POWER_LASER_FENCE_SUPPORT2` | `AIRF_SPECIAL_A10_THUNDERBOLT_STRIKE` |
+| `SuperweaponLaserFenceSupport3` | `CONTRA_POWER_LASER_FENCE_SUPPORT3` | `AIRF_SPECIAL_A10_THUNDERBOLT_STRIKE` |
+| `SuperweaponComancheReinforcement` | `CONTRA_POWER_COMANCHE_REINFORCEMENT` | `SPECIAL_CLUSTER_MINES` |
+| `SuperweaponPumaReinforcement` | `CONTRA_POWER_PUMA_REINFORCEMENT` | `SPECIAL_CLUSTER_MINES` |
+| `SuperweaponPaveLowReinforcement` | `CONTRA_POWER_PAVE_LOW_REINFORCEMENT` | `SPECIAL_CLUSTER_MINES` |
+| `SpecialPowerDefenseCoreDrop` | `CONTRA_POWER_DEFENSE_CORE_DROP` | `SPECIAL_PARADROP_AMERICA` |
+| `SpecialPowerDefenseCoreDrop_AI` | `CONTRA_POWER_DEFENSE_CORE_DROP_AI` | `SPECIAL_PARADROP_AMERICA` |
+| `SpecialPowerEmperorDrop` | `CONTRA_POWER_EMPEROR_DROP` | `SPECIAL_PARADROP_AMERICA` |
+| `SuperweaponParadropAmerica_Boss` | `CONTRA_POWER_PARADROP_AMERICA_BOSS` | `SPECIAL_PARADROP_AMERICA` |
+| `SuperweaponDroneParadrop` | `CONTRA_POWER_DRONE_PARADROP` | `SPECIAL_PARADROP_AMERICA` |
+| `SuperweaponCropDusterDrop` | `CONTRA_POWER_CROP_DUSTER_DROP` | `SPECIAL_PARADROP_AMERICA` |
+| `SuperweaponParadropAmerica_Camp` | `CONTRA_POWER_PARADROP_AMERICA_CAMP` | `SPECIAL_PARADROP_AMERICA` |
+| `SuperweaponSignalMines` | `CONTRA_POWER_SIGNAL_MINES` | `SPECIAL_CRATE_DROP` |
+| `SuperweaponDeployAAMines` | `CONTRA_POWER_DEPLOY_AA_MINES` | `SPECIAL_TERROR_CELL` |
+| `SpecialPowerKillRadars` | `CONTRA_POWER_KILL_RADARS` | `SPECIAL_TERROR_CELL` |
+| `SuperweaponDeployRadars` | `CONTRA_POWER_DEPLOY_RADARS` | `SPECIAL_TERROR_CELL` |
+| `SuperweaponDeployJammerTower` | `CONTRA_POWER_DEPLOY_JAMMER_TOWER` | `SPECIAL_TERROR_CELL` |
 
 ## StartCooldownOnFirstShot
 

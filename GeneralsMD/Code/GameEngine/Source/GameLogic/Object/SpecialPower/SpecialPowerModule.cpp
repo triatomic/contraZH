@@ -965,7 +965,7 @@ void SpecialPowerModule::aboutToDoSpecialPower( const Coord3D *location )
 	}
 
 	// Let EVA do her thing
-	SpecialPowerType type = getSpecialPowerModuleData()->m_specialPowerTemplate->getSpecialPowerType();
+	SpecialPowerType type = getSpecialPowerModuleData()->m_specialPowerTemplate->getStockSpecialPowerType();
 
 	Player *localPlayer = rts::getObservedOrLocalPlayer();
 

@@ -532,7 +532,7 @@ const CommandButton *ControlBar::getPowerHotkeyButton( const CommandSet *set, In
 }
 
 //-------------------------------------------------------------------------------------------------
-const CommandSet *ControlBar::findPowerHotkeySet( const PlayerTemplate *side, Player *player )
+const CommandSet *ControlBar::findPowerHotkeySet( const PlayerTemplate *side, Player *player, const CommandButton **holderButton )
 {
 	if( side == nullptr )
 	{
@@ -565,6 +565,10 @@ const CommandSet *ControlBar::findPowerHotkeySet( const PlayerTemplate *side, Pl
 		const CommandSet *held = findCommandSet( name );
 		if( getPowerHotkeyButton( held, 1 ) )
 		{
+			if( holderButton )
+			{
+				*holderButton = button;
+			}
 			return held;
 		}
 	}

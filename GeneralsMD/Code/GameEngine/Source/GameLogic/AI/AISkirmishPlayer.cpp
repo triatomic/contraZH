@@ -1293,7 +1293,7 @@ Bool AISkirmishPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *powe
 	Region2D bounds;
 	getPlayerStructureBounds(&bounds, playerNdx);
 
-	if( power->getSpecialPowerType() == SPECIAL_CLUSTER_MINES || power->getSpecialPowerType() == NUKE_SPECIAL_CLUSTER_MINES )
+	if( power->getStockSpecialPowerType() == SPECIAL_CLUSTER_MINES || power->getStockSpecialPowerType() == NUKE_SPECIAL_CLUSTER_MINES )
 	{
 		// hackus brutus - mine the entrances to our base.
 		AsciiString pathLabel;

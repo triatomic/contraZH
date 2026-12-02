@@ -495,6 +495,7 @@ enum { MAX_RIGHT_HUD_UPGRADE_CAMEOS = 9};
 enum { MAX_STRUCTURE_INVENTORY_BUTTONS = 10 }; // there are this many physical buttons in "inventory" windows for structures
 enum { MAX_BUILD_QUEUE_BUTTONS = 9 };// physical button count for the build queue
 enum { MAX_SPECIAL_POWER_SHORTCUTS = 32};
+enum { MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS = 3 };
 enum { MAX_SMART_SELECTION_BUTTONS = 16 };	///< TheSuperHackers @feature per type cameos above the command bar
 enum { MAX_COMMAND_GROUP_BUTTONS = 10 };		///< TheSuperHackers @feature one cameo per hotkey squad, in a box at the screen's top left corner
 enum { MAX_BUILD_QUEUE_BAR_BUTTONS = 10 };	///< TheSuperHackers @feature one cameo per queued unit type or upgrade, in a box above the radar
@@ -831,7 +832,7 @@ public:
 	const CommandSet *findCommandSet( const AsciiString& name );
 
 #if RTS_ZEROHOUR
-	const CommandSet *findPowerHotkeySet( const PlayerTemplate *side, Player *player );	///< the army's Powers Menu card, read off a live player's holder object when one is given
+	const CommandSet *findPowerHotkeySet( const PlayerTemplate *side, Player *player, const CommandButton **holderButton = nullptr );	///< the army's Powers Menu card, read off a live player's holder object when one is given
 	const CommandButton *getPowerHotkeyButton( const CommandSet *set, Int number, Int *slot = nullptr ) const;	///< power 1 and up in slot order, levels of one power counted once, null past the last
 	void firePowerHotkey( Int number );	///< what a SPECIAL_POWER key does
 	Int getPowerHotkeyCorner( const CommandButton *button );	///< the corner code of the SPECIAL_POWER key that fires this button for the local player, 0 for none
@@ -929,6 +930,7 @@ public:
 
 	void initSpecialPowershortcutBar( Player *player);
 	void populateSpecialPowerShortcut( Player *player);
+	void rebuildSpecialPowerShortcutBar();	///< after the Side powers option changes
 
 	void triggerRadarAttackGlow();
 
@@ -1149,6 +1151,14 @@ protected:
 
 	WindowLayout *m_specialPowerLayout;
 	GameWindow *m_specialPowerShortcutParent;
+
+	// Side powers needs more slots than one column holds, so the layout is loaded again per extra column.
+	WindowLayout *m_specialPowerExtraLayouts[ MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS ];
+	GameWindow *m_specialPowerExtraParents[ MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS ];
+	void initSpecialPowerShortcutColumns( const AsciiString &layoutName );
+	void destroySpecialPowerShortcutColumns();
+	void hideSpecialPowerShortcutColumns( Bool hide );
+	Int collectSpecialPowerShortcutButtons( Player *player, const CommandSet *bar, const CommandButton **buttons );
 
 	struct SmartSelectionGroup
 	{

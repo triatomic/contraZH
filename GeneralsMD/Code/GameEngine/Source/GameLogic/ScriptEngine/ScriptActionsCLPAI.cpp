@@ -861,7 +861,7 @@ Bool AIPlayer::clpComputeSuperweaponTargetType(const SpecialPowerTemplate *power
 	}
 
 	// Sneak attacks want rich, poorly defended spots.
-	Bool targetMilitaryUnits = power->getSpecialPowerType() != SPECIAL_SNEAK_ATTACK;
+	Bool targetMilitaryUnits = power->getStockSpecialPowerType() != SPECIAL_SNEAK_ATTACK;
 
 	Int xDelta, yDelta, xStart, yStart;
 	switch( GameLogicRandomValue( 1, 4 ) )
@@ -1406,7 +1406,7 @@ void ScriptActions::doSkirmishFireSpecialPowerAtMostCostType(const AsciiString& 
 
 				Coord3D location;
 				Bool locationFound = ai->clpComputeSuperweaponTargetType( power, &location, enemyNdx, radius, objectType );
-				if( locationFound && power->getSpecialPowerType() == SPECIAL_SNEAK_ATTACK )
+				if( locationFound && power->getStockSpecialPowerType() == SPECIAL_SNEAK_ATTACK )
 				{
 					const ThingTemplate *sneakAttackTemplate = mod->getReferenceThingTemplate();
 					if( sneakAttackTemplate )

@@ -1342,7 +1342,7 @@ Bool AIPlayer::computeSuperweaponTarget(const SpecialPowerTemplate *power, Coord
 	Int x, y, xDelta, yDelta, xIndex, yIndex, xStart, yStart;
 
 	Bool targetMilitaryUnits = TRUE;
-	if( power->getSpecialPowerType() == SPECIAL_SNEAK_ATTACK )
+	if( power->getStockSpecialPowerType() == SPECIAL_SNEAK_ATTACK )
 	{
 		//Military units will have a negative effect on where to drop the special power.
 		//We want to target rich areas that are poorly defended or undefended.

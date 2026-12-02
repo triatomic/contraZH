@@ -113,6 +113,18 @@ public:
 	UnsignedInt getID() const { return getFO()->m_id; }
 	SpecialPowerType getSpecialPowerType() const { return getFO()->m_type; }
 	SpecialPowerType getSpecialPowerBehaviorType() const { return getFO()->m_type_behavior; }
+
+	// A custom type with a BehaviorEnum answers as that stock power.
+	SpecialPowerType getStockSpecialPowerType() const
+	{
+		const SpecialPowerTemplate *fo = getFO();
+		if( fo->m_type >= SPECIAL_ION_CANNON && fo->m_type_behavior != SPECIAL_INVALID )
+		{
+			return fo->m_type_behavior;
+		}
+		return fo->m_type;
+	}
+
 	UnsignedInt getReloadTime() const { return getFO()->m_reloadTime; }
 	ScienceType getRequiredScience() const { return getFO()->m_requiredScience; }
 	const AudioEventRTS *getInitiateSound() const { return &getFO()->m_initiateSound; }

@@ -1845,7 +1845,7 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 
 		// TheSuperHackers @fix stephanmeesters 04/04/2026 Some special powers can spawn a building.
 		// To avoid cheating, verify that it is legal to place this building.
-		switch( spTemplate->getSpecialPowerType() )
+		switch( spTemplate->getStockSpecialPowerType() )
 		{
 			case SPECIAL_SNEAK_ATTACK:
 			{

@@ -396,6 +396,22 @@ the command bar when the layout has no such window.
 * The single-page Options menu makes the checkbox itself, under the command group one. A tabbed
 `OptionsMenu.wnd` needs a `CheckBuildQueueBar` checkbox of its own.
 
+### Side powers
+
+Puts the powers of the army's Powers Menu on the shortcut bar at the right side of the screen, in
+card order, in place of the button that opens the menu. Off by default.
+
+* `SidePowers = Yes` - (No keeps the powers inside the Powers Menu.)
+
+* A power appears once its science is bought, like the bar's other powers.
+* The bar grows leftwards by whole columns when the buttons outnumber one column's slots, up to
+32 buttons. Each extra column is another copy of the army's `GenPowersShortcutBar*.wnd`.
+* The [special power hotkeys](contraZH-Changes.md) keep their numbering.
+* Every power on the card needs its own `Enum`, see
+[Powers Menu identities](contraZH-SpecialPowers.md#powers-menu-identities).
+* The change applies during a match. A tabbed `OptionsMenu.wnd` needs a `CheckSidePowers`
+checkbox of its own.
+
 ## Action lines
 
 A dashed line from each selected unit to where its order sends it, fading in

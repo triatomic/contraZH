@@ -242,6 +242,7 @@ static GameWindow *   checkSmartSelection         = nullptr;
 static GameWindow *   checkSmartSelectionUseMouse = nullptr;
 static GameWindow *   checkSmartCommandGroup      = nullptr;
 static GameWindow *   checkBuildQueueBar          = nullptr;
+static GameWindow *   checkSidePowers             = nullptr;
 static GameWindow *   checkNewRadar               = nullptr;
 static GameWindow *   checkLargeBlips             = nullptr;
 static NameKeyType    checkGridHotkeysID          = NAMEKEY_INVALID;
@@ -589,6 +590,7 @@ static const BoolOption BoolOptions[] =
 	{ &checkSmartSelectionUseMouse, "SmartSelectionUseMouse", &OptionPreferences::getSmartSelectionUseMouse, &GlobalData::m_smartSelectionUseMouse, TRUE },
 	{ &checkSmartCommandGroup, "SmartCommandGroup", &OptionPreferences::getSmartCommandGroupEnabled, &GlobalData::m_smartCommandGroup, TRUE },
 	{ &checkBuildQueueBar, "BuildQueueBar", &OptionPreferences::getBuildQueueBarEnabled, &GlobalData::m_buildQueueBar, TRUE },
+	{ &checkSidePowers, "SidePowers", &OptionPreferences::getSidePowersEnabled, &GlobalData::m_sidePowers, FALSE },
 	// the radar caches this when it is created, so it waits for the next launch
 	{ &checkNewRadar, "NewRadar", &OptionPreferences::getNewRadarEnabled, &GlobalData::m_newRadar, FALSE },
 	{ &checkGridHotkeys, "GridHotkeys", &OptionPreferences::getGridHotkeysEnabled, &GlobalData::m_gridHotkeysEnabled, FALSE },
@@ -1375,12 +1377,17 @@ static void saveOptions()
 		TheWritableGlobalData->m_castMode = idx;
 
 		const Int savedPathTracing = pref->getPathTracingMode();
+		const Bool hadSidePowers = TheGlobalData->m_sidePowers;
 		for (Int i = 0; i < ARRAY_SIZE(BoolOptions); ++i)
 		{
 			const BoolOption &option = BoolOptions[i];
 			const Bool on = getCheck( *option.check, (pref->*option.read)() );
 			(*pref)[option.prefKey] = on ? "yes" : "no";
 			TheWritableGlobalData->*option.field = on;
+		}
+		if (TheControlBar && hadSidePowers != TheGlobalData->m_sidePowers)
+		{
+			TheControlBar->rebuildSpecialPowerShortcutBar();
 		}
 
 		// path tracing keeps its mode in the one key. A layout with only the checkbox turns on the mode last saved.
@@ -2118,6 +2125,8 @@ static void initGameOptionsWindows()
 	checkFacingDrag = createFacingDragCheck();
 	checkBuildQueueBar = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckBuildQueueBar", "GUI:BuildQueueBar", L"Build Queue Bar",
 		"TOOLTIP:BuildQueueBar", L"Show every queued unit and upgrade as cameos above the radar. Click one to select its producer." );
+	checkSidePowers = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSidePowers", "GUI:SidePowers", L"Side powers",
+		"TOOLTIP:SidePowers", L"Show the general's powers as buttons on the right side of the screen instead of inside the Powers Menu" );
 	checkNewRadar = findOptionsWindow( "OptionsMenu.wnd:CheckNewRadar" );
 	checkLargeBlips = findOptionsWindow( "OptionsMenu.wnd:CheckLargeBlips" );
 	checkGridHotkeys = findOptionsWindow( "OptionsMenu.wnd:CheckGridHotkeys", checkGridHotkeysID );

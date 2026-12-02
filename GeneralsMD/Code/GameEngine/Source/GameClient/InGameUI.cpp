@@ -7077,7 +7077,7 @@ void InGameUI::postDraw()
                 {
                   if ( TheGameLogic->getFrame() > 0 )
                   {
-                    SpecialPowerType type = module->getSpecialPowerTemplate()->getSpecialPowerType();
+                    SpecialPowerType type = module->getSpecialPowerTemplate()->getStockSpecialPowerType();
 
                     Player *localPlayer = ThePlayerList->getLocalPlayer();
 

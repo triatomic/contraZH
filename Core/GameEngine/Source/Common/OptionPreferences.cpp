@@ -740,6 +740,12 @@ Bool OptionPreferences::getBuildQueueBarEnabled(void) const
 	return getBool("BuildQueueBar", TRUE);
 }
 
+// Options.ini: SidePowers = Yes puts the Powers Menu powers on the shortcut bar.
+Bool OptionPreferences::getSidePowersEnabled(void) const
+{
+	return getBool("SidePowers", FALSE);
+}
+
 // TheSuperHackers @feature Options.ini: CastMode = Normal | QuickCast | QuickCastWithIndicator
 CastMode OptionPreferences::getCastMode(void) const
 {

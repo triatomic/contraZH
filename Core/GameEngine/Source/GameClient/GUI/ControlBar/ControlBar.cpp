@@ -1131,6 +1131,11 @@ ControlBar::ControlBar()
 
 	m_specialPowerShortcutParent = nullptr;
 	m_specialPowerLayout = nullptr;
+	for( i = 0; i < MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS; i++ )
+	{
+		m_specialPowerExtraLayouts[i] = nullptr;
+		m_specialPowerExtraParents[i] = nullptr;
+	}
 	m_smartSelectionParent = nullptr;
 	m_smartSelectionMoneyWindow = nullptr;
 	m_smartSelectionPowerWindow = nullptr;
@@ -1285,6 +1290,7 @@ ControlBar::~ControlBar()
 		deleteInstance(m_specialPowerLayout);
 		m_specialPowerLayout = nullptr;
 	}
+	destroySpecialPowerShortcutColumns();
 
 	destroySmartSelectionBar();
 
@@ -1747,7 +1753,10 @@ void ControlBar::update()
 			if (m_animateWindowManagerForGenShortcuts->isFinished() && m_animateWindowManagerForGenShortcuts->isReversed())
 			{
 				if (m_specialPowerShortcutParent && !m_specialPowerShortcutParent->winIsHidden())
+				{
 					m_specialPowerShortcutParent->winHide(TRUE);
+					hideSpecialPowerShortcutColumns( TRUE );
+				}
 			}
 		}
 
@@ -4106,6 +4115,7 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 		deleteInstance(m_specialPowerLayout);
 		m_specialPowerLayout = nullptr;
 	}
+	destroySpecialPowerShortcutColumns();
 	m_specialPowerShortcutParent = nullptr;
 	m_currentlyUsedSpecialPowersButtons = 0;
 	const PlayerTemplate *pt = player->getPlayerTemplate();
@@ -4151,6 +4161,167 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 		}
 	}
 
+#if RTS_ZEROHOUR
+	if( TheGlobalData->m_sidePowers )
+	{
+		initSpecialPowerShortcutColumns( layoutName );
+	}
+#endif
+
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Loads the shortcut layout once more per extra column, each copy one slot width further left. */
+//-------------------------------------------------------------------------------------------------
+void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName )
+{
+	Int perColumn = 0;
+	while( perColumn < MAX_SPECIAL_POWER_SHORTCUTS && m_specialPowerShortcutButtons[ perColumn ] != nullptr )
+	{
+		++perColumn;
+	}
+	if( perColumn == 0 || m_specialPowerShortcutParent == nullptr )
+	{
+		return;
+	}
+
+	Int pitch, slotWidth, unused;
+	m_specialPowerShortcutParent->winGetSize( &pitch, &unused );
+	if( m_specialPowerShortcutButtonParents[ 0 ] )
+	{
+		m_specialPowerShortcutButtonParents[ 0 ]->winGetSize( &slotWidth, &unused );
+		pitch = MAX( pitch, slotWidth );
+	}
+	Int rootX, rootY;
+	m_specialPowerShortcutParent->winGetPosition( &rootX, &rootY );
+
+	AsciiString buttonFormat, parentFormat, windowName;
+	buttonFormat = layoutName;
+	buttonFormat.concat( ":ButtonCommand%d" );
+	parentFormat = layoutName;
+	parentFormat.concat( ":ButtonParent%d" );
+
+	Int slots = perColumn;
+	for( Int column = 0; column < MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS && slots < MAX_SPECIAL_POWER_SHORTCUTS; ++column )
+	{
+		WindowLayout *layout = TheWindowManager->winCreateLayout( layoutName );
+		GameWindow *root = layout ? layout->getFirstWindow() : nullptr;
+		if( root == nullptr )
+		{
+			if( layout )
+			{
+				deleteInstance( layout );
+			}
+			break;
+		}
+		layout->hide( TRUE );
+		root->winSetPosition( rootX - ( column + 1 ) * pitch, rootY );
+		m_specialPowerExtraLayouts[ column ] = layout;
+		m_specialPowerExtraParents[ column ] = root;
+
+		for( Int slot = 0; slot < perColumn && slots < MAX_SPECIAL_POWER_SHORTCUTS; ++slot, ++slots )
+		{
+			windowName.format( buttonFormat, slot + 1 );
+			GameWindow *button = TheWindowManager->winGetWindowFromId( root, TheNameKeyGenerator->nameToKey( windowName.str() ) );
+			windowName.format( parentFormat, slot + 1 );
+			GameWindow *buttonParent = TheWindowManager->winGetWindowFromId( root, TheNameKeyGenerator->nameToKey( windowName.str() ) );
+			if( button == nullptr || buttonParent == nullptr )
+			{
+				continue;
+			}
+			button->winSetStatus( WIN_STATUS_USE_OVERLAY_STATES );
+			button->winSetStatus( WIN_STATUS_SHORTCUT_BUTTON );
+			m_specialPowerShortcutButtons[ slots ] = button;
+			m_specialPowerShortcutButtonParents[ slots ] = buttonParent;
+		}
+	}
+	m_currentlyUsedSpecialPowersButtons = slots;
+}
+
+//-------------------------------------------------------------------------------------------------
+void ControlBar::destroySpecialPowerShortcutColumns()
+{
+	for( Int column = 0; column < MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS; ++column )
+	{
+		if( m_specialPowerExtraLayouts[ column ] )
+		{
+			m_specialPowerExtraLayouts[ column ]->destroyWindows();
+			deleteInstance( m_specialPowerExtraLayouts[ column ] );
+		}
+		m_specialPowerExtraLayouts[ column ] = nullptr;
+		m_specialPowerExtraParents[ column ] = nullptr;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void ControlBar::hideSpecialPowerShortcutColumns( Bool hide )
+{
+	for( Int column = 0; column < MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS; ++column )
+	{
+		if( m_specialPowerExtraParents[ column ] )
+		{
+			m_specialPowerExtraParents[ column ]->winHide( hide );
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void ControlBar::rebuildSpecialPowerShortcutBar()
+{
+	Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+	if( player == nullptr || TheGameLogic == nullptr || !TheGameLogic->isInGame() )
+	{
+		return;
+	}
+
+	// the animation holds the windows about to be destroyed
+	if( m_animateWindowManagerForGenShortcuts )
+	{
+		m_animateWindowManagerForGenShortcuts->reset();
+	}
+	initSpecialPowershortcutBar( player );
+	populateSpecialPowerShortcut( player );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The shortcut bar's buttons in order. Side powers lists the Powers Menu card's powers in place
+	* of the button that opens the card. */
+//-------------------------------------------------------------------------------------------------
+Int ControlBar::collectSpecialPowerShortcutButtons( Player *player, const CommandSet *bar, const CommandButton **buttons )
+{
+	const CommandButton *holderButton = nullptr;
+	const CommandSet *card = nullptr;
+#if RTS_ZEROHOUR
+	if( TheGlobalData->m_sidePowers )
+	{
+		card = findPowerHotkeySet( player->getPlayerTemplate(), player, &holderButton );
+	}
+#endif
+
+	const Int barSlots = MIN( player->getPlayerTemplate()->getSpecialPowerShortcutButtonCount(), MAX_COMMANDS_PER_SET );
+	Int count = 0;
+	for( Int i = 0; i < barSlots && count < MAX_SPECIAL_POWER_SHORTCUTS; ++i )
+	{
+		const CommandButton *button = bar->getCommandButton( i );
+		if( button == nullptr )
+		{
+			continue;
+		}
+		if( button != holderButton )
+		{
+			buttons[ count++ ] = button;
+			continue;
+		}
+		for( Int j = 0; j < MAX_COMMANDS_PER_SET && count < MAX_SPECIAL_POWER_SHORTCUTS; ++j )
+		{
+			const CommandButton *power = card->getCommandButton( j );
+			if( power && !BitIsSet( power->getOptions(), SCRIPT_ONLY ) )
+			{
+				buttons[ count++ ] = power;
+			}
+		}
+	}
+	return count;
 }
 
 void ControlBar::populateSpecialPowerShortcut( Player *player)
@@ -4184,11 +4355,13 @@ void ControlBar::populateSpecialPowerShortcut( Player *player)
 	// populate the button with commands defined
 	Int currentButton = 0;
 	const CommandButton *commandButton;
-	for( i = 0; i < m_currentlyUsedSpecialPowersButtons; i++ )
+	const CommandButton *shown[ MAX_SPECIAL_POWER_SHORTCUTS ];
+	const Int shownCount = collectSpecialPowerShortcutButtons( player, commandSet, shown );
+	for( i = 0; i < shownCount; i++ )
 	{
 
 		// get command button
-		commandButton = commandSet->getCommandButton(i);
+		commandButton = shown[ i ];
 
 		// if button is not present, just hide the window
 		if( commandButton == nullptr )
@@ -4645,6 +4818,13 @@ void ControlBar::animateSpecialPowerShortcut( Bool isOn )
 	{
 		m_animateWindowManagerForGenShortcuts->reset();
 		m_animateWindowManagerForGenShortcuts->registerGameWindow(m_specialPowerShortcutParent,WIN_ANIMATION_SLIDE_RIGHT,TRUE,500,0);
+		for( Int column = 0; column < MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS; ++column )
+		{
+			if( m_specialPowerExtraParents[ column ] )
+			{
+				m_animateWindowManagerForGenShortcuts->registerGameWindow( m_specialPowerExtraParents[ column ], WIN_ANIMATION_SLIDE_RIGHT, TRUE, 500, 0 );
+			}
+		}
 	}
 	else
 	{
@@ -4669,6 +4849,7 @@ void ControlBar::showSpecialPowerShortcut()
 	if( dontAnimate || !canShowSpecialPowerShortcut() )
 		return;
 	m_specialPowerShortcutParent->winHide(FALSE);
+	hideSpecialPowerShortcutColumns( FALSE );
 	populateSpecialPowerShortcut(ThePlayerList->getLocalPlayer());
 
 }
@@ -4679,6 +4860,7 @@ void ControlBar::hideSpecialPowerShortcut()
 		return;
 
 	m_specialPowerShortcutParent->winHide(TRUE);
+	hideSpecialPowerShortcutColumns( TRUE );
 
 }
 

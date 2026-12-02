@@ -4326,7 +4326,7 @@ void ScriptActions::doSkirmishFireSpecialPowerAtMostCost( const AsciiString &pla
 
 					locationFound = pPlayer->computeSuperweaponTarget(power, &location, enemyNdx, radius);
 
-					if( locationFound && power->getSpecialPowerType() == SPECIAL_SNEAK_ATTACK )
+					if( locationFound && power->getStockSpecialPowerType() == SPECIAL_SNEAK_ATTACK )
 					{
 						//We need to modify the location. We're already calculated the sweet spot, but we need to modify that
 						//position if we can't place it in the current location.
