@@ -12,10 +12,13 @@ Remotes
 
 upstream = Andreas-W/GeneralsGameCode_Modding (what this fork is based on)
 tsh = TheSuperHackers/GeneralsGameCode (a separate project, only cherry-picked from)
-go = https://github.com/GeneralsOnlineDevelopmentTeam/GameClient (Generals Online upstream)
-origin = triatomic/contraZH (my repo)
+genOnline = community-outpost/genonline-client (GenOnline, the online stack this fork ports)
+go = https://github.com/GeneralsOnlineDevelopmentTeam/GameClient (the older Generals Online client, no longer ported)
+origin = triatomic/contraZH (my repo, a GitHub fork of upstream since 2026-11-25)
 
 "upstream" always means Andreas-W, never TheSuperHackers
+GitHub and gh default new PRs to Andreas-W; always target triatomic/contraZH. Never use "Sync fork"
+triatomic/contraZH-old is the archived pre-fork repo; issue and PR numbers carried over unchanged
 
 Layout
 
@@ -24,26 +27,30 @@ touched and does not build in this fork. Core/ = shared sources, mostly compiled
 game via corei_* INTERFACE targets: a Core file is shared with vanilla, so guard
 ZH-only code in Core with RTS_ZEROHOUR. The core_* STATIC libraries (core_libraries with
 Lib/ and Trig.cpp, core_wwlib, core_wwmath, core_debug, core_minidumper and others) compile
-once for both games, so their .cpp files see neither RTS_ZEROHOUR nor GENERALS_ONLINE.
+once for both games, so their .cpp files never see RTS_ZEROHOUR.
 Same-named files exist in all three trees and game
 headers shadow Core ones; the game's Code/GameEngine/CMakeLists.txt decides which copy
 compiles. User-facing changes go in the matching docs/contraZH-*.md page, listed on docs/contraZH-Changes.md (published to triatomic.github.io/contraZH).
 
-Generals Online (RTS_BUILD_GENERALS_ONLINE, default OFF)
+GenOnline (RTS_BUILD_GENERALS_ONLINE, default OFF)
 
-Lives in GeneralsMD .../GameNetwork/GeneralsOnline/ - read its PORT_NOTES.md first.
-GENERALS_ONLINE is defined for Zero Hour only; in Core files guard GO code with
-#if defined(GENERALS_ONLINE) and keep the GameSpy path in the #else.
-GO menus are dual copies under GUICallbacks/Menus/GeneralsOnline/ (CMake swaps them);
-a fix that applies to both goes in both.
-GameSpy singletons (TheGameSpyInfo/TheGameSpyGame/TheGameSpyPSMessageQueue) don't exist
-when GO is on - use NGMP_OnlineServicesManager::GetInterface<...>() and null-check.
+Lives in Core/GameEngine/Source/GameNetwork/GenOnline/ - read its PORT_NOTES.md first.
+ON defines GENONLINE for every target, the core_* libraries included.
+In a file that existed before the port, put GenOnline code in #if defined(GENONLINE)
+and keep the fork's lines in the #else, so the OFF build compiles unchanged.
+GenOnline's own files are imported verbatim (that folder, Include/GameNetwork/GenOnline/,
+GUICallbacks/Menus/GenOnline/, top-level GenOnline/); edit them rarely and list each edit
+in PORT_NOTES.md. Fork features for the online menus go in GenOnlineFork*.{h,cpp}.
+The GameSpy sources are not compiled when it is ON - use
+GenOnlineServicesManager::GetInstance() and null-check.
 
 Build
 
-build/d3d9 (default, D3D9, cheats on), win32 (D3D8, GO off), win32-cheats, win32-go,
-win32-go-cheats - Ninja Multi-Config via vcvars, x86 only. Verify with z_generals only;
-GO changes with GO on and off.
+build/d3d9 (default, D3D9, cheats on), win32 (D3D8), win32-cheats, win32-d3d9 are the
+offline trees. win32-genonline (D3D9, cheats on) and win32-genonline-nocheats are the
+GenOnline trees; they need vcpkg and are configured by build/genonline-port/configure_on*.bat
+or build-all.ps1. Ninja Multi-Config via vcvars, x86 only. Verify with z_generals only;
+GenOnline changes in win32-genonline and in d3d9.
 Use the build skill to compile; compile the edited .cpp alone first, the target after.
 
 Code Navigation
