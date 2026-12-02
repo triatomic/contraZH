@@ -4853,7 +4853,6 @@ void ControlBar::drawSpecialPowerShortcutMultiplierText()
 			continue;
 
 		//draw superweapon ready multipliers
-		for( int i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; i++ )
 		{
 			if( !m_shortcutDisplayStrings[ i ] )
 			{

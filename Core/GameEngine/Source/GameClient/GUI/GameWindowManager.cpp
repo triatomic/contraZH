@@ -1396,8 +1396,26 @@ static Bool passesMouseBehind( GameWindow *topLevel, GameWindow *hit, Int x, Int
 	return BitIsSet( topLevel->winPointInChild( x, y, TRUE )->winGetStatus(), WIN_STATUS_HIT_CHILDREN_ONLY );
 }
 
+// One step of a front to back search. FALSE sends the search on to the windows behind, TRUE ends
+// it with the taker. A passed frame, unlike a passed top level window, gives way only to a control
+// of another WIN_STATUS_HIT_CHILDREN_ONLY window, so the caller gives it the mouse when none is found.
+static Bool takesMouse( GameWindow *topLevel, GameWindow *hit, Int x, Int y, GameWindow *&passedFrame, GameWindow *&taker )
+{
+	if( passesMouseBehind( topLevel, hit, x, y ) )
+	{
+		if( hit != topLevel && passedFrame == nullptr )
+		{
+			passedFrame = hit;
+		}
+		return FALSE;
+	}
+	taker = ( passedFrame && !BitIsSet( topLevel->winGetStatus(), WIN_STATUS_HIT_CHILDREN_ONLY ) ) ? passedFrame : hit;
+	return TRUE;
+}
+
 GameWindow* GameWindowManager::findWindowUnderMouse(GameWindow*& toolTipWindow, const ICoord2D* mousePos, unsigned int requiredStatusMask, unsigned int forbiddenStatusMask)
 {
+	GameWindow* passedFrame = nullptr;
 	for (GameWindow* window = m_windowList; window; window = window->m_next)
 	{
 		if (!isMouseWithinWindow(window, mousePos, requiredStatusMask, forbiddenStatusMask))
@@ -1414,16 +1432,16 @@ GameWindow* GameWindowManager::findWindowUnderMouse(GameWindow*& toolTipWindow, 
 		if (BitIsSet(window->m_status, WIN_STATUS_ENABLED))
 		{
 			// determine which child window the mouse is in
-			GameWindow* hit = window->winPointInChild(mousePos->x, mousePos->y);
-			if (passesMouseBehind(window, hit, mousePos->x, mousePos->y))
+			GameWindow* taker = nullptr;
+			if (!takesMouse(window, window->winPointInChild(mousePos->x, mousePos->y), mousePos->x, mousePos->y, passedFrame, taker))
 			{
 				continue;
 			}
-			return hit;
+			return taker;
 		}
 	}
 
-	return nullptr;
+	return passedFrame;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -3864,6 +3882,7 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 	}
 
 	GameWindow *window = nullptr;
+	GameWindow *passedFrame = nullptr;
 	if( m_modalHead && m_modalHead->window )
 	{
 		return m_modalHead->window->winPointInChild( x, y, ignoreEnabled );
@@ -3884,15 +3903,19 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 				if( BitIsSet( window->m_status, WIN_STATUS_ENABLED ) || ignoreEnabled )
 				{
 					// determine which child window the mouse is in
-					GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
-					if( passesMouseBehind( window, hit, x, y ) )
+					GameWindow *taker = nullptr;
+					if( !takesMouse( window, window->winPointInChild( x, y, ignoreEnabled ), x, y, passedFrame, taker ) )
 					{
 						continue;
 					}
-					window = hit;
+					window = taker;
 					break;  // exit for
 				}
 			}
+		}
+		if( window == nullptr )
+		{
+			window = passedFrame;
 		}
 
 		// check !above, below and hidden
@@ -3911,15 +3934,19 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 					if( BitIsSet( window->m_status, WIN_STATUS_ENABLED )|| ignoreEnabled)
 					{
 						// determine which child window the mouse is in
-						GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
-						if( passesMouseBehind( window, hit, x, y ) )
+						GameWindow *taker = nullptr;
+						if( !takesMouse( window, window->winPointInChild( x, y, ignoreEnabled ), x, y, passedFrame, taker ) )
 						{
 							continue;
 						}
-						window = hit;
+						window = taker;
 						break;  // exit for
 					}
 				}
+			}
+			if( window == nullptr )
+			{
+				window = passedFrame;
 			}
 		}
 
@@ -3938,15 +3965,19 @@ GameWindow *GameWindowManager::getWindowUnderCursor( Int x, Int y, Bool ignoreEn
 					if( BitIsSet( window->m_status, WIN_STATUS_ENABLED )|| ignoreEnabled)
 					{
 						// determine which child window the mouse is in
-						GameWindow *hit = window->winPointInChild( x, y, ignoreEnabled );
-						if( passesMouseBehind( window, hit, x, y ) )
+						GameWindow *taker = nullptr;
+						if( !takesMouse( window, window->winPointInChild( x, y, ignoreEnabled ), x, y, passedFrame, taker ) )
 						{
 							continue;
 						}
-						window = hit;
+						window = taker;
 						break;  // exit for
 					}
 				}
+			}
+			if( window == nullptr )
+			{
+				window = passedFrame;
 			}
 		}
 	}
