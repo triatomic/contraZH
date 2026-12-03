@@ -483,7 +483,8 @@ muted. It appears only for a player whose game has voice chat. A mute lasts unti
 * The voice chat key is **Voice chat (hold)** on the Hotkeys screen, `VOICE_TALK` in `Hotkeys.ini`.
 The default is Caps Lock. Its modifier keys must be held, and other held modifiers do not block it.
 A mouse button does not work as this key.
-* The names of the players who talk show at the left edge of the screen.
+* The players who talk show at the left edge of the screen, one line per player in the player's
+house color, as the first 7 characters of the name with the army in brackets.
 * The game uses the Windows default microphone and playback device.
 * The microphone, the speakers and the LAN socket run on their own thread, so LAN voice keeps
 going through load screens. Online voice pauses while the game is loading, because the online

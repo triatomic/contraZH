@@ -12,6 +12,7 @@ VoiceChat *TheVoiceChat = nullptr;
 #include <opus.h>
 
 #include "Common/GlobalData.h"
+#include "Common/MultiplayerSettings.h"
 #include "Common/OptionPreferences.h"
 #include "Common/UnicodeString.h"
 #include "GameClient/Display.h"
@@ -62,6 +63,9 @@ enum
 	TALKING_SHOWN_MS = 300,
 	RETRY_MS = 5000,
 	MIC_TEST_KEEP_MS = 1000,	// a menu that closed without a word cannot leave the test running
+	TALKER_GAP = 6,					// pixels between the mark and the name in a talker line
+	TALKER_NAME_CHARS = 7,	// a longer name is cut in a talker line
+	NO_ARMY = -1000,				// no player template has this number
 	MAX_MUTED = 32,
 	MUTE_BUTTONS = 32,			// three menus hold one per slot
 	MUTE_BUTTON_SIZE = 16,
@@ -89,7 +93,9 @@ struct VoicePeer
 {
 	Bool present;						///< a human in this slot other than the local player
 	VoicePeerID id;
-	UnicodeString name;
+	UnicodeString name;			///< the talker line's text, a short name with the army
+	Int army;								///< the player template the text was made for
+	Color color;						///< the house colour, for the talker line
 	Bool audience;					///< gets the local player's voice
 	Bool heard;							///< may be played to the local player
 	Bool muted;
@@ -118,6 +124,8 @@ struct VoiceChatState
 	CRITICAL_SECTION lock;
 	VoicePeer peers[MAX_SLOTS];
 	UnicodeString localName;
+	Int localArmy;
+	Color localColor;
 	Int peerCount;
 	Bool online;
 	UnsignedInt lanIP;
@@ -132,7 +140,7 @@ struct VoiceChatState
 	// Main thread only.
 	UnsignedInt lastRefreshMs;
 	UnsignedInt micTestMs;
-	DisplayString *talkersString;
+	DisplayString *talkerStrings[MAX_SLOTS + 2];	///< the mark, then a line per talker
 	VoicePeerID mutedIds[MAX_MUTED];
 	Int mutedCount;
 
@@ -215,6 +223,8 @@ static void resetPeer(VoicePeer &peer)
 	peer.present = FALSE;
 	peer.id = 0;
 	peer.name.clear();
+	peer.army = NO_ARMY;
+	peer.color = 0;
 	peer.audience = FALSE;
 	peer.heard = FALSE;
 	peer.muted = FALSE;
@@ -967,6 +977,32 @@ static unsigned __stdcall voiceThread(void *param)
 // Main thread
 //-------------------------------------------------------------------------------------------------
 
+// A slot with no colour picked yet shows as the random colour, or white.
+static Color slotColor(const GameSlot *slot)
+{
+	const MultiplayerColorDefinition *def = TheMultiplayerSettings != nullptr ? TheMultiplayerSettings->getColor(slot->getApparentColor()) : nullptr;
+	return def != nullptr ? def->getColor() : GameMakeColor(255, 255, 255, 255);
+}
+
+// Remade only when the army changes, because the army's name is logged on every fetch.
+static void refreshTalkerText(const GameSlot *slot, UnicodeString &text, Int &army)
+{
+	if (army == slot->getApparentPlayerTemplate())
+	{
+		return;
+	}
+	army = slot->getApparentPlayerTemplate();
+	text = slot->getName();
+	text.truncateTo(TALKER_NAME_CHARS);
+	const UnicodeString armyName = slot->getApparentPlayerTemplateDisplayName();
+	if (!armyName.isEmpty())
+	{
+		text.concat(L" (");
+		text.concat(armyName);
+		text.concat(L")");
+	}
+}
+
 static Int findMuted(const VoiceChatState &s, VoicePeerID id)
 {
 	for (Int i = 0; i < s.mutedCount; ++i)
@@ -1015,7 +1051,12 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 	const GameSlot *local = game != nullptr ? game->getConstSlot(localSlot) : nullptr;
 	if (local != nullptr)
 	{
-		s.localName = local->getName();
+		refreshTalkerText(local, s.localName, s.localArmy);
+		s.localColor = slotColor(local);
+	}
+	else
+	{
+		s.localArmy = NO_ARMY;
 	}
 	// A player may talk to the whole match. An observer sees every base, so observers reach only each other.
 	const Bool toAll = local != nullptr && TheGlobalData->m_voiceTalkAll && !isObserverSlot(local);
@@ -1049,7 +1090,8 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 			peer.nextHelloMs = now;
 			peer.muted = findMuted(s, id) >= 0;
 		}
-		peer.name = slot->getName();
+		refreshTalkerText(slot, peer.name, peer.army);
+		peer.color = slotColor(slot);
 		peer.audience = !inMatch || toAll || sharesTeamVoice(local, slot);
 		peer.heard = !inMatch || isObserverSlot(local) || !isObserverSlot(slot);
 		++s.peerCount;
@@ -1076,7 +1118,12 @@ VoiceChat::VoiceChat()
 	s.outHead = 0;
 	s.outCount = 0;
 	s.lastRefreshMs = 0;
-	s.talkersString = nullptr;
+	for (Int i = 0; i < ARRAY_SIZE(s.talkerStrings); ++i)
+	{
+		s.talkerStrings[i] = nullptr;
+	}
+	s.localArmy = NO_ARMY;
+	s.localColor = 0;
 	s.mutedCount = 0;
 	s.mainThreadId = GetCurrentThreadId();
 	s.quit = 0;
@@ -1137,9 +1184,12 @@ VoiceChat::~VoiceChat()
 	{
 		opus_decoder_destroy(s.testDecoder);
 	}
-	if (s.talkersString != nullptr && TheDisplayStringManager != nullptr)
+	for (Int i = 0; i < ARRAY_SIZE(s.talkerStrings); ++i)
 	{
-		TheDisplayStringManager->freeDisplayString(s.talkersString);
+		if (s.talkerStrings[i] != nullptr && TheDisplayStringManager != nullptr)
+		{
+			TheDisplayStringManager->freeDisplayString(s.talkerStrings[i]);
+		}
 	}
 	DeleteCriticalSection(&s.lock);
 	delete m_state;
@@ -1482,8 +1532,11 @@ void VoiceChat::draw()
 		return;
 	}
 
+	// Entry 0 is the mark in front of the names.
 	const UnsignedInt now = timeGetTime();
-	UnicodeString text;
+	UnicodeString texts[ARRAY_SIZE(s.talkerStrings)];
+	Color colors[ARRAY_SIZE(s.talkerStrings)];
+	Int count = 1;
 	{
 		VoiceLock lock(s);
 		if (s.peerCount == 0)
@@ -1492,31 +1545,49 @@ void VoiceChat::draw()
 		}
 		if (now - s.localTalkMs < TALKING_SHOWN_MS)
 		{
-			text.concat(L">> ");
-			text.concat(s.localName);
+			texts[count] = s.localName;
+			colors[count++] = s.localColor;
 		}
 		for (Int i = 0; i < MAX_SLOTS; ++i)
 		{
 			const VoicePeer &peer = s.peers[i];
 			if (peer.present && now - peer.lastAudioMs < TALKING_SHOWN_MS)
 			{
-				text.concat(text.isEmpty() ? L">> " : L", ");
-				text.concat(peer.name);
+				texts[count] = peer.name;
+				colors[count++] = peer.color;
 			}
 		}
 	}
-	if (text.isEmpty())
+	if (count == 1)
 	{
 		return;
 	}
+	texts[0] = L">>";
+	colors[0] = GameMakeColor(255, 255, 255, 255);
 
-	if (s.talkersString == nullptr)
+	for (Int i = 0; i < count; ++i)
 	{
-		s.talkersString = TheDisplayStringManager->newDisplayString();
-		s.talkersString->setFont(TheFontLibrary->getFont("Arial", 10, TRUE));
+		DisplayString *&string = s.talkerStrings[i];
+		if (string == nullptr)
+		{
+			string = TheDisplayStringManager->newDisplayString();
+			string->setFont(TheFontLibrary->getFont("Arial", 10, TRUE));
+		}
+		string->setText(texts[i]);
 	}
-	s.talkersString->setText(text);
-	s.talkersString->draw(8, TheDisplay->getHeight() / 3, GameMakeColor(120, 255, 120, 255), GameMakeColor(0, 0, 0, 255));
+
+	// Each talker gets a line of its own, with the mark in front.
+	const Color shadow = GameMakeColor(0, 0, 0, 255);
+	DisplayString *mark = s.talkerStrings[0];
+	Int markWidth, lineHeight;
+	mark->getSize(&markWidth, &lineHeight);
+	Int y = TheDisplay->getHeight() / 3;
+	for (Int i = 1; i < count; ++i)
+	{
+		mark->draw(8, y, colors[0], shadow);
+		s.talkerStrings[i]->draw(8 + markWidth + TALKER_GAP, y, colors[i], shadow);
+		y += lineHeight;
+	}
 }
 
 #endif // RTS_VOICE_CHAT
