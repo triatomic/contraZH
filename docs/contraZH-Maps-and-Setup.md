@@ -273,6 +273,21 @@ the Rules page start hidden, so an older exe shows the Game page without the new
 * `build/add_go_rules_tab_wnd.py` writes a loose `GameSpyGameOptionsMenu.wnd` with the tab pair and
 the Generals Online checkboxes; the other two layouts get theirs from `build/add_rules_tab_wnd.py`.
 
+### Dynamic time of day
+
+* The Rules tab has a **Dynamic time of day** checkbox and a 1×–10× speed slider. New Skirmish,
+  LAN and custom Generals Online matches default to 1×. The host controls the setting in multiplayer.
+* The map starts at its authored time and advances through morning, afternoon, evening and night.
+  Each preset lasts 15 minutes of simulation time at 1×, or 90 seconds at 10×. Pauses stop the clock.
+  A scripted time change starts a fresh phase, and an active TimeOfDayOverrideUpdate holds its preset.
+* Each phase refreshes the game's lighting, water, shadows and night models. Maps that draw a
+  skybox use the shipped daylight and moonlit sets during the cycle. Paired ambient events switch
+  at nightfall and morning. See [AmbientTimeOfDayPair](contraZH-GameData.md#ambienttimeofdaypair).
+* Saves keep the current phase and its remaining time. Replays use their recorded setup. Older saves
+  and replays play with the cycle off. Use the same build on all peers in a dynamic multiplayer match.
+* The controls appear in the title row when the layout has no Rules tab. Online quick match and
+  campaign missions use their normal time-of-day behavior.
+
 ### LAN unready
 
 * A LAN client that has accepted sees **Unready** on the Accept button and can take the accept back.

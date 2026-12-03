@@ -151,6 +151,7 @@ static GameWindow *checkFreeRadar = nullptr;
 static GameWindow *checkRevealMap = nullptr;
 static GameWindow *checkAutoQueue = nullptr;
 static LobbyTabs lobbyTabs;
+static TimeOfDayLobbyControls timeOfDayControls;
 static GameWindow *comboBoxPlayer[MAX_SLOTS] = {0};
 
 static GameWindow *comboBoxColor[MAX_SLOTS] = {0};
@@ -379,6 +380,8 @@ Bool SkirmishPreferences::write()
 
 	(*this)["UserName"] = UnicodeStringToQuotedPrintable(TheSkirmishGameInfo->getConstSlot(0)->getName());
 
+  tmp.format("%d", TheSkirmishGameInfo->getTimeOfDaySpeed());
+  (*this)["TimeOfDaySpeed"] = tmp;
   setStartingCash( TheSkirmishGameInfo->getStartingCash() );
   setSuperweaponRestricted( TheSkirmishGameInfo->getSuperweaponRestriction() != 0 );
 
@@ -1207,6 +1210,7 @@ void InitSkirmishGameGadgets()
 	SetLobbyRuleCaption( checkAutoQueue, LOBBY_RULE_AUTO_QUEUE );
 
 	InitLobbyTabs( lobbyTabs, parentSkirmishGameOptions, "SkirmishGameOptionsMenu.wnd" );
+	timeOfDayControls.create(lobbyTabs.panelRules, parentSkirmishGameOptions);
 
 	textEntryPlayerNameID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:TextEntryPlayerName" );
   textEntryPlayerName = TheWindowManager->winGetWindowFromId( nullptr, textEntryPlayerNameID );
@@ -1494,6 +1498,8 @@ void SkirmishGameOptionsMenuInit( WindowLayout *layout, void *userData )
 	}
 
   TheSkirmishGameInfo->setStartingCash( prefs.getStartingCash() );
+  TheSkirmishGameInfo->setTimeOfDaySpeed(prefs.getInt("TimeOfDaySpeed", GameInfo::NATURAL_TIME_OF_DAY_SPEED));
+  timeOfDayControls.refresh(TheSkirmishGameInfo->getTimeOfDaySpeed(), TRUE);
   TheSkirmishGameInfo->setSuperweaponRestriction( prefs.getSuperweaponRestricted() ? 1 : 0 );
 
   TheSkirmishGameInfo->setMap(prefs.getPreferredMap());
@@ -1575,6 +1581,7 @@ void SkirmishGameOptionsMenuInit( WindowLayout *layout, void *userData )
 //-------------------------------------------------------------------------------------------------
 static void shutdownComplete( WindowLayout *layout )
 {
+	timeOfDayControls = TimeOfDayLobbyControls();
 
 	// hide the layout
 	layout->hide( TRUE );
@@ -1705,6 +1712,14 @@ WindowMsgHandledType SkirmishGameOptionsMenuInput( GameWindow *window, UnsignedI
 WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 														 WindowMsgData mData1, WindowMsgData mData2 )
 {
+	Int timeOfDaySpeed;
+	if ((msg == GBM_SELECTED || msg == GSM_SLIDER_TRACK) &&
+		timeOfDayControls.readChange(msg, reinterpret_cast<GameWindow *>(mData1), timeOfDaySpeed))
+	{
+		TheSkirmishGameInfo->setTimeOfDaySpeed(timeOfDaySpeed);
+		timeOfDayControls.refresh(timeOfDaySpeed, TRUE);
+		return MSG_HANDLED;
+	}
 	UnicodeString txtInput;
 	switch( msg )
 	{

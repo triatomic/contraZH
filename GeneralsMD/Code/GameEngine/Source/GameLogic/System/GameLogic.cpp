@@ -93,6 +93,7 @@
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/TimeOfDayOverrideUpdate.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -293,6 +294,12 @@ GameLogic::GameLogic()
 
 	m_rankPointsToAddAtGameStart = 0;
 	m_coopBuildings = FALSE;
+	m_timeOfDaySpeed = 0;
+	m_timeOfDayPhaseFrames = 0;
+	m_dynamicTimeOfDay = TIME_OF_DAY_INVALID;
+#if defined(GENONLINE)
+	m_pendingTimeOfDaySpeed = 0;
+#endif
 	m_quickGame = FALSE;
 	m_diplomacy = FALSE;
 	m_freeRadar = FALSE;
@@ -1731,6 +1738,15 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// A save game restores TheSkirmishGameInfo before this runs, so it keeps the setting
 	m_quickGame = TheGameInfo != nullptr && TheGameInfo->getQuickGame();
 
+	if (!loadingSaveGame)
+	{
+		const GameMode mode = m_gameMode == GAME_REPLAY && TheRecorder != nullptr ? TheRecorder->getGameMode() : m_gameMode;
+		const Bool useSetup = mode == GAME_SKIRMISH || mode == GAME_LAN;
+		m_timeOfDaySpeed = useSetup && TheGameInfo != nullptr ? TheGameInfo->getTimeOfDaySpeed() : 0;
+		m_timeOfDayPhaseFrames = 0;
+		m_dynamicTimeOfDay = TIME_OF_DAY_INVALID;
+	}
+
 	// Not saved, like Coop Buildings; stances already set are kept by the players
 	m_diplomacy = !loadingSaveGame && TheGameInfo != nullptr && TheGameInfo->getDiplomacy();
 
@@ -1742,11 +1758,13 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	m_autoQueue = TheGameInfo != nullptr && TheGameInfo->getAutoQueue();
 #if defined(GENONLINE)
 	m_pendingLobbyRules = 0;
+	m_pendingTimeOfDaySpeed = 0;
 	if (!loadingSaveGame && TheGenOnlineGame != nullptr && TheGameInfo == TheGenOnlineGame && !TheRecorder->isPlaybackMode())
 	{
 		GenOnlineLobbyInterface *pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 		if (pLobbyInterface != nullptr && pLobbyInterface->IsHost())
 		{
+			m_pendingTimeOfDaySpeed = ForkLobbyTimeOfDaySpeed();
 			for (Int rule = 0; rule < LOBBY_RULE_COUNT; ++rule)
 			{
 				if (ForkLobbyRuleIsOn((LobbyRule)rule))
@@ -4701,6 +4719,48 @@ extern __int64 Total_Load_3D_Assets;
 // ------------------------------------------------------------------------------------------------
 /** Update all objects in the world by invoking their update() methods. */
 // ------------------------------------------------------------------------------------------------
+void GameLogic::updateDynamicTimeOfDay()
+{
+	if (!isDynamicTimeOfDay() || !isInGame() || isInShellGame() || isGamePaused())
+	{
+		return;
+	}
+
+	const TimeOfDay current = TheGlobalData->m_timeOfDay;
+	if (current < TIME_OF_DAY_FIRST || current >= TIME_OF_DAY_COUNT)
+	{
+		return;
+	}
+
+	if (current != m_dynamicTimeOfDay)
+	{
+		if (m_dynamicTimeOfDay == TIME_OF_DAY_INVALID)
+		{
+			TheGameClient->setTimeOfDay(current);
+		}
+		m_dynamicTimeOfDay = current;
+		TheTerrainVisual->setDynamicSkyboxTimeOfDay(current);
+		m_timeOfDayPhaseFrames = 0;
+	}
+
+	const UnsignedInt phaseFrames = 15 * 60 * LOGICFRAMES_PER_SECOND / m_timeOfDaySpeed;
+	if (++m_timeOfDayPhaseFrames < phaseFrames)
+	{
+		return;
+	}
+
+	m_timeOfDayPhaseFrames = 0;
+	if (!TimeOfDayOverrideUpdate::hasActiveOverride(current))
+	{
+		const TimeOfDay next = current == TIME_OF_DAY_NIGHT ? TIME_OF_DAY_FIRST : static_cast<TimeOfDay>(current + 1);
+		if (TheGameClient->switchTimeOfDay(next))
+		{
+			m_dynamicTimeOfDay = next;
+			TheTerrainVisual->setDynamicSkyboxTimeOfDay(next);
+		}
+	}
+}
+
 void GameLogic::update()
 {
 	USE_PERF_TIMER(GameLogic_update)
@@ -4757,6 +4817,8 @@ void GameLogic::update()
 	TheGameClient->setFrame(now);
 
 	PROFILER_PLOT("LogicFrame", static_cast<int64_t>(now));
+
+	updateDynamicTimeOfDay();
 
 	// update (execute) scripts
 	{
@@ -6228,11 +6290,12 @@ void GameLogic::xfer( Xfer *xfer )
 
 	// version
 #if RETAIL_COMPATIBLE_XFER_SAVE
-	const XferVersion currentVersion = 10;
+	const XferVersion baseVersion = 10;
 #else
-	const XferVersion currentVersion = 11;
+	const XferVersion baseVersion = 11;
 #endif
-	XferVersion version = currentVersion;
+	const XferVersion currentVersion = 12;
+	XferVersion version = xfer->getXferMode() == XFER_SAVE && !isDynamicTimeOfDay() ? baseVersion : currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
 	// logic frame number
@@ -6607,6 +6670,26 @@ void GameLogic::xfer( Xfer *xfer )
   {
     m_superweaponRestriction = 0;
   }
+
+  if (version >= 12)
+  {
+    Int phase = TheGlobalData->m_timeOfDay;
+    UnsignedInt frames = phase == m_dynamicTimeOfDay ? m_timeOfDayPhaseFrames : 0;
+    xfer->xferInt(&m_timeOfDaySpeed);
+    xfer->xferUnsignedInt(&frames);
+    xfer->xferInt(&phase);
+    if (xfer->getXferMode() == XFER_LOAD)
+    {
+      m_timeOfDayPhaseFrames = frames;
+      m_dynamicTimeOfDay = phase;
+    }
+  }
+  else if (xfer->getXferMode() == XFER_LOAD)
+  {
+    m_timeOfDaySpeed = 0;
+    m_timeOfDayPhaseFrames = 0;
+    m_dynamicTimeOfDay = TIME_OF_DAY_INVALID;
+  }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -6614,6 +6697,15 @@ void GameLogic::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void GameLogic::loadPostProcess()
 {
+	if (m_timeOfDaySpeed < 0 || m_timeOfDaySpeed > GameInfo::MAX_TIME_OF_DAY_SPEED)
+	{
+		m_timeOfDaySpeed = 0;
+	}
+	if (isDynamicTimeOfDay() && m_dynamicTimeOfDay >= TIME_OF_DAY_FIRST && m_dynamicTimeOfDay < TIME_OF_DAY_COUNT)
+	{
+		TheGameClient->switchTimeOfDay(static_cast<TimeOfDay>(m_dynamicTimeOfDay));
+		TheTerrainVisual->setDynamicSkyboxTimeOfDay(static_cast<TimeOfDay>(m_dynamicTimeOfDay));
+	}
 
 	//
 	// the act of loading objects can (theoretically) as a side effect create other objects,
@@ -6864,7 +6956,20 @@ bool GameLogic::onEnableLobbyRule(GameMessage *msg)
 
 	// The host sends them on the first frames; a late one would change the rules mid-match
 	const Int rule = msg->getArgumentCount() > 0 ? msg->getArgument(0)->integer : -1;
-	if (rule < 0 || rule >= LOBBY_RULE_COUNT || getFrame() > LOGICFRAMES_PER_SECOND * 30 || !isLobbyHostSender(msg->getPlayerIndex()))
+	if (getFrame() > LOGICFRAMES_PER_SECOND * 30 || !isLobbyHostSender(msg->getPlayerIndex()))
+	{
+		return false;
+	}
+
+#if defined(GENONLINE)
+	if (rule > LOBBY_RULE_TIME_OF_DAY_SPEED_BASE &&
+		rule <= LOBBY_RULE_TIME_OF_DAY_SPEED_BASE + GameInfo::MAX_TIME_OF_DAY_SPEED && !isDynamicTimeOfDay())
+	{
+		m_timeOfDaySpeed = rule - LOBBY_RULE_TIME_OF_DAY_SPEED_BASE;
+		return true;
+	}
+#endif
+	if (rule < 0 || rule >= LOBBY_RULE_COUNT)
 	{
 		return false;
 	}
@@ -6919,7 +7024,7 @@ void GameLogic::revealMapForAllPlayers()
 //-------------------------------------------------------------------------------------------------
 void GameLogic::sendPendingLobbyRules()
 {
-	if (m_pendingLobbyRules == 0 || !isInGame() || isLoadingMap() || getFrame() == 0)
+	if ((m_pendingLobbyRules == 0 && m_pendingTimeOfDaySpeed == 0) || !isInGame() || isLoadingMap() || getFrame() == 0)
 	{
 		return;
 	}
@@ -6931,6 +7036,12 @@ void GameLogic::sendPendingLobbyRules()
 			GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_ENABLE_LOBBY_RULE);
 			msg->appendIntegerArgument(rule);
 		}
+	}
+	if (m_pendingTimeOfDaySpeed > 0)
+	{
+		GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_ENABLE_LOBBY_RULE);
+		msg->appendIntegerArgument(LOBBY_RULE_TIME_OF_DAY_SPEED_BASE + m_pendingTimeOfDaySpeed);
+		m_pendingTimeOfDaySpeed = 0;
 	}
 	m_pendingLobbyRules = 0;
 }

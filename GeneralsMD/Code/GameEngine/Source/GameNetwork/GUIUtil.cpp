@@ -38,6 +38,7 @@
 #include "GameClient/GadgetComboBox.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GadgetStaticText.h"
+#include "GameClient/GadgetSlider.h"
 #include "GameClient/GadgetCheckBox.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetCheckBox.h"
@@ -442,6 +443,77 @@ void InitLobbyTabs( LobbyTabs &tabs, GameWindow *parent, const char *layoutFilen
 	tabs.buttonGame->winHide( FALSE );
 	tabs.buttonRules->winHide( FALSE );
 	ShowLobbyTab( tabs, FALSE );
+}
+
+void TimeOfDayLobbyControls::create( GameWindow *panel, GameWindow *owner )
+{
+	check = nullptr;
+	slider = nullptr;
+	const Bool rulesTab = panel != nullptr;
+	GameWindow *parent = rulesTab ? panel : owner;
+	Int width, height;
+	parent->winGetSize(&width, &height);
+	const Int margin = height / 15;
+	const Int rowHeight = rulesTab ? height / 6 : height / 22;
+	const Int x = rulesTab ? margin : width * 53 / 100;
+	const Int y = rulesTab ? height - margin - rowHeight : height * 8 / 100;
+	const Int rowWidth = rulesTab ? width - 2 * margin : width * 36 / 100;
+	const Int checkWidth = rulesTab ? rowWidth / 2 : rowWidth * 2 / 3;
+	WinInstanceData checkData;
+	checkData.m_style = GWS_CHECK_BOX | GWS_MOUSE_TRACK;
+	checkData.m_id = TheNameKeyGenerator->nameToKey("DynamicTimeOfDayCheck");
+	check = TheWindowManager->gogoGadgetCheckbox(parent, WIN_STATUS_ENABLED | WIN_STATUS_IMAGE,
+		x, y, checkWidth, rowHeight, &checkData, owner->winGetFont(), TRUE);
+	check->winSetOwner(owner);
+
+	WinInstanceData sliderData;
+	sliderData.m_style = GWS_HORZ_SLIDER | GWS_MOUSE_TRACK;
+	sliderData.m_id = TheNameKeyGenerator->nameToKey("DynamicTimeOfDaySlider");
+	SliderData range = {};
+	range.minVal = GameInfo::NATURAL_TIME_OF_DAY_SPEED;
+	range.maxVal = GameInfo::MAX_TIME_OF_DAY_SPEED;
+	slider = TheWindowManager->gogoGadgetSlider(parent, WIN_STATUS_ENABLED | WIN_STATUS_IMAGE,
+		x + checkWidth, y, rowWidth - checkWidth, rowHeight, &sliderData, &range, owner->winGetFont(), TRUE);
+	slider->winSetOwner(owner);
+	GadgetSliderSetPosition(slider, range.minVal);
+	GadgetSliderHideValue(slider, TRUE);
+}
+
+void TimeOfDayLobbyControls::refresh( Int speed, Bool editable )
+{
+	if (!check)
+	{
+		return;
+	}
+	refreshing = TRUE;
+	GadgetCheckBoxSetChecked(check, speed > 0);
+	if (speed > 0)
+	{
+		GadgetSliderSetPosition(slider, speed);
+	}
+
+	Bool hasCaption = FALSE;
+	const UnicodeString caption = TheGameText->fetch("GUI:DynamicTimeOfDay", &hasCaption);
+	UnicodeString label;
+	label.format(L"%ls (%dx)", hasCaption ? caption.str() : L"Dynamic time of day", GadgetSliderGetPosition(slider));
+	GadgetCheckBoxSetText(check, label);
+	check->winEnable(editable);
+	slider->winEnable(editable && speed > 0);
+	refreshing = FALSE;
+}
+
+Bool TimeOfDayLobbyControls::readChange( UnsignedInt msg, const GameWindow *control, Int &speed ) const
+{
+	if (refreshing || !check || !control)
+	{
+		return FALSE;
+	}
+	if ((msg == GBM_SELECTED && control == check) || (msg == GSM_SLIDER_TRACK && control == slider))
+	{
+		speed = GadgetCheckBoxIsChecked(check) ? GadgetSliderGetPosition(slider) : 0;
+		return TRUE;
+	}
+	return FALSE;
 }
 
 void ShowLobbyTab( LobbyTabs &tabs, Bool rules )

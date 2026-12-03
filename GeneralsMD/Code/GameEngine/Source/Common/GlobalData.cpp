@@ -85,6 +85,44 @@ double GlobalData::scanExperienceBonus(const char* token)
 }
 
 //-------------------------------------------------------------------------------------------------
+static void parseAmbientTimeOfDayPair(INI *ini, void *, void *store, const void *)
+{
+	GlobalData::AmbientTimeOfDayPair pair;
+	pair.day = ini->getNextToken();
+	pair.night = ini->getNextToken();
+	static_cast<std::vector<GlobalData::AmbientTimeOfDayPair> *>(store)->push_back(pair);
+}
+
+AsciiString GlobalData::getTimeOfDayAmbientEvent( const AsciiString &event, TimeOfDay tod ) const
+{
+	const Bool night = tod == TIME_OF_DAY_NIGHT;
+	for (std::vector<AmbientTimeOfDayPair>::const_reverse_iterator it = m_ambientTimeOfDayPairs.rbegin();
+		it != m_ambientTimeOfDayPairs.rend(); ++it)
+	{
+		if (event.compareNoCase(it->day) == 0 || event.compareNoCase(it->night) == 0)
+		{
+			return night ? it->night : it->day;
+		}
+	}
+
+	if (strncmp(event.str(), "Amb_", 4) == 0)
+	{
+		const char *from = night ? "Day" : "Night";
+		const char *to = night ? "Night" : "Day";
+		const char *marker = strstr(event.str(), from);
+		if (marker != nullptr)
+		{
+			AsciiString candidate;
+			candidate.format("%.*s%s%s", static_cast<Int>(marker - event.str()), event.str(), to, marker + strlen(from));
+			if (TheAudio->findAudioEventInfo(candidate) != nullptr)
+			{
+				return candidate;
+			}
+		}
+	}
+	return event;
+}
+
 static void parseExperienceBonus(INI* ini, void* instance, void* store, const void* userData)
 {
 	*(double*)store = GlobalData::scanExperienceBonus(ini->getNextToken());
@@ -602,6 +640,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "Weather",									INI::parseIndexList,	WeatherNames,			offsetof( GlobalData, m_weather ) },
 	{ "MakeTrackMarks",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_makeTrackMarks ) },
 	{ "HideGarrisonFlags",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_hideGarrisonFlags ) },
+	{ "AmbientTimeOfDayPair", parseAmbientTimeOfDayPair, nullptr, offsetof( GlobalData, m_ambientTimeOfDayPairs ) },
 	{ "ForceModelsToFollowTimeOfDay",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowTimeOfDay ) },
 	{ "ForceModelsToFollowWeather",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowWeather ) },
 
@@ -1377,6 +1416,23 @@ GlobalData::GlobalData()
 	m_makeTrackMarks = FALSE;
 	m_hideGarrisonFlags = FALSE;
 	m_forceModelsToFollowTimeOfDay = true;
+
+	static const char *const ambientPairs[][2] =
+	{
+		{ "Amb_JungleDayDenseAmbientLoop", "Amb_JungleNightAmbientLoop" },
+		{ "Amb_JungleDayDenseAmbientLoop2", "Amb_JungleNightAmbientLoop2" },
+		{ "Amb_DesertNatureDayInsects", "Amb_DesertNatureNightInsectLoop" },
+		{ "Amb_DesertNatureWindThinLoop", "Amb_DesertNatureWindNight" },
+		{ "Amb_DesertVillageDayWallaLoop", "Amb_DesertVillageNightMenLoop" },
+		{ "Amb_DesertVillageDayWallaLoop2", "Amb_DesertVillageNightDrummerLoop" },
+	};
+	for (UnsignedInt i = 0; i < ARRAY_SIZE(ambientPairs); ++i)
+	{
+		AmbientTimeOfDayPair pair;
+		pair.day = ambientPairs[i][0];
+		pair.night = ambientPairs[i][1];
+		m_ambientTimeOfDayPairs.push_back(pair);
+	}
 	m_forceModelsToFollowWeather = true;
 
 	m_partitionCellSize = 0.0f;

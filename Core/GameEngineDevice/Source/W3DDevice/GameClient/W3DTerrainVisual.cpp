@@ -1375,6 +1375,34 @@ UnsignedInt W3DTerrainVisual::cycleSkyboxPreset()
 #endif
 
 /// Replace the skybox texture
+#if RTS_ZEROHOUR
+void W3DTerrainVisual::setDynamicSkyboxTimeOfDay( TimeOfDay tod )
+{
+	if (!m_waterRenderObject || m_skyboxPresetIndex != 0)
+	{
+		return;
+	}
+
+	const AsciiString *const mapNames[NumSkyboxTextures] =
+	{
+		&TheWaterTransparency->m_skyboxTextureN, &TheWaterTransparency->m_skyboxTextureE,
+		&TheWaterTransparency->m_skyboxTextureS, &TheWaterTransparency->m_skyboxTextureW,
+		&TheWaterTransparency->m_skyboxTextureT
+	};
+	const Int preset = tod == TIME_OF_DAY_NIGHT ? 1 : 0;
+	AsciiString target[NumSkyboxTextures];
+	const AsciiString *oldNames[NumSkyboxTextures];
+	const AsciiString *newNames[NumSkyboxTextures];
+	for (Int i = 0; i < NumSkyboxTextures; ++i)
+	{
+		oldNames[i] = m_currentSkyboxTexNames[i].isEmpty() ? mapNames[i] : &m_currentSkyboxTexNames[i];
+		target[i] = TheSkyboxPresets[preset][i];
+		newNames[i] = &target[i];
+	}
+	replaceSkyboxTextures(oldNames, newNames);
+}
+#endif
+
 void W3DTerrainVisual::replaceSkyboxTextures(const AsciiString *oldTexName[5], const AsciiString *newTexName[5])
 {
 	if (m_waterRenderObject)
