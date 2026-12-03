@@ -73,7 +73,6 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Weapon.h"
 
-#include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/AssistedTargetingUpdate.h"
 #include "GameLogic/Module/JetAIUpdate.h"
@@ -2822,37 +2821,6 @@ static void clipToTerrainExtent(Coord3D& approachTargetPos)
 	}
 }
 
-static void keepAircraftApproachOnMap(const Object *source, const Coord3D& targetPos, Coord3D& approachPos)
-{
-	const AIUpdateInterface *ai = source->getAI();
-	const Locomotor *locomotor = ai ? ai->getCurLocomotor() : nullptr;
-	if (!source->isKindOf(KINDOF_AIRCRAFT) || !locomotor || locomotor->getAppearance() != LOCO_WINGS)
-	{
-		return;
-	}
-
-	Region3D bounds;
-	TheTerrainLogic->getExtent(&bounds);
-	if (!bounds.containsWithin(targetPos.asCoord2D()) || bounds.containsWithin(approachPos.asCoord2D()))
-	{
-		return;
-	}
-
-	// Reflect the approach around the target to preserve firing distance at the border.
-	if (approachPos.x <= bounds.lo.x || approachPos.x >= bounds.hi.x)
-	{
-		approachPos.x = targetPos.x - (approachPos.x - targetPos.x);
-	}
-	if (approachPos.y <= bounds.lo.y || approachPos.y >= bounds.hi.y)
-	{
-		approachPos.y = targetPos.y - (approachPos.y - targetPos.y);
-	}
-	if (!bounds.containsWithin(approachPos.asCoord2D()))
-	{
-		clipToTerrainExtent(approachPos);
-	}
-}
-
 //-------------------------------------------------------------------------------------------------
 // When a weapon bonus changes mid-reload the reload duration changes underneath us. Rather than
 // restarting the timer (which lets a bonus toggle grant an instant shot, or unfairly costs time
@@ -3055,7 +3023,6 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 
 	// compute unit direction vector from us to our victim
 	const Coord3D *targetPos;
-	Coord3D positionTarget;
 	Coord3D dir;
 	if (target)
 	{
@@ -3064,8 +3031,7 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 	}
 	else if (pos)
 	{
-		positionTarget = *pos;
-		targetPos = &positionTarget;
+		targetPos = pos;
 		ThePartitionManager->getVectorTo( rangeSrc, pos, ATTACK_RANGE_CALC_TYPE, dir );
 		// Flip the vector to get from source to pos.
 		dir.x = -dir.x;
@@ -3127,7 +3093,6 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 		approachTargetPos.y = attackRange * dir.y + targetPos->y;
 		approachTargetPos.z = attackRange * dir.z + targetPos->z;
 		///@todo - make sure we can get to the approach position.
-		keepAircraftApproachOnMap(source, *targetPos, approachTargetPos);
 		clipToTerrainExtent(approachTargetPos);
 		return false;
 	}
@@ -3174,10 +3139,9 @@ Bool Weapon::computeApproachTarget(const Object *source, const Object *target, c
 		approachTargetPos.y = attackRange * dir.y + targetPos->y;
 		approachTargetPos.z = attackRange * dir.z + targetPos->z;
 
-		keepAircraftApproachOnMap(source, *targetPos, approachTargetPos);
 		if (source->getAI() && source->getAI()->isAircraftThatAdjustsDestination()) {
 			// Adjust the target so that we are not stacked atop another aircraft.
-			TheAI->pathfinder()->adjustTargetDestination(source, target, target ? pos : targetPos, this, &approachTargetPos);
+			TheAI->pathfinder()->adjustTargetDestination(source, target, pos, this, &approachTargetPos);
 		}
 
 		return false;
