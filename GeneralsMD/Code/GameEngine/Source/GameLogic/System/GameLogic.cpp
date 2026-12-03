@@ -4739,7 +4739,6 @@ void GameLogic::updateDynamicTimeOfDay()
 			TheGameClient->setTimeOfDay(current);
 		}
 		m_dynamicTimeOfDay = current;
-		TheTerrainVisual->setDynamicSkyboxTimeOfDay(current);
 		m_timeOfDayPhaseFrames = 0;
 	}
 
@@ -4756,7 +4755,6 @@ void GameLogic::updateDynamicTimeOfDay()
 		if (TheGameClient->switchTimeOfDay(next))
 		{
 			m_dynamicTimeOfDay = next;
-			TheTerrainVisual->setDynamicSkyboxTimeOfDay(next);
 		}
 	}
 }
@@ -6704,7 +6702,6 @@ void GameLogic::loadPostProcess()
 	if (isDynamicTimeOfDay() && m_dynamicTimeOfDay >= TIME_OF_DAY_FIRST && m_dynamicTimeOfDay < TIME_OF_DAY_COUNT)
 	{
 		TheGameClient->switchTimeOfDay(static_cast<TimeOfDay>(m_dynamicTimeOfDay));
-		TheTerrainVisual->setDynamicSkyboxTimeOfDay(static_cast<TimeOfDay>(m_dynamicTimeOfDay));
 	}
 
 	//
