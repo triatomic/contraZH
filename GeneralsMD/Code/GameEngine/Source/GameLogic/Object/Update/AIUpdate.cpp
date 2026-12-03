@@ -98,6 +98,7 @@ AIUpdateModuleData::AIUpdateModuleData()
 	for (int i = 0; i < MAX_TURRETS; i++)
 		m_turretData[i] = nullptr;
 	m_autoAcquireEnemiesWhenIdle = 0;
+	m_targetAcquisitionScan = TARGET_ACQUISITION_INHERIT;
 	m_moodAttackCheckRate = LOGICFRAMES_PER_SECOND * 2;
 #ifdef ALLOW_SURRENDER
 	m_surrenderDuration = LOGICFRAMES_PER_SECOND * 120;
@@ -178,6 +179,7 @@ struct AttackAngleData
 		{	"Turret6",										AIUpdateModuleData::parseTurret,	NULL, offsetof(AIUpdateModuleData, m_turretData[5]) },
 		{	"Turret7",										AIUpdateModuleData::parseTurret,	NULL, offsetof(AIUpdateModuleData, m_turretData[6]) },
 		{	"Turret8",										AIUpdateModuleData::parseTurret,	NULL, offsetof(AIUpdateModuleData, m_turretData[7]) },
+		{ "TargetAcquisitionScan", INI::parseIndexList, TheTargetAcquisitionScanNames, offsetof(AIUpdateModuleData, m_targetAcquisitionScan) },
 		{ "AutoAcquireEnemiesWhenIdle", INI::parseBitString32, TheAutoAcquireEnemiesNames, offsetof(AIUpdateModuleData, m_autoAcquireEnemiesWhenIdle) },
 		{ "MoodAttackCheckRate",				INI::parseDurationUnsignedInt,		nullptr, offsetof(AIUpdateModuleData, m_moodAttackCheckRate) },
 #ifdef ALLOW_SURRENDER
@@ -5852,7 +5854,7 @@ Object *AIUpdateInterface::getHigherPriorityAircraft(const Object *groundTarget)
 /**
  * Return the next object that our mood suggests we should attack.
  */
-Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle )
+Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret )
 {
 	Object *obj = getObject();
 
@@ -6050,8 +6052,36 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		flags |= AI::UNFOGGED;
 	}
 
+	const TargetAcquisitionScanType scan = d->m_targetAcquisitionScan == TARGET_ACQUISITION_INHERIT ?
+		TheAI->getAiData()->m_targetAcquisitionScan : d->m_targetAcquisitionScan;
+	Vector3 aimDirection;
+	if (scan == TARGET_ACQUISITION_AIM)
+	{
+		Real yaw = 0.0f;
+		Real pitch = 0.0f;
+		if (scanningTurret)
+		{
+			yaw = scanningTurret->getTurretAngle();
+			pitch = scanningTurret->getTurretPitch();
+		}
+		else
+		{
+			WeaponSlotType slot;
+			if (obj->getCurrentWeapon(&slot))
+			{
+				getWhichTurretForWeaponSlot(slot, &yaw, &pitch);
+			}
+		}
+
+		Matrix3D localAim(true);
+		localAim.In_Place_Pre_Rotate_Y(-pitch);
+		localAim.In_Place_Pre_Rotate_Z(yaw);
+		Matrix3D::Rotate_Vector(*obj->getTransformMatrix(), localAim.Get_X_Vector(), &aimDirection);
+	}
+
 	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
-		requireAircraftInRange ? &attackMoveAircraft : nullptr);
+		requireAircraftInRange ? &attackMoveAircraft : nullptr,
+		scan == TARGET_ACQUISITION_AIM ? &aimDirection : nullptr);
 
 /*
 DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %s finds %s %08lx",

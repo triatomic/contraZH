@@ -581,6 +581,15 @@ Each breaks stealth for one frame; `StealthDelay` decides when it can cloak agai
 
 ## AIUpdateInterface
 
+### Target acquisition scan
+
+Set `TargetAcquisitionScan = AIM` in the `AIData` block in `AIData.ini` to enable aim-based automatic target scans globally. The global default is `CLOSEST`, which uses retail selection.
+
+An object's `AIUpdateInterface` block can set `TargetAcquisitionScan` to `AIM`, `CLOSEST`, or `INHERIT`. Omit the field to inherit the global setting.
+
+`AIM` selects the eligible enemy with the smallest 3D angle from the turret's current aim or the chassis forward axis for a fixed weapon. A turret scanning independently uses its own aim. Distance breaks angular ties. Script attack priorities of zero still exclude targets.
+
+
 New `AutoAcquireEnemiesWhenIdle` value:
 * `NOTWHILEMOVING` - the object will not shoot on the move. Intended for artillery that has to be stationary
 to fire, which previously had to be faked in other ways.
