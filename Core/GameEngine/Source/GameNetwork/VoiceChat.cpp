@@ -57,6 +57,10 @@ enum
 	STALE_FRAMES_MS = 300,
 	TALKING_SHOWN_MS = 300,
 	RETRY_MS = 5000,
+	MIC_TEST_KEEP_MS = 1000,	// a menu that closed without a word cannot leave the test running
+	MIC_BOOST = 3,					// the factor of the boost option
+	LEVEL_FULL = 1000,			// the microphone level at 0 dB
+	LEVEL_FALL = 40,				// how far the level may drop per frame
 	BUSY_WAIT_MS = 10,
 	IDLE_WAIT_MS = 200
 };
@@ -118,6 +122,7 @@ struct VoiceChatState
 
 	// Main thread only.
 	UnsignedInt lastRefreshMs;
+	UnsignedInt micTestMs;
 	DisplayString *talkersString;
 
 	// Set once before the worker starts.
@@ -125,8 +130,13 @@ struct VoiceChatState
 	HANDLE thread;
 	HANDLE wake;
 	volatile LONG quit;
-	Int volumePercent;
-	Int micGainPercent;
+	OpusDecoder *testDecoder;
+
+	// Written by the main thread, read by the worker.
+	volatile LONG receivePercent;
+	volatile LONG transmitPercent;	///< the boost is multiplied in
+	volatile LONG micTest;
+	volatile LONG micLevel;					///< written by the worker
 
 	// Worker thread only.
 	SOCKET sock;
@@ -612,24 +622,70 @@ static void startCapture(VoiceChatState &s, UnsignedInt now)
 	s.capturing = TRUE;
 }
 
-static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, UnsignedInt now)
+// A null frame writes silence.
+static void writePlayFrame(VoiceChatState &s, const Short *pcm);
+static Bool openPlayback(VoiceChatState &s, UnsignedInt now);
+static Int countQueuedPlayBuffers(const VoiceChatState &s);
+
+// Plays the frame as a listener would get it, through the codec.
+static void playTestFrame(VoiceChatState &s, const UnsignedByte *payload, Int len, UnsignedInt now)
 {
-	if (s.micGainPercent != 100)
+	Short pcm[FRAME_SAMPLES];
+	if (s.testDecoder == nullptr || opus_decode(s.testDecoder, payload, len, pcm, FRAME_SAMPLES, 0) != FRAME_SAMPLES)
 	{
-		for (Int i = 0; i < FRAME_SAMPLES; ++i)
+		return;
+	}
+	if (!openPlayback(s, now))
+	{
+		return;
+	}
+	if (countQueuedPlayBuffers(s) == 0)
+	{
+		for (Int i = 0; i < PLAY_LEAD - 1; ++i)
 		{
-			pcm[i] = (Short)clamp(-32768, pcm[i] * s.micGainPercent / 100, 32767);
+			writePlayFrame(s, nullptr);
 		}
+	}
+	const Int volume = s.receivePercent;
+	for (Int k = 0; k < FRAME_SAMPLES; ++k)
+	{
+		pcm[k] = (Short)clamp(-32768, pcm[k] * volume / 100, 32767);
+	}
+	writePlayFrame(s, pcm);
+}
+
+static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, Bool test, UnsignedInt now)
+{
+	const Int gain = s.transmitPercent;
+	Real sum = 0.0f;
+	for (Int i = 0; i < FRAME_SAMPLES; ++i)
+	{
+		if (gain != 100)
+		{
+			pcm[i] = (Short)clamp(-32768, pcm[i] * gain / 100, 32767);
+		}
+		sum += (Real)pcm[i] * (Real)pcm[i];
+	}
+	const Real rms = sqrtf(sum / (Real)FRAME_SAMPLES);
+
+	// The meter covers the 60 dB below full scale and falls slowly, so short peaks stay readable.
+	const Real decibels = rms > 1.0f ? 20.0f * log10f(rms / 32768.0f) : -100.0f;
+	const Int level = (Int)(clamp(0.0f, (decibels + 60.0f) / 60.0f, 1.0f) * (Real)LEVEL_FULL);
+	InterlockedExchange(&s.micLevel, max(level, (Int)s.micLevel - LEVEL_FALL));
+
+	if (test)
+	{
+		UnsignedByte payload[MAX_PAYLOAD];
+		const Int bytes = opus_encode(s.encoder, pcm, FRAME_SAMPLES, payload, MAX_PAYLOAD);
+		if (bytes > 0)
+		{
+			playTestFrame(s, payload, bytes, now);
+		}
+		return;
 	}
 
 	if (openMic)
 	{
-		Real sum = 0.0f;
-		for (Int i = 0; i < FRAME_SAMPLES; ++i)
-		{
-			sum += (Real)pcm[i] * (Real)pcm[i];
-		}
-		const Real rms = sqrtf(sum / (Real)FRAME_SAMPLES);
 		if (rms > max(OPEN_MIC_MIN_RMS, s.noiseFloor * 3.0f))
 		{
 			s.talkUntilMs = now + OPEN_MIC_HANG_MS;
@@ -670,7 +726,7 @@ static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, Unsig
 	s.localTalkMs = now;
 }
 
-static void updateCapture(VoiceChatState &s, Bool run, Bool openMic, UnsignedInt now)
+static void updateCapture(VoiceChatState &s, Bool run, Bool openMic, Bool test, UnsignedInt now)
 {
 	if (run && !s.capturing)
 	{
@@ -682,6 +738,7 @@ static void updateCapture(VoiceChatState &s, Bool run, Bool openMic, UnsignedInt
 	}
 	if (!s.capturing)
 	{
+		InterlockedExchange(&s.micLevel, 0);
 		return;
 	}
 
@@ -694,7 +751,7 @@ static void updateCapture(VoiceChatState &s, Bool run, Bool openMic, UnsignedInt
 		}
 		if (hdr.dwBytesRecorded == FRAME_BYTES)
 		{
-			sendCapturedFrame(s, (Short *)hdr.lpData, openMic, now);
+			sendCapturedFrame(s, (Short *)hdr.lpData, openMic, test, now);
 		}
 		waveInAddBuffer(s.waveIn, &hdr, sizeof(WAVEHDR));
 		s.captureNext = (s.captureNext + 1) % CAPTURE_BUFFERS;
@@ -756,7 +813,6 @@ static Int countQueuedPlayBuffers(const VoiceChatState &s)
 	return queued;
 }
 
-// A null frame writes silence.
 static void writePlayFrame(VoiceChatState &s, const Short *pcm)
 {
 	for (Int i = 0; i < PLAY_BUFFERS; ++i)
@@ -816,9 +872,10 @@ static void updatePlayback(VoiceChatState &s, UnsignedInt now)
 		}
 
 		Short out[FRAME_SAMPLES];
+		const Int volume = s.receivePercent;
 		for (Int k = 0; k < FRAME_SAMPLES; ++k)
 		{
-			out[k] = (Short)clamp(-32768, mix[k] * s.volumePercent / 100, 32767);
+			out[k] = (Short)clamp(-32768, mix[k] * volume / 100, 32767);
 		}
 		writePlayFrame(s, out);
 		++queued;
@@ -844,7 +901,8 @@ static Bool workerTick(VoiceChatState &s, UnsignedInt now)
 		lanIP = s.lanIP;
 	}
 
-	if (peerCount == 0)
+	const Bool test = s.micTest != 0;
+	if (peerCount == 0 && !test)
 	{
 		closeCapture(s);
 		closePlayback(s);
@@ -852,7 +910,7 @@ static Bool workerTick(VoiceChatState &s, UnsignedInt now)
 		return FALSE;
 	}
 
-	if (online)
+	if (online || peerCount == 0)
 	{
 		closeSocket(s);
 	}
@@ -868,8 +926,12 @@ static Bool workerTick(VoiceChatState &s, UnsignedInt now)
 	{
 		s.talkUntilMs = now + KEY_TAIL_MS;
 	}
-	updateCapture(s, listener && (openMic || now < s.talkUntilMs), openMic, now);
-	updatePlayback(s, now);
+	updateCapture(s, test || (listener && (openMic || now < s.talkUntilMs)), openMic, test, now);
+	// The test owns the output device, so the other players stay silent while it runs.
+	if (!test)
+	{
+		updatePlayback(s, now);
+	}
 	return TRUE;
 }
 
@@ -1000,11 +1062,12 @@ VoiceChat::VoiceChat()
 	s.waveOut = nullptr;
 	s.playRetryMs = 0;
 
-	OptionPreferences pref;
-	s.volumePercent = clamp(0, pref.getInt("VoiceChatVolume", 100), 400);
-	s.micGainPercent = clamp(0, pref.getInt("VoiceChatMicGain", 100), 400);
+	s.micTest = 0;
+	s.micLevel = 0;
+	reloadLevels();
 
 	Int error = 0;
+	s.testDecoder = opus_decoder_create(SAMPLE_RATE, 1, &error);
 	s.encoder = opus_encoder_create(SAMPLE_RATE, 1, OPUS_APPLICATION_VOIP, &error);
 	if (s.encoder != nullptr)
 	{
@@ -1039,6 +1102,10 @@ VoiceChat::~VoiceChat()
 	{
 		opus_encoder_destroy(s.encoder);
 	}
+	if (s.testDecoder != nullptr)
+	{
+		opus_decoder_destroy(s.testDecoder);
+	}
 	if (s.talkersString != nullptr && TheDisplayStringManager != nullptr)
 	{
 		TheDisplayStringManager->freeDisplayString(s.talkersString);
@@ -1051,6 +1118,10 @@ void VoiceChat::update()
 {
 	VoiceChatState &s = *m_state;
 	const UnsignedInt now = timeGetTime();
+	if (s.micTest != 0 && now - s.micTestMs > MIC_TEST_KEEP_MS)
+	{
+		setMicTest(FALSE);
+	}
 	{
 		VoiceLock lock(s);
 		if (now - s.lastRefreshMs >= PEER_REFRESH_MS)
@@ -1090,6 +1161,39 @@ void VoiceChat::update()
 void VoiceChat::onPacket(VoicePeerID sender, const UnsignedByte *data, Int len)
 {
 	handlePacket(*m_state, sender, data, len);
+}
+
+void VoiceChat::setLevels(Int receivePercent, Int transmitPercent, Bool micBoost)
+{
+	VoiceChatState &s = *m_state;
+	InterlockedExchange(&s.receivePercent, clamp(0, receivePercent, 200));
+	InterlockedExchange(&s.transmitPercent, clamp(0, transmitPercent, 200) * (micBoost ? MIC_BOOST : 1));
+}
+
+void VoiceChat::reloadLevels()
+{
+	OptionPreferences pref;
+	setLevels(pref.getVoiceChatVolume(), pref.getVoiceChatMicGain(), pref.getVoiceMicBoostEnabled());
+}
+
+void VoiceChat::setMicTest(Bool on)
+{
+	VoiceChatState &s = *m_state;
+	s.micTestMs = timeGetTime();
+	if (InterlockedExchange(&s.micTest, on ? 1 : 0) != (on ? 1 : 0))
+	{
+		SetEvent(s.wake);
+	}
+}
+
+Bool VoiceChat::isMicTest() const
+{
+	return m_state->micTest != 0;
+}
+
+Real VoiceChat::getMicLevel() const
+{
+	return (Real)m_state->micLevel / (Real)LEVEL_FULL;
 }
 
 void VoiceChat::draw()

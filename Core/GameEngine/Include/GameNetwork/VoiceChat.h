@@ -19,6 +19,12 @@ public:
 
 	void onPacket(VoicePeerID sender, const UnsignedByte *data, Int len);	///< A voice packet from the online mesh.
 
+	void setLevels(Int receivePercent, Int transmitPercent, Bool micBoost);	///< Takes effect at once and saves nothing.
+	void reloadLevels();							///< Reads the levels back from Options.ini.
+	void setMicTest(Bool on);					///< Plays the microphone back to the local player and sends nothing. Ends unless set again every second.
+	Bool isMicTest() const;
+	Real getMicLevel() const;					///< 0 to 1 over the last 60 dB, 0 while the microphone is closed.
+
 private:
 	VoiceChatState *m_state;
 };

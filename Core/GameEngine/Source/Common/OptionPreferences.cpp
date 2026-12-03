@@ -758,6 +758,24 @@ Bool OptionPreferences::getVoiceOpenMicEnabled(void) const
 	return getBool("VoiceOpenMic", FALSE);
 }
 
+// Options.ini: VoiceChatVolume = 0 to 200, the playback level of the other players in percent.
+Int OptionPreferences::getVoiceChatVolume(void) const
+{
+	return clamp(0, getInt("VoiceChatVolume", 100), 200);
+}
+
+// Options.ini: VoiceChatMicGain = 0 to 200, the microphone level in percent.
+Int OptionPreferences::getVoiceChatMicGain(void) const
+{
+	return clamp(0, getInt("VoiceChatMicGain", 100), 200);
+}
+
+// Options.ini: VoiceMicBoost = Yes triples the microphone level.
+Bool OptionPreferences::getVoiceMicBoostEnabled(void) const
+{
+	return getBool("VoiceMicBoost", FALSE);
+}
+
 // TheSuperHackers @feature Options.ini: CastMode = Normal | QuickCast | QuickCastWithIndicator
 CastMode OptionPreferences::getCastMode(void) const
 {

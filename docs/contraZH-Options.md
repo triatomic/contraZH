@@ -450,8 +450,24 @@ Each player sends their voice straight to the players who may hear it, and no se
 
 * `VoiceChat = Yes` - (No sends nothing and plays nothing.)
 * `VoiceOpenMic = No` - (No sends while the voice chat key is held. Yes sends whenever you speak.)
-* `VoiceChatVolume = 100` - (Percent, 0 to 400. The volume of the other players' voices.)
-* `VoiceChatMicGain = 100` - (Percent, 0 to 400. Boosts or lowers your microphone.)
+* `VoiceChatVolume = 100` - (Percent, 0 to 200. The volume of the other players' voices.)
+* `VoiceChatMicGain = 100` - (Percent, 0 to 200. Raises or lowers your microphone.)
+* `VoiceMicBoost = No` - (Yes triples the microphone level, for a quiet microphone.)
+
+The tabbed Options menu shows them on the Audio page:
+
+| Control | Setting |
+| --- | --- |
+| Enable voice chat | `VoiceChat` |
+| Voice activated / Push to talk | `VoiceOpenMic`, one switch shown as two boxes |
+| Receive volume | `VoiceChatVolume` |
+| Transmit volume | `VoiceChatMicGain` |
+| Boost microphone gain | `VoiceMicBoost` |
+| Test | Plays your microphone back to you through the voice codec |
+
+The bar beside **Test** shows the microphone level after the transmit volume and the boost, which is
+what the other players get. It covers the loudest 60 dB and turns red close to clipping. Outside the
+test it moves whenever the microphone is open in a lobby or a match.
 
 Notes:
 * In a game lobby every player hears every other player. During a match only teammates hear each
@@ -465,9 +481,13 @@ A mouse button does not work as this key.
 going through load screens. Online voice pauses while the game is loading, because the online
 connections only move on the game's main thread.
 * On LAN the voice uses UDP port 8089 beside the game's 8088.
-* The volume and microphone gain are read at launch and have no menu control.
-* The single-page Options menu makes the two checkboxes itself. A tabbed `OptionsMenu.wnd` needs
-`CheckVoiceChat` and `CheckVoiceOpenMic` checkboxes of its own.
+* The sliders and the boost are heard at once. **Accept** saves them and **Back** restores the saved levels.
+* The test sends nothing, and the other players' voices are silent while it runs. It stops when
+the Audio page is left.
+* The single-page Options menu makes the first two checkboxes itself and has none of the other
+controls. A tabbed `OptionsMenu.wnd` holds `CheckVoiceChat`, `CheckVoiceOpenMic`,
+`CheckVoicePushToTalk`, `CheckVoiceMicBoost`, `SliderVoiceReceive`, `SliderVoiceTransmit` (both 0 to
+200), `ButtonVoiceTest` and a plain `VoiceLevelBar` window. Each one is optional.
 * A build configured with `RTS_BUILD_OPTION_VOICE_CHAT=OFF` has no voice chat and does not fetch Opus.
 
 ## Clipboard paste

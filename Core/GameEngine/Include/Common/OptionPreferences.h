@@ -325,6 +325,9 @@ public:
 	Bool getSidePowersEnabled() const;
 	Bool getVoiceChatEnabled() const;
 	Bool getVoiceOpenMicEnabled() const;
+	Int getVoiceChatVolume() const;
+	Int getVoiceChatMicGain() const;
+	Bool getVoiceMicBoostEnabled() const;
 
 	Real getGameWindowTransitionSpeedMultiplier() const;
 
