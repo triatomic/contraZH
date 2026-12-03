@@ -3,6 +3,13 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Aircraft force-fire stays on target near map edges
+
+Aircraft aim at the selected ground point when ordered to force-fire near a map
+edge or corner.
+
+This changes the simulation and can change older replay playback.
+
 ## Helicopters land for pilots
 
 When an eligible pilot orders entry, an idle helicopter descends and waits for
