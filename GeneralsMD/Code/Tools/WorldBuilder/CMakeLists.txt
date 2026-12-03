@@ -617,13 +617,7 @@ if(RTS_ENABLE_WORLDBUILDER_QT)
         target_compile_definitions(z_worldbuilder PRIVATE WB_QT_KEYDEBUG)
     endif()
 
-    # A static Qt links its plugins into the exe; this keeps the set windeployqt ships.
-    qt5_import_plugins(z_worldbuilder
-        INCLUDE_BY_TYPE platforms Qt5::QWindowsIntegrationPlugin
-        INCLUDE_BY_TYPE styles Qt5::QWindowsVistaStylePlugin
-        EXCLUDE_BY_TYPE generic platformthemes)
-
-    # The exe's PCH redefines new, which breaks the Qt headers in the plugin import sources.
+    # The exe's PCH redefines new, which breaks the Qt headers in the plugin import sources of a static Qt.
     foreach(_wb_qt_plugin ${Qt5Gui_PLUGINS} ${Qt5Widgets_PLUGINS})
         get_target_property(_wb_qt_import ${_wb_qt_plugin} INTERFACE_SOURCES)
         if(_wb_qt_import)
