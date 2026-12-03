@@ -443,6 +443,65 @@ Notes:
 * Shift+click queues five units. Shift+click a queue entry cancels all of that type; Shift+click a
 passenger cameo unloads all of that type.
 
+## Voice chat
+
+Peer to peer voice chat for LAN games and for the [Generals Online build](contraZH-Generals-Online.md#voice-chat).
+Each player sends their voice straight to the players who may hear it, and no server takes part.
+
+* `VoiceChat = Yes` - (No sends nothing and plays nothing.)
+* `VoiceOpenMic = No` - (No sends while the voice chat key is held. Yes sends whenever you speak.)
+* `VoiceTalkAll = No` - (Yes sends your voice to every player of a match. No sends it to your allies.)
+* `VoiceChatVolume = 100` - (Percent, 0 to 200. The volume of the other players' voices.)
+* `VoiceChatMicGain = 100` - (Percent, 0 to 200. Raises or lowers your microphone.)
+* `VoiceMicBoost = No` - (Yes triples the microphone level, for a quiet microphone.)
+
+The tabbed Options menu shows them on the Audio page:
+
+| Control | Setting |
+| --- | --- |
+| Enable voice chat | `VoiceChat` |
+| Voice activated / Push to talk | `VoiceOpenMic`, one switch shown as two boxes |
+| Talk to everyone in a match | `VoiceTalkAll` |
+| Receive volume | `VoiceChatVolume` |
+| Transmit volume | `VoiceChatMicGain` |
+| Boost microphone gain | `VoiceMicBoost` |
+| Test | Plays your microphone back to you through the voice codec |
+
+The bar beside **Test** shows the microphone level after the transmit volume and the boost, which is
+what the other players get. It covers the loudest 60 dB and turns red close to clipping. Outside the
+test it moves whenever the microphone is open in a lobby or a match.
+
+Notes:
+* In a game lobby every player hears every other player. During a match only teammates hear each
+other, and observers hear observers. A player without a team talks to nobody.
+* With `VoiceTalkAll` on, a player's voice reaches every player and observer of the match. Each
+player sets it for their own voice. An observer still reaches only observers.
+* A microphone button sits at the right end of each player's name in the LAN and Generals Online
+game lobbies and in the diplomacy dialog. A click mutes that player's voice for you, and another
+click brings it back. The button turns green while the player talks and shows a red stroke while
+muted. It appears only for a player whose game has voice chat. A mute lasts until the game closes.
+* The voice chat key is **Voice chat (hold)** on the Hotkeys screen, `VOICE_TALK` in `Hotkeys.ini`.
+The default is V. Its modifier keys must be held, and other held modifiers do not block it. A
+mouse button works as this key too. V still types into a chat line that has the focus, and it
+still presses a command button whose hotkey is V.
+* The players who talk show at the left edge of the screen, one line per player in the player's
+house color, as the first 7 characters of the name with the army in brackets.
+* The game uses the Windows default microphone and playback device.
+* LAN voice needs each player on their own PC. Two copies of the game on one PC share an address
+and get no voice between them.
+* The microphone, the speakers and the LAN socket run on their own thread, so LAN voice keeps
+going through load screens. Online voice pauses while the game is loading, because the online
+connections only move on the game's main thread.
+* On LAN the voice uses UDP port 8089 beside the game's 8088.
+* The sliders and the boost are heard at once. **Accept** saves them and **Back** restores the saved levels.
+* The test sends nothing, and the other players' voices are silent while it runs. It stops when
+the Audio page is left.
+* The single-page Options menu makes the first two checkboxes itself and has none of the other
+controls. A tabbed `OptionsMenu.wnd` holds `CheckVoiceChat`, `CheckVoiceOpenMic`,
+`CheckVoicePushToTalk`, `CheckVoiceTalkAll`, `CheckVoiceMicBoost`, `SliderVoiceReceive`, `SliderVoiceTransmit` (both 0 to
+200), `ButtonVoiceTest` and a plain `VoiceLevelBar` window. Each one is optional.
+* A build configured with `RTS_BUILD_OPTION_VOICE_CHAT=OFF` has no voice chat and does not fetch Opus.
+
 ## Clipboard paste
 
 `Ctrl + V` pastes into any text field: in game chat (Enter, Shift+Enter for allies), lobby chat,

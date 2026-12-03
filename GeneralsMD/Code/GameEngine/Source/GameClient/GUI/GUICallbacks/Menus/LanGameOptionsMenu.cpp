@@ -61,6 +61,7 @@
 #include "Common/MultiplayerSettings.h"
 #include "GameClient/GameText.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/VoiceChat.h"
 #if defined(GENONLINE)
 #include "Common/LocalApiLobby.h"
 #endif
@@ -962,6 +963,9 @@ void InitLanGameGadgets()
 		comboBoxPlayer[i] = TheWindowManager->winGetWindowFromId( parentLanGameOptions, comboBoxPlayerID[i] );
 		GadgetComboBoxReset(comboBoxPlayer[i]);
 		GadgetComboBoxGetEditBox(comboBoxPlayer[i])->winSetTooltipFunc(playerTooltip);
+#if defined(RTS_VOICE_CHAT)
+		CreateVoiceMuteButton(comboBoxPlayer[i], i);
+#endif
 
 		if(localSlotNum != i)
 		{

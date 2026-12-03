@@ -1790,6 +1790,9 @@ GlobalData::GlobalData()
 	m_smartCommandGroup = TRUE;
 	m_buildQueueBar = TRUE;
 	m_sidePowers = FALSE;
+	m_voiceChat = TRUE;
+	m_voiceOpenMic = FALSE;
+	m_voiceTalkAll = FALSE;
 	m_actionLineMode = ActionLineMode_Default;
 	m_doubleClickAttackMove = FALSE;
 	m_facingDrag = TRUE;		// on by default (the Options check box turns it off)
@@ -2212,6 +2215,9 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_smartCommandGroup = optionPref.getSmartCommandGroupEnabled();
 	TheWritableGlobalData->m_buildQueueBar = optionPref.getBuildQueueBarEnabled();
 	TheWritableGlobalData->m_sidePowers = optionPref.getSidePowersEnabled();
+	TheWritableGlobalData->m_voiceChat = optionPref.getVoiceChatEnabled();
+	TheWritableGlobalData->m_voiceOpenMic = optionPref.getVoiceOpenMicEnabled();
+	TheWritableGlobalData->m_voiceTalkAll = optionPref.getVoiceTalkAllEnabled();
 	TheWritableGlobalData->m_actionLineMode = optionPref.getActionLineMode();
 	TheWritableGlobalData->m_jpegQuality = optionPref.getJpegQuality();
 	TheWritableGlobalData->m_keyboardScrollFactor = optionPref.getScrollFactor();

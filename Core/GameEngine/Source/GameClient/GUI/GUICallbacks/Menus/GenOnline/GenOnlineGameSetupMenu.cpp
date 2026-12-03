@@ -83,6 +83,7 @@
 #include "GameNetwork/GenOnline/GenOnlineOpenWindows.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyRules.h"
+#include "GameNetwork/VoiceChat.h"
 #include "GameClient/Image.h"
 #include "GameLogic/GameLogic.h"
 GenOnlineGame* TheGenOnlineGame = NULL;
@@ -2147,6 +2148,9 @@ void GenOnlineInitGameGadgets()
 		// The host slot combo box is disabled and takes no input, so its parts carry the player card themselves.
 		GadgetComboBoxGetEditBox(comboBoxPlayer[i])->winSetTooltipFunc(playerTooltip);
 		GadgetComboBoxGetDropDownButton(comboBoxPlayer[i])->winSetTooltipFunc(playerTooltip);
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+		CreateVoiceMuteButton(comboBoxPlayer[i], i);
+#endif
 
 		tmpString.format("GameSpyGameOptionsMenu.wnd:StaticTextPlayer%d", i);
 		staticTextPlayerID[i] = TheNameKeyGenerator->nameToKey( tmpString );

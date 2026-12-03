@@ -71,6 +71,7 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GlobalLanguage.h"
 #include "GameNetwork/FirewallHelper.h"
+#include "GameNetwork/VoiceChat.h"
 #if defined(GENONLINE)
 #include "GameNetwork/Online/IOnlineGameHooks.h"
 #endif
@@ -243,6 +244,15 @@ static GameWindow *   checkSmartSelectionUseMouse = nullptr;
 static GameWindow *   checkSmartCommandGroup      = nullptr;
 static GameWindow *   checkBuildQueueBar          = nullptr;
 static GameWindow *   checkSidePowers             = nullptr;
+static GameWindow *   checkVoiceChat              = nullptr;
+static GameWindow *   checkVoiceOpenMic           = nullptr;
+static GameWindow *   checkVoicePushToTalk        = nullptr;
+static GameWindow *   checkVoiceTalkAll           = nullptr;
+static GameWindow *   checkVoiceMicBoost          = nullptr;
+static GameWindow *   sliderVoiceChatReceive      = nullptr;
+static GameWindow *   sliderVoiceChatTransmit     = nullptr;
+static GameWindow *   buttonVoiceTest             = nullptr;
+static GameWindow *   voiceLevelBar               = nullptr;
 static GameWindow *   checkNewRadar               = nullptr;
 static GameWindow *   checkLargeBlips             = nullptr;
 static NameKeyType    checkGridHotkeysID          = NAMEKEY_INVALID;
@@ -529,6 +539,90 @@ static Int getIntControl( GameWindow *control, Int minVal, Int maxVal, Int fallb
 	return getEntryInt( control, minVal, maxVal, fallback );
 }
 
+static Int getSliderPos( GameWindow *slider, Int fallback )
+{
+	if (!slider)
+	{
+		return fallback;
+	}
+	return GadgetSliderGetPosition( slider );
+}
+
+// The shown levels are heard at once, so the test and a running lobby follow the sliders
+static void applyVoiceLevels()
+{
+#if defined(RTS_VOICE_CHAT)
+	if (TheVoiceChat && pref)
+	{
+		TheVoiceChat->setLevels( getSliderPos( sliderVoiceChatReceive, pref->getVoiceChatVolume() ),
+			getSliderPos( sliderVoiceChatTransmit, pref->getVoiceChatMicGain() ),
+			getCheck( checkVoiceMicBoost, pref->getVoiceMicBoostEnabled() ) );
+	}
+#endif
+}
+
+static void restoreVoiceLevels()
+{
+#if defined(RTS_VOICE_CHAT)
+	if (TheVoiceChat)
+	{
+		TheVoiceChat->reloadLevels();
+	}
+#endif
+}
+
+static Bool isVoiceTest()
+{
+#if defined(RTS_VOICE_CHAT)
+	return TheVoiceChat && TheVoiceChat->isMicTest();
+#else
+	return FALSE;
+#endif
+}
+
+static void setVoiceTest( Bool on )
+{
+#if defined(RTS_VOICE_CHAT)
+	if (TheVoiceChat)
+	{
+		TheVoiceChat->setMicTest( on );
+	}
+#endif
+	if (buttonVoiceTest)
+	{
+		GadgetButtonSetText( buttonVoiceTest, isVoiceTest() ? TheGameText->FETCH_OR_SUBSTITUTE( "GUI:VoiceTestStop", L"Stop" )
+			: TheGameText->FETCH_OR_SUBSTITUTE( "GUI:VoiceTest", L"Test" ) );
+	}
+}
+
+static void drawVoiceLevelBar( GameWindow *window, WinInstanceData *instData )
+{
+	Real level = 0.0f;
+#if defined(RTS_VOICE_CHAT)
+	if (TheVoiceChat)
+	{
+		level = TheVoiceChat->getMicLevel();
+		// The test ends by itself once the bar is no longer drawn
+		if (TheVoiceChat->isMicTest())
+		{
+			TheVoiceChat->setMicTest( TRUE );
+		}
+	}
+#endif
+	Int x, y, width, height;
+	window->winGetScreenPosition( &x, &y );
+	window->winGetSize( &width, &height );
+	TheDisplay->drawFillRect( x, y, width, height, GameMakeColor( 0, 0, 0, 160 ) );
+	const Int filled = REAL_TO_INT( (width - 2) * level );
+	if (filled > 0)
+	{
+		// red marks a level close to clipping
+		TheDisplay->drawFillRect( x + 1, y + 1, filled, height - 2,
+			level < 0.95f ? GameMakeColor( 60, 200, 80, 255 ) : GameMakeColor( 220, 60, 50, 255 ) );
+	}
+	TheDisplay->drawOpenRect( x, y, width, height, 1.0f, GameMakeColor( 110, 130, 170, 255 ) );
+}
+
 static void showColorEntries( Color color, GameWindow *red, GameWindow *green, GameWindow *blue, GameWindow *alpha )
 {
 	UnsignedByte r, g, b, a;
@@ -591,6 +685,9 @@ static const BoolOption BoolOptions[] =
 	{ &checkSmartCommandGroup, "SmartCommandGroup", &OptionPreferences::getSmartCommandGroupEnabled, &GlobalData::m_smartCommandGroup, TRUE },
 	{ &checkBuildQueueBar, "BuildQueueBar", &OptionPreferences::getBuildQueueBarEnabled, &GlobalData::m_buildQueueBar, TRUE },
 	{ &checkSidePowers, "SidePowers", &OptionPreferences::getSidePowersEnabled, &GlobalData::m_sidePowers, FALSE },
+	{ &checkVoiceChat, "VoiceChat", &OptionPreferences::getVoiceChatEnabled, &GlobalData::m_voiceChat, TRUE },
+	{ &checkVoiceOpenMic, "VoiceOpenMic", &OptionPreferences::getVoiceOpenMicEnabled, &GlobalData::m_voiceOpenMic, FALSE },
+	{ &checkVoiceTalkAll, "VoiceTalkAll", &OptionPreferences::getVoiceTalkAllEnabled, &GlobalData::m_voiceTalkAll, FALSE },
 	// the radar caches this when it is created, so it waits for the next launch
 	{ &checkNewRadar, "NewRadar", &OptionPreferences::getNewRadarEnabled, &GlobalData::m_newRadar, FALSE },
 	{ &checkGridHotkeys, "GridHotkeys", &OptionPreferences::getGridHotkeysEnabled, &GlobalData::m_gridHotkeysEnabled, FALSE },
@@ -745,6 +842,10 @@ static void populateGameOptions()
 	}
 	setCheck( checkLargeBlips, pref->getRadarBlipSize() == RadarBlipSize_Large );
 	setCheck( checkVeterancyLevel, pref->getBool( "VeterancyLevel", FALSE ) );
+	setCheck( checkVoicePushToTalk, !pref->getVoiceOpenMicEnabled() );
+	setCheck( checkVoiceMicBoost, pref->getVoiceMicBoostEnabled() );
+	setSliderPos( sliderVoiceChatReceive, pref->getVoiceChatVolume() );
+	setSliderPos( sliderVoiceChatTransmit, pref->getVoiceChatMicGain() );
 
 	setComboPos( comboBoxGridHotkeyLayout, gridLayoutIndex( pref->getGridHotkeyLayout() ) );
 
@@ -809,6 +910,11 @@ static void setGameOptionsDefaults()
 	}
 	setCheck( checkLargeBlips, RadarBlipSize_Default == RadarBlipSize_Large );
 	setCheck( checkVeterancyLevel, FALSE );
+	setCheck( checkVoicePushToTalk, TRUE );
+	setCheck( checkVoiceMicBoost, FALSE );
+	setSliderPos( sliderVoiceChatReceive, 100 );
+	setSliderPos( sliderVoiceChatTransmit, 100 );
+	applyVoiceLevels();
 
 	setComboPos( comboBoxGridHotkeyLayout, gridLayoutIndex( GRID_HOTKEY_LAYOUT_DEFAULT ) );
 
@@ -1388,6 +1494,16 @@ static void saveOptions()
 		if (TheControlBar && hadSidePowers != TheGlobalData->m_sidePowers)
 		{
 			TheControlBar->rebuildSpecialPowerShortcutBar();
+		}
+
+		{
+			applyVoiceLevels();
+			AsciiString value;
+			value.format( "%d", getSliderPos( sliderVoiceChatReceive, pref->getVoiceChatVolume() ) );
+			(*pref)["VoiceChatVolume"] = value;
+			value.format( "%d", getSliderPos( sliderVoiceChatTransmit, pref->getVoiceChatMicGain() ) );
+			(*pref)["VoiceChatMicGain"] = value;
+			(*pref)["VoiceMicBoost"] = getCheck( checkVoiceMicBoost, pref->getVoiceMicBoostEnabled() ) ? "yes" : "no";
 		}
 
 		// path tracing keeps its mode in the one key. A layout with only the checkbox turns on the mode last saved.
@@ -2127,6 +2243,26 @@ static void initGameOptionsWindows()
 		"TOOLTIP:BuildQueueBar", L"Show every queued unit and upgrade as cameos above the radar. Click one to select its producer." );
 	checkSidePowers = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSidePowers", "GUI:SidePowers", L"Side powers",
 		"TOOLTIP:SidePowers", L"Show the general's powers as buttons on the right side of the screen instead of inside the Powers Menu" );
+	checkVoiceChat = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceChat", "GUI:VoiceChat", L"Enable voice chat",
+		"TOOLTIP:VoiceChat", L"Talk with the players of a LAN or online lobby, and with your allies during the match" );
+	checkVoiceOpenMic = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceOpenMic", "GUI:VoiceOpenMic", L"Voice activated",
+		"TOOLTIP:VoiceOpenMic", L"Send your voice whenever you speak. When off, hold the voice chat key to talk" );
+	// only a layout that holds these shows them
+	checkVoicePushToTalk = createCheckBelow( nullptr, "OptionsMenu.wnd:CheckVoicePushToTalk", "GUI:VoicePushToTalk", L"Push to talk",
+		"TOOLTIP:VoicePushToTalk", L"Send your voice only while you hold the voice chat key" );
+	checkVoiceTalkAll = createCheckBelow( nullptr, "OptionsMenu.wnd:CheckVoiceTalkAll", "GUI:VoiceTalkAll", L"Talk to everyone in a match",
+		"TOOLTIP:VoiceTalkAll", L"Your enemies hear you too. When off, only your allies hear you during a match" );
+	checkVoiceMicBoost = createCheckBelow( nullptr, "OptionsMenu.wnd:CheckVoiceMicBoost", "GUI:VoiceMicBoost", L"Boost microphone gain",
+		"TOOLTIP:VoiceMicBoost", L"Triple the microphone level, for a quiet microphone" );
+	sliderVoiceChatReceive = findOptionsWindow( "OptionsMenu.wnd:SliderVoiceReceive" );
+	sliderVoiceChatTransmit = findOptionsWindow( "OptionsMenu.wnd:SliderVoiceTransmit" );
+	buttonVoiceTest = findOptionsWindow( "OptionsMenu.wnd:ButtonVoiceTest" );
+	voiceLevelBar = findOptionsWindow( "OptionsMenu.wnd:VoiceLevelBar" );
+	if (voiceLevelBar)
+	{
+		voiceLevelBar->winSetDrawFunc( drawVoiceLevelBar );
+	}
+	setVoiceTest( FALSE );
 	checkNewRadar = findOptionsWindow( "OptionsMenu.wnd:CheckNewRadar" );
 	checkLargeBlips = findOptionsWindow( "OptionsMenu.wnd:CheckLargeBlips" );
 	checkGridHotkeys = findOptionsWindow( "OptionsMenu.wnd:CheckGridHotkeys", checkGridHotkeysID );
@@ -3158,6 +3294,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 
 			if (OptionsTabs::onButtonSelected( control ))
 			{
+				setVoiceTest( FALSE );
 				break;
 			}
 			selectCustomDetailFor( control );
@@ -3169,6 +3306,9 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 
 				delete pref;
 				pref = nullptr;
+
+				setVoiceTest( FALSE );
+				restoreVoiceLevels();
 
 				comboBoxLANIP = nullptr;
 				comboBoxOnlineIP = nullptr;
@@ -3190,6 +3330,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 				if (!GetOnlineGameHooks()->onOptionsMenuAccept())
 					break;
 #endif
+				setVoiceTest( FALSE );
 				saveOptions();
 
 				if (pref)
@@ -3367,6 +3508,24 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 				numstr = num;
 				(*pref)["FirewallBehavior"] = numstr;
 			}
+			else if (control == checkVoiceOpenMic || control == checkVoicePushToTalk)
+			{
+				// the two boxes are one switch
+				const Bool checked = GadgetCheckBoxIsChecked( control );
+				const Bool openMic = control == checkVoiceOpenMic ? checked : !checked;
+				ignoreSelected = TRUE;
+				setCheck( checkVoiceOpenMic, openMic );
+				setCheck( checkVoicePushToTalk, !openMic );
+				ignoreSelected = FALSE;
+			}
+			else if (control == checkVoiceMicBoost)
+			{
+				applyVoiceLevels();
+			}
+			else if (control == buttonVoiceTest)
+			{
+				setVoiceTest( !isVoiceTest() );
+			}
 			break;
 
 		}
@@ -3377,6 +3536,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 			if (!ignoreSelected)
 			{
 				selectCustomDetailFor( (GameWindow *)mData1 );
+				applyVoiceLevels();
 			}
 			return MSG_IGNORED;
 		}

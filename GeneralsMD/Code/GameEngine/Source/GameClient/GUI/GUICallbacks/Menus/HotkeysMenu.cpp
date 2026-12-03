@@ -241,6 +241,7 @@ const BuiltInText BUILT_IN_TEXT[] =
 	{ "GUI:HotkeysCommandCYCLE_HOUSE_COLOR_MODE", L"Cycle house colors" },
 	{ "GUI:HotkeysCommandTAKE_SCREENSHOT_PNG", L"Screenshot as PNG" },
 	{ "GUI:HotkeysCommandSPECIAL_POWER", L"Special power %d" },
+	{ "GUI:HotkeysCommandVOICE_TALK", L"Voice chat (hold)" },
 #if defined(GENONLINE)
 	{ "GUI:HotkeysCategoryGO", L"GO" },
 	{ "GUI:HotkeysTabGO", L"GO" },

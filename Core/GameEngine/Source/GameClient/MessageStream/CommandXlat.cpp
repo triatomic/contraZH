@@ -3501,6 +3501,10 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			disp = DESTROY_MESSAGE;
 			break;
 		}
+
+		case GameMessage::MSG_META_VOICE_TALK:
+			disp = DESTROY_MESSAGE;
+			break;
 #endif
 
 		//-----------------------------------------------------------------------------------------

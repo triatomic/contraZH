@@ -60,6 +60,7 @@
 #include "Common/MessageStream.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameNetwork/VoiceChat.h"
 #endif
 #if defined(GENONLINE)
 // GenOnline @feature arcticdolphin 28/11/2026 The Report menu and the moderation helpers are only part of online builds.
@@ -97,6 +98,9 @@ static Int slotNumInRow[MAX_SLOTS];
 #if RTS_ZEROHOUR
 static NameKeyType buttonStanceID[MAX_SLOTS];
 static GameWindow *buttonStance[MAX_SLOTS] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+#endif
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+static GameWindow *buttonVoiceMute[MAX_SLOTS] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
 #endif
 #if defined(GENONLINE)
 // GenOnline @feature arcticdolphin 28/11/2026 A Report control per row reports that player of an online game, retail layouts have none.
@@ -276,6 +280,9 @@ static void grabWindowPointers()
 			buttonStance[i] = createStanceButton(i);
 		}
 #endif
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+		buttonVoiceMute[i] = CreateVoiceMuteButton(staticTextPlayer[i], -1);
+#endif
 	}
 }
 
@@ -291,6 +298,9 @@ static void releaseWindowPointers()
 		buttonUnMute[i] = nullptr;
 #if RTS_ZEROHOUR
 		buttonStance[i] = nullptr;
+#endif
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+		buttonVoiceMute[i] = nullptr;
 #endif
 #if defined(GENONLINE)
 // GenOnline @feature arcticdolphin 28/11/2026 The Report button pointer is dropped with the other row windows.
@@ -793,6 +803,9 @@ void PopulateInGameDiplomacyPopup()
 				}
 			}
 
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+			SetVoiceMuteButtonSlot(buttonVoiceMute[rowNum], slotNum);
+#endif
 			slotNumInRow[rowNum++] = slotNum;
 		}
 	}
@@ -817,6 +830,9 @@ void PopulateInGameDiplomacyPopup()
 		{
 			buttonStance[rowNum]->winHide(TRUE);
 		}
+#endif
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+		SetVoiceMuteButtonSlot(buttonVoiceMute[rowNum], -1);
 #endif
 #if defined(GENONLINE)
 // GenOnline @feature arcticdolphin 28/11/2026 An unused row hides its Report and Block buttons.

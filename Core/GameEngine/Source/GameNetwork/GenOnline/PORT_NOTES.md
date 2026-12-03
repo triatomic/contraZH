@@ -74,6 +74,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - Health bars and the icons around them keep the fork's size and place. GenOnline's resolution and camera height scaling (`InGameUI::calcUnitInfoScaleFactor`, `getUnitInfoScaleFactor`, `defaultHealthBoxHeight`), its full-width bar fill and its smaller rank chevrons and pips under the bar are removed from `Drawable.cpp`, `InGameUI`, `Object`, `MainMenu.cpp` and `OptionsMenu.cpp`, so a re-sync must not bring them back. The chevrons and pips keep the retail art: `GenOnline_UnitInfo.tga`, `ZZ_GenOnline_UnitInfo.INI`, their `ArchiveFileSystem.cpp` entries and the unit info atlas of `genonline_ui_kit.py` are removed too. `GENONLINE_UNIT_INFO_*` in `GenOnlineDefines.h` is unused.
 - `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance` come from `GenOnlineInit.cpp`; `WinMain.cpp` skips `DedicatedGpuExports.h` on the `GENONLINE` side.
 - `dx8wrapper.cpp` loads `d3d8.dll` or `d3d9.dll` through the normal DLL search, so a copy in the game folder (DXVK, ReShade) wins over system32. GenOnline loads it from system32 only.
+- Voice chat (`GameNetwork/VoiceChat.cpp`, option `RTS_BUILD_OPTION_VOICE_CHAT`) rides the mesh through `GenOnlineForkVoice.{h,cpp}` as channel `0xC7`, sent unreliable and without the feedback envelope. The value is not in `ENetworkChannel`, so a channel GenOnline adds later cannot collide. Official clients drop the channel and log each packet in a match, so audio goes only to a peer that sent a packet on the channel, and each peer gets at most five hello packets. Relayed pairs send voice through GenOnline's relay (user's choice, 2026-12-03). The voice thread never calls the mesh: it queues its packets and `VoiceChat::update` sends them on the main thread.
 
 ## Not taken from rc.2
 
@@ -100,6 +101,8 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; docstring names the game folder as the pack's place |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
+| `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; the include |
+| `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
 | `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
 
 ## Open
@@ -110,6 +113,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - The data pack replaces the mod's shell menus (`MainMenu.wnd`, `OptionsMenu.wnd`, skirmish, LAN and replay menus) with GenOnline's. `ui.style: "retail"` in `settings.client.json` drops GenOnline's layouts; which setting suits Contra is undecided.
 - Fork features still active on the `GENONLINE` side inside simulation code, each a possible desync against official clients: `TheCommandSequence->update()` in `GameLogic.cpp`, the `countKill` gate and OnKill modules in `Object.cpp`, `aiAttackPosition(self->getPosition())` in `FireWeaponPower.cpp`, the production speed multiplier in `Upgrade.cpp`, and INI-gated changes in `AIGroup.cpp` and `AIStates.cpp`.
 - The lobby rules send chat of type `announcement` from the host's client. GenOnline's own client never sends that type, so the service may refuse it. The host then sees an error line, the other players' Rules tab stays blank, and the rules still apply in the match.
+- Voice chat was never run. Whether a plugin transport or the relay carries channel `0xC7` is unknown.
 - `NETWORK_PROTOCOL_VERSION` is the same in both builds although the ON side disables compressed map transfer.
 - Server probe requests still trigger screenshot uploads, and replays and stats upload after online matches.
 - Per-region notes from the merge: `build/genonline-port/p3/resolve_*.md`, `p4/fixes.md`, `p5/policy.md`, `p5/archives.md`.
