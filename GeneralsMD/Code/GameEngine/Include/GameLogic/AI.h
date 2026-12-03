@@ -42,6 +42,7 @@ class BuildListInfo;
 class CommandButton;
 class Object;
 class PartitionFilter;
+class Vector3;
 class Path;
 class Pathfinder;
 class Player;
