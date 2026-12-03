@@ -1256,8 +1256,7 @@ void W3DTerrainVisual::setShoreLineDetail()
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-
+#if RTS_ZEROHOUR || defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 // The complete skybox texture sets the game ships. Face order matches the replace path in
 // INIWater.cpp: N, E, S, W, T.
 static const char *const TheSkyboxPresets[][TerrainVisual::NumSkyboxTextures] =
@@ -1265,7 +1264,9 @@ static const char *const TheSkyboxPresets[][TerrainVisual::NumSkyboxTextures] =
 	{ "TSMorningN.tga", "TSMorningE.tga", "TSMorningS.tga", "TSMorningW.tga", "TSMorningT.tga" },
 	{ "TSMoonSky_N.tga", "TSMoonSky_E.tga", "TSMoonSky_S.tga", "TSMoonSky_W.tga", "TSMoonSky_T.tga" },
 };
+#endif
 
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 //-------------------------------------------------------------------------------------------------
 /** Cheat: cycle the terrain draw mode. Hiding the terrain render object also hides roads,
 	* trees, scorches and the shroud it carries, leaving objects over the bare clear color --
@@ -1374,14 +1375,19 @@ UnsignedInt W3DTerrainVisual::cycleSkyboxPreset()
 }
 #endif
 
-/// Replace the skybox texture
 #if RTS_ZEROHOUR
 void W3DTerrainVisual::setDynamicSkyboxTimeOfDay( TimeOfDay tod )
 {
-	if (!m_waterRenderObject || m_skyboxPresetIndex != 0)
+	if (!m_waterRenderObject)
 	{
 		return;
 	}
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	if (m_skyboxPresetIndex != 0)
+	{
+		return;
+	}
+#endif
 
 	const AsciiString *const mapNames[NumSkyboxTextures] =
 	{
@@ -1403,6 +1409,7 @@ void W3DTerrainVisual::setDynamicSkyboxTimeOfDay( TimeOfDay tod )
 }
 #endif
 
+/// Replace the skybox texture
 void W3DTerrainVisual::replaceSkyboxTextures(const AsciiString *oldTexName[5], const AsciiString *newTexName[5])
 {
 	if (m_waterRenderObject)
