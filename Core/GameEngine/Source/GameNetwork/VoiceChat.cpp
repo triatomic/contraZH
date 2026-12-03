@@ -17,7 +17,11 @@ VoiceChat *TheVoiceChat = nullptr;
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/DisplayStringManager.h"
+#include "GameClient/GadgetComboBox.h"
 #include "GameClient/GameFont.h"
+#include "GameClient/GameText.h"
+#include "GameClient/GameWindow.h"
+#include "GameClient/GameWindowManager.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/MetaEvent.h"
 #include "GameNetwork/GameInfo.h"
@@ -58,6 +62,9 @@ enum
 	TALKING_SHOWN_MS = 300,
 	RETRY_MS = 5000,
 	MIC_TEST_KEEP_MS = 1000,	// a menu that closed without a word cannot leave the test running
+	MAX_MUTED = 32,
+	MUTE_BUTTONS = 32,			// three menus hold one per slot
+	MUTE_BUTTON_SIZE = 16,
 	MIC_BOOST = 3,					// the factor of the boost option
 	LEVEL_FULL = 1000,			// the microphone level at 0 dB
 	LEVEL_FALL = 40,				// how far the level may drop per frame
@@ -83,7 +90,9 @@ struct VoicePeer
 	Bool present;						///< a human in this slot other than the local player
 	VoicePeerID id;
 	UnicodeString name;
-	Bool audience;					///< may hear the local player and be heard
+	Bool audience;					///< gets the local player's voice
+	Bool heard;							///< may be played to the local player
+	Bool muted;
 	Bool capable;						///< has answered on the voice channel
 	Int hellosSent;
 	UnsignedInt nextHelloMs;
@@ -124,6 +133,8 @@ struct VoiceChatState
 	UnsignedInt lastRefreshMs;
 	UnsignedInt micTestMs;
 	DisplayString *talkersString;
+	VoicePeerID mutedIds[MAX_MUTED];
+	Int mutedCount;
 
 	// Set once before the worker starts.
 	DWORD mainThreadId;
@@ -205,6 +216,8 @@ static void resetPeer(VoicePeer &peer)
 	peer.id = 0;
 	peer.name.clear();
 	peer.audience = FALSE;
+	peer.heard = FALSE;
+	peer.muted = FALSE;
 	peer.capable = FALSE;
 	peer.hellosSent = 0;
 	peer.nextHelloMs = 0;
@@ -415,7 +428,7 @@ static void handlePacket(VoiceChatState &s, VoicePeerID sender, const UnsignedBy
 		}
 		return;
 	}
-	if (data[1] != PACKET_AUDIO || len == HEADER_BYTES || !peer->audience)
+	if (data[1] != PACKET_AUDIO || len == HEADER_BYTES || !peer->heard || peer->muted)
 	{
 		return;
 	}
@@ -954,6 +967,18 @@ static unsigned __stdcall voiceThread(void *param)
 // Main thread
 //-------------------------------------------------------------------------------------------------
 
+static Int findMuted(const VoiceChatState &s, VoicePeerID id)
+{
+	for (Int i = 0; i < s.mutedCount; ++i)
+	{
+		if (s.mutedIds[i] == id)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
 // Call with the lock held.
 static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 {
@@ -987,10 +1012,13 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 	s.lanIP = (!online && TheLAN != nullptr) ? TheLAN->GetLocalIP() : 0;
 
 	const Bool inMatch = game != nullptr && game->isGameInProgress();
-	if (game != nullptr)
+	const GameSlot *local = game != nullptr ? game->getConstSlot(localSlot) : nullptr;
+	if (local != nullptr)
 	{
-		s.localName = game->getConstSlot(localSlot)->getName();
+		s.localName = local->getName();
 	}
+	// A player may talk to the whole match. An observer sees every base, so observers reach only each other.
+	const Bool toAll = local != nullptr && TheGlobalData->m_voiceTalkAll && !isObserverSlot(local);
 	s.peerCount = 0;
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
@@ -1019,9 +1047,11 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 			peer.present = TRUE;
 			peer.id = id;
 			peer.nextHelloMs = now;
+			peer.muted = findMuted(s, id) >= 0;
 		}
 		peer.name = slot->getName();
-		peer.audience = !inMatch || sharesTeamVoice(game->getConstSlot(localSlot), slot);
+		peer.audience = !inMatch || toAll || sharesTeamVoice(local, slot);
+		peer.heard = !inMatch || isObserverSlot(local) || !isObserverSlot(slot);
 		++s.peerCount;
 	}
 }
@@ -1047,6 +1077,7 @@ VoiceChat::VoiceChat()
 	s.outCount = 0;
 	s.lastRefreshMs = 0;
 	s.talkersString = nullptr;
+	s.mutedCount = 0;
 	s.mainThreadId = GetCurrentThreadId();
 	s.quit = 0;
 	s.sock = INVALID_SOCKET;
@@ -1114,10 +1145,257 @@ VoiceChat::~VoiceChat()
 	delete m_state;
 }
 
+//-------------------------------------------------------------------------------------------------
+// Mute buttons
+//-------------------------------------------------------------------------------------------------
+
+struct MuteButton
+{
+	GameWindow *window;
+	GameWindow *nameField;
+	Int slot;
+};
+
+static MuteButton theMuteButtons[MUTE_BUTTONS];
+
+static MuteButton *findMuteButton(const GameWindow *window)
+{
+	for (Int i = 0; i < MUTE_BUTTONS; ++i)
+	{
+		if (theMuteButtons[i].window == window)
+		{
+			return &theMuteButtons[i];
+		}
+	}
+	return nullptr;
+}
+
+static WindowMsgHandledType muteButtonSystem(GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2)
+{
+	MuteButton *button = findMuteButton(window);
+	if (msg == GWM_DESTROY && button != nullptr)
+	{
+		button->window = nullptr;
+		button->nameField = nullptr;
+	}
+	return MSG_IGNORED;
+}
+
+static WindowMsgHandledType muteButtonInput(GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2)
+{
+	if (msg == GWM_LEFT_DOWN)
+	{
+		return MSG_HANDLED;
+	}
+	const MuteButton *button = findMuteButton(window);
+	if (msg != GWM_LEFT_UP || button == nullptr || TheVoiceChat == nullptr)
+	{
+		return MSG_IGNORED;
+	}
+	TheVoiceChat->setPeerMuted(button->slot, TheVoiceChat->getPeerState(button->slot) != VOICE_PEER_MUTED);
+	return MSG_HANDLED;
+}
+
+// The icon is laid out on a 16 by 16 grid.
+static void fillIconRect(Int x, Int y, Int size, Int left, Int top, Int width, Int height, Color color)
+{
+	TheDisplay->drawFillRect(x + left * size / 16, y + top * size / 16, max(1, width * size / 16), max(1, height * size / 16), color);
+}
+
+static void drawMuteButton(GameWindow *window, WinInstanceData *instData)
+{
+	const MuteButton *button = findMuteButton(window);
+	if (button == nullptr || TheVoiceChat == nullptr)
+	{
+		return;
+	}
+	const VoicePeerState state = TheVoiceChat->getPeerState(button->slot);
+	if (state == VOICE_PEER_NONE)
+	{
+		return;
+	}
+
+	Int x, y, size, height;
+	window->winGetScreenPosition(&x, &y);
+	window->winGetSize(&size, &height);
+	Color color = GameMakeColor(205, 205, 205, 255);
+	if (state == VOICE_PEER_TALKING)
+	{
+		color = GameMakeColor(90, 235, 110, 255);
+	}
+	else if (state == VOICE_PEER_MUTED)
+	{
+		color = GameMakeColor(115, 115, 115, 255);
+	}
+
+	TheDisplay->drawFillRect(x, y, size, height, GameMakeColor(0, 0, 0, 150));
+	fillIconRect(x, y, size, 6, 2, 4, 7, color);		// capsule
+	fillIconRect(x, y, size, 4, 7, 1, 4, color);		// cradle
+	fillIconRect(x, y, size, 11, 7, 1, 4, color);
+	fillIconRect(x, y, size, 4, 11, 8, 1, color);
+	fillIconRect(x, y, size, 7, 12, 2, 2, color);		// stem
+	fillIconRect(x, y, size, 5, 14, 6, 1, color);		// foot
+	if (state == VOICE_PEER_MUTED)
+	{
+		TheDisplay->drawLine(x + 2, y + 2, x + size - 2, y + height - 2, 2.0f, GameMakeColor(235, 60, 50, 255));
+	}
+}
+
+// A name box that opens its list rises above its siblings, so each shown button is put back over its own name field.
+static void updateMuteButtons()
+{
+	for (Int i = 0; i < MUTE_BUTTONS; ++i)
+	{
+		const MuteButton &button = theMuteButtons[i];
+		if (button.window == nullptr || BitIsSet(button.window->winGetStatus(), WIN_STATUS_DESTROYED))
+		{
+			continue;
+		}
+		const Bool hide = TheVoiceChat == nullptr || TheVoiceChat->getPeerState(button.slot) == VOICE_PEER_NONE;
+		if (hide != button.window->winIsHidden())
+		{
+			button.window->winHide(hide);
+		}
+		if (hide)
+		{
+			continue;
+		}
+		GameWindow *below = button.window->winGetNext();
+		while (below != nullptr && below != button.nameField)
+		{
+			below = below->winGetNext();
+		}
+		if (below == nullptr)
+		{
+			button.window->winBringToTop();
+		}
+	}
+}
+
+GameWindow *CreateVoiceMuteButton(GameWindow *nameField, Int slot)
+{
+	if (nameField == nullptr || nameField->winGetParent() == nullptr || TheWindowManager == nullptr)
+	{
+		return nullptr;
+	}
+	MuteButton *button = nullptr;
+	for (Int i = 0; i < MUTE_BUTTONS; ++i)
+	{
+		if (theMuteButtons[i].window != nullptr && theMuteButtons[i].nameField == nameField)
+		{
+			theMuteButtons[i].slot = slot;
+			return theMuteButtons[i].window;
+		}
+		if (button == nullptr && theMuteButtons[i].window == nullptr)
+		{
+			button = &theMuteButtons[i];
+		}
+	}
+	if (button == nullptr)
+	{
+		return nullptr;
+	}
+
+	Int x, y, width, height;
+	nameField->winGetPosition(&x, &y);
+	nameField->winGetSize(&width, &height);
+	// A combo box keeps its list button at the right end.
+	Int inset = 2;
+	if (BitIsSet(nameField->winGetStyle(), GWS_COMBO_BOX) && GadgetComboBoxGetDropDownButton(nameField) != nullptr)
+	{
+		Int buttonWidth, buttonHeight;
+		GadgetComboBoxGetDropDownButton(nameField)->winGetSize(&buttonWidth, &buttonHeight);
+		inset += buttonWidth;
+	}
+	const Int size = min((Int)MUTE_BUTTON_SIZE, height - 2);
+	GameWindow *window = TheWindowManager->winCreate(nameField->winGetParent(), WIN_STATUS_ENABLED | WIN_STATUS_HIDDEN,
+		x + width - inset - size, y + (height - size) / 2, size, size, muteButtonSystem);
+	if (window == nullptr)
+	{
+		return nullptr;
+	}
+	window->winSetInputFunc(muteButtonInput);
+	window->winSetDrawFunc(drawMuteButton);
+	if (TheGameText != nullptr)
+	{
+		window->winSetTooltip(TheGameText->FETCH_OR_SUBSTITUTE("TOOLTIP:VoiceMute", L"Mute or unmute this player's voice"));
+	}
+	button->window = window;
+	button->nameField = nameField;
+	button->slot = slot;
+	return window;
+}
+
+void SetVoiceMuteButtonSlot(GameWindow *button, Int slot)
+{
+	MuteButton *entry = button != nullptr ? findMuteButton(button) : nullptr;
+	if (entry != nullptr)
+	{
+		entry->slot = slot;
+	}
+}
+
+VoicePeerState VoiceChat::getPeerState(Int slot) const
+{
+	VoiceChatState &s = *m_state;
+	if (slot < 0 || slot >= MAX_SLOTS)
+	{
+		return VOICE_PEER_NONE;
+	}
+	VoiceLock lock(s);
+	const VoicePeer &peer = s.peers[slot];
+	if (!peer.present || !peer.capable)
+	{
+		return VOICE_PEER_NONE;
+	}
+	if (peer.muted)
+	{
+		return VOICE_PEER_MUTED;
+	}
+	return timeGetTime() - peer.lastAudioMs < TALKING_SHOWN_MS ? VOICE_PEER_TALKING : VOICE_PEER_SILENT;
+}
+
+void VoiceChat::setPeerMuted(Int slot, Bool muted)
+{
+	VoiceChatState &s = *m_state;
+	if (slot < 0 || slot >= MAX_SLOTS)
+	{
+		return;
+	}
+	VoiceLock lock(s);
+	VoicePeer &peer = s.peers[slot];
+	if (!peer.present)
+	{
+		return;
+	}
+	peer.muted = muted;
+	Int index = findMuted(s, peer.id);
+	if (muted)
+	{
+		clearJitter(peer);
+		if (index < 0)
+		{
+			// A full list forgets its oldest player.
+			if (s.mutedCount == MAX_MUTED)
+			{
+				memmove(s.mutedIds, s.mutedIds + 1, sizeof(VoicePeerID) * (MAX_MUTED - 1));
+				--s.mutedCount;
+			}
+			s.mutedIds[s.mutedCount++] = peer.id;
+		}
+	}
+	else if (index >= 0)
+	{
+		--s.mutedCount;
+		memmove(s.mutedIds + index, s.mutedIds + index + 1, sizeof(VoicePeerID) * (s.mutedCount - index));
+	}
+}
+
 void VoiceChat::update()
 {
 	VoiceChatState &s = *m_state;
 	const UnsignedInt now = timeGetTime();
+	updateMuteButtons();
 	if (s.micTest != 0 && now - s.micTestMs > MIC_TEST_KEEP_MS)
 	{
 		setMicTest(FALSE);

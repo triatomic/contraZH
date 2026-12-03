@@ -102,6 +102,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; docstring names the game folder as the pack's place |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; the include |
+| `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
 | `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
 
 ## Open

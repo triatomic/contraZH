@@ -450,6 +450,7 @@ Each player sends their voice straight to the players who may hear it, and no se
 
 * `VoiceChat = Yes` - (No sends nothing and plays nothing.)
 * `VoiceOpenMic = No` - (No sends while the voice chat key is held. Yes sends whenever you speak.)
+* `VoiceTalkAll = No` - (Yes sends your voice to every player of a match. No sends it to your allies.)
 * `VoiceChatVolume = 100` - (Percent, 0 to 200. The volume of the other players' voices.)
 * `VoiceChatMicGain = 100` - (Percent, 0 to 200. Raises or lowers your microphone.)
 * `VoiceMicBoost = No` - (Yes triples the microphone level, for a quiet microphone.)
@@ -460,6 +461,7 @@ The tabbed Options menu shows them on the Audio page:
 | --- | --- |
 | Enable voice chat | `VoiceChat` |
 | Voice activated / Push to talk | `VoiceOpenMic`, one switch shown as two boxes |
+| Talk to everyone in a match | `VoiceTalkAll` |
 | Receive volume | `VoiceChatVolume` |
 | Transmit volume | `VoiceChatMicGain` |
 | Boost microphone gain | `VoiceMicBoost` |
@@ -472,6 +474,12 @@ test it moves whenever the microphone is open in a lobby or a match.
 Notes:
 * In a game lobby every player hears every other player. During a match only teammates hear each
 other, and observers hear observers. A player without a team talks to nobody.
+* With `VoiceTalkAll` on, a player's voice reaches every player and observer of the match. Each
+player sets it for their own voice. An observer still reaches only observers.
+* A microphone button sits at the right end of each player's name in the LAN and Generals Online
+game lobbies and in the diplomacy dialog. A click mutes that player's voice for you, and another
+click brings it back. The button turns green while the player talks and shows a red stroke while
+muted. It appears only for a player whose game has voice chat. A mute lasts until the game closes.
 * The voice chat key is **Voice chat (hold)** on the Hotkeys screen, `VOICE_TALK` in `Hotkeys.ini`.
 The default is Caps Lock. Its modifier keys must be held, and other held modifiers do not block it.
 A mouse button does not work as this key.
@@ -486,7 +494,7 @@ connections only move on the game's main thread.
 the Audio page is left.
 * The single-page Options menu makes the first two checkboxes itself and has none of the other
 controls. A tabbed `OptionsMenu.wnd` holds `CheckVoiceChat`, `CheckVoiceOpenMic`,
-`CheckVoicePushToTalk`, `CheckVoiceMicBoost`, `SliderVoiceReceive`, `SliderVoiceTransmit` (both 0 to
+`CheckVoicePushToTalk`, `CheckVoiceTalkAll`, `CheckVoiceMicBoost`, `SliderVoiceReceive`, `SliderVoiceTransmit` (both 0 to
 200), `ButtonVoiceTest` and a plain `VoiceLevelBar` window. Each one is optional.
 * A build configured with `RTS_BUILD_OPTION_VOICE_CHAT=OFF` has no voice chat and does not fetch Opus.
 

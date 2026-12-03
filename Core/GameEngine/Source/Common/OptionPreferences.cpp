@@ -758,6 +758,12 @@ Bool OptionPreferences::getVoiceOpenMicEnabled(void) const
 	return getBool("VoiceOpenMic", FALSE);
 }
 
+// Options.ini: VoiceTalkAll = Yes sends your voice to every player of a match. No sends it to your allies.
+Bool OptionPreferences::getVoiceTalkAllEnabled(void) const
+{
+	return getBool("VoiceTalkAll", FALSE);
+}
+
 // Options.ini: VoiceChatVolume = 0 to 200, the playback level of the other players in percent.
 Int OptionPreferences::getVoiceChatVolume(void) const
 {

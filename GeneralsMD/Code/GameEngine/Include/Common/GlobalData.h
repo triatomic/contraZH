@@ -276,6 +276,7 @@ public:
 	Bool m_sidePowers;
 	Bool m_voiceChat;
 	Bool m_voiceOpenMic;						///< the microphone opens on speech, else while the talk key is held
+	Bool m_voiceTalkAll;						///< in a match the voice goes to every player, else to allies
 	Int m_actionLineMode;						///< holds an ActionLineMode
 	Bool m_doubleClickAttackMove;
 	Bool m_facingDrag;

@@ -247,6 +247,7 @@ static GameWindow *   checkSidePowers             = nullptr;
 static GameWindow *   checkVoiceChat              = nullptr;
 static GameWindow *   checkVoiceOpenMic           = nullptr;
 static GameWindow *   checkVoicePushToTalk        = nullptr;
+static GameWindow *   checkVoiceTalkAll           = nullptr;
 static GameWindow *   checkVoiceMicBoost          = nullptr;
 static GameWindow *   sliderVoiceChatReceive      = nullptr;
 static GameWindow *   sliderVoiceChatTransmit     = nullptr;
@@ -686,6 +687,7 @@ static const BoolOption BoolOptions[] =
 	{ &checkSidePowers, "SidePowers", &OptionPreferences::getSidePowersEnabled, &GlobalData::m_sidePowers, FALSE },
 	{ &checkVoiceChat, "VoiceChat", &OptionPreferences::getVoiceChatEnabled, &GlobalData::m_voiceChat, TRUE },
 	{ &checkVoiceOpenMic, "VoiceOpenMic", &OptionPreferences::getVoiceOpenMicEnabled, &GlobalData::m_voiceOpenMic, FALSE },
+	{ &checkVoiceTalkAll, "VoiceTalkAll", &OptionPreferences::getVoiceTalkAllEnabled, &GlobalData::m_voiceTalkAll, FALSE },
 	// the radar caches this when it is created, so it waits for the next launch
 	{ &checkNewRadar, "NewRadar", &OptionPreferences::getNewRadarEnabled, &GlobalData::m_newRadar, FALSE },
 	{ &checkGridHotkeys, "GridHotkeys", &OptionPreferences::getGridHotkeysEnabled, &GlobalData::m_gridHotkeysEnabled, FALSE },
@@ -2248,6 +2250,8 @@ static void initGameOptionsWindows()
 	// only a layout that holds these shows them
 	checkVoicePushToTalk = createCheckBelow( nullptr, "OptionsMenu.wnd:CheckVoicePushToTalk", "GUI:VoicePushToTalk", L"Push to talk",
 		"TOOLTIP:VoicePushToTalk", L"Send your voice only while you hold the voice chat key" );
+	checkVoiceTalkAll = createCheckBelow( nullptr, "OptionsMenu.wnd:CheckVoiceTalkAll", "GUI:VoiceTalkAll", L"Talk to everyone in a match",
+		"TOOLTIP:VoiceTalkAll", L"Your enemies hear you too. When off, only your allies hear you during a match" );
 	checkVoiceMicBoost = createCheckBelow( nullptr, "OptionsMenu.wnd:CheckVoiceMicBoost", "GUI:VoiceMicBoost", L"Boost microphone gain",
 		"TOOLTIP:VoiceMicBoost", L"Triple the microphone level, for a quiet microphone" );
 	sliderVoiceChatReceive = findOptionsWindow( "OptionsMenu.wnd:SliderVoiceReceive" );
