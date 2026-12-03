@@ -2766,14 +2766,6 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		}
 	}
 
-#if defined(GENONLINE)
-	if (comboBoxLANIP)
-		GadgetComboBoxSetText(comboBoxLANIP, L"***.***.***.***");
-
-	if (comboBoxOnlineIP)
-		GadgetComboBoxSetText(comboBoxOnlineIP, L"***.***.***.***");
-
-#endif
 #if ENABLE_GUI_HACKS
 	// TheSuperHackers @tweak 26/07/2026 The http proxy feature was obsoleted because it did nothing for the UDP game traffic or match sockets.
 	// Hide the relevant obsoleted UI elements accordingly.

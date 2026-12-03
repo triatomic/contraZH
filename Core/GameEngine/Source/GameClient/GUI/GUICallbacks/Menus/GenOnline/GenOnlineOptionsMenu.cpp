@@ -328,7 +328,6 @@ static void networkDefaults()
 	if (comboBoxLANIP != nullptr)
 	{
 		GadgetComboBoxSetSelectedPos(comboBoxLANIP, 0);
-		GadgetComboBoxSetText(comboBoxLANIP, L"***.***.***.***");
 	}
 }
 

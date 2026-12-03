@@ -75,6 +75,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - `NvOptimusEnablement` and `AmdPowerXpressRequestHighPerformance` come from `GenOnlineInit.cpp`; `WinMain.cpp` skips `DedicatedGpuExports.h` on the `GENONLINE` side.
 - `dx8wrapper.cpp` loads `d3d8.dll` or `d3d9.dll` through the normal DLL search, so a copy in the game folder (DXVK, ReShade) wins over system32. GenOnline loads it from system32 only.
 - Voice chat (`GameNetwork/VoiceChat.cpp`, option `RTS_BUILD_OPTION_VOICE_CHAT`) rides the mesh through `GenOnlineForkVoice.{h,cpp}` as channel `0xC7`, sent unreliable and without the feedback envelope. The value is not in `ENetworkChannel`, so a channel GenOnline adds later cannot collide. Official clients drop the channel and log each packet in a match, so audio goes only to a peer that sent a packet on the channel, and each peer gets at most five hello packets. Relayed pairs send voice through GenOnline's relay (user's choice, 2026-12-03). The voice thread never calls the mesh: it queues its packets and `VoiceChat::update` sends them on the main thread.
+- The Options screen shows the LAN IP and Online IP boxes as they are (user, 2026-12-03). GenOnline overwrites their text with `***.***.***.***` in `OptionsMenu.cpp`; that block is removed, so a re-sync must not bring it back.
 
 ## Not taken from rc.2
 
@@ -103,6 +104,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
+| `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box |
 | `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
 
 ## Open
