@@ -3311,8 +3311,7 @@ static void countExisting( Object *obj, void *userData )
     ProductionUpdateInterface *pui = ProductionUpdate::getProductionUpdateInterfaceFromObject( obj );
     if( pui )
     {
-      // add the count of this type that are in the queue
-      typeCountData->count += pui->countUnitTypeInQueue( typeCountData->type );
+      typeCountData->count += pui->countUnitTypeInQueue( typeCountData->type, typeCountData->linkKey );
     }
   }
 }
