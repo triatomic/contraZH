@@ -166,6 +166,10 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "Buildable",						INI::parseByteSizedIndexList,				BuildableStatusNames, offsetof( ThingTemplate, m_buildable) },
 	{ "BuildCost",						INI::parseUnsignedShort,						nullptr,		offsetof( ThingTemplate, m_buildCost ) },
 	{ "BuildTime",						INI::parseReal,											nullptr,		offsetof( ThingTemplate, m_buildTime ) },
+#if defined(RTS_ZEROHOUR)
+	{ "SellDelay",					INI::parseDurationUnsignedInt,			nullptr,	   offsetof( ThingTemplate, m_sellDelay ) },
+	{ "SellDuration",					INI::parseDurationUnsignedInt,			nullptr,	   offsetof( ThingTemplate, m_sellDuration ) },
+#endif
 	{ "RefundValue",					INI::parseUnsignedShort,						nullptr,   offsetof( ThingTemplate, m_refundValue ) },
 	{ "BuildCompletion",			INI::parseByteSizedIndexList,				BuildCompletionNames,		offsetof( ThingTemplate, m_buildCompletion ) },
 	{ "EnergyProduction",			INI::parseInt,											nullptr,   offsetof( ThingTemplate, m_energyProduction ) },
@@ -1217,6 +1221,10 @@ ThingTemplate::ThingTemplate() :
 
 	m_buildCost = 0;
 	m_buildTime = 1;
+#if defined(RTS_ZEROHOUR)
+	m_sellDelay = ~0u;
+	m_sellDuration = ~0u;
+#endif
 	m_refundValue = 0;
 	m_energyProduction = 0;
 	m_energyBonus = 0;

@@ -1,5 +1,16 @@
 # GameData.ini
 
+## Building sales
+
+Set `SellDelay` and `SellDuration` in `GameData.ini` or override either field in an `Object` definition. Both fields use milliseconds.
+
+| Field | Default | Effect |
+| --- | ---: | --- |
+| `SellDelay` | 0 | A building must reach this age before it can be sold. Every ownership change restarts the timer. |
+| `SellDuration` | 6000 | The time from starting the sale to receiving the refund. A value of 0 completes the sale on the next logic update. |
+
+A building cannot start a sale during capture or while a sticky charge is attached. Skirmish AI keeps captured structures unless its scripts order a sale.
+
 ## Veterancy experience defaults
 
 Set `ExperienceValueBonus_<rank>` for kill rewards and `ExperienceRequiredBonus_<rank>` for

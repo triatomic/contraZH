@@ -47,6 +47,11 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/GameLogic.h"
 
+#include <algorithm>
+#include <vector>
+
+static std::vector<const StickyBombUpdate *> s_stickyBombs;
+
 // PRIVATE ////////////////////////////////////////////////////////////////////////////////////////
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
@@ -73,6 +78,7 @@ void StickyBombUpdateModuleData::parseAnimTimedName(INI* ini, void* instance, vo
 //-------------------------------------------------------------------------------------------------
 StickyBombUpdate::StickyBombUpdate( Thing *thing, const ModuleData *moduleData ) : UpdateModule( thing, moduleData )
 {
+	s_stickyBombs.push_back(this);
 	m_targetID		= INVALID_ID;
 	m_dieFrame		= 0;
 	m_nextPingFrame = 0;
@@ -83,6 +89,9 @@ StickyBombUpdate::StickyBombUpdate( Thing *thing, const ModuleData *moduleData )
 //-------------------------------------------------------------------------------------------------
 StickyBombUpdate::~StickyBombUpdate()
 {
+	std::vector<const StickyBombUpdate *>::iterator it = std::find(s_stickyBombs.begin(), s_stickyBombs.end(), this);
+	*it = s_stickyBombs.back();
+	s_stickyBombs.pop_back();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -229,6 +238,20 @@ UpdateSleepTime StickyBombUpdate::update()
 	}
 
 	return UPDATE_SLEEP_NONE;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool StickyBombUpdate::hasBombAttachedTo(const Object *target)
+{
+	for (std::vector<const StickyBombUpdate *>::const_iterator it = s_stickyBombs.begin(); it != s_stickyBombs.end(); ++it)
+	{
+		const StickyBombUpdate *bomb = *it;
+		if (bomb->m_targetID == target->getID() && !bomb->getObject()->isDestroyed())
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

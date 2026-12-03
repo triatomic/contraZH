@@ -31,6 +31,9 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameLogic/Module/ProximityCaptureUpdate.h"
+#include "GameLogic/Module/StickyBombUpdate.h"
+#include "GameLogic/ScriptCLP.h"
 #include "Common/BuildAssistant.h"
 #if defined(GENONLINE)
 #include "Common/LocalApiLive.h"
@@ -216,8 +219,11 @@ void BuildAssistant::reset()
 
 }
 
-static const Real FRAMES_TO_ALLOW_SCAFFOLD = LOGICFRAMES_PER_SECOND * 1.5f;
-static const Real TOTAL_FRAMES_TO_SELL_OBJECT = LOGICFRAMES_PER_SECOND * 3.0f;
+static UnsignedInt getSellDuration(const Object *obj)
+{
+	const UnsignedInt duration = obj->getTemplate()->getSellDuration();
+	return duration == ~0u ? TheGlobalData->m_sellDuration : duration;
+}
 //-------------------------------------------------------------------------------------------------
 /** Update phase for the build assistant */
 //-------------------------------------------------------------------------------------------------
@@ -255,12 +261,23 @@ void BuildAssistant::update()
 		}
 
 		// decrement the construction percent
-		if( TheGameLogic->getFrame() - sellInfo->m_sellFrame >= FRAMES_TO_ALLOW_SCAFFOLD )
+		const UnsignedInt duration = getSellDuration(obj);
+		const UnsignedInt elapsed = TheGameLogic->getFrame() - sellInfo->m_sellFrame;
+		const UnsignedInt scaffoldDelay = duration / 4;
+		if( elapsed >= scaffoldDelay )
 		{
 			Real previousConstructionPercent = obj->getConstructionPercent();
 
 			// do the construction
-			obj->setConstructionPercent( previousConstructionPercent - (100.0f / TOTAL_FRAMES_TO_SELL_OBJECT) );
+			if (elapsed >= duration)
+			{
+				obj->setConstructionPercent(-50.0f);
+			}
+			else
+			{
+				const Real progress = Real(elapsed - scaffoldDelay) / Real(duration - scaffoldDelay);
+				obj->setConstructionPercent(99.9f - 149.9f * progress);
+			}
 
 			//
 			// did we cross the threshold from positive to negative ... if so, we will clear
@@ -279,7 +296,7 @@ void BuildAssistant::update()
 				//
 				Drawable *draw = obj->getDrawable();
 				if( draw )
-					draw->setAnimationLoopDuration( TOTAL_FRAMES_TO_SELL_OBJECT / 2 );
+					draw->setAnimationLoopDuration( (duration - scaffoldDelay) / 3 );
 
 			}
 
@@ -290,7 +307,7 @@ void BuildAssistant::update()
 		// we need to keep the object around for a little while longer so that the scaffold
 		// animation can finish up and sink itself back into the ground
 		//
-		if( obj->getConstructionPercent() <= -50.0f )
+		if( elapsed >= duration )
 		{
 			// refund the money to the controlling player
 			Player *player = obj->getControllingPlayer();
@@ -1857,38 +1874,47 @@ Bool BuildAssistant::moveObjectsForConstruction( const ThingTemplate *whatToBuil
 // ------------------------------------------------------------------------------------------------
 /** Start the process for selling the object in question */
 // ------------------------------------------------------------------------------------------------
-void BuildAssistant::sellObject( Object *obj )
+Bool BuildAssistant::canSellObject( const Object *obj ) const
 {
-
-	// sanity
-	if( obj == nullptr )
-		return;
-
-	// we can only sell structures ... sanity check this
-	if( obj->isKindOf( KINDOF_STRUCTURE ) == FALSE )
-		return;
-
-	// if object already has an entry in the sell list, we shouldn't try to sell it again
-	ObjectSellInfo *sellInfo = nullptr;
-	ObjectSellListIterator it;
-	for( it = m_sellList.begin(); it != m_sellList.end(); ++it )
+	if (!obj || !obj->isKindOf(KINDOF_STRUCTURE) || obj->isEffectivelyDead() ||
+		obj->isDestroyed() || obj->testStatus(OBJECT_STATUS_SOLD) ||
+		obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
+		obj->testScriptStatusBit(OBJECT_STATUS_SCRIPT_UNSELLABLE) ||
+		obj->isDisabledByType(DISABLED_SUBDUED) || obj->isDisabledByType(DISABLED_FROZEN))
 	{
-
-		sellInfo = (*it);
-		if( sellInfo->m_id == obj->getID() )
-			break;
-		else
-			sellInfo = nullptr;
-
+		return FALSE;
 	}
-	if( sellInfo != nullptr )
-		return;
+
+	const UnsignedInt delay = obj->getTemplate()->getSellDelay();
+	const UnsignedInt requiredAge = delay == ~0u ? TheGlobalData->m_sellDelay : delay;
+	if (TheGameLogic->getFrame() - obj->getSellAgeStartFrame() < requiredAge ||
+		(TheScriptCLPState && TheScriptCLPState->isBeingCaptured(obj)))
+	{
+		return FALSE;
+	}
+
+	static const NameKeyType proximityKey = NAMEKEY("ProximityCaptureUpdate");
+	const ProximityCaptureUpdate *capture = static_cast<const ProximityCaptureUpdate *>(obj->findUpdateModule(proximityKey));
+	if (capture && capture->isCaptureInProgress())
+	{
+		return FALSE;
+	}
+
+	return !StickyBombUpdate::hasBombAttachedTo(obj);
+}
+
+Bool BuildAssistant::sellObject( Object *obj )
+{
+	if (!canSellObject(obj))
+	{
+		return FALSE;
+	}
 
 	// set the construction percent of this object just below 100.0% so we can start counting down
 	obj->setConstructionPercent( 99.9f );
 
 	// add this object to the list of objects being sold
-	sellInfo = newInstance(ObjectSellInfo);
+	ObjectSellInfo *sellInfo = newInstance(ObjectSellInfo);
 	sellInfo->m_id = obj->getID();
 	sellInfo->m_sellFrame = TheGameLogic->getFrame();
 	m_sellList.push_front( sellInfo );
@@ -1927,7 +1953,10 @@ void BuildAssistant::sellObject( Object *obj )
 	//
 	Drawable *draw = obj->getDrawable();
 	if( draw )
-		draw->setAnimationLoopDuration( TOTAL_FRAMES_TO_SELL_OBJECT / 2 );
+	{
+		const UnsignedInt duration = getSellDuration(obj);
+		draw->setAnimationLoopDuration( (duration - duration / 4) / 3 );
+	}
 
 	// We also need to refund all production for the object at start-of-sell time
 	ProductionUpdateInterface *production = obj->getProductionUpdateInterface();
@@ -1973,5 +2002,6 @@ void BuildAssistant::sellObject( Object *obj )
 		}
 	}
 
+	return TRUE;
 }
 

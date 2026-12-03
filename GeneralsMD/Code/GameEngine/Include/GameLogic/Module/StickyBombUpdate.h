@@ -106,6 +106,7 @@ public:
 	void detonate();
 	Bool isTimedBomb() const { return (m_dieFrame > 0) && getStickyBombUpdateModuleData()->m_showTimer; }
 	UnsignedInt getDetonationFrame() const { return m_dieFrame; }
+	static Bool hasBombAttachedTo(const Object *target);
 	Object* getTargetObject() const;
 	void setTargetObject( Object *obj );
 

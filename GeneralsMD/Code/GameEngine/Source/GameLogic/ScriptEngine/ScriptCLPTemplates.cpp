@@ -810,6 +810,18 @@ void ScriptEngine::initCLPTemplates()
 	curTemplate->m_uiStrings[1] = " sells all buildings of type ";
 	curTemplate->m_uiStrings[2] = " in area ";
 
+	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_SELL_BUILDINGS_TYPE_COUNT];
+	curTemplate->m_internalName = "PLAYER_SELL_BUILDINGS_TYPE_COUNT";
+	curTemplate->m_uiName = "CLP_AI/Player/Sell/Set a player to sell up to a number of buildings of a type";
+	curTemplate->m_numParameters = 3;
+	curTemplate->m_parameters[0] = Parameter::SIDE;
+	curTemplate->m_parameters[1] = Parameter::OBJECT_TYPE;
+	curTemplate->m_parameters[2] = Parameter::INT;
+	curTemplate->m_numUiStrings = 3;
+	curTemplate->m_uiStrings[0] = " ";
+	curTemplate->m_uiStrings[1] = " sells buildings of type ";
+	curTemplate->m_uiStrings[2] = " up to a count of ";
+
 	curTemplate = &m_actionTemplates[ScriptAction::PLAYER_SELL_ALL_BUILDINGS_TYPE];
 	curTemplate->m_internalName = "PLAYER_SELL_ALL_BUILDINGS_TYPE";
 	curTemplate->m_uiName = "CLP_AI/Player/Sell/Set a player to sell all buildings of a type";
