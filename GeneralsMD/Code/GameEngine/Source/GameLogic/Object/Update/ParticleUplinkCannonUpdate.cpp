@@ -809,7 +809,10 @@ UpdateSleepTime ParticleUplinkCannonUpdate::update()
 
 		if( endDecayFrame <= now )
 		{
-			setLogicalStatus( STATUS_PACKING );
+			if( m_startAttackFrame != 0 || data->m_tornadoObjectName.isEmpty() )
+			{
+				setLogicalStatus( STATUS_PACKING );
+			}
 		}
 		else if( m_startDecayFrame <= now )
 		{
