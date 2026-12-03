@@ -24,6 +24,7 @@ VoiceChat *TheVoiceChat = nullptr;
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/GlobalLanguage.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/MetaEvent.h"
 #include "GameNetwork/GameInfo.h"
@@ -1208,7 +1209,12 @@ static WindowMsgHandledType muteButtonInput(GameWindow *window, UnsignedInt msg,
 // The icon is laid out on a 16 by 16 grid.
 static void fillIconRect(Int x, Int y, Int size, Int left, Int top, Int width, Int height, Color color)
 {
-	TheDisplay->drawFillRect(x + left * size / 16, y + top * size / 16, max(1, width * size / 16), max(1, height * size / 16), color);
+	// Each edge is scaled on its own, so parts that touch on the grid touch at every size.
+	const Int x0 = left * size / 16;
+	const Int y0 = top * size / 16;
+	const Int x1 = max(x0 + 1, (left + width) * size / 16);
+	const Int y1 = max(y0 + 1, (top + height) * size / 16);
+	TheDisplay->drawFillRect(x + x0, y + y0, x1 - x0, y1 - y0, color);
 }
 
 static void drawMuteButton(GameWindow *window, WinInstanceData *instData)
@@ -1237,7 +1243,6 @@ static void drawMuteButton(GameWindow *window, WinInstanceData *instData)
 		color = GameMakeColor(115, 115, 115, 255);
 	}
 
-	TheDisplay->drawFillRect(x, y, size, height, GameMakeColor(0, 0, 0, 150));
 	fillIconRect(x, y, size, 6, 2, 4, 7, color);		// capsule
 	fillIconRect(x, y, size, 4, 7, 1, 4, color);		// cradle
 	fillIconRect(x, y, size, 11, 7, 1, 4, color);
@@ -1246,7 +1251,8 @@ static void drawMuteButton(GameWindow *window, WinInstanceData *instData)
 	fillIconRect(x, y, size, 5, 14, 6, 1, color);		// foot
 	if (state == VOICE_PEER_MUTED)
 	{
-		TheDisplay->drawLine(x + 2, y + 2, x + size - 2, y + height - 2, 2.0f, GameMakeColor(235, 60, 50, 255));
+		const Int inset = max(2, size / 8);
+		TheDisplay->drawLine(x + inset, y + inset, x + size - inset, y + height - inset, (Real)inset, GameMakeColor(235, 60, 50, 255));
 	}
 }
 
@@ -1316,7 +1322,9 @@ GameWindow *CreateVoiceMuteButton(GameWindow *nameField, Int slot)
 		GadgetComboBoxGetDropDownButton(nameField)->winGetSize(&buttonWidth, &buttonHeight);
 		inset += buttonWidth;
 	}
-	const Int size = min((Int)MUTE_BUTTON_SIZE, height - 2);
+	// Layouts are authored for a 600 pixel high screen and stretch with the resolution.
+	const Int scaled = TheDisplay != nullptr ? MUTE_BUTTON_SIZE * (Int)TheDisplay->getHeight() / 600 : MUTE_BUTTON_SIZE;
+	const Int size = max(8, min(scaled, height - 2));
 	GameWindow *window = TheWindowManager->winCreate(nameField->winGetParent(), WIN_STATUS_ENABLED | WIN_STATUS_HIDDEN,
 		x + width - inset - size, y + (height - size) / 2, size, size, muteButtonSystem);
 	if (window == nullptr)
@@ -1524,14 +1532,17 @@ void VoiceChat::draw()
 	texts[0] = L">>";
 	colors[0] = GameMakeColor(255, 255, 255, 255);
 
+	// The font is asked for on every draw, so a new resolution brings its own size.
+	const Int pointSize = TheGlobalLanguageData != nullptr ? TheGlobalLanguageData->adjustFontSize(10) : 10;
+	GameFont *font = TheFontLibrary->getFont("Arial", pointSize, TRUE);
 	for (Int i = 0; i < count; ++i)
 	{
 		DisplayString *&string = s.talkerStrings[i];
 		if (string == nullptr)
 		{
 			string = TheDisplayStringManager->newDisplayString();
-			string->setFont(TheFontLibrary->getFont("Arial", 10, TRUE));
 		}
+		string->setFont(font);
 		string->setText(texts[i]);
 	}
 
