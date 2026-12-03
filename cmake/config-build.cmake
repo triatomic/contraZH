@@ -20,6 +20,7 @@ set_property(CACHE RTS_D3D_BACKEND PROPERTY STRINGS "D3D8" "D3D9")
 # normal MFC build completely unchanged. Requires a 32-bit Qt5 (-DCMAKE_PREFIX_PATH).
 option(RTS_ENABLE_WORLDBUILDER_QT "Build WorldBuilder with an embedded Qt event loop (experimental Phase 1 Qt migration)." OFF)
 option(RTS_BUILD_OPTION_GAME_MCP "Build the game with the MCP bridge that tools can drive it through (-mcp)." ON)
+option(RTS_BUILD_OPTION_VOICE_CHAT "Build peer to peer voice chat for LAN and online games (fetches Opus)." ON)
 
 if(NOT RTS_BUILD_ZEROHOUR AND NOT RTS_BUILD_GENERALS)
     set(RTS_BUILD_ZEROHOUR TRUE)
@@ -49,6 +50,7 @@ add_feature_info(GeneralsOnline RTS_BUILD_GENERALS_ONLINE "Building the Generals
 add_feature_info(GeneralsOnline60Hz RTS_GENERALS_ONLINE_60HZ "Running the Generals Online simulation at 60 Hz")
 add_feature_info(GeneralsOnlineDeterministicMath RTS_GENERALS_ONLINE_DETERMINISTIC_MATH "Using GameMath in the Generals Online build")
 add_feature_info(GameMcp RTS_BUILD_OPTION_GAME_MCP "Building the game with the MCP bridge")
+add_feature_info(VoiceChat RTS_BUILD_OPTION_VOICE_CHAT "Building peer to peer voice chat")
 
 set(RTS_BUILD_OUTPUT_SUFFIX "" CACHE STRING "Suffix appended to output names of installable targets")
 
@@ -106,4 +108,8 @@ endif()
 
 if(RTS_BUILD_OPTION_GAME_MCP)
     target_compile_definitions(core_config INTERFACE RTS_GAME_MCP)
+endif()
+
+if(RTS_BUILD_OPTION_VOICE_CHAT)
+    target_compile_definitions(core_config INTERFACE RTS_VOICE_CHAT)
 endif()

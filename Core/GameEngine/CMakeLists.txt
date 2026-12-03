@@ -589,6 +589,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/RankPointValue.h
     Include/GameNetwork/Transport.h
     Include/GameNetwork/udp.h
+    Include/GameNetwork/VoiceChat.h
     Include/GameNetwork/User.h
     Include/Precompiled/PreRTS.h
     Source/Common/AddonCompat.cpp
@@ -1216,6 +1217,7 @@ set(GAMEENGINE_SRC
     Source/GameNetwork/Transport.cpp
     Source/GameNetwork/udp.cpp
     Source/GameNetwork/User.cpp
+    Source/GameNetwork/VoiceChat.cpp
     Source/Precompiled/PreRTS.cpp
 )
 if(RTS_BUILD_GENERALS_ONLINE)
@@ -1224,8 +1226,10 @@ if(RTS_BUILD_GENERALS_ONLINE)
         Include/GameNetwork/GenOnline/GenOnlineForkLobbyRules.h
         Include/GameNetwork/GenOnline/GenOnlineForkMatchSettings.h
         Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h
+        Include/GameNetwork/GenOnline/GenOnlineForkVoice.h
         Source/GameNetwork/GenOnline/GenOnlineForkLobbyRules.cpp
         Source/GameNetwork/GenOnline/GenOnlineForkMatchSettings.cpp
+        Source/GameNetwork/GenOnline/GenOnlineForkVoice.cpp
     )
 endif()
 
@@ -1242,6 +1246,10 @@ target_include_directories(corei_gameengine_private INTERFACE
 target_link_libraries(corei_gameengine_private INTERFACE
     corei_always
 )
+
+if(RTS_BUILD_OPTION_VOICE_CHAT)
+    target_link_libraries(corei_gameengine_private INTERFACE opus winmm)
+endif()
 
 target_compile_definitions(corei_gameengine_private INTERFACE
     IG_DEBUG_STACKTRACE

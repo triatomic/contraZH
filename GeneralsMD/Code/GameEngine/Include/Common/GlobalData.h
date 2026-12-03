@@ -274,6 +274,8 @@ public:
 	Bool m_smartCommandGroup;
 	Bool m_buildQueueBar;
 	Bool m_sidePowers;
+	Bool m_voiceChat;
+	Bool m_voiceOpenMic;						///< the microphone opens on speech, else while the talk key is held
 	Int m_actionLineMode;						///< holds an ActionLineMode
 	Bool m_doubleClickAttackMove;
 	Bool m_facingDrag;

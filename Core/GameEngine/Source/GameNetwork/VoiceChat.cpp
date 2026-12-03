@@ -1,0 +1,1140 @@
+#include "PreRTS.h"
+
+#include "GameNetwork/VoiceChat.h"
+
+VoiceChat *TheVoiceChat = nullptr;
+
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+
+#include <mmsystem.h>
+#include <process.h>
+#include <math.h>
+#include <opus.h>
+
+#include "Common/GlobalData.h"
+#include "Common/OptionPreferences.h"
+#include "Common/UnicodeString.h"
+#include "GameClient/Display.h"
+#include "GameClient/DisplayString.h"
+#include "GameClient/DisplayStringManager.h"
+#include "GameClient/GameFont.h"
+#include "GameClient/Keyboard.h"
+#include "GameClient/MetaEvent.h"
+#include "GameNetwork/GameInfo.h"
+#include "GameNetwork/LANAPICallbacks.h"
+#include "GameNetwork/udp.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineForkVoice.h"
+#endif
+
+// The worker thread owns the audio devices, the codec and the LAN socket.
+// The main thread owns the peer list, the talk key and every call into the online mesh.
+
+enum
+{
+	SAMPLE_RATE = 16000,
+	FRAME_SAMPLES = 320,		// 20 ms
+	FRAME_BYTES = FRAME_SAMPLES * 2,
+	BITRATE = 20000,
+	CAPTURE_BUFFERS = 8,
+	PLAY_BUFFERS = 8,
+	PLAY_LEAD = 3,					// frames kept queued on the output device
+	JITTER_SLOTS = 16,
+	JITTER_START = 3,				// frames that wait before a talk spurt plays
+	JITTER_SKIP = 10,				// frames ahead at which playback jumps forward
+	MAX_MISSED = 5,					// concealed frames in a row that end a talk spurt
+	HEADER_BYTES = 4,
+	MAX_PAYLOAD = 400,
+	MAX_PACKET = HEADER_BYTES + MAX_PAYLOAD,
+	OUT_QUEUE = 64,
+	LAN_PORT = 8089,
+	PEER_REFRESH_MS = 500,
+	HELLO_INTERVAL_MS = 2000,
+	HELLO_TRIES = 5,
+	KEY_TAIL_MS = 250,			// keeps the last syllable after the key is released
+	KEY_STALE_MS = 2000,		// a stalled main thread cannot see the key come up
+	OPEN_MIC_HANG_MS = 600,
+	STALE_FRAMES_MS = 300,
+	TALKING_SHOWN_MS = 300,
+	RETRY_MS = 5000,
+	BUSY_WAIT_MS = 10,
+	IDLE_WAIT_MS = 200
+};
+
+static const UnsignedByte PACKET_MAGIC = 0xC7;
+static const UnsignedByte PACKET_HELLO = 1;	// byte 2 is 1 when the sender wants a hello back
+static const UnsignedByte PACKET_AUDIO = 2;	// bytes 2 and 3 are the sequence number, low byte first
+static const Real OPEN_MIC_MIN_RMS = 400.0f;
+
+struct JitterFrame
+{
+	Bool used;
+	UnsignedShort seq;
+	Int len;
+	UnsignedByte data[MAX_PAYLOAD];
+};
+
+struct VoicePeer
+{
+	Bool present;						///< a human in this slot other than the local player
+	VoicePeerID id;
+	UnicodeString name;
+	Bool audience;					///< may hear the local player and be heard
+	Bool capable;						///< has answered on the voice channel
+	Int hellosSent;
+	UnsignedInt nextHelloMs;
+	OpusDecoder *decoder;
+	JitterFrame jitter[JITTER_SLOTS];
+	Bool playing;
+	UnsignedShort playSeq;
+	Int missed;
+	UnsignedInt lastPacketMs;
+	UnsignedInt lastAudioMs;
+};
+
+struct QueuedPacket
+{
+	VoicePeerID id;
+	Int len;
+	UnsignedByte data[MAX_PACKET];
+};
+
+struct VoiceChatState
+{
+	// Shared, guarded by lock.
+	CRITICAL_SECTION lock;
+	VoicePeer peers[MAX_SLOTS];
+	UnicodeString localName;
+	Int peerCount;
+	Bool online;
+	UnsignedInt lanIP;
+	Bool keyDown;
+	Bool openMic;
+	UnsignedInt mainTickMs;
+	UnsignedInt localTalkMs;
+	QueuedPacket outQueue[OUT_QUEUE];	///< online packets the worker made, for the main thread to send
+	Int outHead;
+	Int outCount;
+
+	// Main thread only.
+	UnsignedInt lastRefreshMs;
+	DisplayString *talkersString;
+
+	// Set once before the worker starts.
+	DWORD mainThreadId;
+	HANDLE thread;
+	HANDLE wake;
+	volatile LONG quit;
+	Int volumePercent;
+	Int micGainPercent;
+
+	// Worker thread only.
+	SOCKET sock;
+	UnsignedInt sockIP;
+	UnsignedInt sockRetryMs;
+	HWAVEIN waveIn;
+	WAVEHDR captureHdr[CAPTURE_BUFFERS];
+	Short captureData[CAPTURE_BUFFERS][FRAME_SAMPLES];
+	Int captureNext;
+	Bool capturing;
+	UnsignedInt captureRetryMs;
+	OpusEncoder *encoder;
+	UnsignedShort sendSeq;
+	UnsignedInt talkUntilMs;
+	Real noiseFloor;
+	HWAVEOUT waveOut;
+	WAVEHDR playHdr[PLAY_BUFFERS];
+	Short playData[PLAY_BUFFERS][FRAME_SAMPLES];
+	UnsignedInt playRetryMs;
+};
+
+struct VoiceLock
+{
+	VoiceLock(VoiceChatState &s) : m_lock(s.lock)
+	{
+		EnterCriticalSection(&m_lock);
+	}
+	~VoiceLock()
+	{
+		LeaveCriticalSection(&m_lock);
+	}
+	CRITICAL_SECTION &m_lock;
+};
+
+static void fillWaveFormat(WAVEFORMATEX &format)
+{
+	memset(&format, 0, sizeof(format));
+	format.wFormatTag = WAVE_FORMAT_PCM;
+	format.nChannels = 1;
+	format.nSamplesPerSec = SAMPLE_RATE;
+	format.wBitsPerSample = 16;
+	format.nBlockAlign = 2;
+	format.nAvgBytesPerSec = SAMPLE_RATE * 2;
+}
+
+static void clearJitter(VoicePeer &peer)
+{
+	for (Int i = 0; i < JITTER_SLOTS; ++i)
+	{
+		peer.jitter[i].used = FALSE;
+	}
+	peer.playing = FALSE;
+	peer.missed = 0;
+}
+
+// Main thread only, because it frees the name.
+static void resetPeer(VoicePeer &peer)
+{
+	if (peer.decoder != nullptr)
+	{
+		opus_decoder_destroy(peer.decoder);
+		peer.decoder = nullptr;
+	}
+	clearJitter(peer);
+	peer.present = FALSE;
+	peer.id = 0;
+	peer.name.clear();
+	peer.audience = FALSE;
+	peer.capable = FALSE;
+	peer.hellosSent = 0;
+	peer.nextHelloMs = 0;
+	peer.playSeq = 0;
+	peer.lastPacketMs = 0;
+	peer.lastAudioMs = 0;
+}
+
+static Bool isObserverSlot(const GameSlot *slot)
+{
+	return slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER;
+}
+
+// Observers hear each other. Players hear the other players of their team.
+static Bool sharesTeamVoice(const GameSlot *local, const GameSlot *other)
+{
+	if (isObserverSlot(local) || isObserverSlot(other))
+	{
+		return isObserverSlot(local) && isObserverSlot(other);
+	}
+	return local->getTeamNumber() >= 0 && local->getTeamNumber() == other->getTeamNumber();
+}
+
+// Call with the lock held. LAN packets leave from the worker only.
+static Bool sendToPeer(VoiceChatState &s, const VoicePeer &peer, const UnsignedByte *data, Int len)
+{
+	if (s.online)
+	{
+#if defined(GENONLINE)
+		if (GetCurrentThreadId() == s.mainThreadId)
+		{
+			return GenOnlineForkVoiceSend(peer.id, data, len);
+		}
+		if (s.outCount == OUT_QUEUE)
+		{
+			s.outHead = (s.outHead + 1) % OUT_QUEUE;
+			--s.outCount;
+		}
+		QueuedPacket &queued = s.outQueue[(s.outHead + s.outCount) % OUT_QUEUE];
+		queued.id = peer.id;
+		queued.len = len;
+		memcpy(queued.data, data, len);
+		++s.outCount;
+		return TRUE;
+#else
+		return FALSE;
+#endif
+	}
+	if (s.sock == INVALID_SOCKET)
+	{
+		return FALSE;
+	}
+	sockaddr_in to;
+	memset(&to, 0, sizeof(to));
+	to.sin_family = AF_INET;
+	to.sin_port = htons(LAN_PORT);
+	to.sin_addr.s_addr = htonl((UnsignedInt)peer.id);
+	return sendto(s.sock, (const char *)data, len, 0, (const sockaddr *)&to, sizeof(to)) > 0;
+}
+
+static Bool sendHello(VoiceChatState &s, const VoicePeer &peer, Bool wantsAnswer)
+{
+	const UnsignedByte packet[HEADER_BYTES] = { PACKET_MAGIC, PACKET_HELLO, (UnsignedByte)(wantsAnswer ? 1 : 0), 0 };
+	return sendToPeer(s, peer, packet, sizeof(packet));
+}
+
+// Call with the lock held, on the thread that owns the transport.
+static void sendHellos(VoiceChatState &s, UnsignedInt now)
+{
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		VoicePeer &peer = s.peers[i];
+		if (!peer.present || peer.capable || peer.hellosSent >= HELLO_TRIES || now < peer.nextHelloMs)
+		{
+			continue;
+		}
+		peer.nextHelloMs = now + HELLO_INTERVAL_MS;
+		if (sendHello(s, peer, TRUE))
+		{
+			++peer.hellosSent;
+		}
+	}
+}
+
+static Bool hasListener(const VoiceChatState &s)
+{
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		if (s.peers[i].present && s.peers[i].capable && s.peers[i].audience)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// The key of the VOICE_TALK command. Its modifiers must be held, and other modifiers do not block it.
+static Bool isTalkKeyDown()
+{
+	if (TheMetaMap == nullptr || TheKeyboard == nullptr)
+	{
+		return FALSE;
+	}
+	for (const MetaMapRec *rec = TheMetaMap->getFirstMetaMapRec(); rec != nullptr; rec = rec->m_next)
+	{
+		if (rec->m_meta != GameMessage::MSG_META_VOICE_TALK || rec->m_key == MK_NONE)
+		{
+			continue;
+		}
+		if (!TheKeyboard->isKeyDown((KeyDefType)rec->m_key))
+		{
+			continue;
+		}
+		if ((rec->m_modState & CTRL) != 0 && !TheKeyboard->isCtrl())
+		{
+			continue;
+		}
+		if ((rec->m_modState & ALT) != 0 && !TheKeyboard->isAlt())
+		{
+			continue;
+		}
+		if ((rec->m_modState & SHIFT) != 0 && !TheKeyboard->isShift())
+		{
+			continue;
+		}
+		return TRUE;
+	}
+	return FALSE;
+}
+
+// Call with the lock held.
+static void storeFrame(VoicePeer &peer, UnsignedShort seq, const UnsignedByte *payload, Int len, UnsignedInt now)
+{
+	if (!peer.playing && now - peer.lastPacketMs > STALE_FRAMES_MS)
+	{
+		clearJitter(peer);
+	}
+	peer.lastPacketMs = now;
+
+	if (peer.playing)
+	{
+		const Int ahead = (Short)(seq - peer.playSeq);
+		if (ahead < 0)
+		{
+			return;
+		}
+		if (ahead >= JITTER_SLOTS)
+		{
+			clearJitter(peer);
+		}
+		else if (ahead > JITTER_SKIP)
+		{
+			// The buffer ran deep after a stall, so playback jumps to keep the delay short.
+			const UnsignedShort target = (UnsignedShort)(seq - JITTER_START);
+			while (peer.playSeq != target)
+			{
+				peer.jitter[peer.playSeq % JITTER_SLOTS].used = FALSE;
+				++peer.playSeq;
+			}
+		}
+	}
+
+	if (peer.decoder == nullptr)
+	{
+		Int error = 0;
+		peer.decoder = opus_decoder_create(SAMPLE_RATE, 1, &error);
+		if (peer.decoder == nullptr)
+		{
+			return;
+		}
+	}
+
+	JitterFrame &frame = peer.jitter[seq % JITTER_SLOTS];
+	frame.used = TRUE;
+	frame.seq = seq;
+	frame.len = len;
+	memcpy(frame.data, payload, len);
+}
+
+static void handlePacket(VoiceChatState &s, VoicePeerID sender, const UnsignedByte *data, Int len)
+{
+	if (data == nullptr || len < HEADER_BYTES || len > MAX_PACKET || data[0] != PACKET_MAGIC)
+	{
+		return;
+	}
+
+	VoiceLock lock(s);
+	VoicePeer *peer = nullptr;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		if (s.peers[i].present && s.peers[i].id == sender)
+		{
+			peer = &s.peers[i];
+			break;
+		}
+	}
+	if (peer == nullptr)
+	{
+		return;
+	}
+
+	peer->capable = TRUE;
+	if (data[1] == PACKET_HELLO)
+	{
+		if (data[2] != 0)
+		{
+			sendHello(s, *peer, FALSE);
+		}
+		return;
+	}
+	if (data[1] != PACKET_AUDIO || len == HEADER_BYTES || !peer->audience)
+	{
+		return;
+	}
+	const UnsignedShort seq = (UnsignedShort)(data[2] | (data[3] << 8));
+	storeFrame(*peer, seq, data + HEADER_BYTES, len - HEADER_BYTES, timeGetTime());
+}
+
+// Decodes the peer's next 20 ms. FALSE while the peer is silent. Call with the lock held.
+static Bool nextPeerFrame(VoicePeer &peer, Short *pcm, UnsignedInt now)
+{
+	if (peer.decoder == nullptr)
+	{
+		return FALSE;
+	}
+	if (!peer.playing)
+	{
+		Int count = 0;
+		UnsignedShort oldest = 0;
+		for (Int i = 0; i < JITTER_SLOTS; ++i)
+		{
+			if (!peer.jitter[i].used)
+			{
+				continue;
+			}
+			if (count == 0 || (Short)(peer.jitter[i].seq - oldest) < 0)
+			{
+				oldest = peer.jitter[i].seq;
+			}
+			++count;
+		}
+		if (count < JITTER_START)
+		{
+			return FALSE;
+		}
+		peer.playing = TRUE;
+		peer.playSeq = oldest;
+		peer.missed = 0;
+		opus_decoder_ctl(peer.decoder, OPUS_RESET_STATE);
+	}
+
+	JitterFrame &frame = peer.jitter[peer.playSeq % JITTER_SLOTS];
+	Int samples;
+	if (frame.used && frame.seq == peer.playSeq)
+	{
+		samples = opus_decode(peer.decoder, frame.data, frame.len, pcm, FRAME_SAMPLES, 0);
+		frame.used = FALSE;
+		peer.missed = 0;
+		peer.lastAudioMs = now;
+	}
+	else
+	{
+		if (++peer.missed > MAX_MISSED)
+		{
+			clearJitter(peer);
+			return FALSE;
+		}
+		// The next packet carries a low rate copy of this frame. Without it Opus conceals the gap.
+		const UnsignedShort nextSeq = (UnsignedShort)(peer.playSeq + 1);
+		const JitterFrame &next = peer.jitter[nextSeq % JITTER_SLOTS];
+		if (next.used && next.seq == nextSeq)
+		{
+			samples = opus_decode(peer.decoder, next.data, next.len, pcm, FRAME_SAMPLES, 1);
+		}
+		else
+		{
+			samples = opus_decode(peer.decoder, nullptr, 0, pcm, FRAME_SAMPLES, 0);
+		}
+	}
+	++peer.playSeq;
+	return samples == FRAME_SAMPLES;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Worker thread
+//-------------------------------------------------------------------------------------------------
+
+static void closeSocket(VoiceChatState &s)
+{
+	if (s.sock != INVALID_SOCKET)
+	{
+		VoiceLock lock(s);
+		closesocket(s.sock);
+		s.sock = INVALID_SOCKET;
+	}
+}
+
+static void openSocket(VoiceChatState &s, UnsignedInt lanIP, UnsignedInt now)
+{
+	if (s.sock != INVALID_SOCKET && s.sockIP != lanIP)
+	{
+		closeSocket(s);
+	}
+	if (s.sock != INVALID_SOCKET || lanIP == 0 || now < s.sockRetryMs)
+	{
+		return;
+	}
+
+	const SOCKET sock = socket(AF_INET, SOCK_DGRAM, 0);
+	if (sock == INVALID_SOCKET)
+	{
+		s.sockRetryMs = now + RETRY_MS;
+		return;
+	}
+	sockaddr_in addr;
+	memset(&addr, 0, sizeof(addr));
+	addr.sin_family = AF_INET;
+	addr.sin_port = htons(LAN_PORT);
+	addr.sin_addr.s_addr = htonl(lanIP);
+	u_long nonBlocking = 1;
+	if (bind(sock, (const sockaddr *)&addr, sizeof(addr)) != 0 || ioctlsocket(sock, FIONBIO, &nonBlocking) != 0)
+	{
+		closesocket(sock);
+		s.sockRetryMs = now + RETRY_MS;
+		return;
+	}
+
+	VoiceLock lock(s);
+	s.sock = sock;
+	s.sockIP = lanIP;
+}
+
+static void receiveLan(VoiceChatState &s)
+{
+	if (s.sock == INVALID_SOCKET)
+	{
+		return;
+	}
+	UnsignedByte buffer[MAX_PACKET];
+	for (Int i = 0; i < 64; ++i)
+	{
+		sockaddr_in from;
+		int fromLen = sizeof(from);
+		const Int len = recvfrom(s.sock, (char *)buffer, sizeof(buffer), 0, (sockaddr *)&from, &fromLen);
+		if (len > 0)
+		{
+			handlePacket(s, (VoicePeerID)ntohl(from.sin_addr.s_addr), buffer, len);
+		}
+		else if (len == 0 || WSAGetLastError() == WSAEWOULDBLOCK)
+		{
+			break;
+		}
+	}
+}
+
+static void stopCapture(VoiceChatState &s)
+{
+	if (s.capturing)
+	{
+		waveInReset(s.waveIn);
+		s.capturing = FALSE;
+	}
+}
+
+static void closeCapture(VoiceChatState &s)
+{
+	stopCapture(s);
+	if (s.waveIn != nullptr)
+	{
+		for (Int i = 0; i < CAPTURE_BUFFERS; ++i)
+		{
+			waveInUnprepareHeader(s.waveIn, &s.captureHdr[i], sizeof(WAVEHDR));
+		}
+		waveInClose(s.waveIn);
+		s.waveIn = nullptr;
+	}
+}
+
+static void startCapture(VoiceChatState &s, UnsignedInt now)
+{
+	if (s.encoder == nullptr || now < s.captureRetryMs)
+	{
+		return;
+	}
+	if (s.waveIn == nullptr)
+	{
+		WAVEFORMATEX format;
+		fillWaveFormat(format);
+		if (waveInOpen(&s.waveIn, WAVE_MAPPER, &format, (DWORD_PTR)s.wake, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR)
+		{
+			s.waveIn = nullptr;
+			s.captureRetryMs = now + RETRY_MS;
+			return;
+		}
+		for (Int i = 0; i < CAPTURE_BUFFERS; ++i)
+		{
+			memset(&s.captureHdr[i], 0, sizeof(WAVEHDR));
+			s.captureHdr[i].lpData = (LPSTR)s.captureData[i];
+			s.captureHdr[i].dwBufferLength = FRAME_BYTES;
+			waveInPrepareHeader(s.waveIn, &s.captureHdr[i], sizeof(WAVEHDR));
+		}
+	}
+	for (Int i = 0; i < CAPTURE_BUFFERS; ++i)
+	{
+		waveInAddBuffer(s.waveIn, &s.captureHdr[i], sizeof(WAVEHDR));
+	}
+	s.captureNext = 0;
+	opus_encoder_ctl(s.encoder, OPUS_RESET_STATE);
+	if (waveInStart(s.waveIn) != MMSYSERR_NOERROR)
+	{
+		waveInReset(s.waveIn);
+		s.captureRetryMs = now + RETRY_MS;
+		return;
+	}
+	s.capturing = TRUE;
+}
+
+static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, UnsignedInt now)
+{
+	if (s.micGainPercent != 100)
+	{
+		for (Int i = 0; i < FRAME_SAMPLES; ++i)
+		{
+			pcm[i] = (Short)clamp(-32768, pcm[i] * s.micGainPercent / 100, 32767);
+		}
+	}
+
+	if (openMic)
+	{
+		Real sum = 0.0f;
+		for (Int i = 0; i < FRAME_SAMPLES; ++i)
+		{
+			sum += (Real)pcm[i] * (Real)pcm[i];
+		}
+		const Real rms = sqrtf(sum / (Real)FRAME_SAMPLES);
+		if (rms > max(OPEN_MIC_MIN_RMS, s.noiseFloor * 3.0f))
+		{
+			s.talkUntilMs = now + OPEN_MIC_HANG_MS;
+			// A steady noise above the gate raises the floor until the gate closes again.
+			s.noiseFloor += (rms - s.noiseFloor) * 0.0005f;
+		}
+		else
+		{
+			s.noiseFloor += (rms - s.noiseFloor) * 0.05f;
+		}
+		if (now >= s.talkUntilMs)
+		{
+			return;
+		}
+	}
+
+	UnsignedByte packet[MAX_PACKET];
+	const Int bytes = opus_encode(s.encoder, pcm, FRAME_SAMPLES, packet + HEADER_BYTES, MAX_PAYLOAD);
+	if (bytes <= 0)
+	{
+		return;
+	}
+	packet[0] = PACKET_MAGIC;
+	packet[1] = PACKET_AUDIO;
+	packet[2] = (UnsignedByte)(s.sendSeq & 0xFF);
+	packet[3] = (UnsignedByte)(s.sendSeq >> 8);
+	++s.sendSeq;
+
+	VoiceLock lock(s);
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const VoicePeer &peer = s.peers[i];
+		if (peer.present && peer.capable && peer.audience)
+		{
+			sendToPeer(s, peer, packet, HEADER_BYTES + bytes);
+		}
+	}
+	s.localTalkMs = now;
+}
+
+static void updateCapture(VoiceChatState &s, Bool run, Bool openMic, UnsignedInt now)
+{
+	if (run && !s.capturing)
+	{
+		startCapture(s, now);
+	}
+	else if (!run && s.capturing)
+	{
+		stopCapture(s);
+	}
+	if (!s.capturing)
+	{
+		return;
+	}
+
+	for (Int i = 0; i < CAPTURE_BUFFERS; ++i)
+	{
+		WAVEHDR &hdr = s.captureHdr[s.captureNext];
+		if ((hdr.dwFlags & WHDR_DONE) == 0)
+		{
+			break;
+		}
+		if (hdr.dwBytesRecorded == FRAME_BYTES)
+		{
+			sendCapturedFrame(s, (Short *)hdr.lpData, openMic, now);
+		}
+		waveInAddBuffer(s.waveIn, &hdr, sizeof(WAVEHDR));
+		s.captureNext = (s.captureNext + 1) % CAPTURE_BUFFERS;
+	}
+}
+
+static void closePlayback(VoiceChatState &s)
+{
+	if (s.waveOut != nullptr)
+	{
+		waveOutReset(s.waveOut);
+		for (Int i = 0; i < PLAY_BUFFERS; ++i)
+		{
+			waveOutUnprepareHeader(s.waveOut, &s.playHdr[i], sizeof(WAVEHDR));
+		}
+		waveOutClose(s.waveOut);
+		s.waveOut = nullptr;
+	}
+}
+
+static Bool openPlayback(VoiceChatState &s, UnsignedInt now)
+{
+	if (s.waveOut != nullptr)
+	{
+		return TRUE;
+	}
+	if (now < s.playRetryMs)
+	{
+		return FALSE;
+	}
+	WAVEFORMATEX format;
+	fillWaveFormat(format);
+	if (waveOutOpen(&s.waveOut, WAVE_MAPPER, &format, (DWORD_PTR)s.wake, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR)
+	{
+		s.waveOut = nullptr;
+		s.playRetryMs = now + RETRY_MS;
+		return FALSE;
+	}
+	for (Int i = 0; i < PLAY_BUFFERS; ++i)
+	{
+		memset(&s.playHdr[i], 0, sizeof(WAVEHDR));
+		s.playHdr[i].lpData = (LPSTR)s.playData[i];
+		s.playHdr[i].dwBufferLength = FRAME_BYTES;
+		waveOutPrepareHeader(s.waveOut, &s.playHdr[i], sizeof(WAVEHDR));
+	}
+	return TRUE;
+}
+
+static Int countQueuedPlayBuffers(const VoiceChatState &s)
+{
+	Int queued = 0;
+	for (Int i = 0; i < PLAY_BUFFERS; ++i)
+	{
+		if ((s.playHdr[i].dwFlags & WHDR_INQUEUE) != 0)
+		{
+			++queued;
+		}
+	}
+	return queued;
+}
+
+// A null frame writes silence.
+static void writePlayFrame(VoiceChatState &s, const Short *pcm)
+{
+	for (Int i = 0; i < PLAY_BUFFERS; ++i)
+	{
+		WAVEHDR &hdr = s.playHdr[i];
+		if ((hdr.dwFlags & WHDR_INQUEUE) != 0)
+		{
+			continue;
+		}
+		if (pcm != nullptr)
+		{
+			memcpy(hdr.lpData, pcm, FRAME_BYTES);
+		}
+		else
+		{
+			memset(hdr.lpData, 0, FRAME_BYTES);
+		}
+		waveOutWrite(s.waveOut, &hdr, sizeof(WAVEHDR));
+		return;
+	}
+}
+
+static void updatePlayback(VoiceChatState &s, UnsignedInt now)
+{
+	Int queued = s.waveOut != nullptr ? countQueuedPlayBuffers(s) : 0;
+	while (queued < PLAY_LEAD)
+	{
+		Int mix[FRAME_SAMPLES] = { 0 };
+		Bool heard = FALSE;
+		{
+			VoiceLock lock(s);
+			for (Int i = 0; i < MAX_SLOTS; ++i)
+			{
+				Short pcm[FRAME_SAMPLES];
+				if (s.peers[i].present && nextPeerFrame(s.peers[i], pcm, now))
+				{
+					for (Int k = 0; k < FRAME_SAMPLES; ++k)
+					{
+						mix[k] += pcm[k];
+					}
+					heard = TRUE;
+				}
+			}
+		}
+		if (!heard || !openPlayback(s, now))
+		{
+			break;
+		}
+
+		// An idle device first gets silence, so the frames that follow have a lead on the device clock.
+		if (queued == 0)
+		{
+			for (; queued < PLAY_LEAD - 1; ++queued)
+			{
+				writePlayFrame(s, nullptr);
+			}
+		}
+
+		Short out[FRAME_SAMPLES];
+		for (Int k = 0; k < FRAME_SAMPLES; ++k)
+		{
+			out[k] = (Short)clamp(-32768, mix[k] * s.volumePercent / 100, 32767);
+		}
+		writePlayFrame(s, out);
+		++queued;
+	}
+}
+
+// FALSE when no peer is left and the thread may sleep longer.
+static Bool workerTick(VoiceChatState &s, UnsignedInt now)
+{
+	Bool listener;
+	Bool openMic;
+	Bool keyDown;
+	Bool online;
+	Int peerCount;
+	UnsignedInt lanIP;
+	{
+		VoiceLock lock(s);
+		listener = hasListener(s);
+		openMic = s.openMic;
+		keyDown = s.keyDown && now - s.mainTickMs < KEY_STALE_MS;
+		online = s.online;
+		peerCount = s.peerCount;
+		lanIP = s.lanIP;
+	}
+
+	if (peerCount == 0)
+	{
+		closeCapture(s);
+		closePlayback(s);
+		closeSocket(s);
+		return FALSE;
+	}
+
+	if (online)
+	{
+		closeSocket(s);
+	}
+	else
+	{
+		openSocket(s, lanIP, now);
+		receiveLan(s);
+		VoiceLock lock(s);
+		sendHellos(s, now);
+	}
+
+	if (keyDown)
+	{
+		s.talkUntilMs = now + KEY_TAIL_MS;
+	}
+	updateCapture(s, listener && (openMic || now < s.talkUntilMs), openMic, now);
+	updatePlayback(s, now);
+	return TRUE;
+}
+
+static unsigned __stdcall voiceThread(void *param)
+{
+	VoiceChatState &s = *(VoiceChatState *)param;
+	DWORD wait = IDLE_WAIT_MS;
+	while (s.quit == 0)
+	{
+		WaitForSingleObject(s.wake, wait);
+		wait = workerTick(s, timeGetTime()) ? BUSY_WAIT_MS : IDLE_WAIT_MS;
+	}
+	closeCapture(s);
+	closePlayback(s);
+	closeSocket(s);
+	return 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Main thread
+//-------------------------------------------------------------------------------------------------
+
+// Call with the lock held.
+static void refreshPeers(VoiceChatState &s, UnsignedInt now)
+{
+	GameInfo *game = nullptr;
+	Bool online = FALSE;
+	if (TheGlobalData->m_voiceChat)
+	{
+#if defined(GENONLINE)
+		game = GenOnlineForkVoiceGame();
+		online = game != nullptr;
+#endif
+		if (game == nullptr && TheLAN != nullptr)
+		{
+			game = TheLAN->GetMyGame();
+		}
+	}
+	const Int localSlot = (game != nullptr && game->isInGame()) ? game->getLocalSlotNum() : -1;
+	if (localSlot < 0)
+	{
+		game = nullptr;
+	}
+	if (online != s.online)
+	{
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+		{
+			resetPeer(s.peers[i]);
+		}
+		s.online = online;
+		s.outCount = 0;
+	}
+	s.lanIP = (!online && TheLAN != nullptr) ? TheLAN->GetLocalIP() : 0;
+
+	const Bool inMatch = game != nullptr && game->isGameInProgress();
+	if (game != nullptr)
+	{
+		s.localName = game->getConstSlot(localSlot)->getName();
+	}
+	s.peerCount = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		VoicePeer &peer = s.peers[i];
+		const GameSlot *slot = (game != nullptr && i != localSlot) ? game->getConstSlot(i) : nullptr;
+		VoicePeerID id = 0;
+		if (slot != nullptr && slot->isHuman() && !slot->disconnected())
+		{
+#if defined(GENONLINE)
+			id = online ? GenOnlineForkVoiceUserOfSlot(game, i) : (VoicePeerID)slot->getIP();
+#else
+			id = (VoicePeerID)slot->getIP();
+#endif
+		}
+		if (id <= 0)
+		{
+			if (peer.present)
+			{
+				resetPeer(peer);
+			}
+			continue;
+		}
+		if (!peer.present || peer.id != id)
+		{
+			resetPeer(peer);
+			peer.present = TRUE;
+			peer.id = id;
+			peer.nextHelloMs = now;
+		}
+		peer.name = slot->getName();
+		peer.audience = !inMatch || sharesTeamVoice(game->getConstSlot(localSlot), slot);
+		++s.peerCount;
+	}
+}
+
+VoiceChat::VoiceChat()
+{
+	m_state = NEW VoiceChatState;
+	VoiceChatState &s = *m_state;
+	InitializeCriticalSection(&s.lock);
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		s.peers[i].decoder = nullptr;
+		resetPeer(s.peers[i]);
+	}
+	s.peerCount = 0;
+	s.online = FALSE;
+	s.lanIP = 0;
+	s.keyDown = FALSE;
+	s.openMic = FALSE;
+	s.mainTickMs = 0;
+	s.localTalkMs = 0;
+	s.outHead = 0;
+	s.outCount = 0;
+	s.lastRefreshMs = 0;
+	s.talkersString = nullptr;
+	s.mainThreadId = GetCurrentThreadId();
+	s.quit = 0;
+	s.sock = INVALID_SOCKET;
+	s.sockIP = 0;
+	s.sockRetryMs = 0;
+	s.waveIn = nullptr;
+	s.captureNext = 0;
+	s.capturing = FALSE;
+	s.captureRetryMs = 0;
+	s.sendSeq = 0;
+	s.talkUntilMs = 0;
+	s.noiseFloor = 0.0f;
+	s.waveOut = nullptr;
+	s.playRetryMs = 0;
+
+	OptionPreferences pref;
+	s.volumePercent = clamp(0, pref.getInt("VoiceChatVolume", 100), 400);
+	s.micGainPercent = clamp(0, pref.getInt("VoiceChatMicGain", 100), 400);
+
+	Int error = 0;
+	s.encoder = opus_encoder_create(SAMPLE_RATE, 1, OPUS_APPLICATION_VOIP, &error);
+	if (s.encoder != nullptr)
+	{
+		opus_encoder_ctl(s.encoder, OPUS_SET_BITRATE(BITRATE));
+		opus_encoder_ctl(s.encoder, OPUS_SET_COMPLEXITY(5));
+		opus_encoder_ctl(s.encoder, OPUS_SET_SIGNAL(OPUS_SIGNAL_VOICE));
+		opus_encoder_ctl(s.encoder, OPUS_SET_INBAND_FEC(1));
+		opus_encoder_ctl(s.encoder, OPUS_SET_PACKET_LOSS_PERC(10));
+	}
+
+	s.wake = CreateEvent(nullptr, FALSE, FALSE, nullptr);
+	s.thread = (HANDLE)_beginthreadex(nullptr, 0, voiceThread, &s, 0, nullptr);
+}
+
+VoiceChat::~VoiceChat()
+{
+	VoiceChatState &s = *m_state;
+	if (s.thread != nullptr)
+	{
+		InterlockedExchange(&s.quit, 1);
+		SetEvent(s.wake);
+		WaitForSingleObject(s.thread, INFINITE);
+		CloseHandle(s.thread);
+	}
+	CloseHandle(s.wake);
+
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		resetPeer(s.peers[i]);
+	}
+	if (s.encoder != nullptr)
+	{
+		opus_encoder_destroy(s.encoder);
+	}
+	if (s.talkersString != nullptr && TheDisplayStringManager != nullptr)
+	{
+		TheDisplayStringManager->freeDisplayString(s.talkersString);
+	}
+	DeleteCriticalSection(&s.lock);
+	delete m_state;
+}
+
+void VoiceChat::update()
+{
+	VoiceChatState &s = *m_state;
+	const UnsignedInt now = timeGetTime();
+	{
+		VoiceLock lock(s);
+		if (now - s.lastRefreshMs >= PEER_REFRESH_MS)
+		{
+			s.lastRefreshMs = now;
+			refreshPeers(s, now);
+		}
+		s.keyDown = s.peerCount > 0 && isTalkKeyDown();
+		s.openMic = TheGlobalData->m_voiceOpenMic;
+		s.mainTickMs = now;
+		if (s.online)
+		{
+			sendHellos(s, now);
+		}
+	}
+
+#if defined(GENONLINE)
+	// The mesh sends on the main thread only, so the worker's online packets leave from here.
+	for (;;)
+	{
+		QueuedPacket packet;
+		{
+			VoiceLock lock(s);
+			if (s.outCount == 0)
+			{
+				break;
+			}
+			packet = s.outQueue[s.outHead];
+			s.outHead = (s.outHead + 1) % OUT_QUEUE;
+			--s.outCount;
+		}
+		GenOnlineForkVoiceSend(packet.id, packet.data, packet.len);
+	}
+#endif
+}
+
+void VoiceChat::onPacket(VoicePeerID sender, const UnsignedByte *data, Int len)
+{
+	handlePacket(*m_state, sender, data, len);
+}
+
+void VoiceChat::draw()
+{
+	VoiceChatState &s = *m_state;
+	if (TheDisplayStringManager == nullptr || TheFontLibrary == nullptr || TheDisplay == nullptr)
+	{
+		return;
+	}
+
+	const UnsignedInt now = timeGetTime();
+	UnicodeString text;
+	{
+		VoiceLock lock(s);
+		if (s.peerCount == 0)
+		{
+			return;
+		}
+		if (now - s.localTalkMs < TALKING_SHOWN_MS)
+		{
+			text.concat(L">> ");
+			text.concat(s.localName);
+		}
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+		{
+			const VoicePeer &peer = s.peers[i];
+			if (peer.present && now - peer.lastAudioMs < TALKING_SHOWN_MS)
+			{
+				text.concat(text.isEmpty() ? L">> " : L", ");
+				text.concat(peer.name);
+			}
+		}
+	}
+	if (text.isEmpty())
+	{
+		return;
+	}
+
+	if (s.talkersString == nullptr)
+	{
+		s.talkersString = TheDisplayStringManager->newDisplayString();
+		s.talkersString->setFont(TheFontLibrary->getFont("Arial", 10, TRUE));
+	}
+	s.talkersString->setText(text);
+	s.talkersString->draw(8, TheDisplay->getHeight() / 3, GameMakeColor(120, 255, 120, 255), GameMakeColor(0, 0, 0, 255));
+}
+
+#endif // RTS_VOICE_CHAT

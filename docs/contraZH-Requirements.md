@@ -27,4 +27,5 @@ Notes:
 * `libcurl.dll` - libcurl, with nghttp2, nghttp3 and ngtcp2
 * `zlib1.dll` - zlib
 * `sentry.dll` - Sentry
+* Opus 1.5.2, the voice chat codec, is linked into every exe, offline builds included. CMake fetches its source at configure time.
 * Older Generals Online builds shipped these as DLLs. This build links them into the exe as static libraries from the vcpkg triplet `x86-windows-static-md`, so a release needs none of them. Monocypher is linked in the same way.

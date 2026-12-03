@@ -443,6 +443,33 @@ Notes:
 * Shift+click queues five units. Shift+click a queue entry cancels all of that type; Shift+click a
 passenger cameo unloads all of that type.
 
+## Voice chat
+
+Peer to peer voice chat for LAN games and for the [Generals Online build](contraZH-Generals-Online.md#voice-chat).
+Each player sends their voice straight to the players who may hear it, and no server takes part.
+
+* `VoiceChat = Yes` - (No sends nothing and plays nothing.)
+* `VoiceOpenMic = No` - (No sends while the voice chat key is held. Yes sends whenever you speak.)
+* `VoiceChatVolume = 100` - (Percent, 0 to 400. The volume of the other players' voices.)
+* `VoiceChatMicGain = 100` - (Percent, 0 to 400. Boosts or lowers your microphone.)
+
+Notes:
+* In a game lobby every player hears every other player. During a match only teammates hear each
+other, and observers hear observers. A player without a team talks to nobody.
+* The voice chat key is **Voice chat (hold)** on the Hotkeys screen, `VOICE_TALK` in `Hotkeys.ini`.
+The default is Caps Lock. Its modifier keys must be held, and other held modifiers do not block it.
+A mouse button does not work as this key.
+* The names of the players who talk show at the left edge of the screen.
+* The game uses the Windows default microphone and playback device.
+* The microphone, the speakers and the LAN socket run on their own thread, so LAN voice keeps
+going through load screens. Online voice pauses while the game is loading, because the online
+connections only move on the game's main thread.
+* On LAN the voice uses UDP port 8089 beside the game's 8088.
+* The volume and microphone gain are read at launch and have no menu control.
+* The single-page Options menu makes the two checkboxes itself. A tabbed `OptionsMenu.wnd` needs
+`CheckVoiceChat` and `CheckVoiceOpenMic` checkboxes of its own.
+* A build configured with `RTS_BUILD_OPTION_VOICE_CHAT=OFF` has no voice chat and does not fetch Opus.
+
 ## Clipboard paste
 
 `Ctrl + V` pastes into any text field: in game chat (Enter, Shift+Enter for allies), lobby chat,

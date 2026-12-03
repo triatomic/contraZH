@@ -38,6 +38,7 @@
 #include "Common/Team.h"
 #include "Common/PlayerList.h"
 #include "Common/GameAudio.h"
+#include "GameNetwork/VoiceChat.h"
 #include "Common/GameEngine.h"
 #include "Common/INI.h"
 #include "Common/INIException.h"
@@ -318,6 +319,11 @@ GameEngine::~GameEngine()
 //	TheShell = nullptr;
 
 	TheGameResultsQueue->endThreads();
+
+#if defined(RTS_VOICE_CHAT)
+	delete TheVoiceChat;
+	TheVoiceChat = nullptr;
+#endif
 
 	// TheSuperHackers @fix helmutbuhler 03/06/2025
 	// Reset all subsystems before deletion to prevent crashing due to cross dependencies.
@@ -626,6 +632,12 @@ void GameEngine::init()
   startTime64 = endTime64;//Reset the clock ////////////////////////////////////////////////////////
 	#endif/////////////////////////////////////////////////////////////////////////////////////////////
 		initSubsystem(TheAudio,"TheAudio", createAudioManager(TheGlobalData->m_headless), nullptr);
+#if defined(RTS_VOICE_CHAT)
+		if (!TheGlobalData->m_headless)
+		{
+			TheVoiceChat = NEW VoiceChat;
+		}
+#endif
 
 #if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
 		TheNameKeyGenerator->syncNameKeyID();
@@ -1209,6 +1221,12 @@ void GameEngine::update()
 				TheNetwork->UPDATE();
 			}
 
+#endif
+#if defined(RTS_VOICE_CHAT)
+			if (TheVoiceChat != nullptr)
+			{
+				TheVoiceChat->update();
+			}
 #endif
 		}
 

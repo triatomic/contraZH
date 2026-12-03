@@ -1,4 +1,5 @@
 #include "GameNetwork/GenOnline/NetworkMesh.h"
+#include "GameNetwork/GenOnline/GenOnlineForkVoice.h"
 #include "GameNetwork/GenOnline/GenOnlineInclude.h"
 #include "GameNetwork/GenOnline/NetBytes.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
@@ -2579,6 +2580,14 @@ bool PlayerConnection::DispatchControlFrame(ENetworkChannel channel, const uint8
 		return true;
 	}
 
+#if defined(RTS_VOICE_CHAT)
+	if (channel == static_cast<ENetworkChannel>(GENONLINE_FORK_VOICE_CHANNEL))
+	{
+		GenOnlineForkVoiceReceive(m_userID, payload, static_cast<Int>(len));
+		return true;
+	}
+
+#endif
 	return false;
 }
 

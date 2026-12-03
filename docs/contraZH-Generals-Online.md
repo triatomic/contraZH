@@ -150,6 +150,18 @@ Server and proxy cannot change while signed in or in a match. The group is the `
 of the tabbed `OptionsMenu.wnd`, written by `build/make_tabbed_options.py`. It is hidden in the
 layout and the online build shows it, so the offline build's Network page is unchanged.
 
+### Voice chat
+
+The fork's [voice chat](contraZH-Options.md#voice-chat) works in Generals Online lobbies and matches
+between players who run this build.
+
+* Voice travels over the lobby's existing peer connections as channel `0xC7`. Generals Online's
+servers carry none of it on a direct connection.
+* A pair that Generals Online connects through its relay sends its voice through that relay.
+* The official client has no voice chat and drops the channel. A client sends voice only to a
+player who answered a hello on the channel, so an official client receives at most five small
+hello packets per player.
+
 ## Runtime requirements
 
 See [Requirements](contraZH-Requirements.md) for the files the game folder needs and the

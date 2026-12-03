@@ -243,6 +243,8 @@ static GameWindow *   checkSmartSelectionUseMouse = nullptr;
 static GameWindow *   checkSmartCommandGroup      = nullptr;
 static GameWindow *   checkBuildQueueBar          = nullptr;
 static GameWindow *   checkSidePowers             = nullptr;
+static GameWindow *   checkVoiceChat              = nullptr;
+static GameWindow *   checkVoiceOpenMic           = nullptr;
 static GameWindow *   checkNewRadar               = nullptr;
 static GameWindow *   checkLargeBlips             = nullptr;
 static NameKeyType    checkGridHotkeysID          = NAMEKEY_INVALID;
@@ -591,6 +593,8 @@ static const BoolOption BoolOptions[] =
 	{ &checkSmartCommandGroup, "SmartCommandGroup", &OptionPreferences::getSmartCommandGroupEnabled, &GlobalData::m_smartCommandGroup, TRUE },
 	{ &checkBuildQueueBar, "BuildQueueBar", &OptionPreferences::getBuildQueueBarEnabled, &GlobalData::m_buildQueueBar, TRUE },
 	{ &checkSidePowers, "SidePowers", &OptionPreferences::getSidePowersEnabled, &GlobalData::m_sidePowers, FALSE },
+	{ &checkVoiceChat, "VoiceChat", &OptionPreferences::getVoiceChatEnabled, &GlobalData::m_voiceChat, TRUE },
+	{ &checkVoiceOpenMic, "VoiceOpenMic", &OptionPreferences::getVoiceOpenMicEnabled, &GlobalData::m_voiceOpenMic, FALSE },
 	// the radar caches this when it is created, so it waits for the next launch
 	{ &checkNewRadar, "NewRadar", &OptionPreferences::getNewRadarEnabled, &GlobalData::m_newRadar, FALSE },
 	{ &checkGridHotkeys, "GridHotkeys", &OptionPreferences::getGridHotkeysEnabled, &GlobalData::m_gridHotkeysEnabled, FALSE },
@@ -2127,6 +2131,10 @@ static void initGameOptionsWindows()
 		"TOOLTIP:BuildQueueBar", L"Show every queued unit and upgrade as cameos above the radar. Click one to select its producer." );
 	checkSidePowers = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSidePowers", "GUI:SidePowers", L"Side powers",
 		"TOOLTIP:SidePowers", L"Show the general's powers as buttons on the right side of the screen instead of inside the Powers Menu" );
+	checkVoiceChat = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceChat", "GUI:VoiceChat", L"Voice chat",
+		"TOOLTIP:VoiceChat", L"Talk with the players of a LAN or online lobby, and with your allies during the match" );
+	checkVoiceOpenMic = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceOpenMic", "GUI:VoiceOpenMic", L"Open microphone",
+		"TOOLTIP:VoiceOpenMic", L"Send your voice whenever you speak. When off, hold the voice chat key to talk" );
 	checkNewRadar = findOptionsWindow( "OptionsMenu.wnd:CheckNewRadar" );
 	checkLargeBlips = findOptionsWindow( "OptionsMenu.wnd:CheckLargeBlips" );
 	checkGridHotkeys = findOptionsWindow( "OptionsMenu.wnd:CheckGridHotkeys", checkGridHotkeysID );

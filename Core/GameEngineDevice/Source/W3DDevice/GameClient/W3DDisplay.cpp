@@ -70,6 +70,7 @@ static void drawFramerateBar();
 #include "GameClient/Water.h"
 
 #include "GameNetwork/NetworkInterface.h"
+#include "GameNetwork/VoiceChat.h"
 #include "Common/ModelState.h"
 #include "Lib/BaseType.h"
 #include "W3DDevice/Common/W3DConvert.h"
@@ -2664,6 +2665,13 @@ AGAIN:
 				{
 					drawShaderDrawCounts();
 				}
+
+#if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
+				if (TheVoiceChat != nullptr)
+				{
+					TheVoiceChat->draw();
+				}
+#endif
 
 #if defined(RTS_DEBUG)
 				if (TheGlobalData->m_benchmarkTimer > 0)

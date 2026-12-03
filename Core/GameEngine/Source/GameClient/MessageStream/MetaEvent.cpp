@@ -201,6 +201,7 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "SPECIAL_POWER_14", GameMessage::MSG_META_SPECIAL_POWER_14 },
 	{ "SPECIAL_POWER_15", GameMessage::MSG_META_SPECIAL_POWER_15 },
 	{ "SPECIAL_POWER_16", GameMessage::MSG_META_SPECIAL_POWER_16 },
+	{ "VOICE_TALK", GameMessage::MSG_META_VOICE_TALK },
 #endif
 #if defined(GENONLINE)
 	{ "TOGGLE_NETWORK_STATS",											GameMessage::MSG_META_TOGGLE_NETWORK_STATS },
@@ -1806,6 +1807,23 @@ void MetaMap::generateMetaMap()
 				map->m_modState = NONE;
 				map->m_usableIn = COMMANDUSABLE_GAME;
 			}
+		}
+	}
+	{
+		// Caps Lock types nothing, so holding it in a lobby leaves the chat line alone.
+		const MetaMapRec *existing = getFirstMetaMapRec();
+		while (existing && existing->m_meta != GameMessage::MSG_META_VOICE_TALK)
+		{
+			existing = existing->m_next;
+		}
+		if (!existing)
+		{
+			MetaMapRec *map = appendMetaMapRec(GameMessage::MSG_META_VOICE_TALK);
+			map->m_category = CATEGORY_MISC;
+			map->m_key = MK_CAPS;
+			map->m_transition = DOWN;
+			map->m_modState = NONE;
+			map->m_usableIn = COMMANDUSABLE_EVERYWHERE;
 		}
 	}
 #endif

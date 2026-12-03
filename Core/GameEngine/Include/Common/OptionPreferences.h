@@ -323,6 +323,8 @@ public:
 	Bool getSmartCommandGroupEnabled() const;
 	Bool getBuildQueueBarEnabled() const;
 	Bool getSidePowersEnabled() const;
+	Bool getVoiceChatEnabled() const;
+	Bool getVoiceOpenMicEnabled() const;
 
 	Real getGameWindowTransitionSpeedMultiplier() const;
 

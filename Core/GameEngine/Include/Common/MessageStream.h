@@ -523,6 +523,7 @@ public:
 		MSG_META_SPECIAL_POWER_14,
 		MSG_META_SPECIAL_POWER_15,
 		MSG_META_SPECIAL_POWER_16,
+		MSG_META_VOICE_TALK,												///< held to talk in voice chat, VoiceChat reads the key state
 #endif
 
 #if defined(GENONLINE)

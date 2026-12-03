@@ -746,6 +746,18 @@ Bool OptionPreferences::getSidePowersEnabled(void) const
 	return getBool("SidePowers", FALSE);
 }
 
+// Options.ini: VoiceChat = No turns the peer to peer voice chat off.
+Bool OptionPreferences::getVoiceChatEnabled(void) const
+{
+	return getBool("VoiceChat", TRUE);
+}
+
+// Options.ini: VoiceOpenMic = Yes sends on speech. No sends while the talk key is held.
+Bool OptionPreferences::getVoiceOpenMicEnabled(void) const
+{
+	return getBool("VoiceOpenMic", FALSE);
+}
+
 // TheSuperHackers @feature Options.ini: CastMode = Normal | QuickCast | QuickCastWithIndicator
 CastMode OptionPreferences::getCastMode(void) const
 {
