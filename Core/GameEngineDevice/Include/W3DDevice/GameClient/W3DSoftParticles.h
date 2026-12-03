@@ -30,6 +30,7 @@ struct FlameShaderTuning;
 struct FluidShaderTuning;
 struct BeamShaderTuning;
 struct DisruptionShaderInfo;
+struct TornadoShaderDraw;
 
 // Fades particle sprites near the surface behind them, shades flames as fire, electricity as arcs, beams as lasers and cryo effects as ice, and draws the heat haze behind flames, the disruption behind jammers and the smudges of heat particles.
 class W3DSoftParticles : public SoftParticleHookClass
@@ -74,7 +75,10 @@ public:
 	Bool beginSmudges(const Vector4 &clipArea);
 	void endSmudges();
 
-	/// The effect data is a flame's FlameShaderTuning, a beam's or mesh's BeamShaderTuning or with EFFECT_DISRUPT the draw's DisruptionShaderInfo, and null takes GameData.ini's. EFFECT_SMUDGE takes none.
+	/// Whether tornado models get the tornado shader at all, loading it on first ask.
+	Bool tornadoEnabled();
+
+	/// The effect data is a flame's FlameShaderTuning, a beam's or mesh's BeamShaderTuning, with EFFECT_DISRUPT the draw's DisruptionShaderInfo or with EFFECT_TORNADO the mesh's TornadoShaderDraw, and null takes GameData.ini's. EFFECT_SMUDGE takes none.
 	virtual bool Begin(const ShaderClass &shader, unsigned effects, const void *effectData) override;
 	virtual void End() override;
 	virtual bool Can_Disrupt() override;
@@ -98,6 +102,7 @@ private:
 	Bool bindHaze(const ShaderClass &shader, const FlameShaderTuning &tuning);
 	Bool bindDisruption(const ShaderClass &shader, const DisruptionShaderInfo &info);
 	Bool bindSmudge();
+	Bool bindTornado(const TornadoShaderDraw &draw);
 	void bindSceneCopy();
 
 	DWORD m_depthShader;
@@ -123,6 +128,8 @@ private:
 	DWORD m_hazeShader;
 	DWORD m_disruptionShaders[3];	///< one per DisruptionShaderInfo::Shape
 	DWORD m_smudgeShader;
+	DWORD m_tornadoVertexShader;
+	DWORD m_tornadoPixelShader;
 	IDirect3DTexture8 *m_noise;
 	IDirect3DTexture8 *m_sceneCopy;
 	Bool m_loaded;

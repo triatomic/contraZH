@@ -18,7 +18,7 @@ the error until the next save.
 
 * [Lighting & Surfaces](dx9-Lighting.md) - shadow mapping, specular, terrain glint, normal and glow maps, per-pixel lights, ambient occlusion
 * [Terrain](dx9-Terrain.md) - ground noise, height blending and stochastic tiling
-* [Effect Shaders](dx9-Effect-Shaders.md) - soft particles, flame, electric, laser, cryo, disruption, heat smudges and shockwaves
+* [Effect Shaders](dx9-Effect-Shaders.md) - soft particles, flame, electric, laser, cryo, disruption, tornado, heat smudges and shockwaves
 * [Weather, Sky & Reflections](dx9-Environment.md) - storms, headlights, planar mirrors, sky, colour grading and water
 * [Performance](dx9-Performance.md) - supersampling, instancing, GPU skinning and presentation
 
@@ -43,6 +43,7 @@ them for one effect. Each shader's own section, linked in the table, lists its k
 | Blast ring | [Shockwave](dx9-Effect-Shaders.md#shockwave-fxlistini) | `FXList` | A `Shockwave` block | The block's keys |
 | Jammer fields and distortion auras | [Disruption](dx9-Effect-Shaders.md#disruption-shading) | `ParticleSystem`, `W3DModelDraw`, `W3DLaserDraw` | `DisruptionShader = Yes` or `Only` | `Disruption` keys |
 | Distortion disc with no art | [Disruption](dx9-Effect-Shaders.md#disruption-shading) | `FXList` | A `Disruption` block | The block's keys |
+| Tornado funnels | [Tornado](dx9-Effect-Shaders.md#tornado-shading) | `W3DModelDraw` | `TornadoShader = Yes` | `Tornado` keys |
 | Sandstorm or snowstorm | [Storm](dx9-Environment.md#storms) | `FXList`, `W3DStormDraw` | A `Storm` block or the module | `SandStorm` and `SnowStorm` keys |
 | Vehicle headlights | [Headlights](dx9-Environment.md#headlights) | Automatic, `W3DModelDraw` | A `HEADLIGHT` mesh in the model | `Headlight` keys, per model too |
 | Mirror floors, puddles, pools and glass | [Planar mirrors](dx9-Environment.md#planar-mirrors) | `W3DModelDraw` | `PlanarMirror = Yes` | `PlanarMirror` keys, per model too |

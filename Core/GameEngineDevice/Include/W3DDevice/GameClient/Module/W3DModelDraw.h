@@ -55,6 +55,7 @@ public:
 #include "GameClient/ParticleSys.h"
 #include "GameClient/HeadlightShader.h"
 #include "GameClient/PlanarMirrorShader.h"
+#include "GameClient/TornadoShader.h"
 #include "W3DLaserDraw.h"
 #include "Common/STLTypedefs.h"
 
@@ -367,6 +368,10 @@ public:
 	std::vector<AsciiString>					m_planarMirrorMeshes;  ///< the mirror meshes by name, every mesh where empty
 	PlanarMirrorShaderTuning					m_planarMirrorTuning;  ///< the look keys, unset where the model takes GameData.ini's
 
+	Bool															m_tornadoShader;  ///< shade the translucent meshes as a tornado, over any other mesh shader but a mirror
+	std::vector<AsciiString>					m_tornadoRingMeshes;  ///< the meshes by name that fade at both ends of the animation loop
+	TornadoShaderTuning								m_tornadoTuning;
+
 	// Bool															m_disableMoveEffectsOverWater;  ///< disable track marks and tread/wheel anims over water
 
 	W3DModelDrawModuleData();
@@ -663,6 +668,8 @@ private:
 	};
 	std::vector<Headlight>				m_headlights;
 	RenderObjClass*								m_headlightSource;								///< the render object m_headlights was found in, never dereferenced
+	TornadoShaderDraw							m_tornadoBody;										///< what the tornado shader reads for the model's meshes
+	TornadoShaderDraw							m_tornadoRing;										///< the same for the ring meshes, with their fade
 
 	Bool													m_pauseAnimation;
 	Int														m_animationMode;
@@ -688,6 +695,7 @@ private:
 	void hideAllHeadlights(Bool hide);
 	void addHeadlight(Int subObject, RenderObjClass* mesh);
 	void submitHeadlights();
+	void updateTornadoShader();
 #if defined(RTS_DEBUG)	//art wants to see buildings without flags as a test.
 	void hideGarrisonFlags(Bool hide);
 #endif

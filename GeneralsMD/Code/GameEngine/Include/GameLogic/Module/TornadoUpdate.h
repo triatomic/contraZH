@@ -86,6 +86,12 @@ public:
 	// The beam supplies both ramp durations and controls when the hold ends.
 	void setExternallyControlled( UnsignedInt rampFrames );
 
+	/// 0 to 1 through the ramp up, the hold and the fade, for the model's shader.
+	Real getStrength( void ) const;
+
+	/// Radians a second the tornado turns, at YawRate the way victims orbit and positive anticlockwise seen from above.
+	Real getTurnRate( void ) const;
+
 protected:
 
 	/// Everything holdVictim needs that is the same for every victim this frame.

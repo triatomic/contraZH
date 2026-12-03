@@ -1341,6 +1341,10 @@ Applies a tornado effect around the object: nearby units are dragged toward it, 
 damaged, and they fall when the effect fades. The strength follows a weak - strong - weak envelope,
 so the tornado builds up, holds, and dies away like the particle uplink cannon beam does.
 
+The module draws nothing itself. A `W3DModelDraw` module with
+[TornadoShader](dx9-Effect-Shaders.md#tornado-shading) gives the object a funnel that follows the
+strength.
+
 The module never moves its own object, so a tornado that wanders needs a `Locomotor` and an AI
 module on the object like any other unit. A stationary one can be spawned by a weapon through
 `ProjectileDetonationOCL` or `FireOCL` with a `CreateObject` nugget.

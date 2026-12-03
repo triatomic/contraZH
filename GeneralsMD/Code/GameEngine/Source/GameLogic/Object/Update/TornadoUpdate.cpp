@@ -185,6 +185,24 @@ void TornadoUpdate::beginRampDown( void )
 }
 
 //-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Real TornadoUpdate::getStrength( void ) const
+{
+	return computeStrength( TheGameLogic->getFrame() );
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Real TornadoUpdate::getTurnRate( void ) const
+{
+	const TornadoUpdateModuleData *data = getTornadoUpdateModuleData();
+	Real rate = fabs( data->m_yawRate ) / SECONDS_PER_LOGICFRAME_REAL * getStrength();
+
+	// A positive SpinForce orbits victims clockwise.
+	return ( data->m_spinForce < 0.0f ) ? rate : -rate;
+}
+
+//-------------------------------------------------------------------------------------------------
 /** The weak to strong to weak envelope, scaling forces, spin and damage. */
 //-------------------------------------------------------------------------------------------------
 Real TornadoUpdate::computeStrength( UnsignedInt now ) const

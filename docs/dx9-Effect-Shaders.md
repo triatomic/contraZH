@@ -449,6 +449,83 @@ has no texture to mask the disruption.
 the effect never vanishes.
 * Launch with `CONTRA_DISRUPTSHADER=0` to turn disruption off.
 
+# Tornado shading
+
+A model's translucent meshes draw as a tornado. The model itself can be a plain upright tube, because
+the shader gives it the look:
+
+* The tube widens with height into a funnel, by the two width keys.
+* The top leans off the axis and circles it, so the funnel sways.
+* The axis writhes on top of that lean, bulges climb the funnel, and lobes that turn with it pull its
+outline out of round.
+* Three layers of the mesh's texture run around and up the funnel at different speeds. Two of them
+curl the streaks of the third and tear holes in the wall.
+* The walls fade where they turn edge on, which hides the model's outline.
+* The foot and the far wall are darker, so the funnel reads as a hollow column.
+* Ring meshes fade in after the animation loop starts and out before it ends, so a ring that climbs
+the funnel never pops back to the bottom in view.
+* On a tornado, the funnel and its ring meshes turn about the axis at the `TornadoUpdate` module's
+`YawRate`, the way its `SpinForce` orbits victims. The turn in the model's own animation is dropped.
+
+On an object with a [TornadoUpdate](contraZH-Objects-and-Modules.md#tornadoupdate) the model also
+follows the tornado's strength. It grows from `TornadoStartSize` to full size while the tornado ramps
+up, and it shrinks and fades while the tornado dies.
+
+The model stands on its origin with the axis straight up. Heights are measured from the origin to the
+model's top. The texture should tile both ways and carry the streaks in its alpha. A funnel that
+should leave the top of the view needs a model that tall, about 740 world units, with the top width
+raised to suit.
+
+Needs the Direct3D 9 build and a shader model 2 card. Elsewhere the model draws with its own W3D
+material, so give that a scrolling `Linear Offset` mapper as the fallback look.
+
+Set in the `W3DModelDraw` module:
+
+* `TornadoShader = No` - (`Yes` draws the module's translucent meshes as a tornado. A planar mirror
+wins over it, and it wins over the cryo, flame and electric mesh shaders.)
+* `TornadoRingMeshes = ` - (Names of the meshes that fade at both ends of the animation loop, and
+that turn with the tornado.)
+* `TornadoBaseWidth = 0.75` - (Width at the ground, as a fraction of the model's own.)
+* `TornadoTopWidth = 3` - (Width at the top, as a fraction of the model's own.)
+* `TornadoFlareCurve = 2` - (1 widens evenly with height. More keeps the stem thin and opens late.)
+* `TornadoSway = 20` - (World units the top leans off the axis. 0 keeps the funnel straight.)
+* `TornadoSwaySpeed = 0.45` - (Times a second the lean circles the axis.)
+* `TornadoChaos = 1` - (How far the funnel writhes, bulges, leaves the round and tears. 0 gives a
+smooth funnel, 2 a wild one.)
+* `TornadoTwist = 0.75` - (Turns the lean makes from the ground to the top, which bends the funnel
+into a corkscrew.)
+* `TornadoSpin = 0.45` - (Texture tiles a second the streaks run around the axis. On a model mapped
+like a 3ds Max cylinder they run clockwise seen from above, and a negative value turns the other way.
+On a tornado the funnel turns at `YawRate` instead, and this only sets how fast the streak layers
+drift past each other.)
+* `TornadoRise = 0.2` - (Texture tiles a second the streaks climb.)
+* `TornadoDetail = 2` - (Tiles of the second streak layer per tile of the first.)
+* `TornadoEdgeFade = 0.35` - (How far in from its outline a wall fades, from 0 to 1.)
+* `TornadoBrightness = 1` - (Multiplies the colour.)
+* `TornadoColor = R:255 G:255 B:255` - (Tints the texture.)
+* `TornadoRingFade = 0.15` - (Part of the animation loop a ring takes to fade in, and again to fade
+out. 0 leaves the rings whole.)
+* `TornadoStartSize = 0.3` - (Size at no strength, as a fraction of full size.)
+
+```
+Draw = W3DModelDraw ModuleTag_Draw
+  DefaultConditionState
+    Model         = SWTornado
+    Animation     = SWTornado.SWTornado
+    AnimationMode = LOOP
+  End
+  TornadoShader     = Yes
+  TornadoRingMeshes = RING
+  TornadoColor      = R:220 G:190 B:255
+End
+```
+
+The shadow map draws the model unshaped, so a tornado that casts shows its plain tube on the ground.
+Under [ShadowsAlwaysOn](dx9-Lighting.md) even an object with no `Shadow` casts, and
+`Shadow = SHADOW_ALPHA_DECAL` on the object keeps it from casting anything.
+
+`CONTRA_TORNADOSHADER=0` in the environment draws tornado models plain, for bisecting faults.
+
 # Heat smudges
 
 Heat particle systems, the shimmer behind jet engines, microwave beams and blast waves, draw as

@@ -389,6 +389,8 @@ rts_add_shader("${RTS_SHADER_DIR}/headlight.hlsl"      ps_3_0 mainPS headlightpo
 rts_add_shader("${RTS_SHADER_DIR}/planarmirror.hlsl"   ps_2_a main planarmirror.pso             REFRACT=0)
 rts_add_shader("${RTS_SHADER_DIR}/planarmirror.hlsl"   ps_2_a main planarmirrorrefract.pso      REFRACT=1)
 rts_add_shader("${RTS_SHADER_DIR}/planarmirror.hlsl"   ps_2_a main planarmirrorglass.pso        REFRACT=1 GLASS=1)
+rts_add_shader("${RTS_SHADER_DIR}/tornado.hlsl"        vs_2_0 mainVS tornado.vso)
+rts_add_shader("${RTS_SHADER_DIR}/tornado.hlsl"        ps_2_0 mainPS tornado.pso)
 
 # The tree and classic water shaders are checked in already assembled, so they embed as they are.
 set(RTS_PREBUILT_SHADER_DIR "${CMAKE_SOURCE_DIR}/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/Shaders")

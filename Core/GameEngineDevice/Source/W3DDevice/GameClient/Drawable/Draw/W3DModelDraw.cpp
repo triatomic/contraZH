@@ -59,6 +59,9 @@
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#if RTS_ZEROHOUR
+#include "GameLogic/Module/TornadoUpdate.h"
+#endif
 #include "GameLogic/Locomotor.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
@@ -74,6 +77,7 @@
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/sortingrenderer.h"
+#include "WW3D2/ww3d.h"
 #include "Common/BitFlagsIO.h"
 
 
@@ -1100,6 +1104,7 @@ W3DModelDrawModuleData::W3DModelDrawModuleData() :
 	m_electricShader = FALSE;
 	m_cryoShader = FALSE;
 	m_planarMirror = FALSE;
+	m_tornadoShader = FALSE;
 
 	// m_ignoreConditionStates defaults to all zero, which is what we want
 }
@@ -1235,13 +1240,9 @@ const Vector3* W3DModelDrawModuleData::getAttachToDrawableBoneOffset(const Drawa
 #endif
 
 //-------------------------------------------------------------------------------------------------
-// A sub-object is named <model>.<mesh>, and the mesh part is what PlanarMirrorMeshes lists.
-static Bool isPlanarMirrorMesh(const char *name, const std::vector<AsciiString> &meshes)
+// A sub-object is named <model>.<mesh>, and the mesh part is what a mesh list key names.
+static Bool isListedMesh(const char *name, const std::vector<AsciiString> &meshes)
 {
-	if (meshes.empty())
-	{
-		return TRUE;
-	}
 	const char *dot = (name != nullptr) ? strrchr(name, '.') : nullptr;
 	const char *meshName = (dot != nullptr) ? dot + 1 : name;
 	for (size_t i = 0; meshName != nullptr && i < meshes.size(); i++)
@@ -1255,9 +1256,18 @@ static Bool isPlanarMirrorMesh(const char *name, const std::vector<AsciiString> 
 }
 
 //-------------------------------------------------------------------------------------------------
+// An empty PlanarMirrorMeshes makes every mesh a mirror.
+static Bool isPlanarMirrorMesh(const char *name, const std::vector<AsciiString> &meshes)
+{
+	return meshes.empty() || isListedMesh(name, meshes);
+}
+
+//-------------------------------------------------------------------------------------------------
 // Hands every mesh under the object the module's shader settings, which the module data keeps alive.
-// One shader draws a mesh, so a mirror wins over the rest, cryo over flame and flame over electric, as on a beam.
-static void setShaderEffects(RenderObjClass *robj, const W3DModelDrawModuleData &data)
+// One shader draws a mesh, so a mirror wins over the rest, a tornado over cryo, cryo over flame and flame over electric.
+// The tornado shader reads the draw module's own data, which lives as long as the render object.
+static void setShaderEffects(RenderObjClass *robj, const W3DModelDrawModuleData &data, const TornadoShaderDraw *tornadoBody,
+	const TornadoShaderDraw *tornadoRing)
 {
 	if (robj->Class_ID() == RenderObjClass::CLASSID_MESH)
 	{
@@ -1269,6 +1279,11 @@ static void setShaderEffects(RenderObjClass *robj, const W3DModelDrawModuleData 
 		if (data.m_planarMirror && isPlanarMirrorMesh(robj->Get_Name(), data.m_planarMirrorMeshes))
 		{
 			robj->Set_Shader_Effects(SoftParticleHookClass::EFFECT_MIRROR | SoftParticleHookClass::EFFECT_MESH, &data.m_planarMirrorTuning);
+		}
+		else if (data.m_tornadoShader)
+		{
+			const Bool ring = isListedMesh(robj->Get_Name(), data.m_tornadoRingMeshes);
+			robj->Set_Shader_Effects(SoftParticleHookClass::EFFECT_TORNADO | SoftParticleHookClass::EFFECT_MESH, ring ? tornadoRing : tornadoBody);
 		}
 		else if (data.m_cryoShader)
 		{
@@ -1289,7 +1304,7 @@ static void setShaderEffects(RenderObjClass *robj, const W3DModelDrawModuleData 
 		RenderObjClass *sub = robj->Get_Sub_Object(i);
 		if (sub != nullptr)
 		{
-			setShaderEffects(sub, data);
+			setShaderEffects(sub, data, tornadoBody, tornadoRing);
 			sub->Release_Ref();
 		}
 	}
@@ -1355,6 +1370,8 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "PlanarMirror", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_planarMirror) },
 		{ "PlanarMirrorMeshes", INI::parseAsciiStringVector, nullptr, offsetof(W3DModelDrawModuleData, m_planarMirrorMeshes) },
 		{ "PlanarMirrorOverrideTexture", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_planarMirrorTuning) + offsetof(PlanarMirrorShaderTuning, overrideTexture) },
+		{ "TornadoShader", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_tornadoShader) },
+		{ "TornadoRingMeshes", INI::parseAsciiStringVector, nullptr, offsetof(W3DModelDrawModuleData, m_tornadoRingMeshes) },
 		//{ "DisableMovementEffectsOverWater", INI::parseBool, NULL, offsetof(W3DModelDrawModuleData, m_disableMoveEffectsOverWater) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
@@ -1362,6 +1379,7 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
   p.add(DisruptionShaderInfo::getFieldParse(), offsetof(W3DModelDrawModuleData, m_disruption));
   p.add(HeadlightShaderTuning::getFieldParse(), offsetof(W3DModelDrawModuleData, m_headlightTuning));
   p.add(PlanarMirrorShaderTuning::getFieldParse(), offsetof(W3DModelDrawModuleData, m_planarMirrorTuning));
+  p.add(TornadoShaderTuning::getFieldParse(), offsetof(W3DModelDrawModuleData, m_tornadoTuning));
   p.add(ParticleSystemTemplate::getFlameTuningFieldParse(), offsetof(W3DModelDrawModuleData, m_flameTuning));
   p.add(W3DLaserDrawModuleData::getShaderTuningFieldParse(), offsetof(W3DModelDrawModuleData, m_beamTuning));
 
@@ -2109,6 +2127,10 @@ W3DModelDraw::W3DModelDraw(Thing *thing, const ModuleData* moduleData) : DrawMod
 	m_animationMode = RenderObjClass::ANIM_MODE_LOOP;
 	m_hideHeadlights = true;
 	m_headlightSource = nullptr;
+	memset(&m_tornadoBody, 0, sizeof(m_tornadoBody));
+	m_tornadoBody.tuning = &getW3DModelDrawModuleData()->m_tornadoTuning;
+	m_tornadoBody.fade = 1.0f;
+	m_tornadoRing = m_tornadoBody;
 	m_pauseAnimation = false;
 	m_curState = nullptr;
 	m_hexColor = 0;
@@ -2874,6 +2896,7 @@ void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 #endif
 
 	submitHeadlights();
+	updateTornadoShader();
 
 	m_prevAnimHelper = getCurrentAnimHelper();
 
@@ -4239,6 +4262,60 @@ void W3DModelDraw::addHeadlight(Int subObject, RenderObjClass* mesh)
 }
 
 //-------------------------------------------------------------------------------------------------
+/** Keeps current what the tornado shader reads for this model, which is where it stands, how strong it is, how far it has turned and how far its rings have faded. */
+void W3DModelDraw::updateTornadoShader()
+{
+	const W3DModelDrawModuleData *data = getW3DModelDrawModuleData();
+	if (!data->m_tornadoShader || m_renderObject == nullptr)
+	{
+		return;
+	}
+
+	const Vector3 base = m_renderObject->Get_Position();
+	m_tornadoBody.base[0] = base.X;
+	m_tornadoBody.base[1] = base.Y;
+	m_tornadoBody.base[2] = base.Z;
+
+	// A model on anything but a tornado draws at full strength, and its meshes turn as their animation has them.
+	m_tornadoBody.strength = 1.0f;
+	m_tornadoBody.turns = FALSE;
+#if RTS_ZEROHOUR
+	static const NameKeyType key_TornadoUpdate = NAMEKEY("TornadoUpdate");
+	const Object *obj = getDrawable()->getObject();
+	const TornadoUpdate *tornado = (obj != nullptr) ? (const TornadoUpdate *)obj->findUpdateModule(key_TornadoUpdate) : nullptr;
+	if (tornado != nullptr)
+	{
+		m_tornadoBody.strength = tornado->getStrength();
+		m_tornadoBody.turn = (Real)fmod(m_tornadoBody.turn + tornado->getTurnRate() * WW3D::Get_Sync_Frame_Time() * 0.001f, 2.0f * PI);
+		m_tornadoBody.turns = TRUE;
+	}
+#endif
+
+	// A ring is whole in the middle of the animation loop and gone at both ends, where the loop jumps it back.
+	Real fade = 1.0f;
+	const Real band = data->m_tornadoTuning.ringFade;
+	if (band > 0.0f && m_renderObject->Class_ID() == RenderObjClass::CLASSID_HLOD)
+	{
+		float frame = 0.0f;
+		float multiplier = 0.0f;
+		int numFrames = 0;
+		int mode = 0;
+		static_cast<HLodClass *>(m_renderObject)->Peek_Animation_And_Info(frame, numFrames, mode, multiplier);
+		if (numFrames > 1)
+		{
+			const Real fraction = min(max(frame / (Real)numFrames, 0.0f), 1.0f);
+			fade = min(min(fraction, 1.0f - fraction) / band, 1.0f);
+			fade = fade * fade * (3.0f - 2.0f * fade);
+		}
+	}
+
+	const Real height = m_tornadoBody.height;
+	m_tornadoRing = m_tornadoBody;
+	m_tornadoRing.height = height;
+	m_tornadoRing.fade = fade;
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Hands this frame's headlights to the headlight shader, where the model shows. */
 void W3DModelDraw::submitHeadlights()
 {
@@ -4459,9 +4536,17 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 			const Bool plainModel = FALSE;
 #endif
 			if (m_renderObject && !plainModel && (shaders->m_disruption.isOn() || shaders->m_flameShader || shaders->m_electricShader || shaders->m_cryoShader ||
-				shaders->m_planarMirror))
+				shaders->m_planarMirror || shaders->m_tornadoShader))
 			{
-				setShaderEffects(m_renderObject, *shaders);
+				setShaderEffects(m_renderObject, *shaders, &m_tornadoBody, &m_tornadoRing);
+			}
+			if (m_renderObject && shaders->m_tornadoShader)
+			{
+				// The funnel is shaped by height above the model's foot, so the model's own top sets the scale.
+				AABoxClass box;
+				m_renderObject->Get_Obj_Space_Bounding_Box(box);
+				m_tornadoBody.height = box.Center.Z + box.Extent.Z;
+				m_tornadoRing.height = m_tornadoBody.height;
 			}
 		}
 

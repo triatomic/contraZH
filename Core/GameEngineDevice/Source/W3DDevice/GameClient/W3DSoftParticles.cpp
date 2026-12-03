@@ -32,6 +32,7 @@
 #include "Common/GlobalData.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/DisruptionShader.h"
+#include "GameClient/TornadoShader.h"
 #include "W3DDevice/GameClient/Module/W3DLaserDraw.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/dx8caps.h"
@@ -75,6 +76,9 @@ static const Int DisruptionShaderMode = Get_Env_Mode("CONTRA_DISRUPTSHADER", 1);
 // CONTRA_SMUDGESHADER bisects faults: 0 heat particles as the smudge manager's fans, 1 as shaded sprites.
 static const Int SmudgeShaderMode = Get_Env_Mode("CONTRA_SMUDGESHADER", 1);
 
+// CONTRA_TORNADOSHADER bisects faults: 0 plain tornado models, 1 tornado shading.
+static const Int TornadoShaderMode = Get_Env_Mode("CONTRA_TORNADOSHADER", 1);
+
 // A bilinear lookup at the area's edge reads this many pixels past it.
 static const Int SMUDGE_AREA_PAD = 2;
 
@@ -111,6 +115,8 @@ W3DSoftParticles::W3DSoftParticles()
 	  m_fluidShader(0),
 	  m_hazeShader(0),
 	  m_smudgeShader(0),
+	  m_tornadoVertexShader(0),
+	  m_tornadoPixelShader(0),
 	  m_noise(nullptr),
 	  m_sceneCopy(nullptr),
 	  m_loaded(FALSE),
@@ -130,7 +136,7 @@ W3DSoftParticles::W3DSoftParticles()
 	Set_D3DMATRIX_Identity(m_toWorld);
 
 	if (SoftParticleMode != SOFT_PARTICLES_OFF || FlameShaderMode != FLAME_SHADER_OFF || ElectricShaderMode != 0 || LaserShaderMode != 0 || CryoShaderMode != 0 ||
-		DisruptionShaderMode != 0 || FluidShaderMode != 0 || SmudgeShaderMode != 0)
+		DisruptionShaderMode != 0 || FluidShaderMode != 0 || SmudgeShaderMode != 0 || TornadoShaderMode != 0)
 	{
 		SortingRendererClass::Set_Soft_Particle_Hook(this);
 	}
@@ -177,6 +183,8 @@ void W3DSoftParticles::ReleaseResources()
 		DX8_DELETE_PIXEL_SHADER(device, m_disruptionShaders[1]);
 		DX8_DELETE_PIXEL_SHADER(device, m_disruptionShaders[2]);
 		DX8_DELETE_PIXEL_SHADER(device, m_smudgeShader);
+		DX8_DELETE_VERTEX_SHADER(device, m_tornadoVertexShader);
+		DX8_DELETE_PIXEL_SHADER(device, m_tornadoPixelShader);
 	}
 	m_depthShader = 0;
 	m_heightShader = 0;
@@ -203,6 +211,8 @@ void W3DSoftParticles::ReleaseResources()
 	m_disruptionShaders[1] = 0;
 	m_disruptionShaders[2] = 0;
 	m_smudgeShader = 0;
+	m_tornadoVertexShader = 0;
+	m_tornadoPixelShader = 0;
 	m_disrupting = FALSE;
 	m_smudging = FALSE;
 
@@ -306,6 +316,16 @@ Bool W3DSoftParticles::smudgeEnabled()
 	return m_smudgeShader != 0 && m_noise != nullptr;
 }
 
+Bool W3DSoftParticles::tornadoEnabled()
+{
+	if (TornadoShaderMode == 0)
+	{
+		return FALSE;
+	}
+	loadShaders();
+	return m_tornadoVertexShader != 0 && m_tornadoPixelShader != 0;
+}
+
 static void Load_Pixel_Shader(const char *path, DWORD &shader)
 {
 	if (FAILED(W3DShaderManager::LoadAndCreateD3DShader(path, nullptr, 0, false, &shader)))
@@ -365,6 +385,21 @@ Bool W3DSoftParticles::loadShaders()
 			if (SmudgeShaderMode != 0)
 			{
 				Load_Pixel_Shader("shaders\\heatsmudge.pso", m_smudgeShader);
+			}
+			if (TornadoShaderMode != 0 && caps->Get_Vertex_Shader_Major_Version() >= 2)
+			{
+				// The draw keeps its fixed-function vertex format bound, so the declaration only has to be valid.
+				DWORD declaration[] =
+				{
+					D3DVSD_STREAM(0),
+					D3DVSD_REG(0, D3DVSDT_FLOAT3),
+					D3DVSD_END()
+				};
+				if (FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\tornado.vso", declaration, 0, true, &m_tornadoVertexShader)))
+				{
+					m_tornadoVertexShader = 0;
+				}
+				Load_Pixel_Shader("shaders\\tornado.pso", m_tornadoPixelShader);
 			}
 #if RTS_ZEROHOUR
 			if (FluidShaderMode != 0)
@@ -1016,6 +1051,106 @@ Bool W3DSoftParticles::bindSmudge()
 #endif
 }
 
+// The funnel's lobes, bulges and writhing repeat by this many world units of height, however tall the model.
+static const Real TORNADO_WAVE_HEIGHT = 240.0f;
+
+// A whole turn of a cycle that runs this many times a second, so the count never grows past what a float holds.
+static Real Cycle_Phase(Real timesPerSecond)
+{
+	const double turns = WW3D::Get_Sync_Time() / 1000.0 * timesPerSecond;
+	return (Real)(turns - floor(turns));
+}
+
+Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
+{
+#if defined(BUILD_WITH_D3D9)
+	if (draw.tuning == nullptr || draw.height <= 0.0f || !tornadoEnabled())
+	{
+		return FALSE;
+	}
+	const TornadoShaderTuning &tuning = *draw.tuning;
+
+	D3DMATRIX world;
+	D3DMATRIX view;
+	D3DMATRIX projection;
+	DX8Wrapper::_Get_DX8_Transform(D3DTS_WORLD, world);
+	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
+	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+
+	Vector4 constants[17];
+	for (Int column = 0; column < 4; column++)
+	{
+		for (Int row = 0; row < 4; row++)
+		{
+			constants[column][row] = view.m[row][0] * projection.m[0][column] + view.m[row][1] * projection.m[1][column] +
+				view.m[row][2] * projection.m[2][column] + view.m[row][3] * projection.m[3][column];
+		}
+	}
+	for (Int axis = 0; axis < 3; axis++)
+	{
+		constants[4 + axis].Set(world.m[0][axis], world.m[1][axis], world.m[2][axis], world.m[3][axis]);
+	}
+
+	const Real strength = min(max(draw.strength, 0.0f), 1.0f);
+	const Real startSize = min(max(tuning.startSize, 0.0f), 1.0f);
+	const Real size = startSize + (1.0f - startSize) * strength;
+	const Real rise = Cycle_Phase(tuning.rise);
+
+	// The lobes turn the way the streaks run. Every angle is a whole cycle, so none jumps where its count wraps.
+	const Real lobeTurn = ((tuning.spin < 0.0f) ? 2.0f : -2.0f) * PI;
+	const Real lobeRate = (Real)fabs(tuning.spin);
+	Real spin = Cycle_Phase(tuning.spin);
+	Real detailSpin = Cycle_Phase(tuning.spin * 1.6f);
+	Real patchSpin = Cycle_Phase(tuning.spin * 0.45f);
+	Real twoLobes = lobeTurn * Cycle_Phase(lobeRate * 1.3f);
+	Real threeLobes = lobeTurn * Cycle_Phase(lobeRate * 0.9f);
+	Real turn = 0.0f;
+	if (draw.turns)
+	{
+		// A turning mesh carries its first layer and its lobes around with it, and the other layers only drift past.
+		// The turn its animation gave it comes out.
+		spin = 0.0f;
+		detailSpin = Cycle_Phase(tuning.spin * 0.6f);
+		patchSpin = -Cycle_Phase(tuning.spin * 0.55f);
+		twoLobes = 2.0f * draw.turn;
+		threeLobes = 2.0f * draw.turn;
+		turn = draw.turn - (Real)atan2(world.m[0][1], world.m[0][0]);
+	}
+
+	// A whole number of tiles around keeps the second layer joined at the texture seam.
+	const Real detailAround = max(1.0f, (Real)floor(tuning.detail + 0.5f));
+
+	constants[7].Set(draw.base[0], draw.base[1], draw.base[2], 1.0f / draw.height);
+	constants[8].Set(tuning.baseWidth, tuning.topWidth, max(tuning.flareCurve, 0.01f), size);
+	constants[9].Set(tuning.sway, Cycle_Phase(tuning.swaySpeed) * 2.0f * PI, tuning.twist * 2.0f * PI, 0.0f);
+	constants[10].Set(m_toWorld.m[3][0], m_toWorld.m[3][1], m_toWorld.m[3][2], 1.0f);
+	constants[11].Set(spin, rise, detailSpin, Cycle_Phase(tuning.rise * 0.6f));
+	constants[12].Set(detailAround, tuning.detail, (Real)cos(turn), (Real)sin(turn));
+
+	const Real chaos = max(tuning.chaos, 0.0f);
+	constants[13].Set(chaos * 0.14f, chaos * 0.08f, chaos * 0.035f * draw.height, draw.height / TORNADO_WAVE_HEIGHT);
+	constants[14].Set(twoLobes, threeLobes, Cycle_Phase(0.5f) * 2.0f * PI, 0.0f);
+	constants[15].Set(Cycle_Phase(0.31f) * 2.0f * PI, Cycle_Phase(0.53f) * 2.0f * PI, Cycle_Phase(0.23f) * 2.0f * PI,
+		Cycle_Phase(0.43f) * 2.0f * PI);
+	constants[16].Set(1.0f, 0.4f, patchSpin, Cycle_Phase(tuning.rise * 0.35f));
+	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, 17);
+
+	const Vector4 tint(tuning.color.red * tuning.brightness, tuning.color.green * tuning.brightness, tuning.color.blue * tuning.brightness,
+		strength * min(max(draw.fade, 0.0f), 1.0f));
+	const Vector4 edge(1.0f / max(tuning.edgeFade, 0.01f), chaos * 0.14f, min(chaos * 0.7f, 1.0f), 0.0f);
+	DX8Wrapper::Set_Pixel_Shader_Constant(0, &tint, 1);
+	DX8Wrapper::Set_Pixel_Shader_Constant(1, &edge, 1);
+
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));
+	DX8Wrapper::Set_Pixel_Shader(m_tornadoPixelShader);
+	m_bound = EFFECT_TORNADO;
+	return TRUE;
+#else
+	return FALSE;
+#endif
+}
+
 bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const void *effectData)
 {
 	m_bound = 0;
@@ -1032,6 +1167,11 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	if ((effects & EFFECT_DISRUPT) != 0)
 	{
 		return effectData != nullptr && bindDisruption(shader, *static_cast<const DisruptionShaderInfo *>(effectData)) != FALSE;
+	}
+
+	if ((effects & EFFECT_TORNADO) != 0)
+	{
+		return effectData != nullptr && bindTornado(*static_cast<const TornadoShaderDraw *>(effectData)) != FALSE;
 	}
 
 	if ((effects & EFFECT_SMUDGE) != 0)
@@ -1193,6 +1333,17 @@ void W3DSoftParticles::End()
 
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	DX8Wrapper::Set_Pixel_Shader(0);
+#if defined(BUILD_WITH_D3D9)
+	if ((m_bound & EFFECT_TORNADO) != 0)
+	{
+		device->SetVertexShader(nullptr);
+
+		// Fog is ShaderClass state, so the next shader set restores it.
+		ShaderClass::Invalidate();
+		m_bound = 0;
+		return;
+	}
+#endif
 	device->SetTexture(SOFT_STAGE, nullptr);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | SOFT_STAGE);
