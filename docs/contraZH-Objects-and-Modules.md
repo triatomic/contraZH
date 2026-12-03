@@ -1,5 +1,15 @@
 # Objects & Modules
 
+## Salvage crate pickup
+
+Set `PickupOnNoEffect = No` on `SalvageCrateCollide` to leave the crate in place
+unless the unit gains an armor or weapon upgrade, a veterancy level, or cash.
+The default is `Yes`, which preserves the original pickup behavior.
+
+With `PickupOnNoEffect = No`, `MoneyChance = 0%` disables the cash fallback.
+A positive `MoneyChance` allows the cash fallback when the crate grants no
+upgrade or level. The crate stays in place if the cash amount is zero or less.
+
 ## JetAIUpdate supersonic armor and projectile misses
 
 JetAIUpdate sets the `SUPERSONIC` armor condition while the active locomotor is

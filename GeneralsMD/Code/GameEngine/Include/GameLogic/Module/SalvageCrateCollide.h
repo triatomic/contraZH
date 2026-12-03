@@ -48,6 +48,8 @@ public:
 	Int m_minimumMoney;		///< How much, if we get money
 	Int m_maximumMoney;		///< How much, if we get money
 
+	Bool m_pickupOnNoEffect;
+
 	SalvageCrateCollideModuleData()
 	{
 		m_weaponChance = 1.0f;
@@ -55,6 +57,7 @@ public:
 		m_moneyChance = .75f;
 		m_minimumMoney = 25;
 		m_maximumMoney = 75;
+		m_pickupOnNoEffect = TRUE;
 	}
 
 	static void buildFieldParse(MultiIniFieldParse& p)
@@ -68,6 +71,7 @@ public:
 			{ "MoneyChance",	INI::parsePercentToReal,	nullptr, offsetof( SalvageCrateCollideModuleData, m_moneyChance ) },
 			{ "MinMoney",			INI::parseInt,						nullptr, offsetof( SalvageCrateCollideModuleData, m_minimumMoney ) },
 			{ "MaxMoney",			INI::parseInt,						nullptr, offsetof( SalvageCrateCollideModuleData, m_maximumMoney ) },
+			{ "PickupOnNoEffect", INI::parseBool, nullptr, offsetof( SalvageCrateCollideModuleData, m_pickupOnNoEffect ) },
 			{ nullptr, nullptr, nullptr, 0 }
 		};
     p.add(dataFieldParse);
@@ -107,6 +111,6 @@ private:
 	void doWeaponSet( Object *other );
 	void doArmorSet( Object *other );
 	void doLevelGain( Object *other );
-	void doMoney( Object *other );
+	Bool doMoney( Object *other );
 
 };
