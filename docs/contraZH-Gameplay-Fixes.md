@@ -3,6 +3,13 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Fixed-wing attacks near map edges
+
+Aircraft can choose an approach on the playable side of an edge or corner when
+their normal approach would take them outside the map.
+
+This changes the simulation and can change older replay playback.
+
 ## Helicopters land for pilots
 
 When an eligible pilot orders entry, an idle helicopter descends and waits for
