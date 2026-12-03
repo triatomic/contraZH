@@ -43,6 +43,7 @@ class CommandButton;
 class Object;
 class PartitionFilter;
 class Vector3;
+class TurretAI;
 class Path;
 class Pathfinder;
 class Player;
@@ -279,7 +280,7 @@ public:
 		IGNORE_ATTACK_PRIORITY_DISTANCE = 1 << 6
 	};
 	Object *findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
-		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, const Vector3 *aimDirection=nullptr);
+		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, const Vector3 *aimDirection=nullptr, const TurretAI *scanningTurret=nullptr);
 
 	Object *findClosestRepulsor( const Object *me, Real range);
 

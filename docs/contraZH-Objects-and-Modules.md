@@ -587,7 +587,7 @@ Set `TargetAcquisitionScan = AIM` in the `AIData` block in `AIData.ini` to enabl
 
 An object's `AIUpdateInterface` block can set `TargetAcquisitionScan` to `AIM`, `CLOSEST`, or `INHERIT`. Omit the field to inherit the global setting.
 
-`AIM` first picks the nearest eligible enemy within 15 degrees of the current aim and within weapon range. If none are in range, it picks the nearest eligible enemy within 15 degrees. If none are within that angle, it picks the eligible enemy that requires the smallest turn, with distance breaking ties. The angle includes yaw and pitch. An independently scanning turret uses its own aim, and a fixed weapon uses the chassis forward axis. Script attack priorities of zero still exclude targets.
+`AIM` first picks the nearest eligible enemy within 15 degrees of the current aim and within weapon range. If no in-range enemy is within that angle, it picks the nearest eligible enemy in weapon range. If no eligible enemy is in range, the scan returns no target. The angle includes yaw and pitch. An independently scanning turret uses its own aim, and a fixed weapon uses the chassis forward axis. Script attack priorities of zero still exclude targets.
 
 
 New `AutoAcquireEnemiesWhenIdle` value:

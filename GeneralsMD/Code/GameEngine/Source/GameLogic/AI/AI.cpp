@@ -45,6 +45,7 @@
 #include "GameLogic/SidesList.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/TurretAI.h"
 
 const char* const TheTargetAcquisitionScanNames[] = { "CLOSEST", "AIM", "INHERIT", nullptr };
 
@@ -621,7 +622,7 @@ static void priorityFunc(Object *obj, void *userData)
  * Return the closest enemy, according to the qualifiers.
  */
 Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
-														 const AttackPriorityInfo *info, PartitionFilter *optionalFilter, const Vector3 *aimDirection)
+														 const AttackPriorityInfo *info, PartitionFilter *optionalFilter, const Vector3 *aimDirection, const TurretAI *scanningTurret)
 {
 
 	if ((qualifiers & CAN_ATTACK) && !me->isAbleToAttack())
@@ -719,8 +720,6 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	Object *bestEnemy = nullptr;
 	Int			effectivePriority=0;
 	Int			actualPriority=0;
-	Real bestAlignment = -2.0f;
-	Object *nearestOnAim = nullptr;
 	const Real nearAimAlignment = 0.9659258f; // Cosine of the 15-degree half-angle.
 	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D, filters, ITER_SORTED_NEAR_TO_FAR);
 	MemoryPoolObjectHolder holder(iter);
@@ -732,6 +731,35 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 
 		if (aimDirection)
 		{
+			Bool inRange = false;
+			if (scanningTurret)
+			{
+				WeaponSlotType lockedSlot = (WeaponSlotType)-1;
+				if (me->isCurWeaponLocked())
+				{
+					me->getCurrentWeapon(&lockedSlot);
+				}
+				for (Int i = 0; i < WEAPONSLOT_COUNT; ++i)
+				{
+					const WeaponSlotType slot = (WeaponSlotType)i;
+					if ((lockedSlot == (WeaponSlotType)-1 || slot == lockedSlot) &&
+						me->getWeaponInWeaponSlot(slot) && scanningTurret->isWeaponSlotOnTurret(slot) &&
+						me->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, theEnemy, CMD_FROM_AI, slot) == ATTACKRESULT_POSSIBLE)
+					{
+						inRange = true;
+						break;
+					}
+				}
+			}
+			else
+			{
+				inRange = me->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, theEnemy, CMD_FROM_AI) == ATTACKRESULT_POSSIBLE;
+			}
+			if (!inRange)
+			{
+				continue;
+			}
+
 			const Coord3D *origin = me->getPosition();
 			const Coord3D *target = theEnemy->getPosition();
 			const Vector3 offset(target->x - origin->x, target->y - origin->y, target->z - origin->z);
@@ -739,18 +767,10 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 			const Real alignment = length > 0.0f ? Vector3::Dot_Product(*aimDirection, offset) / length : -2.0f;
 			if (alignment >= nearAimAlignment)
 			{
-				if ((qualifiers & WITHIN_ATTACK_RANGE) || filterWithinAttackRange.allow(theEnemy))
-				{
-					return theEnemy;
-				}
-				if (!nearestOnAim)
-				{
-					nearestOnAim = theEnemy;
-				}
+				return theEnemy;
 			}
-			if (!bestEnemy || alignment > bestAlignment)
+			if (!bestEnemy)
 			{
-				bestAlignment = alignment;
 				bestEnemy = theEnemy;
 			}
 			continue;
@@ -795,7 +815,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 		//DEBUG_LOG(("Find closest found %s, hunter %s, info %s", bestEnemy->getTemplate()->getName().str(),
 		//	me->getTemplate()->getName().str(), info->getName().str()));
 	}
-	return nearestOnAim ? nearestOnAim : bestEnemy;
+	return bestEnemy;
 }
 
 

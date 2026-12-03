@@ -6081,7 +6081,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
 		requireAircraftInRange ? &attackMoveAircraft : nullptr,
-		scan == TARGET_ACQUISITION_AIM ? &aimDirection : nullptr);
+		scan == TARGET_ACQUISITION_AIM ? &aimDirection : nullptr, scanningTurret);
 
 /*
 DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %s finds %s %08lx",
