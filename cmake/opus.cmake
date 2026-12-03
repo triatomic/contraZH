@@ -7,8 +7,7 @@ set(OPUS_INSTALL_CMAKE_CONFIG_MODULE OFF CACHE BOOL "Disable the Opus CMake conf
 FetchContent_Declare(
     opus
     GIT_REPOSITORY https://github.com/xiph/opus.git
-    GIT_TAG        v1.5.2
-    GIT_SHALLOW    TRUE
+    GIT_TAG        ddbe48383984d56acd9e1ab6a090c54ca6b735a6 # v1.5.2
     EXCLUDE_FROM_ALL
 )
 

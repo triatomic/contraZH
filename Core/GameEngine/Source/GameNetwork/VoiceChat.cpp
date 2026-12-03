@@ -29,9 +29,12 @@ VoiceChat *TheVoiceChat = nullptr;
 #include "GameNetwork/GameInfo.h"
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/udp.h"
+#include "GameNetwork/VoiceJitter.h"
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineForkVoice.h"
 #endif
+
+extern HWND ApplicationHWnd;
 
 // The worker thread owns the audio devices, the codec and the LAN socket.
 // The main thread owns the peer list, the talk key and every call into the online mesh.
@@ -45,12 +48,8 @@ enum
 	CAPTURE_BUFFERS = 8,
 	PLAY_BUFFERS = 8,
 	PLAY_LEAD = 3,					// frames kept queued on the output device
-	JITTER_SLOTS = 16,
-	JITTER_START = 3,				// frames that wait before a talk spurt plays
-	JITTER_SKIP = 10,				// frames ahead at which playback jumps forward
-	MAX_MISSED = 5,					// concealed frames in a row that end a talk spurt
 	HEADER_BYTES = 4,
-	MAX_PAYLOAD = 400,
+	MAX_PAYLOAD = VOICE_JITTER_MAX_PAYLOAD,
 	MAX_PACKET = HEADER_BYTES + MAX_PAYLOAD,
 	OUT_QUEUE = 64,
 	LAN_PORT = 8089,
@@ -60,7 +59,6 @@ enum
 	KEY_TAIL_MS = 250,			// keeps the last syllable after the key is released
 	KEY_STALE_MS = 2000,		// a stalled main thread cannot see the key come up
 	OPEN_MIC_HANG_MS = 600,
-	STALE_FRAMES_MS = 300,
 	TALKING_SHOWN_MS = 300,
 	RETRY_MS = 5000,
 	MIC_TEST_KEEP_MS = 1000,	// a menu that closed without a word cannot leave the test running
@@ -82,14 +80,6 @@ static const UnsignedByte PACKET_HELLO = 1;	// byte 2 is 1 when the sender wants
 static const UnsignedByte PACKET_AUDIO = 2;	// bytes 2 and 3 are the sequence number, low byte first
 static const Real OPEN_MIC_MIN_RMS = 400.0f;
 
-struct JitterFrame
-{
-	Bool used;
-	UnsignedShort seq;
-	Int len;
-	UnsignedByte data[MAX_PAYLOAD];
-};
-
 struct VoicePeer
 {
 	Bool present;						///< a human in this slot other than the local player
@@ -104,11 +94,7 @@ struct VoicePeer
 	Int hellosSent;
 	UnsignedInt nextHelloMs;
 	OpusDecoder *decoder;
-	JitterFrame jitter[JITTER_SLOTS];
-	Bool playing;
-	UnsignedShort playSeq;
-	Int missed;
-	UnsignedInt lastPacketMs;
+	VoiceJitter jitter;
 	UnsignedInt lastAudioMs;
 };
 
@@ -202,16 +188,6 @@ static void fillWaveFormat(WAVEFORMATEX &format)
 	format.nAvgBytesPerSec = SAMPLE_RATE * 2;
 }
 
-static void clearJitter(VoicePeer &peer)
-{
-	for (Int i = 0; i < JITTER_SLOTS; ++i)
-	{
-		peer.jitter[i].used = FALSE;
-	}
-	peer.playing = FALSE;
-	peer.missed = 0;
-}
-
 // Main thread only, because it frees the name.
 static void resetPeer(VoicePeer &peer)
 {
@@ -220,7 +196,7 @@ static void resetPeer(VoicePeer &peer)
 		opus_decoder_destroy(peer.decoder);
 		peer.decoder = nullptr;
 	}
-	clearJitter(peer);
+	voiceJitterClear(peer.jitter);
 	peer.present = FALSE;
 	peer.id = 0;
 	peer.name.clear();
@@ -232,8 +208,8 @@ static void resetPeer(VoicePeer &peer)
 	peer.capable = FALSE;
 	peer.hellosSent = 0;
 	peer.nextHelloMs = 0;
-	peer.playSeq = 0;
-	peer.lastPacketMs = 0;
+	peer.jitter.playSeq = 0;
+	peer.jitter.lastPacketMs = 0;
 	peer.lastAudioMs = 0;
 }
 
@@ -325,6 +301,27 @@ static Bool hasListener(const VoiceChatState &s)
 	return FALSE;
 }
 
+// The keyboard device knows no mouse button, so Windows is asked while the game has the focus.
+static Bool isBoundKeyDown(Int key)
+{
+	Int button = 0;
+	switch (key)
+	{
+		case MK_MOUSE3:
+			button = VK_MBUTTON;
+			break;
+		case MK_MOUSE4:
+			button = VK_XBUTTON1;
+			break;
+		case MK_MOUSE5:
+			button = VK_XBUTTON2;
+			break;
+		default:
+			return TheKeyboard->isKeyDown((KeyDefType)key);
+	}
+	return GetForegroundWindow() == ApplicationHWnd && (GetAsyncKeyState(button) & 0x8000) != 0;
+}
+
 // The key of the VOICE_TALK command. Its modifiers must be held, and other modifiers do not block it.
 static Bool isTalkKeyDown()
 {
@@ -338,7 +335,7 @@ static Bool isTalkKeyDown()
 		{
 			continue;
 		}
-		if (!TheKeyboard->isKeyDown((KeyDefType)rec->m_key))
+		if (!isBoundKeyDown(rec->m_key))
 		{
 			continue;
 		}
@@ -362,35 +359,6 @@ static Bool isTalkKeyDown()
 // Call with the lock held.
 static void storeFrame(VoicePeer &peer, UnsignedShort seq, const UnsignedByte *payload, Int len, UnsignedInt now)
 {
-	if (!peer.playing && now - peer.lastPacketMs > STALE_FRAMES_MS)
-	{
-		clearJitter(peer);
-	}
-	peer.lastPacketMs = now;
-
-	if (peer.playing)
-	{
-		const Int ahead = (Short)(seq - peer.playSeq);
-		if (ahead < 0)
-		{
-			return;
-		}
-		if (ahead >= JITTER_SLOTS)
-		{
-			clearJitter(peer);
-		}
-		else if (ahead > JITTER_SKIP)
-		{
-			// The buffer ran deep after a stall, so playback jumps to keep the delay short.
-			const UnsignedShort target = (UnsignedShort)(seq - JITTER_START);
-			while (peer.playSeq != target)
-			{
-				peer.jitter[peer.playSeq % JITTER_SLOTS].used = FALSE;
-				++peer.playSeq;
-			}
-		}
-	}
-
 	if (peer.decoder == nullptr)
 	{
 		Int error = 0;
@@ -400,12 +368,7 @@ static void storeFrame(VoicePeer &peer, UnsignedShort seq, const UnsignedByte *p
 			return;
 		}
 	}
-
-	JitterFrame &frame = peer.jitter[seq % JITTER_SLOTS];
-	frame.used = TRUE;
-	frame.seq = seq;
-	frame.len = len;
-	memcpy(frame.data, payload, len);
+	voiceJitterStore(peer.jitter, seq, payload, len, now);
 }
 
 static void handlePacket(VoiceChatState &s, VoicePeerID sender, const UnsignedByte *data, Int len)
@@ -454,61 +417,28 @@ static Bool nextPeerFrame(VoicePeer &peer, Short *pcm, UnsignedInt now)
 	{
 		return FALSE;
 	}
-	if (!peer.playing)
+	const VoiceJitterFrame *frame = nullptr;
+	bool started = false;
+	const VoiceJitterPlay play = voiceJitterNext(peer.jitter, frame, started);
+	if (started)
 	{
-		Int count = 0;
-		UnsignedShort oldest = 0;
-		for (Int i = 0; i < JITTER_SLOTS; ++i)
-		{
-			if (!peer.jitter[i].used)
-			{
-				continue;
-			}
-			if (count == 0 || (Short)(peer.jitter[i].seq - oldest) < 0)
-			{
-				oldest = peer.jitter[i].seq;
-			}
-			++count;
-		}
-		if (count < JITTER_START)
-		{
-			return FALSE;
-		}
-		peer.playing = TRUE;
-		peer.playSeq = oldest;
-		peer.missed = 0;
 		opus_decoder_ctl(peer.decoder, OPUS_RESET_STATE);
 	}
 
-	JitterFrame &frame = peer.jitter[peer.playSeq % JITTER_SLOTS];
-	Int samples;
-	if (frame.used && frame.seq == peer.playSeq)
+	Int samples = 0;
+	if (play == VOICE_JITTER_FRAME)
 	{
-		samples = opus_decode(peer.decoder, frame.data, frame.len, pcm, FRAME_SAMPLES, 0);
-		frame.used = FALSE;
-		peer.missed = 0;
+		samples = opus_decode(peer.decoder, frame->data, frame->len, pcm, FRAME_SAMPLES, 0);
 		peer.lastAudioMs = now;
 	}
-	else
+	else if (play == VOICE_JITTER_RECOVER)
 	{
-		if (++peer.missed > MAX_MISSED)
-		{
-			clearJitter(peer);
-			return FALSE;
-		}
-		// The next packet carries a low rate copy of this frame. Without it Opus conceals the gap.
-		const UnsignedShort nextSeq = (UnsignedShort)(peer.playSeq + 1);
-		const JitterFrame &next = peer.jitter[nextSeq % JITTER_SLOTS];
-		if (next.used && next.seq == nextSeq)
-		{
-			samples = opus_decode(peer.decoder, next.data, next.len, pcm, FRAME_SAMPLES, 1);
-		}
-		else
-		{
-			samples = opus_decode(peer.decoder, nullptr, 0, pcm, FRAME_SAMPLES, 0);
-		}
+		samples = opus_decode(peer.decoder, frame->data, frame->len, pcm, FRAME_SAMPLES, 1);
 	}
-	++peer.playSeq;
+	else if (play == VOICE_JITTER_CONCEAL)
+	{
+		samples = opus_decode(peer.decoder, nullptr, 0, pcm, FRAME_SAMPLES, 0);
+	}
 	return samples == FRAME_SAMPLES;
 }
 
@@ -981,7 +911,12 @@ static unsigned __stdcall voiceThread(void *param)
 // A slot with no colour picked yet shows as the random colour, or white.
 static Color slotColor(const GameSlot *slot, Bool inMatch)
 {
-	const Int index = inMatch ? slot->getApparentColor() : slot->getColor();
+	// An observer's apparent colour is a finished colour, where every other slot gives an index.
+	Int index = inMatch ? slot->getApparentColor() : slot->getColor();
+	if (isObserverSlot(slot))
+	{
+		index = PLAYERTEMPLATE_OBSERVER;
+	}
 	const MultiplayerColorDefinition *def = TheMultiplayerSettings != nullptr ? TheMultiplayerSettings->getColor(index) : nullptr;
 	return def != nullptr ? def->getColor() : GameMakeColor(255, 255, 255, 255);
 }
@@ -1092,6 +1027,11 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 #else
 			id = (VoicePeerID)slot->getIP();
 #endif
+			// Two copies of the game on one PC share an address, and only one of them gets the port.
+			if (!online && id == (VoicePeerID)s.lanIP)
+			{
+				id = 0;
+			}
 		}
 		if (id <= 0)
 		{
@@ -1441,7 +1381,7 @@ void VoiceChat::setPeerMuted(Int slot, Bool muted)
 	Int index = findMuted(s, peer.id);
 	if (muted)
 	{
-		clearJitter(peer);
+		voiceJitterClear(peer.jitter);
 		if (index < 0)
 		{
 			// A full list forgets its oldest player.
@@ -1552,12 +1492,12 @@ void VoiceChat::draw()
 	}
 
 	// Entry 0 is the mark in front of the names.
-	const UnsignedInt now = timeGetTime();
 	UnicodeString texts[ARRAY_SIZE(s.talkerStrings)];
 	Color colors[ARRAY_SIZE(s.talkerStrings)];
 	Int count = 1;
 	{
 		VoiceLock lock(s);
+		const UnsignedInt now = timeGetTime();
 		if (s.peerCount == 0)
 		{
 			return;

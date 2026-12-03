@@ -481,11 +481,14 @@ game lobbies and in the diplomacy dialog. A click mutes that player's voice for 
 click brings it back. The button turns green while the player talks and shows a red stroke while
 muted. It appears only for a player whose game has voice chat. A mute lasts until the game closes.
 * The voice chat key is **Voice chat (hold)** on the Hotkeys screen, `VOICE_TALK` in `Hotkeys.ini`.
-The default is Caps Lock. Its modifier keys must be held, and other held modifiers do not block it.
-A mouse button does not work as this key.
+The default is V. Its modifier keys must be held, and other held modifiers do not block it. A
+mouse button works as this key too. V still types into a chat line that has the focus, and it
+still presses a command button whose hotkey is V.
 * The players who talk show at the left edge of the screen, one line per player in the player's
 house color, as the first 7 characters of the name with the army in brackets.
 * The game uses the Windows default microphone and playback device.
+* LAN voice needs each player on their own PC. Two copies of the game on one PC share an address
+and get no voice between them.
 * The microphone, the speakers and the LAN socket run on their own thread, so LAN voice keeps
 going through load screens. Online voice pauses while the game is loading, because the online
 connections only move on the game's main thread.

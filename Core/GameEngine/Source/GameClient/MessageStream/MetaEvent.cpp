@@ -1810,7 +1810,7 @@ void MetaMap::generateMetaMap()
 		}
 	}
 	{
-		// Caps Lock types nothing, so holding it in a lobby leaves the chat line alone.
+		// Plain V is unbound in the engine defaults and in Contra's CommandMap.ini, but a chat line and a button with a V hotkey still get it.
 		const MetaMapRec *existing = getFirstMetaMapRec();
 		while (existing && existing->m_meta != GameMessage::MSG_META_VOICE_TALK)
 		{
@@ -1820,7 +1820,7 @@ void MetaMap::generateMetaMap()
 		{
 			MetaMapRec *map = appendMetaMapRec(GameMessage::MSG_META_VOICE_TALK);
 			map->m_category = CATEGORY_MISC;
-			map->m_key = MK_CAPS;
+			map->m_key = MK_V;
 			map->m_transition = DOWN;
 			map->m_modState = NONE;
 			map->m_usableIn = COMMANDUSABLE_EVERYWHERE;

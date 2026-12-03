@@ -590,6 +590,7 @@ set(GAMEENGINE_SRC
     Include/GameNetwork/Transport.h
     Include/GameNetwork/udp.h
     Include/GameNetwork/VoiceChat.h
+    Include/GameNetwork/VoiceJitter.h
     Include/GameNetwork/User.h
     Include/Precompiled/PreRTS.h
     Source/Common/AddonCompat.cpp
