@@ -4480,6 +4480,17 @@ void Drawable::drawProgress( const IRegion2D *healthBarRegion )
 }
 
 // ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+static Real getPipScale()
+{
+#ifdef SCALE_ICONS_WITH_ZOOM_ML
+	return TheGlobalData->m_ammoPipScaleFactor / CLAMP_ICON_ZOOM_FACTOR(TheTacticalView->getZoom());
+#else
+	return 1.0f;
+#endif
+}
+
+// ------------------------------------------------------------------------------------------------
 // Vertical screen span drawAmmo uses for this object. Returns FALSE when it has no ammo pips.
 // ------------------------------------------------------------------------------------------------
 Bool Drawable::getAmmoPipsScreenSpan( const IRegion2D *healthBarRegion, Int &top, Int &bottom ) const
@@ -4507,13 +4518,7 @@ Bool Drawable::getAmmoPipsScreenSpan( const IRegion2D *healthBarRegion, Int &top
 		return FALSE;
 	}
 
-	Real scale = 1.0f;
-#ifdef SCALE_ICONS_WITH_ZOOM_ML
-	if (pipsStyle != AMMO_PIPS_THIN)
-	{
-		scale = TheGlobalData->m_ammoPipScaleFactor / CLAMP_ICON_ZOOM_FACTOR(TheTacticalView->getZoom());
-	}
-#endif
+	Real scale = (pipsStyle == AMMO_PIPS_THIN) ? 1.0f : getPipScale();
 
 	ICoord2D screenCenter;
 	Coord3D pos = *obj->getPosition();
@@ -4530,6 +4535,85 @@ Bool Drawable::getAmmoPipsScreenSpan( const IRegion2D *healthBarRegion, Int &top
 	top = screenCenter.y + REAL_TO_INT(TheGlobalData->m_ammoPipScreenOffset.y * bounding) + 1;
 	bottom = top + REAL_TO_INT(pip->getImageHeight() * scale);
 	return TRUE;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Vertical screen span drawContained uses for this object. Returns FALSE when it has no pips.
+// ------------------------------------------------------------------------------------------------
+Bool Drawable::getContainedPipsScreenSpan( Int &top, Int &bottom ) const
+{
+	const Object *obj = getObject();
+
+	ContainModuleInterface *container = obj->getContain();
+	if (!container)
+	{
+		return FALSE;
+	}
+
+	Int numTotal;
+	Int numFull;
+	if (!container->getContainerPipsToShow(numTotal, numFull) || numFull == 0)
+	{
+		return FALSE;
+	}
+
+	if (!s_fullContainer || !s_emptyContainer)
+	{
+		return FALSE;
+	}
+
+	Real scale = getPipScale();
+
+	ICoord2D screenCenter;
+	Coord3D pos = *obj->getPosition();
+	pos.x += TheGlobalData->m_containerPipWorldOffset.x;
+	pos.y += TheGlobalData->m_containerPipWorldOffset.y;
+	pos.z += TheGlobalData->m_containerPipWorldOffset.z + obj->getGeometryInfo().getMaxHeightAbovePosition();
+	addDrawnOffset(&pos);
+	if (!TheTacticalView->worldToScreen(&pos, &screenCenter))
+	{
+		return FALSE;
+	}
+
+	Real bounding = obj->getGeometryInfo().getBoundingSphereRadius() * scale;
+	top = screenCenter.y + REAL_TO_INT(TheGlobalData->m_containerPipScreenOffset.y * bounding);
+	bottom = top + 1 + REAL_TO_INT(s_emptyContainer->getImageHeight() * scale);
+	return TRUE;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Y offset from the health bar of a bar in the slot below it, pushed under any pips in the way.
+// ------------------------------------------------------------------------------------------------
+Real Drawable::getBarBelowHealthYOffset( const IRegion2D *healthBarRegion, Real barHeight ) const
+{
+	Real yOffset = 5;
+
+	Int tops[2];
+	Int bottoms[2];
+	Int numSpans = 0;
+	if (getAmmoPipsScreenSpan(healthBarRegion, tops[numSpans], bottoms[numSpans]))
+	{
+		++numSpans;
+	}
+	if (getContainedPipsScreenSpan(tops[numSpans], bottoms[numSpans]))
+	{
+		++numSpans;
+	}
+
+	// One pass per span, since clearing one row of pips can land the bar on the other.
+	for (Int pass = 0; pass < numSpans; ++pass)
+	{
+		for (Int i = 0; i < numSpans; ++i)
+		{
+			Real barTop = healthBarRegion->lo.y + yOffset;
+			if (barTop <= bottoms[i] && barTop + barHeight >= tops[i])
+			{
+				yOffset = bottoms[i] + 1 - healthBarRegion->lo.y;
+			}
+		}
+	}
+
+	return yOffset;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4590,17 +4674,7 @@ void Drawable::drawProductionBar( const IRegion2D *healthBarRegion )
 	Real healthBoxOutlineSize = 1.0f;
 
 	// Sits below the health bar. drawProgress owns the slot above.
-	Real yOffset = 5;
-
-	Int ammoTop, ammoBottom;
-	if (getAmmoPipsScreenSpan(healthBarRegion, ammoTop, ammoBottom))
-	{
-		Real barTop = healthBarRegion->lo.y + yOffset;
-		if (barTop <= ammoBottom && barTop + healthBoxHeight >= ammoTop)
-		{
-			yOffset = ammoBottom + 1 - healthBarRegion->lo.y;
-		}
-	}
+	Real yOffset = getBarBelowHealthYOffset(healthBarRegion, healthBoxHeight);
 
 	TheDisplay->drawOpenRect(healthBarRegion->lo.x, healthBarRegion->lo.y + yOffset, healthBoxWidth, healthBoxHeight,
 		healthBoxOutlineSize, outlineColor);
@@ -4670,7 +4744,7 @@ void Drawable::drawSupplyBar( const IRegion2D *healthBarRegion )
 	Real healthBoxOutlineSize = 1.0f;
 
 	// Shares the slot below the health bar with the production bar, which no gatherer has.
-	Real yOffset = 5;
+	Real yOffset = getBarBelowHealthYOffset(healthBarRegion, healthBoxHeight);
 
 	TheDisplay->drawOpenRect(healthBarRegion->lo.x, healthBarRegion->lo.y + yOffset, healthBoxWidth, healthBoxHeight,
 		healthBoxOutlineSize, outlineColor);
@@ -4752,36 +4826,25 @@ void Drawable::drawContained( const IRegion2D *healthBarRegion )
 	if (numInfantry > numFull)
 		numInfantry = numFull;
 
-#ifdef SCALE_ICONS_WITH_ZOOM_ML
-	Real scale = TheGlobalData->m_ammoPipScaleFactor / CLAMP_ICON_ZOOM_FACTOR( TheTacticalView->getZoom() );
-#else
-	Real scale = 1.0f;
-#endif
 	// drawAmmo guards its images the same way. Previously a missing pip image would only crash on
 	// selecting a transport; with SmartPips it would crash on sight of one.
 	if (!s_fullContainer || !s_emptyContainer)
 		return;
 
+	Int posy;
+	Int pipBottom;
+	if (!getContainedPipsScreenSpan(posy, pipBottom))
+	{
+		return;
+	}
+
+	Real scale = getPipScale();
 	Int boxWidth  = REAL_TO_INT(s_emptyContainer->getImageWidth() * scale);
 	Int boxHeight = REAL_TO_INT(s_emptyContainer->getImageHeight() * scale);
 	const Int SPACING = 1;
-	//Int totalWidth = (boxWidth+SPACING)*numTotal;
 
-	ICoord2D screenCenter;
-	Coord3D pos = *obj->getPosition();
-	pos.x += TheGlobalData->m_containerPipWorldOffset.x;
-	pos.y += TheGlobalData->m_containerPipWorldOffset.y;
-	pos.z += TheGlobalData->m_containerPipWorldOffset.z + obj->getGeometryInfo().getMaxHeightAbovePosition();
-	addDrawnOffset(&pos);
-	if( !TheTacticalView->worldToScreen( &pos, &screenCenter ) )
-		return;
-
-	Real bounding = obj->getGeometryInfo().getBoundingSphereRadius() * scale;
-
-	//Int posx = screenCenter.x + REAL_TO_INT(TheGlobalData->m_containerPipScreenOffset.x*bounding) - totalWidth;
 	//**CHANGING CODE: Left justify with health bar min
 	Int posx = healthBarRegion->lo.x;
-	Int posy = screenCenter.y + REAL_TO_INT(TheGlobalData->m_containerPipScreenOffset.y*bounding);
 
 	for (Int i = 0; i < numTotal; ++i)
 	{

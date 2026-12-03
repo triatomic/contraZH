@@ -894,6 +894,8 @@ private:
 	void drawProductionBar( const IRegion2D* healthBarRegion );			///< draw progress of the head of the production queue
 	void drawSupplyBar( const IRegion2D* healthBarRegion );					///< draw carried supply boxes over capacity
 	Bool getAmmoPipsScreenSpan( const IRegion2D* healthBarRegion, Int &top, Int &bottom ) const;	///< vertical span drawAmmo occupies
+	Bool getContainedPipsScreenSpan( Int &top, Int &bottom ) const;	///< vertical span drawContained occupies
+	Real getBarBelowHealthYOffset( const IRegion2D* healthBarRegion, Real barHeight ) const;	///< y offset of a bar below the health bar, clear of pips
 
 	void drawEmoticon( const IRegion2D* healthBarRegion );
 	void drawHealthBar( const IRegion2D* healthBarRegion );					///< draw heath bar
