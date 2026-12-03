@@ -31,7 +31,15 @@ endif()
 if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
     find_package(Qt5 QUIET COMPONENTS Widgets HINTS "C:/Qt/5.15.2/msvc2019")
 endif()
+# A static Qt is linked into the exe and has no runtime to copy.
+set(_w3dview_qt_shared FALSE)
 if(WIN32 AND TARGET Qt5::Widgets)
+    get_target_property(_w3dview_qt_type Qt5::Core TYPE)
+    if(NOT _w3dview_qt_type STREQUAL "STATIC_LIBRARY")
+        set(_w3dview_qt_shared TRUE)
+    endif()
+endif()
+if(_w3dview_qt_shared)
     add_custom_command(TARGET g_w3dview POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             $<TARGET_FILE:Qt5::Widgets>

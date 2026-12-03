@@ -617,6 +617,20 @@ if(RTS_ENABLE_WORLDBUILDER_QT)
         target_compile_definitions(z_worldbuilder PRIVATE WB_QT_KEYDEBUG)
     endif()
 
+    # A static Qt links its plugins into the exe; this keeps the set windeployqt ships.
+    qt5_import_plugins(z_worldbuilder
+        INCLUDE_BY_TYPE platforms Qt5::QWindowsIntegrationPlugin
+        INCLUDE_BY_TYPE styles Qt5::QWindowsVistaStylePlugin
+        EXCLUDE_BY_TYPE generic platformthemes)
+
+    # The exe's PCH redefines new, which breaks the Qt headers in the plugin import sources.
+    foreach(_wb_qt_plugin ${Qt5Gui_PLUGINS} ${Qt5Widgets_PLUGINS})
+        get_target_property(_wb_qt_import ${_wb_qt_plugin} INTERFACE_SOURCES)
+        if(_wb_qt_import)
+            set_source_files_properties(${_wb_qt_import} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+        endif()
+    endforeach()
+
     # WorldBuilder is an MFC app: it already has MFC's WinMain and no main(). Stop Qt's
     # CMake config from auto-linking qtmain.lib (which supplies a WinMain -> main shim and
     # would otherwise cause "unresolved external symbol _main").
@@ -626,13 +640,18 @@ if(RTS_ENABLE_WORLDBUILDER_QT)
     # run straight from the build tree resolves the Qt libraries and platform plugin.
     get_target_property(_qt5_qmake Qt5::qmake IMPORTED_LOCATION)
     get_filename_component(_qt5_bin "${_qt5_qmake}" DIRECTORY)
-    add_custom_command(TARGET z_worldbuilder POST_BUILD
-        COMMAND "${_qt5_bin}/windeployqt.exe"
-                --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime
-                "$<IF:$<CONFIG:Debug>,--debug,--release>"
-                "$<TARGET_FILE:z_worldbuilder>"
-        COMMENT "Deploying Qt runtime next to WorldBuilder (RTS_ENABLE_WORLDBUILDER_QT)"
-        VERBATIM)
+
+    # A static Qt is linked into the exe and has no runtime to deploy.
+    get_target_property(_qt5_core_type Qt5::Core TYPE)
+    if(NOT _qt5_core_type STREQUAL "STATIC_LIBRARY")
+        add_custom_command(TARGET z_worldbuilder POST_BUILD
+            COMMAND "${_qt5_bin}/windeployqt.exe"
+                    --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime
+                    "$<IF:$<CONFIG:Debug>,--debug,--release>"
+                    "$<TARGET_FILE:z_worldbuilder>"
+            COMMENT "Deploying Qt runtime next to WorldBuilder (RTS_ENABLE_WORLDBUILDER_QT)"
+            VERBATIM)
+    endif()
 
     # --- Publish staging (cmake --build --preset publish) -----------------------
     # The z_worldbuilder_publish target collects a distributable WorldBuilder into
@@ -644,17 +663,22 @@ if(RTS_ENABLE_WORLDBUILDER_QT)
     # shipped game.
     set(RTS_WORLDBUILDER_PUBLISH_DIR "${CMAKE_SOURCE_DIR}/publish" CACHE PATH
         "Folder the z_worldbuilder_publish target stages the exe + Qt runtime into")
+    set(_wb_publish_qt_runtime)
+    if(NOT _qt5_core_type STREQUAL "STATIC_LIBRARY")
+        set(_wb_publish_qt_runtime
+            COMMAND "${_qt5_bin}/windeployqt.exe"
+                    --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime
+                    "$<IF:$<CONFIG:Debug>,--debug,--release>"
+                    --dir "${RTS_WORLDBUILDER_PUBLISH_DIR}"
+                    "$<TARGET_FILE:z_worldbuilder>")
+    endif()
     add_custom_target(z_worldbuilder_publish
         COMMAND ${CMAKE_COMMAND} -E make_directory "${RTS_WORLDBUILDER_PUBLISH_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "$<TARGET_FILE:z_worldbuilder>" "${RTS_WORLDBUILDER_PUBLISH_DIR}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "$<TARGET_PDB_FILE:z_worldbuilder>" "${RTS_WORLDBUILDER_PUBLISH_DIR}"
-        COMMAND "${_qt5_bin}/windeployqt.exe"
-                --no-translations --no-system-d3d-compiler --no-opengl-sw --no-compiler-runtime
-                "$<IF:$<CONFIG:Debug>,--debug,--release>"
-                --dir "${RTS_WORLDBUILDER_PUBLISH_DIR}"
-                "$<TARGET_FILE:z_worldbuilder>"
+        ${_wb_publish_qt_runtime}
         COMMENT "Publishing WorldBuilder + Qt runtime to ${RTS_WORLDBUILDER_PUBLISH_DIR}"
         VERBATIM)
     add_dependencies(z_worldbuilder_publish z_worldbuilder)

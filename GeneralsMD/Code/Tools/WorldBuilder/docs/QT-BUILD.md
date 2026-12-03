@@ -36,6 +36,34 @@ Output: `build/win32-qt/GeneralsMD/Release/WorldBuilderZH_Qt.exe`
 
 The build automatically deploys the needed Qt runtime DLLs (via `windeployqt`) next to the exe.
 
+## Static Qt (no Qt DLLs to ship)
+
+A static Qt is linked into the exe together with its plugins, so the exe needs no Qt DLL and
+no `platforms` folder beside it.
+
+Build the static Qt once with vcpkg. Run this from the vcpkg folder, because inside the repo
+vcpkg switches to manifest mode:
+
+```
+vcpkg install "qt5-base[core]:x86-windows-static-md" --host-triplet=x86-windows-static-md ^
+  --overlay-triplets=<repo>/triplets --x-install-root=C:/Qt/5.15-static
+```
+
+Then configure a Qt preset against it:
+
+```
+cmake --preset win32-qt-d3d9 -DCMAKE_PREFIX_PATH="C:/Qt/5.15-static/x86-windows-static-md" -UQt5*_DIR
+cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
+```
+
+- `-UQt5*_DIR` drops the Qt paths an existing tree cached, so the new prefix takes effect.
+- The build skips `windeployqt` and links the `windows` platform, the `windowsvista` style and
+  the gif, ico and jpeg image plugins.
+- A static Qt ignores plugin DLLs that an older DLL build left beside the exe.
+- The exe grows by about 12 MB. MFC and the VC++ runtime stay external.
+- The engine keeps its own zlib 1.1.4 next to the zlib inside Qt. `cmake/zlib.cmake` prefixes
+  the names the two would otherwise share.
+
 ## D3D9 backend (experimental, side by side)
 
 The engine can render through Direct3D 9 (`RTS_D3D_BACKEND=D3D9`, D3D9Ex + FLIPEX where

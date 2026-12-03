@@ -28,3 +28,15 @@ target_sources(libzlib PRIVATE
 target_include_directories(libzlib PUBLIC ${ZLIB_DIR})
 
 target_compile_definitions(libzlib PUBLIC Z_PREFIX)
+
+# Z_PREFIX in zlib 1.1.4 leaves these names bare, so they clash with a second zlib in the link (a static Qt brings one).
+foreach(_zlib_bare_name
+    _dist_code _length_code _tr_align _tr_flush_block _tr_init _tr_stored_block _tr_tally
+    deflate_copyright inflate_copyright z_errmsg zError zcalloc zcfree zlibVersion
+    gzclose gzdopen gzeof gzerror gzflush gzgetc gzgets gzopen gzprintf gzputc gzputs
+    gzread gzrewind gzseek gzsetparams gztell gzwrite
+    inflate_blocks inflate_blocks_free inflate_blocks_new inflate_blocks_reset inflate_blocks_sync_point
+    inflate_codes inflate_codes_free inflate_codes_new inflate_fast inflate_flush inflate_mask
+    inflate_set_dictionary inflate_trees_bits inflate_trees_dynamic inflate_trees_fixed)
+    target_compile_definitions(libzlib PRIVATE ${_zlib_bare_name}=z_${_zlib_bare_name})
+endforeach()
