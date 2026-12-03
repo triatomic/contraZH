@@ -14,6 +14,7 @@ VoiceChat *TheVoiceChat = nullptr;
 #include "Common/GlobalData.h"
 #include "Common/MultiplayerSettings.h"
 #include "Common/OptionPreferences.h"
+#include "Common/PlayerTemplate.h"
 #include "Common/UnicodeString.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
@@ -978,23 +979,40 @@ static unsigned __stdcall voiceThread(void *param)
 //-------------------------------------------------------------------------------------------------
 
 // A slot with no colour picked yet shows as the random colour, or white.
-static Color slotColor(const GameSlot *slot)
+static Color slotColor(const GameSlot *slot, Bool inMatch)
 {
-	const MultiplayerColorDefinition *def = TheMultiplayerSettings != nullptr ? TheMultiplayerSettings->getColor(slot->getApparentColor()) : nullptr;
+	const Int index = inMatch ? slot->getApparentColor() : slot->getColor();
+	const MultiplayerColorDefinition *def = TheMultiplayerSettings != nullptr ? TheMultiplayerSettings->getColor(index) : nullptr;
 	return def != nullptr ? def->getColor() : GameMakeColor(255, 255, 255, 255);
 }
 
-// Remade only when the army changes, because the army's name is logged on every fetch.
-static void refreshTalkerText(const GameSlot *slot, UnicodeString &text, Int &army)
+// GameSlot's apparent getters read TheGameInfo, which is set only in a match.
+static UnicodeString lobbyArmyName(Int playerTemplate)
 {
-	if (army == slot->getApparentPlayerTemplate())
+	if (playerTemplate == PLAYERTEMPLATE_OBSERVER)
+	{
+		return TheGameText->fetch("GUI:Observer");
+	}
+	if (playerTemplate < 0)
+	{
+		return GetRandomPlayerTemplateDisplayName(playerTemplate);
+	}
+	const PlayerTemplate *found = ThePlayerTemplateStore->getNthPlayerTemplate(playerTemplate);
+	return found != nullptr ? found->getDisplayName() : UnicodeString::TheEmptyString;
+}
+
+// Remade only when the army changes, because the army's name is logged on every fetch.
+static void refreshTalkerText(const GameSlot *slot, UnicodeString &text, Int &army, Bool inMatch)
+{
+	const Int shown = inMatch ? slot->getApparentPlayerTemplate() : slot->getPlayerTemplate();
+	if (army == shown)
 	{
 		return;
 	}
-	army = slot->getApparentPlayerTemplate();
+	army = shown;
 	text = slot->getName();
 	text.truncateTo(TALKER_NAME_CHARS);
-	const UnicodeString armyName = slot->getApparentPlayerTemplateDisplayName();
+	const UnicodeString armyName = inMatch ? slot->getApparentPlayerTemplateDisplayName() : lobbyArmyName(shown);
 	if (!armyName.isEmpty())
 	{
 		text.concat(L" (");
@@ -1049,10 +1067,11 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 
 	const Bool inMatch = game != nullptr && game->isGameInProgress();
 	const GameSlot *local = game != nullptr ? game->getConstSlot(localSlot) : nullptr;
+	const Bool apparent = game != nullptr && TheGameInfo == game;
 	if (local != nullptr)
 	{
-		refreshTalkerText(local, s.localName, s.localArmy);
-		s.localColor = slotColor(local);
+		refreshTalkerText(local, s.localName, s.localArmy, apparent);
+		s.localColor = slotColor(local, apparent);
 	}
 	else
 	{
@@ -1090,8 +1109,8 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 			peer.nextHelloMs = now;
 			peer.muted = findMuted(s, id) >= 0;
 		}
-		refreshTalkerText(slot, peer.name, peer.army);
-		peer.color = slotColor(slot);
+		refreshTalkerText(slot, peer.name, peer.army, apparent);
+		peer.color = slotColor(slot, apparent);
 		peer.audience = !inMatch || toAll || sharesTeamVoice(local, slot);
 		peer.heard = !inMatch || isObserverSlot(local) || !isObserverSlot(slot);
 		++s.peerCount;
