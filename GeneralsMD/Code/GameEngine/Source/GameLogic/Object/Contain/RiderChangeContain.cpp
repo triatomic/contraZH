@@ -211,16 +211,18 @@ void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 		obj->getAI()->aiEvacuateInstantly( TRUE, CMD_FROM_AI );
 	}
 
-	//If the rider is currently selected, transfer selection to the container and preserve other units
-	//that may be already selected. Note that containing the rider will automatically cause it to be
-	//deselected, so all we have to do is select the container (if not already selected)!
-	Drawable *containDraw = getObject()->getDrawable();
-	if( containDraw && wasSelected && !containDraw->isSelected() )
+	Drawable *containDraw = obj->getDrawable();
+	const Bool replaceSelection = obj->isKindOf( KINDOF_STRUCTURE );
+	if( containDraw && wasSelected && !containDraw->isSelected() && ( !replaceSelection || obj->isSelectable() ) )
 	{
-		//Create the selection message
+		// A structure needs its own selection when a rider boards from a unit group.
+		if( replaceSelection )
+		{
+			TheInGameUI->deselectAllDrawables();
+		}
 		GameMessage *teamMsg = TheMessageStream->appendMessage( GameMessage::MSG_CREATE_SELECTED_GROUP );
-		teamMsg->appendBooleanArgument( FALSE );// not creating new team so pass false
-		teamMsg->appendObjectIDArgument( getObject()->getID() );
+		teamMsg->appendBooleanArgument( replaceSelection );
+		teamMsg->appendObjectIDArgument( obj->getID() );
 		TheInGameUI->selectDrawable( containDraw );
 		TheInGameUI->setDisplayedMaxWarning( FALSE );
 	}
