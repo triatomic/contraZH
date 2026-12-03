@@ -720,6 +720,8 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	Int			effectivePriority=0;
 	Int			actualPriority=0;
 	Real bestAlignment = -2.0f;
+	Object *nearestOnAim = nullptr;
+	const Real nearAimAlignment = 0.9659258f; // Cosine of the 15-degree half-angle.
 	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D, filters, ITER_SORTED_NEAR_TO_FAR);
 	MemoryPoolObjectHolder holder(iter);
 	for (Object *theEnemy = iter->first(); theEnemy; theEnemy = iter->next())
@@ -735,6 +737,17 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 			const Vector3 offset(target->x - origin->x, target->y - origin->y, target->z - origin->z);
 			const Real length = offset.Length();
 			const Real alignment = length > 0.0f ? Vector3::Dot_Product(*aimDirection, offset) / length : -2.0f;
+			if (alignment >= nearAimAlignment)
+			{
+				if ((qualifiers & WITHIN_ATTACK_RANGE) || filterWithinAttackRange.allow(theEnemy))
+				{
+					return theEnemy;
+				}
+				if (!nearestOnAim)
+				{
+					nearestOnAim = theEnemy;
+				}
+			}
 			if (!bestEnemy || alignment > bestAlignment)
 			{
 				bestAlignment = alignment;
@@ -782,7 +795,7 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 		//DEBUG_LOG(("Find closest found %s, hunter %s, info %s", bestEnemy->getTemplate()->getName().str(),
 		//	me->getTemplate()->getName().str(), info->getName().str()));
 	}
-	return bestEnemy;
+	return nearestOnAim ? nearestOnAim : bestEnemy;
 }
 
 
