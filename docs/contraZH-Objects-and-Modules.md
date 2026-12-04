@@ -10,6 +10,10 @@ With `PickupOnNoEffect = No`, `MoneyChance = 0%` disables the cash fallback.
 A positive `MoneyChance` allows the cash fallback when the crate grants no
 upgrade or level. The crate stays in place if the cash amount is zero or less.
 
+Use chances of 0% or 100% with `PickupOnNoEffect = No`. A failed `WeaponChance` or
+`LevelChance` roll leaves the crate in place, and the roll repeats on every frame
+the unit moves over it, so a partial chance ends up close to certain.
+
 ## JetAIUpdate supersonic armor and projectile misses
 
 JetAIUpdate sets the `SUPERSONIC` armor condition while the active locomotor is
@@ -591,15 +595,6 @@ Each breaks stealth for one frame; `StealthDelay` decides when it can cloak agai
 
 ## AIUpdateInterface
 
-### Target acquisition scan
-
-Set `TargetAcquisitionScan = AIM` in the `AIData` block in `AIData.ini` to enable aim-based automatic target scans globally. The global default is `CLOSEST`, which uses retail selection.
-
-An object's `AIUpdateInterface` block can set `TargetAcquisitionScan` to `AIM`, `CLOSEST`, or `INHERIT`. Omit the field to inherit the global setting.
-
-`AIM` first picks the nearest eligible enemy within 15 degrees of the current aim and within weapon range. If no in-range enemy is within that angle, it picks the nearest eligible enemy in weapon range. If no eligible enemy is in range, the scan returns no target. The angle includes yaw and pitch. An independently scanning turret uses its own aim, and a fixed weapon uses the chassis forward axis. Script attack priorities of zero still exclude targets.
-
-
 New `AutoAcquireEnemiesWhenIdle` value:
 * `NOTWHILEMOVING` - the object will not shoot on the move. Intended for artillery that has to be stationary
 to fire, which previously had to be faked in other ways.
@@ -624,6 +619,14 @@ on the move, because spotting a target while driving is exactly what makes the u
 then keeps aiming, without firing, until it has actually come to rest. It holds its target throughout and
 fires the moment it settles, so any PreAttackDelay wind-up plays where the shot is taken rather than being
 spent on the approach.
+
+### Target acquisition scan
+
+Set `TargetAcquisitionScan = AIM` in the `AIData` block in `AIData.ini` to enable aim-based automatic target scans globally. The global default is `CLOSEST`, which uses retail selection.
+
+An object's `AIUpdateInterface` block can set `TargetAcquisitionScan` to `AIM`, `CLOSEST`, or `INHERIT`. Omit the field to inherit the global setting.
+
+`AIM` first picks the nearest eligible enemy within 15 degrees of the current aim and within weapon range. If no in-range enemy is within that angle, it picks the nearest eligible enemy in weapon range. If no eligible enemy is in range, the scan returns no target. The angle includes yaw and pitch. An independently scanning turret uses its own aim, and a fixed weapon uses the chassis forward axis. Script attack priorities of zero still exclude targets.
 
 ## Contain modules
 

@@ -171,7 +171,7 @@ Both the editor and game must include the new action and condition before using 
 
 Use `PLAYER_SELL_BUILDINGS_TYPE_COUNT` under **CLP_AI / Player / Sell** to sell up to a given number of eligible buildings for a player. The type field accepts an object name or a script object list. A count higher than the number of eligible matches sells every eligible match. A count of zero or less sells nothing.
 
-The capture restrictions also apply to the existing sale actions that target buildings under capture.
+A building under capture cannot be sold, so the four `PLAYER_SELL_ALL_BUILDINGS_..._IN_CAPTURE_PROCESS_PERCENTAGE` actions no longer sell anything. They stay available so existing maps still load.
 
 ### CLP_AI scripts
 
