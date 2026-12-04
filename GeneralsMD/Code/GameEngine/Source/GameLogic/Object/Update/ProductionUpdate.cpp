@@ -1318,17 +1318,26 @@ Bool ProductionUpdate::isUpgradeInQueue( const UpgradeTemplate *upgrade ) const
 }
 
 // ------------------------------------------------------------------------------------------------
-/** count number of units with matching unit type in the production queue */
 // ------------------------------------------------------------------------------------------------
-UnsignedInt ProductionUpdate::countUnitTypeInQueue( const ThingTemplate *unitType ) const
+UnsignedInt ProductionUpdate::countUnitTypeInQueue( const ThingTemplate *unitType, NameKeyType linkKey ) const
 {
 	UnsignedInt count = 0;
 	const ProductionEntry *production;
 
 	for( production = firstProduction(); production; production = nextProduction( production ) )
-		if( production->getProductionType() == PRODUCTION_UNIT &&
-				production->getProductionObject() == unitType )
+	{
+		if( production->getProductionType() != PRODUCTION_UNIT )
+		{
+			continue;
+		}
+
+		const ThingTemplate *queuedType = production->getProductionObject();
+		if( queuedType == unitType ||
+				( linkKey != NAMEKEY_INVALID && queuedType != nullptr && queuedType->getMaxSimultaneousLinkKey() == linkKey ) )
+		{
 			count++;
+		}
+	}
 
 	return count;
 

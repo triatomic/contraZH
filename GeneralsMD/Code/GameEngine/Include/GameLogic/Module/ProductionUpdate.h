@@ -31,6 +31,7 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "Common/ModelState.h"
+#include "Common/NameKeyGenerator.h"
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Module/UpdateModule.h"
 
@@ -156,7 +157,7 @@ public:
 	virtual Bool queueUpgrade( const UpgradeTemplate *upgrade ) = 0;
 	virtual Bool cancelUpgrade( const UpgradeTemplate *upgrade ) = 0;
 	virtual Bool isUpgradeInQueue( const UpgradeTemplate *upgrade ) const = 0;
-	virtual UnsignedInt countUnitTypeInQueue( const ThingTemplate *unitType ) const = 0;
+	virtual UnsignedInt countUnitTypeInQueue( const ThingTemplate *unitType, NameKeyType linkKey = NAMEKEY_INVALID ) const = 0;
 
 	virtual Bool queueCreateUnit( const ThingTemplate *unitType, ProductionID productionID ) = 0;
 	virtual Bool cancelUnitCreate( ProductionID productionID ) = 0;
@@ -217,7 +218,7 @@ public:
 	virtual Bool queueUpgrade( const UpgradeTemplate *upgrade ) override;				///< queue upgrade "research"
 	virtual Bool cancelUpgrade( const UpgradeTemplate *upgrade ) override;				///< cancel upgrade "research"
 	virtual Bool isUpgradeInQueue( const UpgradeTemplate *upgrade ) const override;		///< is the upgrade in our production queue already
-	virtual UnsignedInt countUnitTypeInQueue( const ThingTemplate *unitType ) const override;  ///< count number of units with matching unit type in the production queue
+	virtual UnsignedInt countUnitTypeInQueue( const ThingTemplate *unitType, NameKeyType linkKey = NAMEKEY_INVALID ) const override;  ///< count number of units with matching unit type in the production queue
 
 	virtual Bool queueCreateUnit( const ThingTemplate *unitType, ProductionID productionID ) override;					///< queue unit to be produced
 	virtual Bool cancelUnitCreate( ProductionID productionID ) override;		      ///< cancel construction of unit with matching production ID

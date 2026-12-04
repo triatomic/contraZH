@@ -3,6 +3,15 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Queued units share linked build limits
+
+A unit in any of a player's production queues counts toward the limit for
+other units with the same `MaxSimultaneousLinkKey`. For example, with a shared
+limit of one, queueing Jarmen Kell on foot blocks queueing his bike variant
+until the first order is canceled or the unit dies.
+
+This changes the simulation and can change older replay playback.
+
 ## Helicopters land for pilots
 
 When an eligible pilot orders entry, an idle helicopter descends and waits for
