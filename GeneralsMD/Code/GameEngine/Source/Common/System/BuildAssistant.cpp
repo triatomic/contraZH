@@ -1900,7 +1900,7 @@ Bool BuildAssistant::canSellObject( const Object *obj ) const
 		return FALSE;
 	}
 
-	return !StickyBombUpdate::hasBombAttachedTo(obj);
+	return !StickyBombUpdate::hasHostileBombAttachedTo(obj);
 }
 
 Bool BuildAssistant::sellObject( Object *obj )

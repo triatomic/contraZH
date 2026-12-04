@@ -241,12 +241,13 @@ UpdateSleepTime StickyBombUpdate::update()
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool StickyBombUpdate::hasBombAttachedTo(const Object *target)
+Bool StickyBombUpdate::hasHostileBombAttachedTo(const Object *target)
 {
 	for (std::vector<const StickyBombUpdate *>::const_iterator it = s_stickyBombs.begin(); it != s_stickyBombs.end(); ++it)
 	{
 		const StickyBombUpdate *bomb = *it;
-		if (bomb->m_targetID == target->getID() && !bomb->getObject()->isDestroyed())
+		const Object *bombObj = bomb->getObject();
+		if (bomb->m_targetID == target->getID() && !bombObj->isDestroyed() && bombObj->getRelationship(target) == ENEMIES)
 		{
 			return TRUE;
 		}
