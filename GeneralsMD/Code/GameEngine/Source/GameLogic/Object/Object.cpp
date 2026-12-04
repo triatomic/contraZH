@@ -253,6 +253,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	m_next(nullptr),
 	m_prev(nullptr),
 	m_team(nullptr),
+	m_sellAgeStartFrame(TheGameLogic->getFrame()),
 	m_experienceTracker(nullptr),
 	m_firingTracker(nullptr),
 	m_repulsorHelper(nullptr),
@@ -4536,7 +4537,7 @@ void Object::xfer( Xfer *xfer )
 #endif
 
 #else
-	const XferVersion currentVersion = 10;
+	const XferVersion currentVersion = 11;
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -5014,6 +5015,15 @@ void Object::xfer( Xfer *xfer )
 		xfer->xferReal(&m_weaponRangeScalar);
 	}
 
+	if (version >= 11)
+	{
+		xfer->xferUnsignedInt(&m_sellAgeStartFrame);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_sellAgeStartFrame = 0;
+	}
+
 }  // end xfer
 
 //-------------------------------------------------------------------------------------------------
@@ -5110,6 +5120,11 @@ void Object::removeUpgrade( const UpgradeTemplate *upgradeT )
 //-------------------------------------------------------------------------------------------------
 void Object::onCapture( Player *oldOwner, Player *newOwner )
 {
+	if (oldOwner != newOwner)
+	{
+		m_sellAgeStartFrame = TheGameLogic->getFrame();
+	}
+
 	// Everybody chills when they captured so they don't keep doing something the new player might not want him to be doing
 	// TheSuperHackers @tweak Stubbjax 19/11/2025 Except when the new owner is an ally, so that Hackers keep on hacking, etc.
 	if( getAIUpdateInterface()  &&  (oldOwner != newOwner) )
@@ -5156,12 +5171,6 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 	// mark the command bar to redraw
 	TheControlBar->markUIDirty();
 
-	if (oldOwner!=newOwner && newOwner->isSkirmishAIPlayer()) {
-		// The skirmish ai doesn't know what to do with captured faction buildings except sell them.
-		if (isFactionStructure()) {
-			TheBuildAssistant->sellObject( this );
-		}
-	}
 	TheCommandSequence->clearObjectCommand(this);
 	m_currentCommand = m_lastCommand = 0;
 	m_lastMoveStreakCommand = 0;

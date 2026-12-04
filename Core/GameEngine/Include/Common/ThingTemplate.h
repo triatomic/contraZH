@@ -634,6 +634,10 @@ public:
 	// instead, because they will take player handicaps into account.
 	// Int getBuildCost() const { return m_buildCost; }
 
+#if defined(RTS_ZEROHOUR)
+	UnsignedInt getSellDelay() const { return m_sellDelay; }
+	UnsignedInt getSellDuration() const { return m_sellDuration; }
+#endif
 	Int getRefundValue() const { return m_refundValue; }
 
 	BuildCompletionType getBuildCompletion() const { return (BuildCompletionType)m_buildCompletion; }
@@ -859,6 +863,10 @@ private:
 	// ---- Short-sized things
 	UnsignedShort		m_templateID;									///< id for net (etc.) transmission purposes
 	UnsignedShort		m_buildCost;									///< money to build (0 == not buildable)
+#if defined(RTS_ZEROHOUR)
+	UnsignedInt		m_sellDelay;
+	UnsignedInt		m_sellDuration;
+#endif
 	UnsignedShort		m_refundValue;								///< custom resale value, if sold. (0 == use default)
 	UnsignedShort		m_threatValue;								///< Threat map info
 	UnsignedShort		m_maxSimultaneousOfType;			///< max simultaneous of this unit we can have (per player) at one time. (0 == unlimited)

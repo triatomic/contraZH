@@ -231,7 +231,8 @@ public:
 	virtual Bool isPossibleToMakeUnit( Object *builder, const ThingTemplate *whatToBuild ) const;
 
 	/// sell an object
-	virtual void sellObject( Object *obj );
+	Bool canSellObject( const Object *obj ) const;
+	virtual Bool sellObject( Object *obj );
 
 	void xferTheSellList(Xfer *xfer );
 

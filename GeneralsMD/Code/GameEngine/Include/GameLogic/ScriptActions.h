@@ -444,6 +444,7 @@ protected:
 	void doPlayerSellAllBuildingsTypeInCaptureProcessPercentage(const AsciiString& playerName, const AsciiString& objectType, Int percentage);
 	void doPlayerSellAllBuildingsAreaInCaptureProcessPercentage(const AsciiString& playerName, const AsciiString& triggerArea, Int percentage);
 	void doPlayerSellAllBuildingsTypeAreaInCaptureProcessPercentage(const AsciiString& playerName, const AsciiString& objectType, const AsciiString& triggerArea, Int percentage);
+	void doPlayerSellBuildingsTypeCount(const AsciiString& playerName, const AsciiString& objectType, Int count);
 	void doPlayerSellAllBuildingsType(const AsciiString& playerName, const AsciiString& objectType);
 	void doPlayerSellAllBuildingsArea(const AsciiString& playerName, const AsciiString& triggerArea);
 	void doPlayerSellAllBuildingsTypeArea(const AsciiString& playerName, const AsciiString& objectType, const AsciiString& triggerArea);

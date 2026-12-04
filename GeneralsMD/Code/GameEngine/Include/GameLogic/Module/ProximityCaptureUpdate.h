@@ -145,6 +145,7 @@ public:
 
 	virtual UpdateSleepTime update();
 
+	Bool isCaptureInProgress() const { return m_captureProgress < 1.0f; }
 	Bool getProgressBarInfo(Real& progress, Int& type, RGBAColorInt& color, RGBAColorInt& colorBG);
 
 protected:

@@ -720,6 +720,8 @@ public:
 	Real m_maxShakeIntensity;					///< The maximum shake intensity we can have
 	Real m_maxShakeRange;							///< The maximum shake range we can have
 
+	UnsignedInt m_sellDelay;
+	UnsignedInt m_sellDuration;
 	Real m_sellPercentage;						///< when objects are sold, you get this much of the cost it would take to build it back
 	Real m_baseRegenHealthPercentPerSecond;	///< auto healing for bases
 	UnsignedInt m_baseRegenDelay;			///< delay in frames we must be damage free before we can auto heal

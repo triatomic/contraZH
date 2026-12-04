@@ -259,6 +259,9 @@ Bool ScriptActions::executeCLPAction( ScriptAction *pAction )
 		case ScriptAction::PLAYER_CANCEL_ALL_CONSTRUCTIONS_TYPE_AREA:
 			doPlayerCancelAllConstructionsTypeArea(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getString());
 			return TRUE;
+		case ScriptAction::PLAYER_SELL_BUILDINGS_TYPE_COUNT:
+			doPlayerSellBuildingsTypeCount(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString(), pAction->getParameter(2)->getInt());
+			return TRUE;
 		case ScriptAction::PLAYER_SELL_ALL_BUILDINGS_TYPE:
 			doPlayerSellAllBuildingsType(pAction->getParameter(0)->getString(), pAction->getParameter(1)->getString());
 			return TRUE;

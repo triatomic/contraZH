@@ -167,6 +167,12 @@ Both the editor and game must include the new action and condition before using 
 * Both options default to off, including when loading older maps and scripts.
 * **Build a structure near an approach path** uses the selected Center, Backdoor, Flank, or Special route toward the skirmish enemy. The distance is a percentage of the linked route measured from the AI's end by default. With **Measure from the enemy end** enabled, 0% starts at the enemy end and 100% reaches the AI's end. **Maximum lateral variance** chooses a random offset to either side in world units. A value of zero starts the placement search on the path.
 
+### Selling buildings by script
+
+Use `PLAYER_SELL_BUILDINGS_TYPE_COUNT` under **CLP_AI / Player / Sell** to sell up to a given number of eligible buildings for a player. The type field accepts an object name or a script object list. A count higher than the number of eligible matches sells every eligible match. A count of zero or less sells nothing.
+
+The capture restrictions also apply to the existing sale actions that target buildings under capture.
+
 ### CLP_AI scripts
 
 142 script actions and 67 conditions ported from

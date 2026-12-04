@@ -860,6 +860,8 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "ShakeCineInsaneIntensity",		INI::parseReal,				nullptr,			offsetof( GlobalData, m_shakeCineInsaneIntensity ) },
 	{ "MaxShakeIntensity",					INI::parseReal,				nullptr,			offsetof( GlobalData, m_maxShakeIntensity ) },
 	{ "MaxShakeRange",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_maxShakeRange) },
+	{ "SellDelay",							INI::parseDurationUnsignedInt,	nullptr,			offsetof( GlobalData, m_sellDelay ) },
+	{ "SellDuration",						INI::parseDurationUnsignedInt,	nullptr,			offsetof( GlobalData, m_sellDuration ) },
 	{ "SellPercentage",							INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_sellPercentage ) },
 	{ "BaseRegenHealthPercentPerSecond", INI::parsePercentToReal, nullptr,	offsetof( GlobalData, m_baseRegenHealthPercentPerSecond ) },
 	{ "BaseRegenDelay",							INI::parseDurationUnsignedInt, nullptr,offsetof( GlobalData, m_baseRegenDelay ) },
@@ -1567,6 +1569,8 @@ GlobalData::GlobalData()
 	m_maxShakeIntensity = 10.0f;
 	m_maxShakeRange = 150.f;
 
+	m_sellDelay = 0;
+	m_sellDuration = 6 * LOGICFRAMES_PER_SECOND;
 	m_sellPercentage = 1.0f;
 	m_baseRegenHealthPercentPerSecond = 0.0f;
 	m_baseRegenDelay = 0;

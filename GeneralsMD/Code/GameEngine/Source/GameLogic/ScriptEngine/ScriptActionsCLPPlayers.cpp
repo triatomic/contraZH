@@ -378,7 +378,7 @@ static PolygonTrigger *clpFindArea(const AsciiString &triggerArea)
 
 //-------------------------------------------------------------------------------------------------
 // With capturedOnly, sells only buildings being captured, each with a percentage chance.
-static void clpSellBuildings(const AsciiString &playerName, const AsciiString &objectType, PolygonTrigger *area, Bool capturedOnly, Int percentage)
+static void clpSellBuildings(const AsciiString &playerName, const AsciiString &objectType, PolygonTrigger *area, Bool capturedOnly, Int percentage, Int remaining = -1)
 {
 	Player *player = TheScriptEngine->getPlayerFromAsciiString(playerName);
 	if (!player)
@@ -414,7 +414,10 @@ static void clpSellBuildings(const AsciiString &playerName, const AsciiString &o
 				continue;
 			}
 		}
-		TheBuildAssistant->sellObject(obj);
+		if (TheBuildAssistant->sellObject(obj) && remaining > 0 && --remaining == 0)
+		{
+			break;
+		}
 	}
 }
 
@@ -746,6 +749,15 @@ void ScriptActions::doPlayerHuntArea(const AsciiString& playerName, const AsciiS
 	ObjectVector objs;
 	clpCollectPlayerObjects(player, objs);
 	clpHunt(objs, AsciiString::TheEmptyString, area);
+}
+
+//-------------------------------------------------------------------------------------------------
+void ScriptActions::doPlayerSellBuildingsTypeCount(const AsciiString& playerName, const AsciiString& objectType, Int count)
+{
+	if (objectType.isNotEmpty() && count > 0)
+	{
+		clpSellBuildings(playerName, objectType, nullptr, FALSE, 0, count);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------

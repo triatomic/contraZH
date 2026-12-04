@@ -1289,9 +1289,16 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			if (obj->testScriptStatusBit(OBJECT_STATUS_SCRIPT_UNSELLABLE))
 				return COMMAND_HIDDEN;
 
+#if defined(RTS_ZEROHOUR)
+			if (!TheBuildAssistant->canSellObject(obj))
+			{
+				return COMMAND_RESTRICTED;
+			}
+#else
     //since the container can be subdued, , M Lorenzen 8/11
       if ( obj->isDisabledByType( DISABLED_SUBDUED ) || obj->isDisabledByType( DISABLED_FROZEN ) )
         return COMMAND_RESTRICTED;
+#endif
 
 			break;
 		}

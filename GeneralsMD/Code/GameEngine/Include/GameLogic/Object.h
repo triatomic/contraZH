@@ -287,6 +287,7 @@ public:
 	void setTeam( Team* team );						///< sets the unit's team AND original team
 	void setTemporaryTeam( Team* team );	///< sets the unit's team BUT NOT its original team
 
+	UnsignedInt getSellAgeStartFrame() const { return m_sellAgeStartFrame; }
 	Player* getControllingPlayer() const;
 	Relationship getRelationship(const Object *that) const;
 
@@ -878,6 +879,7 @@ private:
 	UpgradeMaskType								m_objectUpgradesCompleted;	///< Bit field of upgrades locally completed.
 
 	Team*													m_team;								///< team that is current owner of this guy
+	UnsignedInt m_sellAgeStartFrame;
 	AsciiString										m_originalTeamName;		///< team that was the original ("birth") team of this guy
 	Color													m_indicatorColor;			///< if nonzero, use this instead of controlling player's color
 
