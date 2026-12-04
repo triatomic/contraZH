@@ -4548,6 +4548,55 @@ void Weapon::transferReloadStateFrom(const Weapon& weapon, Real clipPercentage/*
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+Weapon::ReloadState Weapon::getReloadState() const
+{
+	getStatus();
+	ReloadState state;
+	state.m_valid = TRUE;
+	state.m_status = m_status == PRE_ATTACK ? BETWEEN_FIRING_SHOTS : m_status;
+	state.m_ammo = getAmmoInClipNow();
+	state.m_nextShot = m_whenWeCanFireAgain;
+	state.m_reloadStarted = m_whenLastReloadStarted;
+	state.m_roundStart = m_gradualRoundStart + gradualRoundsElapsed( TheGameLogic->getFrame() ) * m_gradualRoundFrames;
+	state.m_roundFrames = isGradualRoundLoading() && state.m_ammo < (UnsignedInt)getClipSize() ? m_gradualRoundFrames : 0;
+	return state;
+}
+
+//-------------------------------------------------------------------------------------------------
+void Weapon::setReloadState( const ReloadState& state )
+{
+	const UnsignedInt clipSize = getClipSize();
+	m_whenWeCanFireAgain = state.m_nextShot;
+	m_whenLastReloadStarted = state.m_reloadStarted;
+	m_whenPreAttackFinished = 0;
+	m_status = state.m_status;
+	stopGradualRound();
+
+	if( clipSize == 0 )
+	{
+		m_ammoInClip = 0x7fffffff;
+	}
+	else if( state.m_roundFrames != 0 )
+	{
+		m_ammoInClip = min( state.m_ammo, clipSize );
+		if( m_template->isGradualReload() && m_ammoInClip < clipSize )
+		{
+			m_gradualRoundStart = state.m_roundStart;
+			m_gradualRoundFrames = state.m_roundFrames;
+		}
+		else if( m_ammoInClip == 0 && m_status == RELOADING_CLIP )
+		{
+			m_ammoInClip = 1;
+		}
+	}
+	else
+	{
+		m_ammoInClip = m_status == RELOADING_CLIP ? clipSize : min( state.m_ammo, clipSize );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
 void Weapon::sharedClipIncrementShot()
 {
 	UnsignedInt now = TheGameLogic->getFrame();

@@ -30,9 +30,12 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#define DEFINE_WEAPONSLOTTYPE_NAMES
+
 #define DEFINE_LOCOMOTORSET_NAMES //Gain access to TheLocomotorSetNames[]
 
 #include "Common/Player.h"
+#include "Common/INIException.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "Common/ThingFactory.h"
@@ -48,6 +51,7 @@
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/Weapon.h"
 
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -103,6 +107,29 @@ void RiderChangeContainModuleData::parseRiderInfo( INI* ini, void *instance, voi
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+void RiderChangeContainModuleData::parseRiderReloadTransfer( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
+{
+	RiderInfo *rider = (RiderInfo*)store;
+	RiderReloadTransfer transfer;
+	transfer.m_riderSlot = (WeaponSlotType)INI::scanIndexList( ini->getNextToken(), TheWeaponSlotTypeNames );
+	transfer.m_containerSlot = (WeaponSlotType)INI::scanIndexList( ini->getNextToken(), TheWeaponSlotTypeNames );
+	if( ini->getNextTokenOrNull() )
+	{
+		throw INIException( "Rider reload transfer requires exactly two weapon slots" );
+	}
+
+	for( std::vector<RiderReloadTransfer>::const_iterator it = rider->m_reloadTransfers.begin(); it != rider->m_reloadTransfers.end(); ++it )
+	{
+		if( it->m_riderSlot == transfer.m_riderSlot || it->m_containerSlot == transfer.m_containerSlot )
+		{
+			throw INIException( "Rider reload transfer repeats a weapon slot on the same side" );
+		}
+	}
+	rider->m_reloadTransfers.push_back( transfer );
+}
+
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
 void RiderChangeContainModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
   TransportContainModuleData::buildFieldParse(p);
@@ -130,6 +157,22 @@ void RiderChangeContainModuleData::buildFieldParse(MultiIniFieldParse& p)
     { "SurviveScuttle", INI::parseBool,			nullptr, offsetof( RiderChangeContainModuleData, m_surviveScuttle ) },
     { "SilentScuttle",  INI::parseBool,			nullptr, offsetof( RiderChangeContainModuleData, m_silentScuttle ) },
 		{ "PreventRiderReplacement", INI::parseBool, nullptr, offsetof( RiderChangeContainModuleData, m_preventRiderReplacement ) },
+		{ "Rider1ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[0] ) },
+		{ "Rider2ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[1] ) },
+		{ "Rider3ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[2] ) },
+		{ "Rider4ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[3] ) },
+		{ "Rider5ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[4] ) },
+		{ "Rider6ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[5] ) },
+		{ "Rider7ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[6] ) },
+		{ "Rider8ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[7] ) },
+		{ "Rider9ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[8] ) },
+		{ "Rider10ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[9] ) },
+		{ "Rider11ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[10] ) },
+		{ "Rider12ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[11] ) },
+		{ "Rider13ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[12] ) },
+		{ "Rider14ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[13] ) },
+		{ "Rider15ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[14] ) },
+		{ "Rider16ReloadTransfer", parseRiderReloadTransfer, nullptr, offsetof( RiderChangeContainModuleData, m_riders[15] ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
@@ -203,6 +246,34 @@ Bool RiderChangeContain::isValidContainerFor(const Object* rider, Bool checkCapa
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+static void captureRiderReloads( const RiderInfo& riderInfo, const Object* source, Bool boarding, Weapon::ReloadState* reloads )
+{
+	for( std::vector<RiderReloadTransfer>::const_iterator it = riderInfo.m_reloadTransfers.begin(); it != riderInfo.m_reloadTransfers.end(); ++it )
+	{
+		const WeaponSlotType sourceSlot = boarding ? it->m_riderSlot : it->m_containerSlot;
+		const WeaponSlotType destinationSlot = boarding ? it->m_containerSlot : it->m_riderSlot;
+		const Weapon *weapon = source->getWeaponInWeaponSlot( sourceSlot );
+		if( weapon )
+		{
+			reloads[destinationSlot] = weapon->getReloadState();
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static void applyRiderReloads( Object* destination, const Weapon::ReloadState* reloads )
+{
+	for( Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot )
+	{
+		Weapon *weapon = reloads[slot].m_valid ? destination->getWeaponInWeaponSlot( (WeaponSlotType)slot ) : nullptr;
+		if( weapon )
+		{
+			weapon->setReloadState( reloads[slot] );
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 {
 	Object *obj = getObject();
@@ -231,11 +302,13 @@ void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 
 	//Find the rider in the list and set the appropriate model condition
 	const RiderChangeContainModuleData *data = getRiderChangeContainModuleData();
+	Weapon::ReloadState reloads[WEAPONSLOT_COUNT];
 	for( int i = 0; i < MAX_RIDERS; i++ )
 	{
 		const ThingTemplate *thing = TheThingFactory->findTemplate( data->m_riders[ i ].m_templateName );
 		if( thing && thing->isEquivalentTo( rider->getTemplate() ) )
 		{
+			captureRiderReloads( data->m_riders[i], rider, TRUE, reloads );
 
 			//A surviving bike was left toppled on the ground when its last rider dismounted.
 			//Mounting a new rider revives it, so clear the abandoned presentation and statuses.
@@ -295,6 +368,7 @@ void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 
 	//Extend base class
 	TransportContain::onContaining( rider, wasSelected );
+	applyRiderReloads( obj, reloads );
 
 	m_containing = FALSE;
 	if( m_payloadCreated && data->m_preventRiderReplacement && !rider->isKindOf( KINDOF_INERT ) )
@@ -315,6 +389,18 @@ void RiderChangeContain::onRemoving( Object *rider )
 		return;
 	}
 
+	const RiderChangeContainModuleData *data = getRiderChangeContainModuleData();
+	Weapon::ReloadState reloads[WEAPONSLOT_COUNT];
+	for( Int i = 0; i < MAX_RIDERS; ++i )
+	{
+		const ThingTemplate *thing = TheThingFactory->findTemplate( data->m_riders[i].m_templateName );
+		if( thing && thing->isEquivalentTo( rider->getTemplate() ) )
+		{
+			captureRiderReloads( data->m_riders[i], bike, FALSE, reloads );
+			break;
+		}
+	}
+
 	if( m_payloadCreated )
 	{
 		//Extend base class
@@ -322,7 +408,6 @@ void RiderChangeContain::onRemoving( Object *rider )
 	}
 
 	//Find the rider in the list and clear various data.
-	const RiderChangeContainModuleData *data = getRiderChangeContainModuleData();
 	for( int i = 0; i < MAX_RIDERS; i++ )
 	{
 		const ThingTemplate *thing = TheThingFactory->findTemplate( data->m_riders[ i ].m_templateName );
@@ -357,6 +442,8 @@ void RiderChangeContain::onRemoving( Object *rider )
 			break;
 		}
 	}
+
+	applyRiderReloads( rider, reloads );
 
 	//If we're not replacing the rider, then if the cycle is selected, transfer selection
 	//to the rider getting off (because the bike is gonna blow).
