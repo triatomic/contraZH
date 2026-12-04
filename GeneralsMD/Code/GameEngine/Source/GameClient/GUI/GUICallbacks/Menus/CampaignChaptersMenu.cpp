@@ -183,12 +183,14 @@ static void layoutTabs()
 		buttonTab[0]->winGetSize( &width, &height );
 		right = x + width;
 	}
-	if( listboxChapters )
+	// Radio tabs span the lists; push-button tabs run on to the Back button
+	GameWindow *edge = ( buttonTab[0] && BitIsSet( buttonTab[0]->winGetStyle(), GWS_RADIO_BUTTON ) ) ? listboxChapters : buttonBack;
+	if( edge )
 	{
-		Int chaptersX = 0, chaptersY = 0, chaptersWidth = 0, chaptersHeight = 0;
-		listboxChapters->winGetPosition( &chaptersX, &chaptersY );
-		listboxChapters->winGetSize( &chaptersWidth, &chaptersHeight );
-		right = chaptersX + chaptersWidth;
+		Int edgeX = 0, edgeY = 0, edgeWidth = 0, edgeHeight = 0;
+		edge->winGetPosition( &edgeX, &edgeY );
+		edge->winGetSize( &edgeWidth, &edgeHeight );
+		right = edgeX + edgeWidth;
 	}
 	const Int gap = 4;
 	if( shown > 0 && ( right - x - gap * ( shown - 1 ) ) / shown < width )
@@ -502,6 +504,10 @@ void CampaignChaptersMenuInit( WindowLayout *layout, void *userData )
 	briefingMission = nullptr;
 	briefingText.clear();
 	briefingLength = 0;
+	if( briefingWindow && !BitIsSet( briefingWindow->winGetStyle(), GWS_STATIC_TEXT ) )
+	{
+		briefingWindow = nullptr;
+	}
 	if( briefingWindow )
 	{
 		TextData *data = (TextData *)briefingWindow->winGetUserData();
