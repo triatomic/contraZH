@@ -3,6 +3,11 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Tank bunkers accept orders after a selected rider enters
+
+When a selected rider enters a tank bunker, the bunker becomes the sole selection
+and can receive orders immediately. This changes how new orders are issued.
+
 ## Aircraft force-fire stays on target near map edges
 
 Aircraft aim at the selected ground point when ordered to force-fire near a map
