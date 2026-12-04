@@ -25,6 +25,7 @@
 #include "Common/Snapshot.h"
 
 #include <map>
+#include <set>
 #include <vector>
 
 typedef UnsignedInt TeamID;
@@ -107,7 +108,7 @@ public:
 
 	// Buildings with a capture in progress, set by SpecialAbilityUpdate.
 	Bool isBeingCaptured(const Object *obj) const;
-	void setBeingCaptured(const Object *obj, Bool beingCaptured);
+	void setBeingCaptured(const Object *obj, const Object *capturer, Bool beingCaptured);
 
 	// Whether AI units crush infantry: unit override, then player override, then AIData.
 	Bool getCrushesInfantry(const Object *obj) const;
@@ -147,6 +148,10 @@ private:
 
 	KDRatioMap m_kdRatios;
 	ObjectFlagMap m_beingCaptured;
+
+	// Units capturing each building. Not saved, so a loaded capture ends when any capturer stops.
+	std::map<ObjectID, std::set<ObjectID> > m_capturers;
+
 	ObjectFlagMap m_objectCrushes;
 	Int m_playerCrushes[MAX_PLAYER_COUNT];			///< -1 uses AIData, else a Bool
 	TeamTrackMap m_teamTracks;

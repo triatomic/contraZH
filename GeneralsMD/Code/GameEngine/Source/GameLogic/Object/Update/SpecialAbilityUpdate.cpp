@@ -743,7 +743,7 @@ void SpecialAbilityUpdate::onExit( Bool cleanup )
   SpecialPowerType powerType = data->m_specialPowerTemplate->getSpecialPowerType();
   if( powerType == SPECIAL_INFANTRY_CAPTURE_BUILDING || powerType == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING )
   {
-    TheScriptCLPState->setBeingCaptured( TheGameLogic->findObjectByID( m_targetID ), FALSE );
+    TheScriptCLPState->setBeingCaptured( TheGameLogic->findObjectByID( m_targetID ), getObject(), FALSE );
   }
 
   if( !data->m_specialObjectsPersistent || (cleanup && !data->m_specialObjectsPersistWhenOwnerDies) )
@@ -1176,7 +1176,7 @@ void SpecialAbilityUpdate::startPreparation()
         TheEva->setShouldPlay( EVA_BuildingBeingStolen );
       }
       TheRadar->tryInfiltrationEvent( target );
-      TheScriptCLPState->setBeingCaptured( target, TRUE );
+      TheScriptCLPState->setBeingCaptured( target, getObject(), TRUE );
 
       break;
     }
@@ -1216,7 +1216,7 @@ void SpecialAbilityUpdate::startPreparation()
 
         if( spTemplate->getSpecialPowerType() == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING )
         {
-          TheScriptCLPState->setBeingCaptured( target, TRUE );
+          TheScriptCLPState->setBeingCaptured( target, getObject(), TRUE );
         }
       }
       break;

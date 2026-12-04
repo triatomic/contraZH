@@ -278,6 +278,7 @@ void ScriptCLPState::reset()
 {
 	m_kdRatios.clear();
 	m_beingCaptured.clear();
+	m_capturers.clear();
 	m_objectCrushes.clear();
 	m_teamTracks.clear();
 	m_teamLosses.clear();
@@ -378,6 +379,7 @@ void ScriptCLPState::addEvent(EventList &events, const Object *obj)
 void ScriptCLPState::onObjectDied(const Object *victim)
 {
 	m_beingCaptured.erase(victim->getID());
+	m_capturers.erase(victim->getID());
 	m_objectCrushes.erase(victim->getID());
 
 	const Player *player = victim->getControllingPlayer();
@@ -460,18 +462,23 @@ Bool ScriptCLPState::isBeingCaptured(const Object *obj) const
 }
 
 //-------------------------------------------------------------------------------------------------
-void ScriptCLPState::setBeingCaptured(const Object *obj, Bool beingCaptured)
+void ScriptCLPState::setBeingCaptured(const Object *obj, const Object *capturer, Bool beingCaptured)
 {
 	if (!obj)
 	{
 		return;
 	}
+	std::set<ObjectID> &capturers = m_capturers[obj->getID()];
 	if (beingCaptured)
 	{
+		capturers.insert(capturer->getID());
 		m_beingCaptured[obj->getID()] = TRUE;
+		return;
 	}
-	else
+	capturers.erase(capturer->getID());
+	if (capturers.empty())
 	{
+		m_capturers.erase(obj->getID());
 		m_beingCaptured.erase(obj->getID());
 	}
 }
