@@ -2741,7 +2741,6 @@ void ScriptActions::doCameoFlash(const AsciiString& name, Int timeInSeconds)
 		count++;
 
 	button->setFlashCount(count);
-	TheControlBar->setFlash( TRUE );
 
 }
 
