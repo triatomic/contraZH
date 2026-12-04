@@ -480,7 +480,7 @@ other, and observers hear observers. A player without a team talks to nobody.
 player sets it for their own voice. An observer still reaches only observers.
 * The speaker indicator lists the players who talk right now. During a match `VoiceIndicator = Allies`
 lists only your teammates and `All` lists every talker you hear. `Default` lists teammates, and every
-talker while `VoiceTalkAll` is on. Your own name always shows, a lobby lists everyone, and an observer
+talker while `VoiceTalkAll` is on or while you have no team. Your own name always shows, a lobby lists everyone, and an observer
 sees every talker.
 * A microphone button sits at the right end of each player's name in the LAN and Generals Online
 game lobbies and in the diplomacy dialog. A click mutes that player's voice for you, and another

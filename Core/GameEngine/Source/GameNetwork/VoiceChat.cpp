@@ -1017,10 +1017,10 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 	}
 	// A player may talk to the whole match. An observer sees every base, so observers reach only each other.
 	const Bool toAll = local != nullptr && TheGlobalData->m_voiceTalkAll && !isObserverSlot(local);
-	// An observer has no enemies, so the indicator hides nobody from one.
+	// An observer has no enemies, and a player without a team has no allies for the default to list.
 	const Int indicator = TheGlobalData->m_voiceIndicatorMode;
 	const Bool showAll = !inMatch || isObserverSlot(local) || indicator == VoiceIndicatorMode_All
-		|| (indicator == VoiceIndicatorMode_TalkMode && toAll);
+		|| (indicator == VoiceIndicatorMode_TalkMode && (toAll || local->getTeamNumber() < 0));
 	s.peerCount = 0;
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
