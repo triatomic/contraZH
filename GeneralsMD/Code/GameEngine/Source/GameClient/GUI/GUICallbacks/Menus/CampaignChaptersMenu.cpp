@@ -34,6 +34,7 @@
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetRadioButton.h"
+#include "GameClient/GadgetStaticText.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GameWindowTransitions.h"
@@ -64,6 +65,11 @@ static GameWindow *listboxChapters = nullptr;
 static GameWindow *buttonPlay = nullptr;
 static GameWindow *buttonBack = nullptr;
 static GameWindow *mapWindow = nullptr;
+static GameWindow *briefingWindow = nullptr;
+static const Mission *briefingMission = nullptr;
+static UnicodeString briefingText;
+static UnsignedInt briefingStart = 0;
+static Int briefingLength = 0;
 static GameWindow *buttonTab[MAX_CAMPAIGN_TABS];
 
 // Campaigns sharing a CampaignGroupLabel share a tab, in Campaign.ini order
@@ -177,12 +183,12 @@ static void layoutTabs()
 		buttonTab[0]->winGetSize( &width, &height );
 		right = x + width;
 	}
-	if( buttonBack )
+	if( listboxChapters )
 	{
-		Int backX = 0, backY = 0, backWidth = 0, backHeight = 0;
-		buttonBack->winGetPosition( &backX, &backY );
-		buttonBack->winGetSize( &backWidth, &backHeight );
-		right = backX + backWidth;
+		Int chaptersX = 0, chaptersY = 0, chaptersWidth = 0, chaptersHeight = 0;
+		listboxChapters->winGetPosition( &chaptersX, &chaptersY );
+		listboxChapters->winGetSize( &chaptersWidth, &chaptersHeight );
+		right = chaptersX + chaptersWidth;
 	}
 	const Int gap = 4;
 	if( shown > 0 && ( right - x - gap * ( shown - 1 ) ) / shown < width )
@@ -203,7 +209,15 @@ static void layoutTabs()
 		}
 		buttonTab[tab]->winSetPosition( x + tab * ( width + gap ), y );
 		buttonTab[tab]->winSetSize( width, height );
-		GadgetButtonSetText( buttonTab[tab], fetchLabel( tabs[tab].label, tabs[tab].label ) );
+		UnicodeString label = fetchLabel( tabs[tab].label, tabs[tab].label );
+		if( BitIsSet( buttonTab[tab]->winGetStyle(), GWS_RADIO_BUTTON ) )
+		{
+			GadgetRadioSetText( buttonTab[tab], label );
+		}
+		else
+		{
+			GadgetButtonSetText( buttonTab[tab], label );
+		}
 		buttonTab[tab]->winHide( FALSE );
 	}
 }
@@ -213,7 +227,18 @@ static void populateCampaigns()
 	GadgetListBoxReset( listboxCampaigns );
 	for( Int tab = 0; tab < (Int)tabs.size() && tab < MAX_CAMPAIGN_TABS; ++tab )
 	{
-		if( buttonTab[tab] )
+		if( buttonTab[tab] == nullptr )
+		{
+			continue;
+		}
+		if( BitIsSet( buttonTab[tab]->winGetStyle(), GWS_RADIO_BUTTON ) )
+		{
+			if( tab == activeTab )
+			{
+				TheWindowManager->winSendSystemMsg( buttonTab[tab], GBM_SET_SELECTION, 0, 0 );
+			}
+		}
+		else
 		{
 			buttonTab[tab]->winEnable( tab != activeTab );
 		}
@@ -247,6 +272,54 @@ static void showMapPreview( const Mission *mission )
 	{
 		mapWindow->winSetStatus( WIN_STATUS_IMAGE );
 		mapWindow->winSetEnabledImage( 0, image );
+	}
+}
+
+static void selectBriefing( const Mission *mission )
+{
+	if( briefingWindow == nullptr || briefingMission == mission )
+	{
+		return;
+	}
+
+	briefingMission = mission;
+	briefingText.clear();
+	if( mission && !mission->m_descriptionText.isEmpty() )
+	{
+		Bool exists = FALSE;
+		UnicodeString text = TheGameText->fetch( mission->m_descriptionText, &exists );
+		if( exists )
+		{
+			briefingText = text;
+		}
+	}
+
+	briefingStart = timeGetTime();
+	briefingLength = 0;
+	GadgetStaticTextSetText( briefingWindow, UnicodeString::TheEmptyString );
+	briefingWindow->winHide( briefingText.isEmpty() );
+}
+
+static void updateBriefing()
+{
+	const Int total = briefingText.getLength();
+	if( briefingWindow == nullptr || briefingLength == total )
+	{
+		return;
+	}
+
+	Int length = (Int)std::min( ((UnsignedInt)timeGetTime() - briefingStart) / 22U, (UnsignedInt)total );
+	if( length > 0 && length < total && briefingText.getCharAt( length - 1 ) >= 0xD800
+		&& briefingText.getCharAt( length - 1 ) <= 0xDBFF )
+	{
+		--length;
+	}
+	if( length != briefingLength )
+	{
+		UnicodeString visible;
+		visible.set( briefingText.str(), length );
+		GadgetStaticTextSetText( briefingWindow, visible );
+		briefingLength = length;
 	}
 }
 
@@ -321,14 +394,14 @@ static void populateChapters( Campaign *campaign )
 	GadgetListBoxSetSelected( listboxChapters, select );
 }
 
-static void updatePlayButton()
+static void updateMissionSelection()
 {
-	Campaign *campaign = getSelectedCampaign();
 	Mission *mission = getSelectedMission();
-	showMapPreview( mission );
+	selectBriefing( mission );
+	showMapPreview( briefingText.isEmpty() ? mission : nullptr );
 	if( buttonPlay )
 	{
-		buttonPlay->winEnable( TheCampaignManager->isMissionUnlocked( campaign, mission ) );
+		buttonPlay->winEnable( TheCampaignManager->isMissionUnlocked( getSelectedCampaign(), mission ) );
 	}
 }
 
@@ -425,6 +498,17 @@ void CampaignChaptersMenuInit( WindowLayout *layout, void *userData )
 	buttonPlay = TheWindowManager->winGetWindowFromId( parent, buttonPlayID );
 	buttonBack = TheWindowManager->winGetWindowFromId( parent, buttonBackID );
 	mapWindow = TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey( "CampaignChapters.wnd:MapWindow" ) );
+	briefingWindow = TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey( "CampaignChapters.wnd:MissionBriefing" ) );
+	briefingMission = nullptr;
+	briefingText.clear();
+	briefingLength = 0;
+	if( briefingWindow )
+	{
+		TextData *data = (TextData *)briefingWindow->winGetUserData();
+		data->centeredVertically = FALSE;
+		GadgetStaticTextSetText( briefingWindow, UnicodeString::TheEmptyString );
+		briefingWindow->winHide( TRUE );
+	}
 	for( Int tab = 0; tab < MAX_CAMPAIGN_TABS; ++tab )
 	{
 		AsciiString name;
@@ -454,12 +538,12 @@ void CampaignChaptersMenuInit( WindowLayout *layout, void *userData )
 		GadgetRadioSetSelection( radio, FALSE );
 	}
 
+	layout->hide( FALSE );
 	TheCampaignManager->reloadProgress();
 	buildTabs();
 	layoutTabs();
 	selectCurrentCampaign();
-
-	layout->hide( FALSE );
+	updateMissionSelection();
 	TheWindowManager->winSetFocus( parent );
 
 	justEntered = TRUE;
@@ -506,6 +590,8 @@ void CampaignChaptersMenuUpdate( WindowLayout *layout, void *userData )
 		}
 	}
 
+	updateBriefing();
+
 	if( isShuttingDown && TheShell->isAnimFinished() && TheTransitionHandler->isFinished() )
 	{
 		TheShell->shutdownComplete( layout );
@@ -546,8 +632,12 @@ WindowMsgHandledType CampaignChaptersMenuSystem( GameWindow *window, UnsignedInt
 			if( control->winGetWindowId() == listboxCampaignsID )
 			{
 				populateChapters( getSelectedCampaign() );
+				updateMissionSelection();
 			}
-			updatePlayButton();
+			else if( control->winGetWindowId() == listboxChaptersID )
+			{
+				updateMissionSelection();
+			}
 			break;
 		}
 
@@ -589,7 +679,7 @@ WindowMsgHandledType CampaignChaptersMenuSystem( GameWindow *window, UnsignedInt
 			{
 				for( Int tab = 0; tab < MAX_CAMPAIGN_TABS; ++tab )
 				{
-					if( controlID == buttonTabID[tab] )
+					if( controlID == buttonTabID[tab] && tab != activeTab )
 					{
 						selectTab( tab );
 						break;

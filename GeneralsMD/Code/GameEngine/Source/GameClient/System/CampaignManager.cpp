@@ -460,6 +460,7 @@ void CampaignManager::parseMissionPart( INI* ini, void *instance, void *store, c
 			{ "UnitNames2",				INI::parseAsciiString,				nullptr, offsetof( Mission, m_unitNames[2] ) },
 			{ "GeneralName",			INI::parseAsciiString,			nullptr, offsetof( Mission, m_generalName)	},
 			{ "LocationNameLabel",INI::parseAsciiString,				nullptr, offsetof( Mission, m_locationNameLabel ) },
+			{ "MissionDescriptionText", INI::parseAsciiString, nullptr, offsetof( Mission, m_descriptionText ) },
 			{ "MissionNameLabel",	INI::parseAsciiString,				nullptr, offsetof( Mission, m_nameLabel ) },
 			{ "VoiceLength",			INI::parseInt ,								nullptr, offsetof( Mission, m_voiceLength ) },
 
