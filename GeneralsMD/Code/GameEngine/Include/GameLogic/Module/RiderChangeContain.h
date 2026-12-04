@@ -60,6 +60,7 @@ public:
 	ModelConditionFlagType m_scuttleState;
 	Bool m_surviveScuttle;
 	Bool m_silentScuttle;
+	Bool m_preventRiderReplacement;
 
 	RiderChangeContainModuleData();
 

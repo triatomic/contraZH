@@ -478,7 +478,14 @@ targets.
 
 ## RiderChangeContain
 
-Two opt-in fields on the combat bike contain module, both default `No`.
+### PreventRiderReplacement
+
+Set `PreventRiderReplacement = Yes` to make approaching units abandon their
+boarding orders when another rider takes the seat. A fresh boarding order can
+still replace the current rider. Inert placeholders can board without
+cancelling any orders.
+
+The default is `No`, which allows pending boarding orders to continue.
 
 ### SurviveScuttle
 

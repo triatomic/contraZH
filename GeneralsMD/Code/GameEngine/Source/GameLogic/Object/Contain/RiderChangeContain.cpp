@@ -65,6 +65,7 @@ RiderChangeContainModuleData::RiderChangeContainModuleData()
 	m_scuttleState = MODELCONDITION_TOPPLED;
 	m_surviveScuttle = FALSE;
 	m_silentScuttle = FALSE;
+	m_preventRiderReplacement = FALSE;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -128,6 +129,7 @@ void RiderChangeContainModuleData::buildFieldParse(MultiIniFieldParse& p)
     { "ScuttleStatus",  INI::parseIndexList,		ModelConditionFlags::getBitNames(), offsetof( RiderChangeContainModuleData, m_scuttleState ) },
     { "SurviveScuttle", INI::parseBool,			nullptr, offsetof( RiderChangeContainModuleData, m_surviveScuttle ) },
     { "SilentScuttle",  INI::parseBool,			nullptr, offsetof( RiderChangeContainModuleData, m_silentScuttle ) },
+		{ "PreventRiderReplacement", INI::parseBool, nullptr, offsetof( RiderChangeContainModuleData, m_preventRiderReplacement ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
@@ -174,7 +176,7 @@ RiderChangeContain::~RiderChangeContain()
 */
 Bool RiderChangeContain::isValidContainerFor(const Object* rider, Bool checkCapacity) const
 {
-	//Don't check capacity because our rider will kick the other rider out!
+	// A new boarding order can replace the current rider.
 	if( TransportContain::isValidContainerFor( rider, FALSE ) )
 	{
 		if( m_scuttledOnFrame != 0 )
@@ -295,6 +297,10 @@ void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 	TransportContain::onContaining( rider, wasSelected );
 
 	m_containing = FALSE;
+	if( m_payloadCreated && data->m_preventRiderReplacement && !rider->isKindOf( KINDOF_INERT ) )
+	{
+		stopPendingBoarding( rider );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
