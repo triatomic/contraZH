@@ -764,6 +764,26 @@ Bool OptionPreferences::getVoiceTalkAllEnabled(void) const
 	return getBool("VoiceTalkAll", FALSE);
 }
 
+// Options.ini: VoiceIndicator = Default | Allies | All picks the talkers the speaker indicator lists during a match.
+VoiceIndicatorMode OptionPreferences::getVoiceIndicatorMode(void) const
+{
+	OptionPreferences::const_iterator it = find("VoiceIndicator");
+	if (it == end())
+	{
+		return VoiceIndicatorMode_Default;
+	}
+
+	if (stricmp(it->second.str(), "All") == 0)
+	{
+		return VoiceIndicatorMode_All;
+	}
+	if (stricmp(it->second.str(), "Allies") == 0)
+	{
+		return VoiceIndicatorMode_Allies;
+	}
+	return VoiceIndicatorMode_Default;
+}
+
 // Options.ini: VoiceChatVolume = 0 to 200, the playback level of the other players in percent.
 Int OptionPreferences::getVoiceChatVolume(void) const
 {

@@ -118,6 +118,17 @@ enum HouseColorMode CPP_11(: Int)
 	HouseColorMode_Default = HouseColorMode_PlayerColors
 };
 
+// Options.ini: VoiceIndicator = Default | Allies | All
+enum VoiceIndicatorMode CPP_11(: Int)
+{
+	VoiceIndicatorMode_TalkMode = 0,	///< allies, or every talker while VoiceTalkAll is on
+	VoiceIndicatorMode_Allies,
+	VoiceIndicatorMode_All,
+
+	VoiceIndicatorMode_Count,
+	VoiceIndicatorMode_Default = VoiceIndicatorMode_TalkMode
+};
+
 #define GRID_HOTKEY_LAYOUT_DEFAULT "QWERTYUIOASDFGHJKL"
 
 //-----------------------------------------------------------------------------
@@ -326,6 +337,7 @@ public:
 	Bool getVoiceChatEnabled() const;
 	Bool getVoiceOpenMicEnabled() const;
 	Bool getVoiceTalkAllEnabled() const;
+	VoiceIndicatorMode getVoiceIndicatorMode() const;
 	Int getVoiceChatVolume() const;
 	Int getVoiceChatMicGain() const;
 	Bool getVoiceMicBoostEnabled() const;

@@ -249,6 +249,7 @@ static GameWindow *   checkVoiceOpenMic           = nullptr;
 static GameWindow *   checkVoicePushToTalk        = nullptr;
 static GameWindow *   checkVoiceTalkAll           = nullptr;
 static GameWindow *   checkVoiceMicBoost          = nullptr;
+static GameWindow *   comboBoxVoiceIndicator      = nullptr;
 static GameWindow *   sliderVoiceChatReceive      = nullptr;
 static GameWindow *   sliderVoiceChatTransmit     = nullptr;
 static GameWindow *   buttonVoiceTest             = nullptr;
@@ -325,6 +326,8 @@ static const char *const AlliedDecalModeNames[] = { "Hidden", "House", "Army" };
 static_assert( ARRAY_SIZE(AlliedDecalModeNames) == AlliedDecalMode_Count, "AlliedDecalModeNames out of date" );
 static const char *const HouseColorModeNames[] = { "Default", "Basic" };
 static_assert( ARRAY_SIZE(HouseColorModeNames) == HouseColorMode_Count, "HouseColorModeNames out of date" );
+static const char *const VoiceIndicatorModeNames[] = { "Default", "Allies", "All" };
+static_assert( ARRAY_SIZE(VoiceIndicatorModeNames) == VoiceIndicatorMode_Count, "VoiceIndicatorModeNames out of date" );
 static const char *const InterfaceStyleNames[] = { "Classic", "Pro", "Contra" };
 static_assert( ARRAY_SIZE(InterfaceStyleNames) == InterfaceStyle_Count, "InterfaceStyleNames out of date" );
 static_assert( ARRAY_SIZE(BuildTimerModeNames) == BuildTimerDisplayMode_Count, "BuildTimerModeNames out of date" );
@@ -833,6 +836,7 @@ static void populateGameOptions()
 	setComboPos( comboBoxBuildTimers, pref->getBuildTimerDisplayMode() );
 	setComboPos( comboBoxActionLines, pref->getActionLineMode() );
 	setComboPos( comboBoxCastMode, pref->getCastMode() );
+	setComboPos( comboBoxVoiceIndicator, pref->getVoiceIndicatorMode() );
 	setComboPos( comboBoxTextureFilter, pref->getTextureFilterMode() );
 	setComboPos( comboBoxAnisotropy, levelIndex( AnisotropyLevels, ARRAY_SIZE(AnisotropyLevels), pref->getTextureAnisotropyLevel() ) );
 
@@ -901,6 +905,7 @@ static void setGameOptionsDefaults()
 	setComboPos( comboBoxBuildTimers, BuildTimerDisplayMode_Default );
 	setComboPos( comboBoxActionLines, ActionLineMode_Default );
 	setComboPos( comboBoxCastMode, CastMode_Default );
+	setComboPos( comboBoxVoiceIndicator, VoiceIndicatorMode_Default );
 	setComboPos( comboBoxTextureFilter, TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC );
 	setComboPos( comboBoxAnisotropy, levelIndex( AnisotropyLevels, ARRAY_SIZE(AnisotropyLevels), TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_8X ) );
 
@@ -1481,6 +1486,10 @@ static void saveOptions()
 		idx = clamp( 0, getComboPos( comboBoxCastMode, pref->getCastMode() ), (Int)CastMode_Count - 1 );
 		(*pref)["CastMode"] = CastModeNames[idx];
 		TheWritableGlobalData->m_castMode = idx;
+
+		idx = clamp( 0, getComboPos( comboBoxVoiceIndicator, pref->getVoiceIndicatorMode() ), (Int)VoiceIndicatorMode_Count - 1 );
+		(*pref)["VoiceIndicator"] = VoiceIndicatorModeNames[idx];
+		TheWritableGlobalData->m_voiceIndicatorMode = idx;
 
 		const Int savedPathTracing = pref->getPathTracingMode();
 		const Bool hadSidePowers = TheGlobalData->m_sidePowers;
@@ -2254,6 +2263,7 @@ static void initGameOptionsWindows()
 		"TOOLTIP:VoiceTalkAll", L"Your enemies hear you too. When off, only your allies hear you during a match" );
 	checkVoiceMicBoost = createCheckBelow( nullptr, "OptionsMenu.wnd:CheckVoiceMicBoost", "GUI:VoiceMicBoost", L"Boost microphone gain",
 		"TOOLTIP:VoiceMicBoost", L"Triple the microphone level, for a quiet microphone" );
+	comboBoxVoiceIndicator = findOptionsWindow( "OptionsMenu.wnd:ComboBoxVoiceIndicator" );
 	sliderVoiceChatReceive = findOptionsWindow( "OptionsMenu.wnd:SliderVoiceReceive" );
 	sliderVoiceChatTransmit = findOptionsWindow( "OptionsMenu.wnd:SliderVoiceTransmit" );
 	buttonVoiceTest = findOptionsWindow( "OptionsMenu.wnd:ButtonVoiceTest" );
@@ -2391,6 +2401,7 @@ static void initGameOptionsWindows()
 	setTooltip( comboBoxBuildTimers, "TOOLTIP:BuildTimers" );
 	setTooltip( comboBoxActionLines, "TOOLTIP:ActionLines" );
 	setTooltip( comboBoxCastMode, "TOOLTIP:CastMode" );
+	setTooltip( comboBoxVoiceIndicator, "TOOLTIP:VoiceIndicator" );
 	setTooltip( comboBoxTextureFilter, "TOOLTIP:TextureFilter" );
 	setTooltip( comboBoxAnisotropy, "TOOLTIP:Anisotropy" );
 	setTooltip( comboBoxCursorCapture, "TOOLTIP:CursorCapture" );
@@ -2417,6 +2428,7 @@ static void initGameOptionsWindows()
 	addComboEntries( comboBoxBuildTimers, "GUI:BuildTimers", BuildTimerDisplayMode_Count );
 	addComboEntries( comboBoxActionLines, "GUI:ActionLines", ActionLineMode_Count );
 	addComboEntries( comboBoxCastMode, "GUI:CastMode", CastMode_Count );
+	addComboEntries( comboBoxVoiceIndicator, "GUI:VoiceIndicator", VoiceIndicatorMode_Count );
 	addComboEntries( comboBoxTextureFilter, "GUI:TextureFilter", TextureFilterClass::TEXTURE_FILTER_COUNT );
 	addComboEntries( comboBoxAnisotropy, "GUI:Anisotropy", ARRAY_SIZE(AnisotropyLevels) );
 	addComboEntries( comboBoxCursorCapture, "GUI:CursorCapture", ARRAY_SIZE(CursorCapturePresets) );

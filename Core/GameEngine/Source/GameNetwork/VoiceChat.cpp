@@ -90,6 +90,7 @@ struct VoicePeer
 	Color color;						///< the house colour, for the talker line
 	Bool audience;					///< gets the local player's voice
 	Bool heard;							///< may be played to the local player
+	Bool shown;							///< the speaker indicator may list it
 	Bool muted;
 	Bool capable;						///< has answered on the voice channel
 	Int hellosSent;
@@ -205,6 +206,7 @@ static void resetPeer(VoicePeer &peer)
 	peer.color = 0;
 	peer.audience = FALSE;
 	peer.heard = FALSE;
+	peer.shown = FALSE;
 	peer.muted = FALSE;
 	peer.capable = FALSE;
 	peer.hellosSent = 0;
@@ -1015,6 +1017,10 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 	}
 	// A player may talk to the whole match. An observer sees every base, so observers reach only each other.
 	const Bool toAll = local != nullptr && TheGlobalData->m_voiceTalkAll && !isObserverSlot(local);
+	// An observer has no enemies, so the indicator hides nobody from one.
+	const Int indicator = TheGlobalData->m_voiceIndicatorMode;
+	const Bool showAll = !inMatch || isObserverSlot(local) || indicator == VoiceIndicatorMode_All
+		|| (indicator == VoiceIndicatorMode_TalkMode && toAll);
 	s.peerCount = 0;
 	for (Int i = 0; i < MAX_SLOTS; ++i)
 	{
@@ -1054,6 +1060,7 @@ static void refreshPeers(VoiceChatState &s, UnsignedInt now)
 		peer.color = slotColor(slot, apparent);
 		peer.audience = !inMatch || toAll || sharesTeamVoice(local, slot);
 		peer.heard = !inMatch || isObserverSlot(local) || !isObserverSlot(slot);
+		peer.shown = showAll || sharesTeamVoice(local, slot);
 		++s.peerCount;
 	}
 }
@@ -1518,7 +1525,7 @@ void VoiceChat::draw()
 		for (Int i = 0; i < MAX_SLOTS; ++i)
 		{
 			const VoicePeer &peer = s.peers[i];
-			if (peer.present && now - peer.lastAudioMs < TALKING_SHOWN_MS)
+			if (peer.present && peer.shown && now - peer.lastAudioMs < TALKING_SHOWN_MS)
 			{
 				texts[count] = peer.name;
 				colors[count++] = peer.color;
