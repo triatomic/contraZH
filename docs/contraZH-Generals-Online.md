@@ -40,7 +40,10 @@ python GenOnline/tools/pack_genonline_data.py zerohour 2026.11.0 <exe folder> co
 
 The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
 
-* Loose layouts in the game folder win over the pack, so Contra's main, options, skirmish and LAN menus stay Contra's.
+* The pack's shell menus rank above every BIG; only loose layouts in the game folder win over them.
+* The `contra` pack leaves out `MainMenu.wnd`, `OptionsMenu.wnd`, `SkirmishGameOptionsMenu.wnd` and
+`LanGameOptionsMenu.wnd`, so those come from Contra's BIGs or loose files. The list is
+`OVERLAY_OMITS` in `pack_genonline_data.py`.
 * `ui.style: "retail"` in `settings.client.json` drops GenOnline's layouts altogether.
 
 GenOnline keeps its settings in `%LOCALAPPDATA%\genonline\settings.client.json`, beside its login,

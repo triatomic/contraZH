@@ -7,6 +7,7 @@ The result is <output folder>\genonline_<game>@<build>.gpk. A .gpk is a plain BI
 The folder layout inside core and the game folder is the layout inside the pack (Window\..., Data\INI\..., Art\Textures\...).
 A file in both folders is taken from the game folder.
 An overlay names another folder of GenOnline/data whose files replace those of the game folder, such as the contra theme.
+An overlay listed in OVERLAY_OMITS also leaves those files out of the pack.
 Entries are sorted by path and carry no timestamps, so packing the same files again gives the same bytes.
 
 The pack ships in the game folder, next to the executable. The client mounts the files listed
@@ -20,6 +21,16 @@ import sys
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 CORE = os.path.join(DATA, "core")
 GAMES = ("zerohour", "generals")
+
+# Shell menus the mod of an overlay owns. The pack mounts its menus above every BIG, so it leaves these out and the mod's BIGs supply them.
+OVERLAY_OMITS = {
+    "contra": (
+        "Window\\Menus\\MainMenu.wnd",
+        "Window\\Menus\\OptionsMenu.wnd",
+        "Window\\Menus\\SkirmishGameOptionsMenu.wnd",
+        "Window\\Menus\\LanGameOptionsMenu.wnd",
+    ),
+}
 
 
 def collect(roots):
@@ -53,6 +64,11 @@ def main():
             sys.exit("no overlay folder " + sys.argv[4] + ": " + overlay_folder)
         roots.append(overlay_folder)
     files = collect(roots)
+    if len(sys.argv) > 4:
+        omits = set(path.lower() for path in OVERLAY_OMITS.get(sys.argv[4], ()))
+        kept = [f for f in files if f[0].lower() not in omits]
+        print("left out %d files the %s mod owns" % (len(files) - len(kept), sys.argv[4]))
+        files = kept
     if not files:
         sys.exit("nothing to pack for " + game)
     os.makedirs(out_dir, exist_ok=True)
