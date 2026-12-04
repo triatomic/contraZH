@@ -1066,6 +1066,8 @@ An interrupted beam starts the tornado's fade at its current strength. Selling o
 cannon releases every held unit immediately. An active tornado uses the extended cannon save
 format even when retail-compatible saving is enabled, so the controller link survives loading.
 
+When the tornado ends, the device returns to its idle model condition after the closing animation.
+
 ## Model conditions
 
 ### UNMANNED
