@@ -386,9 +386,10 @@ void W3DRadar::drawViewBox( Int pixelX, Int pixelY, Int width, Int height )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-void W3DRadar::drawSingleBeaconEvent( Int pixelX, Int pixelY, Int width, Int height, Int index )
+void W3DRadar::drawSingleEvent( Int pixelX, Int pixelY, Int width, Int height, Int index )
 {
 	RadarEvent *event = &(m_event[index]);
+	const Bool isBeaconPulse = event->type == RADAR_EVENT_BEACON_PULSE;
 	ICoord2D tri[ 3 ];
 	ICoord2D start, end;
 	Real angle, addAngle;
@@ -396,106 +397,7 @@ void W3DRadar::drawSingleBeaconEvent( Int pixelX, Int pixelY, Int width, Int hei
 	Real lineWidth = 1.0f;
 	UnsignedInt currentFrame = TheGameLogic->getFrame();
 	UnsignedInt frameDiff;							// frames the event has been alive for
-	Real maxEventSize = width / 10.0f;   // max size of the event marker
-	Int minEventSize = 6;     // min size of the event marker
-	Int eventSize;									 // current size of a marker to draw
-	const Real TIME_FROM_FULL_SIZE_TO_SMALL_SIZE = LOGICFRAMES_PER_SECOND * 1.5;
-	Real totalAnglesToSpin = 2.0f * PI;  ///< spin around this many angles going from big to small
-	UnsignedByte r, g, b, a;
-
-	// setup screen clipping region
-	IRegion2D clipRegion;
-	clipRegion.lo.x = pixelX;
-	clipRegion.lo.y = pixelY;
-	clipRegion.hi.x = pixelX + width;
-	clipRegion.hi.y = pixelY + height;
-
-	// get the difference in frame from the current frame to the frame we were created on
-	frameDiff = currentFrame - event->createFrame;
-
-	// compute the size of the event marker, it is largest when it starts and smallest at the end
-	eventSize = REAL_TO_INT( maxEventSize * ( 1.0f - frameDiff / TIME_FROM_FULL_SIZE_TO_SMALL_SIZE) );
-
-	// we never let the event size get too small
-	if( eventSize < minEventSize )
-		eventSize = minEventSize;
-
-	// compute how much "angle" we will add to each point to make it rotate as it's getting small
-	addAngle = -totalAnglesToSpin * (frameDiff / TIME_FROM_FULL_SIZE_TO_SMALL_SIZE);
-
-	// create a triangle around the event
-	angle = 0.0f - addAngle;
-	tri[ 0 ].x = REAL_TO_INT( (DOUBLE_TO_REAL( Cos( angle ) ) * eventSize) + event->radarLoc.x );
-	tri[ 0 ].y = REAL_TO_INT( (DOUBLE_TO_REAL( Sin( angle ) ) * eventSize) + event->radarLoc.y );
-
-	angle = 2.0f * PI / 3.0f - addAngle;
-	tri[ 1 ].x = REAL_TO_INT( (DOUBLE_TO_REAL( Cos( angle ) ) * eventSize) + event->radarLoc.x );
-	tri[ 1 ].y = REAL_TO_INT( (DOUBLE_TO_REAL( Sin( angle ) ) * eventSize) + event->radarLoc.y );
-
-	angle = -2.0f * PI / 3.0f - addAngle;
-	tri[ 2 ].x = REAL_TO_INT( (DOUBLE_TO_REAL( Cos( angle ) ) * eventSize) + event->radarLoc.x );
-	tri[ 2 ].y = REAL_TO_INT( (DOUBLE_TO_REAL( Sin( angle ) ) * eventSize) + event->radarLoc.y );
-
-	// translate radar coords to screen coords
-	radarToPixel( &tri[ 0 ], &tri[ 0 ], pixelX, pixelY, width, height );
-	radarToPixel( &tri[ 1 ], &tri[ 1 ], pixelX, pixelY, width, height );
-	radarToPixel( &tri[ 2 ], &tri[ 2 ], pixelX, pixelY, width, height );
-
-	//
-	// make the colors we're going to use, when we're at our smallest size we will start to
-	// fade the alpha away to transparent so that at our lifetime frame we are completely gone
-	//
-
-	// color 1 ------------------
-	r = event->color1.red;
-	g = event->color1.green;
-	b = event->color1.blue;
-	a = event->color1.alpha;
-	if( currentFrame > event->fadeFrame )
-	{
-
-		a = REAL_TO_UNSIGNEDBYTE( (Real)a * (1.0f - (Real)(currentFrame - event->fadeFrame) /
-																								(Real)(event->dieFrame - event->fadeFrame) ) );
-
-	}
-	startColor = GameMakeColor( r, g, b, a );
-
-	// color 2 ------------------
-	r = event->color2.red;
-	g = event->color2.green;
-	b = event->color2.blue;
-	a = event->color2.alpha;
-	if( currentFrame > event->fadeFrame )
-	{
-
-		a = REAL_TO_UNSIGNEDBYTE( (Real)a * (1.0f - (Real)(currentFrame - event->fadeFrame) /
-																								(Real)(event->dieFrame - event->fadeFrame) ) );
-
-	}
-	endColor = GameMakeColor( r, g, b, a );
-
-	// draw the lines
-	if( ClipLine2D( &tri[ 0 ], &tri[ 1 ], &start, &end, &clipRegion ) )
-		TheDisplay->drawLine( start.x, start.y, end.x, end.y, lineWidth, startColor, endColor );
-	if( ClipLine2D( &tri[ 1 ], &tri[ 2 ], &start, &end, &clipRegion ) )
-		TheDisplay->drawLine( start.x, start.y, end.x, end.y, lineWidth, startColor, endColor );
-	if( ClipLine2D( &tri[ 2 ], &tri[ 0 ], &start, &end, &clipRegion ) )
-		TheDisplay->drawLine( start.x, start.y, end.x, end.y, lineWidth, startColor, endColor );
-}
-
-// ------------------------------------------------------------------------------------------------
-// ------------------------------------------------------------------------------------------------
-void W3DRadar::drawSingleGenericEvent( Int pixelX, Int pixelY, Int width, Int height, Int index )
-{
-	RadarEvent *event = &(m_event[index]);
-	ICoord2D tri[ 3 ];
-	ICoord2D start, end;
-	Real angle, addAngle;
-	Color startColor, endColor;
-	Real lineWidth = 1.0f;
-	UnsignedInt currentFrame = TheGameLogic->getFrame();
-	UnsignedInt frameDiff;							// frames the event has been alive for
-	Real maxEventSize = width / 2.0f;   // max size of the event marker
+	Real maxEventSize = width / ( isBeaconPulse ? 10.0f : 2.0f );   // max size of the event marker
 	Int minEventSize = 6;     // min size of the event marker
 	Int eventSize;									 // current size of a marker to draw
 	const Real TIME_FROM_FULL_SIZE_TO_SMALL_SIZE = LOGICFRAMES_PER_SECOND * 1.5;
@@ -521,6 +423,10 @@ void W3DRadar::drawSingleGenericEvent( Int pixelX, Int pixelY, Int width, Int he
 
 	// compute how much "angle" we will add to each point to make it rotate as it's getting small
 	addAngle = totalAnglesToSpin * (frameDiff / TIME_FROM_FULL_SIZE_TO_SMALL_SIZE);
+	if( isBeaconPulse )
+	{
+		addAngle = -addAngle;
+	}
 
 	// create a triangle around the event
 	angle = 0.0f - addAngle;
@@ -606,10 +512,7 @@ void W3DRadar::drawEvents( Int pixelX, Int pixelY, Int width, Int height )
 
 			m_event[ i ].soundPlayed = TRUE;
 
-			if ( m_event[ i ].type == RADAR_EVENT_BEACON_PULSE )
-				drawSingleBeaconEvent( pixelX, pixelY, width, height, i );
-			else
-				drawSingleGenericEvent( pixelX, pixelY, width, height, i );
+			drawSingleEvent( pixelX, pixelY, width, height, i );
 
 		}
 

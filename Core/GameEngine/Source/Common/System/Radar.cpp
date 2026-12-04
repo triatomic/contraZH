@@ -1013,6 +1013,12 @@ void Radar::internalCreateEvent( const Coord3D *world, RadarEventType type, Real
 	ICoord2D radar;
 	worldToRadar( world, &radar );
 
+	// the last event key reads this slot, so a beacon pulse must not take it
+	if( type == RADAR_EVENT_BEACON_PULSE && m_nextFreeRadarEvent == m_lastRadarEvent )
+	{
+		m_nextFreeRadarEvent = ( m_nextFreeRadarEvent + 1 ) % MAX_RADAR_EVENTS;
+	}
+
 	// add to the list of radar events
 	m_event[ m_nextFreeRadarEvent ].type = type;
 	m_event[ m_nextFreeRadarEvent ].active = TRUE;

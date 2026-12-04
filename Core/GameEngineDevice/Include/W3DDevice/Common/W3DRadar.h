@@ -90,8 +90,7 @@ public:
 #endif
 protected:
 
-	void drawSingleBeaconEvent( Int pixelX, Int pixelY, Int width, Int height, Int index );
-	void drawSingleGenericEvent( Int pixelX, Int pixelY, Int width, Int height, Int index );
+	void drawSingleEvent( Int pixelX, Int pixelY, Int width, Int height, Int index );
 
 	Bool legalRadarPoint( Int px, Int py ) const;	///< is the point inside the radar cell grid
 	void initializeTextureFormats();				///< find format to use for the radar texture
