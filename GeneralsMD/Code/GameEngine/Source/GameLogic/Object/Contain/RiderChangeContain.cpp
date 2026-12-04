@@ -268,7 +268,7 @@ static void applyRiderReloads( Object* destination, const Weapon::ReloadState* r
 		Weapon *weapon = reloads[slot].m_valid ? destination->getWeaponInWeaponSlot( (WeaponSlotType)slot ) : nullptr;
 		if( weapon )
 		{
-			weapon->setReloadState( reloads[slot] );
+			weapon->setReloadState( reloads[slot], destination );
 		}
 	}
 }

@@ -501,7 +501,8 @@ Rider4ReloadTransfer = SECONDARY SECONDARY
 Ammo and the next-shot time transfer to the container when the rider boards and
 back to the rider on exit. A shot after the transfer uses the firing weapon's
 reload settings. Each slot can appear only once on its side of a rider's
-mapping. Both mapped slots must have a weapon for that pair to transfer.
+mapping. Both mapped slots must have a weapon for that pair to transfer. A
+weapon that auto-reloads and receives an empty clip starts a reload at once.
 
 ### SurviveScuttle
 

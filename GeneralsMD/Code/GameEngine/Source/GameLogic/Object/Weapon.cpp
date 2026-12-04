@@ -4563,7 +4563,7 @@ Weapon::ReloadState Weapon::getReloadState() const
 }
 
 //-------------------------------------------------------------------------------------------------
-void Weapon::setReloadState( const ReloadState& state )
+void Weapon::setReloadState( const ReloadState& state, const Object* source )
 {
 	const UnsignedInt clipSize = getClipSize();
 	m_whenWeCanFireAgain = state.m_nextShot;
@@ -4592,6 +4592,16 @@ void Weapon::setReloadState( const ReloadState& state )
 	else
 	{
 		m_ammoInClip = m_status == RELOADING_CLIP ? clipSize : min( state.m_ammo, clipSize );
+	}
+
+	// An auto-reloading clip refills only after a shot, so an empty one would never fire again.
+	if( m_ammoInClip == 0 && !isGradualRoundLoading() && m_template->getAutoReloadsClip() )
+	{
+		reloadAmmo( source );
+	}
+	else
+	{
+		rebuildScatterTargets();
 	}
 }
 

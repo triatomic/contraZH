@@ -784,7 +784,7 @@ public:
 		UnsignedInt m_roundFrames;
 	};
 	ReloadState getReloadState() const;
-	void setReloadState( const ReloadState& state );
+	void setReloadState( const ReloadState& state, const Object* source );
 
 	// The object whose position and bounding circle weapon range is measured from: an add-on whose
 	// container sets AddOnWeaponRangeFromCenter answers with that container, otherwise the source
