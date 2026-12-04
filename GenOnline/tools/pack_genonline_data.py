@@ -65,7 +65,7 @@ def main():
         roots.append(overlay_folder)
     files = collect(roots)
     if len(sys.argv) > 4:
-        omits = set(path.lower() for path in OVERLAY_OMITS.get(sys.argv[4], ()))
+        omits = set(path.lower() for path in OVERLAY_OMITS.get(sys.argv[4].lower(), ()))
         kept = [f for f in files if f[0].lower() not in omits]
         print("left out %d files the %s mod owns" % (len(files) - len(kept), sys.argv[4]))
         files = kept
