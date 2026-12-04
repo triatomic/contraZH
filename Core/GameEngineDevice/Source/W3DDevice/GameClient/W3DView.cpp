@@ -4288,10 +4288,19 @@ static Real makeQuadraticS(Real t)
 }
 
 // ------------------------------------------------------------------------------------------------
+// Scripted rotate, zoom and pitch count logic frames of elapsed time, so they last as long as authored at any render rate.
+// ------------------------------------------------------------------------------------------------
+static Real cameraFrameStep()
+{
+	return TheFramePacer->getLogicTimeStepMilliseconds(FramePacer::IgnoreFrozenTime) / TheW3DFrameLengthInMsec;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void W3DView::rotateCameraOneFrame()
 {
-	m_rcInfo.curFrame++;
+	const Real frameStep = cameraFrameStep();
+	m_rcInfo.curFrame += frameStep;
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_rcInfo.curFrame >= m_rcInfo.numFrames + m_rcInfo.numHoldFrames) {
 			removeScriptedState(Scripted_Rotate);
@@ -4302,40 +4311,45 @@ void W3DView::rotateCameraOneFrame()
 
 	if (m_rcInfo.trackObject)
 	{
-		if (m_rcInfo.curFrame <= m_rcInfo.numFrames + m_rcInfo.numHoldFrames)
+		const Object *obj = TheGameLogic->findObjectByID(m_rcInfo.target.targetObjectID);
+		if (obj)
 		{
-			const Object *obj = TheGameLogic->findObjectByID(m_rcInfo.target.targetObjectID);
-			if (obj)
-			{
-				// object has not been destroyed
-				m_rcInfo.target.targetObjectPos = *obj->getPosition();
+			// object has not been destroyed
+			m_rcInfo.target.targetObjectPos = *obj->getPosition();
+		}
+
+		const Vector2 dir(m_rcInfo.target.targetObjectPos.x - m_pos.x, m_rcInfo.target.targetObjectPos.y - m_pos.y);
+		const Real dirLength = dir.Length();
+		if (dirLength>=0.1f)
+		{
+			Real angle = WWMath::Acos(dir.X/dirLength);
+			if (dir.Y<0.0f) {
+				angle = -angle;
 			}
+			// Default camera is rotated 90 degrees, so match.
+			angle -= PI/2;
+			normAngle(angle);
 
-			const Vector2 dir(m_rcInfo.target.targetObjectPos.x - m_pos.x, m_rcInfo.target.targetObjectPos.y - m_pos.y);
-			const Real dirLength = dir.Length();
-			if (dirLength>=0.1f)
+			if (m_rcInfo.curFrame <= m_rcInfo.numFrames)
 			{
-				Real angle = WWMath::Acos(dir.X/dirLength);
-				if (dir.Y<0.0f) {
-					angle = -angle;
-				}
-				// Default camera is rotated 90 degrees, so match.
-				angle -= PI/2;
-				normAngle(angle);
+				Real factor = m_rcInfo.ease(((Real)m_rcInfo.curFrame)/m_rcInfo.numFrames);
+				Real angleDiff = angle - m_angle;
+				normAngle(angleDiff);
 
-				if (m_rcInfo.curFrame <= m_rcInfo.numFrames)
+				// The turn compounds on every call, so the factor is scaled to the part of a frame this call covers.
+				Real blend = factor;
+				if (factor < 1.0f)
 				{
-					Real factor = m_rcInfo.ease(((Real)m_rcInfo.curFrame)/m_rcInfo.numFrames);
-					Real angleDiff = angle - m_angle;
-					normAngle(angleDiff);
-					angleDiff *= factor;
-					View::setAngle(m_angle + angleDiff);
-					m_timeMultiplier = m_rcInfo.startTimeMultiplier + REAL_TO_INT_FLOOR(0.5 + (m_rcInfo.endTimeMultiplier-m_rcInfo.startTimeMultiplier)*factor);
+					blend = 1.0f - WWMath::Powf(1.0f - factor, frameStep);
 				}
-				else
-				{
-					View::setAngle(angle);
-				}
+
+				angleDiff *= blend;
+				View::setAngle(m_angle + angleDiff);
+				m_timeMultiplier = m_rcInfo.startTimeMultiplier + REAL_TO_INT_FLOOR(0.5 + (m_rcInfo.endTimeMultiplier-m_rcInfo.startTimeMultiplier)*factor);
+			}
+			else
+			{
+				View::setAngle(angle);
 			}
 		}
 	}
@@ -4347,6 +4361,12 @@ void W3DView::rotateCameraOneFrame()
 		m_timeMultiplier = m_rcInfo.startTimeMultiplier + REAL_TO_INT_FLOOR(0.5 + (m_rcInfo.endTimeMultiplier-m_rcInfo.startTimeMultiplier)*factor);
 	}
 
+
+	// A fractional step can pass the last eased frame.
+	if (m_rcInfo.curFrame >= m_rcInfo.numFrames)
+	{
+		m_timeMultiplier = m_rcInfo.endTimeMultiplier;
+	}
 
 	if (m_rcInfo.curFrame >= m_rcInfo.numFrames + m_rcInfo.numHoldFrames) {
 		removeScriptedState(Scripted_Rotate);
@@ -4362,7 +4382,7 @@ void W3DView::rotateCameraOneFrame()
 // ------------------------------------------------------------------------------------------------
 void W3DView::zoomCameraOneFrame()
 {
-	m_zcInfo.curFrame++;
+	m_zcInfo.curFrame += cameraFrameStep();
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_zcInfo.curFrame >= m_zcInfo.numFrames) {
 			removeScriptedState(Scripted_Zoom);
@@ -4388,7 +4408,7 @@ void W3DView::zoomCameraOneFrame()
 // ------------------------------------------------------------------------------------------------
 void W3DView::pitchCameraOneFrame()
 {
-	m_pcInfo.curFrame++;
+	m_pcInfo.curFrame += cameraFrameStep();
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_pcInfo.curFrame >= m_pcInfo.numFrames) {
 			removeScriptedState(Scripted_Pitch);
