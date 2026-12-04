@@ -63,6 +63,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/MetaEvent.h"
+#include "GameClient/Module/BeaconClientUpdate.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GameText.h"
@@ -3774,7 +3775,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				(TheGlobalData->m_netMinPlayers==0 || TheGameInfo->isMultiPlayer()))
 			{
 				Int count;
-				const ThingTemplate *thing = TheThingFactory->findTemplate( ThePlayerList->getLocalPlayer()->getPlayerTemplate()->getBeaconTemplate() );
+				const ThingTemplate *thing = BeaconClientUpdate::findBeaconTemplate( ThePlayerList->getLocalPlayer() );
 				ThePlayerList->getLocalPlayer()->countObjectsByThingTemplate( 1, &thing, false, &count );
 				DEBUG_LOG(("MSG_META_PLACE_BEACON - Player already has %d beacons active", count));
 				if (count < TheMultiplayerSettings->getMaxBeaconsPerPlayer())

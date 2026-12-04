@@ -1015,6 +1015,7 @@ protected:
 	void updateContextCommand();
 	void updateContextStructureInventory();
 	void updateContextBeacon();
+	void updateBeaconButton();
 	void updateContextUnderConstruction();
 	void updateContextOCLTimer();
 

@@ -60,6 +60,7 @@
 #include "GameClient/Image.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/Module/BeaconClientUpdate.h"
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 #include "W3DDevice/GameClient/W3DShadow.h"
 #endif
@@ -2453,6 +2454,7 @@ void W3DView::draw()
 
 	TheDisplay->beginBatch();
 	TheGameClient->iterateDrawablesInRegion( &axisAlignedRegion, drawablePostDraw, this );
+	BeaconClientUpdate::drawBubbles( TheGameLogic->getDrawIconUI() && getFXPitch() >= 0.0f );
 	TheDisplay->endBatch();
 
 	TheGameClient->flushTextBearingDrawables();

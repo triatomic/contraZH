@@ -2830,7 +2830,7 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 	TheTerrainLogic->getExtent(&r);
 	if (!r.containsWithin(pos.asCoord2D()))
 		pos = TheTerrainLogic->findClosestEdgePoint(&pos);
-	const ThingTemplate *thing = TheThingFactory->findTemplate( msgPlayer->getPlayerTemplate()->getBeaconTemplate() );
+	const ThingTemplate *thing = BeaconClientUpdate::findBeaconTemplate( msgPlayer );
 
 	if (thing && !TheVictoryConditions->hasSinglePlayerBeenDefeated(msgPlayer))
 	{
@@ -2885,23 +2885,12 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 		else
 		{
 
-			Int updateCount = 0;
-			static NameKeyType nameKeyClientUpdate = NAMEKEY("BeaconClientUpdate");
-			ClientUpdateModule ** clientModules = object->getDrawable()->getClientUpdateModules();
-			if (clientModules)
+			BeaconClientUpdate *beaconUpdate = BeaconClientUpdate::findModule( object->getDrawable() );
+			DEBUG_ASSERTCRASH(beaconUpdate, ("The beacon has no BeaconClientUpdate module!"));
+			if (beaconUpdate)
 			{
-				while (*clientModules)
-				{
-					if ((*clientModules)->getModuleNameKey() == nameKeyClientUpdate)
-					{
-						(*(BeaconClientUpdate **)clientModules)->hideBeacon();
-						++updateCount;
-					}
-
-					++clientModules;
-				}
+				beaconUpdate->hideBeacon();
 			}
-			DEBUG_ASSERTCRASH(updateCount == 1, ("Saw %d update modules for the beacon!", updateCount));
 
 		}
 	}
@@ -2937,13 +2926,7 @@ bool GameLogic::onRemoveBeacon(MAYBE_UNUSED GameMessage *msg)
 			Object *beacon = findObjectByID(*it);
 			if (beacon)
 			{
-				// TheSuperHackers @bugfix Prevent runtime crashing when a beacon is no longer associated with an initialized player.
-				const PlayerTemplate *playerTemplate = beacon->getControllingPlayer()->getPlayerTemplate();
-				if (!playerTemplate)
-					continue;
-
-				const ThingTemplate *thing = TheThingFactory->findTemplate( playerTemplate->getBeaconTemplate() );
-				if (thing && thing->isEquivalentTo(beacon->getTemplate()))
+				if (BeaconClientUpdate::isBeacon( beacon ))
 				{
 					if (beacon->getControllingPlayer() == msgPlayer)
 					{
@@ -2953,22 +2936,10 @@ bool GameLogic::onRemoveBeacon(MAYBE_UNUSED GameMessage *msg)
 					}
 					else if (msgPlayer == ThePlayerList->getLocalPlayer())
 					{
-						Drawable *beaconDrawable = beacon->getDrawable();
-						if (beaconDrawable)
+						BeaconClientUpdate *beaconUpdate = BeaconClientUpdate::findModule( beacon->getDrawable() );
+						if (beaconUpdate)
 						{
-
-							static NameKeyType nameKeyClientUpdate = NAMEKEY("BeaconClientUpdate");
-							ClientUpdateModule ** clientModules = beaconDrawable->getClientUpdateModules();
-							if (clientModules)
-							{
-								while (*clientModules)
-								{
-									if ((*clientModules)->getModuleNameKey() == nameKeyClientUpdate)
-										(*(BeaconClientUpdate **)clientModules)->hideBeacon();
-
-									++clientModules;
-								}
-							}
+							beaconUpdate->hideBeacon();
 						}
 					}
 				}

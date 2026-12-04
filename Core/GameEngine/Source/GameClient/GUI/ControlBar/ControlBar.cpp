@@ -91,6 +91,7 @@
 #include "GameClient/Image.h"
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/GUICallbacks.h"
+#include "GameClient/Module/BeaconClientUpdate.h"
 
 #include "GameNetwork/GameInfo.h"
 
@@ -1865,27 +1866,6 @@ void ControlBar::update()
 	// before the per context early outs below, the row lives outside every context
 	updateSmartSelection();
 
-	// enable/disable the beacon button depending on if the max has been reached
-	if (ThePlayerList && ThePlayerList->getLocalPlayer() && ThePlayerList->getLocalPlayer()->getPlayerTemplate())
-	{
-		Int count;
-		const ThingTemplate *thing = TheThingFactory->findTemplate( ThePlayerList->getLocalPlayer()->getPlayerTemplate()->getBeaconTemplate() );
-		ThePlayerList->getLocalPlayer()->countObjectsByThingTemplate( 1, &thing, false, &count );
-		static NameKeyType beaconPlacementButtonID = NAMEKEY("ControlBar.wnd:ButtonPlaceBeacon");
-		GameWindow *win = TheWindowManager->winGetWindowFromId(nullptr, beaconPlacementButtonID);
-		if (win)
-		{
-			if (count < TheMultiplayerSettings->getMaxBeaconsPerPlayer())
-			{
-				win->winEnable(TRUE);
-			}
-			else
-			{
-				win->winEnable(FALSE);
-			}
-		}
-	}
-
 	//
 	// most control bar contexts have one selected thing that we switch on and update
 	// based on if that thing changed in some way ... the exception is when multi selected
@@ -2084,6 +2064,8 @@ void ControlBar::evaluateContextUI()
 	//
 	m_UIDirty = FALSE;
 
+	updateBeaconButton();
+
 	// if our purchase science window is up, we will want to update it by repopulating it.
 	if(!m_contextParent[ CP_PURCHASE_SCIENCE ]->winIsHidden())
 		showPurchaseScience();
@@ -2122,10 +2104,7 @@ void ControlBar::evaluateContextUI()
 			return;
 		}
 
-		if (obj->getControllingPlayer() &&
-			obj->getControllingPlayer()->getPlayerTemplate() &&
-			obj->getControllingPlayer()->getPlayerTemplate()->getBeaconTemplate().compare(obj->getTemplate()->getName()) == 0
-			)
+		if (BeaconClientUpdate::isBeacon( obj ))
 		{
 			switchToContext( CB_CONTEXT_BEACON, draw );
 		}
@@ -2270,8 +2249,7 @@ void ControlBar::evaluateContextUI()
 				switchToContext( CB_CONTEXT_COMMAND, drawToEvaluateFor );
 
 			}
-			else if (obj->getControllingPlayer()->getPlayerTemplate()
-				&& obj->getControllingPlayer()->getPlayerTemplate()->getBeaconTemplate().compare(obj->getTemplate()->getName()) == 0)
+			else if (BeaconClientUpdate::isBeacon( obj ))
 			{
 				switchToContext( CB_CONTEXT_BEACON, drawToEvaluateFor );
 			}

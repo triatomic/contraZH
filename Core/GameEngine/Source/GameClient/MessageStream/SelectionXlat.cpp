@@ -52,6 +52,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Keyboard.h"
+#include "GameClient/Module/BeaconClientUpdate.h"
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 #include "GameClient/TerrainVisual.h"
@@ -822,6 +823,17 @@ GameMessageDisposition SelectionTranslator::onMouseLeftClick(MAYBE_UNUSED const 
 			drawablesThatWillSelect.clear();
 			pds.easyMilitaryDragDisabled = TRUE;
 			TheTacticalView->iterateDrawablesInRegion(&selectionRegion, addDrawableToList, &pds);
+		}
+	}
+
+	// a click on a beacon's bubble counts as a click on that beacon
+	if (isPoint)
+	{
+		Drawable *bubbleBeacon = BeaconClientUpdate::findBubbleAt( &selectionRegion.lo );
+		if (bubbleBeacon)
+		{
+			drawablesThatWillSelect.clear();
+			drawablesThatWillSelect.push_back( bubbleBeacon );
 		}
 	}
 

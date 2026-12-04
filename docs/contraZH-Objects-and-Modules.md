@@ -233,6 +233,27 @@ does not darken the walls and roof or change their normal-map shading.
 omitted keys inherit the matching `SandStorm...` or `SnowStorm...` GameData defaults.
 See [Storms](dx9-Environment.md#key-names-and-overrides) for the full key mapping and examples.
 
+## Beacon smoke and bubble button
+
+`BeaconClientUpdate` can drop the house-colour smoke and draw a button over the beacon.
+
+```
+  ClientUpdate = BeaconClientUpdate ModuleTag_02
+    RadarPulseFrequency = 1000
+    RadarPulseDuration = 500
+    EmitSmoke = No
+    BubbleImage = BeaconBubble
+    BubbleHeight = 42
+  End
+```
+
+`EmitSmoke` defaults to `Yes`. With `No` the beacon creates no `BeaconSmoke` particle system,
+so the model named in its draw module is the whole visual.
+
+`BubbleImage` names a mapped image and defaults to none. The image is drawn above each beacon
+the local player owns, with its bottom centre `BubbleHeight` world units above the beacon.
+A click on the image selects the beacon, which opens its text entry on the control bar.
+
 ## Object.ini
 
 ### Conditional weapon sync

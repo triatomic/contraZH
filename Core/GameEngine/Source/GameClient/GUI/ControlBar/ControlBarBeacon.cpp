@@ -30,13 +30,18 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/MultiplayerSettings.h"
 #include "Common/NameKeyGenerator.h"
+#include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/ThingTemplate.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameWindow.h"
+#include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/Module/BeaconClientUpdate.h"
 #include "GameLogic/Object.h"
 
 //-------------------------------------------------------------------------------------------------
@@ -81,6 +86,30 @@ void ControlBar::populateBeacon( Object *beacon )
 		if (buttonWin)
 			buttonWin->winHide(TRUE);
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Grey out the beacon button once the local player has placed the maximum */
+//-------------------------------------------------------------------------------------------------
+void ControlBar::updateBeaconButton()
+{
+	static NameKeyType beaconPlacementButtonID = NAMEKEY("ControlBar.wnd:ButtonPlaceBeacon");
+	GameWindow *win = TheWindowManager->winGetWindowFromId(nullptr, beaconPlacementButtonID);
+	if (!win || win->winIsHidden())
+	{
+		return;
+	}
+
+	const Player *localPlayer = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+	const ThingTemplate *thing = BeaconClientUpdate::findBeaconTemplate( localPlayer );
+	if (!thing)
+	{
+		return;
+	}
+
+	Int count;
+	localPlayer->countObjectsByThingTemplate( 1, &thing, false, &count );
+	win->winEnable( count < TheMultiplayerSettings->getMaxBeaconsPerPlayer() );
 }
 
 //-------------------------------------------------------------------------------------------------

@@ -35,6 +35,11 @@
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Thing;
 class ParticleSystem;
+class Drawable;
+class Image;
+class Object;
+class Player;
+class ThingTemplate;
 
 //-------------------------------------------------------------------------------------------------
 class BeaconClientUpdateModuleData : public ClientUpdateModuleData
@@ -42,6 +47,9 @@ class BeaconClientUpdateModuleData : public ClientUpdateModuleData
 public:
 	UnsignedInt m_framesBetweenRadarPulses;
 	UnsignedInt m_radarPulseDuration;
+	Bool m_emitSmoke;								///< attach the house-colour smoke particle system
+	AsciiString m_bubbleImage;			///< mapped image of the button drawn over the owner's beacon
+	Real m_bubbleHeight;						///< world height of the button above the beacon
 
 	BeaconClientUpdateModuleData();
 	virtual ~BeaconClientUpdateModuleData() override;
@@ -66,9 +74,25 @@ public:
 	virtual void clientUpdate() override;
 	void hideBeacon();
 
+	static BeaconClientUpdate *findModule( Drawable *draw );						///< the beacon module of a drawable, if it has one
+	static const ThingTemplate *findBeaconTemplate( const Player *player );	///< the beacon a player places, if any
+	static Bool isBeacon( const Object *obj );													///< is this object its owner's beacon
+
+	static void drawBubbles( Bool show );															///< draw the button over each of the local player's beacons
+	static Drawable *findBubbleAt( const ICoord2D *pixel );						///< the beacon whose button covers this pixel, if any
+
 protected:
 
 	ParticleSystemID m_particleSystemID;
 	UnsignedInt m_lastRadarPulse;
+
+	void drawBubble( Bool show );
+
+	const Image *m_bubbleImage;
+	IRegion2D m_bubbleRegion;								///< screen rectangle of the button, valid while m_bubbleShown
+	Bool m_bubbleShown;
+
+	BeaconClientUpdate *m_nextBeacon;
+	static BeaconClientUpdate *s_firstBeacon;	///< every live beacon module, for the button pass
 
 };
