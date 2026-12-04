@@ -1403,6 +1403,20 @@ Int updateTeletypeText( Int num_chars, GameWindow* window, UnicodeString full_te
 	return current_text_pos;
 }
 
+static void showChallengePortrait( WindowVideoManager *videos, GameWindow *movie, GameWindow *portrait,
+	const AsciiString &movieName, const Image *image )
+{
+	if (movieName.isNotEmpty() && videos->playMovie(movie, movieName, WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME))
+	{
+		movie->winHide(FALSE);
+	}
+	else
+	{
+		portrait->winSetEnabledImage(0, image);
+		portrait->winHide(FALSE);
+	}
+}
+
 void ChallengeLoadScreen::activatePieces( Int frame, const GeneralPersona *generalPlayer, const GeneralPersona *generalOpponent )
 {
 	static Int textPosBigNameRight = 0;
@@ -1470,10 +1484,10 @@ void ChallengeLoadScreen::activatePieces( Int frame, const GeneralPersona *gener
 			break;
 		case FRAME_PORTRAITS_START:
 
-			m_wndVideoManager->playMovie( m_portraitMovieLeft, generalPlayer->getPortraitMovieLeftName(), WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME);
-			m_wndVideoManager->playMovie( m_portraitMovieRight, generalOpponent->getPortraitMovieRightName(), WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME);
-			m_portraitMovieLeft->winHide(FALSE);
-			m_portraitMovieRight->winHide(FALSE);
+			showChallengePortrait( m_wndVideoManager, m_portraitMovieLeft, m_portraitLeft,
+				generalPlayer->getPortraitMovieLeftName(), generalPlayer->getBioPortraitLarge() );
+			showChallengePortrait( m_wndVideoManager, m_portraitMovieRight, m_portraitRight,
+				generalOpponent->getPortraitMovieRightName(), generalOpponent->getBioPortraitLarge() );
 
 			TheAudio->addAudioEvent( &eventLeftGeneral );
 
@@ -1528,13 +1542,18 @@ void ChallengeLoadScreen::activatePieces( Int frame, const GeneralPersona *gener
 		textPosNameRight = updateTeletypeText( 1, m_bioNameEntryRight, TheGameText->fetch(generalOpponent->getBioName()), textPosNameRight);
 		textPosBigNameRight = updateTeletypeText( 1, m_bioBigNameEntryRight, TheGameText->fetch(generalOpponent->getBioName()), textPosBigNameRight);
 //		textPosAgeRight = updateTeletypeText( 1, m_bioAgeEntryRight, TheGameText->fetch(generalOpponent->getBioDOB()), textPosAgeRight);
-		textPosBirthplaceRight = updateTeletypeText( 1, m_bioBirthplaceEntryRight, TheGameText->fetch(generalOpponent->getBioRank()), textPosBirthplaceRight);
+		const UnicodeString opponentRank = generalOpponent->getBioRank().isEmpty()
+			? UnicodeString::TheEmptyString : TheGameText->fetch(generalOpponent->getBioRank());
+		textPosBirthplaceRight = updateTeletypeText( 1, m_bioBirthplaceEntryRight, opponentRank, textPosBirthplaceRight);
 		textPosStrategyRight = updateTeletypeText( 1, m_bioStrategyEntryRight, TheGameText->fetch(generalOpponent->getBioStrategy()), textPosStrategyRight);
 	}
 }
 
 void ChallengeLoadScreen::activatePiecesMinSpec(const GeneralPersona *generalPlayer, const GeneralPersona *generalOpponent)
 {
+	const UnicodeString opponentRank = generalOpponent->getBioRank().isEmpty()
+		? UnicodeString::TheEmptyString : TheGameText->fetch(generalOpponent->getBioRank());
+
 	m_bioNameLeft->winHide(FALSE);
 //	m_bioAgeLeft->winHide(FALSE);
 	m_bioBirthplaceLeft->winHide(FALSE);
@@ -1561,7 +1580,7 @@ void ChallengeLoadScreen::activatePiecesMinSpec(const GeneralPersona *generalPla
 	GadgetStaticTextSetText( m_bioBigNameEntryRight, TheGameText->fetch(generalOpponent->getBioName()) );
 	GadgetStaticTextSetText( m_bioNameEntryRight, TheGameText->fetch(generalOpponent->getBioName()) );
 //	GadgetStaticTextSetText( m_bioAgeEntryRight, TheGameText->fetch(generalOpponent->getBioDOB()) );
-	GadgetStaticTextSetText( m_bioBirthplaceEntryRight, TheGameText->fetch(generalOpponent->getBioRank()) );
+	GadgetStaticTextSetText( m_bioBirthplaceEntryRight, opponentRank );
 	GadgetStaticTextSetText( m_bioStrategyEntryRight, TheGameText->fetch(generalOpponent->getBioStrategy()) );
 	m_portraitLeft->winSetEnabledImage(0, generalPlayer->getBioPortraitLarge() );
 	m_portraitRight->winSetEnabledImage(0, generalOpponent->getBioPortraitLarge() );

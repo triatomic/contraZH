@@ -449,8 +449,9 @@ void ChallengeMenuInit( WindowLayout *layout, void *userData )
 
 		if( buttonGeneralPosition[i] == nullptr )
 		{
-			// an empty slot needs no button, but a persona without one can never be picked
-			DEBUG_ASSERTCRASH( TheChallengeGenerals->getChallengeGenerals()[i].getBioName().isEmpty(),
+			// Opponent-only personas have no campaign button.
+			DEBUG_ASSERTCRASH( TheChallengeGenerals->getChallengeGenerals()[i].getBioName().isEmpty() ||
+				TheChallengeGenerals->getChallengeGenerals()[i].getCampaign().isEmpty(),
 				("ChallengeMenu.wnd has no GeneralPosition%d for persona '%s'", i,
 				TheChallengeGenerals->getChallengeGenerals()[i].getBioName().str()) );
 			continue;
