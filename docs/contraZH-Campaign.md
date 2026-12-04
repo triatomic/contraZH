@@ -8,23 +8,25 @@ behind it.
 * The single player menu has one `Campaign` button in place of the USA, China and GLA buttons. It
 opens a screen listing every `Campaign` block in `Campaign.ini` except challenge campaigns, so a mod
 adds a campaign by adding a block.
-* `CampaignGroupLabel` on a `Campaign` block names the tab the campaign sits under. Campaigns
+* `CampaignGroupLabel` on a `Campaign` block names the radio button that selects its group. Campaigns
 without the key share a `Campaign` tab. The tab row stays hidden while every campaign is in one
 tab; the screen holds six tabs, and with more groups the sixth becomes a `Campaign` tab holding
 every group past the fifth.
 * The left list holds the tab's campaigns, named by `CampaignNameLabel`. The right list holds the
 missions in `NextMission` order from `FirstMission`, numbered, and named by the new
 `MissionNameLabel` key on the `Mission` block. A mission without the key takes the map's display
-name, or the mission id when the map cache does not know the map. The map preview sits beside the
-list when the cache knows the map.
+name, or the mission id when the map cache does not know the map.
+* Set `MissionDescriptionText` in a `Mission` block to a string label from `Generals.str`. The
+briefing appears letter by letter beside the mission list when you select that mission. Missions
+without a briefing still show the map preview when available.
 * A mission unlocks once a mission leading to it has been won, and `FirstMission` is always open.
 Locked missions are greyed out and the Play button refuses them. Won missions are recorded in
 `CampaignProgress.ini` in the user data folder next to `Options.ini`, one `campaign.mission = 1`
 line each.
 * Opening the screen selects the campaign last played and its first mission still to be won, so
 going back to an earlier chapter is one click.
-* Easy, Medium and Hard radios pick the difficulty, remembered as `CampaignDifficulty` in
-`Options.ini`. A started mission plays as a normal campaign mission, so winning it moves on to
+* Easy, Normal and Hard use the same button artwork as Generals' Challenge. The game remembers
+the selected difficulty as `CampaignDifficulty` in `Options.ini`. Winning a chapter moves on to
 `NextMission`.
 * In Generals Online builds, Continue loads the next mission after a win, and Retry restarts
 the current mission after a loss.
@@ -43,6 +45,7 @@ Campaign USA
   Mission Mission01
     Map Maps\USA01\USA01.map
     MissionNameLabel CAMPAIGN:USA01
+    MissionDescriptionText CAMPAIGN:USA01Briefing
     NextMission Mission02
   END
   ...
