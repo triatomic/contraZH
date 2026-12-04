@@ -97,6 +97,7 @@ public:
 
 	virtual UpdateSleepTime update() override;
 	virtual void onDelete() override;
+	static Bool hasActiveOverride( TimeOfDay tod ) { return findOtherHolder(nullptr, tod, nullptr) != nullptr; }
 
 private:
 

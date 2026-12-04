@@ -927,6 +927,9 @@ void LANAPI::RequestGameCreate( UnicodeString gameName, Bool isDirectConnect )
 
 //	myGame->setInProgress(false);
 	myGame->enterGame();
+#if RTS_ZEROHOUR
+	myGame->setTimeOfDaySpeed(GameInfo::NATURAL_TIME_OF_DAY_SPEED);
+#endif
 	UnicodeString s;
 	s.format(L"%8.8X%8.8X", m_localIP, myGame->getSeed());
 	if (gameName.isEmpty())

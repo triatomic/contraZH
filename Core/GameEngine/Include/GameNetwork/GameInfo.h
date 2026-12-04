@@ -249,6 +249,11 @@ public:
   inline void setMaxCameraHeight( Int maxCameraHeight );
   inline Bool getCoopBuildings() const;
   inline void setCoopBuildings( Bool coopBuildings );
+#if RTS_ZEROHOUR
+  enum { NATURAL_TIME_OF_DAY_SPEED = 1, MAX_TIME_OF_DAY_SPEED = 10 };
+  Int getTimeOfDaySpeed() const { return m_timeOfDaySpeed; }
+  void setTimeOfDaySpeed( Int speed );
+#endif
   inline Bool getQuickGame() const;
   inline void setQuickGame( Bool quickGame );
   inline Bool getDiplomacy() const;
@@ -283,6 +288,9 @@ protected:
   Bool m_oldFactionsOnly; // Only USA, China, GLA -- not USA Air Force General, GLA Toxic General, et al
   Int m_maxCameraHeight; // Shared camera limit for every player, 0 when the host set none
   Bool m_coopBuildings; // Allies may resume each other's construction
+#if RTS_ZEROHOUR
+  Int m_timeOfDaySpeed;
+#endif
   Bool m_quickGame; // Objects use their QuickGamePrerequisites
   Bool m_diplomacy; // Players may change their stance toward each other mid-match
   Bool m_freeRadar; // Every player has radar without a radar source

@@ -35,3 +35,5 @@ void ForkLobbyRulesAddHelp(GameWindow *chatList, Color color);
 
 // The rule state of the current lobby. FALSE outside a lobby.
 Bool ForkLobbyRuleIsOn(LobbyRule rule);
+Int ForkLobbyTimeOfDaySpeed();
+Bool ForkLobbyTimeOfDayOnControl(UnsignedInt msg, const GameWindow *control);

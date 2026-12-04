@@ -398,6 +398,9 @@ void GameInfo::reset()
   m_startingCash = TheGlobalData->m_defaultStartingCash;
   m_maxCameraHeight = 0;
   m_coopBuildings = FALSE;
+#if RTS_ZEROHOUR
+  m_timeOfDaySpeed = 0;
+#endif
   m_quickGame = FALSE;
   m_diplomacy = FALSE;
   m_freeRadar = FALSE;
@@ -787,6 +790,13 @@ void GameInfo::setSuperweaponRestriction( UnsignedShort restriction )
   m_superweaponRestriction = restriction;
 }
 
+#if RTS_ZEROHOUR
+void GameInfo::setTimeOfDaySpeed( Int speed )
+{
+  m_timeOfDaySpeed = (speed >= 0 && speed <= MAX_TIME_OF_DAY_SPEED) ? speed : 0;
+}
+#endif
+
 void GameInfo::setStartingCash( const Money & startingCash )
 {
   m_startingCash = startingCash;
@@ -1143,6 +1153,15 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 		game.getMapCRC(), game.getMapSize(), game.getSeed(), game.getCRCInterval(), game.getSuperweaponRestriction(),
 		game.getStartingCash().countMoney(), game.getMaxCameraHeight(), game.oldFactionsOnly() ? 'Y' : 'N', game.getCoopBuildings() ? 1 : 0, game.getQuickGame() ? 1 : 0 );
 
+#if RTS_ZEROHOUR
+	if (game.getTimeOfDaySpeed() != 0)
+	{
+		AsciiString timeOfDay;
+		timeOfDay.format("TD=%d;", game.getTimeOfDaySpeed());
+		optionsString.concat(timeOfDay);
+	}
+#endif
+
 	// Each written only when on, so exes that reject an unknown key still read games with the rules off
 	if (game.getDiplomacy())
 	{
@@ -1293,6 +1312,9 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
   Int maxCameraHeight = 0;
   Bool coopBuildings = FALSE;
   Bool quickGame = FALSE;
+#if RTS_ZEROHOUR
+  Int timeOfDaySpeed = 0;
+#endif
   Bool diplomacy = FALSE;
   Bool freeRadar = FALSE;
   Bool revealMap = FALSE;
@@ -1432,6 +1454,17 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
     {
       quickGame = atoi( val.str() ) != 0;
     }
+#if RTS_ZEROHOUR
+    else if (key.compare("TD") == 0 )
+    {
+      char *end = nullptr;
+      const long speed = strtol(val.str(), &end, 10);
+      if (end != val.str() && *end == '\0' && speed >= 0 && speed <= GameInfo::MAX_TIME_OF_DAY_SPEED)
+      {
+        timeOfDaySpeed = static_cast<Int>(speed);
+      }
+    }
+#endif
     else if (key.compare("DP") == 0 )
     {
       diplomacy = atoi( val.str() ) != 0;
@@ -1823,6 +1856,9 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		game->setOldFactionsOnly(oldFactionsOnly);
 		game->setCoopBuildings(coopBuildings);
 		game->setQuickGame(quickGame);
+#if RTS_ZEROHOUR
+		game->setTimeOfDaySpeed(timeOfDaySpeed);
+#endif
 		game->setDiplomacy(diplomacy);
 		game->setFreeRadar(freeRadar);
 		game->setRevealMap(revealMap);
@@ -1855,13 +1891,21 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
 {
 #if RTS_GENERALS
 	const XferVersion currentVersion = 2;
+#elif RTS_ZEROHOUR
+	const XferVersion currentVersion = 8;
 #else
 	const XferVersion currentVersion = 7;
 #endif
 	XferVersion version = currentVersion;
 #if !RTS_GENERALS
 	// Versions 5 to 7 only add rules, so a save with them off stays readable by older exes
-	if (xfer->getXferMode() == XFER_SAVE && !m_autoQueue)
+#if RTS_ZEROHOUR
+	if (xfer->getXferMode() == XFER_SAVE && m_timeOfDaySpeed == 0)
+	{
+		version = 7;
+	}
+#endif
+	if (xfer->getXferMode() == XFER_SAVE && version <= 7 && !m_autoQueue)
 	{
 		version = ( m_freeRadar || m_revealMap ) ? 6 : ( m_quickGame ? 5 : 4 );
 	}
@@ -1994,6 +2038,18 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
   {
     m_autoQueue = FALSE;
   }
+
+#if RTS_ZEROHOUR
+  if (version >= 8)
+  {
+    xfer->xferInt(&m_timeOfDaySpeed);
+    setTimeOfDaySpeed(m_timeOfDaySpeed);
+  }
+  else if (xfer->getXferMode() == XFER_LOAD)
+  {
+    m_timeOfDaySpeed = 0;
+  }
+#endif
 
 }
 

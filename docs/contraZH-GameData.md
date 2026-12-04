@@ -370,3 +370,17 @@ the opaque surface behind them. Very dark pixels receive less haze to preserve t
 Maps with a `GameData` block no longer hang the game during exit or a map change. Reset removes
 each override from the current list head and restores the original settings. Each override owns
 its weapon bonus table, so removing an override leaves the original table intact.
+
+## AmbientTimeOfDayPair
+
+Add a repeatable line inside the GameData block to relate two SoundAmbient event names.
+An emitter placed with either event plays the day event in morning, afternoon and evening,
+and the night event at night. Custom per-emitter audio keeps its own settings.
+
+```ini
+  AmbientTimeOfDayPair = Amb_JungleDayDenseAmbientLoop Amb_JungleNightAmbientLoop
+```
+
+Later entries take precedence. If the alternate event is absent, the emitter keeps its original
+sound. The game recognizes identical Amb_ names that differ only by a Day or Night marker
+and includes pairs for jungle loops and desert ambience whose names differ.

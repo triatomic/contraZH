@@ -287,6 +287,9 @@ public:
 
 
 	/// Replace the skybox texture
+#if RTS_ZEROHOUR
+	virtual void setDynamicSkyboxTimeOfDay( TimeOfDay tod ) = 0;
+#endif
 	virtual void replaceSkyboxTextures(const AsciiString *oldTexName[NumSkyboxTextures], const AsciiString *newTexName[NumSkyboxTextures])=0;
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)

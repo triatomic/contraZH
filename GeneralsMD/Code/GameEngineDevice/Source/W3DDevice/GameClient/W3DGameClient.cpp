@@ -48,6 +48,8 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/RayEffect.h"
+#include "GameClient/TerrainVisual.h"
+#include "GameLogic/GameLogic.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
@@ -182,6 +184,11 @@ void W3DGameClient::setTimeOfDay( TimeOfDay tod )
 
 	//tell the display to update its lighting
 	TheDisplay->setTimeOfDay( tod );
+
+	if (TheTerrainVisual != nullptr && TheGameLogic != nullptr && TheGameLogic->isDynamicTimeOfDay())
+	{
+		TheTerrainVisual->setDynamicSkyboxTimeOfDay(tod);
+	}
 
 }
 

@@ -68,6 +68,18 @@ struct LobbyTabs
 	GameWindow *panelRules;
 };
 
+struct TimeOfDayLobbyControls
+{
+	TimeOfDayLobbyControls() : check(nullptr), slider(nullptr), refreshing(FALSE) {}
+	void create( GameWindow *panel, GameWindow *owner );
+	void refresh( Int speed, Bool editable );
+	Bool readChange( UnsignedInt msg, const GameWindow *control, Int &speed ) const;
+
+	GameWindow *check;
+	GameWindow *slider;
+	Bool refreshing;
+};
+
 void InitLobbyTabs( LobbyTabs &tabs, GameWindow *parent, const char *layoutFilename );
 void ShowLobbyTab( LobbyTabs &tabs, Bool rules );
 Bool IsLobbyRulesTabShown( const LobbyTabs &tabs );
