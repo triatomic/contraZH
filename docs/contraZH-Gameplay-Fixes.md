@@ -3,6 +3,13 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Aircraft force-fire stays on target near map edges
+
+Aircraft aim at the selected ground point when ordered to force-fire near a map
+edge or corner.
+
+This changes the simulation and can change older replay playback.
+
 ## Queued units share linked build limits
 
 A unit in any of a player's production queues counts toward the limit for

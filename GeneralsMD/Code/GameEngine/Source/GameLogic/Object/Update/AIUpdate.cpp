@@ -4723,7 +4723,18 @@ void AIUpdateInterface::privateAttackPosition( const Coord3D *pos, Int maxShotsT
 
 	getStateMachine()->clear();
 	destroyPath();
-	setGoalPositionClipped(&localPos, cmdSource);
+	if (cmdSource == CMD_FROM_PLAYER && getObject()->isKindOf(KINDOF_AIRCRAFT))
+	{
+		Region3D bounds;
+		TheTerrainLogic->getExtent(&bounds);
+		localPos.x = max(bounds.lo.x, min(localPos.x, bounds.hi.x));
+		localPos.y = max(bounds.lo.y, min(localPos.y, bounds.hi.y));
+		getStateMachine()->setGoalPosition(&localPos);
+	}
+	else
+	{
+		setGoalPositionClipped(&localPos, cmdSource);
+	}
 	setLastCommandSource( cmdSource );
 	getStateMachine()->setState( AI_ATTACK_POSITION );
 
