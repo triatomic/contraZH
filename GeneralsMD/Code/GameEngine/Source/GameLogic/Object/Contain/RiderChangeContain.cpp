@@ -65,6 +65,7 @@ RiderChangeContainModuleData::RiderChangeContainModuleData()
 	m_scuttleState = MODELCONDITION_TOPPLED;
 	m_surviveScuttle = FALSE;
 	m_silentScuttle = FALSE;
+	m_preventRiderReplacement = FALSE;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -128,6 +129,7 @@ void RiderChangeContainModuleData::buildFieldParse(MultiIniFieldParse& p)
     { "ScuttleStatus",  INI::parseIndexList,		ModelConditionFlags::getBitNames(), offsetof( RiderChangeContainModuleData, m_scuttleState ) },
     { "SurviveScuttle", INI::parseBool,			nullptr, offsetof( RiderChangeContainModuleData, m_surviveScuttle ) },
     { "SilentScuttle",  INI::parseBool,			nullptr, offsetof( RiderChangeContainModuleData, m_silentScuttle ) },
+		{ "PreventRiderReplacement", INI::parseBool, nullptr, offsetof( RiderChangeContainModuleData, m_preventRiderReplacement ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
   p.add(dataFieldParse);
@@ -174,7 +176,11 @@ RiderChangeContain::~RiderChangeContain()
 */
 Bool RiderChangeContain::isValidContainerFor(const Object* rider, Bool checkCapacity) const
 {
-	//Don't check capacity because our rider will kick the other rider out!
+	if( checkCapacity && isRiderReplacementBlocked() )
+	{
+		return FALSE;
+	}
+
 	if( TransportContain::isValidContainerFor( rider, FALSE ) )
 	{
 		if( m_scuttledOnFrame != 0 )
@@ -200,6 +206,38 @@ Bool RiderChangeContain::isValidContainerFor(const Object* rider, Bool checkCapa
 }
 
 //-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Bool RiderChangeContain::isRiderReplacementBlocked() const
+{
+	const RiderChangeContainModuleData *data = getRiderChangeContainModuleData();
+	const ContainedItemsList& riders = getContainList();
+	if( !data->m_preventRiderReplacement || riders.empty() )
+	{
+		return FALSE;
+	}
+
+	const ThingTemplate *payload = TheThingFactory->findTemplate( data->m_initialPayload.name );
+	for( ContainedItemsList::const_iterator it = riders.begin(); it != riders.end(); ++it )
+	{
+		const Object *rider = *it;
+		if( !payload || !rider->isKindOf( KINDOF_INERT ) || !payload->isEquivalentTo( rider->getTemplate() ) )
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+void RiderChangeContain::addToContain( Object *rider )
+{
+	if( isRiderReplacementBlocked() )
+	{
+		return;
+	}
+	TransportContain::addToContain( rider );
+}
+
 //-------------------------------------------------------------------------------------------------
 void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 {

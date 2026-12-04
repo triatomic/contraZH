@@ -60,6 +60,7 @@ public:
 	ModelConditionFlagType m_scuttleState;
 	Bool m_surviveScuttle;
 	Bool m_silentScuttle;
+	Bool m_preventRiderReplacement;
 
 	RiderChangeContainModuleData();
 
@@ -81,6 +82,7 @@ public:
 	// virtual destructor prototype provided by memory pool declaration
 
 	virtual Bool isValidContainerFor( const Object* obj, Bool checkCapacity) const override;
+	virtual void addToContain( Object *obj ) override;
 
 	virtual void onCapture( Player *oldOwner, Player *newOwner ) override; // have to kick everyone out on capture.
 	virtual void onContaining( Object *obj, Bool wasSelected ) override;		///< object now contains 'obj'
@@ -120,6 +122,8 @@ protected:
 	virtual void createPayload() override;
 
 private:
+
+	Bool isRiderReplacementBlocked() const;
 
 	Int m_extraSlotsInUse;
 	UnsignedInt m_frameExitNotBusy;
