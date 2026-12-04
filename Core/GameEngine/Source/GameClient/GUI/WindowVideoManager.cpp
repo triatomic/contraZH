@@ -252,15 +252,25 @@ void WindowVideoManager::update()
 					videoStream->frameGoto(0);
 #else
 				videoStream->frameRender( videoBuffer );
-				videoStream->frameNext();
-
-				// If we reach frame Index of 0, we might have to pause, or loop.
-				if ( videoStream->frameIndex() == 0 )
+				if (winVid->getPlayType() == WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME &&
+					videoStream->frameCount() > 0 && videoStream->frameIndex() >= videoStream->frameCount() - 1)
 				{
-					if(winVid->getPlayType() == WINDOW_PLAY_MOVIE_ONCE)
-						stopMovie(win);
-					else if (winVid->getPlayType() == WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME)
-						pauseMovie(win);
+					pauseMovie(win);
+				}
+				else
+				{
+					videoStream->frameNext();
+					if (videoStream->frameIndex() == 0)
+					{
+						if (winVid->getPlayType() == WINDOW_PLAY_MOVIE_ONCE)
+						{
+							stopMovie(win);
+						}
+						else if (winVid->getPlayType() == WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME)
+						{
+							pauseMovie(win);
+						}
+					}
 				}
 #endif
 			}
@@ -270,7 +280,7 @@ void WindowVideoManager::update()
 	}
 }
 
-void WindowVideoManager::playMovie( GameWindow *win, AsciiString movieName, WindowVideoPlayType playType )
+Bool WindowVideoManager::playMovie( GameWindow *win, AsciiString movieName, WindowVideoPlayType playType )
 {
 	// if we already have a movie playing for that window, kill it.
 	stopAndRemoveMovie( win );
@@ -279,7 +289,7 @@ void WindowVideoManager::playMovie( GameWindow *win, AsciiString movieName, Wind
 	VideoStreamInterface *videoStream = TheVideoPlayer->open( movieName );
 	if ( videoStream == nullptr )
 	{
-		return;
+		return FALSE;
 	}
 
 	// Create the new buffer
@@ -299,7 +309,7 @@ void WindowVideoManager::playMovie( GameWindow *win, AsciiString movieName, Wind
 			videoStream = nullptr;
 		}
 
-		return;
+		return FALSE;
 	}
 
 	// now that we have everything, create the new WindowVideo Structure
@@ -313,6 +323,7 @@ void WindowVideoManager::playMovie( GameWindow *win, AsciiString movieName, Wind
 
 	m_pauseAllMovies = FALSE;
 	m_stopAllMovies = FALSE;
+	return TRUE;
 }
 
 

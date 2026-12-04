@@ -129,7 +129,7 @@ public:
 	//===============================================================================================
 
 
-	void playMovie( GameWindow *win, AsciiString movieName, WindowVideoPlayType playType );
+	Bool playMovie( GameWindow *win, AsciiString movieName, WindowVideoPlayType playType );
 	void hideMovie( GameWindow *win );							///< If the window becomes hidden while we're playing, stop the movie but test to see if we should resume
 	void pauseMovie( GameWindow *win );							///< Pause a movie and display it's current frame
 	void resumeMovie( GameWindow *win );						///< If a movie has been stopped, resume it.

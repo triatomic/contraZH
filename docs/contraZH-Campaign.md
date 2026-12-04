@@ -76,3 +76,7 @@ buttons sit left of Play there and share the campaign's `CampaignDifficulty` in 
 place them itself; any it lacks are built in the Play button's look.
 * A challenge map colors the player like its `ThePlayer` placeholder when WorldBuilder gives that
 player a color. Maps without one keep the random color.
+
+* The challenge intro holds the last frame of each portrait movie. It can show the large bio
+  portrait when a movie is unavailable.
+* Challenge missions can use opponent-only personas with no campaign selection button.
