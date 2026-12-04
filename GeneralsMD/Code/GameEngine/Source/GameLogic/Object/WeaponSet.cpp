@@ -1138,8 +1138,20 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 
 	if (victim == nullptr)
 	{
-		// Weapon lock is checked first for specific attack- ground powers.  Otherwise, we will reproduce the old behavior
-		// and make only Primary attack the ground.
+		const AIUpdateInterface* ai = obj->getAI();
+		if (ai && ai->forceFiresAllWeapons())
+		{
+			for (Int slot = PRIMARY_WEAPON; slot < WEAPONSLOT_COUNT; ++slot)
+			{
+				const WeaponSlotType wslot = (WeaponSlotType)slot;
+				if (canSlotAttackGround(wslot, cmdSource) && m_weapons[wslot]->hasRequiredTransportOccupants(obj))
+				{
+					m_curWeapon = wslot;
+					return TRUE;
+				}
+			}
+			return FALSE;
+		}
 		m_curWeapon = PRIMARY_WEAPON;
 		return TRUE;
 	}

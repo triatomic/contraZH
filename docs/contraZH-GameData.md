@@ -254,6 +254,7 @@ block next to `TurretsLinked`.
 
 Unlike `TurretsLinked`, this only affects attack ground and skips weapons that cannot hit ground.
 Each turret aims and fires its own ground weapon when ready and in range.
+The active weapon set can attack ground even when its `PRIMARY` slot is empty.
 
 Notes:
 * Attacking a unit or building still picks the single best weapon.
