@@ -176,11 +176,7 @@ RiderChangeContain::~RiderChangeContain()
 */
 Bool RiderChangeContain::isValidContainerFor(const Object* rider, Bool checkCapacity) const
 {
-	if( checkCapacity && isRiderReplacementBlocked() )
-	{
-		return FALSE;
-	}
-
+	// A new boarding order can replace the current rider.
 	if( TransportContain::isValidContainerFor( rider, FALSE ) )
 	{
 		if( m_scuttledOnFrame != 0 )
@@ -206,38 +202,6 @@ Bool RiderChangeContain::isValidContainerFor(const Object* rider, Bool checkCapa
 }
 
 //-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
-Bool RiderChangeContain::isRiderReplacementBlocked() const
-{
-	const RiderChangeContainModuleData *data = getRiderChangeContainModuleData();
-	const ContainedItemsList& riders = getContainList();
-	if( !data->m_preventRiderReplacement || riders.empty() )
-	{
-		return FALSE;
-	}
-
-	const ThingTemplate *payload = TheThingFactory->findTemplate( data->m_initialPayload.name );
-	for( ContainedItemsList::const_iterator it = riders.begin(); it != riders.end(); ++it )
-	{
-		const Object *rider = *it;
-		if( !payload || !rider->isKindOf( KINDOF_INERT ) || !payload->isEquivalentTo( rider->getTemplate() ) )
-		{
-			return TRUE;
-		}
-	}
-	return FALSE;
-}
-
-//-------------------------------------------------------------------------------------------------
-void RiderChangeContain::addToContain( Object *rider )
-{
-	if( isRiderReplacementBlocked() )
-	{
-		return;
-	}
-	TransportContain::addToContain( rider );
-}
-
 //-------------------------------------------------------------------------------------------------
 void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 {
@@ -333,6 +297,10 @@ void RiderChangeContain::onContaining( Object *rider, Bool wasSelected )
 	TransportContain::onContaining( rider, wasSelected );
 
 	m_containing = FALSE;
+	if( m_payloadCreated && data->m_preventRiderReplacement && !rider->isKindOf( KINDOF_INERT ) )
+	{
+		stopPendingBoarding( rider );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------

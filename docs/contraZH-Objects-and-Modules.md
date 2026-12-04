@@ -448,11 +448,11 @@ targets.
 ### PreventRiderReplacement
 
 Set `PreventRiderReplacement = Yes` to make approaching units abandon their
-boarding orders when another rider takes the seat. The seat opens again when
-that rider leaves. An `INERT` rider that matches `InitialPayload` still acts
-as a placeholder, so the first real rider can take its seat.
+boarding orders when another rider takes the seat. A fresh boarding order can
+still replace the current rider. Inert placeholders can board without
+cancelling any orders.
 
-The default is `No`, which allows a new rider to replace the current one.
+The default is `No`, which allows pending boarding orders to continue.
 
 ### SurviveScuttle
 

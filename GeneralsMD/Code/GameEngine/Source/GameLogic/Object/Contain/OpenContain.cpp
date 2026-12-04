@@ -1658,6 +1658,30 @@ void OpenContain::onObjectWantsToEnterOrExit(Object* obj, ObjectEnterExitType wa
 }
 
 //-------------------------------------------------------------------------------------------------
+void OpenContain::stopPendingBoarding( const Object *rider )
+{
+	VecObjectID pending;
+	for( ObjectEnterExitMap::const_iterator it = m_objectEnterExitInfo.begin(); it != m_objectEnterExitInfo.end(); ++it )
+	{
+		if( it->second == WANTS_TO_ENTER && it->first != rider->getID() )
+		{
+			pending.push_back( it->first );
+		}
+	}
+
+	// Leaving the enter state removes the unit from m_objectEnterExitInfo.
+	for( VecObjectID::const_iterator it = pending.begin(); it != pending.end(); ++it )
+	{
+		Object *obj = TheGameLogic->findObjectByID( *it );
+		AIUpdateInterface *ai = obj && !obj->isEffectivelyDead() ? obj->getAI() : nullptr;
+		if( ai && ai->getGoalObject() == getObject() )
+		{
+			ai->aiIdle( ai->getLastCommandSource() );
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void OpenContain::pruneDeadWanters()
 {
 	for (ObjectEnterExitMap::iterator it = m_objectEnterExitInfo.begin(); it != m_objectEnterExitInfo.end(); /*++it*/)
