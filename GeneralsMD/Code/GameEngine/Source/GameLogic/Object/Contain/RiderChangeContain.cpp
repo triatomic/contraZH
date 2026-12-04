@@ -30,6 +30,8 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#define DEFINE_WEAPONSLOTTYPE_NAMES
+
 #define DEFINE_LOCOMOTORSET_NAMES //Gain access to TheLocomotorSetNames[]
 
 #include "Common/Player.h"
@@ -104,7 +106,7 @@ void RiderChangeContainModuleData::parseRiderInfo( INI* ini, void *instance, voi
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-void RiderChangeContainModuleData::parseRiderReloadTransfer( INI* ini, void *instance, void *store, const void* /*userData*/ )
+void RiderChangeContainModuleData::parseRiderReloadTransfer( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
 {
 	RiderInfo *rider = (RiderInfo*)store;
 	RiderReloadTransfer transfer;
