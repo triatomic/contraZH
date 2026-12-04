@@ -212,6 +212,7 @@ public:
   // TheSuperHackers @feature May this object return fire when attacked while the Hold Fire stance is active?
   Bool        m_holdFireAllowsRetaliation;
 	UnsignedInt						m_autoAcquireEnemiesWhenIdle;
+	TargetAcquisitionScanType m_targetAcquisitionScan;
 #ifdef ALLOW_SURRENDER
  	UnsignedInt						m_surrenderDuration;					///< when we surrender, how long we stay surrendered.
 #endif
@@ -621,7 +622,7 @@ public:
 	///< States should call this with calledByAI set true to prevent them from checking every frame
 	///< States that are doing idle checks should call with calledDuringIdle set true so that they check their
 
-	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle );
+	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret = nullptr );
 	Object *getHigherPriorityAircraft(const Object *groundTarget);
 	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
 

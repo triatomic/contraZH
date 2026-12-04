@@ -45,6 +45,9 @@
 #include "GameLogic/SidesList.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/TurretAI.h"
+
+const char* const TheTargetAcquisitionScanNames[] = { "CLOSEST", "AIM", "INHERIT", nullptr };
 
 extern void addIcon(const Coord3D *pos, Real width, Int numFramesDuration, RGBColor color);
 
@@ -180,6 +183,7 @@ static const FieldParse TheAIFieldParseTable[] =
 	{ "AttackIgnoreInsignificantBuildings",	INI::parseBool,nullptr,		offsetof( TAiData, m_attackIgnoreInsignificantBuildings ) },
 
 
+	{ "TargetAcquisitionScan", INI::parseIndexList, TheTargetAcquisitionScanNames, offsetof( TAiData, m_targetAcquisitionScan ) },
 	{ "AttackPriorityDistanceModifier", INI::parseReal,nullptr, offsetof( TAiData, m_attackPriorityDistanceModifier) },
  	{ "MaxRecruitRadius",				INI::parseReal,nullptr,		offsetof( TAiData, m_maxRecruitDistance ) },
 	{ "SkirmishBaseDefenseExtraDistance",	INI::parseReal,nullptr,	offsetof( TAiData, m_skirmishBaseDefenseExtraDistance ) },
@@ -618,7 +622,7 @@ static void priorityFunc(Object *obj, void *userData)
  * Return the closest enemy, according to the qualifiers.
  */
 Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
-														 const AttackPriorityInfo *info, PartitionFilter *optionalFilter)
+														 const AttackPriorityInfo *info, PartitionFilter *optionalFilter, const Vector3 *aimDirection, const TurretAI *scanningTurret)
 {
 
 	if ((qualifiers & CAN_ATTACK) && !me->isAbleToAttack())
@@ -705,7 +709,8 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 
 	filters[numFilters] = nullptr;
 
-	if (info == nullptr || info == TheScriptEngine->getDefaultAttackInfo())
+	const Bool hasAttackPriorities = info != nullptr && info != TheScriptEngine->getDefaultAttackInfo();
+	if (!hasAttackPriorities && !aimDirection)
 	{
 		// No additional attack info, so just return the closest one.
 		Object* o = ThePartitionManager->getClosestObject( me, range, FROM_BOUNDINGSPHERE_2D, filters );
@@ -715,13 +720,61 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	Object *bestEnemy = nullptr;
 	Int			effectivePriority=0;
 	Int			actualPriority=0;
+	const Real nearAimAlignment = 0.9659258f; // Cosine of the 15-degree half-angle.
 	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(me, range, FROM_BOUNDINGSPHERE_2D, filters, ITER_SORTED_NEAR_TO_FAR);
 	MemoryPoolObjectHolder holder(iter);
 	for (Object *theEnemy = iter->first(); theEnemy; theEnemy = iter->next())
 	{
-		Int curPriority = info->getPriority(theEnemy->getTemplate());
+		Int curPriority = hasAttackPriorities ? info->getPriority(theEnemy->getTemplate()) : 1;
 		if (curPriority == 0)
 			continue; // don't attack 0 priority targets.
+
+		if (aimDirection)
+		{
+			Bool inRange = false;
+			if (scanningTurret)
+			{
+				WeaponSlotType lockedSlot = (WeaponSlotType)-1;
+				if (me->isCurWeaponLocked())
+				{
+					me->getCurrentWeapon(&lockedSlot);
+				}
+				for (Int i = 0; i < WEAPONSLOT_COUNT; ++i)
+				{
+					const WeaponSlotType slot = (WeaponSlotType)i;
+					if ((lockedSlot == (WeaponSlotType)-1 || slot == lockedSlot) &&
+						me->getWeaponInWeaponSlot(slot) && scanningTurret->isWeaponSlotOnTurret(slot) &&
+						me->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, theEnemy, CMD_FROM_AI, slot) == ATTACKRESULT_POSSIBLE)
+					{
+						inRange = true;
+						break;
+					}
+				}
+			}
+			else
+			{
+				inRange = me->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, theEnemy, CMD_FROM_AI) == ATTACKRESULT_POSSIBLE;
+			}
+			if (!inRange)
+			{
+				continue;
+			}
+
+			const Coord3D *origin = me->getPosition();
+			const Coord3D *target = theEnemy->getPosition();
+			const Vector3 offset(target->x - origin->x, target->y - origin->y, target->z - origin->z);
+			const Real length = offset.Length();
+			const Real alignment = length > 0.0f ? Vector3::Dot_Product(*aimDirection, offset) / length : -2.0f;
+			if (alignment >= nearAimAlignment)
+			{
+				return theEnemy;
+			}
+			if (!bestEnemy)
+			{
+				bestEnemy = theEnemy;
+			}
+			continue;
+		}
 
 		/* check for garrisoned buildings/vehicles & see if a higher priority unit is inside. */
 		ContainModuleInterface* contain = theEnemy->getContain();
@@ -958,6 +1011,7 @@ m_guardEnemyReturnScanRate(LOGICFRAMES_PER_SECOND),
 m_wallHeight(0),
 m_alertRangeModifier(0),
 m_aggressiveRangeModifier(0),
+m_targetAcquisitionScan(TARGET_ACQUISITION_CLOSEST),
 m_attackPriorityDistanceModifier(0),
 m_maxRecruitDistance(0),
 m_skirmishBaseDefenseExtraDistance(0),

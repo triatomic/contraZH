@@ -42,6 +42,8 @@ class BuildListInfo;
 class CommandButton;
 class Object;
 class PartitionFilter;
+class Vector3;
+class TurretAI;
 class Path;
 class Pathfinder;
 class Player;
@@ -138,6 +140,15 @@ public:
 
 
 
+enum TargetAcquisitionScanType
+{
+	TARGET_ACQUISITION_CLOSEST,
+	TARGET_ACQUISITION_AIM,
+	TARGET_ACQUISITION_INHERIT
+};
+
+extern const char* const TheTargetAcquisitionScanNames[];
+
 class TAiData : public Snapshot
 {
 public:
@@ -184,6 +195,7 @@ public:
 		 100 feet, the effective priority for tank is 9 (10-(100/100), and the
 		 effective priority for powerplant is 8 (15 -(700/100).  So the tanks
 		 would be attacked first because their distance weighted priority is greater. */
+	TargetAcquisitionScanType m_targetAcquisitionScan;
 	Real m_attackPriorityDistanceModifier; // Distance to reduce a relative AttackPriority by 1.
 
 
@@ -268,7 +280,7 @@ public:
 		IGNORE_ATTACK_PRIORITY_DISTANCE = 1 << 6
 	};
 	Object *findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
-		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr);
+		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, const Vector3 *aimDirection=nullptr, const TurretAI *scanningTurret=nullptr);
 
 	Object *findClosestRepulsor( const Object *me, Real range);
 
