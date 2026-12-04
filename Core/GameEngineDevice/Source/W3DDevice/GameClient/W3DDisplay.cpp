@@ -2437,20 +2437,12 @@ AGAIN:
   	//
 	//PredictiveLODOptimizerClass::Optimize_LODs( 5000 );
 
-#if !defined(GENONLINE)
-	Bool freezeTime = TheFramePacer->isTimeFrozen() || TheFramePacer->isGameHalted();
-
-#endif
 	/// @todo: I'm assuming the first view is our main 3D view.
 	W3DView *primaryW3DView=(W3DView *)getFirstView();
 
-#if defined(GENONLINE)
 	const Bool freezeTime = TheFramePacer->isTimeFrozen();
 
 	if ((!freezeTime || TheFramePacer->isGameHalted()) && TheScriptEngine->isTimeFast())
-#else
-	if (!freezeTime && TheScriptEngine->isTimeFast())
-#endif
 	{
 		return;
 	}
@@ -2723,11 +2715,7 @@ AGAIN:
 
 		if (TheScriptEngine->isTimeFrozenDebug() || TheScriptEngine->isTimeFrozenScript() || TheGameLogic->isGamePaused())
 		{
-#if defined(GENONLINE)
 			break; // We're frozen for debug or for pause, and need to break out of the loop.
-#else
-			freezeTime = false; // We're frozen for debug or for pause, and need to continue out of the loop.
-#endif
 		}
 
 	} while (freezeTime && !TheTacticalView->isCameraMovementFinished());

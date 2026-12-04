@@ -3,6 +3,15 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Scripted camera moves keep their length at any frame rate
+
+Scripted camera rotate, zoom and pitch moves take as long as the map script sets when
+the game draws faster than it simulates, as waypoint moves already did. Before, a two second
+rotation took one second at 60 fps and half a second at 120 fps. A camera turning toward an
+object also turns at the same pace at any frame rate. A LAN game no longer hangs when a player
+lags during a scripted camera move. This changes what is drawn and how long scripts wait for
+a camera move to finish.
+
 ## Tank bunkers accept orders after a selected rider enters
 
 When a selected rider enters a tank bunker, the bunker becomes the sole selection

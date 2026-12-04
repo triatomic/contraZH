@@ -4288,10 +4288,19 @@ static Real makeQuadraticS(Real t)
 }
 
 // ------------------------------------------------------------------------------------------------
+// Scripted rotate, zoom and pitch count logic frames of elapsed time, so they last as long as authored at any render rate.
+// ------------------------------------------------------------------------------------------------
+static Real cameraFrameStep()
+{
+	return TheFramePacer->getLogicTimeStepMilliseconds(FramePacer::IgnoreFrozenTime) / TheW3DFrameLengthInMsec;
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void W3DView::rotateCameraOneFrame()
 {
-	m_rcInfo.curFrame++;
+	const Real frameStep = cameraFrameStep();
+	m_rcInfo.curFrame += frameStep;
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_rcInfo.curFrame >= m_rcInfo.numFrames + m_rcInfo.numHoldFrames) {
 			removeScriptedState(Scripted_Rotate);
@@ -4328,7 +4337,15 @@ void W3DView::rotateCameraOneFrame()
 					Real factor = m_rcInfo.ease(((Real)m_rcInfo.curFrame)/m_rcInfo.numFrames);
 					Real angleDiff = angle - m_angle;
 					normAngle(angleDiff);
-					angleDiff *= factor;
+
+					// The turn compounds on every call, so the factor is scaled to the part of a frame this call covers.
+					Real blend = factor;
+					if (factor < 1.0f)
+					{
+						blend = 1.0f - WWMath::Powf(1.0f - factor, frameStep);
+					}
+
+					angleDiff *= blend;
 					View::setAngle(m_angle + angleDiff);
 					m_timeMultiplier = m_rcInfo.startTimeMultiplier + REAL_TO_INT_FLOOR(0.5 + (m_rcInfo.endTimeMultiplier-m_rcInfo.startTimeMultiplier)*factor);
 				}
@@ -4348,6 +4365,12 @@ void W3DView::rotateCameraOneFrame()
 	}
 
 
+	// A fractional step can pass the last eased frame.
+	if (m_rcInfo.curFrame >= m_rcInfo.numFrames)
+	{
+		m_timeMultiplier = m_rcInfo.endTimeMultiplier;
+	}
+
 	if (m_rcInfo.curFrame >= m_rcInfo.numFrames + m_rcInfo.numHoldFrames) {
 		removeScriptedState(Scripted_Rotate);
 		m_freezeTimeForCameraMovement = false;
@@ -4362,7 +4385,7 @@ void W3DView::rotateCameraOneFrame()
 // ------------------------------------------------------------------------------------------------
 void W3DView::zoomCameraOneFrame()
 {
-	m_zcInfo.curFrame++;
+	m_zcInfo.curFrame += cameraFrameStep();
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_zcInfo.curFrame >= m_zcInfo.numFrames) {
 			removeScriptedState(Scripted_Zoom);
@@ -4388,7 +4411,7 @@ void W3DView::zoomCameraOneFrame()
 // ------------------------------------------------------------------------------------------------
 void W3DView::pitchCameraOneFrame()
 {
-	m_pcInfo.curFrame++;
+	m_pcInfo.curFrame += cameraFrameStep();
 	if (TheGlobalData->m_disableCameraMovement) {
 		if (m_pcInfo.curFrame >= m_pcInfo.numFrames) {
 			removeScriptedState(Scripted_Pitch);
