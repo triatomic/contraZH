@@ -113,7 +113,8 @@ void CrateCollide::onCollide( Object *other, const Coord3D *, const Coord3D * )
 	// If the crate can be picked up, perform the game logic and destroy the crate.
 	if( isValidToExecute( other ) )
 	{
-		if( executeCrateBehavior( other ) )
+		const Bool executed = executeCrateBehavior( other );
+		if( executed )
 		{
 			if( modData->m_executeFX != nullptr )
 			{
@@ -123,6 +124,11 @@ void CrateCollide::onCollide( Object *other, const Coord3D *, const Coord3D * )
 			}
 
 			TheGameLogic->destroyObject( getObject() );
+		}
+
+		if( !executed && isSalvageCrateCollide() )
+		{
+			return;
 		}
 
 		// play animation in the world at this spot if there is one

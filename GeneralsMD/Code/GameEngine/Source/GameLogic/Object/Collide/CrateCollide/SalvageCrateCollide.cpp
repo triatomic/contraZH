@@ -77,6 +77,7 @@ Bool SalvageCrateCollide::isValidToExecute( const Object *other ) const
 //-------------------------------------------------------------------------------------------------
 Bool SalvageCrateCollide::executeCrateBehavior( Object *other )
 {
+	const SalvageCrateCollideModuleData *md = getSalvageCrateCollideModuleData();
 	if( eligibleForArmorSet(other) )// No percent chance on this one, if you can get it, you get it.
 	{
 		doArmorSet(other);
@@ -102,16 +103,27 @@ Bool SalvageCrateCollide::executeCrateBehavior( Object *other )
 		//soundToPlay.setObjectID( other->getID() );
 		//TheAudio->addAudioEvent( &soundToPlay );
 	}
-	else if( eligibleForLevel( other ) && testLevelChance() )
+	else if( eligibleForLevel( other )
+		&& (md->m_pickupOnNoEffect || other->getExperienceTracker()->canGainExpForLevel( 1 ))
+		&& testLevelChance() )
 	{
 		doLevelGain( other );
 
 		//Sound will play in
 		//soundToPlay = TheAudio->getMiscAudio()->m_unitPromoted;
 	}
-	else // just assume the testMoneyChance
+	else
 	{
-		doMoney( other );
+		if( !md->m_pickupOnNoEffect && (md->m_moneyChance <= 0.0f || md->m_maximumMoney <= 0) )
+		{
+			return FALSE;
+		}
+
+		if( !doMoney( other ) && !md->m_pickupOnNoEffect )
+		{
+			return FALSE;
+		}
+
 		AudioEventRTS soundToPlay = TheAudio->getMiscAudio()->m_crateMoney;
 		soundToPlay.setObjectID( other->getID() );
 		TheAudio->addAudioEvent(&soundToPlay);
@@ -268,7 +280,7 @@ void SalvageCrateCollide::doLevelGain( Object *other )
 }
 
 // ------------------------------------------------------------------------------------------------
-void SalvageCrateCollide::doMoney( Object *other )
+Bool SalvageCrateCollide::doMoney( Object *other )
 {
 	const SalvageCrateCollideModuleData *md = getSalvageCrateCollideModuleData();
 
@@ -292,6 +304,8 @@ void SalvageCrateCollide::doMoney( Object *other )
 		Color color = other->getControllingPlayer()->getPlayerColor() | GameMakeColor( 0, 0, 0, 230 );
 		TheInGameUI->addFloatingText( moneyString, &pos, color );
 	}
+
+	return money > 0;
 }
 
 // ------------------------------------------------------------------------------------------------
