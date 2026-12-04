@@ -445,6 +445,22 @@ targets.
 
 ## RiderChangeContain
 
+### Rider weapon reload transfer
+
+`Rider1ReloadTransfer` through `Rider16ReloadTransfer` are optional,
+repeatable fields. Each line names a rider weapon slot followed by a container
+weapon slot for that rider's weapon set.
+
+```ini
+Rider4ReloadTransfer = PRIMARY TERTIARY
+Rider4ReloadTransfer = SECONDARY SECONDARY
+```
+
+Ammo and the next-shot time transfer to the container when the rider boards and
+back to the rider on exit. A shot after the transfer uses the firing weapon's
+reload settings. Each slot can appear only once on its side of a rider's
+mapping. Both mapped slots must have a weapon for that pair to transfer.
+
 Two opt-in fields on the combat bike contain module, both default `No`.
 
 ### SurviveScuttle

@@ -771,6 +771,20 @@ public:
 	void transferNextShotStatsFrom( const Weapon &weapon );
 
 	void transferReloadStateFrom( const Weapon &weapon, Real clipPercentage = 0.0);
+	struct ReloadState
+	{
+		ReloadState() : m_valid(FALSE) {}
+
+		Bool m_valid;
+		WeaponStatus m_status;
+		UnsignedInt m_ammo;
+		UnsignedInt m_nextShot;
+		UnsignedInt m_reloadStarted;
+		UnsignedInt m_roundStart;
+		UnsignedInt m_roundFrames;
+	};
+	ReloadState getReloadState() const;
+	void setReloadState( const ReloadState& state );
 
 	// The object whose position and bounding circle weapon range is measured from: an add-on whose
 	// container sets AddOnWeaponRangeFromCenter answers with that container, otherwise the source
