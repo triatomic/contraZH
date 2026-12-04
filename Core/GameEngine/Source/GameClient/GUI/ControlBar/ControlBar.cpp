@@ -1201,6 +1201,7 @@ ControlBar::ControlBar()
 	m_generalsScreenAnimate = nullptr;
 	m_animateWindowManagerForGenShortcuts = nullptr;
 	m_flash = FALSE;
+	m_commandFlashTimeAccumulator = 0.0f;
 	m_toggleButtonUpIn = nullptr;
 	m_toggleButtonUpOn = nullptr;
 	m_toggleButtonUpPushed = nullptr;
@@ -1321,6 +1322,7 @@ void ControlBar::adoptFrom( ControlBar *from )
 
 	// the flash counts live on the adopted buttons
 	m_flash = from->m_flash;
+	m_commandFlashTimeAccumulator = from->m_commandFlashTimeAccumulator;
 
 	// the logic side keeps the focus it was sent, so the new row must show and remember the same one
 	m_smartSelectionGroups = from->m_smartSelectionGroups;
@@ -1813,43 +1815,43 @@ void ControlBar::update()
 
 
 	// check flashing
-#if defined(GENONLINE)
-	// GenOnline @bugfix arcticdolphin 09/12/2026 The update runs every render, so each flash frame of 10 base frames steps only once.
-	static UnsignedInt s_lastFlashFrame = ~0u;
-	const UnsignedInt flashFrame = TheGameClient->getFrame();
-	const Bool flashStep = flashFrame % ConvertBaseFramesToFrames(10) == 0 && flashFrame != s_lastFlashFrame;
-	if (flashStep)
-		s_lastFlashFrame = flashFrame;
-#endif
 	if( m_flash )
 	{
-		// go through all the command buttons to see which one needs to flash
-		for( Int i = 0; i < MAX_COMMANDS_PER_SET; ++i )
+		// TheSuperHackers @tweak bobtista 12/11/2026 Flash on a wall-clock cycle so the rate is independent of render frame rate and logic time scale.
+		const Real flashIntervalSeconds = 10.0f / (Real)BaseFps;
+		m_commandFlashTimeAccumulator += TheFramePacer->getUpdateTime();
+		const Bool flashStep = m_commandFlashTimeAccumulator >= flashIntervalSeconds;
+		while( m_commandFlashTimeAccumulator >= flashIntervalSeconds )
 		{
-			GameWindow *button = m_commandWindows[ i ];
-			if( button != nullptr)
+			m_commandFlashTimeAccumulator -= flashIntervalSeconds;
+		}
+
+		if( flashStep )
+		{
+			// go through all the command buttons to see which one needs to flash
+			for( Int i = 0; i < MAX_COMMANDS_PER_SET; ++i )
 			{
-				const CommandButton *commandButton = (const CommandButton *)GadgetButtonGetData(button);
-				if( commandButton != nullptr )
+				GameWindow *button = m_commandWindows[ i ];
+				if( button != nullptr)
 				{
-#if defined(GENONLINE)
-					if( commandButton->getFlashCount() > 0 && flashStep )
-#else
-					if( commandButton->getFlashCount() > 0 && TheGameClient->getFrame() % 10 == 0 )
-#endif
+					const CommandButton *commandButton = (const CommandButton *)GadgetButtonGetData(button);
+					if( commandButton != nullptr )
 					{
-						if( commandButton->getFlashCount() % 2 == 0 )
+						if( commandButton->getFlashCount() > 0 )
 						{
-							commandButton->setFlashCount(commandButton->getFlashCount() - 1);
-							button->winSetStatus( WIN_STATUS_FLASHING );
-						}
-						else
-						{
-							commandButton->setFlashCount(commandButton->getFlashCount() - 1);
-							button->winClearStatus( WIN_STATUS_FLASHING );
-							if( commandButton->getFlashCount() == 0 )
+							if( commandButton->getFlashCount() % 2 == 0 )
 							{
-								setFlash( FALSE );
+								commandButton->setFlashCount(commandButton->getFlashCount() - 1);
+								button->winSetStatus( WIN_STATUS_FLASHING );
+							}
+							else
+							{
+								commandButton->setFlashCount(commandButton->getFlashCount() - 1);
+								button->winClearStatus( WIN_STATUS_FLASHING );
+								if( commandButton->getFlashCount() == 0 )
+								{
+									setFlash( FALSE );
+								}
 							}
 						}
 					}
