@@ -95,7 +95,7 @@ void ControlBar::updateBeaconButton()
 {
 	static NameKeyType beaconPlacementButtonID = NAMEKEY("ControlBar.wnd:ButtonPlaceBeacon");
 	GameWindow *win = TheWindowManager->winGetWindowFromId(nullptr, beaconPlacementButtonID);
-	if (!win || win->winIsHidden())
+	if (!win)
 	{
 		return;
 	}

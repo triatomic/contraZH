@@ -3635,6 +3635,10 @@ void ControlBar::setControlBarSchemeByPlayer(Player *p)
 			buttonPlaceBeacon->winHide(
 			(TheGameLogic->getGameMode() != GAME_LAN && TheGameLogic->getGameMode() != GAME_INTERNET) ||
 			!TheGameInfo->isMultiPlayer());
+
+		// the button keeps its state from the last match
+		updateBeaconButton();
+
 		if (buttonIdleWorker)
 			buttonIdleWorker->winHide(FALSE);
 		if (buttonGeneral)
