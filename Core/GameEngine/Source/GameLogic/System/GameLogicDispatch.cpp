@@ -2909,9 +2909,36 @@ bool GameLogic::onPlaceBeacon(MAYBE_UNUSED GameMessage *msg)
 	return true;
 }
 
+static void collectBeacon( Object *obj, void *userData )
+{
+	if (BeaconClientUpdate::isBeacon( obj ))
+	{
+		((std::vector<Object *> *)userData)->push_back( obj );
+	}
+}
+
 bool GameLogic::onRemoveBeacon(MAYBE_UNUSED GameMessage *msg)
 {
 	Player *msgPlayer = getMessagePlayer(msg);
+
+	// a TRUE argument removes every beacon of the player, whatever is selected
+	if (msg->getArgumentCount() >= 1 && msg->getArgument( 0 )->boolean)
+	{
+		std::vector<Object *> beacons;
+		msgPlayer->iterateObjects( collectBeacon, &beacons );
+		for (std::vector<Object *>::const_iterator it = beacons.begin(); it != beacons.end(); ++it)
+		{
+			destroyObject( *it );
+		}
+
+		if (!beacons.empty())
+		{
+			TheControlBar->markUIDirty();
+		}
+
+		return true;
+	}
+
 	AIGroupPtr allSelectedObjects = TheAI->createGroup();
 #if RETAIL_COMPATIBLE_AIGROUP
 	msgPlayer->getCurrentSelectionAsAIGroup(allSelectedObjects); // need to act on all objects, so we can hide teammates' beacons.

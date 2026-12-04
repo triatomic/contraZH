@@ -39,10 +39,71 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/GadgetPushButton.h"
 #include "GameClient/GadgetTextEntry.h"
+#include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Module/BeaconClientUpdate.h"
 #include "GameLogic/Object.h"
+
+//-------------------------------------------------------------------------------------------------
+/** A layout without a Delete All button gets one in the lower half of its Delete button */
+//-------------------------------------------------------------------------------------------------
+static GameWindow *findOrCreateDeleteAllButton()
+{
+	static NameKeyType deleteAllButtonID = NAMEKEY("ControlBar.wnd:ButtonDeleteAllBeacons");
+	static NameKeyType deleteButtonID = NAMEKEY("ControlBar.wnd:ButtonDeleteBeacon");
+
+	GameWindow *button = TheWindowManager->winGetWindowFromId(nullptr, deleteAllButtonID);
+	if (button)
+	{
+		return button;
+	}
+
+	GameWindow *style = TheWindowManager->winGetWindowFromId(nullptr, deleteButtonID);
+	if (!style || !style->winGetParent())
+	{
+		return nullptr;
+	}
+
+	Int x, y, width, height;
+	style->winGetPosition(&x, &y);
+	style->winGetSize(&width, &height);
+	const Int upperHeight = height / 2;
+
+	WinInstanceData instData;
+	instData.init();
+	BitSet(instData.m_style, GWS_PUSH_BUTTON | GWS_MOUSE_TRACK);
+	const UnsignedInt status = WIN_STATUS_ENABLED | (style->winGetStatus() &
+		(WIN_STATUS_IMAGE | WIN_STATUS_NO_FOCUS | WIN_STATUS_WRAP_CENTERED | WIN_STATUS_ON_MOUSE_DOWN));
+	button = TheWindowManager->gogoGadgetPushButton(style->winGetParent(), status, x, y + upperHeight, width, height - upperHeight,
+		&instData, style->winGetFont(), FALSE);
+	if (!button)
+	{
+		return nullptr;
+	}
+
+	style->winSetSize(width, upperHeight);
+	button->winSetWindowId(deleteAllButtonID);
+	for (Int i = 0; i < MAX_DRAW_DATA; ++i)
+	{
+		button->winSetEnabledImage(i, style->winGetEnabledImage(i));
+		button->winSetEnabledColor(i, style->winGetEnabledColor(i));
+		button->winSetEnabledBorderColor(i, style->winGetEnabledBorderColor(i));
+		button->winSetDisabledImage(i, style->winGetDisabledImage(i));
+		button->winSetDisabledColor(i, style->winGetDisabledColor(i));
+		button->winSetDisabledBorderColor(i, style->winGetDisabledBorderColor(i));
+		button->winSetHiliteImage(i, style->winGetHiliteImage(i));
+		button->winSetHiliteColor(i, style->winGetHiliteColor(i));
+		button->winSetHiliteBorderColor(i, style->winGetHiliteBorderColor(i));
+	}
+	button->winSetEnabledTextColors(style->winGetEnabledTextColor(), style->winGetEnabledTextBorderColor());
+	button->winSetDisabledTextColors(style->winGetDisabledTextColor(), style->winGetDisabledTextBorderColor());
+	button->winSetHiliteTextColors(style->winGetHiliteTextColor(), style->winGetHiliteTextBorderColor());
+	GadgetButtonSetText( button, TheGameText->fetchOrSubstitute( "GUI:DeleteAllBeacons", L"Delete All" ) );
+
+	return button;
+}
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -51,6 +112,12 @@ void ControlBar::populateBeacon( Object *beacon )
 
 	// set the portrait for the thing being constructed
 	setPortraitByObject( beacon );
+
+	GameWindow *deleteAllWin = findOrCreateDeleteAllButton();
+	if (deleteAllWin)
+	{
+		deleteAllWin->winEnable( beacon->isLocallyControlled() );
+	}
 
 	static NameKeyType textID = NAMEKEY("ControlBar.wnd:EditBeaconText");
 	static NameKeyType staticTextID = NAMEKEY("ControlBar.wnd:StaticTextBeaconLabel");

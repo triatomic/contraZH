@@ -393,6 +393,7 @@ WindowMsgHandledType ControlBarSystem( GameWindow *window, UnsignedInt msg,
 			GameWindow *control = (GameWindow *)mData1;
 			static NameKeyType beaconPlacementButtonID = NAMEKEY("ControlBar.wnd:ButtonPlaceBeacon");
 			static NameKeyType beaconDeleteButtonID = NAMEKEY("ControlBar.wnd:ButtonDeleteBeacon");
+			static NameKeyType beaconDeleteAllButtonID = NAMEKEY("ControlBar.wnd:ButtonDeleteAllBeacons");
 			static NameKeyType beaconClearTextButtonID = NAMEKEY("ControlBar.wnd:ButtonClearBeaconText");
 			static NameKeyType beaconGeneralButtonID = NAMEKEY("ControlBar.wnd:ButtonGeneral");
 //			static NameKeyType buttonSmallID = NAMEKEY("ControlBar.wnd:ButtonSmall");
@@ -415,6 +416,11 @@ WindowMsgHandledType ControlBarSystem( GameWindow *window, UnsignedInt msg,
 			else if( controlID == beaconDeleteButtonID && TheGameLogic->isInMultiplayerGame() )
 			{
 				TheMessageStream->appendMessage( GameMessage::MSG_REMOVE_BEACON );
+			}
+			else if( controlID == beaconDeleteAllButtonID && TheGameLogic->isInMultiplayerGame() )
+			{
+				GameMessage *removeAllMsg = TheMessageStream->appendMessage( GameMessage::MSG_REMOVE_BEACON );
+				removeAllMsg->appendBooleanArgument( TRUE );
 			}
 			else if( controlID == beaconClearTextButtonID && TheGameLogic->isInMultiplayerGame() )
 			{

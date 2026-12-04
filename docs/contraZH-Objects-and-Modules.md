@@ -254,6 +254,18 @@ so the model named in its draw module is the whole visual.
 the local player owns, with its bottom centre `BubbleHeight` world units above the beacon.
 A click on the image selects the beacon, which opens its text entry on the control bar.
 
+### Delete All button
+
+The beacon panel of the control bar has a Delete All button beside Delete. It removes every
+beacon the player has placed. It is greyed out while an ally's beacon is selected.
+
+A `ControlBar.wnd` that defines a push button named `ControlBar.wnd:ButtonDeleteAllBeacons`
+inside `ControlBar.wnd:BeaconWindow` places the button itself. Without one the game splits
+`ButtonDeleteBeacon` in two and puts Delete All in the lower half, with the same images and font.
+
+The label comes from `GUI:DeleteAllBeacons` and reads "Delete All" when the string file has no
+such entry.
+
 ## Object.ini
 
 ### Conditional weapon sync
