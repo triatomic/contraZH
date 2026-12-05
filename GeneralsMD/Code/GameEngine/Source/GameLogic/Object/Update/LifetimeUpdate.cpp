@@ -30,6 +30,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/GameUtility.h"
 #include "Common/RandomValue.h"
 #include "Common/Player.h"
 #include "Common/Xfer.h"
@@ -106,11 +107,25 @@ Bool LifetimeUpdate::showProgressBar(void) const
 	{
 		return FALSE;
 	}
+	const Player* player = getObject()->getControllingPlayer();
+	if (data->m_progressBarVisibility != LifetimeUpdateModuleData::PROGRESS_BAR_ALL)
+	{
+		const Player* viewer = rts::getObservedOrLocalPlayer_Safe();
+		UnsignedInt audience = LifetimeUpdateModuleData::PROGRESS_BAR_OBSERVERS;
+		if (viewer && !viewer->isPlayerObserver())
+		{
+			audience = viewer == player ? LifetimeUpdateModuleData::PROGRESS_BAR_OWNER :
+				1U << viewer->getRelationship(getObject()->getTeam());
+		}
+		if (!(data->m_progressBarVisibility & audience))
+		{
+			return FALSE;
+		}
+	}
 	if (!data->m_progressBarUpgrade || getObject()->hasUpgrade(data->m_progressBarUpgrade))
 	{
 		return TRUE;
 	}
-	const Player* player = getObject()->getControllingPlayer();
 	return player && player->hasUpgradeComplete(data->m_progressBarUpgrade);
 }
 
