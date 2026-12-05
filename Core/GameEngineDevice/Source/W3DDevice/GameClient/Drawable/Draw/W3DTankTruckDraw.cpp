@@ -604,7 +604,7 @@ void W3DTankTruckDraw::updateTreadPods()
 	chassis.Get_Orthogonal_Inverse(chassisInverse);
 
 	Real steering = (Int)physics->getTurning() * locomotor->getWheelTurnAngle();
-	if (physics->getForwardSpeed2D() < 0.0f)
+	if (locomotor->isMovingBackwards())
 	{
 		steering = -steering;
 	}
