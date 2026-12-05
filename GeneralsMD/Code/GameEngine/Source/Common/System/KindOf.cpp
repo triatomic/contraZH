@@ -211,6 +211,7 @@ const char* const KindOfMaskType::s_bitNameList[] =
 	"NOT_MILITARY",
 	"IMMUNE_TO_PULL",
 	"IGNORES_AI_BUILD_SAFETY",
+	"FANATIC",
 
 	nullptr
 };

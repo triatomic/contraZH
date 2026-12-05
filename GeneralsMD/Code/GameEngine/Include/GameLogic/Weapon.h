@@ -520,7 +520,7 @@ protected:
 	VeterancyLevel getEffectiveFXVeterancy(const Object* sourceObj) const;
 
 	// actually deal out the damage.
-	void dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation) const;
+	void dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation, const class Player *trainingSourceOwner) const;
 	void trimOldHistoricDamage() const;
 	void trimTriggeredHistoricDamage() const;
 	void processHistoricDamage(const Object* source, const Coord3D* pos) const;
@@ -545,6 +545,9 @@ private:
 	AsciiString m_laserBoneName;						///< Where to put the laser object
 	Real m_primaryDamage;										///< primary damage amount (nominal/max when variance is used)
 	Real m_primaryDamageVariance;						///< if nonzero, actual primary damage is randomly reduced by up to this much (from Min:/Max: definition)
+	UnsignedInt m_fanaticExperienceSources;
+	Int m_fanaticExperience;
+	Real m_fanaticExperienceRadius;
 	Real m_primaryDamageRadius;							///< primary damage radius range
 	Real m_secondaryDamage;									///< secondary damage amount (nominal/max when variance is used)
 	Real m_secondaryDamageVariance;					///< if nonzero, actual secondary damage is randomly reduced by up to this much (from Min:/Max: definition)
@@ -1018,7 +1021,7 @@ protected:
 
 	void deleteAllDelayedDamage();
 	void resetWeaponTemplates();
-	void setDelayedDamage(const WeaponTemplate *weapon, const Coord3D* pos, UnsignedInt whichFrame, ObjectID sourceID, ObjectID victimID, const WeaponBonus& bonus);
+	void setDelayedDamage(const WeaponTemplate *weapon, const Coord3D* pos, UnsignedInt whichFrame, ObjectID sourceID, ObjectID victimID, const WeaponBonus& bonus, const class Player *trainingSourceOwner);
 
 private:
 
@@ -1034,6 +1037,7 @@ private:
 		const WeaponTemplate *m_delayedWeapon;			///< if delayed damage is pending, the weapon to deal the damage
 		Coord3D m_delayDamagePos;										///< where to do the delay damage when it's time
 		UnsignedInt m_delayDamageFrame;							///< frames we do the damage
+		const class Player *m_trainingSourceOwner;
 		ObjectID m_delaySourceID;										///< who dealt the damage (by ID since it might be dead due to delay)
 		ObjectID m_delayIntendedVictimID;						///< who the damage was intended for (or zero if no specific target)
 		WeaponBonus m_bonus;												///< the weapon bonus to use
