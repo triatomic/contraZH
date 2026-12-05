@@ -37,7 +37,7 @@ public:
 	// virtual destructor prototype provided by memory pool declaration
 
 	//stop contained drones from attacking
-	virtual void privateAttackPosition(const Coord3D* pos, Int maxShotsToFire, CommandSourceType cmdSource) override;						///< attack given spot
+	virtual void privateAttackPosition(const Coord3D* pos, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder) override;						///< attack given spot
 
 	bool isLanding();
 

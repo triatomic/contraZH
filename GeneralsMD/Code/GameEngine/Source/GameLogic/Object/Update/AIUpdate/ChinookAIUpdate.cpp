@@ -1449,14 +1449,14 @@ void ChinookAIUpdate::xfer( Xfer *xfer )
 
   // version
   XferVersion currentVersion = 2;
-  XferVersion version = currentVersion;
-  xfer->xferVersion( &version, currentVersion );
+  XferVersion version = m_hasPendingCommand && m_pendingCommand.isContainerFireOrderSuppressed() ? 3 : currentVersion;
+  xfer->xferVersion( &version, 3 );
 	// extend base class
 	SupplyTruckAIUpdate::xfer(xfer);
 
 	xfer->xferBool(&m_hasPendingCommand);
 	if (m_hasPendingCommand) {
-		m_pendingCommand.doXfer(xfer);
+		m_pendingCommand.doXfer(xfer, version >= 3);
 	}
 	xfer->xferUser(&m_flightStatus, sizeof(m_flightStatus));
 	xfer->xferObjectID(&m_airfieldForHealing);
@@ -1523,14 +1523,14 @@ void ChinookAIUpdate::privateIdle(CommandSourceType cmdSource)
 /**
  * Attack given object
  */
-void ChinookAIUpdate::privateAttackObject(Object* victim, Int maxShotsToFire, CommandSourceType cmdSource)
+void ChinookAIUpdate::privateAttackObject(Object* victim, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder)
 {
 
 	if (!getObject()->isKindOf(KINDOF_CAN_ATTACK))
 		return;
 
   ContainModuleInterface* contain = getObject()->getContain();
-	if( contain != nullptr )
+	if( !suppressContainerFireOrder && contain != nullptr )
 	{
 		// As an extension of the normal attack, I may want to tell my passengers to attack
 		// too, but only if this is a direct command.  (As opposed to a passive acquire)
@@ -1580,7 +1580,7 @@ void ChinookAIUpdate::privateAttackObject(Object* victim, Int maxShotsToFire, Co
 		}
 	}
 
-	AIUpdateInterface::privateAttackObject(victim, maxShotsToFire, cmdSource);
+	AIUpdateInterface::privateAttackObject(victim, maxShotsToFire, cmdSource, suppressContainerFireOrder);
 }
 
 
@@ -1732,14 +1732,14 @@ void ChinookAIUpdate::privateForceAttackObject( Object *victim, Int maxShotsToFi
 /**
  * Attack given position
  */
-void ChinookAIUpdate::privateAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
+void ChinookAIUpdate::privateAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder )
 {
 
 	if (!getObject()->isKindOf(KINDOF_CAN_ATTACK))
 		return;
 
 	ContainModuleInterface* contain = getObject()->getContain();
-	if( contain != nullptr )
+	if( !suppressContainerFireOrder && contain != nullptr )
 	{
 		// As an extension of the normal attack, I may want to tell my passengers to attack
 		// too, but only if this is a direct command.  (As opposed to a passive acquire)
@@ -1822,7 +1822,7 @@ void ChinookAIUpdate::privateAttackPosition( const Coord3D *pos, Int maxShotsToF
 		}
 	}
 
-	AIUpdateInterface::privateAttackPosition(pos, maxShotsToFire, cmdSource);
+	AIUpdateInterface::privateAttackPosition(pos, maxShotsToFire, cmdSource, suppressContainerFireOrder);
 }
 
 //------------------------------------------------------------------------------------------------

@@ -76,3 +76,7 @@ has no firing object to scale the round with.
 non-gradual weapon drops the timer, and it restarts on the next shot.
 - Modules that derive a shot index from the clip (`FireWeaponAdvancedUpdate`, `KodiakUpdate` scatter patterns)
 assume a clip that only drains, so their sequence restarts as rounds come back.
+
+## SuppressContainerFireOrder
+
+Set `SuppressContainerFireOrder = Yes` in a `Weapon` definition to keep explicit fire commands for that weapon from ordering the parent unit’s passengers, riders, and add-ons to attack the same target. For the Immolator, set it on the firewall weapon. The default is `No`. Ordinary attack orders and automatic target acquisition work as before.

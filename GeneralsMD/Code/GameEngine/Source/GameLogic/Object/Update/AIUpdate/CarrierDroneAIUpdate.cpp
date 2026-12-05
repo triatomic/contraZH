@@ -70,10 +70,10 @@ CarrierDroneAIUpdate::CarrierDroneAIUpdate(Thing* thing, const ModuleData* modul
 // -------------------------------------------------------------------------
 // -------------------------------------------------------------------------
 
-void CarrierDroneAIUpdate::privateAttackPosition(const Coord3D* pos, Int maxShotsToFire, CommandSourceType cmdSource)
+void CarrierDroneAIUpdate::privateAttackPosition(const Coord3D* pos, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder)
 {
 	if (getObject() && !getObject()->isContained()) {
-		AIUpdateInterface::privateAttackPosition(pos, maxShotsToFire, cmdSource);
+		AIUpdateInterface::privateAttackPosition(pos, maxShotsToFire, cmdSource, suppressContainerFireOrder);
 	}
 }
 

@@ -1634,6 +1634,18 @@ void Object::clearSpecialModelConditionStates()
 //}
 
 //=============================================================================
+Bool Object::isContainerFireOrderSuppressed(WeaponSlotType slot) const
+{
+	if (slot < 0 || slot >= WEAPONSLOT_COUNT)
+	{
+		return FALSE;
+	}
+
+	const Weapon* weapon = getWeaponInWeaponSlot(slot);
+	return weapon && weapon->isContainerFireOrderSuppressed();
+}
+
+// ------------------------------------------------------------------------------------------------
 Bool Object::setWeaponLock(WeaponSlotType weaponSlot, WeaponLockType lockType)
 {
 	const Bool locked = m_weaponSet.setWeaponLock(weaponSlot, lockType);
@@ -6424,7 +6436,7 @@ void Object::doCommandButton( const CommandButton *commandButton, CommandSourceT
 						setWeaponLock( commandButton->getWeaponSlot(), LOCKED_TEMPORARILY );
 						//LOCATION BASED FIRE WEAPON
 						// TheSuperHackers @bugfix Caball009 09/08/2025 Position should be irrelevant, but aiAttackPosition requires a valid position pointer to avoid a crash.
-						ai->aiAttackPosition( getPosition(), commandButton->getMaxShotsToFire(), cmdSource );
+						ai->aiAttackPosition( getPosition(), commandButton->getMaxShotsToFire(), cmdSource, isContainerFireOrderSuppressed(commandButton->getWeaponSlot()) );
 					}
 					else
 					{
@@ -6615,11 +6627,11 @@ void Object::doCommandButtonAtObject( const CommandButton *commandButton, Object
 						if( BitIsSet( commandButton->getOptions(), ATTACK_OBJECTS_POSITION ) )
 						{
 							//Actually, you know what.... we want to attack the object's location instead.
-							ai->aiAttackPosition( obj->getPosition(), commandButton->getMaxShotsToFire(), cmdSource );
+							ai->aiAttackPosition( obj->getPosition(), commandButton->getMaxShotsToFire(), cmdSource, isContainerFireOrderSuppressed(commandButton->getWeaponSlot()) );
 						}
 						else
 						{
-							ai->aiAttackObject( obj, commandButton->getMaxShotsToFire(), cmdSource );
+							ai->aiAttackObject( obj, commandButton->getMaxShotsToFire(), cmdSource, isContainerFireOrderSuppressed(commandButton->getWeaponSlot()) );
 						}
 					}
 					else
@@ -6753,7 +6765,7 @@ void Object::doCommandButtonAtPosition( const CommandButton *commandButton, cons
 							break;
 						}
 						setWeaponLock( commandButton->getWeaponSlot(), LOCKED_TEMPORARILY );
-						ai->aiAttackPosition( pos, commandButton->getMaxShotsToFire(), cmdSource );
+						ai->aiAttackPosition( pos, commandButton->getMaxShotsToFire(), cmdSource, isContainerFireOrderSuppressed(commandButton->getWeaponSlot()) );
 					}
 					else
 					{
