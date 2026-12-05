@@ -1117,7 +1117,12 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 			//Determine if this object is a garrisoned container capable of firing!
 			//If so, order everyone inside to attack as well!
 			ContainModuleInterface* contain = obj->getContain();
+#if RTS_ZEROHOUR
+			const Bool suppressContainerFireOrder = !cmdNode->m_releaseAfter && obj->isContainerFireOrderSuppressed(cmdNode->m_weaponSlot);
+			if (!suppressContainerFireOrder && contain && contain->isPassengerAllowedToFire())
+#else
 			if (contain && contain->isPassengerAllowedToFire())
+#endif
 			{
 				//Loop through each member and order them to attack the same target (if possible)
 				const ContainedItemsList* items = contain->getContainedItemsList();
@@ -1151,7 +1156,11 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 
 			if (ai)
 			{
+#if RTS_ZEROHOUR
+				ai->aiAttackPosition(&attackPos, cmdNode->m_maxShotsToFire, cmdSource, suppressContainerFireOrder);
+#else
 				ai->aiAttackPosition(&attackPos, cmdNode->m_maxShotsToFire, cmdSource);
+#endif
 			}
 
 			if (cmdNode->m_releaseAfter)
@@ -1185,7 +1194,12 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 			//Determine if this object is a garrisoned container capable of firing!
 			//If so, order everyone inside to attack as well!
 			ContainModuleInterface* contain = obj->getContain();
+#if RTS_ZEROHOUR
+			const Bool suppressContainerFireOrder = !forced && obj->isContainerFireOrderSuppressed(cmdNode->m_weaponSlot);
+			if (!suppressContainerFireOrder && contain && contain->isPassengerAllowedToFire())
+#else
 			if (contain && contain->isPassengerAllowedToFire())
+#endif
 			{
 				//Loop through each member and order them to attack the same target (if possible)
 				const ContainedItemsList* items = contain->getContainedItemsList();
@@ -1224,9 +1238,17 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 			if (ai && obj != target)
 			{
 				if (forced)
+				{
 					ai->aiForceAttackObject(target, cmdNode->m_maxShotsToFire, cmdSource);
+				}
 				else
+				{
+#if RTS_ZEROHOUR
+					ai->aiAttackObject(target, cmdNode->m_maxShotsToFire, cmdSource, suppressContainerFireOrder);
+#else
 					ai->aiAttackObject(target, cmdNode->m_maxShotsToFire, cmdSource);
+#endif
+				}
 			}
 			break;
 		}

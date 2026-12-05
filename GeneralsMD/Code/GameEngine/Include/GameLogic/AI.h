@@ -453,6 +453,8 @@ struct AICommandParms
 	const CommandButton*		m_commandButton;
 	Path*										m_path;
 
+	Bool m_suppressContainerFireOrder;
+
 	AICommandParms(AICommandType cmd, CommandSourceType cmdSource);
 };
 
@@ -473,10 +475,13 @@ private:
 	const CommandButton*  	m_commandButton;
 	Path*										m_path;
 
+	Bool m_suppressContainerFireOrder = FALSE;
+
 public:
 	void store(const AICommandParms& parms);
 	void reconstitute(AICommandParms& parms) const;
-	void doXfer(Xfer *xfer);
+	void doXfer(Xfer *xfer, Bool hasContainerFireOrderFlag = FALSE);
+	Bool isContainerFireOrderSuppressed() const { return m_suppressContainerFireOrder; }
 	AICommandType getCommandType() const { return m_cmd; }
 };
 
@@ -608,11 +613,12 @@ public:
 		aiDoCommand(&parms);
 	}
 
-	void aiAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource )
+	void aiAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder = FALSE )
 	{
 		AICommandParms parms(AICMD_ATTACK_OBJECT, cmdSource);
 		parms.m_obj = victim;
 		parms.m_intValue = maxShotsToFire;
+		parms.m_suppressContainerFireOrder = suppressContainerFireOrder;
 		aiDoCommand(&parms);
 	}
 
@@ -641,11 +647,12 @@ public:
 		aiDoCommand(&parms);
 	}
 
-	void aiAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
+	void aiAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder = FALSE )
 	{
 		AICommandParms parms(AICMD_ATTACK_POSITION, cmdSource);
 		parms.m_pos = *pos;
 		parms.m_intValue = maxShotsToFire;
+		parms.m_suppressContainerFireOrder = suppressContainerFireOrder;
 		aiDoCommand(&parms);
 	}
 

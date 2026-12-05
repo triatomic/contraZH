@@ -428,6 +428,7 @@ public:
 	DamageType getDamageType() const { return m_damageType; }
 	ObjectStatusTypes getDamageStatusType() const { return m_damageStatusType; }
 	DeathType getDeathType() const { return m_deathType; }
+	Bool isContainerFireOrderSuppressed() const { return m_suppressContainerFireOrder; }
 	Real getContinueAttackRange() const { return m_continueAttackRange; }
 	Real getInfantryInaccuracyDist() const { return m_infantryInaccuracyDist; }
 	Real getAimDelta() const { return m_aimDelta; }
@@ -612,6 +613,7 @@ private:
 	Bool m_allowAttackGarrisonedBldgs;			///< allow attacks on garrisoned bldgs, even if estimated damage would be zero
 	Bool m_playFXWhenStealthed;					///< Ignores rule about not playing FX when stealthed
 	Int m_preAttackDelay;										///< doesn't attack until preAttack delay is finish (triggering detonation, aiming a snipe shot, etc.)
+	Bool m_suppressContainerFireOrder;
 	Real m_continueAttackRange;							///< if nonzero: when you destroy something, look for a similar obj controlled by same player to attack (used mainly for mine-clearing)
 	Real m_infantryInaccuracyDist;					///< When this weapon is used against infantry, it can randomly miss by as much as this distance.
 	ObjectStatusTypes m_damageStatusType;		///< If our damage is Status damage, the status we apply
@@ -830,6 +832,7 @@ public:
 	UnsignedInt getFireSoundLoopTime() const { return m_template->getFireSoundLoopTime(); }
 	DamageType getDamageType() const { return m_template->getDamageType(); }
 	DeathType getDeathType() const { return m_template->getDeathType(); }
+	Bool isContainerFireOrderSuppressed() const { return m_template->isContainerFireOrderSuppressed(); }
 	Real getContinueAttackRange() const { return m_template->getContinueAttackRange(); }
 	Bool isShowsAmmoPips() const { return m_template->isShowsAmmoPips(); }
 	Bool hasRequiredTransportOccupants(const Object *source) const;
