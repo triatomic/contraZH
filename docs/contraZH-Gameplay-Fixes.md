@@ -19,9 +19,8 @@ and can receive orders immediately. This changes how new orders are issued.
 
 ## Tank bunkers hide the original unit during occupancy
 
-Tank bunkers show only the bunker's rider model while a unit is inside. Riders that
-supply a propaganda aura can still affect nearby units while their host is in the
-field. Restoring enclosed containment changes the simulation.
+Tank bunkers show only the bunker's rider model while a unit is inside. Restoring
+enclosed containment changes the simulation.
 
 ## Aircraft force-fire stays on target near map edges
 

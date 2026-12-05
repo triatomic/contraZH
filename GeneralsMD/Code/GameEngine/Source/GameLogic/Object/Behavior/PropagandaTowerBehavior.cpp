@@ -209,15 +209,8 @@ UpdateSleepTime PropagandaTowerBehavior::update()
 #if RETAIL_COMPATIBLE_CRC
 	if (self->getContainedBy() && self->getContainedBy()->getContainedBy())
 #else
-	const Object *source = self;
-	const Object *host = self->getContainedBy();
-	const ContainModuleInterface *contain = host ? host->getContain() : nullptr;
-	if (contain && contain->isRiderChangeContain())
-	{
-		// The Propaganda Officer carries its aura on its hidden rider.
-		source = host;
-	}
-	if (source->getEnclosingContainedBy())
+	// TheSuperHackers @bugfix If our container or any parent containers are enclosing, we turn the heck off.
+	if (self->getEnclosingContainedBy())
 #endif
 	{
 		removeAllInfluence();
