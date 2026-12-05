@@ -17,8 +17,9 @@ The Omega Cannon's existing pivots can be configured in its draw module.
 
 In `OmegaTankLocomotor`, set `Appearance = TREADS` and `HasSuspension = Yes`. The existing
 `MaximumWheelExtension` and `MaximumWheelCompression` settings limit the pods' vertical
-travel, and `FrontWheelTurnAngle` sets how far the front pods steer. Use the tread bone
-fields in place of the tire bone fields for these pivots.
+travel, and `FrontWheelTurnAngle` sets how far the front pods steer. The front pods reverse
+their steering angle when the vehicle backs up, just like tires. Use the tread bone fields
+in place of the tire bone fields for these pivots.
 
 ## Hover thrusters and strafing
 

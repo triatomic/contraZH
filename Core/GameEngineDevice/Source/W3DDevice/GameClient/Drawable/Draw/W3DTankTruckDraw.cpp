@@ -603,7 +603,11 @@ void W3DTankTruckDraw::updateTreadPods()
 	Matrix3D chassisInverse;
 	chassis.Get_Orthogonal_Inverse(chassisInverse);
 
-	const Real steering = (Int)physics->getTurning() * locomotor->getWheelTurnAngle();
+	Real steering = (Int)physics->getTurning() * locomotor->getWheelTurnAngle();
+	if (locomotor->isMovingBackwards())
+	{
+		steering = -steering;
+	}
 	m_treadPodSteering += (steering - m_treadPodSteering) * 0.25f;
 
 	Matrix3D poses[W3DTankTruckDrawModuleData::TREAD_POD_COUNT];
