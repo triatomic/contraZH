@@ -17,11 +17,6 @@ a camera move to finish.
 When a selected rider enters a tank bunker, the bunker becomes the sole selection
 and can receive orders immediately. This changes how new orders are issued.
 
-## Tank bunkers hide the original unit during occupancy
-
-Tank bunkers show only the bunker's rider model while a unit is inside. Restoring
-enclosed containment changes the simulation.
-
 ## Aircraft force-fire stays on target near map edges
 
 Aircraft aim at the selected ground point when ordered to force-fire near a map
