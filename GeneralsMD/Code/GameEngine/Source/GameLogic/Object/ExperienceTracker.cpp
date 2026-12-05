@@ -198,7 +198,12 @@ void ExperienceTracker::addExperiencePoints( Int experienceGain, Bool canScaleFo
 			return;
 		}
 	}
+	addExperiencePointsDirectly(experienceGain, canScaleForBonus);
+}
 
+//-------------------------------------------------------------------------------------------------
+void ExperienceTracker::addExperiencePointsDirectly( Int experienceGain, Bool canScaleForBonus )
+{
 	if( !isTrainable() )
 		return; //safety
 

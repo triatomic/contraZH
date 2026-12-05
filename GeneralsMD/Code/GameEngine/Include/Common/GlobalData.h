@@ -621,6 +621,7 @@ public:
 	Int m_maxParticleCount;						///< maximum number of particles that can exist
 	Int m_maxFieldParticleCount;			///< maximum number of field-type particles that can exist (roughly)
 	WeaponBonusSet* m_weaponBonusSet;
+	AsciiString m_fanaticExperienceUpgrade;
 	double m_experienceValueBonus[LEVEL_COUNT];
 	double m_experienceRequiredBonus[LEVEL_COUNT];
 	Real m_healthBonus[LEVEL_COUNT];			///< global bonuses to health for veterancy.
