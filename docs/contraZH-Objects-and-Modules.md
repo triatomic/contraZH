@@ -202,6 +202,7 @@ in their `KindOf` list. The game's health-bar display setting must be enabled.
     MinLifetime = 60000
     MaxLifetime = 60000
     ShowProgressBar = Yes
+    ProgressBarVisibility = OWNER ALLIES
     ProgressBarUpgrade = Upgrade_GLARecycling
   End
 ```
@@ -210,6 +211,13 @@ in their `KindOf` list. The game's health-bar display setting must be enabled.
 When an upgrade is specified, the bar appears only after the object or its current owner
 has completed that upgrade. The timer keeps running while the bar is hidden. Researching
 the upgrade reveals the remaining lifetime without restarting it.
+
+Omit `ProgressBarVisibility` to show the bar to everyone. Set it to any
+space-separated combination of `OWNER`, `ALLIES`, `ENEMIES`, `NEUTRAL`, and
+`OBSERVERS`, or use `NONE` to hide the lifetime bar from everyone. The object’s
+current owner matches `OWNER`. Other players match the relationship they have
+with the object’s team. Spectators following a player see that player’s bars,
+and free-view observers match `OBSERVERS`.
 
 ## Building lights
 

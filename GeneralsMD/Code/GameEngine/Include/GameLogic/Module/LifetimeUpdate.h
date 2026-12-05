@@ -40,7 +40,19 @@ class LifetimeUpdateModuleData : public UpdateModuleData
 public:
 	UnsignedInt m_minFrames;
 	UnsignedInt m_maxFrames;
+	enum ProgressBarAudience
+	{
+		PROGRESS_BAR_ENEMIES = 1 << ENEMIES,
+		PROGRESS_BAR_NEUTRAL = 1 << NEUTRAL,
+		PROGRESS_BAR_ALLIES = 1 << ALLIES,
+		PROGRESS_BAR_OWNER = 1 << RELATIONSHIP_COUNT,
+		PROGRESS_BAR_OBSERVERS = PROGRESS_BAR_OWNER << 1,
+		PROGRESS_BAR_ALL = PROGRESS_BAR_ENEMIES | PROGRESS_BAR_NEUTRAL | PROGRESS_BAR_ALLIES |
+			PROGRESS_BAR_OWNER | PROGRESS_BAR_OBSERVERS
+	};
+
 	Bool m_showProgressBar;
+	UnsignedInt m_progressBarVisibility;
 	const UpgradeTemplate *m_progressBarUpgrade;
 
 	LifetimeUpdateModuleData()
@@ -48,17 +60,23 @@ public:
 		m_minFrames = 0.0f;
 		m_maxFrames = 0.0f;
 		m_showProgressBar = FALSE;
+		m_progressBarVisibility = PROGRESS_BAR_ALL;
 		m_progressBarUpgrade = nullptr;
 	}
 
 	static void buildFieldParse(MultiIniFieldParse& p)
 	{
     UpdateModuleData::buildFieldParse(p);
+		static const char* const visibilityNames[] =
+		{
+			"ENEMIES", "NEUTRAL", "ALLIES", "OWNER", "OBSERVERS", nullptr
+		};
 		static const FieldParse dataFieldParse[] =
 		{
 			{ "MinLifetime",					INI::parseDurationUnsignedInt,		nullptr, offsetof( LifetimeUpdateModuleData, m_minFrames ) },
 			{ "MaxLifetime",					INI::parseDurationUnsignedInt,		nullptr, offsetof( LifetimeUpdateModuleData, m_maxFrames ) },
 			{ "ShowProgressBar",					INI::parseBool,		NULL, offsetof( LifetimeUpdateModuleData, m_showProgressBar ) },
+			{ "ProgressBarVisibility", INI::parseBitString32, visibilityNames, offsetof( LifetimeUpdateModuleData, m_progressBarVisibility ) },
 			{ "ProgressBarUpgrade", INI::parseUpgradeTemplate, nullptr, offsetof( LifetimeUpdateModuleData, m_progressBarUpgrade ) },
 			{ nullptr, nullptr, nullptr, 0 }
 		};
