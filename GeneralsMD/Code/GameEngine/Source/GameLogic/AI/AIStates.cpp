@@ -88,7 +88,8 @@ AICommandParms::AICommandParms(AICommandType cmd, CommandSourceType cmdSource) :
 	m_polygon(nullptr),
 	m_intValue(0),
 	m_commandButton(nullptr),
-	m_path(nullptr)
+	m_path(nullptr),
+	m_suppressContainerFireOrder(FALSE)
 {
 		m_pos.zero();
 		m_coords.clear();
@@ -98,6 +99,7 @@ AICommandParms::AICommandParms(AICommandType cmd, CommandSourceType cmdSource) :
 void AICommandParmsStorage::store(const AICommandParms& parms)
 {
 	m_cmd = parms.m_cmd;
+	m_suppressContainerFireOrder = parms.m_suppressContainerFireOrder;
   m_cmdSource = parms.m_cmdSource;
   m_pos = parms.m_pos;
   m_obj = parms.m_obj ? parms.m_obj->getID() : INVALID_ID;
@@ -116,6 +118,7 @@ void AICommandParmsStorage::store(const AICommandParms& parms)
 void AICommandParmsStorage::reconstitute(AICommandParms& parms) const
 {
 	parms.m_cmd = m_cmd;
+	parms.m_suppressContainerFireOrder = m_suppressContainerFireOrder;
   parms.m_cmdSource = m_cmdSource;
   parms.m_pos = m_pos;
   parms.m_obj = TheGameLogic->findObjectByID(m_obj);
@@ -131,7 +134,7 @@ void AICommandParmsStorage::reconstitute(AICommandParms& parms) const
 }
 
 //----------------------------------------------------------------------------------------------------------
-void AICommandParmsStorage::doXfer(Xfer *xfer)
+void AICommandParmsStorage::doXfer(Xfer *xfer, Bool hasContainerFireOrderFlag)
 {
 	xfer->xferUser(&m_cmd, sizeof(m_cmd));
 	xfer->xferUser(&m_cmd, sizeof(m_cmdSource));
@@ -196,6 +199,15 @@ void AICommandParmsStorage::doXfer(Xfer *xfer)
 	}
 	if (hasPath) {
 		xfer->xferSnapshot(m_path);
+	}
+
+	if (hasContainerFireOrderFlag)
+	{
+		xfer->xferBool(&m_suppressContainerFireOrder);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_suppressContainerFireOrder = FALSE;
 	}
 
 }
