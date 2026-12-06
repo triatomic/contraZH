@@ -55,6 +55,7 @@ public:
 
 	VeterancyLevel getMaxVeterancyLevel() const { return m_maxVeterancyLevel; }				///< Highest level this object may reach (hard cap, regardless of ExperienceRequired).
 	void setMaxVeterancyLevel( VeterancyLevel maxLevel, Bool provideFeedback = TRUE );	///< Change the cap; demotes the current level if it now exceeds the cap.
+	void addExperiencePointsDirectly( Int experienceGain, Bool canScaleForBonus );
 	void addExperiencePoints( Int experienceGain, Bool canScaleForBonus = TRUE );	///< Gain this many exp.
 	Bool gainExpForLevel(Int levelsToGain, Bool canScaleForBonus = TRUE );			  ///< Gain enough exp to gain a level. return false if can't gain a level.
 	Bool canGainExpForLevel(Int levelsToGain) const;															///< return same value as gainExpForLevel, but don't change anything

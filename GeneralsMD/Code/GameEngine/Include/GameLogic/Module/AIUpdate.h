@@ -86,6 +86,22 @@ enum LocomotorSetType CPP_11(: Int)
 	LOCOMOTORSET_SLUGGISH,		// set used for abnormally slow (but not damaged) speeds
 	LOCOMOTORSET_VTOL,          // set used for VTOL aircraft to take off and land
 
+	LOCOMOTORSET_NORMAL_UPGRADED2,
+	LOCOMOTORSET_NORMAL_UPGRADED3,
+	LOCOMOTORSET_NORMAL_UPGRADED4,
+	LOCOMOTORSET_NORMAL_UPGRADED5,
+	LOCOMOTORSET_NORMAL_UPGRADED6,
+	LOCOMOTORSET_NORMAL_UPGRADED7,
+	LOCOMOTORSET_NORMAL_UPGRADED8,
+	LOCOMOTORSET_NORMAL_UPGRADED9,
+	LOCOMOTORSET_NORMAL_UPGRADED10,
+	LOCOMOTORSET_NORMAL_UPGRADED11,
+	LOCOMOTORSET_NORMAL_UPGRADED12,
+	LOCOMOTORSET_NORMAL_UPGRADED13,
+	LOCOMOTORSET_NORMAL_UPGRADED14,
+	LOCOMOTORSET_NORMAL_UPGRADED15,
+	LOCOMOTORSET_NORMAL_UPGRADED16,
+
 	LOCOMOTORSET_COUNT
 };
 
@@ -110,6 +126,22 @@ static const char *const TheLocomotorSetNames[] =
 	"SET_SUPERSONIC",
 	"SET_SLUGGISH",
 	"SET_VTOL",
+
+	"SET_NORMAL_UPGRADED2",
+	"SET_NORMAL_UPGRADED3",
+	"SET_NORMAL_UPGRADED4",
+	"SET_NORMAL_UPGRADED5",
+	"SET_NORMAL_UPGRADED6",
+	"SET_NORMAL_UPGRADED7",
+	"SET_NORMAL_UPGRADED8",
+	"SET_NORMAL_UPGRADED9",
+	"SET_NORMAL_UPGRADED10",
+	"SET_NORMAL_UPGRADED11",
+	"SET_NORMAL_UPGRADED12",
+	"SET_NORMAL_UPGRADED13",
+	"SET_NORMAL_UPGRADED14",
+	"SET_NORMAL_UPGRADED15",
+	"SET_NORMAL_UPGRADED16",
 
 	nullptr
 };
@@ -606,7 +638,7 @@ public:
 	// if we are attacking a position (and NOT an object), return it. otherwise return null.
 	const Coord3D *getCurrentVictimPos() const;
 
-	void setLocomotorUpgrade(Bool set);
+	void setLocomotorUpgrade(Bool set, LocomotorSetType upgradedSet = LOCOMOTORSET_NORMAL_UPGRADED);
 
 	// This function is used to notify the unit that it may have a target of opportunity to attack.
 	void wakeUpAndAttemptToTarget();
@@ -961,6 +993,7 @@ private:
 	Bool				m_isBlockedAndStuck;				///< True if we are stuck & need to recompute path.
 	Bool				m_forceMoveBackwards;				///< True while executing a REVERSE_MOVE order; forces the locomotor to drive backwards.
 	Bool				m_upgradedLocomotors;
+	LocomotorSetType m_upgradedLocomotorSet;
 	Bool				m_canPathThroughUnits;			///< Can path through units.
 	Bool				m_randomlyOffsetMoodCheck;	///< If true, randomly offset the mood check rate next time, to avoid "spiking" of ai checks
 	Bool				m_isAiDead;									///< TRUE if dead

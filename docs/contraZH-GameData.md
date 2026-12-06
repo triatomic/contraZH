@@ -1,5 +1,19 @@
 # GameData.ini
 
+## Fanatic training upgrade
+
+Set `FanaticExperienceUpgrade` inside the `GameData` block to choose the upgrade
+required by every [weapon that grants fanatic experience](contraZH-Weapons.md#fanatic-training).
+
+```ini
+  FanaticExperienceUpgrade = Upgrade_FanaticTraining
+```
+
+Define the named upgrade in `Upgrade.ini`. For a player upgrade, the witnessing
+unit's owner must have completed it. For an object upgrade, the witnessing unit
+must have it. The setting defaults to empty, which disables the experience reward.
+
+
 ## Building sales
 
 Set `SellDelay` and `SellDuration` in `GameData.ini` or override either field in an `Object` definition. Both fields use milliseconds.
