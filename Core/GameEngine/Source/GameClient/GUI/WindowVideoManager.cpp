@@ -234,15 +234,21 @@ void WindowVideoManager::update()
 
 		if ( videoStream && videoBuffer )
 		{
+#if defined(GENONLINE)
+			Bool renderedLastFrame = FALSE;
+#endif
 			if ( videoStream->isFrameReady())
 			{
 				videoStream->frameDecompress();
 #if defined(GENONLINE)
 				videoStream->frameRender(videoBuffer);
-				if (!videoStream->isPlaybackComplete())
+				renderedLastFrame = videoStream->isLastFrame();
+				if (!renderedLastFrame)
+				{
 					videoStream->frameNext();
+				}
 			}
-			if (videoStream->isPlaybackComplete())
+			if (renderedLastFrame || (!videoStream->isLastFrame() && videoStream->isPlaybackComplete()))
 			{
 				if (winVid->getPlayType() == WINDOW_PLAY_MOVIE_ONCE)
 					stopMovie(win);
@@ -253,14 +259,14 @@ void WindowVideoManager::update()
 #else
 				videoStream->frameRender( videoBuffer );
 				if (winVid->getPlayType() == WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME &&
-					videoStream->frameCount() > 0 && videoStream->frameIndex() >= videoStream->frameCount() - 1)
+					videoStream->isLastFrame())
 				{
 					pauseMovie(win);
 				}
 				else
 				{
 					videoStream->frameNext();
-					if (videoStream->frameIndex() == 0)
+					if (videoStream->frameIndex() == 0 || videoStream->isPlaybackComplete())
 					{
 						if (winVid->getPlayType() == WINDOW_PLAY_MOVIE_ONCE)
 						{

@@ -365,6 +365,11 @@ Bool BinkVideoStream::isFrameReady()
 	return !BinkWait( m_handle );
 }
 
+Bool BinkVideoStream::isLastFrame()
+{
+	return m_handle->FrameNum == m_handle->Frames;
+}
+
 //============================================================================
 // BinkVideoStream::frameDecompress
 //============================================================================

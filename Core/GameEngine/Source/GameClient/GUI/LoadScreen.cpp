@@ -1721,13 +1721,10 @@ void ChallengeLoadScreen::init( GameInfo *game )
 		// TheSuperHackers @bugfix Originally this movie render loop stopped rendering when the game window was inactive.
 		// This either skipped the movie or caused decompression artifacts. Now the video just keeps playing until it done.
 
-		Int progressUpdateCount = m_videoStream->frameCount() / FRAME_FUDGE_ADD;
+		Int progressUpdateCount = (std::max)(1, m_videoStream->frameCount() / FRAME_FUDGE_ADD);
 		Int shiftedPercent = -FRAME_FUDGE_ADD + 1;
-#if defined(GENONLINE)
-		while (!m_videoStream->isPlaybackComplete())
-#else
-		while (m_videoStream->frameIndex() < m_videoStream->frameCount() - 1 )
-#endif
+		Int frame = 0;
+		while (m_videoStream->isLastFrame() || !m_videoStream->isPlaybackComplete())
 		{
 			if (GameClient::isMovieAbortRequested())
 			{
@@ -1742,12 +1739,16 @@ void ChallengeLoadScreen::init( GameInfo *game )
 
 			m_videoStream->frameDecompress();
 			m_videoStream->frameRender(m_videoBuffer);
-			m_videoStream->frameNext();
+			const Bool renderedLastFrame = m_videoStream->isLastFrame();
+			if (!renderedLastFrame)
+			{
+				m_videoStream->frameNext();
+			}
 
 			if(m_videoBuffer)
 				m_loadScreen->winGetInstanceData()->setVideoBuffer(m_videoBuffer);
 
-			Int frame = m_videoStream->frameIndex();
+			++frame;
 			if(frame % progressUpdateCount == 0)
 			{
 				shiftedPercent++;
@@ -1768,6 +1769,10 @@ void ChallengeLoadScreen::init( GameInfo *game )
 			TheDisplay->draw();
 
 			TheAudio->update();
+			if (renderedLastFrame)
+			{
+				break;
+			}
 		}
 	}
 	else

@@ -164,8 +164,11 @@ class VideoStreamInterface
 		virtual void close() = 0;										///< Close and free stream
 
 		virtual Bool	isFrameReady() = 0;						///< Is the frame ready to be displayed
+		virtual Bool isLastFrame() { return FALSE; }
 #if defined(GENONLINE)
 		virtual Bool isPlaybackComplete() { return frameIndex() >= frameCount() - 1 && isFrameReady(); }
+#else
+		virtual Bool isPlaybackComplete() { return FALSE; }
 #endif
 		virtual void	frameDecompress() = 0;				///< Render current frame in to buffer
 		virtual void	frameRender( VideoBuffer *buffer ) = 0; ///< Render current frame in to buffer
