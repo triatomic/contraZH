@@ -97,6 +97,7 @@ Bool SkirmishLaunch::prepare(const AsciiString &mapKey, const std::vector<Skirmi
 	TheSkirmishGameInfo->reset();
 	TheSkirmishGameInfo->setLocalIP(TheSkirmishGameInfo->getSlot(0)->getIP());
 	TheSkirmishGameInfo->enterGame();
+	TheSkirmishGameInfo->setTimeOfDaySpeed(GameInfo::NATURAL_TIME_OF_DAY_SPEED);
 
 	Int entry = 0;
 	for (size_t i = 0; i < slots.size(); i++) {

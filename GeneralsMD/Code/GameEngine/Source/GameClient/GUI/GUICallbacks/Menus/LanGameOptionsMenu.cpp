@@ -155,6 +155,7 @@ static GameWindow *checkFreeRadar = nullptr;
 static GameWindow *checkRevealMap = nullptr;
 static GameWindow *checkAutoQueue = nullptr;
 static LobbyTabs lobbyTabs;
+static TimeOfDayLobbyControls timeOfDayControls;
 static Int lastChatCount = 0;
 static UnicodeString lastChatLine;
 static GameWindow *windowMap = nullptr;
@@ -943,6 +944,7 @@ void InitLanGameGadgets()
 	SetLobbyRuleCaption( checkAutoQueue, LOBBY_RULE_AUTO_QUEUE );
 
 	InitLobbyTabs( lobbyTabs, parentLanGameOptions, "LanGameOptionsMenu.wnd" );
+	timeOfDayControls.create(lobbyTabs.panelRules, parentLanGameOptions);
 	lastChatCount = 0;
 	lastChatLine.clear();
 
@@ -1051,6 +1053,7 @@ void DeinitLanGameGadgets()
   checkFreeRadar = nullptr;
   checkRevealMap = nullptr;
   checkAutoQueue = nullptr;
+	timeOfDayControls = TimeOfDayLobbyControls();
 	lobbyTabs = LobbyTabs();
 	if (windowMap)
 	{
@@ -1209,6 +1212,10 @@ void LanGameOptionsMenuInit( WindowLayout *layout, void *userData )
 void updateGameOptions()
 {
 	LANGameInfo *theGame = TheLAN->GetMyGame();
+	if (theGame)
+	{
+		timeOfDayControls.refresh(theGame->getTimeOfDaySpeed(), theGame->amIHost());
+	}
 	UnicodeString mapDisplayName;
 	const Bool wasRefreshing = s_isRefreshingControls;
 	s_isRefreshingControls = TRUE;
@@ -1446,6 +1453,21 @@ WindowMsgHandledType LanGameOptionsMenuInput( GameWindow *window, UnsignedInt ms
 WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 														 WindowMsgData mData1, WindowMsgData mData2 )
 {
+	Int timeOfDaySpeed;
+	if ((msg == GBM_SELECTED || msg == GSM_SLIDER_TRACK) &&
+		timeOfDayControls.readChange(msg, reinterpret_cast<GameWindow *>(mData1), timeOfDaySpeed))
+	{
+		LANGameInfo *game = TheLAN != nullptr ? TheLAN->GetMyGame() : nullptr;
+		if (game && game->amIHost() && !s_isIniting && game->getTimeOfDaySpeed() != timeOfDaySpeed)
+		{
+			game->setTimeOfDaySpeed(timeOfDaySpeed);
+			game->resetAccepted();
+			timeOfDayControls.refresh(timeOfDaySpeed, TRUE);
+			TheLAN->RequestGameOptions(GenerateGameOptionsString(), true);
+			lanUpdateSlotList();
+		}
+		return MSG_HANDLED;
+	}
 	UnicodeString txtInput;
 	switch( msg )
 	{

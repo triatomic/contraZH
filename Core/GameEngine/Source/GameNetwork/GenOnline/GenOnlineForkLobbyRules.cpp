@@ -9,6 +9,8 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameNetwork/GUIUtil.h"
+#include "GameNetwork/GameInfo.h"
+#include "GameClient/GadgetSlider.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 
 // The Rules tab checkbox, chat command and lobby wording of each LobbyRule, in enum order
@@ -45,6 +47,8 @@ static bool s_rules[LOBBY_RULE_COUNT] = {};
 static int64_t s_rulesLobbyID = -1;
 static size_t s_syncedMembers = 0;
 static LobbyTabs lobbyTabs;
+static TimeOfDayLobbyControls s_timeOfDayControls;
+static Int s_timeOfDaySpeed = 0;
 static GameWindow *s_chatList = nullptr;
 static GameWindow *s_chatEntry = nullptr;
 
@@ -69,6 +73,7 @@ static bool *currentRules()
 		{
 			s_rules[i] = false;
 		}
+		s_timeOfDaySpeed = pLobby->IsHost() && pLobby->CanChangeLobbySettings() ? GameInfo::NATURAL_TIME_OF_DAY_SPEED : 0;
 		s_rulesLobbyID = lobbyID;
 	}
 	return s_rules;
@@ -112,12 +117,18 @@ Bool ForkLobbyRuleIsOn(LobbyRule rule)
 	return rules != nullptr && rules[rule];
 }
 
+Int ForkLobbyTimeOfDaySpeed()
+{
+	return currentRules() != nullptr ? s_timeOfDaySpeed : 0;
+}
+
 void ForkLobbyRulesInit(GameWindow *parent, GameWindow *chatList, GameWindow *chatEntry)
 {
 	s_chatList = chatList;
 	s_chatEntry = chatEntry;
 	s_syncedMembers = 0;
 	InitLobbyTabs(lobbyTabs, parent, "GameSpyGameOptionsMenu.wnd");
+	s_timeOfDayControls.create(lobbyTabs.panelRules, parent);
 	for (Int i = 0; i < LOBBY_RULE_COUNT; ++i)
 	{
 		LobbyRuleControl &rule = s_lobbyRules[i];
@@ -137,6 +148,7 @@ void ForkLobbyRulesDeinit()
 	}
 	s_chatList = nullptr;
 	s_chatEntry = nullptr;
+	s_timeOfDayControls = TimeOfDayLobbyControls();
 	lobbyTabs = LobbyTabs();
 }
 
@@ -150,6 +162,7 @@ void ForkLobbyRulesRefresh()
 	}
 
 	const Bool mayChange = mayChangeRules(pLobby);
+	s_timeOfDayControls.refresh(ForkLobbyTimeOfDaySpeed(), mayChange);
 	for (Int i = 0; i < LOBBY_RULE_COUNT; ++i)
 	{
 		const LobbyRuleControl &rule = s_lobbyRules[i];
@@ -174,7 +187,26 @@ static void sendRulesSync()
 	{
 		msg.concat(ForkLobbyRuleIsOn((LobbyRule)i) ? L"1" : L"0");
 	}
+	UnicodeString speed;
+	speed.format(L" %d", ForkLobbyTimeOfDaySpeed());
+	msg.concat(speed);
 	sendAnnouncement(msg, false);
+}
+
+Bool ForkLobbyTimeOfDayOnControl(UnsignedInt msg, const GameWindow *control)
+{
+	Int speed;
+	if (!s_timeOfDayControls.readChange(msg, control, speed))
+	{
+		return FALSE;
+	}
+	if (mayChangeRules(lobbyInterface()) && speed != ForkLobbyTimeOfDaySpeed())
+	{
+		s_timeOfDaySpeed = speed;
+		sendRulesSync();
+		ForkLobbyRulesRefresh();
+	}
+	return TRUE;
 }
 
 void ForkLobbyRulesOnRosterChanged()
@@ -196,6 +228,7 @@ void ForkLobbyRulesOnRosterChanged()
 void ForkLobbyRulesOnHostMigrated()
 {
 	clearRules();
+	s_timeOfDaySpeed = 0;
 	ForkLobbyRulesRefresh();
 	if (s_chatList != nullptr)
 	{
@@ -226,6 +259,8 @@ Bool ForkLobbyRulesOnChatLine(const UnicodeString &line)
 	{
 		setRuleState((LobbyRule)i, flags[i] == L'1');
 	}
+	const long speed = wcstol(flags + LOBBY_RULE_COUNT, nullptr, 10);
+	s_timeOfDaySpeed = (speed >= 0 && speed <= GameInfo::MAX_TIME_OF_DAY_SPEED) ? speed : 0;
 	ForkLobbyRulesRefresh();
 	return TRUE;
 }

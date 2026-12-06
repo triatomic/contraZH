@@ -493,6 +493,13 @@ public:
 	Bool m_makeTrackMarks;
 	Bool m_hideGarrisonFlags;
 	Bool m_forceModelsToFollowTimeOfDay;
+	struct AmbientTimeOfDayPair
+	{
+		AsciiString day;
+		AsciiString night;
+	};
+	std::vector<AmbientTimeOfDayPair> m_ambientTimeOfDayPairs;
+	AsciiString getTimeOfDayAmbientEvent( const AsciiString &event, TimeOfDay tod ) const;
 	Bool m_forceModelsToFollowWeather;
 
 	TerrainLighting	m_terrainLighting[TIME_OF_DAY_COUNT][MAX_GLOBAL_LIGHTS];

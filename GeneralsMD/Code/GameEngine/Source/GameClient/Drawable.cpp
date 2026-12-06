@@ -6739,6 +6739,20 @@ void Drawable::startAmbientSound(BodyDamageType dt, TimeOfDay tod, Bool onlyIfPe
 
 	if( trySound && m_ambientSound )
 	{
+		if (m_customSoundAmbientInfo == nullptr && TheGameLogic != nullptr && TheGameLogic->isDynamicTimeOfDay())
+		{
+			const AsciiString &original = m_ambientSound->getEventName();
+			const AsciiString event = TheGlobalData->getTimeOfDayAmbientEvent(original, tod);
+			if (event.compareNoCase(original) != 0)
+			{
+				const AudioEventInfo *variant = TheAudio->findAudioEventInfo(event);
+				if (variant != nullptr)
+				{
+					m_ambientSound->setEventName(variant->m_audioName);
+					m_ambientSound->setAudioEventInfo(variant);
+				}
+			}
+		}
 		const AudioEventInfo *info = m_ambientSound->getAudioEventInfo();
 		if( info )
 		{

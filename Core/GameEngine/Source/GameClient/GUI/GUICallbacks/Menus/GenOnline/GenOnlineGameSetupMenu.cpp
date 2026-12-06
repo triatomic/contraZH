@@ -3506,6 +3506,12 @@ WindowMsgHandledType GenOnlineGameSetupMenuSystem( GameWindow *window, UnsignedI
 {
 	UnicodeString txtInput;
 
+	if ((msg == GBM_SELECTED || msg == GSM_SLIDER_TRACK) &&
+		ForkLobbyTimeOfDayOnControl(msg, reinterpret_cast<GameWindow *>(mData1)))
+	{
+		return MSG_HANDLED;
+	}
+
 	static int buttonCommunicatorID = NAMEKEY_INVALID;
 	switch( msg )
 	{

@@ -123,6 +123,9 @@ public:
 	virtual Int getRawMapHeight(const ICoord2D *gridPos) override;
 
 	/// Replace the skybox texture
+#if RTS_ZEROHOUR
+	virtual void setDynamicSkyboxTimeOfDay( TimeOfDay tod ) override;
+#endif
 	virtual void replaceSkyboxTextures(const AsciiString *oldTexName[NumSkyboxTextures], const AsciiString *newTexName[NumSkyboxTextures]) override;
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)

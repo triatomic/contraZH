@@ -256,6 +256,7 @@ public:
   UnsignedShort getSuperweaponRestriction() const; ///< Get any optional limits on superweapons
   void setSuperweaponRestriction();
   Bool getCoopBuildings() const { return m_coopBuildings; } ///< May allies resume each other's construction
+  Bool isDynamicTimeOfDay() const { return m_timeOfDaySpeed != 0; }
   Bool isQuickGame() const { return m_quickGame; } ///< Do objects use their QuickGamePrerequisites
   Bool isDiplomacy() const { return m_diplomacy; } ///< May players change their stance toward each other mid-match
   Bool isDiplomacyParticipant(const Player *player) const; ///< May this player take or receive a Diplomacy stance
@@ -489,6 +490,13 @@ private:
 	Int m_rankLevelLimit;
   UnsignedShort m_superweaponRestriction;
   Bool m_coopBuildings;
+  void updateDynamicTimeOfDay();
+  Int m_timeOfDaySpeed;
+  UnsignedInt m_timeOfDayPhaseFrames;
+  Int m_dynamicTimeOfDay;
+#if defined(GENONLINE)
+  Int m_pendingTimeOfDaySpeed;
+#endif
   Bool m_quickGame;
   Bool m_diplomacy;
   Bool m_freeRadar;

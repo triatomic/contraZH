@@ -1256,8 +1256,7 @@ void W3DTerrainVisual::setShoreLineDetail()
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-
+#if RTS_ZEROHOUR || defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 // The complete skybox texture sets the game ships. Face order matches the replace path in
 // INIWater.cpp: N, E, S, W, T.
 static const char *const TheSkyboxPresets[][TerrainVisual::NumSkyboxTextures] =
@@ -1265,7 +1264,9 @@ static const char *const TheSkyboxPresets[][TerrainVisual::NumSkyboxTextures] =
 	{ "TSMorningN.tga", "TSMorningE.tga", "TSMorningS.tga", "TSMorningW.tga", "TSMorningT.tga" },
 	{ "TSMoonSky_N.tga", "TSMoonSky_E.tga", "TSMoonSky_S.tga", "TSMoonSky_W.tga", "TSMoonSky_T.tga" },
 };
+#endif
 
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 //-------------------------------------------------------------------------------------------------
 /** Cheat: cycle the terrain draw mode. Hiding the terrain render object also hides roads,
 	* trees, scorches and the shroud it carries, leaving objects over the bare clear color --
@@ -1371,6 +1372,40 @@ UnsignedInt W3DTerrainVisual::cycleSkyboxPreset()
 	replaceSkyboxTextures(oldNames, newNames);
 
 	return m_skyboxPresetIndex;
+}
+#endif
+
+#if RTS_ZEROHOUR
+void W3DTerrainVisual::setDynamicSkyboxTimeOfDay( TimeOfDay tod )
+{
+	if (!m_waterRenderObject)
+	{
+		return;
+	}
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	if (m_skyboxPresetIndex != 0)
+	{
+		return;
+	}
+#endif
+
+	const AsciiString *const mapNames[NumSkyboxTextures] =
+	{
+		&TheWaterTransparency->m_skyboxTextureN, &TheWaterTransparency->m_skyboxTextureE,
+		&TheWaterTransparency->m_skyboxTextureS, &TheWaterTransparency->m_skyboxTextureW,
+		&TheWaterTransparency->m_skyboxTextureT
+	};
+	const Int preset = tod == TIME_OF_DAY_NIGHT ? 1 : 0;
+	AsciiString target[NumSkyboxTextures];
+	const AsciiString *oldNames[NumSkyboxTextures];
+	const AsciiString *newNames[NumSkyboxTextures];
+	for (Int i = 0; i < NumSkyboxTextures; ++i)
+	{
+		oldNames[i] = m_currentSkyboxTexNames[i].isEmpty() ? mapNames[i] : &m_currentSkyboxTexNames[i];
+		target[i] = TheSkyboxPresets[preset][i];
+		newNames[i] = &target[i];
+	}
+	replaceSkyboxTextures(oldNames, newNames);
 }
 #endif
 
