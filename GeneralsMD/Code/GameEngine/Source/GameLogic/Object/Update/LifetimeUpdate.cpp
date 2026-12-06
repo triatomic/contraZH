@@ -30,10 +30,11 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
-#include "Common/GameUtility.h"
 #include "Common/RandomValue.h"
 #include "Common/Player.h"
+#include "Common/PlayerList.h"
 #include "Common/Xfer.h"
+#include "GameClient/ControlBar.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Object.h"
@@ -110,7 +111,15 @@ Bool LifetimeUpdate::showProgressBar(void) const
 	const Player* player = getObject()->getControllingPlayer();
 	if (data->m_progressBarVisibility != LifetimeUpdateModuleData::PROGRESS_BAR_ALL)
 	{
-		const Player* viewer = rts::getObservedOrLocalPlayer_Safe();
+		const Player* viewer = TheControlBar ? TheControlBar->getObservedPlayer() : nullptr;
+		if (!viewer && ThePlayerList)
+		{
+			const Player* localPlayer = ThePlayerList->getLocalPlayer();
+			if (localPlayer && localPlayer->isPlayerActive())
+			{
+				viewer = localPlayer;
+			}
+		}
 		UnsignedInt audience = LifetimeUpdateModuleData::PROGRESS_BAR_OBSERVERS;
 		if (viewer && !viewer->isPlayerObserver())
 		{
