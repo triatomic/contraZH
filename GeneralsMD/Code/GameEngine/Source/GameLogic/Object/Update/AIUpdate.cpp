@@ -3865,7 +3865,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 			break;
 		}
 		case AICMD_ATTACK_OBJECT:
-			privateAttackObject(parms->m_obj, parms->m_intValue, parms->m_cmdSource);
+			privateAttackObject(parms->m_obj, parms->m_intValue, parms->m_cmdSource, parms->m_suppressContainerFireOrder);
 			break;
 		case AICMD_FORCE_ATTACK_OBJECT:
 			privateForceAttackObject(parms->m_obj, parms->m_intValue, parms->m_cmdSource);
@@ -3877,7 +3877,7 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 			privateAttackTeam(parms->m_team, parms->m_intValue, parms->m_cmdSource);
 			break;
 		case AICMD_ATTACK_POSITION:
-			privateAttackPosition(&parms->m_pos, parms->m_intValue, parms->m_cmdSource);
+			privateAttackPosition(&parms->m_pos, parms->m_intValue, parms->m_cmdSource, parms->m_suppressContainerFireOrder);
 			break;
 		case AICMD_ATTACKMOVE_TO_POSITION:
 			privateAttackMoveToPosition(&parms->m_pos, parms->m_intValue, parms->m_cmdSource);
@@ -4580,7 +4580,7 @@ void AIUpdateInterface::privateFollowPath( std::vector<Coord3D>* path, Object *i
 /**
  * Attack given object
  */
-void AIUpdateInterface::privateAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource )
+void AIUpdateInterface::privateAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource, MAYBE_UNUSED Bool suppressContainerFireOrder )
 {
 	//Resetting the locomotor here was initially added for scripting purposes. It has been moved
 	//to the responsibility of the script to reset the locomotor before moving. This is needed because
@@ -4672,7 +4672,7 @@ void AIUpdateInterface::privateAttackTeam( const Team *team, Int maxShotsToFire,
 /**
  * Attack given spot
  */
-void AIUpdateInterface::privateAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
+void AIUpdateInterface::privateAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder )
 {
 	//DEBUG_LOG(("AIUpdateInterface::privateAttackPosition: Order %s to fire at pos, type = %d\n",
 	//	getObject()->getTemplate()->getName().str(), cmdSource));
@@ -4703,7 +4703,7 @@ void AIUpdateInterface::privateAttackPosition( const Coord3D *pos, Int maxShotsT
 
 		if (victim)
 		{
- 			aiAttackObject(victim, maxShotsToFire, cmdSource);
+			aiAttackObject(victim, maxShotsToFire, cmdSource, suppressContainerFireOrder);
 			return;
 		}
 		else
@@ -6610,11 +6610,15 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 102;
+	const XferVersion currentVersion = 103;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
   XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
   if (m_upgradedLocomotorSet != LOCOMOTORSET_NORMAL_UPGRADED)
+  {
+    version = 102;
+  }
+  if (m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed())
   {
     version = currentVersion;
   }
@@ -6870,7 +6874,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xfer->xferInt(&m_jammedOrderPlayer);
 		if (m_jammedOrderPlayer >= 0)
 		{
-			m_jammedOrder.doXfer(xfer);
+			m_jammedOrder.doXfer(xfer, version >= 103);
 		}
 	}
 

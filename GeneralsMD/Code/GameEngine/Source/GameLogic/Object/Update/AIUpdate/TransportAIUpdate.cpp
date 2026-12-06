@@ -59,11 +59,11 @@ TransportAIUpdate::~TransportAIUpdate()
 /**
  * Attack given object
  */
-void TransportAIUpdate::privateAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource )
+void TransportAIUpdate::privateAttackObject( Object *victim, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder )
 {
 	DEBUG_LOG((">>> TransportAIUpdate::privateAttackObject 0"));
 	ContainModuleInterface* contain = getObject()->getContain();
-	if( contain != NULL)
+	if( !suppressContainerFireOrder && contain != NULL)
 	{
 		// As an extension of the normal attack, I may want to tell my passengers to attack
 		// too, but only if this is a direct command.  (As opposed to a passive acquire)
@@ -120,7 +120,7 @@ void TransportAIUpdate::privateAttackObject( Object *victim, Int maxShotsToFire,
 		}
 	}
 
-	AIUpdateInterface::privateAttackObject( victim, maxShotsToFire, cmdSource );
+	AIUpdateInterface::privateAttackObject( victim, maxShotsToFire, cmdSource, suppressContainerFireOrder );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -197,11 +197,11 @@ void TransportAIUpdate::privateForceAttackObject( Object *victim, Int maxShotsTo
 /**
  * Attack given position
  */
-void TransportAIUpdate::privateAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource )
+void TransportAIUpdate::privateAttackPosition( const Coord3D *pos, Int maxShotsToFire, CommandSourceType cmdSource, Bool suppressContainerFireOrder )
 {
 	DEBUG_LOG((">>> TransportAIUpdate::privateAttackPosition 0"));
 	ContainModuleInterface* contain = getObject()->getContain();
-	if( contain != NULL)
+	if( !suppressContainerFireOrder && contain != NULL)
 	{
 		// As an extension of the normal attack, I may want to tell my passengers to attack
 		// too, but only if this is a direct command.  (As opposed to a passive acquire)
@@ -260,7 +260,7 @@ void TransportAIUpdate::privateAttackPosition( const Coord3D *pos, Int maxShotsT
 		}
 	}
 
-	AIUpdateInterface::privateAttackPosition( pos, maxShotsToFire, cmdSource );
+	AIUpdateInterface::privateAttackPosition( pos, maxShotsToFire, cmdSource, suppressContainerFireOrder );
 }
 
 //-------------------------------------------------------------------------------------------------

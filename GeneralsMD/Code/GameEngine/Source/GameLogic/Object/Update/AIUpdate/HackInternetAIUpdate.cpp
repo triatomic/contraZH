@@ -257,14 +257,14 @@ void HackInternetAIUpdate::xfer( Xfer *xfer )
 {
   // version
   XferVersion currentVersion = 1;
-  XferVersion version = currentVersion;
-  xfer->xferVersion( &version, currentVersion );
+  XferVersion version = m_hasPendingCommand && m_pendingCommand.isContainerFireOrderSuppressed() ? 2 : currentVersion;
+  xfer->xferVersion( &version, 2 );
 
  // extend base class
 	AIUpdateInterface::xfer(xfer);
 	xfer->xferBool(&m_hasPendingCommand);
 	if (m_hasPendingCommand) {
-		m_pendingCommand.doXfer(xfer);
+		m_pendingCommand.doXfer(xfer, version >= 2);
 	}
 }
 

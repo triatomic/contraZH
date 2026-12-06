@@ -3554,15 +3554,15 @@ void JetAIUpdate::xfer( Xfer *xfer )
 #else
 	XferVersion currentVersion = 3;
 #endif
-  XferVersion version = currentVersion;
-  xfer->xferVersion( &version, currentVersion );
+  XferVersion version = m_mostRecentCommand.isContainerFireOrderSuppressed() ? 4 : currentVersion;
+  xfer->xferVersion( &version, 4 );
 
  // extend base class
 	AIUpdateInterface::xfer(xfer);
 
 
 	xfer->xferCoord3D(&m_producerLocation);
-	m_mostRecentCommand.doXfer(xfer);
+	m_mostRecentCommand.doXfer(xfer, version >= 4);
 	xfer->xferUnsignedInt(&m_attackLocoExpireFrame);
 	xfer->xferUnsignedInt(&m_attackersMissExpireFrame);
 	xfer->xferUnsignedInt(&m_returnToBaseFrame);
