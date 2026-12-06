@@ -1205,6 +1205,22 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit, Int productionID )
 		return;
 	}
 
+	// A serial order may be ahead of an older parallel ticket after a mode switch.
+	WorkOrder *parallelOrder = nullptr;
+	for (DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamBuildQueue(); !iter.done() && !parallelOrder; iter.advance())
+	{
+		for (WorkOrder *order = iter.cur()->m_workOrders; order; order = order->m_next)
+		{
+			if (!order->m_parallelAssignments.empty() &&
+				order->m_numCompleted < order->m_numRequired && unit->getTemplate()->isEquivalentTo(order->m_thing) &&
+				order->completeParallelAssignment(factory->getID(), productionID))
+			{
+				parallelOrder = order;
+				break;
+			}
+		}
+	}
+
 	for (DLINK_ITERATOR<TeamInQueue> iter = iterate_TeamBuildQueue(); !iter.done(); iter.advance())
 	{
 		TeamInQueue *team = iter.cur();
@@ -1213,9 +1229,9 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit, Int productionID )
 		if (found) break;
 		for( order = team->m_workOrders; order; order = order->m_next )
 		{
-			if ((order->m_factoryID == factory->getID() || !order->m_parallelAssignments.empty()) &&
-				order->m_numCompleted < order->m_numRequired && unit->getTemplate()->isEquivalentTo(order->m_thing) &&
-				(order->m_factoryID == factory->getID() || order->completeParallelAssignment(factory->getID(), productionID)))
+			if (parallelOrder ? order == parallelOrder :
+				(order->m_factoryID == factory->getID() && order->m_numCompleted < order->m_numRequired &&
+					unit->getTemplate()->isEquivalentTo(order->m_thing)))
 			{
 				// found associated order, mark it complete.
 				order->m_numCompleted++;
@@ -1235,7 +1251,7 @@ void AIPlayer::onUnitProduced( Object *factory, Object *unit, Int productionID )
 					}
 				}
 
-				if (order->m_factoryID == factory->getID())
+				if (!parallelOrder && order->m_factoryID == factory->getID())
 				{
 					order->m_factoryID = INVALID_ID;
 				}
@@ -2976,10 +2992,7 @@ void AIPlayer::buildSpecificAITeam( TeamPrototype *teamProto, Bool priorityBuild
 					order->m_thing = thing;
 					order->m_factoryID = INVALID_ID;
 					order->m_numRequired = count;
-					if (m_parallelTeamProduction)
-					{
-						order->m_required = false;
-					}
+					order->m_required = false;
 					// prepend to head of list
 					order->m_next = orders;
 					orders = order;
@@ -3274,6 +3287,13 @@ void AIPlayer::queueUnits()
 				}	else {
 					break;
 				}
+			}
+			if (m_parallelTeamProduction && !order->m_required &&
+				team->m_team->getPrototype()->getTemplateInfo()->m_initialIdleFrames < 1 &&
+				order->m_parallelAssignments.empty() && order->isWaitingToBuild() && !findFactory(order->m_thing, true))
+			{
+				order->m_numRequired = order->m_numCompleted;
+				continue;
 			}
 			if (m_parallelTeamProduction && order->m_numRequired > 1)
 			{
