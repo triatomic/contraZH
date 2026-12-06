@@ -829,6 +829,10 @@ those outside their AI build lists. World Builder has separate actions for ready
 proximity weapon toggles, and approach-path traps. A script can also run a subroutine on each
 owned object of a type and test named special-power readiness or completed player upgrades.
 
+Factory completions go to the right team when a script turns off parallel production while units
+are still in the queue. With parallel production enabled, teams with unlimited build time skip
+optional units when they cannot recruit them and have no eligible factory to build them.
+
 ## Supply recovery, special abilities and late-game checks
 
 When skirmish AI has lost every working supply center of a type, it can rebuild at the nearest
