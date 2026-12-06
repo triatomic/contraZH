@@ -567,6 +567,10 @@ ring's edges.)
 colour, so the rings show on smooth water where a bend alone is lost. Around 20% to 40% reads well.)
 * `AllowedSurface = ALL` - (`ALL` / `LAND` / `WATER`. With `WATER` the ring plays only over water,
 lies on the water surface, and the shore and units in front of it hide it.)
+* `MinAllowedHeight` and `MaxAllowedHeight` set optional inclusive limits on the source's height
+  above terrain or a bridge. Over water, the limits measure from the water surface when
+  `AllowedSurface = WATER` or `HeightAboveTerrainIncludesWater = Yes`. The check runs before the
+  ring moves to the water surface.
 
 ```
 FXList FX_NukeExplosion

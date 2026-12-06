@@ -667,7 +667,8 @@ class ShockwaveFXNugget : public FXNugget
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(ShockwaveFXNugget, "ShockwaveFXNugget")
 public:
 
-	ShockwaveFXNugget() : m_radius(0), m_width(0), m_strength(0), m_strengthInPixels(FALSE), m_durationFrames(0), m_allowedSurfaceType(SURFACE_ALL), m_rings(1), m_highlight(0)
+	ShockwaveFXNugget() : m_radius(0), m_width(0), m_strength(0), m_strengthInPixels(FALSE), m_durationFrames(0), m_allowedSurfaceType(SURFACE_ALL), m_rings(1), m_highlight(0),
+		m_minAllowedHeight(-INFINITY), m_maxAllowedHeight(INFINITY)
 	{
 	}
 
@@ -705,6 +706,8 @@ public:
 			{ "StrengthInPixels",			INI::parseBool,										nullptr, offsetof( ShockwaveFXNugget, m_strengthInPixels ) },
 			{ "Duration",					INI::parseDurationUnsignedInt,	nullptr, offsetof( ShockwaveFXNugget, m_durationFrames ) },
 			{ "AllowedSurface",				INI::parseIndexList,				AllowedSurfaceNames, offsetof( ShockwaveFXNugget, m_allowedSurfaceType ) },
+			{ "MinAllowedHeight",			INI::parseReal,							nullptr, offsetof( ShockwaveFXNugget, m_minAllowedHeight ) },
+			{ "MaxAllowedHeight",			INI::parseReal,							nullptr, offsetof( ShockwaveFXNugget, m_maxAllowedHeight ) },
 			{ "Rings",						INI::parseInt,										nullptr, offsetof( ShockwaveFXNugget, m_rings ) },
 			{ "Highlight",					INI::parsePercentToReal,							nullptr, offsetof( ShockwaveFXNugget, m_highlight ) },
 			{ nullptr, nullptr, nullptr, 0 }
@@ -720,17 +723,29 @@ private:
 	{
 		Coord3D pos = *position;
 		Bool onWater = FALSE;
-		if (m_allowedSurfaceType != SURFACE_ALL)
+		const Bool restrictSurface = m_allowedSurfaceType != SURFACE_ALL;
+		const Bool restrictHeight = m_minAllowedHeight > -INFINITY || m_maxAllowedHeight < INFINITY;
+		if (restrictSurface || restrictHeight)
 		{
-			if (!getSurfaceInfo(position, surfaceInfo, TRUE))
+			const Bool checkWater = restrictSurface || TheGlobalData->m_heightAboveTerrainIncludesWater;
+			if (!getSurfaceInfo(position, surfaceInfo, checkWater))
 			{
 				return;
+			}
+			if (restrictHeight)
+			{
+				const Real surfaceHeight = checkWater && surfaceInfo->m_isWater ? surfaceInfo->m_waterHeight : surfaceInfo->m_groundHeight;
+				const Real height = position->z - surfaceHeight;
+				if (height < m_minAllowedHeight || height > m_maxAllowedHeight)
+				{
+					return;
+				}
 			}
 			if ((surfaceInfo->m_isWater && m_allowedSurfaceType == SURFACE_LAND) || (!surfaceInfo->m_isWater && m_allowedSurfaceType == SURFACE_WATER))
 			{
 				return;
 			}
-			if (surfaceInfo->m_isWater)
+			if (restrictSurface && surfaceInfo->m_isWater)
 			{
 				// The ring lies on the water surface, even when the shell detonated on the lake bed.
 				pos.z = surfaceInfo->m_waterHeight;
@@ -748,6 +763,8 @@ private:
 	AllowedSurfaceType	m_allowedSurfaceType;
 	Int						m_rings;
 	Real					m_highlight;
+	Real					m_minAllowedHeight;
+	Real					m_maxAllowedHeight;
 };
 EMPTY_DTOR(ShockwaveFXNugget)
 
