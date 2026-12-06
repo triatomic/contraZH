@@ -430,6 +430,7 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_isBlockedAndStuck = FALSE;
 	m_forceMoveBackwards = FALSE;
 	m_upgradedLocomotors = FALSE;
+	m_upgradedLocomotorSet = LOCOMOTORSET_NORMAL_UPGRADED;
 	m_canPathThroughUnits = FALSE;
 	m_randomlyOffsetMoodCheck = FALSE;
 	m_isAiDead = FALSE;
@@ -1070,19 +1071,31 @@ Real AIUpdateInterface::getCurLocomotorSpeed() const
 }
 
 //=============================================================================
-void AIUpdateInterface::setLocomotorUpgrade(Bool set)
+void AIUpdateInterface::setLocomotorUpgrade(Bool set, LocomotorSetType upgradedSet)
 {
+	if (set && upgradedSet >= LOCOMOTORSET_NORMAL_UPGRADED2 &&
+		!getAIUpdateModuleData()->findLocomotorTemplateVector(upgradedSet))
+	{
+		return;
+	}
+
 	m_upgradedLocomotors = set;
-	if (m_curLocomotorSet == LOCOMOTORSET_NORMAL || m_curLocomotorSet == LOCOMOTORSET_NORMAL_UPGRADED)
+	m_upgradedLocomotorSet = set ? upgradedSet : LOCOMOTORSET_NORMAL_UPGRADED;
+	if (m_curLocomotorSet == LOCOMOTORSET_NORMAL || m_curLocomotorSet == LOCOMOTORSET_NORMAL_UPGRADED ||
+		m_curLocomotorSet >= LOCOMOTORSET_NORMAL_UPGRADED2)
+	{
 		chooseLocomotorSet(LOCOMOTORSET_NORMAL);
+	}
 }
 
 //=============================================================================
 Bool AIUpdateInterface::chooseLocomotorSet(LocomotorSetType wst)
 {
-	DEBUG_ASSERTCRASH(wst != LOCOMOTORSET_NORMAL_UPGRADED, ("never pass LOCOMOTORSET_NORMAL_UPGRADED here"));
+	DEBUG_ASSERTCRASH(wst != LOCOMOTORSET_NORMAL_UPGRADED && wst < LOCOMOTORSET_NORMAL_UPGRADED2, ("choose upgraded locomotors through setLocomotorUpgrade"));
 	if (wst == LOCOMOTORSET_NORMAL && m_upgradedLocomotors)
-		wst = LOCOMOTORSET_NORMAL_UPGRADED;
+	{
+		wst = m_upgradedLocomotorSet;
+	}
 
 	if (wst == m_curLocomotorSet)
 		return TRUE;
@@ -6597,11 +6610,18 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 102;
+	const XferVersion currentVersion = 103;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
-  XferVersion version = m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed() ? currentVersion :
-		(m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion));
+  XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
+  if (m_upgradedLocomotorSet != LOCOMOTORSET_NORMAL_UPGRADED)
+  {
+    version = 102;
+  }
+  if (m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed())
+  {
+    version = currentVersion;
+  }
   xfer->xferVersion( &version, currentVersion );
 
  // extend base class
@@ -6854,7 +6874,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 		xfer->xferInt(&m_jammedOrderPlayer);
 		if (m_jammedOrderPlayer >= 0)
 		{
-			m_jammedOrder.doXfer(xfer, version >= 102);
+			m_jammedOrder.doXfer(xfer, version >= 103);
 		}
 	}
 
@@ -6908,6 +6928,15 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	else if (xfer->getXferMode() == XFER_LOAD)
 	{
 		m_localAttackAreaRetargeting = FALSE;
+	}
+
+	if (version >= 102)
+	{
+		xfer->xferUser(&m_upgradedLocomotorSet, sizeof(m_upgradedLocomotorSet));
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_upgradedLocomotorSet = LOCOMOTORSET_NORMAL_UPGRADED;
 	}
 
 }

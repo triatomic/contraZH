@@ -48,6 +48,7 @@
 #include "Common/INI.h"
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
+#include "Common/Upgrade.h"
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
@@ -197,10 +198,28 @@ WeaponStore *TheWeaponStore = nullptr;					///< the weapon store definition
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
+enum FanaticExperienceSources
+{
+	FANATIC_EXPERIENCE_OWNER = 1 << 0,
+	FANATIC_EXPERIENCE_ALLIES = 1 << 1,
+	FANATIC_EXPERIENCE_ANY = 1 << 2
+};
+
+static const char *const TheFanaticExperienceSourceNames[] =
+{
+	"OWNER",
+	"ALLIES",
+	"ANY",
+	nullptr
+};
+
 const FieldParse WeaponTemplate::TheWeaponTemplateFieldParseTable[] =
 {
 
 	{ "PrimaryDamage",						WeaponTemplate::parsePrimaryDamage,			nullptr,							0 },
+	{ "FanaticExperience", INI::parseInt, nullptr, offsetof(WeaponTemplate, m_fanaticExperience) },
+	{ "FanaticExperienceRadius", INI::parseReal, nullptr, offsetof(WeaponTemplate, m_fanaticExperienceRadius) },
+	{ "FanaticExperienceSources", INI::parseBitString32, TheFanaticExperienceSourceNames, offsetof(WeaponTemplate, m_fanaticExperienceSources) },
 	{ "PrimaryDamageRadius",			INI::parseReal,													nullptr,							offsetof(WeaponTemplate, m_primaryDamageRadius) },
 	{ "SecondaryDamage",					WeaponTemplate::parseSecondaryDamage,		nullptr,							0 },
 	{ "SecondaryDamageRadius",		INI::parseReal,													nullptr,							offsetof(WeaponTemplate, m_secondaryDamageRadius) },
@@ -316,6 +335,9 @@ WeaponTemplate::WeaponTemplate() : m_nextTemplate(nullptr)
 	m_nameKey												= NAMEKEY_INVALID;
 	m_primaryDamage									= 0.0f;
 	m_primaryDamageVariance					= 0.0f;
+	m_fanaticExperienceSources = FANATIC_EXPERIENCE_ANY;
+	m_fanaticExperience = 0;
+	m_fanaticExperienceRadius = 0.0f;
 	m_primaryDamageRadius						= 0.0f;
 	m_secondaryDamage								= 0.0f;
 	m_secondaryDamageVariance				= 0.0f;
@@ -1249,6 +1271,12 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		}
 	}
 
+	const Player *trainingSourceOwner = nullptr;
+	if (sourceObj && m_fanaticExperience > 0 && !(m_fanaticExperienceSources & FANATIC_EXPERIENCE_ANY))
+	{
+		trainingSourceOwner = sourceObj->getControllingPlayer();
+	}
+
 	Coord3D projectileDestination = *victimPos; //Need to copy this, as we have a pointer to their actual position
 	Real scatterRadius = 0.0f;
 	if( m_scatterRadius > 0.0f || (m_infantryInaccuracyDist > 0.0f && victimObj && victimObj->isKindOf( KINDOF_INFANTRY )) )
@@ -1414,7 +1442,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 
 			if( inflictDamage )
 			{
-				dealDamageInternal( sourceID, damageID, &projectileDestination, bonus, isProjectileDetonation );
+				dealDamageInternal( sourceID, damageID, &projectileDestination, bonus, isProjectileDetonation, trainingSourceOwner );
 			}
 			return TheGameLogic->getFrame();
 		}
@@ -1426,7 +1454,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 			//DEBUG_LOG(("WeaponTemplate::fireWeaponTemplate: firing weapon immediately!"));
 			if( inflictDamage )
 			{
-				dealDamageInternal(sourceID, damageID, damagePos, bonus, isProjectileDetonation);
+				dealDamageInternal(sourceID, damageID, damagePos, bonus, isProjectileDetonation, trainingSourceOwner);
 			}
 
 			//-extraLogging
@@ -1451,7 +1479,7 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 #endif
 				when = TheGameLogic->getFrame() + delayInWholeFrames;
 				//DEBUG_LOG(("WeaponTemplate::fireWeaponTemplate: firing weapon in %d frames (= %d)!", delayInWholeFrames,when));
-				TheWeaponStore->setDelayedDamage(this, damagePos, when, sourceID, damageID, bonus);
+				TheWeaponStore->setDelayedDamage(this, damagePos, when, sourceID, damageID, bonus, trainingSourceOwner);
 			}
 
 			//-extraLogging
@@ -1875,7 +1903,7 @@ static Bool isSourceContainedBy(const Object* shooter, const Object* container)
 }
 
 //-------------------------------------------------------------------------------------------------
-void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation) const
+void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, const Coord3D *pos, const WeaponBonus& bonus, Bool isProjectileDetonation, const Player *trainingSourceOwner) const
 {
 	if (sourceID == 0)	// must have a source
 		return;
@@ -1901,6 +1929,14 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 	ObjectStatusTypes damageStatusType = getDamageStatusType();
 	if (getProjectileTemplate() == nullptr || isProjectileDetonation)
 	{
+		const UpgradeTemplate *trainingUpgrade = nullptr;
+		Coord3D blastPosition;
+		if (pos && m_fanaticExperienceSources != 0 && m_fanaticExperience > 0 && m_fanaticExperienceRadius > 0.0f && !TheGlobalData->m_fanaticExperienceUpgrade.isEmpty())
+		{
+			trainingUpgrade = TheUpgradeCenter->findUpgrade(TheGlobalData->m_fanaticExperienceUpgrade);
+			blastPosition = *pos;
+		}
+
 		SimpleObjectIterator *iter;
 		Object *curVictim;
 		Real curVictimDistSqr;
@@ -1966,8 +2002,11 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 				damageInfo.in.m_sourcePlayerMask = 0;
 				damageInfo.in.m_damageStatusType = damageStatusType;
 				damageInfo.in.m_amount = HUGE_DAMAGE_AMOUNT;
-				source->attemptDamage( &damageInfo );
-				return;
+				if (source)
+				{
+					source->attemptDamage( &damageInfo );
+				}
+				curVictim = nullptr;
 			}
 		}
 		MemoryPoolObjectHolder hold(iter);
@@ -2168,6 +2207,50 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 			//	curVictim->getTemplate()->getName().str(),curVictim,
 			//	damageInfo.in.m_amount, damageInfo.out.m_actualDamageDealt, damageInfo.out.m_actualDamageClipped));
 		}
+
+		if (trainingUpgrade)
+		{
+			SimpleObjectIterator *witnesses = ThePartitionManager->iterateObjectsInRange(&blastPosition, m_fanaticExperienceRadius, FROM_CENTER_2D);
+			MemoryPoolObjectHolder hold(witnesses);
+			for (Object *witness = witnesses->first(); witness != nullptr; witness = witnesses->next())
+			{
+				if (!witness->isKindOf(KINDOF_FANATIC) || witness->isEffectivelyDead() || witness->isDestroyed())
+				{
+					continue;
+				}
+
+				ExperienceTracker *experience = witness->getExperienceTracker();
+				Player *owner = witness->getControllingPlayer();
+				if (!(m_fanaticExperienceSources & FANATIC_EXPERIENCE_ANY))
+				{
+					if (!owner || !trainingSourceOwner)
+					{
+						continue;
+					}
+
+					if (owner == trainingSourceOwner)
+					{
+						if (!(m_fanaticExperienceSources & FANATIC_EXPERIENCE_OWNER))
+						{
+							continue;
+						}
+					}
+					else if (!(m_fanaticExperienceSources & FANATIC_EXPERIENCE_ALLIES) ||
+						owner->getRelationship(trainingSourceOwner->getDefaultTeam()) != ALLIES)
+					{
+						continue;
+					}
+				}
+
+				if (experience && experience->isTrainable() &&
+					(trainingUpgrade->getUpgradeType() == UPGRADE_TYPE_PLAYER
+						? owner && owner->hasUpgradeComplete(trainingUpgrade)
+						: witness->hasUpgrade(trainingUpgrade)))
+				{
+					experience->addExperiencePointsDirectly(m_fanaticExperience, FALSE);
+				}
+			}
+		}
 	}
 	else
 	{
@@ -2318,7 +2401,7 @@ void WeaponStore::update()
 		{
 			// we never do projectile-detonation-damage via this code path.
 			const Bool isProjectileDetonation = false;
-			ddi->m_delayedWeapon->dealDamageInternal(ddi->m_delaySourceID, ddi->m_delayIntendedVictimID, &ddi->m_delayDamagePos, ddi->m_bonus, isProjectileDetonation);
+			ddi->m_delayedWeapon->dealDamageInternal(ddi->m_delaySourceID, ddi->m_delayIntendedVictimID, &ddi->m_delayDamagePos, ddi->m_bonus, isProjectileDetonation, ddi->m_trainingSourceOwner);
 			ddi = m_weaponDDI.erase(ddi);
 		}
 		else
@@ -2369,9 +2452,10 @@ void WeaponStore::reset()
 }
 
 //-------------------------------------------------------------------------------------------------
-void WeaponStore::setDelayedDamage(const WeaponTemplate *weapon, const Coord3D* pos, UnsignedInt whichFrame, ObjectID sourceID, ObjectID victimID, const WeaponBonus& bonus)
+void WeaponStore::setDelayedDamage(const WeaponTemplate *weapon, const Coord3D* pos, UnsignedInt whichFrame, ObjectID sourceID, ObjectID victimID, const WeaponBonus& bonus, const Player *trainingSourceOwner)
 {
 	WeaponDelayedDamageInfo wi;
+	wi.m_trainingSourceOwner = trainingSourceOwner;
 	wi.m_delayedWeapon = weapon;
 	wi.m_delayDamagePos = *pos;
 	wi.m_delayDamageFrame = whichFrame;

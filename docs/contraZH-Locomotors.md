@@ -1,5 +1,26 @@
 # Locomotors
 
+## Numbered upgraded locomotor sets
+
+`SET_NORMAL_UPGRADED2` through `SET_NORMAL_UPGRADED16` provide additional sets for
+normal movement. Select one with `ExplicitLocomotorType` on a `LocomotorSetUpgrade`.
+For example, an elite unit can switch to a faster locomotor.
+
+```ini
+  Locomotor = SET_NORMAL_UPGRADED2 EliteFanaticLocomotor
+  Behavior = LocomotorSetUpgrade ModuleTag_EliteSpeed
+    TriggeredBy = Upgrade_Veterancy_ELITE
+    ExplicitLocomotorType = SET_NORMAL_UPGRADED2
+  End
+```
+
+The selected upgrade applies whenever the unit uses its normal movement set,
+including when it returns from a temporary set such as `SET_PANIC`. The most recent
+locomotor upgrade selects the set. Each set can define locomotors for multiple
+surfaces. `EnableUpgrade = No` switches back to the base normal set.
+[Issue #238](https://github.com/triatomic/contraZH/issues/238).
+
+
 ## Independent tread pods
 
 `W3DTankTruckDraw` can move each named tread pod to the terrain under its pivot and align

@@ -95,7 +95,12 @@ void LocomotorSetUpgrade::upgradeImplementation()
 	const LocomotorSetUpgradeModuleData* data = getLocomotorSetUpgradeModuleData();
 	AIUpdateInterface* ai = getObject()->getAIUpdateInterface();
 	if (ai) {
-		if (data->m_useLocomotorType && data->m_LocomotorType != LOCOMOTORSET_NORMAL_UPGRADED) {
+		if (data->m_useLocomotorType && data->m_LocomotorType >= LOCOMOTORSET_NORMAL_UPGRADED2)
+		{
+			ai->setLocomotorUpgrade(data->m_setUpgraded, data->m_LocomotorType);
+		}
+		else if (data->m_useLocomotorType && data->m_LocomotorType != LOCOMOTORSET_NORMAL_UPGRADED)
+		{
 			ai->chooseLocomotorSet(data->m_LocomotorType);
 		}
 		else {

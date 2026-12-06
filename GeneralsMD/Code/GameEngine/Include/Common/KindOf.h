@@ -223,6 +223,7 @@ enum KindOfType CPP_11(: Int)
 	KINDOF_NOT_MILITARY,						///< left out of a drag selection by EasyMilitaryDrag, like a builder
 	KINDOF_IMMUNE_TO_PULL,					///< never dragged around by pulling effects such as RiftSlowDeathBehavior (still takes their damage)
 	KINDOF_IGNORES_AI_BUILD_SAFETY,
+	KINDOF_FANATIC,
 
 	KINDOF_COUNT,										// total number of kindofs
 	KINDOF_FIRST = 0,

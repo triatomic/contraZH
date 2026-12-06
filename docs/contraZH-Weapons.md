@@ -1,5 +1,30 @@
 # Weapon.ini
 
+## Fanatic training
+
+A weapon can grant experience to surviving, trainable units with the `FANATIC` KindOf
+after its impact. Set these fields on each weapon that should grant experience.
+
+```ini
+  FanaticExperience = 10
+  FanaticExperienceRadius = 60
+```
+
+The radius measures horizontal distance from the impact to the unit's center. It is
+independent of the damage radius. Each eligible unit gets the configured amount once
+per impact. A player upgrade must be complete for the unit's owner. An object upgrade
+must be present on the unit itself.
+
+Use `FanaticExperienceSources = OWNER` to count only the witness's own player's
+blasts. `ALLIES` counts blasts from other allied players. Use `OWNER ALLIES` to
+count both. The default `ANY` allows blasts from any side, and `NONE` disables the
+reward. Set this on the blast weapon, independently of `RadiusDamageAffects`.
+
+Both numeric fields default to zero. The effect requires positive values and a valid
+[FanaticExperienceUpgrade](contraZH-GameData.md#fanatic-training-upgrade) in `GameData.ini`.
+[Issue #238](https://github.com/triatomic/contraZH/issues/238).
+
+
 ## RequiresTransportOccupants
 
 `RequiresTransportOccupants = Yes` makes a weapon usable only while its source contains at least
