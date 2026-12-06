@@ -65,9 +65,6 @@ jobs:
           - preset: "win32"
             tools: true
             extras: true
-          - preset: "win32-profile"
-            tools: true
-            extras: true
           - preset: "win32-debug"
             tools: true
             extras: true
