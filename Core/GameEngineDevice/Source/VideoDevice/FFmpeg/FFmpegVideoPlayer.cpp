@@ -971,9 +971,9 @@ Bool FFmpegVideoStream::isFrameReady()
 #endif
 }
 
-#if defined(GENONLINE)
 Bool FFmpegVideoStream::isPlaybackComplete()
 {
+#if defined(GENONLINE)
     update();
     if (m_state->failed)
         return true;
@@ -989,7 +989,12 @@ Bool FFmpegVideoStream::isPlaybackComplete()
     }
 #endif
     return m_state->seekUS + elapsed >= m_state->videoEndUS;
+#else
+	return !m_good;
+#endif
 }
+
+#if defined(GENONLINE)
 
 void FFmpegVideoStream::setVolume(Real volume)
 {

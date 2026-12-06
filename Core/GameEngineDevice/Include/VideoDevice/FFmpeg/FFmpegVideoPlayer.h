@@ -95,8 +95,8 @@ class FFmpegVideoStream : public VideoStream
 #if defined(GENONLINE)
         void setPaused(Bool paused) override;
         Int64 audioOffsetUS(); ///< Audio read position minus the presentation clock
-		virtual Bool isPlaybackComplete() override;
 #endif
+		virtual Bool isPlaybackComplete() override;
 		virtual Bool	isFrameReady();								///< Is the frame ready to be displayed
 		virtual void	frameDecompress();						///< Render current frame in to buffer
 		virtual void	frameRender( VideoBuffer *buffer ); ///< Render current frame in to buffer
