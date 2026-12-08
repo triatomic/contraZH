@@ -196,6 +196,14 @@ static bool getSurfaceInfo(const Coord3D* primary, FXSurfaceInfo* surfaceInfo, B
 	return true;
 }
 
+// A hit higher than this above the water struck something in the air, so it counts as a hit on land.
+static const Real WATER_HIT_MAX_HEIGHT = 10.0f;
+
+static Bool isWaterHit(const Coord3D* primary, const FXSurfaceInfo* surfaceInfo)
+{
+	return surfaceInfo->m_isWater && primary->z - surfaceInfo->m_waterHeight <= WATER_HIT_MAX_HEIGHT;
+}
+
 //-------------------------------------------------------------------------------------------------
 class SoundFXNugget : public FXNugget
 {
@@ -280,7 +288,10 @@ private:
 
 		Real refHeight;
 		if (surfaceInfo->m_isWater) {
-			if (m_allowedSurfaceType == SURFACE_LAND) return false;
+			const Bool waterHit = isWaterHit(primary, surfaceInfo);
+			if ((waterHit && m_allowedSurfaceType == SURFACE_LAND) || (!waterHit && m_allowedSurfaceType == SURFACE_WATER)) {
+				return false;
+			}
 			refHeight = surfaceInfo->m_waterHeight;
 		}
 		else {
@@ -741,11 +752,12 @@ private:
 					return;
 				}
 			}
-			if ((surfaceInfo->m_isWater && m_allowedSurfaceType == SURFACE_LAND) || (!surfaceInfo->m_isWater && m_allowedSurfaceType == SURFACE_WATER))
+			const Bool waterHit = isWaterHit(position, surfaceInfo);
+			if ((waterHit && m_allowedSurfaceType == SURFACE_LAND) || (!waterHit && m_allowedSurfaceType == SURFACE_WATER))
 			{
 				return;
 			}
-			if (restrictSurface && surfaceInfo->m_isWater)
+			if (restrictSurface && waterHit)
 			{
 				// The ring lies on the water surface, even when the shell detonated on the lake bed.
 				pos.z = surfaceInfo->m_waterHeight;
@@ -1276,7 +1288,10 @@ private:
 
 		Real refHeight;
 		if (surfaceInfo->m_isWater) {
-			if (m_allowedSurfaceType == SURFACE_LAND) return false;
+			const Bool waterHit = isWaterHit(primary, surfaceInfo);
+			if ((waterHit && m_allowedSurfaceType == SURFACE_LAND) || (!waterHit && m_allowedSurfaceType == SURFACE_WATER)) {
+				return false;
+			}
 			refHeight = surfaceInfo->m_waterHeight;
 		}
 		else {
