@@ -555,14 +555,17 @@ An expanding ring on the ground that bends everything behind it, like the air a 
 out. Needs the Direct3D 9 build, a shader model 2 card and `Heat Effects` on.
 
 * `Radius` - (How far the ring travels, in world units.)
-* `Width` - (How thick the ring is, in world units.)
+* `Width` - (How far the band reaches on each side of the ring's line, in world units. The band is
+twice this wide.)
 * `Strength` - (How far it bends the scene, in world units. Around 2 to 6 reads well. In world units
 the bend shrinks on screen as the camera pulls back, and is lost when zoomed far out.)
 * `StrengthInPixels = No` - (Yes counts `Strength` in pixels on a 1080p screen instead, scaled to
 other resolutions, so the bend looks the same at every zoom. Around 6 to 12 reads well.)
-* `Duration` - (How long the ring takes to reach `Radius`, in milliseconds. It fades as it goes.)
-* `Rings = 1` - (How many waves ride in the ring. More than one makes ripples that fade toward the
-ring's edges.)
+* `Duration` - (How long the ring takes to reach `Radius`, in milliseconds. It fades as it goes, to a
+quarter of its strength at half `Radius`, so it shows over about the first half of `Radius`. Raise
+`Radius` to make it reach farther.)
+* `Rings = 1` - (How many waves fit in the band. More than one packs them into the same band and
+fades them toward its edges, so raise `Width` with `Rings` to keep each wave the same size.)
 * `Highlight = 0%` - (Brightens the crests and darkens the troughs by this share of the scene's
 colour, so the rings show on smooth water where a bend alone is lost. Around 20% to 40% reads well.)
 * `AllowedSurface = ALL` - (`ALL` / `LAND` / `WATER`. With `WATER` the ring plays only over water,
