@@ -196,12 +196,30 @@ static bool getSurfaceInfo(const Coord3D* primary, FXSurfaceInfo* surfaceInfo, B
 	return true;
 }
 
-// A hit higher than this above the water struck something in the air, so it counts as a hit on land.
-static const Real WATER_HIT_MAX_HEIGHT = 10.0f;
+// Water hits sit at or below the surface, so a hit higher than this struck a unit and counts as a hit on land.
+static const Real WATER_HIT_MAX_HEIGHT = 2.0f;
 
 static Bool isWaterHit(const Coord3D* primary, const FXSurfaceInfo* surfaceInfo)
 {
 	return surfaceInfo->m_isWater && primary->z - surfaceInfo->m_waterHeight <= WATER_HIT_MAX_HEIGHT;
+}
+
+// Height limits measure from the water only where this effect checked for water, never from a cached check of another effect.
+static Bool isAllowedSurface(const Coord3D* primary, FXSurfaceInfo* surfaceInfo, AllowedSurfaceType allowedSurface, Real minAllowedHeight, Real maxAllowedHeight)
+{
+	const Bool checkWater = allowedSurface != SURFACE_ALL || TheGlobalData->m_heightAboveTerrainIncludesWater;
+	if (!getSurfaceInfo(primary, surfaceInfo, checkWater))
+	{
+		return false;
+	}
+	const Bool waterHit = isWaterHit(primary, surfaceInfo);
+	if ((waterHit && allowedSurface == SURFACE_LAND) || (!waterHit && allowedSurface == SURFACE_WATER))
+	{
+		return false;
+	}
+	const Real surfaceHeight = checkWater && surfaceInfo->m_isWater ? surfaceInfo->m_waterHeight : surfaceInfo->m_groundHeight;
+	const Real height = primary->z - surfaceHeight;
+	return height >= minAllowedHeight && height <= maxAllowedHeight;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -222,12 +240,9 @@ public:
 	virtual void doFXPos(const Coord3D *primary, const Matrix3D* /*primaryMtx*/, const Real /*primarySpeed*/, const Coord3D * /*secondary*/, const Real /*overrideRadius*/, FXSurfaceInfo* surfaceInfo) const
 	{
 		if (m_allowedSurfaceType != SURFACE_ALL || m_minAllowedHeight > -INFINITY || m_maxAllowedHeight < INFINITY) {
-
-			if (!getSurfaceInfo(primary, surfaceInfo, m_allowedSurfaceType != SURFACE_ALL))
+			if (!isAllowedSurface(primary, surfaceInfo, m_allowedSurfaceType, m_minAllowedHeight, m_maxAllowedHeight)) {
 				return;
-
-			if (!isValidSurface(primary, surfaceInfo))
-				return;
+			}
 		}
 
 		AudioEventRTS sound(m_soundName);
@@ -243,12 +258,9 @@ public:
 	virtual void doFXObj(const Object* primary, const Object* secondary = NULL, FXSurfaceInfo* surfaceInfo = NULL) const
 	{
 		if (m_allowedSurfaceType != SURFACE_ALL || m_minAllowedHeight > -INFINITY || m_maxAllowedHeight < INFINITY) {
-
-			if (!getSurfaceInfo(primary->getPosition(), surfaceInfo, m_allowedSurfaceType != SURFACE_ALL))
+			if (!isAllowedSurface(primary->getPosition(), surfaceInfo, m_allowedSurfaceType, m_minAllowedHeight, m_maxAllowedHeight)) {
 				return;
-
-			if (!isValidSurface(primary->getPosition(), surfaceInfo))
-				return;
+			}
 		}
 
 		AudioEventRTS sound(m_soundName);
@@ -279,31 +291,6 @@ public:
 	}
 
 private:
-
-
-	bool isValidSurface(const Coord3D* primary, FXSurfaceInfo* surfaceInfo) const  //@TODO unify code with ParticleSystemFXNugget
-	{
-		if (primary == NULL || surfaceInfo == NULL)
-			return false;
-
-		Real refHeight;
-		if (surfaceInfo->m_isWater) {
-			const Bool waterHit = isWaterHit(primary, surfaceInfo);
-			if ((waterHit && m_allowedSurfaceType == SURFACE_LAND) || (!waterHit && m_allowedSurfaceType == SURFACE_WATER)) {
-				return false;
-			}
-			refHeight = surfaceInfo->m_waterHeight;
-		}
-		else {
-			if (m_allowedSurfaceType == SURFACE_WATER) return false;
-			refHeight = surfaceInfo->m_groundHeight;
-		}
-
-		Real zOffset = primary->z - refHeight;
-		if (zOffset < m_minAllowedHeight || zOffset > m_maxAllowedHeight) return false;
-
-		return true;
-	}
 
 	AsciiString		m_soundName;
 
@@ -734,30 +721,13 @@ private:
 	{
 		Coord3D pos = *position;
 		Bool onWater = FALSE;
-		const Bool restrictSurface = m_allowedSurfaceType != SURFACE_ALL;
-		const Bool restrictHeight = m_minAllowedHeight > -INFINITY || m_maxAllowedHeight < INFINITY;
-		if (restrictSurface || restrictHeight)
+		if (m_allowedSurfaceType != SURFACE_ALL || m_minAllowedHeight > -INFINITY || m_maxAllowedHeight < INFINITY)
 		{
-			const Bool checkWater = restrictSurface || TheGlobalData->m_heightAboveTerrainIncludesWater;
-			if (!getSurfaceInfo(position, surfaceInfo, checkWater))
+			if (!isAllowedSurface(position, surfaceInfo, m_allowedSurfaceType, m_minAllowedHeight, m_maxAllowedHeight))
 			{
 				return;
 			}
-			if (restrictHeight)
-			{
-				const Real surfaceHeight = checkWater && surfaceInfo->m_isWater ? surfaceInfo->m_waterHeight : surfaceInfo->m_groundHeight;
-				const Real height = position->z - surfaceHeight;
-				if (height < m_minAllowedHeight || height > m_maxAllowedHeight)
-				{
-					return;
-				}
-			}
-			const Bool waterHit = isWaterHit(position, surfaceInfo);
-			if ((waterHit && m_allowedSurfaceType == SURFACE_LAND) || (!waterHit && m_allowedSurfaceType == SURFACE_WATER))
-			{
-				return;
-			}
-			if (restrictSurface && waterHit)
+			if (m_allowedSurfaceType == SURFACE_WATER)
 			{
 				// The ring lies on the water surface, even when the shell detonated on the lake bed.
 				pos.z = surfaceInfo->m_waterHeight;
@@ -1166,15 +1136,12 @@ protected:
 		if (tmp)
 		{
 			Bool needHeightCheck = m_createAtGroundHeight || m_minAllowedHeight > -INFINITY || m_maxAllowedHeight < INFINITY || m_allowedSurfaceType != SURFACE_ALL;
-			Bool needWaterCheck = needHeightCheck && (m_allowedSurfaceType != SURFACE_ALL || TheGlobalData->m_heightAboveTerrainIncludesWater);
 			Bool needExactCheck = needHeightCheck && !m_useSurfaceInfo && (offset.x != 0 || offset.y != 0 || m_radius.getMinimumValue() != 0 || m_radius.getMaximumValue() != 0);
 
 			if (needHeightCheck && !needExactCheck) {
-				if (!getSurfaceInfo(primary, surfaceInfo, needWaterCheck))
+				if (!isAllowedSurface(primary, surfaceInfo, m_allowedSurfaceType, m_minAllowedHeight, m_maxAllowedHeight)) {
 					return;
-
-				if (!isValidSurface(primary, surfaceInfo))
-					return;
+				}
 			}
 
 			for (Int i = 0; i < m_count; i++ )
@@ -1192,11 +1159,9 @@ protected:
 					Real refHeight;
 					if (needExactCheck) {
 						FXSurfaceInfo info;
-						if (!getSurfaceInfo(primary, &info, needWaterCheck))
+						if (!isAllowedSurface(primary, &info, m_allowedSurfaceType, m_minAllowedHeight, m_maxAllowedHeight)) {
 							continue;
-
-						if (!isValidSurface(primary, &info))
-							continue;
+						}
 
 						refHeight = info.m_isWater ? info.m_waterHeight : info.m_groundHeight;
 					}
@@ -1280,30 +1245,6 @@ private:
 	//Bool						m_createAtWaterHeight;
 	AllowedSurfaceType m_allowedSurfaceType;
 	Bool						m_useSurfaceInfo;
-
-	bool isValidSurface(const Coord3D* primary, FXSurfaceInfo* surfaceInfo) const  //@TODO unify code with SoundFXNugget
-	{
-		if (primary == NULL || surfaceInfo == NULL)
-			return false;
-
-		Real refHeight;
-		if (surfaceInfo->m_isWater) {
-			const Bool waterHit = isWaterHit(primary, surfaceInfo);
-			if ((waterHit && m_allowedSurfaceType == SURFACE_LAND) || (!waterHit && m_allowedSurfaceType == SURFACE_WATER)) {
-				return false;
-			}
-			refHeight = surfaceInfo->m_waterHeight;
-		}
-		else {
-			if (m_allowedSurfaceType == SURFACE_WATER) return false;
-			refHeight = surfaceInfo->m_groundHeight;
-		}
-
-		Real zOffset = primary->z - refHeight;
-		if (zOffset < m_minAllowedHeight || zOffset > m_maxAllowedHeight) return false;
-
-		return true;
-	}
 };
 EMPTY_DTOR(ParticleSystemFXNugget)
 

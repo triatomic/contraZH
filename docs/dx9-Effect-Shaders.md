@@ -569,11 +569,11 @@ fades them toward its edges, so raise `Width` with `Rings` to keep each wave the
 * `Highlight = 0%` - (Brightens the crests and darkens the troughs by this share of the scene's
 colour, so the rings show on smooth water where a bend alone is lost. Around 20% to 40% reads well.)
 * `AllowedSurface = ALL` - (`ALL` / `LAND` / `WATER`. With `WATER` the ring plays only for hits on
-the water or up to 10 units above it, lies on the water surface, and the shore and units in front of
-it hide it. A hit higher above the water, such as on an aircraft, counts as `LAND`.)
+the water or up to 2 units above it, lies on the water surface, and the shore and units in front of
+it hide it. A hit higher above the water, such as on an aircraft or a boat, counts as `LAND`.)
 * `MinAllowedHeight` and `MaxAllowedHeight` set optional inclusive limits on the source's height
   above terrain or a bridge. Over water, the limits measure from the water surface when
-  `AllowedSurface = WATER` or `HeightAboveTerrainIncludesWater = Yes`. The check runs before the
+  `AllowedSurface` is `LAND` or `WATER`, or `HeightAboveTerrainIncludesWater = Yes`. The check runs before the
   ring moves to the water surface.
 
 ```
