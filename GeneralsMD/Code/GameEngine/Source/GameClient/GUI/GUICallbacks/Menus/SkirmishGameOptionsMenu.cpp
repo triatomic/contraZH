@@ -85,6 +85,14 @@ SkirmishGameInfo *TheSkirmishGameInfo = nullptr;
 // window ids ------------------------------------------------------------------------------
 static NameKeyType parentSkirmishGameOptionsID = NAMEKEY_INVALID;
 static NameKeyType textEntryPlayerNameID = NAMEKEY_INVALID;
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The rows of the screen are the slots of the game, its layout has no rows past them.
+static Int skirmishSlots()
+{
+	return TheSkirmishGameInfo ? TheSkirmishGameInfo->getSlotCount() : GENONLINE_RETAIL_SLOTS;
+}
+
+#endif
 static NameKeyType comboBoxPlayerID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVALID,
 																											NAMEKEY_INVALID,NAMEKEY_INVALID,
 																											NAMEKEY_INVALID,NAMEKEY_INVALID,
@@ -179,7 +187,11 @@ static Int getNextSelectablePlayer(Int start)
 {
 	if (!TheSkirmishGameInfo->amIHost())
 		return -1;
+#if defined(GENONLINE)
+	for (Int j=start; j<skirmishSlots(); ++j)
+#else
 	for (Int j=start; j<MAX_SLOTS; ++j)
+#endif
 	{
 		GameSlot *slot = TheSkirmishGameInfo->getSlot(j);
 		if (slot && slot->getStartPos() == -1 && (j==TheSkirmishGameInfo->getLocalSlotNum() || slot->isAI()))
@@ -662,6 +674,11 @@ void positionStartSpotControls( GameWindow *win, GameWindow *mapWindow, Coord3D 
 	{
 		if(buttonMapStartPositions[i] == win)
 			break;
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 28/11/2026 A layout with fewer start position markers than slots ends the list early.
+		if(buttonMapStartPositions[i] == nullptr)
+			break;
+#endif
 		ICoord2D tempPos;
 		buttonMapStartPositions[i]->winGetScreenPosition(&tempPos.x, &tempPos.y);
 		// we're inside the other gadget
@@ -1013,7 +1030,11 @@ static void handleColorSelection(int index)
 			Bool colorAvailable = TRUE;
 			if(color != -1 )
 			{
+#if defined(GENONLINE)
+				for(Int i=0; i <skirmishSlots(); i++)
+#else
 				for(Int i=0; i <MAX_SLOTS; i++)
+#endif
 				{
 					GameSlot *checkSlot = myGame->getSlot(i);
 					if(checkSlot && color == checkSlot->getColor() && slot != checkSlot)
@@ -1069,7 +1090,11 @@ static void handleStartPositionSelection(int index, Int position)
 		}
 
 		Bool isAvailable = TRUE;
+#if defined(GENONLINE)
+		for(Int i = 0; i < skirmishSlots(); ++i)
+#else
 		for(Int i = 0; i < MAX_SLOTS; ++i)
+#endif
 		{
 			if(i != index && myGame->getSlot(i)->getStartPos() == position)
 			{
@@ -1218,7 +1243,11 @@ void InitSkirmishGameGadgets()
 	windowMap->winSetTooltipFunc(MapSelectorTooltip);
 
 	Int i = 0;
+#if defined(GENONLINE)
+	for (; i < skirmishSlots(); i++)
+#else
 	for (; i < MAX_SLOTS; i++)
+#endif
 	{
 		AsciiString tmpString;
 		tmpString.format("SkirmishGameOptionsMenu.wnd:ComboBoxPlayer%d", i);
@@ -1284,7 +1313,11 @@ void InitSkirmishGameGadgets()
 		DEBUG_ASSERTCRASH(buttonMapStartPosition[i], ("Could not find the ButtonMapStartPosition[%d]",i ));
 	}
 
+#if defined(GENONLINE)
+	for (i = 0; i < skirmishSlots(); ++i)
+#else
 	for (i = 0; i < MAX_SLOTS; ++i)
+#endif
 	{
 		PopulateColorComboBox(i, comboBoxColor, TheSkirmishGameInfo );
 		GadgetComboBoxSetSelectedPos(comboBoxColor[i], 0);
@@ -1380,7 +1413,11 @@ void updateSkirmishGameOptions()
 	else
 	{
 		ShowUnderlyingGUIElements(FALSE, layoutFilename, parentName, gadgetsToHide, perPlayerGadgetsToHide );
+#if defined(GENONLINE)
+		for (Int i=1; i<skirmishSlots(); ++i)
+#else
 		for (Int i=1; i<MAX_SLOTS; ++i)
+#endif
 		{
 			GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
 		}
@@ -1544,7 +1581,11 @@ void SkirmishGameOptionsMenuInit( WindowLayout *layout, void *userData )
 	//buttonSelectMap->winEnable( TRUE );
 	//updateSkirmishGameOptions();
 
+#if defined(GENONLINE)
+	for (Int i = 0; i < skirmishSlots(); ++i)
+#else
 	for (Int i = 0; i < MAX_SLOTS; ++i)
+#endif
 	{
 		comboBoxColor[i]->winEnable(TRUE);
 		comboBoxPlayerTemplate[i]->winEnable(TRUE);
@@ -1741,7 +1782,11 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
         }
         else
         {
+#if defined(GENONLINE)
+				  for (Int i = 0; i < skirmishSlots(); i++)
+#else
 				  for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 				  {
 					  if (controlID == comboBoxColorID[i])
 					  {
@@ -1870,12 +1915,20 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
         }
 				else
 				{
+#if defined(GENONLINE)
+					for (Int i = 0; i < skirmishSlots(); i++)
+#else
 					for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 					{
 						if (controlID == buttonMapStartPositionID[i])
 						{
 							Int playerIdxInPos = -1;
+#if defined(GENONLINE)
+							for (Int j=0; j<skirmishSlots(); ++j)
+#else
 							for (Int j=0; j<MAX_SLOTS; ++j)
+#endif
 							{
 								GameSlot *slot = TheSkirmishGameInfo->getSlot(j);
 								if (slot && slot->getStartPos() == i)
@@ -1918,12 +1971,20 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
 		{
 			GameWindow *control = (GameWindow *)mData1;
 			Int controlID = control->winGetWindowId();
+#if defined(GENONLINE)
+			for (Int i = 0; i < skirmishSlots(); i++)
+#else
 			for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 			{
 				if (controlID == buttonMapStartPositionID[i])
 				{
 					Int playerIdxInPos = -1;
+#if defined(GENONLINE)
+					for (Int j=0; j<skirmishSlots(); ++j)
+#else
 					for (Int j=0; j<MAX_SLOTS; ++j)
+#endif
 					{
 						GameSlot *slot = TheSkirmishGameInfo->getSlot(j);
 						if (slot && slot->getStartPos() == i)
@@ -1968,6 +2029,28 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
 	return MSG_HANDLED;
 }
 
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 01/12/2026 The honor rows sit centred in the panel, the gap between the rows equals the gap between two honors in a row.
+static void getSkirmishHonorPads(GameWindow *list, Int &topPad, Int &gapPad)
+{
+	topPad = 10;
+	gapPad = 10;
+	ListboxData *data = (ListboxData *)list->winGetUserData();
+	if (data == nullptr || data->columns < 2)
+		return;
+
+	Int listWidth, listHeight;
+	list->winGetSize(&listWidth, &listHeight);
+	const Int rowPitch = GameWindowManager::winScaleLayoutSize( MAX_BATTLE_HONOR_IMAGE_HEIGHT ) + 2;
+	const Int visible = listHeight - 4 - GadgetListBoxGetKitListFrame(list);
+	const Int gap = (std::max)(2, (std::min)(data->columnWidth[1] - GameWindowManager::winScaleLayoutSize( MAX_BATTLE_HONOR_IMAGE_WIDTH ), visible - 2 * rowPitch));
+	const Int margin = (visible - 2 * rowPitch - gap) / 2;
+	// A placeholder row is two pixels taller than its image height.
+	topPad = (std::max)(1, margin - 2);
+	gapPad = (std::max)(1, gap - 2);
+}
+
+#endif
 void populateSkirmishBattleHonors()
 {
 	GameWindow *list = TheWindowManager->winGetWindowFromId(nullptr, NAMEKEY("SkirmishGameOptionsMenu.wnd:ListboxInfo"));
@@ -2009,7 +2092,13 @@ void populateSkirmishBattleHonors()
 	}
 
 	ResetBattleHonorInsertion();
+#if defined(GENONLINE)
+	Int honorTopPad, honorGapPad;
+	getSkirmishHonorPads(list, honorTopPad, honorGapPad);
+	GadgetListBoxAddEntryImage(list, nullptr, 0, 0, honorTopPad, 10, TRUE, GameMakeColor(255,255,255,255));
+#else
 	GadgetListBoxAddEntryImage(list, nullptr, 0, 0, 10, 10, TRUE, GameMakeColor(255,255,255,255));
+#endif
 
 	// FIRST ROW OF HONORS
 	row = 1; column = 0;
@@ -2124,10 +2213,19 @@ void populateSkirmishBattleHonors()
 	// TEST FOR BATTLE TANK HONOR
 	InsertBattleHonor(list, TheMappedImageCollection->findImageByName("HonorBattleTank"), (honors & BATTLE_HONOR_BATTLE_TANK),
 		BATTLE_HONOR_BATTLE_TANK, row, column);
+#if defined(GENONLINE)
+	GadgetListBoxAddEntryImage(list, nullptr, 2, 0, honorGapPad, 10, TRUE, GameMakeColor(255,255,255,255));
+#else
 	GadgetListBoxAddEntryImage(list, nullptr, 2, 0, 10, 10, TRUE, GameMakeColor(255,255,255,255));
+#endif
 
 	// NEXT ROW OF HONORS
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 01/12/2026 The four honors of the second row start at the second column, so they centre under the six of the first.
+	row = 3; column = 1;
+#else
 	row = 3; column = 0;
+#endif
 
 	// TEST FOR ENDURANCE HONOR (GOLD, SILVER, BRONZE or GREYED OUT)
 	MapCache::const_iterator it;

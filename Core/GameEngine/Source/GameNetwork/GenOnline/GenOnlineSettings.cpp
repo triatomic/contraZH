@@ -6,6 +6,8 @@
 #include "../GenOnlineLobbyInterface.h"
 #include "../GenOnlineInit.h"
 #include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <iterator>
 #include "GameNetwork/GenOnline/CredentialStore.h"
 #include "GameNetwork/GenOnline/AntiCheat/GenOnlineAntiCheat.h"
@@ -18,6 +20,9 @@
 #define SETTINGS_KEY_CAMERA_ROTATE_FACTOR "rotate_factor"
 #define SETTINGS_KEY_CAMERA_PITCH_FACTOR "pitch_factor"
 #define SETTINGS_KEY_CAMERA_ZOOM_FACTOR "zoom_factor"
+
+#define SETTINGS_KEY_DISPLAY "display"
+#define SETTINGS_KEY_DISPLAY_WINDOWED "windowed"
 
 #define SETTINGS_KEY_MEDIA "media"
 #define SETTINGS_KEY_MEDIA_LEGACY "legacy"
@@ -33,12 +38,15 @@
 #define SETTINGS_KEY_RENDER_LIMIT_FRAMERATE "limit_framerate"
 #define SETTINGS_KEY_RENDER_FRAMERATE_LIMIT_FPS_VAL "fps_limit"
 #define SETTINGS_KEY_RENDER_ADAPTIVE_QUALITY "adaptive_quality"
-#define SETTINGS_KEY_UI "ui"
-#define SETTINGS_KEY_UI_STYLE "style"
+#define SETTINGS_KEY_RENDER_VSYNC "vsync"
+#define SETTINGS_KEY_RENDER_BACKEND "backend"
+#define SETTINGS_KEY_RENDER_FULLSCREEN_MODE "fullscreen_mode"
 
 #define SETTINGS_KEY_CHAT "chat"
 #define SETTINGS_KEY_CHAT_LIFE_SECONDS "duration_seconds_until_fade_out"
 #define SETTINGS_KEY_CHAT_FILTER_LEVEL GENONLINE_CHAT_FILTER_LEVEL_KEY
+#define SETTINGS_KEY_CHAT_SHOW_STAFF_BADGES "show_staff_badges"
+#define SETTINGS_KEY_CHAT_SHOW_CLAN_TAGS "show_clan_tags"
 
 #define SETTINGS_KEY_SOCIAL "social"
 #define SETTINGS_KEY_SOCIAL_NOTIFICATIONS_FRIEND_COMES_ONLINE_MENUS "notification_friend_comes_online_menus"
@@ -50,6 +58,8 @@
 #define SETTINGS_KEY_SOCIAL_NOTIFICATIONS_PLAYER_SENDS_REQUEST_MENUS "notification_player_sends_request_menus"
 #define SETTINGS_KEY_SOCIAL_NOTIFICATIONS_PLAYER_SENDS_REQUEST_GAMEPLAY "notification_player_sends_request_gameplay"
 #define SETTINGS_KEY_SOCIAL_PRESENCE_STATUS "presence_status"
+#define SETTINGS_KEY_SOCIAL_COMMUNICATOR_X "communicator_x"
+#define SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y "communicator_y"
 
 #define SETTINGS_KEY_DEBUG "debug"
 #define SETTINGS_KEY_STATS "stats"
@@ -132,6 +142,11 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_CAMERA "." SETTINGS_KEY_CAMERA_ROTATE_FACTOR, ValueType::Number },
 		{ SETTINGS_KEY_CAMERA "." SETTINGS_KEY_CAMERA_PITCH_FACTOR, ValueType::Number },
 		{ SETTINGS_KEY_CAMERA "." SETTINGS_KEY_CAMERA_ZOOM_FACTOR, ValueType::Number },
+		{ SETTINGS_KEY_DISPLAY, ValueType::Object },
+		{ SETTINGS_KEY_DISPLAY "." SETTINGS_KEY_DISPLAY_WINDOWED, ValueType::Boolean },
+		{ SETTINGS_KEY_CAMERA "." GENONLINE_CAMERA_DEFAULT_HEIGHT_KEY, ValueType::Number },
+		{ SETTINGS_KEY_CAMERA "." GENONLINE_CAMERA_DEFAULT_PITCH_KEY, ValueType::Number },
+		{ SETTINGS_KEY_CAMERA "." GENONLINE_CAMERA_DEFAULT_ANGLE_KEY, ValueType::Number },
 		{ SETTINGS_KEY_MEDIA, ValueType::Object },
 		{ SETTINGS_KEY_MEDIA "." SETTINGS_KEY_MEDIA_LEGACY, ValueType::Boolean },
 		{ SETTINGS_KEY_OBSERVER, ValueType::Object },
@@ -144,11 +159,14 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_LIMIT_FRAMERATE, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_FRAMERATE_LIMIT_FPS_VAL, ValueType::Number },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_ADAPTIVE_QUALITY, ValueType::Boolean },
-		{ SETTINGS_KEY_UI, ValueType::Object },
-		{ SETTINGS_KEY_UI "." SETTINGS_KEY_UI_STYLE, ValueType::String },
+		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_VSYNC, ValueType::Boolean },
+		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_BACKEND, ValueType::String },
+		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_FULLSCREEN_MODE, ValueType::String },
 		{ SETTINGS_KEY_CHAT, ValueType::Object },
 		{ SETTINGS_KEY_CHAT "." SETTINGS_KEY_CHAT_LIFE_SECONDS, ValueType::Number },
 		{ SETTINGS_KEY_CHAT "." SETTINGS_KEY_CHAT_FILTER_LEVEL, ValueType::String },
+		{ SETTINGS_KEY_CHAT "." SETTINGS_KEY_CHAT_SHOW_STAFF_BADGES, ValueType::Boolean },
+		{ SETTINGS_KEY_CHAT "." SETTINGS_KEY_CHAT_SHOW_CLAN_TAGS, ValueType::Boolean },
 		{ SETTINGS_KEY_SOCIAL, ValueType::Object },
 		{ SETTINGS_KEY_SOCIAL "." SETTINGS_KEY_SOCIAL_NOTIFICATIONS_FRIEND_COMES_ONLINE_MENUS, ValueType::Boolean },
 		{ SETTINGS_KEY_SOCIAL "." SETTINGS_KEY_SOCIAL_NOTIFICATIONS_FRIEND_COMES_ONLINE_GAMEPLAY, ValueType::Boolean },
@@ -159,6 +177,8 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_SOCIAL "." SETTINGS_KEY_SOCIAL_NOTIFICATIONS_PLAYER_SENDS_REQUEST_MENUS, ValueType::Boolean },
 		{ SETTINGS_KEY_SOCIAL "." SETTINGS_KEY_SOCIAL_NOTIFICATIONS_PLAYER_SENDS_REQUEST_GAMEPLAY, ValueType::Boolean },
 		{ SETTINGS_KEY_SOCIAL "." SETTINGS_KEY_SOCIAL_PRESENCE_STATUS, ValueType::String },
+		{ SETTINGS_KEY_SOCIAL "." SETTINGS_KEY_SOCIAL_COMMUNICATOR_X, ValueType::Number },
+		{ SETTINGS_KEY_SOCIAL "." SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y, ValueType::Number },
 		{ SETTINGS_KEY_LOCAL_API, ValueType::Object },
 		{ SETTINGS_KEY_LOCAL_API "." SETTINGS_KEY_LOCAL_API_ENABLED, ValueType::Boolean },
 		{ SETTINGS_KEY_DEBUG, ValueType::Object },
@@ -285,6 +305,8 @@ void GenOnlineSettings::Load(void)
 				{
 					m_Camera_ZoomFactor = GenOnlineClientOptions::ClampCameraFactor(cameraSettings[SETTINGS_KEY_CAMERA_ZOOM_FACTOR].get<double>());
 				}
+
+				m_Camera_DefaultView = GenOnlineClientOptions::ReadCameraDefaultView(cameraSettings);
 			}
 
 			if (jsonSettings.contains(SETTINGS_KEY_MEDIA))
@@ -327,6 +349,17 @@ void GenOnlineSettings::Load(void)
 				}
 			}
 
+			if (jsonSettings.contains(SETTINGS_KEY_DISPLAY))
+			{
+				const auto displaySettings = jsonSettings[SETTINGS_KEY_DISPLAY];
+
+				if (displaySettings.contains(SETTINGS_KEY_DISPLAY_WINDOWED))
+				{
+					m_Display_Windowed = displaySettings[SETTINGS_KEY_DISPLAY_WINDOWED].get<bool>();
+					m_Display_HasWindowed = true;
+				}
+			}
+
 			if (jsonSettings.contains(SETTINGS_KEY_RENDER))
 			{
 				auto renderSettings = jsonSettings[SETTINGS_KEY_RENDER];
@@ -345,16 +378,23 @@ void GenOnlineSettings::Load(void)
 				{
 					m_Render_AdaptiveQuality = renderSettings[SETTINGS_KEY_RENDER_ADAPTIVE_QUALITY];
 				}
-			}
 
-			// an unknown style falls back to refit, the save then writes it
-			if (jsonSettings.contains(SETTINGS_KEY_UI) && jsonSettings[SETTINGS_KEY_UI].is_object())
-			{
-				const auto uiSettings = jsonSettings[SETTINGS_KEY_UI];
-				if (uiSettings.contains(SETTINGS_KEY_UI_STYLE) && uiSettings[SETTINGS_KEY_UI_STYLE].is_string())
+				if (renderSettings.contains(SETTINGS_KEY_RENDER_VSYNC) && renderSettings[SETTINGS_KEY_RENDER_VSYNC].is_boolean())
 				{
-					const std::string style = uiSettings[SETTINGS_KEY_UI_STYLE].get<std::string>();
-					m_UI_Style = (style == "retail" || style == "overhaul") ? style : std::string("refit");
+					m_Render_VSync = renderSettings[SETTINGS_KEY_RENDER_VSYNC].get<bool>();
+				}
+
+				// an unknown backend or fullscreen mode falls back to the default, the save then writes it
+				if (renderSettings.contains(SETTINGS_KEY_RENDER_BACKEND) && renderSettings[SETTINGS_KEY_RENDER_BACKEND].is_string())
+				{
+					const std::string backend = renderSettings[SETTINGS_KEY_RENDER_BACKEND].get<std::string>();
+					m_Render_Backend = backend == "d3d8" ? backend : std::string("d3d9ex");
+				}
+
+				if (renderSettings.contains(SETTINGS_KEY_RENDER_FULLSCREEN_MODE) && renderSettings[SETTINGS_KEY_RENDER_FULLSCREEN_MODE].is_string())
+				{
+					const std::string mode = renderSettings[SETTINGS_KEY_RENDER_FULLSCREEN_MODE].get<std::string>();
+					m_Render_FullscreenMode = mode == "exclusive" ? mode : std::string("borderless");
 				}
 			}
 
@@ -497,6 +537,14 @@ void GenOnlineSettings::Load(void)
 				{
 					m_Chat_LifeSeconds = chatSettings[SETTINGS_KEY_CHAT_LIFE_SECONDS];
 				}
+				if (chatSettings.contains(SETTINGS_KEY_CHAT_SHOW_STAFF_BADGES))
+				{
+					m_Chat_ShowStaffBadges = chatSettings[SETTINGS_KEY_CHAT_SHOW_STAFF_BADGES];
+				}
+				if (chatSettings.contains(SETTINGS_KEY_CHAT_SHOW_CLAN_TAGS))
+				{
+					m_Chat_ShowClanTags = chatSettings[SETTINGS_KEY_CHAT_SHOW_CLAN_TAGS];
+				}
 			}
 			m_Chat_FilterLevel = GenOnlineChatFilter::LevelFromSettings(jsonSettings);
 
@@ -550,6 +598,11 @@ void GenOnlineSettings::Load(void)
 					{
 						m_Social_PresenceStatus = status;
 					}
+				}
+				if (socialSettings.contains(SETTINGS_KEY_SOCIAL_COMMUNICATOR_X) && socialSettings.contains(SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y))
+				{
+					m_Social_CommunicatorX = socialSettings[SETTINGS_KEY_SOCIAL_COMMUNICATOR_X];
+					m_Social_CommunicatorY = socialSettings[SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y];
 				}
             }
 
@@ -619,6 +672,9 @@ void GenOnlineSettings::Load(void)
 		m_Render_LimitFramerate = true;
 		m_Render_FramerateLimit_FPSVal = 60;
 		m_Render_AdaptiveQuality = true;
+		m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
+		m_Render_Backend = "d3d9ex";
+		m_Render_FullscreenMode = "borderless";
 		m_Chat_LifeSeconds = 30;
 
         m_Social_Notification_FriendComesOnline_Menus = true;
@@ -626,6 +682,8 @@ void GenOnlineSettings::Load(void)
         m_Social_Notification_FriendGoesOffline_Menus = true;
         m_Social_Notification_FriendGoesOffline_Gameplay = true;
         m_Social_PresenceStatus = "online";
+        m_Social_CommunicatorX = -1;
+        m_Social_CommunicatorY = -1;
 
 		m_Camera_RotateFactor = GenOnlineClientOptions::CameraFactorDefault;
 		m_Camera_PitchFactor = GenOnlineClientOptions::CameraFactorDefault;
@@ -649,6 +707,18 @@ void GenOnlineSettings::Load(void)
 	Save();
 }
 
+bool GenOnlineSettings::Display_CommandLineChoosesMode()
+{
+	for (int arg = 1; arg < __argc; ++arg)
+	{
+		if (stricmp(__argv[arg], "-win") == 0 || stricmp(__argv[arg], "-fullscreen") == 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void GenOnlineSettings::Social_SetPresenceStatus(const std::string& status)
 {
 	if (!IsPresenceStatus(status) || status == m_Social_PresenceStatus)
@@ -656,6 +726,28 @@ void GenOnlineSettings::Social_SetPresenceStatus(const std::string& status)
 		return;
 	}
 	m_Social_PresenceStatus = status;
+	Save();
+}
+
+void GenOnlineSettings::Social_SetCommunicatorPosition(int x, int y)
+{
+	if (x == m_Social_CommunicatorX && y == m_Social_CommunicatorY)
+	{
+		return;
+	}
+	m_Social_CommunicatorX = x;
+	m_Social_CommunicatorY = y;
+	Save();
+}
+
+void GenOnlineSettings::Camera_SetDefaultView(float height, float pitchDegrees, float angleDegrees)
+{
+	const nlohmann::json camera = {
+		{GENONLINE_CAMERA_DEFAULT_HEIGHT_KEY, height},
+		{GENONLINE_CAMERA_DEFAULT_PITCH_KEY, pitchDegrees},
+		{GENONLINE_CAMERA_DEFAULT_ANGLE_KEY, angleDegrees},
+	};
+	m_Camera_DefaultView = GenOnlineClientOptions::ReadCameraDefaultView(camera);
 	Save();
 }
 
@@ -776,13 +868,9 @@ bool GenOnlineSettings::Save()
 					{SETTINGS_KEY_RENDER_LIMIT_FRAMERATE, m_Render_LimitFramerate},
 					{SETTINGS_KEY_RENDER_FRAMERATE_LIMIT_FPS_VAL, m_Render_FramerateLimit_FPSVal},
 					{SETTINGS_KEY_RENDER_ADAPTIVE_QUALITY, m_Render_AdaptiveQuality},
-				}
-		},
-
-		{
-			SETTINGS_KEY_UI,
-				{
-					{SETTINGS_KEY_UI_STYLE, m_UI_Style},
+					{SETTINGS_KEY_RENDER_VSYNC, m_Render_VSync},
+					{SETTINGS_KEY_RENDER_BACKEND, m_Render_Backend},
+					{SETTINGS_KEY_RENDER_FULLSCREEN_MODE, m_Render_FullscreenMode},
 				}
 		},
 
@@ -803,7 +891,9 @@ bool GenOnlineSettings::Save()
 			SETTINGS_KEY_CHAT,
 				{
 					{SETTINGS_KEY_CHAT_LIFE_SECONDS, m_Chat_LifeSeconds},
-					{SETTINGS_KEY_CHAT_FILTER_LEVEL, GenOnlineChatFilterList::LevelName(m_Chat_FilterLevel)}
+					{SETTINGS_KEY_CHAT_FILTER_LEVEL, GenOnlineChatFilterList::LevelName(m_Chat_FilterLevel)},
+					{SETTINGS_KEY_CHAT_SHOW_STAFF_BADGES, m_Chat_ShowStaffBadges},
+					{SETTINGS_KEY_CHAT_SHOW_CLAN_TAGS, m_Chat_ShowClanTags}
 				}
 		},
 
@@ -840,6 +930,8 @@ bool GenOnlineSettings::Save()
                     {SETTINGS_KEY_SOCIAL_NOTIFICATIONS_PLAYER_SENDS_REQUEST_MENUS, m_Social_Notification_PlayerSendsRequest_Menus},
                     {SETTINGS_KEY_SOCIAL_NOTIFICATIONS_PLAYER_SENDS_REQUEST_GAMEPLAY, m_Social_Notification_PlayerSendsRequest_Gameplay},
                     {SETTINGS_KEY_SOCIAL_PRESENCE_STATUS, m_Social_PresenceStatus},
+                    {SETTINGS_KEY_SOCIAL_COMMUNICATOR_X, m_Social_CommunicatorX},
+                    {SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y, m_Social_CommunicatorY},
                 }
         },
 
@@ -855,6 +947,16 @@ bool GenOnlineSettings::Save()
                 }
         }
     };
+	if (m_Display_HasWindowed)
+	{
+		root[SETTINGS_KEY_DISPLAY] = { {SETTINGS_KEY_DISPLAY_WINDOWED, m_Display_Windowed} };
+	}
+	if (m_Camera_DefaultView.saved)
+	{
+		root[SETTINGS_KEY_CAMERA][GENONLINE_CAMERA_DEFAULT_HEIGHT_KEY] = m_Camera_DefaultView.height;
+		root[SETTINGS_KEY_CAMERA][GENONLINE_CAMERA_DEFAULT_PITCH_KEY] = m_Camera_DefaultView.pitch;
+		root[SETTINGS_KEY_CAMERA][GENONLINE_CAMERA_DEFAULT_ANGLE_KEY] = m_Camera_DefaultView.angle;
+	}
 	GenOnlineClientFile::RemoveOverlayKeys(root, nlohmann::json::parse(m_OverlayKeysJSON));
 	
 	// The launcher and other game instances also write settings.client.json, so the save reads the file again and only writes the

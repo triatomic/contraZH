@@ -52,9 +52,15 @@
 #include "GameNetwork/GameSpy/PeerDefs.h"
 
 #if defined(GENONLINE)
-#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineClientFile.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
-#endif
+
+// GenOnline @feature arcticdolphin 04/12/2026 The preference files live in the per game GenOnline client folder, with the user data folder as the fallback.
+static AsciiString genOnlinePrefFile(const AsciiString& leaf)
+{
+	const std::string path = GenOnlineClientFile::GameFile(leaf.str());
+	return path.empty() ? leaf : AsciiString(path.c_str());
+}
 
 #endif
 
@@ -126,8 +132,20 @@ Bool UserPreferences::load(AsciiString fname)
 //	if (strstr(fname.str(), "\\"))
 //		throw INI_INVALID_DATA;	// must be a leaf name
 
+#if defined(GENONLINE)
+	if (fname.getLength() > 1 && fname.getCharAt(1) == ':')
+	{
+		m_filename = fname;
+	}
+	else
+	{
+		m_filename = TheGlobalData->getPath_UserData();
+		m_filename.concat(fname);
+	}
+#else
 	m_filename = TheGlobalData->getPath_UserData();
 	m_filename.concat(fname);
+#endif
 	m_loadFailed = FALSE;
 
 	FILE *fp = fopen(m_filename.str(), "r");
@@ -318,7 +336,8 @@ QuickMatchPreferences::QuickMatchPreferences()
 	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 
 	int64_t localProfile = pAuthInterface != nullptr ? pAuthInterface->GetUserID() : -1;
-	userPrefFilename.format("GeneralsOnlineData\\QMPref%lld.ini", localProfile);
+	userPrefFilename.format("QMPref%lld.ini", localProfile);
+	userPrefFilename = genOnlinePrefFile(userPrefFilename);
 #else
 	Int localProfile = TheGameSpyInfo->getLocalProfileID();
 	userPrefFilename.format("GeneralsOnline\\QMPref%d.ini", localProfile);
@@ -503,9 +522,6 @@ Int QuickMatchPreferences::getSide()
 // CustomMatchPreferences base class
 //-----------------------------------------------------------------------------
 
-#if defined(GENONLINE)
-#include <filesystem>
-#endif
 CustomMatchPreferences::CustomMatchPreferences()
 {
 	AsciiString userPrefFilename;
@@ -515,15 +531,8 @@ CustomMatchPreferences::CustomMatchPreferences()
 	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 
 	int64_t user_id = pAuthInterface != nullptr ? pAuthInterface->GetUserID() : -1;
-	userPrefFilename.format("GeneralsOnlineData\\CustomPref%lld.ini", user_id);
-
-	AsciiString prefsDirectory = TheGlobalData->getPath_UserData();
-	prefsDirectory.concat("GeneralsOnlineData");
-
-	if (!std::filesystem::exists(prefsDirectory.str()))
-	{
-		std::filesystem::create_directory(prefsDirectory.str());
-	}
+	userPrefFilename.format("CustomPref%lld.ini", user_id);
+	userPrefFilename = genOnlinePrefFile(userPrefFilename);
 #else
 	Int localProfile = TheGameSpyInfo->getLocalProfileID();
 	userPrefFilename.format("GeneralsOnline\\CustomPref%d.ini", localProfile);
@@ -902,7 +911,8 @@ GameSpyMiscPreferences::GameSpyMiscPreferences()
 #if defined(GENONLINE)
 	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 	int64_t localProfile = pAuthInterface == nullptr ? -1 : pAuthInterface->GetUserID();
-	userPrefFilename.format("GeneralsOnlineData\\GSMiscPref%lld.ini", localProfile);
+	userPrefFilename.format("GSMiscPref%lld.ini", localProfile);
+	userPrefFilename = genOnlinePrefFile(userPrefFilename);
 #else
 	Int localProfile = TheGameSpyInfo->getLocalProfileID();
 	userPrefFilename.format("GeneralsOnline\\GSMiscPref%d.ini", localProfile);
@@ -956,7 +966,8 @@ IgnorePreferences::IgnorePreferences()
 #if defined(GENONLINE)
 	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 	int64_t localProfile = pAuthInterface == nullptr ? -1 : pAuthInterface->GetUserID();
-	userPrefFilename.format("GeneralsOnlineData\\IgnorePref%lld.ini", localProfile);
+	userPrefFilename.format("IgnorePref%lld.ini", localProfile);
+	userPrefFilename = genOnlinePrefFile(userPrefFilename);
 #else
 	Int localProfile = TheGameSpyInfo->getLocalProfileID();
 	userPrefFilename.format("GeneralsOnline\\IgnorePref%d.ini", localProfile);
@@ -1018,11 +1029,8 @@ Bool LadderPreferences::loadProfile( Int profileID )
 	AsciiString userPrefFilename;
 #if defined(GENONLINE)
 
-#if defined(GENONLINE)
-	userPrefFilename.format("GeneralsOnlineData\\Ladders%d.ini", profileID);
-#else
-	userPrefFilename.format("GeneralsOnline\\Ladders%d.ini", profileID);
-#endif
+	userPrefFilename.format("Ladders%d.ini", profileID);
+	userPrefFilename = genOnlinePrefFile(userPrefFilename);
 
 #else
 	userPrefFilename.format("GeneralsOnline\\Ladders%d.ini", profileID);

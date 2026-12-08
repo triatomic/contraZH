@@ -516,6 +516,11 @@ void ButtonFlashTransition::reverse()
 
 void ButtonFlashTransition::draw()
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still draws.
+	if(!m_win)
+		return;
+#endif
 	switch (m_drawState)
 	{
 		case BUTTONFLASHTRANSITION_FADE_IN_1:
@@ -682,7 +687,13 @@ void FadeTransition::update( Int frame )
 	case FADETRANSITION_FADE_IN_7:
 	case FADETRANSITION_FADE_IN_8:
 	case FADETRANSITION_FADE_IN_9:
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still runs.
+		if(m_win)
+			m_win->winHide(TRUE);
+#else
 		m_win->winHide(TRUE);
+#endif
 
 		m_drawState = frame;
 		break;
@@ -1149,6 +1160,11 @@ void MainMenuScaleUpTransition::draw()
 		return;
 	if(m_drawState <= MAINMENUSCALEUPTRANSITION_START || m_drawState >= MAINMENUSCALEUPTRANSITION_END)
 		return;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 A layout without the grow marker leaves m_growWin null.
+	if(!m_growWin)
+		return;
+#endif
 	const Image *image = m_growWin->winGetEnabledImage(0);
 	Int x = m_pos.x + ((m_incrementPos.x * m_drawState));
 	Int y = m_pos.y + ((m_incrementPos.y * m_drawState));
@@ -1258,8 +1274,16 @@ void MainMenuMediumScaleUpTransition::reverse()
 {
 	m_isFinished = FALSE;
 	m_isForward = FALSE;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window or its grow window can be missing or destroyed.
+	if(m_win)
+		m_win->winHide(TRUE);
+	if(m_growWin)
+		m_growWin->winHide(TRUE);
+#else
 	m_win->winHide(TRUE);
 	m_growWin->winHide(TRUE);
+#endif
 
 }
 
@@ -1457,6 +1481,11 @@ void TextTypeTransition::update( Int frame )
 			m_isFinished = TRUE;
 		}
 	}
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still runs.
+	if(!m_win)
+		return;
+#endif
 	if(frame >= m_frameLength)
 	{
 		m_win->winHide(FALSE);
@@ -1493,6 +1522,11 @@ void TextTypeTransition::reverse()
 
 void TextTypeTransition::draw()
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still draws.
+	if(!m_win)
+		return;
+#endif
 	if(m_drawState > TEXTTYPETRANSITION_START && m_drawState < m_frameLength)
 	{
 		m_dStr->setText(m_partialText);
@@ -1601,6 +1635,11 @@ void CountUpTransition::update( Int frame )
 			m_isFinished = TRUE;
 		}
 	}
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still runs.
+	if(!m_win)
+		return;
+#endif
 	if(frame >= m_frameLength)
 	{
 		m_win->winHide(FALSE);
@@ -1633,7 +1672,12 @@ void CountUpTransition::update( Int frame )
 
 void CountUpTransition::reverse()
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still runs.
+	if( !m_win || m_win->winIsHidden() )
+#else
 	if( m_win->winIsHidden() )
+#endif
 	{
 		m_isForward = FALSE;
 		m_isFinished = TRUE;
@@ -1904,7 +1948,12 @@ void FullFadeTransition::update( Int frame )
 
 		}
 	}
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still runs.
+	if(frame == FULLFADETRANSITION_END/2 && m_win)
+#else
 	if(frame == FULLFADETRANSITION_END/2)
+#endif
 	{
 		if(m_isForward)
 			m_win->winHide(FALSE);
@@ -2011,7 +2060,12 @@ void TextOnFrameTransition::reverse()
 {
 	m_isFinished = FALSE;
 	m_isForward = FALSE;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The window can be destroyed while its transition still runs.
+	if(!m_win || m_win->winIsHidden())
+#else
 	if(m_win->winIsHidden())
+#endif
 	{
 		m_isFinished = TRUE;
 		m_frameLength = 0;

@@ -168,6 +168,11 @@ if(NOT IS_VS6_BUILD)
     )
 endif()
 
+# GenOnline's UTF-8 conversion lives in Dependencies/ICU.
+if(RTS_BUILD_GENERALS_ONLINE)
+    list(REMOVE_ITEM WWLIB_SRC utf8.cpp utf8.h)
+endif()
+
 add_library(core_wwlib STATIC)
 set_target_properties(core_wwlib PROPERTIES OUTPUT_NAME wwlib)
 

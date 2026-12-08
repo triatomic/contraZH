@@ -62,6 +62,12 @@ static Bool showingSystemMaps = TRUE;
 // GenOnline @feature arcticdolphin 08/11/2026 Search, filters and favourites replace the system and user map tabs.
 static MapSelectList mapSelectList;
 static MapSelectFilter mapSelectFilter;
+
+// GenOnline @feature arcticdolphin 28/11/2026 The rows of the screen are the slots of the game, its layout has no rows past them.
+static Int skirmishSlots()
+{
+	return TheSkirmishGameInfo ? TheSkirmishGameInfo->getSlotCount() : GENONLINE_RETAIL_SLOTS;
+}
 #else
 static NameKeyType radioButtonSystemMapsID = NAMEKEY_INVALID;
 static NameKeyType radioButtonUserMapsID = NAMEKEY_INVALID;
@@ -89,7 +95,11 @@ static void NullifyControls()
 		winMapPreview->winSetUserData(nullptr);
 		winMapPreview = nullptr;
 	}
+#if defined(GENONLINE)
+	for (Int i=0; i<skirmishSlots(); ++i)
+#else
 	for (Int i=0; i<MAX_SLOTS; ++i)
+#endif
 	{
 		buttonMapStartPosition[i] = nullptr;
 	}
@@ -342,7 +352,11 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 
 #endif
 	AsciiString tmpString;
+#if defined(GENONLINE)
+	for (Int i = 0; i < skirmishSlots(); i++)
+#else
 	for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 	{
 		tmpString.format("SkirmishMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
 		buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey( tmpString );
@@ -478,7 +492,7 @@ static void applySelectedMap( const AsciiString& asciiMap )
 	}
 
 	// reset the start positions
-	for(Int i = 0; i < MAX_SLOTS; ++i)
+	for(Int i = 0; i < skirmishSlots(); ++i)
 		TheSkirmishGameInfo->getSlot(i)->setStartPos(-1);
 }
 

@@ -29,8 +29,11 @@
 #include "VideoDevice/FFmpeg/FFmpegFile.h"
 #if defined(GENONLINE)
 #include <limits>
-#endif
+// GenOnline @fix bobtista 03/12/2026 The header is file.h, which a case sensitive file system finds only by its exact name.
+#include "Common/file.h"
+#else
 #include "Common/File.h"
+#endif
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -692,7 +695,16 @@ Int FFmpegFile::getCurrentFrame() const
 	const FFmpegStream *stream = findMatch(AVMEDIA_TYPE_VIDEO);
 	if (stream == nullptr)
 		return 0;
+#if defined(GENONLINE)
+	// GenOnline @fix bobtista 03/12/2026 FFmpeg 6.0 renamed frame_number to frame_num, and Linux distributions still ship FFmpeg 5.
+#if LIBAVCODEC_VERSION_MAJOR >= 60
 	return stream->codec_ctx->frame_num;
+#else
+	return stream->codec_ctx->frame_number;
+#endif
+#else
+	return stream->codec_ctx->frame_num;
+#endif
 }
 
 Int FFmpegFile::getPixelFormat() const

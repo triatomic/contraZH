@@ -1280,6 +1280,10 @@ set(GAMEENGINE_SRC
 )
 if(RTS_BUILD_GENERALS_ONLINE)
     include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/zerohour-gameengine.cmake)
+    list(APPEND GAMEENGINE_SRC
+        Include/GameLogic/GenOnlineBotBridge.h
+        Source/GameLogic/System/GenOnlineBotBridge.cpp
+    )
 endif()
 
 

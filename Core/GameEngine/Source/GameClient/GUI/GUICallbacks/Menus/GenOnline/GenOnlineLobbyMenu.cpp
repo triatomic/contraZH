@@ -30,13 +30,18 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "GameClient/GameFont.h"
 #include "GameClient/GenOnlineChatWrap.h"
 #include "GameClient/GenOnlineContextMenu.h"
 #include "GameClient/GenOnlineMenus.h"
 #include "GameClient/GenOnlineMiniProfile.h"
+#include "GameClient/GenOnlineLobbyRoom.h"
+#include "GameNetwork/GenOnline/GenOnlineStatsRequests.h"
+#include "GameClient/GenOnlineUIKit.h"
 #include "GameNetwork/GenOnline/GenOnlinePresence.h"
 #include "GameClient/GenOnlineUserSection.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeBadges.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeLobbyRowColor.h"
 
 #include "Common/GameEngine.h"
 #include "Common/GOUIColors.h"
@@ -65,7 +70,9 @@
 #include "GameClient/Display.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameClient/GameWindowTransitions.h"
-#include "GameClient/GenOnlineLobbyGameDetails.h"
+#include "GameClient/DisplayString.h"
+#include "GameClient/DisplayStringManager.h"
+#include "GameClient/HeaderTemplate.h"
 
 #include "GameLogic/GameLogic.h"
 
@@ -86,6 +93,8 @@
 #include <deque>
 #include <string>
 #include <unordered_map>
+#include <cwctype>
+#include <map>
 #include <unordered_set>
 #include <utility>
 
@@ -104,13 +113,20 @@ static LogClass s_perfLog("Perf.txt");
 static Bool isShuttingDown = false;
 static Bool buttonPushed = false;
 static const char *nextScreen = nullptr;
+static AsciiString s_gameOptionsLayout; ///< the setup layout of the lobby, 12 rows for a 12 slot lobby
+
+static const char *gameOptionsLayout()
+{
+	s_gameOptionsLayout = GenOnlineLayoutForGame("Menus/GenOnlineGameOptionsMenu.wnd", TheGenOnlineGame);
+	return s_gameOptionsLayout.str();
+}
 static Bool raiseMessageBoxes = false;
 static UnsignedInt s_lobbyMenuGeneration = 0;
 static time_t gameListRefreshTime = 0;
 // The hub pushes list changes within about 250 ms, so the list only batches the bursts of a frame.
 static const time_t gameListRefreshInterval = 250;
 static time_t playerListRefreshTime = 0;
-static const time_t playerListRefreshInterval = 4000;
+static const time_t playerListRefreshInterval = 1000;
 // A roster change inside the refresh interval is drawn once the interval ends instead of being dropped.
 static Bool playerListRefreshPending = FALSE;
 
@@ -123,7 +139,6 @@ enum { COLUMN_STATUS = 1, COLUMN_PLAYERNAME = 2 };
 static NameKeyType parentWOLLobbyID = NAMEKEY_INVALID;
 static NameKeyType buttonBackID = NAMEKEY_INVALID;
 static NameKeyType buttonHostID = NAMEKEY_INVALID;
-static NameKeyType buttonRefreshID = NAMEKEY_INVALID;
 static NameKeyType buttonJoinID = NAMEKEY_INVALID;
 static NameKeyType buttonBuddyID = NAMEKEY_INVALID;
 static NameKeyType buttonChatID = NAMEKEY_INVALID;
@@ -137,7 +152,6 @@ static NameKeyType comboLobbyGroupRoomsID = NAMEKEY_INVALID;
 static GameWindow *parentWOLLobby = nullptr;
 static GameWindow *buttonBack = nullptr;
 static GameWindow *buttonHost = nullptr;
-static GameWindow *buttonRefresh = nullptr;
 static GameWindow *buttonJoin = nullptr;
 static GameWindow *buttonBuddy = nullptr;
 static GameWindow *buttonChat = nullptr;
@@ -150,9 +164,6 @@ UnicodeString theLobbySearchText;
 static GameWindow *listboxLobbyPlayers = nullptr;
 static GameWindow *listboxLobbyChat = nullptr;
 static GameWindow *comboLobbyGroupRooms = nullptr;
-// GenOnline @tweak arcticdolphin 22/11/2026 The game list filter has its own combo box next to the search field.
-static NameKeyType comboLobbyFilterID = NAMEKEY_INVALID;
-static GameWindow *comboLobbyFilter = nullptr;
 static GameWindow *parent = nullptr;
 
 static ChatTabCycler s_lobbyChatCycler;
@@ -536,6 +547,135 @@ void GenOnlineSetLobbyAttemptHostJoin(Bool start)
 	s_tryingToHostOrJoin = start;
 }
 
+// Sidebar headers -------------------------------------------------------------------------
+static GameWindow *s_headers = nullptr;
+static DisplayString *s_headerString = nullptr;
+
+// 800x600 layout units, the header rows are the 12 units over the players list and the chat list.
+static constexpr Int HEADER_HEIGHT = 12;
+// The players of the room the IN ROOM header counts, without the group heading rows of the list.
+static Int s_roomPlayerCount = 0;
+
+static void drawSidebarHeader(Int x, Int y, Int height, const UnicodeString &text)
+{
+	Int textWidth, textHeight;
+	s_headerString->setText(text);
+	s_headerString->getSize(&textWidth, &textHeight);
+	s_headerString->draw(x, y + (height - textHeight) / 2, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)), GameMakeColor(0, 0, 0, 255));
+}
+
+static void drawSidebarHeaders(GameWindow *window, WinInstanceData *)
+{
+	if (s_headerString == nullptr || listboxLobbyPlayers == nullptr || listboxLobbyChat == nullptr)
+	{
+		return;
+	}
+
+	Int x, y;
+	window->winGetScreenPosition(&x, &y);
+	const Int height = GameWindowManager::winScaleLayoutSize(HEADER_HEIGHT);
+	const Int pad = GameWindowManager::winScaleLayoutSize(8);
+	UnicodeString text;
+	text.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOHeaderInRoom", L"IN ROOM (%d)").str(), s_roomPlayerCount);
+	drawSidebarHeader(x + pad, y, height, text);
+	Int chatX, chatY;
+	listboxLobbyChat->winGetScreenPosition(&chatX, &chatY);
+	drawSidebarHeader(x + pad, chatY - height - GameWindowManager::winScaleLayoutSize(2), height, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOHeaderChat", L"CHAT"));
+}
+
+// The header strip sits over the sidebar from the row above the players list down to the chat, it only draws text.
+// It is not enabled because the hit test returns the newest enabled child under the mouse and drops the click when that child takes no input.
+// It is a child of the panel that holds the lists, because an opening combo box raises that panel and its fill above every sibling.
+static void createSidebarHeaders(GameWindow *parent)
+{
+	if (parent == nullptr || listboxLobbyPlayers == nullptr || listboxLobbyChat == nullptr || s_headerString != nullptr)
+	{
+		return;
+	}
+
+	Int x, y, width, height, chatX, chatY, chatWidth, chatHeight;
+	listboxLobbyPlayers->winGetScreenPosition(&x, &y);
+	listboxLobbyPlayers->winGetSize(&width, &height);
+	listboxLobbyChat->winGetScreenPosition(&chatX, &chatY);
+	listboxLobbyChat->winGetSize(&chatWidth, &chatHeight);
+	y -= GameWindowManager::winScaleLayoutSize(HEADER_HEIGHT + 2);
+	Int parentX, parentY;
+	parent->winGetScreenPosition(&parentX, &parentY);
+	s_headers = TheWindowManager->winCreate(parent, WIN_STATUS_NO_INPUT, x - parentX, y - parentY, width, chatY + chatHeight - y, nullptr, nullptr);
+	if (s_headers != nullptr)
+	{
+		s_headerString = TheDisplayStringManager->newDisplayString();
+		GameFont *font = TheHeaderTemplateManager->getFontFromTemplate("GOLabelSmall");
+		if (font != nullptr)
+		{
+			s_headerString->setFont(font);
+		}
+		s_headerString->setWordWrap(0);
+		s_headers->winSetDrawFunc(drawSidebarHeaders);
+	}
+}
+
+static void destroySidebarHeaders()
+{
+	if (s_headers != nullptr)
+	{
+		TheWindowManager->winDestroy(s_headers);
+		s_headers = nullptr;
+	}
+	if (s_headerString != nullptr)
+	{
+		TheDisplayStringManager->freeDisplayString(s_headerString);
+		s_headerString = nullptr;
+	}
+}
+
+// Game list cards -------------------------------------------------------------------------
+static GameWinDrawFunc s_gameListBaseDraw = nullptr;
+static UnicodeString s_gameListEmptyText;
+static DisplayString *s_gameListEmptyString = nullptr;
+
+void GenOnlineSetGameListEmptyText( const UnicodeString &text )
+{
+	s_gameListEmptyText = text;
+}
+
+// The game list draws as the list draws it, with the reason of an empty list in its middle.
+static void drawGameListCards(GameWindow *window, WinInstanceData *instData)
+{
+	if (s_gameListBaseDraw != nullptr)
+	{
+		s_gameListBaseDraw(window, instData);
+	}
+
+	// An empty list states why in the middle of the list instead of in a row.
+	if (s_gameListEmptyText.isEmpty() || GadgetListBoxGetNumEntries(window) > 0)
+	{
+		return;
+	}
+	if (s_gameListEmptyString == nullptr)
+	{
+		s_gameListEmptyString = TheDisplayStringManager->newDisplayString();
+	}
+	if (s_gameListEmptyString == nullptr)
+	{
+		return;
+	}
+	Int x, y, width, height;
+	window->winGetScreenPosition(&x, &y);
+	window->winGetSize(&width, &height);
+	if (s_gameListEmptyString->getFont() != window->winGetFont())
+	{
+		s_gameListEmptyString->setFont(window->winGetFont());
+	}
+	s_gameListEmptyString->setText(s_gameListEmptyText);
+	s_gameListEmptyString->setWordWrap((std::max)(1, width - 2 * GameWindowManager::winScaleLayoutSize(16)));
+	s_gameListEmptyString->setWordWrapCentered(TRUE);
+	Int textWidth = 0;
+	Int textHeight = 0;
+	s_gameListEmptyString->getSize(&textWidth, &textHeight);
+	s_gameListEmptyString->draw(x + (width - textWidth) / 2, y + (height - textHeight) / 2, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)), GameMakeColor(0, 0, 0, 255));
+}
+
 // Tooltips -------------------------------------------------------------------------------
 
 static void playerTooltip(GameWindow *window,
@@ -548,7 +688,7 @@ static void playerTooltip(GameWindow *window,
 
 	GadgetListBoxGetEntryBasedOnXY(window, x, y, row, col);
 	GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
-	NetworkRoomMember* roomMember = (row >= 0 && pRoomsInterface != nullptr) ? pRoomsInterface->GetRoomMemberFromID((int)GadgetListBoxGetItemData(window, row, 0)) : nullptr;
+	NetworkRoomMember* roomMember = (row >= 0 && pRoomsInterface != nullptr) ? pRoomsInterface->GetRoomMemberFromID((int)(intptr_t)GadgetListBoxGetItemData(window, row, 0)) : nullptr;
 	if (roomMember == nullptr)
 	{
 		GenOnlineHidePlayerCard();
@@ -563,6 +703,8 @@ static void playerTooltip(GameWindow *window,
 	info.user = roomMember->user_id;
 	// The row text already carries the role tag, which the card adds itself.
 	info.name = UnicodeString(from_utf8(roomMember->display_name).c_str());
+	// A player who is no friend shows the status the room roster holds, a friend the friend presence the card adds.
+	info.presence = roomMember->presence_status;
 	GenOnlineShowPlayerCard(info, left, top, left + width, top + height);
 }
 
@@ -650,8 +792,8 @@ static void PopulateLobbyFilterComboBox(GameWindow* comboBox)
 		for (Int i = 0; i < numRooms; ++i)
 		{
 			const UnicodeString roomLabel = FormatRoomLabel(rooms, i);
-			idx = GadgetComboBoxAddEntry(comboBox, roomLabel,
-				GameSpyColor[i == currentRoomIndex ? GSCOLOR_CURRENTROOM : GSCOLOR_ROOM]);
+			// the kit selection bar marks the current room
+			idx = GadgetComboBoxAddEntry(comboBox, roomLabel, GenOnlineKitTextColor(FALSE));
 			// Room entries use values below the negative separator value.
 			GadgetComboBoxSetItemData(comboBox, idx, (void*)(intptr_t)(-(i + 2)));
 
@@ -669,44 +811,6 @@ static void PopulateLobbyFilterComboBox(GameWindow* comboBox)
 	{
 		GadgetComboBoxSetText(comboBox, selectedRoomName);
 	}
-	s_populatingLobbyCombo = FALSE;
-}
-
-// GenOnline @tweak arcticdolphin 22/11/2026 The game list filter combo, one entry per filter with the active one selected.
-static void PopulateGameFilterComboBox(GameWindow* comboBox)
-{
-	if (comboBox == nullptr)
-		return;
-
-	extern LobbyGameModeFilter theLobbyFilter;
-	static const struct
-	{
-		const char* key;
-		const wchar_t* label;
-		LobbyGameModeFilter filter;
-	} filterEntries[] =
-	{
-		{ "GUI:GOFilterAll",		L"All games",		LOBBY_FILTER_ALL },
-		{ "GUI:GOFilterJoinable",	L"Joinable",		LOBBY_FILTER_JOINABLE },
-		{ "GUI:GOFilter1v1",		L"1v1",				LOBBY_FILTER_1V1 },
-		{ "GUI:GOFilterTeam",		L"Team games",		LOBBY_FILTER_TEAM },
-		{ "GUI:GOFilterFFA",		L"FFA",				LOBBY_FILTER_FFA },
-		{ "GUI:GOFilterAOD",		L"AOD",				LOBBY_FILTER_AOD },
-		{ "GUI:GOFilterFriends",	L"Friends' games",	LOBBY_FILTER_BUDDIES },
-	};
-
-	s_populatingLobbyCombo = TRUE;
-	GadgetComboBoxReset(comboBox);
-	Int selected = 0;
-	for (const auto& filterEntry : filterEntries)
-	{
-		const UnicodeString label = TheGameText->FETCH_OR_SUBSTITUTE(filterEntry.key, filterEntry.label);
-		const Int idx = GadgetComboBoxAddEntry(comboBox, label, GameSpyColor[GSCOLOR_DEFAULT]);
-		GadgetComboBoxSetItemData(comboBox, idx, (void*)(intptr_t)filterEntry.filter);
-		if (filterEntry.filter == theLobbyFilter)
-			selected = idx;
-	}
-	GadgetComboBoxSetSelectedPos(comboBox, selected);
 	s_populatingLobbyCombo = FALSE;
 }
 
@@ -734,28 +838,21 @@ static void AddRoomChatMessageLine(UnicodeString strMessage, Color color, uint32
 {
 	RememberRoomChatAuthor(key);
 	// GenOnline @bugfix arcticdolphin 22/11/2026 A word wider than the chat list is broken so the line wraps fully.
-	const Int row = GadgetListBoxAddEntryText(listboxLobbyChat, GenOnlineBreakLongWords(listboxLobbyChat, strMessage), color, -1, -1);
+	const Int row = GadgetListBoxAddEntryText(listboxLobbyChat, GenOnlineChatListText(listboxLobbyChat, strMessage), color, -1, -1);
 	if (row >= 0)
 	{
 		GadgetListBoxSetItemData(listboxLobbyChat, reinterpret_cast<void*>(static_cast<uintptr_t>(key)), row, 0);
 	}
 }
 
-static void RemoveRoomChatMessageLine(uint32_t key)
+static void ReplaceRoomChatMessageLine(UnicodeString strMessage, Color color, uint32_t key)
 {
-	if (listboxLobbyChat == nullptr)
-	{
-		return;
-	}
-	const Int numEntries = GadgetListBoxGetNumEntries(listboxLobbyChat);
-	for (Int row = 0; row < numEntries; ++row)
-	{
-		if (reinterpret_cast<uintptr_t>(GadgetListBoxGetItemData(listboxLobbyChat, row, 0)) == key)
-		{
-			TheWindowManager->winSendSystemMsg(listboxLobbyChat, GLM_DEL_ENTRY, static_cast<WindowMsgData>(row), 0);
-			return;
-		}
-	}
+	GenOnlineReplaceChatRow(listboxLobbyChat, key, strMessage, color);
+}
+
+static void AddOlderRoomChatLine(UnicodeString strMessage, Color color, uint32_t key, int row)
+{
+	GenOnlineInsertOlderChatRow(listboxLobbyChat, strMessage, color, key, row);
 }
 
 static void HandleNetworkRoomChanged(int roomIndex, bool effectiveRoomChanged)
@@ -775,13 +872,13 @@ static void HandleNetworkRoomChanged(int roomIndex, bool effectiveRoomChanged)
 		GenOnlineRefreshPlayerList(TRUE);
 	}
 
-	UnicodeString msg;
-	msg.format(TheGameText->fetch("GUI:LobbyJoined"), rooms[roomIndex].GetRoomDisplayName().str());
-	GadgetListBoxAddEntryText(listboxLobbyChat, msg, GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
+	// GenOnline @tweak arcticdolphin 02/12/2026 Joining a room adds no chat line, the chat field names the room instead.
+	UnicodeString hint;
+	hint.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMessageRoomHint", L"Message %ls").str(), rooms[roomIndex].GetRoomDisplayName().str());
+	GenOnlineSetKitFieldHint(textEntryChat, hint);
 
 	GenOnlineRefreshGameList(TRUE);
 	PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
-	PopulateGameFilterComboBox(comboLobbyFilter);
 }
 
 static const char *const rankNames[] = {
@@ -854,12 +951,14 @@ struct LobbyPlayerRow
 	Bool        hasBadgeColor = FALSE;
 	Color       badgeColor = 0;
 	std::string roleTag;
+	std::string clanTag;
 	Bool        isFriend = FALSE;
 	Bool        isIgnored = FALSE;
-	Bool        iconResolved = FALSE; // icon painted from fresh stats
+	uint64_t    paintedStatsVersion = 0; // version of the cached stats the icon was painted from
 	std::string displayName;
 	std::string sortKey; // lowercase display name
 	std::string status;  // presence of the room member, empty while the service sends none
+	std::wstring heading; // a group heading row of the roster has no user and only this text
 };
 
 static std::vector<LobbyPlayerRow> s_lobbyPlayerRows;   // index == row
@@ -868,12 +967,13 @@ static std::string s_lobbyRosterSignature;              // rebuild when it chang
 // Last resolved (rank points, favorite side) per user; avoids icon blink on a cache miss.
 static std::unordered_map<int64_t, std::pair<Int, Int>> s_lastKnownRankByUser;
 
+
 // One batch stats request at a time; overlapping requests supersede each other's responses.
 static Bool s_statsBatchInFlight = FALSE;
 static UnsignedInt s_statsBatchStartTime = 0;
 static UnsignedInt s_statsBatchGeneration = 0; // bumped on lobby init
 // Users requested this lobby visit.
-static std::unordered_set<int64_t> s_statsRequestedUserIDs;
+static GenOnlineStatsRequests s_statsRequestedUserIDs;
 static const UnsignedInt STATS_BATCH_WATCHDOG_MS = 30000; // recover from a lost response
 
 static Int s_lastVisibleTop = -1;
@@ -887,14 +987,20 @@ static const UnsignedInt PLAYERLIST_MIN_REBUILD_MS = 1000; // floor between full
 static Int LobbyRankIconExtent()
 {
 	const Image* preorderImg = TheMappedImageCollection->findImageByName("OfficersClubsmall");
-	Int w = (preorderImg) ? preorderImg->getImageWidth() : 10;
+	// The icon grows with the layout, the art size is its size at 600 lines.
+	Int w = GameWindowManager::winScaleLayoutSize( (preorderImg) ? preorderImg->getImageWidth() : 10 );
 	if (listboxLobbyPlayers != nullptr)
+	{
 		w = min(GadgetListBoxGetColumnWidth(listboxLobbyPlayers, 0), w);
+		// The icon never makes a row taller than a line of text.
+		if (listboxLobbyPlayers->winGetFont() != nullptr)
+			w = min(listboxLobbyPlayers->winGetFont()->height, w);
+	}
 	return w;
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Rank icon from cached stats, falling back to the last resolved value. */
+/** Rank icon from cached stats, falling back to the last resolved value. A player without rank points has none, as in retail. */
 static const Image* ResolveRankIconForUser(int64_t userID, GenOnlineStatsInterface* pStatsInterface)
 {
 	Int rankPoints = 0;
@@ -948,15 +1054,15 @@ static void RefreshVisibleLobbyRowIcons()
 	{
 		LobbyPlayerRow& playerRow = s_lobbyPlayerRows[row];
 
-		// fresh-stats icons don't change; skip
-		if (playerRow.iconResolved)
+		// An icon is painted again only when the cached stats of its player changed, by any request.
+		if (playerRow.userID <= 0)
+			continue;
+		const uint64_t version = pStatsInterface != nullptr ? pStatsInterface->GetPlayerStatsVersion(playerRow.userID) : 0;
+		if (version == playerRow.paintedStatsVersion)
 			continue;
 
-		const Image* rankImg = ResolveRankIconForUser(playerRow.userID, pStatsInterface);
-		GadgetListBoxAddEntryImage(listboxLobbyPlayers, rankImg, row, 0, iconExtent, iconExtent);
-
-		if (pStatsInterface != nullptr && pStatsInterface->HasFreshPlayerStats(playerRow.userID))
-			playerRow.iconResolved = TRUE;
+		GadgetListBoxAddEntryImage(listboxLobbyPlayers, ResolveRankIconForUser(playerRow.userID, pStatsInterface), row, 0, iconExtent, iconExtent);
+		playerRow.paintedStatsVersion = version;
 	}
 }
 
@@ -984,9 +1090,10 @@ static void RequestVisibleLobbyStats(Bool bOnlyUnrequested)
 	for (Int row = firstRow; row <= lastRow; ++row)
 	{
 		const int64_t userID = s_lobbyPlayerRows[row].userID;
-		if (pStatsInterface->HasFreshPlayerStats(userID))
+		if (userID <= 0)
 			continue;
-		if (bOnlyUnrequested && s_statsRequestedUserIDs.count(userID) != 0)
+		const Bool fresh = pStatsInterface->HasFreshPlayerStats(userID);
+		if (fresh || (bOnlyUnrequested && !s_statsRequestedUserIDs.ShouldRequest(userID, false, pStatsInterface->GetPlayerStatsVersion(userID))))
 			continue;
 		vecUserStatsToRequest.push_back(userID);
 	}
@@ -998,7 +1105,8 @@ static void RequestVisibleLobbyStats(Bool bOnlyUnrequested)
 	if (s_statsBatchInFlight && (now - s_statsBatchStartTime) < STATS_BATCH_WATCHDOG_MS)
 		return;
 
-	s_statsRequestedUserIDs.insert(vecUserStatsToRequest.begin(), vecUserStatsToRequest.end());
+	for (const int64_t userID : vecUserStatsToRequest)
+		s_statsRequestedUserIDs.NoteRequested(userID, pStatsInterface->GetPlayerStatsVersion(userID));
 
 	s_statsBatchInFlight = TRUE;
 	s_statsBatchStartTime = now;
@@ -1033,8 +1141,13 @@ static void EnsureVisibleLobbyStats(Bool bForce)
 	if (top < 0) top = 0;
 	if (bottom < 0 || bottom >= rowCount) bottom = rowCount - 1;
 
+	// Stats other menus fetched, such as the player card, show at once, and players whose stats a match changed are fetched again.
 	if (!bForce && top == s_lastVisibleTop && bottom == s_lastVisibleBottom)
+	{
+		RefreshVisibleLobbyRowIcons();
+		RequestVisibleLobbyStats(TRUE);
 		return;
+	}
 	s_lastVisibleTop = top;
 	s_lastVisibleBottom = bottom;
 
@@ -1065,6 +1178,7 @@ static void CollectLobbyPlayerRows(std::vector<LobbyPlayerRow>& outRows)
 		row.hasBadgeColor = member.m_bHasBadgeColor ? TRUE : FALSE;
 		row.badgeColor = member.m_badgeColor;
 		row.roleTag = member.m_roleTag;
+		row.clanTag = member.m_clanTag;
 		row.isFriend = (pSocialInterface != nullptr && pSocialInterface->IsUserFriend(member.user_id)) ? TRUE : FALSE;
 		row.isIgnored = (pSocialInterface != nullptr && pSocialInterface->IsUserIgnored(member.user_id)) ? TRUE : FALSE;
 		row.status = member.presence_status;
@@ -1088,9 +1202,46 @@ static void CollectLobbyPlayerRows(std::vector<LobbyPlayerRow>& outRows)
 	// Do not disturb and idle players follow the online ones, each group keeps the order above.
 	std::stable_sort(outRows.begin(), outRows.end(),
 		[](const LobbyPlayerRow& a, const LobbyPlayerRow& b) { return GenOnlinePresence::RoomListRank(a.status) < GenOnlinePresence::RoomListRank(b.status); });
+
+	// The roster groups the players as Friends, Clan, Staff and Everyone, each under a heading with its count.
+	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
+	const int64_t localUserID = (pAuthInterface != nullptr) ? pAuthInterface->GetUserID() : 0;
+	std::string ownClan;
+	for (const LobbyPlayerRow& row : outRows)
+	{
+		if (row.userID == localUserID)
+			ownClan = row.clanTag;
+	}
+	std::vector<LobbyPlayerRow> groups[ROSTER_GROUP_COUNT];
+	for (LobbyPlayerRow& row : outRows)
+	{
+		const bool sameClan = !ownClan.empty() && row.clanTag == ownClan && row.userID != localUserID;
+		groups[GenOnlineRosterGroupOf(row.isFriend != FALSE, sameClan, row.isAdmin != FALSE || !row.roleTag.empty())].push_back(std::move(row));
+	}
+	static const char* const headingKeys[ROSTER_GROUP_COUNT] = { "GUI:GORosterFriends", "GUI:GORosterClan", "GUI:GORosterStaff", "GUI:GORosterEveryone" };
+	static const WideChar* const headingTexts[ROSTER_GROUP_COUNT] = { L"FRIENDS", L"CLAN", L"STAFF", L"EVERYONE" };
+	outRows.clear();
+	for (Int group = 0; group < ROSTER_GROUP_COUNT; ++group)
+	{
+		if (groups[group].empty())
+			continue;
+		LobbyPlayerRow heading;
+		heading.heading = std::wstring(TheGameText->FETCH_OR_SUBSTITUTE(headingKeys[group], headingTexts[group]).str()) + L" \u00B7 " + std::to_wstring(groups[group].size());
+		outRows.push_back(heading);
+		for (LobbyPlayerRow& row : groups[group])
+			outRows.push_back(std::move(row));
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
+static std::wstring LowerName(const std::string& name)
+{
+	std::wstring lower = from_utf8(name);
+	for (wchar_t& c : lower)
+		c = (wchar_t)towlower(c);
+	return lower;
+}
+
 static std::string BuildLobbyRosterSignature(const std::vector<LobbyPlayerRow>& rows)
 {
 	std::string sig;
@@ -1104,6 +1255,8 @@ static std::string BuildLobbyRosterSignature(const std::vector<LobbyPlayerRow>& 
 		sig += '/';
 		sig += row.roleTag;
 		sig += '/';
+		sig += row.clanTag;
+		sig += '/';
 		sig += std::to_string(row.hasBadgeColor ? row.badgeColor : 0);
 		sig += '/';
 		sig += row.displayName;
@@ -1111,7 +1264,100 @@ static std::string BuildLobbyRosterSignature(const std::vector<LobbyPlayerRow>& 
 		sig += row.status;
 		sig += ';';
 	}
+	// The name settings change how every row reads.
+	sig += GenOnlineServicesManager::Settings.Chat_ShowStaffBadges() ? 'S' : 's';
+	sig += GenOnlineServicesManager::Settings.Chat_ShowClanTags() ? 'C' : 'c';
 	return sig;
+}
+
+// The roster draws its group headings over their blank rows. Presence shows on the player card, not in the roster.
+static GameWinDrawFunc s_rosterBaseDraw = nullptr;
+
+static void drawRosterOverlay(GameWindow *window, WinInstanceData *instData)
+{
+	if (s_rosterBaseDraw != nullptr)
+		s_rosterBaseDraw(window, instData);
+	ListboxData *list = (ListboxData *)window->winGetUserData();
+	if (list == nullptr || s_headerString == nullptr)
+		return;
+	Int x, y, width, height;
+	window->winGetScreenPosition(&x, &y);
+	window->winGetSize(&width, &height);
+	const Int columnX = x + GadgetListBoxGetKitScrollLineWidth();
+	const Int top = y + 4;
+	const Int bottom = y + height - 1;
+	Int rowY = top - list->displayPos;
+	for (Int i = 0; i < list->endPos && i < (Int)s_lobbyPlayerRows.size(); ++i)
+	{
+		const Int rowHeight = list->listData[i].height + 1;
+		const Int rowTop = rowY;
+		rowY += rowHeight;
+		if (rowTop < top || rowTop + rowHeight > bottom)
+			continue;
+		const LobbyPlayerRow& row = s_lobbyPlayerRows[i];
+		if (row.userID <= 0)
+			drawSidebarHeader(columnX + GameWindowManager::winScaleLayoutSize(4), rowTop, rowHeight, UnicodeString(row.heading.c_str()));
+	}
+}
+
+// The card of the author of the chat line at x and y, also after the author left the room. FALSE for a line without an author.
+static Bool chatLineAuthorCard(GameWindow *window, Int x, Int y, GenOnlinePlayerCardInfo &info)
+{
+	Int row = -1;
+	Int column = -1;
+	GadgetListBoxGetEntryBasedOnXY(window, x, y, row, column);
+	const uint32_t key = row >= 0 ? (uint32_t)reinterpret_cast<uintptr_t>(GadgetListBoxGetItemData(window, row, 0)) : 0;
+	GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+	std::string messageID;
+	int64_t authorID = 0;
+	if (key == 0 || pRoomsInterface == nullptr || !pRoomsInterface->FindChatMessage(key, messageID, authorID))
+		return FALSE;
+	const NetworkRoomMember* member = pRoomsInterface->GetRoomMemberFromID(authorID);
+	if (member != nullptr)
+	{
+		info.user = member->user_id;
+		info.name = UnicodeString(from_utf8(member->display_name).c_str());
+		info.presence = member->presence_status;
+		return TRUE;
+	}
+	const GenOnlineRealtime::Member* author = pRoomsInterface->FindChatAuthor(key);
+	if (author == nullptr || author->id <= 0)
+		return FALSE;
+	info.user = author->id;
+	info.name = UnicodeString(from_utf8(author->name).c_str());
+	return TRUE;
+}
+
+// The card covers the whole chat list and follows the cursor, so every line under the mouse shows its own author, as the
+// players list does, and a line without an author hides the card that an earlier line opened.
+static void chatTooltip(GameWindow *window, WinInstanceData *, UnsignedInt mouse)
+{
+	GenOnlinePlayerCardInfo info;
+	if (!chatLineAuthorCard(window, LOLONGTOSHORT(mouse), HILONGTOSHORT(mouse), info))
+	{
+		GenOnlineHidePlayerCard();
+		return;
+	}
+	Int left, top, width, height;
+	window->winGetScreenPosition(&left, &top);
+	window->winGetSize(&width, &height);
+	GenOnlineShowPlayerCard(info, left, top, left + width, top + height);
+}
+
+// A click on a chat line opens the card of its author at once.
+static GameWinInputFunc s_chatBaseInput = nullptr;
+
+static WindowMsgHandledType roomChatInput(GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2)
+{
+	GenOnlinePlayerCardInfo info;
+	if (msg == GWM_LEFT_UP && chatLineAuthorCard(window, (Int)(mData1 & 0xFFFF), (Int)(mData1 >> 16), info))
+	{
+		Int left, top, width, height;
+		window->winGetScreenPosition(&left, &top);
+		window->winGetSize(&width, &height);
+		GenOnlineShowPlayerCardNow(info, left, top, left + width, top + height);
+	}
+	return s_chatBaseInput != nullptr ? s_chatBaseInput(window, msg, mData1, mData2) : MSG_IGNORED;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1122,8 +1368,6 @@ static void RebuildLobbyPlayerList(const std::vector<LobbyPlayerRow>& rows)
 		return;
 
 	GenOnlineStatsInterface* pStatsInterface = GenOnlineServicesManager::GetInterface<GenOnlineStatsInterface>();
-	GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
-	const int64_t localUserID = (pAuthInterface != nullptr) ? pAuthInterface->GetUserID() : 0;
 
 	// preserve selection and scroll
 	Int selectedIndex = -1;
@@ -1138,53 +1382,45 @@ static void RebuildLobbyPlayerList(const std::vector<LobbyPlayerRow>& rows)
 	const Int iconExtent = LobbyRankIconExtent();
 	Int indexToSelect = -1;
 
+	// A #tag shows only on names that another player in the room shares, ignoring case.
+	std::map<std::wstring, Int> nameCounts;
+	for (const LobbyPlayerRow& row : s_lobbyPlayerRows)
+	{
+		if (row.userID > 0)
+			++nameCounts[LowerName(row.displayName)];
+	}
+
 	// batch: avoids per-row height recompute
 	{
 		GadgetListBoxBatchAddScope batchScope(listboxLobbyPlayers);
 		for (const LobbyPlayerRow& row : s_lobbyPlayerRows)
 		{
-			Color colorToUse = GameSpyColor[GSCOLOR_PLAYER_NORMAL];
-			if (row.hasBadgeColor)
-				colorToUse = row.badgeColor;
-			else if (row.isAdmin)
-				colorToUse = GameSpyColor[GSCOLOR_PLAYER_OWNER];
-			else if (row.isFriend)
-				colorToUse = GameSpyColor[GSCOLOR_PLAYER_BUDDY];
-			else if (row.isIgnored)
-				colorToUse = GameSpyColor[GSCOLOR_PLAYER_IGNORED];
-			else if (row.userID == localUserID)
-				colorToUse = GameSpyColor[GSCOLOR_PLAYER_SELF];
+			if (row.userID <= 0)
+			{
+				// A heading row is blank, drawRosterOverlay writes its text over the whole row.
+				const Int heading = GadgetListBoxAddEntryText(listboxLobbyPlayers, UnicodeString(L" "), GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)), -1, COLUMN_PLAYERNAME);
+				GadgetListBoxSetItemData(listboxLobbyPlayers, nullptr, heading);
+				continue;
+			}
+			// A player looks the same on every client: the room chat colour, a role keeps its own, and an idle player is dimmed.
+			const Color colorToUse = GenOnlineRealtime::LobbyRowNameColor(row.hasBadgeColor, row.badgeColor, row.isIgnored, row.status == "idle",
+				GameSpyColor[GSCOLOR_CHAT_NORMAL], GameSpyColor[GSCOLOR_PLAYER_IGNORED], GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)));
 
-			const Image* rankImg = ResolveRankIconForUser(row.userID, pStatsInterface);
-
-			// An idle player reads dimmed, the dot shows the status once the service sends one.
-			if (row.status == "idle")
-				colorToUse = GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255));
-
-			Int index = GadgetListBoxAddEntryImage(listboxLobbyPlayers, rankImg, -1, 0, iconExtent, iconExtent);
-			GadgetListBoxAddEntryText(listboxLobbyPlayers, row.status.empty() ? UnicodeString::TheEmptyString : UnicodeString(L"\u25CF"),
-				GenOnlinePresenceColor(row.status.c_str()), index, COLUMN_STATUS);
-			GadgetListBoxAddEntryText(listboxLobbyPlayers, UnicodeString(from_utf8(GenOnlineRealtime::NameWithTag(row.roleTag, row.displayName)).c_str()), colorToUse, index, COLUMN_PLAYERNAME);
+			Int index = GadgetListBoxAddEntryImage(listboxLobbyPlayers, ResolveRankIconForUser(row.userID, pStatsInterface), -1, 0, iconExtent, iconExtent);
+			GenOnlineChatLineParts name;
+			name.role = UnicodeString(from_utf8(GenOnlineRealtime::RoleTagText(row.roleTag)).c_str());
+			name.roleColor = colorToUse;
+			name.clan = UnicodeString(from_utf8(row.clanTag).c_str());
+			name.name = UnicodeString(from_utf8(row.displayName).c_str());
+			name.nameColor = colorToUse;
+			if (nameCounts[LowerName(row.displayName)] > 1)
+				name.tag = GenOnlineTagText(row.userID);
+			name.dimColor = GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255));
+			GadgetListBoxAddEntryText(listboxLobbyPlayers, GenOnlineChatName(name), colorToUse, index, COLUMN_PLAYERNAME);
 			GadgetListBoxSetItemData(listboxLobbyPlayers, (void*)(Int)row.userID, index);
 
 			if (selectedUserID != 0 && row.userID == selectedUserID)
 				indexToSelect = index;
-		}
-	}
-
-	// drop cached icons for departed users
-	{
-		std::unordered_set<int64_t> present;
-		present.reserve(s_lobbyPlayerRows.size());
-		for (const LobbyPlayerRow& row : s_lobbyPlayerRows)
-			present.insert(row.userID);
-
-		for (auto it = s_lastKnownRankByUser.begin(); it != s_lastKnownRankByUser.end(); )
-		{
-			if (present.find(it->first) == present.end())
-				it = s_lastKnownRankByUser.erase(it);
-			else
-				++it;
 		}
 	}
 
@@ -1195,6 +1431,12 @@ static void RebuildLobbyPlayerList(const std::vector<LobbyPlayerRow>& rows)
 		TheWindowManager->winSetLoneWindow(NULL);
 
 	s_lobbyRosterSignature = BuildLobbyRosterSignature(s_lobbyPlayerRows);
+	s_roomPlayerCount = 0;
+	for (const LobbyPlayerRow& row : s_lobbyPlayerRows)
+	{
+		if (row.userID > 0)
+			++s_roomPlayerCount;
+	}
 	s_lastVisibleTop = -1;
 	s_lastVisibleBottom = -1;
 	EnsureVisibleLobbyStats(TRUE);
@@ -1223,6 +1465,10 @@ void GenOnlinePopulateLobbyPlayerListbox()
 	}
 	else
 	{
+		// a deferred rebuild runs on a later update tick
+		if (rosterChanged)
+			playerListRefreshPending = TRUE;
+
 		// no rebuild: just refresh visible stats
 		EnsureVisibleLobbyStats(TRUE);
 	}
@@ -1247,7 +1493,7 @@ void GenOnlineLobbyMenuCreateLobbyCallback(bool bSuccess)
 	}
 
 	buttonPushed = true;
-	nextScreen = "Menus/GenOnlineGameOptionsMenu.wnd";
+	nextScreen = gameOptionsLayout();
 	TheShell->pop();
 	//TheGameSpyInfo->markAsStagingRoomHost();
 	//TheGameSpyInfo->setGameOptions();
@@ -1345,7 +1591,7 @@ void GenOnlineLobbyMenuJoinLobbyCallback(EJoinLobbyResult result)
 	{
 		// Woohoo!  On to our next screen!
 		buttonPushed = true;
-		nextScreen = "Menus/GenOnlineGameOptionsMenu.wnd";
+		nextScreen = gameOptionsLayout();
 		TheShell->pop();
 	}
 	else
@@ -1410,7 +1656,7 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	playerListRefreshPending = FALSE;
 	s_statsBatchInFlight = FALSE;
 	++s_statsBatchGeneration;
-	s_statsRequestedUserIDs.clear();
+	s_statsRequestedUserIDs.Clear();
 	s_lastKnownRankByUser.clear();
 	s_lobbyPlayerRows.clear();
 	s_lobbyRosterSignature.clear();
@@ -1427,9 +1673,6 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	buttonHostID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ButtonHost");
 	buttonHost = TheWindowManager->winGetWindowFromId(parent, buttonHostID);
 
-	buttonRefreshID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ButtonRefresh");
-	buttonRefresh = TheWindowManager->winGetWindowFromId(parent, buttonRefreshID);
-
 	buttonJoinID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ButtonJoin");
 	buttonJoin = TheWindowManager->winGetWindowFromId(parent, buttonJoinID);
 	buttonJoin->winEnable(FALSE);
@@ -1442,6 +1685,7 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 
 	textEntryChatID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:TextEntryChat");
 	textEntryChat = TheWindowManager->winGetWindowFromId(parent, textEntryChatID);
+	GenOnlineSetKitFieldHint(textEntryChat, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMessageRoomHintNone", L"Message the room"));
 
 	textEntrySearchID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:TextEntrySearch");
 	textEntrySearch = TheWindowManager->winGetWindowFromId(parent, textEntrySearchID);
@@ -1451,16 +1695,20 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	GadgetListBoxRemoveMultiSelect(listboxLobbyPlayers);
 	listboxLobbyPlayers->winSetTooltipFunc(playerTooltip);
 	SetListBoxRowAnimMode(listboxLobbyPlayers, LIST_ROW_ANIM_ID);
-	GenOnlineLobbyGameDetailsInit(parent);
 
 	listboxLobbyChatID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ListboxChat");
 	listboxLobbyChat = TheWindowManager->winGetWindowFromId(parent, listboxLobbyChatID);
 	SetListBoxRowAnimMode(listboxLobbyChat, LIST_ROW_ANIM_SLOT);
+	createSidebarHeaders(listboxLobbyPlayers != nullptr ? listboxLobbyPlayers->winGetParent() : nullptr);
+	s_rosterBaseDraw = listboxLobbyPlayers->winGetDrawFunc();
+	listboxLobbyPlayers->winSetDrawFunc(drawRosterOverlay);
+	s_chatBaseInput = listboxLobbyChat->winGetInputFunc();
+	listboxLobbyChat->winSetInputFunc(roomChatInput);
+	listboxLobbyChat->winSetTooltipFunc(chatTooltip);
+	s_roomPlayerCount = 0;
 
 	comboLobbyGroupRoomsID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ComboBoxGroupRooms");
 	comboLobbyGroupRooms = TheWindowManager->winGetWindowFromId(parent, comboLobbyGroupRoomsID);
-	comboLobbyFilterID = TheNameKeyGenerator->nameToKey("WOLCustomLobby.wnd:ComboBoxLobbyFilter");
-	comboLobbyFilter = TheWindowManager->winGetWindowFromId(parent, comboLobbyFilterID);
 
 	//GadgetListBoxAddEntryText(listboxLobbyChat, UnicodeString(L"Welcome to Generals Online for Zero Hour!"), GameMakeColor(255, 194, 15, 255), -1, -1);
 
@@ -1471,9 +1719,6 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	s_lobbyChatCycler.Reset();
 
 	PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
-	extern LobbyGameModeFilter theLobbyFilter;
-	theLobbyFilter = LOBBY_FILTER_ALL;
-	PopulateGameFilterComboBox(comboLobbyFilter);
 
 	// Show Menu
 	layout->hide( FALSE );
@@ -1494,9 +1739,9 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 		// register for chat events
 		pRoomsInterface->RegisterForChatCallback([](UnicodeString strMessage, Color color)
 			{
-				GadgetListBoxAddEntryText(listboxLobbyChat, GenOnlineBreakLongWords(listboxLobbyChat, strMessage), color, -1, -1);
+				GadgetListBoxAddEntryText(listboxLobbyChat, GenOnlineChatListText(listboxLobbyChat, strMessage), color, -1, -1);
 			});
-		pRoomsInterface->RegisterForChatMessageCallbacks(AddRoomChatMessageLine, RemoveRoomChatMessageLine);
+		pRoomsInterface->RegisterForChatMessageCallbacks(AddRoomChatMessageLine, ReplaceRoomChatMessageLine, AddOlderRoomChatLine);
 
 		// register for roster events (throttled path)
 		pRoomsInterface->RegisterForRosterNeedsRefreshCallback([]()
@@ -1512,6 +1757,11 @@ void GenOnlineLobbyMenuInit( WindowLayout *layout, void *userData )
 	}
 
 	GrabWindowInfo();
+	if (GetGameListBox() != nullptr)
+	{
+		s_gameListBaseDraw = GetGameListBox()->winGetDrawFunc();
+		GetGameListBox()->winSetDrawFunc(drawGameListCards);
+	}
 
 	// animate controls
 //	TheShell->registerWithAnimateManager(parent, WIN_ANIMATION_SLIDE_TOP, TRUE);
@@ -1623,6 +1873,12 @@ void GenOnlineLobbyMenuShutdown( WindowLayout *layout, void *userData )
 	++s_lobbyMenuGeneration;
 	GenOnlineCloseRightClickMenus();
 	buttonBuddy = nullptr;
+	if (s_gameListEmptyString != nullptr)
+	{
+		TheDisplayStringManager->freeDisplayString(s_gameListEmptyString);
+		s_gameListEmptyString = nullptr;
+	}
+	s_gameListEmptyText.clear();
 
 	GenOnlineSocialInterface* pSocialInterface = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
 	if (pSocialInterface != nullptr)
@@ -1660,9 +1916,11 @@ void GenOnlineLobbyMenuShutdown( WindowLayout *layout, void *userData )
 
 	ReleaseWindowInfo();
 
-	GenOnlineLobbyGameDetailsShutdown();
+	destroySidebarHeaders();
 	listboxLobbyChat = nullptr;
 	listboxLobbyPlayers = nullptr;
+	s_rosterBaseDraw = nullptr;
+	s_chatBaseInput = nullptr;
 
 	isShuttingDown = true;
 
@@ -1775,9 +2033,9 @@ void GenOnlineRefreshPlayerList( Bool forceRefresh )
 
 		if (forceRefresh ||((playerListRefreshTime == 0) || ((playerListRefreshTime + refreshInterval) <= timeGetTime())))
 		{
+				playerListRefreshPending = FALSE;
 				GenOnlinePopulateLobbyPlayerListbox();
 				playerListRefreshTime = timeGetTime();
-				playerListRefreshPending = FALSE;
 		}
 		else
 		{
@@ -1834,6 +2092,12 @@ void GenOnlineLobbyMenuUpdate( WindowLayout * layout, void *userData)
 		}		
 
 		return;
+	}
+
+	GenOnlineRoomsInterface* pRoomsForOlderChat = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+	if (pRoomsForOlderChat != nullptr && pRoomsForOlderChat->CanLoadOlderChat() && GenOnlineChatListWantsOlder(listboxLobbyChat))
+	{
+		pRoomsForOlderChat->LoadOlderChat();
 	}
 
 	if(justEntered)
@@ -1960,7 +2224,8 @@ static void BuildLobbyChatCompletionContext(ChatCompletionContext& context)
 	AppendChatNames(context.names, s_lobbyRecentChatters, self);
 	for (const LobbyPlayerRow& row : s_lobbyPlayerRows)
 	{
-		AppendChatName(context.names, from_utf8(row.displayName), self);
+		if (row.userID > 0)
+			AppendChatName(context.names, from_utf8(row.displayName), self);
 	}
 }
 
@@ -2028,10 +2293,27 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 			{
 				GameWindow *control = (GameWindow *)mData1;
 				Int controlID = control->winGetWindowId();
+				if ( controlID == listboxLobbyPlayersID )
+				{
+					const Int row = (Int)mData2;
+					GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
+					const NetworkRoomMember* member = (row >= 0 && pRoomsInterface != nullptr) ? pRoomsInterface->GetRoomMemberFromID((int)(intptr_t)GadgetListBoxGetItemData(control, row, 0)) : nullptr;
+					if (member == nullptr)
+						break;
+					Int left, top, width, height;
+					control->winGetScreenPosition(&left, &top);
+					control->winGetSize(&width, &height);
+					GenOnlinePlayerCardInfo info;
+					info.user = member->user_id;
+					info.name = UnicodeString(from_utf8(member->display_name).c_str());
+					info.presence = member->presence_status;
+					GenOnlineShowPlayerCardNow(info, left, top, left + width, top + height);
+					break;
+				}
 				if ( controlID == GetGameListBoxID() )
 				{
 					int rowSelected = mData2;
-					int64_t lobbyID = rowSelected >= 0 ? ResolveGameListLobbyID((Int)GadgetListBoxGetItemData(control, rowSelected, 0)) : 0;
+					int64_t lobbyID = rowSelected >= 0 ? ResolveGameListLobbyID((Int)(intptr_t)GadgetListBoxGetItemData(control, rowSelected, 0)) : 0;
 					if( lobbyID >= 0 )
 					{
 						buttonJoin->winEnable(TRUE);
@@ -2044,7 +2326,6 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 					{
 						RefreshGameInfoListBox(GetGameListBox(), GetGameInfoListBox());
 					}
-					GenOnlineLobbyGameDetailsUpdate();
 				}
 
 				break;
@@ -2068,12 +2349,6 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 					GenOnlineLobbyExitState();
 
 				}
-				else if ( controlID == buttonRefreshID )
-				{
-					// Added 2/17/03 added the game refresh button
-					GenOnlineRefreshGameList(TRUE);
-					GenOnlineRefreshPlayerList(TRUE);
-				}
 				else if ( controlID == buttonHostID )
 				{
 					if (s_tryingToHostOrJoin)
@@ -2095,7 +2370,7 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 					GadgetListBoxGetSelected(GetGameListBox(), &selected);
 					if (selected >= 0)
 					{
-						int64_t selectedID = ResolveGameListLobbyID((Int)GadgetListBoxGetItemData(GetGameListBox(), selected));
+						int64_t selectedID = ResolveGameListLobbyID((Int)(intptr_t)GadgetListBoxGetItemData(GetGameListBox(), selected));
 						if (selectedID >= 0)
 						{
 							auto Lobby = pLobbyInterface->GetLobbyFromID(selectedID);
@@ -2158,7 +2433,6 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 
 				GenOnlineRoomsInterface* pRoomsInterface = GenOnlineServicesManager::GetInterface<GenOnlineRoomsInterface>();
 
-				extern LobbyGameModeFilter theLobbyFilter;
 				GameWindow *control = (GameWindow *)mData1;
 				Int controlID = control->winGetWindowId();
 				if( controlID == comboLobbyGroupRoomsID )
@@ -2177,23 +2451,11 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 								if (roomIndex >= 0 && roomIndex < (Int)rooms.size()
 									&& roomIndex != pRoomsInterface->GetCurrentRoomIndex())
 								{
-									theLobbyFilter = LOBBY_FILTER_ALL;
 									pRoomsInterface->JoinRoom(roomIndex);
-									PopulateGameFilterComboBox(comboLobbyFilter);
 								}
 							}
 							PopulateLobbyFilterComboBox(comboLobbyGroupRooms);
 						}
-					}
-				}
-				else if( controlID == comboLobbyFilterID )
-				{
-					Int pos = -1;
-					GadgetComboBoxGetSelectedPos(comboLobbyFilter, &pos);
-					if (pos >= 0)
-					{
-						theLobbyFilter = (LobbyGameModeFilter)(Int)(intptr_t)GadgetComboBoxGetItemData(comboLobbyFilter, pos);
-						GenOnlineRefreshGameList(TRUE);
 					}
 				}
 			}
@@ -2248,7 +2510,7 @@ WindowMsgHandledType GenOnlineLobbyMenuSystem( GameWindow *window, UnsignedInt m
 					if (pRoomsInterface != nullptr && pAuthInterface != nullptr && pStatsInterface != nullptr && pSocialInterface != nullptr)
 					{
 
-						int profileID = (int)GadgetListBoxGetItemData(listboxLobbyPlayers, rc->pos, 0);
+						int profileID = (int)(intptr_t)GadgetListBoxGetItemData(listboxLobbyPlayers, rc->pos, 0);
 						NetworkRoomMember* roomMember = pRoomsInterface->GetRoomMemberFromID(profileID);
 
 						if (rc->pos >= 0)

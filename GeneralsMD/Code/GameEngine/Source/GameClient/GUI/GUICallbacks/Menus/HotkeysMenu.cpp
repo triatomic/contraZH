@@ -249,6 +249,17 @@ const BuiltInText BUILT_IN_TEXT[] =
 	{ "GUI:HotkeysCommandTAKE_SCREENSHOT_ALT", L"Screenshot, second key" },
 	{ "GUI:HotkeysCommandTOGGLE_BUDDY_OVERLAY", L"Buddy list" },
 	{ "GUI:HotkeysCommandTOGGLE_BUDDY_OVERLAY_ALT", L"Buddy list, second key" },
+	{ "GUI:HotkeysCommandTOGGLE_COMMUNICATOR", L"Communicator in menus" },
+	{ "GUI:HotkeysCommandALT_TOGGLE_COMMUNICATOR", L"Communicator" },
+	{ "GUI:HotkeysCommandTOGGLE_QUICK_OPTIONS", L"Quick options" },
+	{ "GUI:HotkeysCommandTOGGLE_NETWORK_DETAILS", L"Network details" },
+	{ "GUI:HotkeysCommandTOGGLE_ALL_INTERFACE", L"Hide interface" },
+	{ "GUI:HotkeysCommandCAMERA_PITCH_STEP_UP", L"Pitch camera up a step" },
+	{ "GUI:HotkeysCommandCAMERA_PITCH_STEP_DOWN", L"Pitch camera down a step" },
+	{ "GUI:HotkeysCommandALT_CAMERA_PITCH_STEP_UP", L"Pitch camera up a step, second key" },
+	{ "GUI:HotkeysCommandALT_CAMERA_PITCH_STEP_DOWN", L"Pitch camera down a step, second key" },
+	{ "GUI:HotkeysCommandCAMERA_ZOOM_STEP_IN", L"Zoom in a step" },
+	{ "GUI:HotkeysCommandCAMERA_ZOOM_STEP_OUT", L"Zoom out a step" },
 #endif
 };
 

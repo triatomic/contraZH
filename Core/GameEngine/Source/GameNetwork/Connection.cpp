@@ -193,7 +193,11 @@ User * Connection::getUser() {
  * The relay is the mask specifying the people the person we are sending to should send to.
  * The relay mostly has to do with the packet router.
  */
+#if defined(GENONLINE)
+void Connection::sendNetCommandMsg(NetCommandMsg *msg, SlotMaskType relay) {
+#else
 void Connection::sendNetCommandMsg(NetCommandMsg *msg, UnsignedByte relay) {
+#endif
 	if (m_isQuitting)
 		return;
 

@@ -115,6 +115,13 @@ struct RestOutcome
 	}
 };
 
+// The service has no such friend request, so the client shows one it no longer holds, for example one whose sender erased the account.
+inline bool IsMissingFriendRequest(const RestOutcome& outcome)
+{
+	return outcome.delivered && outcome.status == 404 && outcome.error.code == "not_found"
+		&& outcome.error.params.is_object() && outcome.error.params.value("what", std::string()) == "friend_request";
+}
+
 inline RestOutcome MakeRestOutcome(bool delivered, int status, const std::string& body)
 {
 	RestOutcome outcome;
@@ -245,6 +252,84 @@ inline std::string RestFriendPath(int64_t userID)
 inline std::string RestBlockPath(int64_t userID)
 {
 	return "/api/v1/me/blocks/" + std::to_string(userID);
+}
+
+// POST creates a group: a friend chat (GroupCreateBody), a clan (ClanCreateBody) or a staff group.
+inline std::string RestGroupsPath()
+{
+	return "/api/v1/groups";
+}
+
+// DELETE disbands a clan or a staff group, PATCH renames a friend chat (GroupRenameBody).
+inline std::string RestGroupPath(int64_t groupID)
+{
+	return RestGroupsPath() + "/" + std::to_string(groupID);
+}
+
+// PATCH changes the name, tag and description of a clan (ClanEditBody).
+inline std::string RestGroupClanPath(int64_t groupID)
+{
+	return RestGroupPath(groupID) + "/clan";
+}
+
+// POST adds friends to a friend chat (GroupMembersBody).
+inline std::string RestGroupMembersPath(int64_t groupID)
+{
+	return RestGroupPath(groupID) + "/members";
+}
+
+// DELETE leaves the group, or removes the member when the caller may kick them.
+inline std::string RestGroupMemberPath(int64_t groupID, int64_t userID)
+{
+	return RestGroupMembersPath(groupID) + "/" + std::to_string(userID);
+}
+
+// PUT promotes or demotes a clan member (GroupRankBody).
+inline std::string RestGroupMemberRankPath(int64_t groupID, int64_t userID)
+{
+	return RestGroupMemberPath(groupID, userID) + "/rank";
+}
+
+// POST invites players to a clan (GroupMembersBody).
+inline std::string RestGroupInvitesPath(int64_t groupID)
+{
+	return RestGroupPath(groupID) + "/invites";
+}
+
+// DELETE revokes the open invite of a player.
+inline std::string RestGroupInvitePath(int64_t groupID, int64_t userID)
+{
+	return RestGroupInvitesPath(groupID) + "/" + std::to_string(userID);
+}
+
+// PUT hands the clan to another member (GroupOwnerBody).
+inline std::string RestGroupOwnerPath(int64_t groupID)
+{
+	return RestGroupPath(groupID) + "/owner";
+}
+
+// PUT sets the member limit, staff only (GroupMemberLimitBody).
+inline std::string RestGroupMemberLimitPath(int64_t groupID)
+{
+	return RestGroupPath(groupID) + "/member_limit";
+}
+
+// PUT links the roles of a staff group, staff only (GroupRolesBody).
+inline std::string RestGroupRolesPath(int64_t groupID)
+{
+	return RestGroupPath(groupID) + "/roles";
+}
+
+// DELETE declines the invite of the caller to the clan.
+inline std::string RestMyGroupInvitePath(int64_t groupID)
+{
+	return "/api/v1/me/group_invites/" + std::to_string(groupID);
+}
+
+// POST accepts the invite of the caller to the clan.
+inline std::string RestMyGroupInviteAcceptPath(int64_t groupID)
+{
+	return RestMyGroupInvitePath(groupID) + "/accept";
 }
 
 // POST reports a message or a player (ReportBody).
@@ -532,6 +617,82 @@ struct GroupMembersBody : WireObject
 	template <class V> void Fields(V& v)
 	{
 		v("user_ids", user_ids);
+	}
+};
+
+// POST /api/v1/groups for a clan.
+struct ClanCreateBody : WireObject
+{
+	std::string kind = "clan";
+	std::string name;
+	std::string tag;
+	std::optional<std::string> description;
+
+	template <class V> void Fields(V& v)
+	{
+		v("kind", kind);
+		v("name", name);
+		v("tag", tag);
+		v("description", description);
+	}
+};
+
+// PATCH /api/v1/groups/:id/clan
+struct ClanEditBody : WireObject
+{
+	std::string name;
+	std::string tag;
+	std::string description;
+
+	template <class V> void Fields(V& v)
+	{
+		v("name", name);
+		v("tag", tag);
+		v("description", description);
+	}
+};
+
+// PUT /api/v1/groups/:id/members/:user/rank. rank is "officer" or "member".
+struct GroupRankBody : WireObject
+{
+	std::string rank;
+
+	template <class V> void Fields(V& v)
+	{
+		v("rank", rank);
+	}
+};
+
+// PUT /api/v1/groups/:id/owner
+struct GroupOwnerBody : WireObject
+{
+	int64_t user_id = 0;
+
+	template <class V> void Fields(V& v)
+	{
+		v("user_id", user_id);
+	}
+};
+
+// PUT /api/v1/groups/:id/member_limit
+struct GroupMemberLimitBody : WireObject
+{
+	int member_limit = 0;
+
+	template <class V> void Fields(V& v)
+	{
+		v("member_limit", member_limit);
+	}
+};
+
+// PUT /api/v1/groups/:id/roles
+struct GroupRolesBody : WireObject
+{
+	std::vector<std::string> roles;
+
+	template <class V> void Fields(V& v)
+	{
+		v("roles", roles);
 	}
 };
 
@@ -959,17 +1120,34 @@ struct FactionStats : WireObject
 };
 
 // GET /api/v1/stats/global
+struct QuickmatchQueueStats : WireObject
+{
+	int64_t players = 0;
+
+	template <class V> void Fields(V& v)
+	{
+		v("players", players);
+	}
+};
+
+// players_in_match, matches_today and quickmatch_queue are of the game in the game query, an older service leaves them out.
 struct GlobalStatsResponse : WireObject
 {
 	int64_t players = 0;
 	int64_t lobbies = 0;
 	std::vector<FactionStats> factions;
+	std::optional<int64_t> players_in_match;
+	std::optional<int64_t> matches_today;
+	std::optional<QuickmatchQueueStats> quickmatch_queue;
 
 	template <class V> void Fields(V& v)
 	{
 		v("players", players);
 		v("lobbies", lobbies);
 		v("factions", factions);
+		v("players_in_match", players_in_match);
+		v("matches_today", matches_today);
+		v("quickmatch_queue", quickmatch_queue);
 	}
 };
 

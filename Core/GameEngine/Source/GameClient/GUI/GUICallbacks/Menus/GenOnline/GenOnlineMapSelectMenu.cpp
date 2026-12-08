@@ -40,6 +40,8 @@
 #include "GameClient/Shell.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetListBox.h"
+#include "GameClient/GadgetPushButton.h"
+#include "GameClient/GameText.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpyOverlay.h"
 #include "GameClient/MapUtil.h"
@@ -77,6 +79,8 @@ extern GenOnlineGame* TheGenOnlineGame;
 
 static void NullifyControls(void)
 {
+	if (parent)
+		TheWindowManager->winUnsetModal(parent);
 	parent = nullptr;
 	mapList = nullptr;
 	mapSelectList.shutdown();
@@ -132,6 +136,7 @@ void GenOnlineMapSelectMenuInit( WindowLayout *layout, void *userData )
 	winMapPreview = TheWindowManager->winGetWindowFromId(parent, winMapPreviewID);
 
 	MapSelectOptions options;
+	options.m_maxPlayers = TheGenOnlineGame->getSlotCount();
 #if !defined(GENONLINE_ALLOW_ALL_SETTINGS_FOR_STATS_MATCHES)
 	bool bUseStats = TheGenOnlineGame->getUseStats();
 	//if stats are enabled, only official maps can be used
@@ -149,7 +154,9 @@ void GenOnlineMapSelectMenuInit( WindowLayout *layout, void *userData )
 		tmpString.format("WOLMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
 		buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey( tmpString );
 		buttonMapStartPosition[i] = TheWindowManager->winGetWindowFromId( winMapPreview, buttonMapStartPositionID[i] );
-		DEBUG_ASSERTCRASH(buttonMapStartPosition[i], ("Could not find the ButtonMapStartPosition[%d]",i ));
+		// A layout with fewer start position markers than slots leaves the rest out.
+		if (buttonMapStartPosition[i] == nullptr)
+			continue;
 		buttonMapStartPosition[i]->winHide(TRUE);
 		buttonMapStartPosition[i]->winEnable(FALSE);
 	}
@@ -169,8 +176,19 @@ void GenOnlineMapSelectMenuInit( WindowLayout *layout, void *userData )
 	{
 		if (TheMapCache)
 			TheMapCache->updateCache();
+		GenOnlineLobbyInterface *pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+		const bool bSuggesting = pLobbyInterface != nullptr && pLobbyInterface->CanSuggestMap();
 		mapSelectList.init( parent, "WOLMapSelectMenu.wnd", options, &mapSelectFilter, TheGenOnlineGame->getMap() );
+
+		GameWindow *okButton = TheWindowManager->winGetWindowFromId( parent, buttonOK );
+		if (bSuggesting && okButton != nullptr)
+		{
+			GadgetButtonSetText(okButton, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSuggestMapButton", L"SUGGEST"));
+		}
 	}
+
+	// The lobby stays visible behind the popup and must not react to the mouse.
+	TheWindowManager->winSetModal( parent );
 
 }
 
@@ -294,6 +312,7 @@ static void applySelectedMap( AsciiString asciiMap )
 	GenOnlineDisplayGameOptions();
 
 	pLobbyInterface->UpdateCurrentLobby_Map(strMapName, TheGenOnlineGame->getMap(), bOfficialMap, newMaxPlayers);
+	GenOnlineRememberMapOnConfirm(TheGenOnlineGame->getMap());
 }
 
 // The same without the selector window, for the stats readers.
@@ -321,7 +340,9 @@ WindowMsgHandledType GenOnlineMapSelectMenuSystem( GameWindow *window, UnsignedI
 		}
 	}
 	if (filterResult != MAP_SELECT_MSG_IGNORED)
+	{
 		return MSG_HANDLED;
+	}
 
 	switch( msg )
 	{
@@ -466,7 +487,19 @@ WindowMsgHandledType GenOnlineMapSelectMenuSystem( GameWindow *window, UnsignedI
 					else
 						asciiMap.translate( map );
 
-					applySelectedMap( asciiMap );
+					GenOnlineLobbyInterface *pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+					if (pLobbyInterface != nullptr && pLobbyInterface->CanSuggestMap())
+					{
+						const MapMetaData *mapData = TheMapCache->findMap(asciiMap);
+						if (mapData != nullptr)
+						{
+							pLobbyInterface->SuggestMap(mapData->m_displayName);
+						}
+					}
+					else
+					{
+						applySelectedMap( asciiMap );
+					}
 
 					if (GenOnlineMapSelectLayout)
 					{

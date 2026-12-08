@@ -81,7 +81,11 @@ public:
 	void updateRetryTime();
 #endif
 
+#if defined(GENONLINE)
+	void sendNetCommandMsg(NetCommandMsg *msg, SlotMaskType relay);
+#else
 	void sendNetCommandMsg(NetCommandMsg *msg, UnsignedByte relay);
+#endif
 
 	// These two processAck calls do the same thing, just take different types of ACK commands.
 	NetCommandRef * processAck(NetAckBothCommandMsg *msg);

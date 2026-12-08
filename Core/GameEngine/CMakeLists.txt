@@ -1279,3 +1279,6 @@ target_link_libraries(corei_gameengine_public INTERFACE
     gamespy::gamespy
     stlport
 )
+if(RTS_BUILD_GENERALS_ONLINE)
+    target_link_libraries(corei_gameengine_public INTERFACE deps_icu)
+endif()

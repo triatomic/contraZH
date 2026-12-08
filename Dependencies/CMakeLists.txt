@@ -13,6 +13,9 @@ if (IS_VS6_BUILD)
 endif()
 
 add_subdirectory(Utility)
+if(RTS_BUILD_GENERALS_ONLINE)
+    add_subdirectory(ICU)
+endif()
 add_subdirectory(Bink)
 add_subdirectory(Miles)
 

@@ -451,7 +451,11 @@ Bool Transport::isGeneralsPacket( TransportMessage *msg )
 	if (crc.get() != msg->header.crc)
 		return false;
 
+#if defined(GENONLINE)
+	if (msg->header.magic != GameMagicNumber())
+#else
 	if (msg->header.magic != GENERALS_MAGIC_NUMBER)
+#endif
 		return false;
 
 	return true;

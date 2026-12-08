@@ -4115,6 +4115,14 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 	AsciiString layoutName, tempName, windowName, parentName;
 	layoutName = pt->getSpecialPowerShortcutWinName();
 	m_specialPowerLayout = TheWindowManager->winCreateLayout(layoutName);
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 04/12/2026 The layout a mod names can be missing.
+	if(!m_specialPowerLayout)
+	{
+		m_currentlyUsedSpecialPowersButtons = 0;
+		return;
+	}
+#endif
 	m_specialPowerLayout->hide(TRUE);
 
 	tempName = layoutName;

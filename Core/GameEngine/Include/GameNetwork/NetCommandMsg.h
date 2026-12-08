@@ -627,15 +627,24 @@ public:
 	UnsignedShort getFileID() const;
 	void setFileID(UnsignedShort fileID);
 
+#if defined(GENONLINE)
+	SlotMaskType getPlayerMask() const;
+	void setPlayerMask(SlotMaskType playerMask);
+#else
 	UnsignedByte getPlayerMask() const;
 	void setPlayerMask(UnsignedByte playerMask);
+#endif
 
 	virtual Select getSmallNetPacketSelect() const override;
 
 protected:
 	AsciiString m_portableFilename;
 	UnsignedShort m_fileID;
+#if defined(GENONLINE)
+	SlotMaskType m_playerMask;
+#else
 	UnsignedByte m_playerMask;
+#endif
 };
 
 //-----------------------------------------------------------------------------

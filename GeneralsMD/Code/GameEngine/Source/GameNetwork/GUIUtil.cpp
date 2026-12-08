@@ -99,7 +99,11 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 	Bool canChooseStartSpot = FALSE;
 	if (!isObserver)
 		canChooseStartSpot = TRUE;
+#if defined(GENONLINE)
+	for (Int i=0; i<myGame->getSlotCount() && !canChooseStartSpot && myGame->amIHost(); ++i)
+#else
 	for (Int i=0; i<MAX_SLOTS && !canChooseStartSpot && myGame->amIHost(); ++i)
+#endif
 	{
 		if (myGame->getConstSlot(i) && myGame->getConstSlot(i)->isAI())
 			canChooseStartSpot = TRUE;
@@ -109,7 +113,11 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 	{
 		if (myGame->getConstSlot(myGame->getLocalSlotNum())->hasMap())
 		{
+#if defined(GENONLINE)
+			for (Int i=0; i<myGame->getSlotCount(); ++i)
+#else
 			for (Int i=0; i<MAX_SLOTS; ++i)
+#endif
 			{
 				if (buttonMapStartPosition[i])
 				{
@@ -119,7 +127,11 @@ void EnableAcceptControls(Bool Enabled, GameInfo *myGame, GameWindow *comboPlaye
 		}
 		else
 		{
+#if defined(GENONLINE)
+			for (Int i=0; i<myGame->getSlotCount(); ++i)
+#else
 			for (Int i=0; i<MAX_SLOTS; ++i)
+#endif
 			{
 				if (buttonMapStartPosition[i])
 					buttonMapStartPosition[i]->winEnable(FALSE);
@@ -185,7 +197,12 @@ void ShowUnderlyingGUIElements( Bool show, const char *layoutFilename, const cha
 
 void PopulateColorComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
 {
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 The colours past the retail eight belong to 12 slot games.
+	Int numColors = GenOnlineColorCount(myGame);
+#else
 	Int numColors = TheMultiplayerSettings->getNumColors();
+#endif
 	UnicodeString colorName;
 	std::vector<bool> availableColors;
 
@@ -193,7 +210,11 @@ void PopulateColorComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myG
 	for (; i < numColors; i++)
 		availableColors.push_back(true);
 
+#if defined(GENONLINE)
+	for (i = 0; i < myGame->getSlotCount(); i++)
+#else
 	for (i = 0; i < MAX_SLOTS; i++)
+#endif
 	{
 		GameSlot *slot = myGame->getSlot(i);
 		if( slot && (i != comboBox) && (slot->getColor() >= 0 )&& (slot->getColor() < numColors))
@@ -360,6 +381,13 @@ UnsignedInt GetTeamUiColor(Int teamNumber)
 
         case 3:
             return GameMakeColor(255, 220, 60, 255);  // Yellow
+
+        // GenOnline @feature arcticdolphin 28/11/2026 Teams 5 and 6 exist in 12 slot games.
+        case 4:
+            return GameMakeColor(60, 230, 230, 255);  // Cyan
+
+        case 5:
+            return GameMakeColor(230, 60, 230, 255);  // Magenta
     }
 
     // Default: white (none) 
@@ -369,7 +397,11 @@ UnsignedInt GetTeamUiColor(Int teamNumber)
 #endif
 void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
 {
+#if defined(GENONLINE)
+	Int numTeams = myGame->getSlotCount()/2;
+#else
 	Int numTeams = MAX_SLOTS/2;
+#endif
 	UnicodeString teamName;
 
 	GadgetComboBoxReset(comboArray[comboBox]);
@@ -388,13 +420,15 @@ void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGa
 	{
 		AsciiString teamStr;
 		teamStr.format("Team:%d", c + 1);
-		teamName = TheGameText->fetch(teamStr.str());
 #if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 28/11/2026 Retail strings stop at Team:4, so teams 5 and 6 of 12 slot games take a plain name.
+		teamName = TheGameText->fetchOrSubstituteFormat(teamStr.str(), L"Team %d", c + 1);
         UnsignedInt teamColor = GetTeamUiColor(c);
         newIndex = GadgetComboBoxAddEntry(comboArray[comboBox],teamName,teamColor);
         GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
     }
 #else
+		teamName = TheGameText->fetch(teamStr.str());
 		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], teamName, def->getColor());
 		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)c);
 	}
@@ -579,7 +613,11 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 
 	if (myGame)
 	{
+#if defined(GENONLINE)
+		for( int i =0; i < myGame->getSlotCount(); i++ )
+#else
 		for( int i =0; i < MAX_SLOTS; i++ )
+#endif
 		{
 			GameSlot * slot = myGame->getSlot(i);
 

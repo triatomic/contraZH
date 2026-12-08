@@ -58,6 +58,9 @@
 #include "GameClient/IMEManager.h"
 #include "W3DDevice/GameClient/W3DGadget.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
+#if defined(GENONLINE)
+#include "GameClient/GenOnlineChatWrap.h"
+#endif
 
 
 // DEFINES ////////////////////////////////////////////////////////////////////
@@ -74,6 +77,17 @@
 // PRIVATE FUNCTIONS //////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////
 
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 01/12/2026 A prefix icon sits before the text at the height of the text.
+static Int drawPrefixImage( const EntryData *e, Int x, Int y, Int fontHeight )
+{
+	if( e->prefixImage == nullptr )
+		return x;
+	TheDisplay->drawImage( e->prefixImage, x, y, x + fontHeight, y + fontHeight );
+	return x + fontHeight + GameWindowManager::winScaleLayoutSize( 3 );
+}
+
+#endif
 // drawTextEntryText ==========================================================
 //=============================================================================
 static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
@@ -129,6 +143,18 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 	// if our text is "secret" we will print only '*' characters
 	if( e->secretText )
 		text = e->sText;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 03/12/2026 Right-to-left text is drawn joined and in display order while the entry keeps the typed order.
+	Bool rtlText = FALSE;
+	if( !e->secretText && GenOnlineHasRtlText( text->getText() ) )
+	{
+		rtlText = GenOnlineIsRtlParagraph( text->getText() );
+		const UnicodeString shown = GenOnlineLayoutRtlText( text->getText(), 0, GenOnlineMeasureText() );
+		if( e->sText->getText().compare( shown ) != 0 )
+			e->sText->setText( shown );
+		text = e->sText;
+	}
+#endif
 
 	// make sure our font is the same as our parents
 	if( text->getFont() != window->winGetFont() )
@@ -158,14 +184,26 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 #if defined(GENONLINE)
 		// GenOnline @tweak arcticdolphin 08/11/2026 The text margins scale with the screen height.
 		x+= GameWindowManager::winScaleLayoutSize( 2 );
+		const Int textX = drawPrefixImage( e, x, y, fontHeight );
+		width -= textX - x;
+		x = textX;
 #else
 		x+= 2;
 #endif
 		// draw the text
+#if defined(GENONLINE)
+		// A right-to-left text ends at its left edge, so it shows from the left where the caret sits.
+		if(textWidth < width || rtlText)
+#else
 		if(textWidth < width)
+#endif
 		{
 			text->draw( x, y, textColor, textDropColor );
+#if defined(GENONLINE)
+			cursorPos = rtlText ? x - 2 : textWidth + x;
+#else
 			cursorPos = textWidth + x;
+#endif
 		}
 		else
 		{
@@ -193,12 +231,17 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 
 #if defined(GENONLINE)
 		x+= GameWindowManager::winScaleLayoutSize( 5 );
+		x = drawPrefixImage( e, x, y, fontHeight );
 #else
 		x+= 5;
 #endif
 		// draw the text
 		text->draw( x, y, textColor, textDropColor );
+#if defined(GENONLINE)
+		cursorPos = rtlText ? x - 2 : textWidth + x;
+#else
 		cursorPos = textWidth + x;
+#endif
 	}
 
 	if (e->constructText->getTextLength() > 0 )
@@ -215,7 +258,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 
 #if defined(GENONLINE)
 	const Bool hasFocus = window == TheWindowManager->winGetFocus() || (parent && parent == TheWindowManager->winGetFocus());
-	if( e->completionEnabled && !e->secretText && hasFocus &&
+	if( e->completionEnabled && !e->secretText && !rtlText && hasFocus &&
 			e->constructText->getTextLength() == 0 && e->completionHint->getTextLength() > 0 )
 	{
 		if( e->completionHint->getFont() != window->winGetFont() )
@@ -470,8 +513,10 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	}
 
 #if defined(GENONLINE)
-	if( kitField )
-		rightImage = smallCenterImage != nullptr ? smallCenterImage : centerImage;
+	// GenOnline @feature arcticdolphin 01/12/2026 A text field that has the typing focus takes the TextEntryFocus art, a white edge over a tinted fill.
+	const Bool comboFocused = combo != nullptr && BitIsSet( combo->winGetStyle(), GWS_COMBO_BOX ) && combo == TheWindowManager->winGetFocus();
+	if( BitIsSet( window->winGetStatus(), WIN_STATUS_ENABLED ) && ( window == TheWindowManager->winGetFocus() || comboFocused )
+			&& ( !kitField || BitIsSet( window->winGetStatus(), WIN_STATUS_NO_INPUT ) == FALSE ) )
 #else
 	// get image sizes for the ends
 	ICoord2D leftSize, rightSize;
@@ -479,12 +524,7 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	leftSize.y = leftImage->getImageHeight();
 	rightSize.x = rightImage->getImageWidth();
 	rightSize.y = rightImage->getImageHeight();
-#endif
 
-#if defined(GENONLINE)
-	TheWindowManager->winDrawThreePieceImage( leftImage, centerImage, smallCenterImage, rightImage,
-																						 origin.x + xOffset, origin.y + yOffset, size.x, size.y );
-#else
 	// get two key points used in the end drawing
 	ICoord2D leftEnd, rightStart;
 	leftEnd.x = origin.x + leftSize.x + xOffset;
@@ -506,7 +546,21 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	start.y = origin.y + yOffset;
 	end.y = start.y + size.y;
 	for( i = 0; i < pieces; i++ )
+#endif
 	{
+#if defined(GENONLINE)
+		const Image *focusLeft = TheMappedImageCollection->findImageByName( "TextEntryFocusLeftEnd" );
+		const Image *focusRight = TheMappedImageCollection->findImageByName( "TextEntryFocusRightEnd" );
+		const Image *focusCenter = TheMappedImageCollection->findImageByName( "TextEntryFocusRepeatingCenter" );
+		const Image *focusSmallCenter = TheMappedImageCollection->findImageByName( "TextEntryFocusSmallRepeatingCenter" );
+		if( focusLeft != nullptr && focusRight != nullptr && focusCenter != nullptr && focusSmallCenter != nullptr )
+		{
+			leftImage = focusLeft;
+			rightImage = focusRight;
+			centerImage = focusCenter;
+			smallCenterImage = focusSmallCenter;
+		}
+#else
 
 		end.x = start.x + centerImage->getImageWidth();
 		TheWindowManager->winDrawImage( centerImage,
@@ -514,8 +568,13 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 																		end.x, end.y );
 		start.x += centerImage->getImageWidth();
 
+#endif
 	}
 
+#if defined(GENONLINE)
+	if( kitField )
+		rightImage = smallCenterImage != nullptr ? smallCenterImage : centerImage;
+#else
 	//
 	// how many small repeating pieces will fit in the gap from where the
 	// center repeating bar stopped and the right image, draw them
@@ -526,7 +585,12 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	end.y = start.y + size.y;
 	for( i = 0; i < pieces; i++ )
 	{
+#endif
 
+#if defined(GENONLINE)
+	TheWindowManager->winDrawThreePieceImage( leftImage, centerImage, smallCenterImage, rightImage,
+																						 origin.x + xOffset, origin.y + yOffset, size.x, size.y );
+#else
 		end.x = start.x + smallCenterImage->getImageWidth();
 		TheWindowManager->winDrawImage( smallCenterImage,
 																		start.x, start.y,

@@ -84,6 +84,14 @@ static Bool s_isRefreshingControls = FALSE;
 // window ids ------------------------------------------------------------------------------
 static NameKeyType parentLanGameOptionsID = NAMEKEY_INVALID;
 
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 28/11/2026 The rows of the screen are the slots of the game, its layout has no rows past them.
+static Int lanSlots()
+{
+	return (TheLAN && TheLAN->GetMyGame()) ? TheLAN->GetMyGame()->getSlotCount() : GENONLINE_RETAIL_SLOTS;
+}
+
+#endif
 static NameKeyType comboBoxPlayerID[MAX_SLOTS] = { NAMEKEY_INVALID,NAMEKEY_INVALID,
 																											NAMEKEY_INVALID,NAMEKEY_INVALID,
 																											NAMEKEY_INVALID,NAMEKEY_INVALID,
@@ -182,7 +190,11 @@ static Int getNextSelectablePlayer(Int start)
 	LANGameInfo *game = TheLAN->GetMyGame();
 	if (!game->amIHost())
 		return -1;
+#if defined(GENONLINE)
+	for (Int j=start; j<lanSlots(); ++j)
+#else
 	for (Int j=start; j<MAX_SLOTS; ++j)
+#endif
 	{
 		LANGameSlot *slot = game->getLANSlot(j);
 		if (slot && slot->getStartPos() == -1 &&
@@ -201,7 +213,11 @@ static Int getFirstSelectablePlayer(const GameInfo *game)
 	if (!game->amIHost() || (slot && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER))
 		return game->getLocalSlotNum();
 
+#if defined(GENONLINE)
+	for (Int i=0; i<lanSlots(); ++i)
+#else
 	for (Int i=0; i<MAX_SLOTS; ++i)
+#endif
 	{
 		slot = game->getConstSlot(i);
 		if (slot && slot->isAI())
@@ -224,7 +240,11 @@ static void playerTooltip(GameWindow *window,
 {
 	Int idx = -1;
 	Int i=0;
+#if defined(GENONLINE)
+	for (; i<lanSlots(); ++i)
+#else
 	for (; i<MAX_SLOTS; ++i)
+#endif
 	{
 		if (window && window == GadgetComboBoxGetEditBox(comboBoxPlayer[i]))
 		{
@@ -284,7 +304,11 @@ void StartPressed()
 
 	int numUsers = 0;
 	int numHumans = 0;
+#if defined(GENONLINE)
+	for (i=0; i<lanSlots(); ++i)
+#else
 	for (i=0; i<MAX_SLOTS; ++i)
+#endif
 	{
 		GameSlot *slot = myGame->getSlot(i);
 		if (slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
@@ -334,7 +358,11 @@ void StartPressed()
 	// Check for too few teams
 	int numRandom = 0;
 	std::set<Int> teams;
+#if defined(GENONLINE)
+	for (i=0; i<lanSlots(); ++i)
+#else
 	for (i=0; i<MAX_SLOTS; ++i)
+#endif
 	{
 		GameSlot *slot = myGame->getSlot(i);
 		if (slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER)
@@ -386,7 +414,11 @@ void StartPressed()
 #endif
 		willTransfer = WouldMapTransfer(myGame->getMap());
 	}
+#if defined(GENONLINE)
+	for( i = 0; i < lanSlots(); i++ )
+#else
 	for( i = 0; i < MAX_SLOTS; i++ )
+#endif
 	{
 		LANGameSlot *slot = myGame->getLANSlot(i);
 		if( slot->isHuman() && !slot->isAccepted())
@@ -417,7 +449,11 @@ void StartPressed()
 
 	if(isReady)
 	{
+#if defined(GENONLINE)
+		for( i = 0; i < lanSlots(); i++ )
+#else
 		for( i = 0; i < MAX_SLOTS; i++ )
+#endif
 		{
 			LANGameSlot *slot = myGame->getLANSlot(i);
 			if (slot && slot->isOpen())
@@ -471,7 +507,11 @@ static void handleColorSelection(int index)
 			Bool colorAvailable = TRUE;
 			if(color != -1 )
 			{
+#if defined(GENONLINE)
+				for(Int i=0; i <lanSlots(); i++)
+#else
 				for(Int i=0; i <MAX_SLOTS; i++)
+#endif
 				{
 					LANGameSlot *checkSlot = myGame->getLANSlot(i);
 					if(color == checkSlot->getColor() && slot != checkSlot)
@@ -583,7 +623,11 @@ static void handleStartPositionSelection(Int player, int startPos)
 		if(!skip)
 		{
 			Bool isAvailable = TRUE;
+#if defined(GENONLINE)
+			for(Int i = 0; i < lanSlots(); ++i)
+#else
 			for(Int i = 0; i < MAX_SLOTS; ++i)
+#endif
 			{
 				if(i != player && myGame->getSlot(i)->getStartPos() == startPos)
 				{
@@ -955,7 +999,11 @@ void InitLanGameGadgets()
 	//Tooltip function is being set for techBuildings, and supplyDocks
 	windowMap->winSetTooltipFunc(MapSelectorTooltip);
 
+#if defined(GENONLINE)
+	for (Int i = 0; i < lanSlots(); i++)
+#else
 	for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 	{
 		AsciiString tmpString;
 		tmpString.format("LanGameOptionsMenu.wnd:ComboBoxPlayer%d", i);
@@ -1057,7 +1105,11 @@ void DeinitLanGameGadgets()
 		windowMap->winSetUserData(nullptr);
 		windowMap = nullptr;
 	}
+#if defined(GENONLINE)
+	for (Int i = 0; i < lanSlots(); i++)
+#else
 	for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 	{
 		comboBoxPlayer[i] = nullptr;
 		comboBoxColor[i] = nullptr;
@@ -1163,7 +1215,11 @@ void LanGameOptionsMenuInit( WindowLayout *layout, void *userData )
 		lanUpdateSlotList();
 		updateGameOptions();
 	}
+#if defined(GENONLINE)
+	for (Int i = start; i < lanSlots(); ++i)
+#else
 	for (Int i = start; i < MAX_SLOTS; ++i)
+#endif
 	{
 		//I'm a client, disable the controls I can't touch.
 		if (!TheLAN->AmIHost())
@@ -1486,7 +1542,11 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
         }
         else
         {
+#if defined(GENONLINE)
+				  for (Int i = 0; i < lanSlots(); i++)
+#else
 				  for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 				  {
 					  if (controlID == comboBoxColorID[i])
 					  {
@@ -1647,13 +1707,21 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
         }
 				else
 				{
+#if defined(GENONLINE)
+					for (Int i = 0; i < lanSlots(); i++)
+#else
 					for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 					{
 						if (controlID == buttonMapStartPositionID[i])
 						{
 							LANGameInfo *game = TheLAN->GetMyGame();
 							Int playerIdxInPos = -1;
+#if defined(GENONLINE)
+							for (Int j=0; j<lanSlots(); ++j)
+#else
 							for (Int j=0; j<MAX_SLOTS; ++j)
+#endif
 							{
 								LANGameSlot *slot = game->getLANSlot(j);
 								if (slot && slot->getStartPos() == i)
@@ -1698,13 +1766,21 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
 
 			GameWindow *control = (GameWindow *)mData1;
 			Int controlID = control->winGetWindowId();
+#if defined(GENONLINE)
+			for (Int i = 0; i < lanSlots(); i++)
+#else
 			for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 			{
 				if (controlID == buttonMapStartPositionID[i])
 				{
 					LANGameInfo *game = TheLAN->GetMyGame();
 					Int playerIdxInPos = -1;
+#if defined(GENONLINE)
+					for (Int j=0; j<lanSlots(); ++j)
+#else
 					for (Int j=0; j<MAX_SLOTS; ++j)
+#endif
 					{
 						LANGameSlot *slot = game->getLANSlot(j);
 						if (slot && slot->getStartPos() == i)
@@ -1787,7 +1863,11 @@ void PostToLanGameOptions( PostToLanGameType post )
 
 			//buttonBack->winEnable( true );
 
+#if defined(GENONLINE)
+			for(Int i = 0; i < lanSlots(); ++i)
+#else
 			for(Int i = 0; i < MAX_SLOTS; ++i)
+#endif
 			{
 				game->getSlot(i)->setStartPos(-1);
 			}

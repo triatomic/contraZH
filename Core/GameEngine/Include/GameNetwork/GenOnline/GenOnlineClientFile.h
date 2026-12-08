@@ -51,11 +51,18 @@ namespace GenOnlineClientFile
 	// %LOCALAPPDATA%\genonline without a trailing separator, empty when the folder cannot be resolved.
 	std::wstring RootFolder();
 
+	// Replaces RootFolder() for this process, so the unit tests never write into the profile of the player. Empty restores the default.
+	void SetRootFolderOverride(const std::wstring& folder);
+
 	// RootFolder()\settings.client.json, empty when the folder cannot be resolved.
 	std::wstring DefaultPath();
 
 	// RootFolder()\crashes\ in the code page of the char file APIs, empty when the folder cannot be resolved or represented.
 	std::string CrashDumpParentFolder();
+
+	// RootFolder()\<game>\leaf in the code page of the char file APIs, empty when the folder cannot be resolved or represented.
+	// Each game has its own folder because both games write files with the same names and game specific content.
+	std::string GameFile(const char* leaf);
 
 	// Objects merge key by key with the overlay winning, any other value, an array included, replaces the base value.
 	nlohmann::json MergeOverlay(const nlohmann::json& base, const nlohmann::json& overlay);
@@ -87,6 +94,10 @@ namespace GenOnlineClientFile
 	// The network.environment of settings.client.json: "live" or "test". Empty when the file cannot be used, the key is missing, has another
 	// type or holds another value. The client never writes this key, it only keeps it.
 	std::string EnvironmentOverride(const ReadResult& file);
+
+	// The data.game_folders entry of the game, "zerohour" or "generals", in UTF-8. Empty when the section or the key is missing or not a string.
+	// The launcher writes these folders, the client only reads them.
+	std::string GameFolder(const nlohmann::json& document, const char* game);
 
 	// Reads the file at path for EnvironmentOverride only, so a wrong type of another key does not matter. Never creates the file.
 	std::string ReadEnvironmentOverride(const std::wstring& path);

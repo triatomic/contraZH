@@ -68,6 +68,7 @@
 #include "../GenOnlineInterfaces.h"
 #include "GameClient/GUI/ChatMentions.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#include "GameClient/GenOnlineChatWrap.h"
 
 #include <algorithm>
 
@@ -343,6 +344,7 @@ ConnectionManager::~ConnectionManager()
 #if defined(GENONLINE)
 #if defined(GENONLINE)
 	clearSignatureState(TRUE);
+	GenOnlineSetNetworkSlotCount(GENONLINE_RETAIL_SLOTS);
 #endif
 
 #endif
@@ -1242,7 +1244,7 @@ void ConnectionManager::signLocalChat(NetChatCommandMsg *chat) {
 	msg->addEntry(chat->getExecutionFrame(), chat->getID(), signature);
 	msg->setPlayerID(m_localSlot);
 	msg->setID(GenerateNextCommandID());
-	sendLocalCommand(msg, (UnsignedByte)(0xff & ~(1 << m_localSlot)));
+	sendLocalCommand(msg, (SlotMaskType)(AllSlotsMask() & ~(1 << m_localSlot)));
 	msg->detach();
 }
 
@@ -1311,12 +1313,12 @@ void ConnectionManager::storeFrameSignature(Int author, UnsignedInt frame, const
 
 // Asks the author for the frame again when it is reached, and the peer that passed it on, which holds it in any case.
 void ConnectionManager::requestPassedOnFrameAgain(Int slot, UnsignedInt frame, Int passedOnBy) {
-	UnsignedByte targets = 0;
+	SlotMaskType targets = 0;
 	if (isPlayerConnected(slot)) {
-		targets |= (UnsignedByte)(1 << slot);
+		targets |= (SlotMaskType)(1 << slot);
 	}
 	if (passedOnBy >= 0 && passedOnBy < MAX_SLOTS && passedOnBy != (Int)m_localSlot && isPlayerConnected(passedOnBy)) {
-		targets |= (UnsignedByte)(1 << passedOnBy);
+		targets |= (SlotMaskType)(1 << passedOnBy);
 	}
 	if (targets == 0) {
 		requestFrameDataResend(slot, frame);
@@ -1693,8 +1695,13 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 		case NETCOMMANDTYPE_FRAMEINFO: {
 			processFrameInfo((NetFrameCommandMsg *)msg);
 			// need to set the relay so we don't send it to ourselves.
+#if defined(GENONLINE)
+			SlotMaskType relay = ref->getRelay();
+			relay = relay & (AllSlotsMask() ^ (1 << m_localSlot));
+#else
 			UnsignedByte relay = ref->getRelay();
 			relay = relay & (0xff ^ (1 << m_localSlot));
+#endif
 			ref->setRelay(relay);
 			return FALSE;
 		}
@@ -1703,8 +1710,13 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 			//DEBUG_LOG(("ConnectionManager::processNetCommand - got a progress net command from player %d", msg->getPlayerID()));
 			processProgress((NetProgressCommandMsg *) msg);
 			// need to set the relay so we don't send it to ourselves.
+#if defined(GENONLINE)
+			SlotMaskType relay = ref->getRelay();
+			relay = relay & (AllSlotsMask() ^ (1 << m_localSlot));
+#else
 			UnsignedByte relay = ref->getRelay();
 			relay = relay & (0xff ^ (1 << m_localSlot));
+#endif
 			ref->setRelay(relay);
 			return FALSE;
 		}
@@ -1813,7 +1825,11 @@ void ConnectionManager::processWrapper(NetCommandRef *ref)
 			DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::processWrapper() - sending a NetFileProgressCommandMsg"));
 			s_fileProgressMap[m_localSlot][commandID] = newProgress;
 
+#if defined(GENONLINE)
+			Int progressMask = AllSlotsMask() ^ (1 << m_localSlot);
+#else
 			Int progressMask = 0xff ^ (1 << m_localSlot);
+#endif
 			NetFileProgressCommandMsg *msg = newInstance(NetFileProgressCommandMsg);
 			msg->setPlayerID(m_localSlot);
 			msg->setID(0);
@@ -1914,6 +1930,27 @@ void ConnectionManager::processDisconnectChat(NetDisconnectChatCommandMsg *msg)
 	TheDisconnectMenu->showChat(unitext); // <-- need to implement this
 }
 
+#if defined(GENONLINE)
+// True when an active sender sent the line to no active player outside its allies.
+static Bool IsAlliesOnlyChat(const Player *sender, Int playerMask)
+{
+	if (!sender->isPlayerActive())
+	{
+		return FALSE;
+	}
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const Player *other = ThePlayerList->getPlayerFromSlotIndex(i);
+		if (other != nullptr && other != sender && other->isPlayerActive() && (playerMask & (1 << i)) != 0
+			&& sender->getRelationship(other->getDefaultTeam()) != ALLIES)
+		{
+			return FALSE;
+		}
+	}
+	return TRUE;
+}
+
+#endif
 void ConnectionManager::processChat(NetChatCommandMsg *msg)
 {
 	UnicodeString unitext;
@@ -1936,10 +1973,14 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 		name = m_connections[playerID]->getUser()->GetName();
 		//DEBUG_LOG(("connection is non-null, using %ls", name.str()));
 	}
-	unitext.format(L"[%ls] %ls", name.str(), msg->getText().str());
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 28/11/2026 A line of another player follows the chat filter option.
-	FilterInboundChat(unitext, playerID == m_localSlot);
+	// GenOnline @feature arcticdolphin 01/12/2026 Only the message is filtered, so the name stays a span of its own.
+	UnicodeString filteredText = GenOnlineStripSpans(msg->getText());
+	FilterInboundChat(filteredText, playerID == m_localSlot);
+	unitext.format(L"[%ls] %ls", name.str(), filteredText.str());
+#else
+	unitext.format(L"[%ls] %ls", name.str(), msg->getText().str());
 #endif
 //	DEBUG_LOG(("ConnectionManager::processChat - got message from player %d (mask %8.8X), message is %ls", playerID, msg->getPlayerMask(), unitext.str()));
 
@@ -1955,7 +1996,13 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 
 	Bool fromObserver = !player->isPlayerActive();
 	Bool amIObserver = !ThePlayerList->getLocalPlayer()->isPlayerActive();
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 02/12/2026 An observer whose slot the service marked for chat.observer_everyone also reaches the players.
+	const Bool observerToPlayers = fromObserver && ShowsMatchChatLineFromSlot((Int)playerID, FALSE, TRUE);
+	Bool canSeeChat = ShowsMatchChatLineFromSlot((Int)playerID, amIObserver, fromObserver) && !TheGameInfo->getConstSlot(playerID)->isMuted();
+#else
 	Bool canSeeChat = (amIObserver || !fromObserver) && !TheGameInfo->getConstSlot(playerID)->isMuted();
+#endif
 
 	if ( ((1<<m_localSlot) & msg->getPlayerMask() ) && canSeeChat  )
 	{
@@ -1964,11 +2011,26 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 #if defined(GENONLINE)
 		// Peer to peer chat has no service mentions, so @name of the local player is matched here.
 		const Bool isMention = playerID != m_localSlot && ChatTextMentionsName(msg->getText().str(), m_localUser->GetName().str());
-		if (isMention)
+		// GenOnline @feature arcticdolphin 01/12/2026 The name takes the player colour and the message is white. A line to everyone or to observers starts with a tag, while an allies line has none.
+		rgb.setFromInt(isMention ? DetermineMentionColor() : GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255)));
+		GenOnlineChatLineParts parts;
+		if (fromObserver && !observerToPlayers)
 		{
-			rgb.setFromInt(DetermineMentionColor());
+			parts.scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatObservers", L"Observers");
+			parts.scopeColor = GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255));
 		}
-		TheInGameUI->messageColor(true, &rgb, UnicodeString(L"%ls"), unitext.str());
+		else if (!IsAlliesOnlyChat(player, msg->getPlayerMask()))
+		{
+			parts.scope = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineChatAll", L"All");
+			parts.scopeColor = GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255));
+		}
+		parts.name = name;
+		parts.nameColor = fromObserver ? GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)) : player->getPlayerColor();
+		parts.dimColor = GOUIColor(GOUICOLOR_CHAT_TIME, GameMakeColor(106, 109, 150, 255));
+		parts.message = filteredText;
+		// GenOnline @feature arcticdolphin 02/12/2026 The message area does not wrap, so a line with right-to-left text is laid out as one line.
+		const UnicodeString line = GenOnlineLayoutRtlText(GenOnlineChatLine(parts), 0, GenOnlineMeasureText());
+		TheInGameUI->messageColor(true, &rgb, UnicodeString(L"%ls"), line.str());
 		LocalApiLiveChatInGame((Int)playerID, name, msg->getText(), msg->getPlayerMask(), playerID == m_localSlot);
 #else
 		TheInGameUI->messageColor(&rgb, L"%ls", unitext.str());
@@ -2096,7 +2158,11 @@ void ConnectionManager::processFile(NetFileCommandMsg *msg)
 
 	s_fileProgressMap[m_localSlot][commandID] = newProgress;
 
+#if defined(GENONLINE)
+	Int progressMask = AllSlotsMask() ^ (1 << m_localSlot);
+#else
 	Int progressMask = 0xff ^ (1 << m_localSlot);
+#endif
 	NetFileProgressCommandMsg *progressMsg = newInstance(NetFileProgressCommandMsg);
 	progressMsg->setPlayerID(m_localSlot);
 	progressMsg->setID(0);
@@ -2302,8 +2368,13 @@ void ConnectionManager::processAckStage2(NetCommandMsg *msg) {
 	ref = m_relayedCommands->findMessage(commandID, playerID);
 	if (ref != nullptr) {
 		//DEBUG_LOG(("ConnectionManager::processAckStage2 - found command ID %d from player %d in the relayed commands list.", commandID, playerID));
+#if defined(GENONLINE)
+		SlotMaskType prevRelay = ref->getRelay();
+		SlotMaskType relay = prevRelay & ~(1 << msg->getPlayerID());
+#else
 		UnsignedByte prevRelay = ref->getRelay();
 		UnsignedByte relay = prevRelay & ~(1 << msg->getPlayerID());
+#endif
 		//DEBUG_LOG(("ConnectionManager::processAckStage2 - relay was %d and is now %d", relay, prevRelay));
 		if (relay == 0) {
 			//DEBUG_LOG(("ConnectionManager::processAckStage2 - relay is 0, removing command from the relayed commands list."));
@@ -2446,7 +2517,11 @@ void ConnectionManager::ackCommand(NetCommandRef *ref, UnsignedInt localSlot) {
 	NetCommandMsg *ackmsg;
 	UnsignedShort commandID;
 	UnsignedByte originalPlayerID;
+#if defined(GENONLINE)
+	SlotMaskType sendRelay = 0;
+#else
 	UnsignedByte sendRelay = 0;
+#endif
 
 	// Make send relay a bitmask for the connections that the relay will actually be sent to. This is
 	// necessary to determine whether or not we have to wait to send a stage 2 ack.
@@ -2547,7 +2622,11 @@ void ConnectionManager::ackCommand(NetCommandRef *ref, UnsignedInt localSlot) {
  * This should only be done by the current packet router.
  */
 void ConnectionManager::sendRemoteCommand(NetCommandRef *msg) {
+#if defined(GENONLINE)
+	SlotMaskType actualRelay = 0;
+#else
 	UnsignedByte actualRelay = 0;
+#endif
 	if (msg->getCommand() == nullptr) {
 		return;
 	}
@@ -2555,7 +2634,11 @@ void ConnectionManager::sendRemoteCommand(NetCommandRef *msg) {
 	DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::sendRemoteCommand - sending net command %d of type %s from player %d, relay is 0x%x",
 		msg->getCommand()->getID(), GetNetCommandTypeAsString(msg->getCommand()->getNetCommandType()), msg->getCommand()->getPlayerID(), msg->getRelay()));
 
+#if defined(GENONLINE)
+	const SlotMaskType relay = msg->getRelay();
+#else
 	const UnsignedByte relay = msg->getRelay();
+#endif
 	const UnsignedInt playerID = msg->getCommand()->getPlayerID();
 	FrameDataManager *frameDataMgr = playerID < MAX_SLOTS ? m_frameData[playerID] : nullptr;
 #if defined(GENONLINE)
@@ -2842,7 +2925,11 @@ void ConnectionManager::updateRunAhead(Int oldRunAhead, Int frameRate, Bool didS
 #endif
 
 			//DEBUG_LOG(("ConnectionManager::updateRunAhead - new run ahead = %d, new frame rate = %d, execution frame %d", newRunAhead, minFps, msg->getExecutionFrame()));
+#if defined(GENONLINE)
+			sendLocalCommand(msg, AllSlotsMask() ^ (1 << minFpsPlayer)); // Send the packet to everyone but the lowest FPS player.
+#else
 			sendLocalCommand(msg, 0xff ^ (1 << minFpsPlayer)); // Send the packet to everyone but the lowest FPS player.
+#endif
 
 			NetRunAheadCommandMsg* msg2 = newInstance(NetRunAheadCommandMsg);
 			msg2->setPlayerID(m_localSlot);
@@ -3601,10 +3688,10 @@ void ConnectionManager::processFrameTick(UnsignedInt frame) {
 	signLocalFrame(msg);
 #endif
 
-#endif
-	sendLocalCommand(msg, 0xff & ~(1 << m_localSlot));
-#if defined(GENONLINE)
+	sendLocalCommand(msg, AllSlotsMask() & ~(1 << m_localSlot));
 	m_lastFrameInfoSent = frame;
+#else
+	sendLocalCommand(msg, 0xff & ~(1 << m_localSlot));
 #endif
 
 	msg->detach();
@@ -3665,7 +3752,11 @@ void ConnectionManager::sendLocalGameMessage(GameMessage *msg, UnsignedInt frame
  * This is a NetCommandMsg that originated on the local computer. Send this to everyone specified
  * in the relay field.  Commands sent in this way go through the packet router.
  */
+#if defined(GENONLINE)
+void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, SlotMaskType relay /* = AllSlotsMask() by default*/) {
+#else
 void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay /* = 0xff by default*/) {
+#endif
 	if (CommandRequiresDirectSend(msg) || (m_packetRouterSlot < 0) || (m_packetRouterSlot >= MAX_SLOTS) || (m_connections[m_packetRouterSlot] == nullptr)) {
 		sendLocalCommandDirect(msg, relay);
 		return;
@@ -3696,13 +3787,21 @@ void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay 
 			// Send it to all open connections.
 			if (((m_connections[i] != nullptr) && (m_connections[i]->isQuitting() == FALSE)) && (relay & (1 << i))) {
 				// Set the relay mask to only go to this player so he knows not to relay it to anyone else.
+#if defined(GENONLINE)
+				SlotMaskType temprelay = 1 << i;
+#else
 				UnsignedByte temprelay = 1 << i;
+#endif
 				m_connections[i]->sendNetCommandMsg(msg, temprelay); // This will create a new copy of netmsg for this connection.
 			}
 		}
 	} else {
 		// Send the command to everyone else via the packet router.
+#if defined(GENONLINE)
+		SlotMaskType temprelay = relay & ~(1 << m_localSlot);	// Tell the packet router to relay the message to everyone but myself.
+#else
 		UnsignedByte temprelay = relay & ~(1 << m_localSlot);	// Tell the packet router to relay the message to everyone but myself.
+#endif
 														// Hopefully the packet router is smart enough to not send it
 														// to slots that are not in the game.
 
@@ -3724,7 +3823,11 @@ void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay 
  * This is a NetCommandMsg that originated on the local computer.  Send this to everyone specified
  * in the relay field.  Commands sent in this way do not go through the packet router.
  */
+#if defined(GENONLINE)
+void ConnectionManager::sendLocalCommandDirect(NetCommandMsg *msg, SlotMaskType relay) {
+#else
 void ConnectionManager::sendLocalCommandDirect(NetCommandMsg *msg, UnsignedByte relay) {
+#endif
 	msg->attach();
 
 	if (((relay & (1 << m_localSlot)) != 0) && (m_frameData[m_localSlot] != nullptr)) {
@@ -3737,7 +3840,11 @@ void ConnectionManager::sendLocalCommandDirect(NetCommandMsg *msg, UnsignedByte 
 	for (Int i = 0; i < MAX_SLOTS; ++i) {
 		if ((relay & (1 << i)) != 0) {
 			if ((m_connections[i] != nullptr) && (m_connections[i]->isQuitting() == FALSE)) {
+#if defined(GENONLINE)
+				SlotMaskType temprelay = 1 << i;
+#else
 				UnsignedByte temprelay = 1 << i;
+#endif
 				m_connections[i]->sendNetCommandMsg(msg, temprelay);
 				DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::sendLocalCommandDirect - Sending direct command %d of type %s to player %d", msg->getID(), GetNetCommandTypeAsString(msg->getNetCommandType()), i));
 			}
@@ -4053,7 +4160,11 @@ void ConnectionManager::quitGame() {
 	signLeaveNotice(disconnectMsg); // lets the peers pass the notice on
 #endif
 	//DEBUG_LOG(("ConnectionManager::disconnectLocalPlayer - about to send disconnect command"));
+#if defined(GENONLINE)
+	sendLocalCommandDirect(disconnectMsg, AllSlotsMask() ^ (1 << m_localSlot));
+#else
 	sendLocalCommandDirect(disconnectMsg, 0xff ^ (1 << m_localSlot));
+#endif
 
 	//DEBUG_LOG(("ConnectionManager::disconnectLocalPlayer - about to flush connections"));
 	flushConnections(); // need to do this so our packet actually gets sent before the connections are deleted.
@@ -4154,6 +4265,10 @@ void ConnectionManager::parseUserList(const GameInfo *game)
 	Int i;
 	Int numUsers = 0;
 	m_localSlot = -1;
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 28/11/2026 The wire format, masks and packet magic follow the slot count of the game.
+	GenOnlineSetNetworkSlotCount(game->getSlotCount());
+#endif
 	DEBUG_LOG(("Local slot is %d", game->getLocalSlotNum()));
 	for (i=0; i<MAX_SLOTS; ++i)
 	{
@@ -4388,9 +4503,11 @@ void ConnectionManager::sendChat(UnicodeString text, Int playerMask, UnsignedInt
 	}
 	DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("Chat message has ID of %d, mask of %8.8X, text of %ls", msg->getID(), msg->getPlayerMask(), msg->getText().str()));
 
-	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
 #if defined(GENONLINE)
+	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
 	signLocalChat(msg);
+#else
+	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
 #endif
 	processChat(msg);
 
@@ -4413,17 +4530,25 @@ void ConnectionManager::sendDisconnectChat(UnicodeString text) {
 	}
 	msg->setText(text);
 
+#if defined(GENONLINE)
+	sendLocalCommandDirect(msg, AllSlotsMask() ^ (1 << m_localSlot));
+#else
 	sendLocalCommandDirect(msg, 0xff ^ (1 << m_localSlot));
+#endif
 	processDisconnectChat(msg);
 
 	msg->detach();
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 28/11/2026 The service gets a copy of each disconnect window line, which goes to every other player.
-	MirrorMatchChatLine(text.str(), GenOnlineRealtime::MatchChatScope::Everyone, 0xff ^ (1 << m_localSlot));
+	MirrorMatchChatLine(text.str(), GenOnlineRealtime::MatchChatScope::Everyone, AllSlotsMask() ^ (1 << m_localSlot));
 #endif
 }
 
+#if defined(GENONLINE)
+UnsignedShort ConnectionManager::sendFileAnnounce(AsciiString path, SlotMaskType playerMask)
+#else
 UnsignedShort ConnectionManager::sendFileAnnounce(AsciiString path, UnsignedByte playerMask)
+#endif
 {
 	File *theFile = TheLocalFileSystem->openFile(path.str());
 	if (!theFile || !theFile->size())
@@ -4444,7 +4569,11 @@ UnsignedShort ConnectionManager::sendFileAnnounce(AsciiString path, UnsignedByte
 
 	theFile->close();
 
+#if defined(GENONLINE)
+	Int announceMask = AllSlotsMask() ^ (1 << m_localSlot);
+#else
 	Int announceMask = 0xff ^ (1 << m_localSlot);
+#endif
 	NetFileAnnounceCommandMsg *announceMsg = newInstance(NetFileAnnounceCommandMsg);
 	announceMsg->setPlayerID(m_localSlot);
 	if (DoesCommandRequireACommandID(announceMsg->getNetCommandType()) == TRUE) {
@@ -4467,7 +4596,11 @@ UnsignedShort ConnectionManager::sendFileAnnounce(AsciiString path, UnsignedByte
 	return fileID;
 }
 
+#if defined(GENONLINE)
+void ConnectionManager::sendFile(AsciiString path, SlotMaskType playerMask, UnsignedShort commandID)
+#else
 void ConnectionManager::sendFile(AsciiString path, UnsignedByte playerMask, UnsignedShort commandID)
+#endif
 {
 	File *theFile = TheLocalFileSystem->openFile(path.str());
 	if (!theFile || !theFile->size())
@@ -4596,7 +4729,11 @@ void ConnectionManager::updateLoadProgress( Int progress )
 		msg->setID(GenerateNextCommandID());
 	}
 	processProgress(msg);
+#if defined(GENONLINE)
+	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
+#else
 	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
+#endif
 
 	msg->detach();
 }
@@ -4609,7 +4746,11 @@ void ConnectionManager::loadProgressComplete()
 		msg->setID(GenerateNextCommandID());
 	}
 	processLoadComplete(msg);
+#if defined(GENONLINE)
+	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
+#else
 	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
+#endif
 
 	msg->detach();
 }
@@ -4622,7 +4763,11 @@ void ConnectionManager::sendTimeOutGameStart()
 		msg->setID(GenerateNextCommandID());
 	}
 	processTimeOutGameStart(msg);
+#if defined(GENONLINE)
+	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
+#else
 	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
+#endif
 
 	msg->detach();
 }
@@ -4705,7 +4850,11 @@ void ConnectionManager::notifyOthersOfCurrentFrame(Int frame) {
 	}
 
 	DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::notifyOthersOfCurrentFrame - sending disconnect frame of %d, command ID = %d", frame, msg->getID()));
+#if defined(GENONLINE)
+	sendLocalCommandDirect(msg, AllSlotsMask() ^ (1 << m_localSlot));
+#else
 	sendLocalCommandDirect(msg, 0xff ^ (1 << m_localSlot));
+#endif
 	NetCommandRef *ref = NEW_NETCOMMANDREF(msg);
 	ref->setRelay(1 << m_localSlot);
 	m_disconnectManager->processDisconnectCommand(ref, this);
@@ -4728,7 +4877,11 @@ void ConnectionManager::notifyOthersOfNewFrame(UnsignedInt frame) {
 		msg->setID(GenerateNextCommandID());
 	}
 
+#if defined(GENONLINE)
+	sendLocalCommandDirect(msg, AllSlotsMask() ^ (1 << m_localSlot));
+#else
 	sendLocalCommandDirect(msg, 0xff ^ (1 << m_localSlot));
+#endif
 	NetCommandRef *ref = NEW_NETCOMMANDREF(msg);
 	ref->setRelay(1 << m_localSlot);
 	m_disconnectManager->processDisconnectCommand(ref, this);
@@ -4769,14 +4922,16 @@ void ConnectionManager::sendSingleFrameToPlayer(UnsignedInt playerID, UnsignedIn
 		return;
 	}
 
-	UnsignedByte relay = 1 << playerID;
-
 #if defined(GENONLINE)
+	SlotMaskType relay = 1 << playerID;
+
 #if !RETAIL_COMPATIBLE_NETWORKING
 	const Bool isActingRouter = m_disconnectManager->isLocalPlayerNextPacketRouter(this);
 #endif
-
+#else
+	UnsignedByte relay = 1 << playerID;
 #endif
+
 	DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::sendFrameDataToPlayer - sending data for frame %d", frame));
 	for (Int i = 0; i < MAX_SLOTS; ++i) {
 #if defined(GENONLINE)
@@ -4869,7 +5024,7 @@ void ConnectionManager::requestFrameDataResend(Int playerID, UnsignedInt frame) 
 #if !RETAIL_COMPATIBLE_NETWORKING
 	// A player that is out answers no more, so the others that may hold its frames are asked instead.
 	if (m_disconnectManager->isPlayerOutOfGame(playerID, this) == TRUE) {
-		sendLocalCommandDirect(msg, (UnsignedByte)(0xff & ~(1 << m_localSlot) & ~(1 << playerID)));
+		sendLocalCommandDirect(msg, (SlotMaskType)(AllSlotsMask() & ~(1 << m_localSlot) & ~(1 << playerID)));
 		msg->detach();
 		return;
 	}

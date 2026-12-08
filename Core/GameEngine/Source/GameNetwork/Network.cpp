@@ -169,8 +169,13 @@ public:
 #endif
 	virtual void sendDisconnectChat(UnicodeString text) override;
 
+#if defined(GENONLINE)
+	virtual void sendFile(AsciiString path, SlotMaskType playerMask, UnsignedShort commandID) override;
+	virtual UnsignedShort sendFileAnnounce(AsciiString path, SlotMaskType playerMask) override;
+#else
 	virtual void sendFile(AsciiString path, UnsignedByte playerMask, UnsignedShort commandID) override;
 	virtual UnsignedShort sendFileAnnounce(AsciiString path, UnsignedByte playerMask) override;
+#endif
 	virtual Int getFileTransferProgress(Int playerID, AsciiString path) override;
 	virtual Bool areAllQueuesEmpty() override;
 
@@ -1403,13 +1408,21 @@ void Network::sendDisconnectChat(UnicodeString text) {
 }
 
 // send a file.  woohoo.
+#if defined(GENONLINE)
+void Network::sendFile(AsciiString path, SlotMaskType playerMask, UnsignedShort commandID)
+#else
 void Network::sendFile(AsciiString path, UnsignedByte playerMask, UnsignedShort commandID)
+#endif
 {
 	m_conMgr->sendFile(path, playerMask, commandID);
 }
 
 // send a file.  woohoo.
+#if defined(GENONLINE)
+UnsignedShort Network::sendFileAnnounce(AsciiString path, SlotMaskType playerMask)
+#else
 UnsignedShort Network::sendFileAnnounce(AsciiString path, UnsignedByte playerMask)
+#endif
 {
 	return m_conMgr->sendFileAnnounce(path, playerMask);
 }

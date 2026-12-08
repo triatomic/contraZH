@@ -51,6 +51,9 @@
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/Gadget.h"
+#if defined(GENONLINE)
+#include "GameClient/GadgetTextEntry.h"
+#endif
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/IMEManager.h"
 
@@ -282,6 +285,26 @@ WindowMsgHandledType GadgetTextEntryInput( GameWindow *window, UnsignedInt msg,
 				// --------------------------------------------------------------------
 				// Don't process these keys
 				case KEY_ESC:
+#if defined(GENONLINE)
+				{
+					// The release of the clearing press is swallowed too because menus back out on release.
+					static GameWindow *s_escClearedWindow = nullptr;
+					if( BitIsSet( mData2, KEY_STATE_DOWN ) && !e->text->getText().isEmpty() )
+					{
+						GadgetTextEntrySetText( window, UnicodeString::TheEmptyString );
+						TheWindowManager->winSendSystemMsg( window->winGetOwner(), GEM_UPDATE_TEXT, (WindowMsgData)window, 0 );
+						s_escClearedWindow = window;
+						return MSG_HANDLED;
+					}
+					if( BitIsSet( mData2, KEY_STATE_UP ) && s_escClearedWindow == window )
+					{
+						s_escClearedWindow = nullptr;
+						return MSG_HANDLED;
+					}
+					return MSG_IGNORED;
+				}
+				// Don't process these keys
+#endif
 				case KEY_PGUP:
 				case KEY_PGDN:
 				case KEY_HOME:
@@ -765,5 +788,15 @@ void GadgetTextEntrySetCompletionHint( GameWindow *g, const UnicodeString &hint 
 
 	EntryData *data = static_cast<EntryData *>( g->winGetUserData() );
 	data->completionHint->setText( hint );
+}
+
+//=============================================================================
+void GadgetTextEntrySetPrefixImage( GameWindow *g, const Image *image )
+{
+	if( g == nullptr )
+		return;
+
+	EntryData *data = static_cast<EntryData *>( g->winGetUserData() );
+	data->prefixImage = image;
 }
 #endif

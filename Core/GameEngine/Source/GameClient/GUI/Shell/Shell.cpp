@@ -50,6 +50,9 @@
 #include "GameNetwork/GameSpy/PeerDefsImplementation.h"
 #if defined(GENONLINE)
 #include "GameNetwork/Online/IOnlineGameHooks.h"
+#include "Common/GOUIColors.h"
+#include "GameClient/Display.h"
+#include "GameClient/GameFont.h"
 
 #endif
 
@@ -803,7 +806,15 @@ static void addVersionLabel(WindowLayout *screen)
 	// GenOnline @tweak arcticdolphin 24/11/2026 The label keeps to the left so it stays clear of the dock in the bottom right.
 	ICoord2D labelSize;
 	label->winGetSize(&labelSize.x, &labelSize.y);
-	label->winSetSize(labelSize.x * 2 / 5, labelSize.y);
+	label->winSetSize(labelSize.x * 3 / 5, labelSize.y);
+	// GenOnline @tweak arcticdolphin 01/12/2026 The text sits in the corner with the same gap to the left and bottom edges.
+	const Int fontHeight = label->winGetFont() != nullptr ? label->winGetFont()->height : labelSize.y;
+	const Int gap = (std::max)(4, fontHeight * 2 / 3);
+	const Int centreY = TheDisplay->getHeight() - gap - fontHeight / 2;
+	label->winSetPosition(gap - rulerPos.x, centreY - labelSize.y / 2 - rulerPos.y);
+	// GenOnline @tweak arcticdolphin 01/12/2026 The version is one quiet line in the disabled text colour.
+	const Color muted = GOUIColor(GOUICOLOR_DISABLED, GameMakeColor(133, 137, 197, 255));
+	label->winSetEnabledTextColors(muted, GameMakeColor(0, 0, 0, 0));
 	if (TheVersion != nullptr)
 	{
 		GadgetStaticTextSetText(label, TheVersion->getUnicodeProductVersionHashString());
@@ -908,12 +919,20 @@ void Shell::shutdownComplete( WindowLayout *screen, Bool impendingPush )
 	if( m_pendingPush )
 	{
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 03/12/2026 The pending push is taken before it runs, so a screen that pops itself in its init does not push itself again until the stack overflows.
+		const AsciiString pushName = m_pendingPushName;
+#else
 		// do the push
 		doPush( m_pendingPushName );
 
 		// no more pending pushy for you!
+#endif
 		m_pendingPush = FALSE;
 		m_pendingPushName.set( "" );
+#if defined(GENONLINE)
+		doPush( pushName );
+#endif
 
 	}
 	else if( m_pendingPop )

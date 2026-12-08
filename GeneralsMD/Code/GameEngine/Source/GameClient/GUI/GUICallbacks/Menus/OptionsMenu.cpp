@@ -3101,7 +3101,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	OptionsTabs::start();
 
 #if defined(GENONLINE)
-	GetOnlineGameHooks()->onOptionsMenuInit((TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || GetOnlineGameHooks()->isLoggedIn());
+	GetOnlineGameHooks()->onOptionsMenuInit((TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL) || GetOnlineGameHooks()->isLoggedIn(), *pref);
 #endif
 	TheWindowManager->winSetModal(parent);
 	ignoreSelected = FALSE;
@@ -3331,7 +3331,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 				const Bool quitMenuWasVisible = TheInGameUI->isQuitMenuVisible();
 #if defined(GENONLINE)
 				// Changed connection settings are tested first so a rejected address keeps the menu open.
-				if (!GetOnlineGameHooks()->onOptionsMenuAccept())
+				if (!GetOnlineGameHooks()->onOptionsMenuAccept(*pref))
 					break;
 #endif
 				setVoiceTest( FALSE );

@@ -34,7 +34,11 @@
 #include "GameNetwork/NetPacketStructs.h"
 
 
+#if defined(GENONLINE)
+static size_t constructNetCommandRef(NetCommandRef *&ref, SmallNetPacketCommandBase::ReadBase &base, NetPacketBuf buf)
+#else
 static size_t constructNetCommandRef(NetCommandRef *&ref, SmallNetPacketCommandBase::CommandBase &base, NetPacketBuf buf)
+#endif
 {
 	size_t size = SmallNetPacketCommandBase::readMessage(ref, base, buf);
 
@@ -50,7 +54,11 @@ static size_t constructNetCommandRef(NetCommandRef *&ref, SmallNetPacketCommandB
 // This function assumes that all of the fields are either of default value or are
 // present in the raw data.
 NetCommandRef *NetPacket::ConstructNetCommandMsgFromRawData(const UnsignedByte *data, UnsignedInt dataLength) {
+#if defined(GENONLINE)
+	SmallNetPacketCommandBase::ReadBase commandBase;
+#else
 	SmallNetPacketCommandBase::CommandBase commandBase;
+#endif
 	commandBase.commandType.commandType = static_cast<UnsignedByte>(NETCOMMANDTYPE_GAMECOMMAND);
 	commandBase.relay.relay = 0;
 	commandBase.frame.frame = 0;
@@ -407,7 +415,11 @@ NetCommandList * NetPacket::getCommandList() {
 	retval->init();
 
 	// These need to be the same as the default values for m_lastPlayerID, m_lastFrame, etc.
+#if defined(GENONLINE)
+	SmallNetPacketCommandBase::ReadBase commandBase;
+#else
 	SmallNetPacketCommandBase::CommandBase commandBase;
+#endif
 	commandBase.commandType.commandType = 0;
 	commandBase.relay.relay = 0;
 	commandBase.frame.frame = 0;
@@ -515,7 +527,11 @@ NetCommandList * NetPacket::getCommandList() {
 			// add the message to the list.
 			NetCommandRef *ref = retval->addMessage(msg);
 			if (ref != nullptr) {
+#if defined(GENONLINE)
+				ref->setRelay(commandBase.getRelay());
+#else
 				ref->setRelay(commandBase.relay.relay);
+#endif
 			}
 
 			deleteInstance(lastCommand);

@@ -1152,6 +1152,8 @@ GlobalData::GlobalData()
 	m_headless = FALSE;
 #if defined(GENONLINE)
 	m_exportStats = FALSE;
+	m_botRunner = FALSE;
+	m_botRunnerPlaylistId = -1;
 #endif
 	m_windowed = 0;
 	m_borderlessWindow = FALSE;

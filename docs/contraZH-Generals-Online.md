@@ -1,6 +1,6 @@
 # Generals Online (experimental)
 
-Optional build with GenOnline, the Generals Online team's 2026.11 client
+Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.1`)
 ([community-outpost/genonline-client](https://github.com/community-outpost/genonline-client)).
 Sign-in, lobbies, matchmaking, chat, friends and stats run over the GenOnline service
 (`api.generals.online`, REST plus a realtime hub). Match traffic runs peer to peer over Valve's
@@ -31,11 +31,11 @@ Contra's trees set these CMake options:
 
 ## Data pack and menus
 
-GenOnline's menus, art and fonts come from the data pack `genonline_zerohour@2026.11.0.gpk` next to
+GenOnline's menus, art and fonts come from the data pack `genonline_zerohour@2026.12.1.gpk` next to
 the exe. Build it with:
 
 ```
-python GenOnline/tools/pack_genonline_data.py zerohour 2026.11.0 <exe folder> contra
+python GenOnline/tools/pack_genonline_data.py zerohour 2026.12.1 <exe folder> contra
 ```
 
 The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
@@ -44,7 +44,6 @@ The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
 * The `contra` pack leaves out `MainMenu.wnd`, `OptionsMenu.wnd`, `SkirmishGameOptionsMenu.wnd` and
 `LanGameOptionsMenu.wnd`, so those come from Contra's BIGs or loose files. The list is
 `OVERLAY_OMITS` in `pack_genonline_data.py`.
-* `ui.style: "retail"` in `settings.client.json` drops GenOnline's layouts altogether.
 
 GenOnline keeps its settings in `%LOCALAPPDATA%\genonline\settings.client.json`, beside its login,
 logs and crash dumps.
@@ -101,8 +100,18 @@ Rebindable under **GO** in Options > Hotkeys; `Hotkeys.ini` names them by comman
 |---|---|---|
 | Shift+F10 | `TOGGLE_NETWORK_STATS` | Network stats per connection, cycling off, basic and detailed |
 | Shift+F11 | `TAKE_SCREENSHOT_ALT` | JPEG screenshot, a second key beside F12 |
-| Shift+F5 | `TOGGLE_BUDDY_OVERLAY` | Open or close the buddy overlay |
+| Shift+F5 | `TOGGLE_BUDDY_OVERLAY` | Open or close the communicator: the in-game panel in a match, the buddy overlay in the menus |
 | Insert | `TOGGLE_BUDDY_OVERLAY_ALT` | Same, second key |
+| ` | `ALT_TOGGLE_COMMUNICATOR` | Same, GenOnline's own key |
+| Tab | `TOGGLE_COMMUNICATOR` | Same, in the menus only |
+| Shift+Insert | `TOGGLE_QUICK_OPTIONS` | Open or close the Quick Options tab of the in-game panel |
+| none | `TOGGLE_NETWORK_DETAILS` | Show or hide the detailed network table |
+| Ctrl+F9 | `TOGGLE_ALL_INTERFACE` | Hide or show the whole interface |
+| Ctrl+Numpad 9 / 3, Ctrl+PgUp / PgDn | `CAMERA_PITCH_STEP_UP` / `_DOWN` and `ALT_` | Pitch the camera by one step |
+| Ctrl+Numpad 8 / 2 | `CAMERA_ZOOM_STEP_IN` / `_OUT` | Zoom the camera by one step |
+
+Notes:
+* GenOnline's own defaults are Insert for Quick Options, Shift+F10 for the network table and Shift+F9 for the interface. Contra moves them, because Insert and Shift+F10 were already GO keys here and Shift+F9 is where the special power keys move the control bar toggle.
 
 A key only one command can have. When another command already uses a GO default, that command keeps
 it, and the Hotkeys screen marks the clash in red. The offline build skips these commands when it
@@ -135,7 +144,7 @@ chat commands still work:
 * `/autoqueue` lets players right click a unit to build it whenever the queue is empty. See
 [Military Auto Queue](contraZH-Maps-and-Setup.md#military-auto-queue).
 
-The tab is in the data pack's `GenOnlineGameOptionsMenu.wnd`, written by
+The tab is in the data pack's `GenOnlineGameOptionsMenu.wnd` and `GenOnlineGameOptionsMenu12.wnd` (the 12 slot lobby), written by
 `build/add_genonline_rules_tab_wnd.py`.
 
 Note: GenOnline's own client never sends a lobby announcement, so the service may refuse it. The host then sees an error line and the other players' Rules tab stays blank, but the rules still apply in the match.
@@ -148,6 +157,8 @@ Options > Network gets a **Generals Online** group in the online build:
 * **Proxy** and **Proxy address** - Automatic follows the Windows proxy settings, Disabled connects
   directly, Custom uses the address.
 * **Chat filter** - Off, Extreme only, Standard or Strict. It hides words in other players' text.
+
+GenOnline's own Options pages (Gameplay, Controls, Display and the rest) are not used. Contra keeps its tabbed Options screen.
 
 Server and proxy cannot change while signed in or in a match. The group is the `PanelOnline` window
 of the tabbed `OptionsMenu.wnd`, written by `build/make_tabbed_options.py`. It is hidden in the

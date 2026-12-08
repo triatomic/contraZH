@@ -15,6 +15,11 @@ struct GlobalStats
 {
 	PerGeneralMap wins;
 	PerGeneralMap matches;
+	Int playersOnline = -1;	///< -1 when the request failed
+	Int lobbies = -1;
+	Int playersInMatch = -1;	///< -1 also when the service is older than the field
+	Int matchesToday = -1;
+	Int quickmatchQueue = -1;
 };
 
 enum class EStatsRequestPolicy
@@ -63,6 +68,8 @@ public:
 	// HasFreshPlayerStats() to decide whether a refresh is required.
 	bool getPlayerStatsFromCache(int64_t userID, PSPlayerStats* outStats);
 	bool HasFreshPlayerStats(int64_t userID);
+	// Moves on every time the cached stats of the player are stored or marked stale, 0 for a player without a cache entry.
+	uint64_t GetPlayerStatsVersion(int64_t userID) const;
 
 	void CommitMyOutcome(ScoreKeeper* pScoreKeeper, bool bWon);
 	/// Sends the last match result again, for fresh upload URLs after the first ones expired.
@@ -81,6 +88,7 @@ private:
 		std::chrono::steady_clock::time_point lastRefreshAt{};
 		std::chrono::steady_clock::time_point lastAccessAt{};
 		uint64_t cacheRevision = 0;
+		uint64_t statsVersion = 0;
 		bool hasStats = false;
 	};
 
@@ -91,6 +99,7 @@ private:
 private:
 	std::unordered_map<int64_t, PlayerStatsCacheEntry> m_playerStatsCache;
 	uint64_t m_nextStatsCacheRevision = 0;
+	uint64_t m_nextStatsVersion = 0;
 	static constexpr std::chrono::minutes STATS_CACHE_TTL{ 10 };
 	static constexpr std::size_t MAX_PLAYER_STATS_CACHE_ENTRIES = 256;
 };

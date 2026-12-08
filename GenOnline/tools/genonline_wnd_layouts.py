@@ -70,22 +70,34 @@ in 800x600 units.
   and colour drawn STATICTEXT windows take the kit disabled and hover fill and line; a colour drawn push button with a
   visible dark fill takes the kit button fill and line of each state and its pushed slots; and the retail disabled text
   of buttons and combos (62 64 92, 122 48 1) takes KIT_DISABLED_TEXT. Alpha stays.
-- Setup rows: last, the Skirmish, LAN and online game setup screens lay out SLOT_ROWS player rows ROW_PITCH apart.
-  Rows past the engine's ENGINE_SLOTS are copies of the last engine row with ENABLED cleared: the combos draw
-  disabled and empty (a combo's TEXT is a title above its box, not its edit box text), the accept marker, ping,
-  non-host player name and start position marker copies are also hidden, like on a closed slot. The menu code only
-  looks up rows below MAX_SLOTS, so it never enables them. The band under the rows (game speed, cash, checkboxes)
-  moves to SECTION_GAP under the last row and the panels under it (chat or info and stats) take the space down to
-  the next band; rows inside a panel spread evenly over it.
+- Setup rows: last, the Skirmish and LAN game setup screens lay out SLOT_ROWS player rows ROW_PITCH apart.
+  Rows past the retail ones are copies of the last retail row. Copies past the engine's ENGINE_SLOTS (none while it
+  equals SLOT_ROWS) have ENABLED cleared: the combos draw disabled and empty (a combo's TEXT is a title above its
+  box, not its edit box text), the accept marker, ping, non-host player name and start position marker copies are
+  also hidden, like on a closed slot. The menu code only looks up rows below MAX_SLOTS, so it never enables them.
+  The band under the rows (game speed, cash, checkboxes) moves to SECTION_GAP under the last row and the panels
+  under it (chat or info and stats) take the space down to the next band; rows inside a panel spread evenly over it.
+- Player rows: then the other per player screens (PLAYER_ROWS: disconnect, connection, map transfer and score
+  screens, diplomacy, the observer list of the control bar) get one row per slot. Rows past the retail ones are
+  copies of the last retail row, numbered on; the rows take the layout's pitch, their windows scaled to it, and the
+  windows around them follow the rows' new extent. The start position markers of the map previews continue their
+  stack as hidden copies. The load screens keep the retail layouts, so players past their rows load without a row.
+- 12 slots: every run makes the layouts twice. The first pass (8 slots) writes the layouts with the retail rows under their
+  shipped names. A second pass, the same script with GENONLINE_WND_SLOTS=12, lays out 12 rows (SLOT_ROWS) and writes only
+  TWELVE_SLOT_LAYOUTS (GENERALS_TWELVE_SLOT_LAYOUTS for Generals) next to them, with 12 before the extension; the online
+  setup variant shrinks the chat under its 12 rows. The game opens a variant only in a 12 slot game. Player rows apply in
+  the 12 slot pass only. The Generals build skips the Zero Hour setup rows and takes GENERALS_HIDDEN_WINDOWS.
 - Setup row size: the player rows are SETUP_COMBO_HEIGHT tall, ROW_PITCH apart: their combos, entry fields and labels
   shrink to that height and draw the SETUP_TEMPLATE font (its drop-down list too),
   smaller controls centre on the row. Every combo box of these screens shows up to SETUP_MAX_DISPLAY rows open (more
   than retail's 5, so the army list opens whole), fewer when the list would pass the screen bottom at
   SETUP_LIST_ROW_UNITS per font point a row; a combo keeps a larger retail value.
 - Online setup (G2): the online game setup screen takes the row, chat and sidebar rects of its wnd_fixes.py entry instead of the setup row
-  layout, keeping only the row fonts and drop-down rows. SETUP_ADDED_WINDOWS copies a few windows of the layout (the Game panel frame, the
+  layout, keeping only the row fonts and drop-down rows. Before the overrides its last player row is copied up to SLOT_ROWS rows,
+  each copy continuing the stack of the last two rows, so the overrides place the copies and the start position markers get rects. SETUP_ADDED_WINDOWS copies a few windows of the layout (the Game panel frame, the
   info block texts and shield, the option row labels, combos and password entry, the scroll arrows) before the overrides so those get rects too.
   Templates the Generals retail layout lacks are skipped there; generals_missing_controls adds those windows from the Zero Hour layout.
+- Setup chat: the chat list of the online game setup screen holds SETUP_CHAT_ROWS rows instead of the retail 100.
 - Hidden windows: GenOnline/tools/wnd_fixes.py HIDDEN_WINDOWS names the communicator buttons the ruler user section replaces. They get HIDDEN and stay in
   the layout for the code's lookups, in both games.
 - Blank layouts: a layout in GenOnline/tools/wnd_fixes.py BLANK_LAYOUTS (the GameSpy login forms GO replaces with its sign-in
@@ -109,11 +121,12 @@ repeat until nothing changes. In-game layouts get only the edge, label and equal
 MainMenu and ControlBar keep their geometry apart from the original 1 unit equal rows rule. Only
 values change in place: every other byte, the CRLF line endings and the file layout stay. Names,
 callbacks, images, text, fonts and CREATIONRESOLUTION stay; only a title's CENTERED flag changes. The setup
-rows are the one exception: they add the disabled row copies as whole windows.
+and player rows are the one exception: they add the row copies as whole windows.
 
 Usage:
     python GenOnline/tools/genonline_wnd_layouts.py           write the layouts into GenOnline/data/core/Window (GenOnline layouts for both games) and zerohour/Window
     python GenOnline/tools/genonline_wnd_layouts.py --check   exit 1 when the committed layouts differ from a fresh run
+                                               (both passes; add --game generals for the Generals layouts)
     python GenOnline/tools/genonline_wnd_layouts.py --report  print the colour inventory and the alignment changes,
                                                and write GenOnline/tools/wnd_review.md
     python GenOnline/tools/genonline_wnd_layouts.py --retail <WindowZH.big>  read the retail layouts from another archive
@@ -121,8 +134,10 @@ Usage:
 
 import argparse
 import math
+import os
 import re
 import struct
+import subprocess
 import sys
 from collections import Counter
 from fractions import Fraction
@@ -130,7 +145,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from wnd_fixes import BLANK_LAYOUTS, FIXES, GENERALS_FIXES, HEADINGS, HIDDEN_WINDOWS, LIST_HEADERS, _GENERALS_ADDED, _setup_rects  # noqa: E402
+from wnd_fixes import BLANK_LAYOUTS, FIXES, GENERALS_FIXES, GENERALS_HIDDEN_WINDOWS, HEADINGS, HIDDEN_WINDOWS, LIST_HEADERS, SLOTS, WELCOME_COMMUNITY, WINDOW_FILLS, WINDOW_NAMES, _GENERALS_ADDED, _setup_rects  # noqa: E402
 import wnd_yaml  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -141,7 +156,7 @@ ZERO_HOUR_DATA = DATA / "zerohour"
 # rects, images and callbacks in Zero Hour and Generals. Every other layout is a Zero Hour retail layout or a GenOnline copy of
 # a retail layout that differs between the games, so it belongs to the Zero Hour folder and has a Generals version.
 CORE_LAYOUTS = {
-    "GenOnlineRCMessageMenu.wnd", "GenOnlineRCReportMenu.wnd", "GenOnlineSanctionDialog.wnd", "MainMenuVersion.wnd", "ProxyLogin.wnd",
+    "GenOnlineRCMessageMenu.wnd", "GenOnlineRCRemoveMenu.wnd", "GenOnlineRCReportMenu.wnd", "GenOnlineSanctionDialog.wnd", "MainMenuVersion.wnd", "ProxyLogin.wnd",
     "GenOnlineMapSelectMenu.wnd",
     "GenOnlineCustomLobby.wnd",
     "GenOnlineLoginProfile.wnd",
@@ -154,6 +169,7 @@ CORE_LAYOUTS = {
     "GenOnlineRCNonBuddiesMenu.wnd",
     "GenOnlineRCNoProfileMenu.wnd",
     "GenOnlineBuddyOverlay.wnd",
+    "GenOnlineInGamePanel.wnd",
     "GOShellQuitMessageBox.wnd",
 }
 # The GenOnline layouts the Generals build makes from the Generals retail layouts, because their retail layouts differ.
@@ -170,6 +186,8 @@ GENERALS_LAYOUTS = {
     "MapSelectMenu.wnd",
     "ScoreScreen.wnd",
     "Diplomacy.wnd",
+    "SkirmishGameOptionsMenu.wnd",
+    "LanGameOptionsMenu.wnd",
 }
 SOURCES = Path(__file__).resolve().parent / "wnd_sources"
 REVIEW = Path(__file__).resolve().parent / "wnd_review.md"
@@ -181,7 +199,9 @@ RETAIL_LOAD_SCREENS = {"ChallengeLoadScreen.wnd", "GameSpyLoadScreen.wnd", "Mult
                        "SinglePlayerLoadScreen.wnd"}
 # The hand made GenOnline layouts the Generals build starts from, they have no retail layout. Alpha is a Zero Hour only image
 # that the layouts use as a plain colour, NoImage draws the same colour in Generals.
-GENERALS_SOURCES = ("Window/Menus/GOSignInDialog.wnd", "Window/Menus/GameSpyLoginProfile.wnd")
+# The skirmish map select takes the Zero Hour source too: the shared map select code needs its search, tabs, headers and legend,
+# and the retail Generals layout is a see through overlay that leaves the setup screen showing under it.
+GENERALS_SOURCES = ("Window/Menus/GOSignInDialog.wnd", "Window/Menus/GameSpyLoginProfile.wnd", "Window/Menus/SkirmishMapSelectMenu.wnd")
 GENERALS_FAILURES = []  # (layout, reason) of the layouts the Generals build could not make
 
 SCREEN = (0, 0, 800, 600)  # SCREENRECT values are absolute 800x600 coordinates
@@ -193,7 +213,11 @@ MAX_PASSES = 20
 
 RULER_IMAGE = "MainMenuRuler"
 RULER_FRAME = (41, 41, 759, 559)  # retail content frame inside the ruler
-RULER_BOX = (41, 41, 759, 559)    # box drawn in the ruler art; frames sit on it (the gap to the ticks is in the art)
+# box drawn in the ruler art per game, frames sit on it (the gap to the ticks is in the art). Zero Hour draws the wide
+# ruler of ImprovedMenus (data/zerohour/Art/Textures/GenOnline_MainMenuRuler.tga), Generals its retail ruler
+# the Zero Hour box puts the frame line on the guide line of the wide ruler art, whose centre runs at 30.4, 41.4, 769.6 and 559.2
+RULER_BOXES = {"zerohour": (30, 41, 770, 560), "generals": (41, 41, 759, 559)}
+RULER_BOX = RULER_BOXES["zerohour"]
 RULER_SLACK = 6                   # a content frame lies within this of RULER_FRAME or RULER_BOX
 SIBLING_SLACK = 10                # a frame sibling maps along when it lies within the old box plus this
 
@@ -226,11 +250,11 @@ SETUP_LAYOUTS = {
 }
 # layouts whose player rows, chat and sidebar take their rects from wnd_fixes.py FIXES, so setup_rows only applies the row fonts
 SETUP_FIXED_LAYOUTS = {"Window/Menus/GameSpyGameOptionsMenu.wnd"}
-ENGINE_SLOTS = 8           # MAX_SLOTS in Core GameNetwork/NetworkDefs.h; the menus only look up rows below it
-SLOT_ROWS = ENGINE_SLOTS    # player rows the setup screens lay out, 12 once the engine has 12 slots (arctic/go/feat/12-players)
+ENGINE_SLOTS = SLOTS       # slots of the games the layout is for; the menus only look up rows below the slot count
+SLOT_ROWS = SLOTS          # player rows the layouts lay out, 8 for the retail named layouts and 12 for the 12 row variants
 SHOW_EXTRA_ROWS = False    # rows past ENGINE_SLOTS ship hidden until the engine has more slots; their space stays
-# Player rows keep the retail 24 unit pitch, with 22 unit combos and a 2 unit gap between rows.
-SETUP_COMBO_HEIGHT = 22
+# Player rows keep the retail 24 unit pitch with 22 unit combos, 12 rows fit with COMBO_HEIGHT combos; a 2 unit gap is between rows.
+SETUP_COMBO_HEIGHT = COMBO_HEIGHT if SLOTS > 8 else 22
 ROW_PITCH = SETUP_COMBO_HEIGHT + 2  # top to top distance of the player rows: the SETUP_COMBO_HEIGHT combos and a 2 unit gap
 SETUP_ROW_KINDS = ("COMBOBOX", "ENTRYFIELD", "STATICTEXT")  # row windows that take the row height and font
 SETUP_TEMPLATE = "GOComboBoxEntry"  # header template of the row text, the same as every other menu combo box
@@ -241,7 +265,7 @@ SECTION_GAP = 6            # gap between the player rows, the settings row and t
 PANEL_INSET = 2            # rows inside a panel under the settings row keep this inset
 MIN_PANEL = 40             # the panels under the settings row keep at least this height
 SLOT_BASES = ("ComboBoxPlayerTemplate", "ComboBoxPlayer", "ComboBoxColor", "ComboBoxTeam", "ButtonAccept",
-              "GenericPing", "StaticTextPlayer", "ButtonMapStartPosition")
+              "GenericPing", "StaticTextPlayer", "ButtonMapStartPosition", "ButtonKick", "ButtonBan")
 SLOT_NAME_RE = re.compile(r"^(?P<base>%s)(?P<index>\d+)$" % "|".join(SLOT_BASES))
 # the copies of these draw disabled, the others are hidden like on a closed slot (accept marker, ping, the non-host's
 # player name over the combo, start position markers the code places over the map)
@@ -251,6 +275,78 @@ STATUS_LINE_RE = re.compile(r"^[ \t]*STATUS[ \t]*=[ \t]*(?P<flags>[^;]*);", re.M
 FONT_SIZE_RE = re.compile(r'^[ \t]*FONT[ \t]*=[ \t]*NAME:[ \t]*"[^"]*"[ \t]*,[ \t]*SIZE:[ \t]*(?P<size>\d+)', re.M)
 MAX_DISPLAY_RE = re.compile(r"MAXDISPLAY:[ \t]*(?P<rows>\d+)")
 DEFAULT_COLUMN_GAP = 4     # column gap when every gap of a row differs
+NAME_LINE_RE = re.compile(r"^(?P<lead>[ \t]*NAME[ \t]*=[ \t]*\"[^\":]*:)(?P<name>[^\"]*)\"", re.M)
+
+
+class PlayerRows:
+    """The player rows of a layout the game code looks up per slot, and how the rows past the retail ones fit in.
+
+    names: the row windows, "{}" standing for the slot index; the first one anchors the rows. children: names inside a
+    row window that its copies renumber too. first, count: the indexes the layout needs. pitch: the new top to top
+    distance; a smaller one scales every row window's height and offset in its row with it. anchor: "top" keeps the
+    first row and moves what is listed under the rows, "bottom" keeps the last row's bottom and moves the parent's
+    other windows from shift_from down to the rows up with the first row. move: windows that follow the rows' bottom,
+    tops and bottoms: windows whose top or bottom edge follows it, grow_parents: the rows' parents' bottoms follow it.
+    per_column and columns: rows that fill per_column rows per column, each name with its (left, right) per column.
+    stack: start position markers, whose copies continue their stack hidden (the game code places them over the map).
+    hidden: copies start hidden, for screens whose code shows the rows it uses. rename: windows renamed first, to
+    free names the copies need. keep_aspect: row windows (icons) whose width scales with their height, about the centre.
+    """
+
+    def __init__(self, names=(), first=0, count=SLOT_ROWS, pitch=None, anchor="top", children=(), move=(), tops=(),
+                 bottoms=(), grow_parents=False, shift_from=None, per_column=None, columns=None, stack=(),
+                 hidden=False, rename=None, keep_aspect=()):
+        self.names, self.first, self.count, self.pitch, self.anchor = names, first, count, pitch, anchor
+        self.children, self.move, self.tops, self.bottoms = children, move, tops, bottoms
+        self.grow_parents, self.shift_from, self.per_column = grow_parents, shift_from, per_column
+        self.columns, self.stack, self.hidden, self.rename = columns or {}, stack, hidden, rename or {}
+        self.keep_aspect = keep_aspect
+
+
+START_MARKERS = ("ButtonMapStartPosition{}",)
+# per player screens other than game setup: one row per slot (the disconnect screens leave out the local player); the
+# retail named layouts keep the retail rows
+PLAYER_ROWS = {} if SLOTS <= 8 else {
+    "Window/Menus/DisconnectScreen.wnd": PlayerRows(
+        ("StaticPlayer{}Name", "StaticPlayer{}Timeout", "ButtonKickPlayer{}", "StaticPlayer{}Votes"),
+        first=1, count=SLOT_ROWS - 1, pitch=24, tops=("ListboxTextDisplay",), hidden=True),
+    "Window/Menus/EstablishConnectionsScreen.wnd": PlayerRows(
+        ("StaticPlayer{}Name", "StaticPlayer{}Status"), first=1, count=SLOT_ROWS - 1, pitch=24, grow_parents=True),
+    "Window/Menus/MapTransferScreen.wnd": PlayerRows(
+        ("StaticTextPlayer{}", "ProgressLoad{}", "StaticTextProgress{}"), grow_parents=True),
+    "Window/Menus/ScoreScreen.wnd": PlayerRows(
+        ("StaticTextPlayer{}", "StaticTextObserver{}", "StaticTextUnitsBuilt{}", "StaticTextUnitsLost{}",
+         "StaticTextUnitsDestroyed{}", "StaticTextBuildingsBuilt{}", "StaticTextBuildingsLost{}",
+         "StaticTextBuildingsDestroyed{}", "StaticTextResources{}", "GameWindowWinner{}", "ButtonReport{}", "ButtonBlock{}"),
+        pitch=19, hidden=True,
+        keep_aspect=("GameWindowWinner{}",)),
+    "Window/Diplomacy.wnd": PlayerRows(
+        ("StaticTextPlayer{}", "StaticTextSide{}", "StaticTextTeam{}", "StaticTextStatus{}", "ButtonMute{}",
+         "ButtonUnMute{}", "ButtonReport{}", "ButtonBlock{}"), pitch=26, grow_parents=True, bottoms=("Parent",), move=("ButtonHide",),
+        keep_aspect=("ButtonMute{}", "ButtonUnMute{}")),
+    "Window/ControlBar.wnd": PlayerRows(
+        ("ButtonPlayer{}", "StaticTextPlayer{}"), per_column=4, hidden=True,
+        columns={"ButtonPlayer{}": ((202, 222), (338, 358), (474, 494)),
+                 "StaticTextPlayer{}": ((224, 334), (360, 470), (496, 602))}),
+    "Window/Menus/SkirmishMapSelectMenu.wnd": PlayerRows(stack=START_MARKERS),
+    "Window/Menus/LanMapSelectMenu.wnd": PlayerRows(stack=START_MARKERS),
+    "Window/Menus/WOLMapSelectMenu.wnd": PlayerRows(stack=START_MARKERS),
+}
+# the shipped layouts that get a 12 row variant, written next to them with 12 before the extension; the game opens the
+# variant only in a 12 slot game
+TWELVE_SLOT_LAYOUTS = {
+    "Window/Menus/GenOnlineGameOptionsMenu.wnd", "Window/Menus/GenOnlineMapSelectMenu.wnd", "Window/Menus/ScoreScreen.wnd",
+    "Window/Diplomacy.wnd", "Window/Menus/DisconnectScreen.wnd", "Window/Menus/MapTransferScreen.wnd",
+}
+# the Generals build has these variants only, its retail score, diplomacy, disconnect and map transfer rows keep 8 rows
+GENERALS_TWELVE_SLOT_LAYOUTS = {"Window/Menus/GenOnlineGameOptionsMenu.wnd"}
+
+
+def twelve_slot_name(name):
+    """The path of the 12 row variant of a shipped layout."""
+    stem, ext = name.rsplit(".", 1)
+    return f"{stem}12.{ext}"
+
 
 # shared left edge of the ruler menu titles: the most common one (GameSpy game options and WOL welcome
 # at 44, LAN game options and quick match at 45, LAN lobby 47, Skirmish 48, SaveLoad 55)
@@ -316,7 +412,6 @@ GENONLINE_CALLBACK_RE = re.compile(
 # retail header templates, the menu layouts use the GO copies in Data/GenOnline/HeaderTemplate.ini instead,
 # so a mod that replaces Data/<language>/HeaderTemplate.ini cannot resize the GO menus
 GENONLINE_TEMPLATE_PREFIX = "GO"
-GENONLINE_ONLY_TEMPLATES = {"GOLabelTiny"}  # GO header templates without a retail original
 RETAIL_TEMPLATES = {
     "Title", "MainButton", "Button", "ButtonSmall", "TextEntry", "ComboBoxEntry", "MinorTitle", "LabelRegular",
     "LabelSmall", "LoadScreenCameos", "LoadScreenMissionLocation", "Arial10BoldTemplate", "Arial12BoldTemplate",
@@ -374,7 +469,10 @@ SETUP_ADDED_WINDOWS = {
         # the menu code sets the text of these labels, because layout text is a text label key
         *((label, "StartingCashLabel", "ENABLED+IMAGE", [(TOOLTIP_LINE_RE, ""), (r'^[ \t]*TEXT[ \t]*=[ \t]*"GUI:StartingMoney";\r?\n', "")])
           for label in ("MaxCameraHeightLabel",)),
-        *((combo, "ComboBoxStartingCash", "ENABLED+IMAGE", [(TOOLTIP_LINE_RE, "")]) for combo in ("ComboBoxMaxCameraHeight",)),
+        # the camera height takes a typed number, the menu code sets its range
+        ("TextEntryMaxCameraHeight", "TextEntryChat", "ENABLED+IMAGE", []),
+        ("CheckBoxAllowObservers", "CheckBoxLimitArmies", "ENABLED+IMAGE",
+         [(TOOLTIP_LINE_RE, ""), (r'^[ \t]*TEXT[ \t]*=[ \t]*"GUI:LimitArmies";\r?\n', "")]),
         ("ListboxInfo", "ListboxChatWindowGameSpyGameSetup", "ENABLED+NOFOCUS",
          [(rf"(^[ \t]*{state}DRAWDATA[ \t]*=[ \t]*)IMAGE: BlackSquare, COLOR: 0 0 0 126, BORDERCOLOR: \d+ \d+ \d+ 255",
            r"\g<1>IMAGE: NoImage, COLOR: 0 0 0 0, BORDERCOLOR: 0 0 0 0") for state in ("ENABLED", "DISABLED", "HILITE")] +
@@ -384,6 +482,19 @@ SETUP_ADDED_WINDOWS = {
           (r"AUTOPURGE: 1", "AUTOPURGE: 0"),
           (r"SCROLLBAR: 1", "SCROLLBAR: 0"),
           (r"COLUMNS: 1,", "COLUMNS: 3,\n                    COLUMNSWIDTH: 38,\n                    COLUMNSWIDTH: 9,\n                    COLUMNSWIDTH: 53,")]),
+    ),
+    # the quick match queue count, which the menu code draws
+    "Window/Menus/WOLQuickMatchMenu.wnd": (
+        ("StaticTextQueue", "StaticTextMatchingProgress", "ENABLED+NOINPUT+NOFOCUS",
+         [(r'^[ \t]*TEXT[ \t]*=[ \t]*"GUI:MatchingProgress";\r?\n', "")]),
+    ),
+    # the row under the title with the logo and the online counts, which the menu code draws
+    "Window/Menus/WOLWelcomeMenu.wnd": (
+        ("StaticTextNumPlayersOnline", "StaticTextRank", "ENABLED+NOINPUT",
+         [(r'^[ \t]*TEXT[ \t]*=[ \t]*"GUI:Rank";\r?\n', "")]),
+        # the rank card, drawn by the menu code from the stats of the local player
+        ("RankCard", "StaticTextRank", "ENABLED+NOINPUT+NOFOCUS",
+         [(r'^[ \t]*TEXT[ \t]*=[ \t]*"GUI:Rank";\r?\n', "")]),
     ),
     # the staff rows of the player menus, the menu code shows each for the permissions of the local player
     **{f"Window/Menus/{menu}.wnd": tuple((button, "ButtonStats", "ENABLED+IMAGE+HIDDEN", [(r'^([ \t]*TEXT[ \t]*=[ \t]*)"GUI:Stats";', r'\g<1>"";')])
@@ -425,6 +536,8 @@ CONTROL_TEXT_KINDS = ("PUSHBUTTON", "CHECKBOX", "RADIOBUTTON", "COMBOBOX", "ENTR
 KIT_TEXT = (255, 255, 255)
 KIT_HOVER_TEXT = (186, 255, 12)
 CONTROL_TEXT = ((ENABLED_TEXT_RE, KIT_TEXT), (DISABLED_TEXT_RE, KIT_DISABLED_TEXT), (HILITE_TEXT_RE, KIT_HOVER_TEXT))
+# tabs, the windows that draw the RadioButton art, take the control text colours in every layout, in-game ones too
+TAB_ART = "IMAGE: RadioButton"
 
 # map preview windows: their first enabled border colour is the frame colour W3DDrawMapPreview draws
 MAP_PREVIEW_CALLBACK = "W3DDrawMapPreview"
@@ -733,8 +846,7 @@ def map_frames(ctx, root):
             for win in (mover, *mover.walk()):
                 if win.rect is not None:
                     before[id(win)] = win.rect
-                    x0, y0, x1, y1 = win.rect
-                    win.rect = (fx(x0), fy(y0), fx(x1), fy(y1))
+                    win.rect = _keep_square(win.rect, (fx(win.rect[0]), fy(win.rect[1]), fx(win.rect[2]), fy(win.rect[3])))
                     if win.rect != before[id(win)]:
                         ctx.touch("frame", [win])
         # mapping both edges can make equal sizes differ by one, give them their scaled size again,
@@ -1306,6 +1418,30 @@ def _named(root, fixes):
     return by_name
 
 
+def _square(rect):
+    """The square of rect's height on rect's centre."""
+    side = rect[3] - rect[1]
+    if rect[2] - rect[0] == side:
+        return rect
+    x0 = (rect[0] + rect[2] - side + 1) // 2
+    return (x0, rect[1], x0 + side, rect[3])
+
+
+def _keep_square(old, new):
+    """new, or for a square old rect (an icon button, a map preview, a portrait) new made square on its centre."""
+    return _square(new) if old[2] - old[0] == old[3] - old[1] else new
+
+
+def _on_ruler_box(rect):
+    """A rect authored on the retail ruler box, mapped the way map_frames maps a frame onto RULER_BOX."""
+    old = RULER_FRAME
+    sx = Fraction(RULER_BOX[2] - RULER_BOX[0], old[2] - old[0])
+    sy = Fraction(RULER_BOX[3] - RULER_BOX[1], old[3] - old[1])
+    x0, y0, x1, y1 = rect
+    return _keep_square(rect, (_round(RULER_BOX[0] + (x0 - old[0]) * sx), _round(RULER_BOX[1] + (y0 - old[1]) * sy),
+                               _round(RULER_BOX[0] + (x1 - old[0]) * sx), _round(RULER_BOX[1] + (y1 - old[1]) * sy)))
+
+
 def apply_overrides(ctx, root, fixes):
     by_name = _named(root, fixes)
     changed = 0
@@ -1352,6 +1488,9 @@ def place_list_headers(ctx, root, headers):
         if len(spec["cells"]) != len(columns):
             raise ValueError(f"{list_name}: {len(spec['cells'])} header cells for {len(columns)} columns")
         top, bottom = lst.rect[1] - COMBO_HEIGHT, lst.rect[1]
+        if lst.parent is not None and lst.parent.rect is not None:
+            # mapping onto the ruler box rounds the parent and the list apart by a unit at most
+            top = max(top, lst.parent.rect[1])
         placed = []
         for index, (cell, (x0, x1)) in enumerate(zip(spec["cells"], columns)):
             if cell and x0 == x1:
@@ -1458,6 +1597,32 @@ def _rules(name):
     return IN_GAME_RULES if IN_GAME.match(name) else MENU_RULES
 
 
+def name_windows(text, name):
+    """The layout with its unnamed windows named in file order from WINDOW_NAMES."""
+    names = list(WINDOW_NAMES.get(name, ()))
+    if not names:
+        return text
+    base = name.rsplit("/", 1)[-1]
+    unnamed = re.compile(r'(NAME[ 	]*=[ 	]*")' + re.escape(base) + ':"')
+    if len(unnamed.findall(text)) != len(names):
+        raise ValueError(f"{name}: WINDOW_NAMES does not match its unnamed windows")
+    return unnamed.sub(lambda m: f'{m.group(1)}{base}:{names.pop(0)}"', text)
+
+
+def window_fills(text, name):
+    """The layout with the WINDOW_FILLS colour in the first enabled draw slot of each listed window."""
+    fills = WINDOW_FILLS.get(name, {})
+    edits = []
+    for win in parse_windows(text).walk():
+        if win.name in fills:
+            first = _own_slots(text, win)["ENABLED"][0]
+            start, end = first.start("color"), first.end("ca")
+            edits.append((start, end, _renumbered(text[start:end], fills[win.name])))
+    for start, end, value in sorted(edits, reverse=True):
+        text = text[:start] + value + text[end:]
+    return text
+
+
 def align(text, name=None, rules=None):
     """Return (text, info) with the alignment rules applied.
 
@@ -1465,6 +1630,7 @@ def align(text, name=None, rules=None):
     remarks from the settled pass), "changes" ([(window name, input rect, output rect)]) and
     "uncentred" (names of titles that now draw left aligned).
     """
+    text = name_windows(text, name)
     root = parse_windows(text)
     rules = _rules(name) if rules is None else rules
     fixes = FIXES.get(name, {}) if name else {}
@@ -1477,10 +1643,19 @@ def align(text, name=None, rules=None):
         # gaps, columns and titles work on the final geometry only
         _settle(ctx, root, rules, fixes, name, late=False)
         ctx.notes = []
+        squares = [w for w in root.walk() if w.rect is not None and w.rect[2] - w.rect[0] == w.rect[3] - w.rect[1]]
         map_frames(ctx, root)
         frame_notes, ctx.notes = ctx.notes, []
+        # the overrides are authored on the retail box, so they follow the frame onto the ruler box of the game
+        fixes = {n: _on_ruler_box(r) for n, r in fixes.items()}
+    else:
+        squares = []
     frame = "frame" in rules and _has_ruler_frame(root)
     _settle(ctx, root, rules, fixes, name)
+    # the settle rules size edges after the frame stretch, a window that was square before the stretch stays square
+    for win in squares:
+        if id(win) not in ctx.locked:
+            win.rect = _square(win.rect)
     align_headings(ctx, root, HEADINGS.get(name, {}) if name else {})
     edits, changes = [], []
     for win in root.walk():
@@ -1629,10 +1804,9 @@ def _near_white(rgb):
 def kit_colors(text, name):
     """Give a menu layout the kit colours where retail left white frames, editor default slots, colour drawn buttons
     and dim disabled text, and its controls the control text colours. A menu shown in a match only takes the control
-    text colours; in-game layouts are returned unchanged."""
+    text colours, and an in-game layout only its tabs."""
     full_pass = _uses_go_templates(name)
-    if not full_pass and not (name or "").replace("\\", "/").lower().startswith("window/menus/"):
-        return text
+    menu = full_pass or (name or "").replace("\\", "/").lower().startswith("window/menus/")
     edits = []
 
     def paint(m, fill=None, line=None):
@@ -1643,7 +1817,10 @@ def kit_colors(text, name):
     for win in parse_windows(text).walk():
         if win.block is None:
             continue
-        if win.kind in CONTROL_TEXT_KINDS:
+        tab = TAB_ART in text[win.block[0]:_own_end(win)]
+        if not menu and not tab:
+            continue
+        if win.kind in CONTROL_TEXT_KINDS or tab:
             for pattern, colour in CONTROL_TEXT:
                 # typed text keeps its colour under the mouse and with focus
                 if win.kind == "ENTRYFIELD" and pattern is HILITE_TEXT_RE:
@@ -1730,21 +1907,23 @@ def _bands(windows):
     return bands
 
 
-def _clone_slot(text, win, index, rect, hidden):
-    """The text of a disabled copy of slot window win for slot index at rect, followed by a CHILD line for the next sibling."""
+def _clone_slot(text, win, index, rect, hidden, disabled=True):
+    """The text of a copy of slot window win for slot index at rect, disabled unless disabled is false (then its status
+    stays), followed by a CHILD line for the next sibling."""
     start, end = win.block
     block = text[start:end]
     for (s, e), value in sorted(zip(win.spans, rect), reverse=True):
         block = block[:s - start] + str(value) + block[e - start:]
     base = SLOT_NAME_RE.match(win.name.split(":")[-1])["base"]
     block = block.replace(f'"{win.name}"', f'"{win.name.rsplit(":", 1)[0]}:{base}{index}"', 1)
-    status = STATUS_LINE_RE.search(block)
-    flags = [f.strip() for f in status["flags"].split("+") if f.strip() and f.strip() != "ENABLED"]
-    if hidden:
-        flags.insert(0, "HIDDEN")
-    if not flags:
-        raise ValueError(f"{win.name}: no status flags left for the disabled copy")
-    block = block[:status.start("flags")] + "+".join(flags) + block[status.end("flags"):]
+    if disabled:
+        status = STATUS_LINE_RE.search(block)
+        flags = [f.strip() for f in status["flags"].split("+") if f.strip() and f.strip() != "ENABLED"]
+        if hidden:
+            flags.insert(0, "HIDDEN")
+        if not flags:
+            raise ValueError(f"{win.name}: no status flags left for the disabled copy")
+        block = block[:status.start("flags")] + "+".join(flags) + block[status.end("flags"):]
     indent = re.match(r"[ \t]*", block).group(0)
     newline = "\r\n" if block.endswith("\r\n") else "\n"
     child = text.rfind("\n", 0, start - 1) + 1
@@ -1778,6 +1957,35 @@ def add_setup_windows(text, name):
             parent = next(w for w in root.walk() if win in w.children)
             at = parent.children[0].block[0]
         text = text[:at] + block + indent + "CHILD" + newline + text[at:]
+    if name in SETUP_FIXED_LAYOUTS and (name in SETUP_LAYOUTS or SLOT_ROWS > 8):
+        text = _fixed_setup_rows(text)
+    return text
+
+
+def _fixed_setup_rows(text):
+    """The online setup layout with its last player row copied up to SLOT_ROWS rows before the overrides place them.
+
+    Each copy continues the stack of the last two rows, so the start position markers the code places over the map get
+    rects too. The overrides of FIXES give the other copies their rects.
+    """
+    root = parse_windows(text)
+    slots = {}
+    for win in root.walk():
+        m = SLOT_NAME_RE.match(win.name.split(":")[-1])
+        if m:
+            slots[(m["base"], int(m["index"]))] = win
+    last = max(index for base, index in slots)
+    inserts = []
+    for (base, index), win in sorted(slots.items()):
+        if index != last:
+            continue
+        prev = slots[(base, last - 1)].rect
+        clones = [_clone_slot(text, win, k, tuple(v + (k - last) * (v - p) for v, p in zip(win.rect, prev)), False,
+                              k >= ENGINE_SLOTS) for k in range(last + 1, SLOT_ROWS)]
+        if clones:
+            inserts.append((win.block[0], "".join(reversed(clones))))
+    for at, block in sorted(inserts, reverse=True):
+        text = text[:at] + block + text[at:]
     return text
 
 
@@ -1814,12 +2022,12 @@ def setup_rows(text, name):
         return (x0, top, x1, top + size)
 
     edits = []
-    last = ENGINE_SLOTS - 1
+    last = max(index for base, index in slots)
     for (base, index), win in sorted(slots.items()):
         if index != last:
             continue
         clones = []
-        for k in range(ENGINE_SLOTS, SLOT_ROWS):
+        for k in range(last + 1, SLOT_ROWS):
             if (base, k) in slots:
                 continue
             if win.parent is frame:
@@ -1828,7 +2036,9 @@ def setup_rows(text, name):
                 # start position markers continue their stack, the game code places them over the map
                 prev = slots[(base, last - 1)].rect
                 rect = tuple(v + (k - last) * (v - p) for v, p in zip(win.rect, prev))
-            clones.append(_clone_slot(text, win, k, rect, not SHOW_EXTRA_ROWS or base not in VISIBLE_SLOT_BASES))
+            disabled = k >= ENGINE_SLOTS
+            hidden = disabled and (not SHOW_EXTRA_ROWS or base not in VISIBLE_SLOT_BASES)
+            clones.append(_clone_slot(text, win, k, rect, hidden, disabled))
         if clones:
             edits.append(((win.block[0], win.block[0]), "".join(reversed(clones))))
     for win in frame.children:
@@ -1899,6 +2109,186 @@ def _fit_child_rows(win, edits):
     for child in win.children:
         row = top + row_tops.index(child.rect[1]) * pitch
         _place(child, (child.rect[0], row, child.rect[2], row + pitch - gap), edits)
+
+
+def _template_re(template):
+    return re.compile("^" + re.escape(template).replace(r"\{\}", r"(?P<index>\d+)") + "$")
+
+
+def _clone_row(text, win, rects, names, hidden):
+    """The text of a copy of row window win and its children at rects (by window id) with the names mapped by names,
+    followed by a CHILD line for the next sibling."""
+    start, end = win.block
+    edits = []
+    for w in (win, *win.walk()):
+        edits += [(span, str(value)) for span, value in zip(w.spans, rects[id(w)])]
+    for m in NAME_LINE_RE.finditer(text, start, end):
+        edits.append((m.span("name"), names(m["name"])))
+    if hidden:
+        status = STATUS_LINE_RE.search(text, start, end)
+        if status is None:
+            raise ValueError(f"{win.name}: row window has no STATUS to hide")
+        flags = [f.strip() for f in status["flags"].split("+") if f.strip()]
+        if "HIDDEN" not in flags:
+            edits.append((status.span("flags"), "+".join(["HIDDEN"] + flags)))
+    block = text[start:end]
+    for (s, e), value in sorted(edits, reverse=True):
+        block = block[:s - start] + value + block[e - start:]
+    indent = re.match(r"[ \t]*", block).group(0)
+    newline = "\r\n" if block.endswith("\r\n") else "\n"
+    child = text.rfind("\n", 0, start - 1) + 1
+    if text[child:start].strip() != "CHILD":
+        raise ValueError(f"{win.name}: row window is not a CHILD of its parent")
+    return block + indent + "CHILD" + newline
+
+
+def player_rows(text, name):
+    """Give the per player screens other than game setup one row per slot, as PLAYER_ROWS describes them.
+
+    The rows past the layout's last row are copies of it, numbered on; every row takes the new pitch, its windows
+    scaled to it, and the windows around the rows follow the rows' new extent. A copy of a row window with children
+    renumbers the children it names. Start position markers continue their stack.
+    """
+    spec = PLAYER_ROWS.get(name)
+    if spec is None:
+        return text
+    edits = []
+    root = parse_windows(text)
+    templates = [(t, _template_re(t)) for t in spec.names + spec.children + spec.stack]
+    row_names = [_template_re(t) for t in spec.names]
+
+    def renamed(win):
+        # a heading carrying a row name, not that row's window
+        in_row = any(p.match(win.parent.name.split(":")[-1]) for p in row_names)
+        return None if in_row else spec.rename.get(win.name.split(":")[-1])
+
+    found = {}
+    for win in root.walk():
+        new = renamed(win)
+        if new is not None:
+            m = NAME_LINE_RE.search(text, win.block[0], win.block[1])
+            edits.append((m.span("name"), new))
+            continue
+        for template, pattern in templates:
+            m = pattern.match(win.name.split(":")[-1])
+            if m:
+                found[(template, int(m["index"]))] = win
+
+    def renumber(old, new):
+        def names(full):
+            short = full.split(":")[-1]
+            for template, pattern in templates:
+                m = pattern.match(short)
+                if m and int(m["index"]) == old:
+                    return full[:len(full) - len(short)] + template.format(new)
+            return full
+        return names
+
+    rects = {id(w): w.rect for w in root.walk() if w.rect is not None}
+    inserts = {}
+    last_index = spec.first + spec.count - 1
+    anchor = spec.names[0] if spec.names else None
+    indexes = sorted(i for t, i in found if t == anchor)
+    if indexes:
+        if indexes != list(range(spec.first, indexes[-1] + 1)):
+            raise ValueError(f"{name}: {anchor} rows {indexes} do not start at {spec.first} without gaps")
+        last = indexes[-1]
+        per = spec.per_column or spec.count
+        tops = {i: found[(anchor, i)].rect[1] for i in indexes}
+        pitch = tops[spec.first + 1] - tops[spec.first]
+        new_pitch = spec.pitch or pitch
+        scale = Fraction(new_pitch, pitch) if new_pitch < pitch else 1
+        first_top = tops[spec.first]
+        rows = [(t, i) for t in spec.names for i in indexes if (t, i) in found]
+
+        def row_rects(template, win, source, index):
+            column, slot = divmod(index - spec.first, per)
+            base = first_top + slot * new_pitch
+            out = {}
+            for w in (win, *win.walk()):
+                x0, y0, x1, y1 = w.rect
+                top = base + _round((y0 - tops[source]) * scale)
+                if w is win and template in spec.columns:
+                    x0, x1 = spec.columns[template][column]
+                if w is win and template in spec.keep_aspect:
+                    width = _round((x1 - x0) * scale)
+                    x0 += (x1 - x0 - width) // 2
+                    x1 = x0 + width
+                out[id(w)] = (x0, top, x1, top + _round((y1 - y0) * scale))
+            return out
+
+        placed, clones = {}, {}
+        for template, index in rows:
+            placed.update(row_rects(template, found[(template, index)], index, index))
+        for template in spec.names:
+            source = found.get((template, last))
+            if source is None:
+                continue
+            for k in range(last + 1, last_index + 1):
+                clones[(template, k)] = row_rects(template, source, last, k)
+        windows = [w for t, i in rows for w in (found[(t, i)], *found[(t, i)].walk())]
+        old_top = min(w.rect[1] for w in windows)
+        old_bottom = max(w.rect[3] for w in windows)
+        new_rects = list(placed.values()) + [r for c in clones.values() for r in c.values()]
+        new_top = min(r[1] for r in new_rects)
+        new_bottom = max(r[3] for r in new_rects)
+        if spec.anchor == "bottom":
+            dy, grow = old_bottom - new_bottom, 0
+            shift = new_top + dy - old_top
+        else:
+            dy, grow, shift = 0, new_bottom - old_bottom, 0
+        for key in placed:
+            placed[key] = _moved(placed[key], 0, dy)
+        for clone in clones.values():
+            for key in clone:
+                clone[key] = _moved(clone[key], 0, dy)
+        rects.update(placed)
+
+        row_ids = {id(w) for w in windows}
+        parents = {id(found[r].parent): found[r].parent for r in rows}
+        for parent in parents.values():
+            for win in parent.children:
+                if id(win) in row_ids or win.rect is None:
+                    continue
+                if spec.shift_from is not None and spec.shift_from <= win.rect[1] < old_top:
+                    for w in (win, *win.walk()):
+                        rects[id(w)] = _moved(w.rect, 0, shift)
+            if spec.grow_parents:
+                x0, y0, x1, y1 = parent.rect
+                rects[id(parent)] = (x0, y0, x1, y1 + grow)
+        for win in root.walk():
+            short = win.name.split(":")[-1]
+            if short in spec.move:
+                for w in (win, *win.walk()):
+                    rects[id(w)] = _moved(w.rect, 0, grow)
+            elif short in spec.tops or short in spec.bottoms:
+                x0, y0, x1, y1 = rects[id(win)]
+                rects[id(win)] = (x0, y0 + grow * (short in spec.tops), x1, y1 + grow * (short in spec.bottoms))
+        for (template, k), clone in sorted(clones.items()):
+            source = found[(template, last)]
+            inserts.setdefault(id(source), (source, []))[1].append(
+                _clone_row(text, source, clone, renumber(last, k), spec.hidden))
+
+    for template in spec.stack:
+        indexes = sorted(i for t, i in found if t == template)
+        if len(indexes) < 2:
+            continue
+        last = indexes[-1]
+        source, prev = found[(template, last)], found[(template, last - 1)]
+        a, b = rects[id(source)], rects[id(prev)]
+        for k in range(last + 1, last_index + 1):
+            rect = tuple(v + (k - last) * (v - p) for v, p in zip(a, b))
+            inserts.setdefault(id(source), (source, []))[1].append(
+                _clone_row(text, source, {id(source): rect}, renumber(last, k), True))
+
+    for win in root.walk():
+        if win.rect is not None and rects[id(win)] != win.rect:
+            _place(win, rects[id(win)], edits)
+    for source, blocks in inserts.values():
+        edits.append(((source.block[0], source.block[0]), "".join(reversed(blocks))))
+    for (start, end), value in sorted(edits, reverse=True):
+        text = text[:start] + value + text[end:]
+    return text
 
 
 def _hidden_in(win):
@@ -1988,11 +2378,35 @@ def welcome_stat_labels(text, name):
     return text
 
 
+SETUP_CHAT_LAYOUT = "window/menus/gamespygameoptionsmenu.wnd"
+SETUP_CHAT_LIST = "ListboxChatWindowGameSpyGameSetup"
+SETUP_CHAT_ROWS = 1000  # as many rows as the room chat list holds, so older pages of the lobby history fit
+SETUP_CHAT_LENGTH_RE = re.compile(r"(LISTBOXDATA[ \t]*=[ \t]*LENGTH:[ \t]*)\d+")
+
+
+def setup_chat_length(text, name):
+    """The online game setup layout with its chat list holding SETUP_CHAT_ROWS rows instead of the retail 100."""
+    if name is None or name.lower() != SETUP_CHAT_LAYOUT:
+        return text
+    for win in parse_windows(text).walk():
+        if win.name.split(":")[-1] != SETUP_CHAT_LIST:
+            continue
+        start, end = win.block
+        block, count = SETUP_CHAT_LENGTH_RE.subn(lambda m: m.group(1) + str(SETUP_CHAT_ROWS), text[start:end], count=1)
+        if count != 1:
+            raise ValueError(f"{name}: {SETUP_CHAT_LIST} has no LISTBOXDATA LENGTH")
+        return text[:start] + block + text[end:]
+    raise ValueError(f"{name}: no {SETUP_CHAT_LIST} window")
+
+
 def finish(text, name):
     """The fixes after alignment: combo heights, GO header templates, hover images, map preview frames, button groups,
     the game setup rows, the kit colours, the blank layouts and the hidden windows."""
-    text = button_group_borders(map_preview_borders(hilite_images(go_templates(compact_combos(text, name), name))))
-    return hide_windows(blank_layout(kit_colors(setup_rows(welcome_stat_labels(text, name), name), name), name), name)
+    text = compact_combos(text, name)
+    text = setup_chat_length(text, name)
+    text = button_group_borders(map_preview_borders(hilite_images(go_templates(text, name))))
+    text = window_fills(kit_colors(player_rows(setup_rows(welcome_stat_labels(text, name), name), name), name), name)
+    return hide_windows(blank_layout(text, name), name)
 
 
 def transform(text, notes=None, name=None):
@@ -2047,6 +2461,8 @@ def read_big(path):
 def build(retail, game="zerohour"):
     """Return [(relative path, input text, output text, info)] for every layout. The Generals build only has the GenOnline online
     layouts, made from the Generals retail layouts without the Zero Hour hand edits, YAML sources and per layout overrides."""
+    global RULER_BOX
+    RULER_BOX = RULER_BOXES[game]
     inputs = {name: raw for name, raw in read_big(retail).items()}
     by_lower = {name.lower(): name for name in inputs}
     compiled = {}
@@ -2079,9 +2495,13 @@ def build(retail, game="zerohour"):
             info = {"frame": False, "stats": Counter(), "notes": [], "changes": [], "uncentred": []}
             # the YAML source is final apart from the combo height, which follows COMBO_HEIGHT like every menu, and the
             # kit colours its shared components still leave retail
-            results.append((name, text, kit_colors(compact_combos(text, name), name), info))
+            out = kit_colors(compact_combos(text, name), name)
+            results.append((name, text, out, info))
             continue
         if game == "generals":
+            # the other online layouts come from data/core, which the Generals pack holds too
+            if shipped_name(name).rsplit("/", 1)[-1] not in GENERALS_LAYOUTS:
+                continue
             try:
                 out, info = align(add_setup_windows(remap_colors(text), name), name)
                 out = finish(out, name)
@@ -2127,7 +2547,29 @@ def genonline_copy(result):
     copy = next((v for k, v in GENONLINE_LAYOUTS.items() if k.lower() == name.lower()), None)
     if copy is None:
         return result
-    return copy, text, genonline_callbacks(out), info
+    out = genonline_callbacks(out)
+    if copy in CENTRED_DIALOGS:
+        out = centred_dialog(out)
+    return copy, text, out, info
+
+
+# GenOnline modal dialogs. The engine opens a layout at its rects, so these move until their root window centres on the 800x600 screen.
+CENTRED_DIALOGS = {
+    "Window/Menus/GenOnlinePopupHostGame.wnd",
+    "Window/Menus/GenOnlinePopupJoinGame.wnd",
+    "Window/Menus/GenOnlinePopupPlayerInfo.wnd",
+}
+
+
+def centred_dialog(text):
+    """The layout with every window moved by one offset, so the root window centres on the screen."""
+    nums = [int(n) for n in re.findall(r"-?\d+", SCREENRECT_RE.search(text).group(0))]
+    dx, dy = (800 - nums[0] - nums[2]) // 2, (600 - nums[1] - nums[3]) // 2
+
+    def move(m):
+        x0, y0, x1, y1 = (int(n) for n in re.findall(r"-?\d+", m.group(0)))
+        return f"{m.group(1)}{x0 + dx}{m.group(2)}{y0 + dy}{m.group(3)}{x1 + dx}{m.group(4)}{y1 + dy}"
+    return SCREENRECT_RE.sub(move, text)
 
 
 RULE_NAMES = ("frame", "edges", "labels", "spacing", "insets", "gaps", "columns", "pairs", "titles", "override")
@@ -2204,11 +2646,27 @@ def write_review(results, path=REVIEW):
 # into the Percent<Side> check boxes from the global stats. The Generals retail layout only has inert winner texts there, so the build
 # takes the check boxes and the heading from the Zero Hour GenOnline layout and swaps the Zero Hour faction images for the Generals logos.
 COMMUNITY_LOGOS = {"USA_Logo": "SAFactionLogo96_US", "China_Logo": "SNFactionLogo96_China", "GLA_Logo": "SUFactionLogo96_GLA"}
-COMMUNITY_BOX_LEFT = {"PercentUSA": 187, "PercentChina": 373, "PercentGLA": 559}  # one row of three boxes centred in the panel
-COMMUNITY_BOX_TOP, COMMUNITY_BOX_SIZE = 429, (186, 36)
-COMMUNITY_HEADING_RECT, COMMUNITY_PANEL_RECT = (181, 355, 753, 379), (181, 383, 753, 511)  # as the Zero Hour layout of wnd_fixes.py
+COMMUNITY_BOXES = ("PercentUSA", "PercentChina", "PercentGLA")  # placed at their WELCOME_COMMUNITY rects of wnd_fixes.py
 COMMUNITY_INERT_RE = re.compile(r"StaticText(USA|China|GLA|Winners)(Today|LastWeek)")
 SCREENRECT_RE = re.compile(r"(SCREENRECT[ 	]*=[ 	]*UPPERLEFT:[ 	]*)-?\d+([ 	]+)-?\d+([ 	]*,\s*BOTTOMRIGHT:[ 	]*)-?\d+([ 	]+)-?\d+")
+
+
+def from_zero_hour_box(block):
+    """A window block cut from a Zero Hour layout with its rects moved from the Zero Hour ruler box onto RULER_BOX, all but
+    the windows wider than the box (the ruler and other full screen windows)."""
+    zero, box = RULER_BOXES["zerohour"], RULER_BOX
+    sx = Fraction(box[2] - box[0], zero[2] - zero[0])
+    sy = Fraction(box[3] - box[1], zero[3] - zero[1])
+
+    def move(m):
+        nums = [int(v) for v in re.findall(r"-?\d+", m.group(0))[:4]]
+        if nums[0] < zero[0] - RULER_SLACK and nums[2] > zero[2] + RULER_SLACK:
+            return m.group(0)
+        x0, y0, x1, y1 = _keep_square(nums, (_round(box[0] + (nums[0] - zero[0]) * sx), _round(box[1] + (nums[1] - zero[1]) * sy),
+                                             _round(box[0] + (nums[2] - zero[0]) * sx), _round(box[1] + (nums[3] - zero[1]) * sy)))
+        return f"{m.group(1)}{x0}{m.group(2)}{y0}{m.group(3)}{x1}{m.group(4)}{y1}"
+
+    return SCREENRECT_RE.sub(move, block)
 
 
 def with_rect(block, rect):
@@ -2234,19 +2692,19 @@ def generals_community_panel(text):
 
     child_line = text[child_line_start(inert[0]):inert[0].block[0]]
     boxes = []
-    for name, left in COMMUNITY_BOX_LEFT.items():
+    for name in COMMUNITY_BOXES:
         block = zero_hour[zero_windows[name].block[0]:zero_windows[name].block[1]]
         for zero_hour_image, logo in COMMUNITY_LOGOS.items():
             block = block.replace(f"IMAGE: {zero_hour_image},", f"IMAGE: {logo},")
         block = re.sub(r"IMAGE: \w+General_slvr,", "IMAGE: NoImage,", block)
-        boxes.append(child_line + with_rect(block, (left, COMMUNITY_BOX_TOP, left + COMMUNITY_BOX_SIZE[0], COMMUNITY_BOX_TOP + COMMUNITY_BOX_SIZE[1])))
+        boxes.append(child_line + with_rect(block, WELCOME_COMMUNITY[name]))
     title = zero_hour[zero_windows["StaticTextCommunity"].block[0]:zero_windows["StaticTextCommunity"].block[1]]
     edits = [(child_line_start(w), w.block[1], "") for w in inert]
     edits[0] = (edits[0][0], inert[0].block[1], "".join(boxes))
-    edits.append((heading.block[0], heading.block[1], with_rect(title, COMMUNITY_HEADING_RECT)))
+    edits.append((heading.block[0], heading.block[1], with_rect(title, WELCOME_COMMUNITY["StaticTextCommunity"])))
     panel = inert[0].parent
     panel_rect = SCREENRECT_RE.search(text, panel.block[0])
-    edits.append((panel_rect.start(), panel_rect.end(), with_rect(panel_rect.group(0), COMMUNITY_PANEL_RECT)))
+    edits.append((panel_rect.start(), panel_rect.end(), with_rect(panel_rect.group(0), WELCOME_COMMUNITY["CommunityInfoParent"])))
     for start, end, replacement in sorted(edits, reverse=True):
         text = text[:start] + replacement + text[end:]
     return text
@@ -2291,7 +2749,23 @@ SCORE_RECTS_GENERALS = score_screen_rects(65, 171, 68, 647, (33, 65), (72, 120, 
 # the Zero Hour only ones for Generals and uses CheckBoxUseStats, so a missing window would be a null pointer. The Generals build takes
 # the windows from the Zero Hour GenOnline layout: retail layout -> (that layout file under Window, the parent window, {control: rect or None to keep}).
 # The diplomacy Report and Block controls go in the columns the wider Generals panel of GENERALS_RECTS makes after the status column.
+# The grid of the host game popup, the Zero Hour source Window/Menus/PopupHostGame.wnd holds the same rects: the labels above
+# their full width fields, two columns of check boxes and the buttons on the field edges.
+HOST_POPUP_RECTS = {
+    "ParentHostPopUp": (225, 175, 575, 425), "TitleLabel": (239, 181, 561, 205),
+    "GUI:GameName": (239, 213, 561, 231), "TextEntryGameName": (239, 231, 561, 255),
+    "GUI:Password": (239, 263, 561, 281), "TextEntryGamePassword": (239, 281, 561, 305),
+    "CheckBoxFriendsOnly": (239, 317, 397, 341), "CheckBoxRequireEac": (403, 317, 561, 341),
+    "CheckBoxUseStats": (239, 341, 397, 365), "CheckBoxRemovePassword": (403, 341, 561, 365),
+    "ButtonCreateGame": (239, 379, 397, 411), "ButtonCancel": (403, 379, 561, 411),
+}
+
 GENERALS_CONTROLS = {
+    # The starting cash of a Generals game sits under the Select Map button, the list under it moves down by GENERALS_RECTS.
+    "window/menus/skirmishgameoptionsmenu.wnd": ("Menus/SkirmishGameOptionsMenu.wnd", "SubParent", {
+        "ComboBoxStartingCash": (548, 328, 715, 348)}),
+    "window/menus/langameoptionsmenu.wnd": ("Menus/LanGameOptionsMenu.wnd", "GadgetParent", {
+        "ComboBoxStartingCash": (546, 316, 714, 336)}),
     "window/diplomacy.wnd": ("Diplomacy.wnd", "InGameParent", {
         **{f"ButtonReport{row}": (420, 94 + 32 * row, 490, 118 + 32 * row) for row in range(8)},
         **{f"ButtonBlock{row}": (494, 94 + 32 * row, 564, 118 + 32 * row) for row in range(8)}}),
@@ -2299,19 +2773,24 @@ GENERALS_CONTROLS = {
         name: rect for name, rect in SCORE_RECTS_GENERALS.items() if name.startswith(("ButtonReport", "ButtonBlock"))}),
     "window/menus/gamespygameoptionsmenu.wnd": ("Menus/GenOnlineGameOptionsMenu.wnd", "FadeParent", {
         "CheckBoxUseStats": _setup_rects(False)["GameSpyGameOptionsMenu.wnd:CheckBoxUseStats"], "CheckboxLimitSuperweapons": None,
-        "CheckBoxLimitArmies": None, "ComboBoxStartingCash": None, "StartingCashLabel": None,
+        "CheckBoxLimitArmies": None,
         **{name: _setup_rects(False)["GameSpyGameOptionsMenu.wnd:" + name]
-           for name in ("MaxCameraHeightLabel", "ComboBoxMaxCameraHeight")}}),
+           for name in ("MaxCameraHeightLabel", "CheckBoxAllowObservers", "ComboBoxStartingCash", "StartingCashLabel")}}),
     "window/menus/popuphostgame.wnd": ("Menus/GenOnlinePopupHostGame.wnd", "ParentHostPopUp", {
-        "CheckBoxUseStats": (238, 272, 398, 296), "CheckBoxLimitArmies": None, "CheckBoxRequireEac": (404, 272, 560, 296),
-        "CheckBoxRemovePassword": (238, 298, 398, 322),
-        "TitleLabel": (259, 134, 538, 160), "LobbyAccessLabel": (398, 216, 537, 240), "ComboBoxLobbyAccess": (398, 241, 537, 261)}),
+        name: HOST_POPUP_RECTS[name] for name in ("TitleLabel", "CheckBoxFriendsOnly", "CheckBoxRequireEac", "CheckBoxUseStats", "CheckBoxRemovePassword")}),
+}
+
+# Unnamed retail Generals windows the menu code looks up, per layout by TEXT key: the NAME suffix they get.
+GENERALS_NAMES = {
+    "window/menus/popuphostgame.wnd": {"GUI:GameName": "GameNameLabel"},
 }
 
 
-# Retail Generals windows the host game popup moves to make room for the title and the lobby access, per layout by window NAME suffix or
+# Retail Generals windows the host game popup moves to make room for the title and the friends only box, per layout by window NAME suffix or
 # TEXT key. Children stay where they are.
 GENERALS_RECTS = {
+    "window/menus/skirmishgameoptionsmenu.wnd": {"ListboxInfo": (303, 352, 745, 493)},
+    "window/menus/langameoptionsmenu.wnd": {"ListboxChatWindowLanGame": (78, 342, 714, 469)},
     "window/diplomacy.wnd": {
         "Parent": (4, 4, 576, 401), "ButtonHide": (476, 370, 568, 397), "SoloParent": (8, 34, 568, 366),
         "BuddiesParent": (8, 34, 568, 366), "InGameParent": (8, 34, 568, 362), "ListboxSolo": (16, 42, 560, 362),
@@ -2319,8 +2798,7 @@ GENERALS_RECTS = {
     "window/menus/scorescreen.wnd": {
         name: rect for name, rect in SCORE_RECTS_GENERALS.items() if not name.startswith(("ButtonReport", "ButtonBlock"))},
     "window/menus/popuphostgame.wnd": {
-        "ParentHostPopUp": (225, 124, 575, 372), "ButtonCreateGame": (238, 324, 391, 356), "ButtonCancel": (409, 324, 562, 356),
-        "TextEntryGamePassword": (259, 240, 393, 264), "GUI:Password": (259, 216, 393, 240)},
+        name: rect for name, rect in HOST_POPUP_RECTS.items() if name not in GENERALS_CONTROLS["window/menus/popuphostgame.wnd"][2]},
 }
 TEXT_KEY_RE = re.compile(r'^[ \t]*TEXT[ \t]*=[ \t]*"(?P<key>[^"]*)"', re.M)
 
@@ -2328,6 +2806,7 @@ TEXT_KEY_RE = re.compile(r'^[ \t]*TEXT[ \t]*=[ \t]*"(?P<key>[^"]*)"', re.M)
 def generals_moved_windows(text, retail_name):
     """The Generals layout with the windows of GENERALS_RECTS moved."""
     rects = GENERALS_RECTS[retail_name.lower()]
+    names = GENERALS_NAMES.get(retail_name.lower(), {})
     for win in sorted(parse_windows(text).walk(), key=lambda w: w.block[0], reverse=True):
         key = win.name.split(":")[-1]
         if key not in rects:
@@ -2336,7 +2815,22 @@ def generals_moved_windows(text, retail_name):
             key = match.group("key") if match and not win.children else key
         if key in rects:
             text = text[:win.block[0]] + with_rect(text[win.block[0]:], rects[key])
+        if key in names and win.name.endswith(":"):
+            text = text[:win.block[0]] + text[win.block[0]:].replace(f'NAME = "{win.name}";', f'NAME = "{win.name}{names[key]}";', 1)
     return text
+
+
+def generals_core_rulers():
+    """The layouts both games share that frame the ruler, for the Generals pack: the core Zero Hour output moved onto the
+    retail Generals ruler box, since the wide Zero Hour ruler is Zero Hour art."""
+    out = []
+    for path in sorted((CORE_DATA / "Window" / "Menus").glob("*.wnd")):
+        text = path.read_bytes().decode("latin-1")
+        if RULER_IMAGE in text:
+            name = f"Window/Menus/{path.name}"
+            info = {"frame": False, "stats": Counter(), "notes": [], "changes": [], "uncentred": []}
+            out.append((name, text, from_zero_hour_box(text), info))
+    return out
 
 
 def generals_missing_controls(text, retail_name):
@@ -2355,6 +2849,8 @@ def generals_missing_controls(text, retail_name):
     for name, rect in controls.items():
         window = zero_windows[name]
         block = zero_hour[window.block[0]:window.block[1]]
+        if RULER_IMAGE in zero_hour:
+            block = from_zero_hour_box(block)
         blocks += child_line + (with_rect(block, rect) if rect else block)
     end = text.rfind("ENDALLCHILDREN", parent.block[0], parent.block[1])
     line_start = text.rfind("\n", 0, end) + 1
@@ -2364,13 +2860,12 @@ def generals_missing_controls(text, retail_name):
 # The Options menu of the Generals build is the Zero Hour GenOnline source without the options that only Zero Hour has. The Generals
 # options code does not handle them and the Generals string file has no labels for them. The GenOnline network tab stays.
 GENERALS_OPTIONS_CUTS = (
-    (r",\s*CheckDoubleClickAttackMove, Retaliation,", ","),
-    (r"\n\s*- \{component: checkbox, name: CheckDoubleClickAttackMove,[^}]*\}", ""),
-    (r"\n\s*- \{component: checkbox, name: Retaliation,[^}]*\}", ""),
-    (r"CheckHeatEffects, ", ""),
-    (r",\s*\{name: HeatEffects, label: HeatEffects\}\]", "]"),
-    # the control panel loses its Retaliation row of 24 units, so the frame ends 24 units higher
-    (r"rect: \[200, 45, 599, 556\]", "rect: [200, 45, 599, 532]"),
+    (r"\n\s*- \{component: row_label, name: CheckDoubleClickAttackMoveLabel,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_check, name: CheckDoubleClickAttackMove,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_label, name: CheckHeatEffectsLabel,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_check, name: CheckHeatEffects,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_label, name: RetaliationLabel,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_check, name: Retaliation,[^}]*\}", ""),
 )
 
 
@@ -2385,11 +2880,13 @@ def generals_options_source():
 
 
 def output_root(name, game="zerohour"):
-    """The data folder a layout is written to: generals for the Generals build, core for a layout both games share, else zerohour."""
+    """The folder a layout is written to: generals for the Generals build, core for a layout both games share, else zerohour."""
     if game == "generals":
         return GENERALS_DATA
     path = name.replace("\\", "/")
     base = path.rsplit("/", 1)[-1]
+    if base not in CORE_LAYOUTS and base.endswith("12.wnd"):
+        base = base[:-len("12.wnd")] + ".wnd"
     return CORE_DATA if path.startswith("Window/Menus/") and base in CORE_LAYOUTS else ZERO_HOUR_DATA
 
 
@@ -2410,6 +2907,13 @@ def main():
         HEADINGS.clear()
         LIST_HEADERS.clear()
         SETUP_LAYOUTS.clear()
+        HIDDEN_WINDOWS.update(GENERALS_HIDDEN_WINDOWS)
+        PLAYER_ROWS.clear()
+    if SLOTS <= 8 and not args.report:
+        # the 12 row variants are a second run with 12 slots, they share no table with this one
+        variants = subprocess.run([sys.executable, __file__, *sys.argv[1:]], env={**os.environ, "GENONLINE_WND_SLOTS": "12"})
+        if variants.returncode != 0:
+            return variants.returncode
     if not args.retail.is_file():
         print(f"retail archive not found: {args.retail}", file=sys.stderr)
         return 2
@@ -2417,6 +2921,10 @@ def main():
     results = [r for r in results if r[0].rsplit("/", 1)[-1] not in RETAIL_LOAD_SCREENS]
     if args.game == "generals":
         results = [r for r in results if r[0].rsplit("/", 1)[-1] in GENERALS_LAYOUTS]
+        results += generals_core_rulers()
+    if SLOTS > 8:
+        wanted = GENERALS_TWELVE_SLOT_LAYOUTS if args.game == "generals" else TWELVE_SLOT_LAYOUTS
+        results = [(twelve_slot_name(name), text, out, info) for name, text, out, info in results if name in wanted]
     for name, reason in GENERALS_FAILURES:
         print(f"not made: {name}: {reason}", file=sys.stderr)
 
@@ -2453,7 +2961,11 @@ def main():
         expected = {output_root(name, args.game) / name: out.encode("latin-1") for name, text, out, info in results}
         stale = [p for p, data in expected.items() if not p.exists() or p.read_bytes() != data]
         folders = [GENERALS_DATA] if args.game == "generals" else [CORE_DATA, ZERO_HOUR_DATA]
-        extra = [p for folder in folders if (folder / "Window").is_dir() for p in (folder / "Window").rglob("*.wnd") if p not in expected]
+        variants = {output_root(name, args.game) / twelve_slot_name(name) for name in TWELVE_SLOT_LAYOUTS}
+        extra = [p for folder in folders if (folder / "Window").is_dir() for p in (folder / "Window").rglob("*.wnd")
+                 if p not in expected and (SLOTS > 8 or p not in variants)]
+        if SLOTS > 8:
+            extra = [p for p in extra if p.stem.endswith("12")]
         for p in stale:
             print(f"out of date: {p.relative_to(ROOT).as_posix()}")
         for p in extra:
@@ -2468,7 +2980,8 @@ def main():
         total += len(info["changes"])
         if info["changes"]:
             print(f"{name}: {len(info['changes'])} rects changed")
-    print(f"wrote {len(results)} layouts into {DATA.relative_to(ROOT).as_posix()}/{args.game if args.game == 'generals' else 'core and zerohour'}, {total} rects changed")
+    where = (args.game if args.game == "generals" else "core and zerohour")
+    print(f"wrote {len(results)} layouts into {DATA.relative_to(ROOT).as_posix()}/{where}, {total} rects changed")
     return 0
 
 

@@ -24,15 +24,22 @@ list(APPEND GAMEENGINE_SRC
     Include/Common/LocalApiReaders.h
     Include/Common/LocalApiQuery.h
     Include/Common/StatsUploader.h
+    Include/GameClient/GenOnlineInGamePanel.h
     Include/GameClient/GenOnlineChatWrap.h
     Include/GameClient/GenOnlineContextMenu.h
     Include/GameClient/GenOnlineUIKit.h
-    Include/GameClient/GenOnlineLobbyGameDetails.h
+    Include/GameClient/GenOnlineLobbyRoom.h
+    Include/GameNetwork/GenOnline/GenOnlineStatsRequests.h
+    Include/GameNetwork/GenOnline/GenOnlineMapSuggestionLimit.h
     Include/GameClient/GenOnlineMenus.h
     Include/GameClient/GenOnlineMiniProfile.h
+    Include/GameClient/GenOnlineMotd.h
+    Include/GameClient/GenOnlineMotdImages.h
+    Include/GameClient/GenOnlineRankProgress.h
     Include/GameClient/GenOnlineSanctionDialog.h
     Include/GameClient/GenOnlineScoreScreenActions.h
     Include/GameClient/GenOnlineUserSection.h
+    Include/GameClient/GenOnlineWhisper.h
     Include/GameClient/GUI/ChatCompletion.h
     Include/GameClient/GUI/ChatCompletionSets.h
     Include/GameClient/GUI/ChatMentions.h
@@ -73,12 +80,15 @@ list(APPEND GAMEENGINE_SRC
     Source/GameClient/GUI/ChatCompletionSets.cpp
     Source/GameClient/GUI/ChatMentions.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineBuddyOverlay.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineInGamePanel.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineChatWrap.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineCommunicator.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineGameSetupMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineContextMenu.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineMotd.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineMotdImages.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineRankProgress.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineUIKit.cpp
-    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLobbyGameDetails.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLobbyMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLoginMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineUserSection.cpp
@@ -92,6 +102,7 @@ list(APPEND GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlinePopupJoinGame.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineQuickMatchMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineWelcomeMenu.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineWhisper.cpp
     Source/GameClient/GUI/MapSelectList.cpp
     Source/GameClient/MapCacheJson.cpp
     Source/GameClient/MapPreviewIcons.cpp
@@ -127,6 +138,7 @@ list(APPEND GAMEENGINE_SRC
     Include/GameNetwork/GenOnline/DiscordRichPresence.h
     Include/GameNetwork/GenOnline/Vendor/DiscordRPC/discord_rpc.h
     Include/GameNetwork/GenOnline/ConnectionRating.h
+    Include/GameNetwork/GenOnline/LinkHealth.h
     Include/GameNetwork/GenOnline/MatchKeys.h
     Include/GameNetwork/GenOnline/NetworkMesh.h
     Include/GameNetwork/GenOnline/NetBytes.h
@@ -143,14 +155,18 @@ list(APPEND GAMEENGINE_SRC
     Include/GameNetwork/GenOnline/GenOnlineMainMenuUtils.h
     Include/GameNetwork/GenOnline/GenOnlineChatFilter.h
     Include/GameNetwork/GenOnline/GenOnlineChatFilterList.h
+    Include/GameNetwork/GenOnline/GenOnlineOptionValues.h
+    Include/GameNetwork/GenOnline/GenOnlineContentTables.h
     Include/GameNetwork/GenOnline/GenOnlineRegionPing.h
     Include/GameNetwork/GenOnline/GenOnlineModeration.h
     Include/GameNetwork/GenOnline/GenOnlineRoomsInterface.h
     Include/GameNetwork/GenOnline/GenOnlineStatsInterface.h
     Include/GameNetwork/GenOnline/GenOnlineSocialInterface.h
     Include/GameNetwork/GenOnline/GenOnlineMatchmakingInterface.h
+    Include/GameNetwork/GenOnline/GenOnlineBotRunner.h
     Include/GameNetwork/GenOnline/GenOnlineClientDescription.h
     Include/GameNetwork/GenOnline/GenOnlineClientFile.h
+    Include/GameNetwork/GenOnline/GenOnlineGameFolder.h
     Include/GameNetwork/GenOnline/GenOnlineCrashReport.h
     Include/GameNetwork/GenOnline/GenOnlinePluginRoles.h
     Include/GameNetwork/GenOnline/GenOnlineSettings.h
@@ -174,22 +190,28 @@ list(APPEND GAMEENGINE_SRC
     Include/GameNetwork/GenOnline/GenOnlineSignIn.h
     Include/GameNetwork/GenOnline/GenOnlineRealtimeBridge.h
     Include/GameNetwork/GenOnline/WifiLowLatency.h
+    Include/GameNetwork/GenOnline/GenOnlineSlots.h
     Source/GameNetwork/GenOnline/CredentialStore.cpp
     Source/GameNetwork/GenOnline/DiscordRichPresence.cpp
     Source/GameNetwork/GenOnline/GenOnlineHelpers.cpp
     Source/GameNetwork/GenOnline/GenOnlineGame.cpp
+    Source/GameNetwork/GenOnline/GenOnlineSlots.cpp
     Source/GameNetwork/GenOnline/ProxyLogin.cpp
     Source/GameNetwork/GenOnline/ServiceConnectionPolicy.cpp
     Source/GameNetwork/GenOnline/ServiceEndpointPolicy.cpp
     Source/GameNetwork/GenOnline/GenOnlineClientDescription.cpp
     Source/GameNetwork/GenOnline/GenOnlineClientFile.cpp
+    Source/GameNetwork/GenOnline/GenOnlineGameFolder.cpp
     Source/GameNetwork/GenOnline/GenOnlineChatFilterList.cpp
+    Source/GameNetwork/GenOnline/GenOnlineOptionValues.cpp
+    Source/GameNetwork/GenOnline/GenOnlineContentTables.cpp
     Source/GameNetwork/GenOnline/GenOnlineRegionPing.cpp
     Source/GameNetwork/GenOnline/GenOnlinePluginRoles.cpp
     Source/GameNetwork/GenOnline/GenOnlineSettings.cpp
     Source/GameNetwork/GenOnline/HTTP/HTTPManager.cpp
     Source/GameNetwork/GenOnline/HTTP/HTTPRequest.cpp
     Source/GameNetwork/GenOnline/ConnectionRating.cpp
+    Source/GameNetwork/GenOnline/LinkHealth.cpp
     Source/GameNetwork/GenOnline/MatchKeys.cpp
     Source/GameNetwork/GenOnline/NetworkMesh.cpp
     Source/GameNetwork/GenOnline/PacketFeedback.cpp
@@ -205,6 +227,7 @@ list(APPEND GAMEENGINE_SRC
     Source/GameNetwork/GenOnline/GenOnlineStatsInterface.cpp
     Source/GameNetwork/GenOnline/GenOnlineSocialInterface.cpp
     Source/GameNetwork/GenOnline/GenOnlineMatchmakingInterface.cpp
+    Source/GameNetwork/GenOnline/GenOnlineBotRunner.cpp
     Source/GameNetwork/GenOnline/GenOnlineTransport.cpp
     Source/GameNetwork/GenOnline/Provider/GenOnlineGameHooks.cpp
     Source/GameNetwork/GenOnline/Provider/GenOnlineNetworkOverlay.cpp
@@ -217,6 +240,12 @@ list(APPEND GAMEENGINE_SRC
     Source/GameNetwork/GenOnline/WifiLowLatency.cpp
 )
 
+# The plugin platform layer of Windows has a POSIX counterpart that refuses to load plugins.
+if(NOT WIN32)
+    list(REMOVE_ITEM GAMEENGINE_SRC Source/GameNetwork/GenOnline/Provider/GenOnlinePluginPlatformWin32.cpp)
+    list(APPEND GAMEENGINE_SRC Source/GameNetwork/GenOnline/Provider/GenOnlinePluginPlatformPosix.cpp)
+endif()
+
 macro(genonline_core_gameengine_targets)
     target_include_directories(corei_gameengine_public INTERFACE
         Include/GameNetwork/GenOnline/Vendor/
@@ -227,16 +256,29 @@ macro(genonline_core_gameengine_targets)
         find_package(CURL CONFIG REQUIRED)
         find_package(GameNetworkingSockets CONFIG REQUIRED)
         find_package(sentry CONFIG REQUIRED)
-        find_package(genonline-plugin-sdk CONFIG REQUIRED)
+        # A checkout of genonline-plugin-sdk stands in for the vcpkg port on platforms where vcpkg does not build it.
+        set(GENONLINE_PLUGIN_SDK_DIR "" CACHE PATH "Checkout of genonline-plugin-sdk used instead of the vcpkg port")
+        if(GENONLINE_PLUGIN_SDK_DIR AND NOT TARGET GenOnline::PluginApi)
+            add_library(GenOnline::PluginApi INTERFACE IMPORTED)
+            set_target_properties(GenOnline::PluginApi PROPERTIES INTERFACE_INCLUDE_DIRECTORIES "${GENONLINE_PLUGIN_SDK_DIR}/include")
+        elseif(NOT TARGET GenOnline::PluginApi)
+            find_package(genonline-plugin-sdk CONFIG REQUIRED)
+        endif()
         include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/monocypher.cmake)
+        # Off Windows the sign-in and the plugin checks hash with OpenSSL in place of bcrypt.
+        if(NOT WIN32)
+            find_package(OpenSSL REQUIRED)
+            target_link_libraries(corei_gameengine_public INTERFACE OpenSSL::Crypto)
+        endif()
 
         target_link_libraries(corei_gameengine_public INTERFACE
             CURL::libcurl
             GameNetworkingSockets::GameNetworkingSockets_s
             sentry::sentry
             GenOnline::PluginApi
-            bcrypt
+            $<$<PLATFORM_ID:Windows>:bcrypt>
             monocypher
+            stb
         )
 
         # Lets a build without plugin signing keys load unsigned GenOnline plugins with a warning. A build with a key

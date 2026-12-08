@@ -159,6 +159,7 @@ void ArchiveFileSystem::loadIntoDirectoryTree(ArchiveFile *archiveFile, Bool ove
 {
 #if defined(GENONLINE)
 	archiveFile->setPriority(priority);
+	Int shadowedFiles = 0;
 #endif
 
 	FilenameList filenameList;
@@ -208,6 +209,9 @@ void ArchiveFileSystem::loadIntoDirectoryTree(ArchiveFile *archiveFile, Bool ove
 		size_t position = 0;
 		while (position < ordered.size() && ordered[position]->getPriority() <= priority)
 			++position;
+
+		if (position > 0)
+			++shadowedFiles;
 
 		if (position == ordered.size())
 #else
@@ -281,9 +285,42 @@ void ArchiveFileSystem::loadIntoDirectoryTree(ArchiveFile *archiveFile, Bool ove
 
 		it++;
 	}
+#if defined(GENONLINE)
+
+	archiveFile->setShadowedFiles(shadowedFiles);
+#endif
 }
 
 #if defined(GENONLINE)
+const char* ArchiveFileSystem::getPriorityTierName(Int priority, Bool zeroHour)
+{
+	if (priority == ARCHIVE_PRIORITY_EXCLUDED)
+		return "excluded";
+	if (priority >= ARCHIVE_PRIORITY_RETAIL_GENERALS)
+		return "retail Generals";
+	if (priority >= ARCHIVE_PRIORITY_RETAIL)
+		return zeroHour ? "retail Zero Hour" : "retail Generals";
+	if (priority >= ARCHIVE_PRIORITY_DATA)
+		return "data pack";
+	if (priority >= ARCHIVE_PRIORITY_GAME_FOLDER_GENERALS)
+		return "Generals folder mod";
+	if (priority >= ARCHIVE_PRIORITY_GAME_FOLDER)
+		return "game folder mod";
+	return "mod";
+}
+
+std::string ArchiveFileSystem::formatMountSummary(const std::string& folder, Int retail, Int other, Int excluded, const char* retailTier)
+{
+	std::string line = "Mounted " + (folder.empty() ? std::string("game folder") : folder) + ": " + std::to_string(retail + other) + " archives";
+	if (retail > 0)
+		line += ", " + std::to_string(retail) + " " + retailTier;
+	if (other > 0)
+		line += ", " + std::to_string(other) + " not retail";
+	if (excluded > 0)
+		line += ", " + std::to_string(excluded) + " excluded";
+	return line;
+}
+
 // Retail archive names, without the extension and in lower case. Only the language of the game counts as retail.
 static void addRetailNames(std::set<std::string>& names, Bool zeroHour)
 {
@@ -484,8 +521,6 @@ Bool ArchiveFileSystem::parseMountEntry(const AsciiString& text, ArchiveMountEnt
 	return TRUE;
 }
 
-static Bool isNotGenOnlineInterfaceFile(const char* path);
-
 void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int priority, std::vector<AsciiString>* genOnlineArchives)
 {
 	std::string fullPath = entry.m_path.str();
@@ -519,7 +554,7 @@ void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int p
 			continue;
 		}
 		const Bool genOnline = getBaseFilename(AsciiString(bigPath.c_str())).startsWithNoCase("genonline_");
-		ArchiveFile* archiveFile = openArchiveFile(bigPath.c_str(), genOnline && m_retailInterface ? isNotGenOnlineInterfaceFile : nullptr);
+		ArchiveFile* archiveFile = openArchiveFile(bigPath.c_str());
 		if (archiveFile == nullptr)
 		{
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "Archive %s could not be opened", bigPath.c_str());
@@ -535,7 +570,7 @@ void ArchiveFileSystem::mountListedArchive(const ArchiveMountEntry& entry, Int p
 
 // A GO menu layout: Window/Menus without the screens shown during a match (the list of GenOnline/tools/genonline_wnd_layouts.py IN_MATCH_MENUS),
 // or the GO header templates those layouts use
-static Bool isGenOnlineShellLayout(const char* path)
+static Bool isGenOnlineShellLayout(char* path)
 {
 	static const char* const inGameLayouts[] = {
 		"crcmismatch.wnd", "defeat.wnd", "disconnectscreen.wnd", "localdefeat.wnd", "observerquit.wnd", "popupsaveload.wnd",
@@ -576,7 +611,7 @@ static Bool isGenOnlineShellLayout(const char* path)
 
 void ArchiveFileSystem::mountGenOnlineMenus(const std::vector<AsciiString>& genOnlineArchives)
 {
-	// the GO menu layouts also rank above -mod and every BIG so a mod cannot replace them, loose files still win
+	// the GO menu layouts also rank above -mod and every BIG so a mod cannot replace them, loose files still win.
 	for (const AsciiString& archivePath : genOnlineArchives)
 	{
 		ArchiveFile* guiArchive = openArchiveFile(archivePath.str(), isGenOnlineShellLayout);
@@ -592,74 +627,6 @@ void ArchiveFileSystem::mountGenOnlineMenus(const std::vector<AsciiString>& genO
 		guiArchive->getFileListInDirectory("", "", "*", guiFiles, TRUE);
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "GO menu layouts of %s at priority %d: %d files", archivePath.str(), (Int)ARCHIVE_PRIORITY_GENONLINE_GUI, (Int)guiFiles.size());
 	}
-}
-
-// The GO interface files of the genonline_ archives that the Retail style leaves out: their copies of retail layouts, kit art,
-// fonts and header templates. Layouts retail never had (GO popups) stay so their features keep a window
-static Bool isNotGenOnlineInterfaceFile(const char* path)
-{
-	static const char* const prefixes[] = { "fonts/" };
-	static const char* const files[] = {
-		"art/textures/genonline_uikit.tga",
-		"art/textures/genonline_loadlogo.tga",
-		"art/textures/genonline_van.tga",
-		"art/textures/genonline_loadroad.tga",
-		"art/textures/genonline_loadbubble.tga",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_uikit.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_loadlogo.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_van.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_loadroad.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_loadbubble.ini",
-		"data/ini/mappedimages/texturesize_512/zz_genonline_logo.ini",
-		"data/ini/gouicolors.ini",
-		"data/genonline/headertemplate.ini" };
-
-	// paths in a BIG use backslashes, the lists above use slashes
-	AsciiString lower;
-	for (const char* c = path; *c != '\0'; ++c)
-	{
-		lower.concat(*c == '\\' ? '/' : static_cast<char>(tolower(static_cast<unsigned char>(*c))));
-	}
-	const char* name = lower.str();
-	if (strncmp(name, "window/", 7) == 0)
-	{
-		// GenOnline @feature arcticdolphin 09/11/2026 The GO shell copy of the quit box goes too, so Retail opens the retail one.
-		if (strcmp(name, "window/menus/goshellquitmessagebox.wnd") == 0)
-		{
-			return FALSE;
-		}
-		return TheArchiveFileSystem == nullptr || !TheArchiveFileSystem->doesFileExist(name);
-	}
-	for (size_t p = 0; p < ARRAY_SIZE(prefixes); ++p)
-	{
-		if (strncmp(name, prefixes[p], strlen(prefixes[p])) == 0)
-		{
-			return FALSE;
-		}
-	}
-	for (size_t f = 0; f < ARRAY_SIZE(files); ++f)
-	{
-		if (strcmp(name, files[f]) == 0)
-		{
-			return FALSE;
-		}
-	}
-	return TRUE;
-}
-
-void ArchiveFileSystem::setInterfaceStyle(const AsciiString& style)
-{
-	m_retailInterface = style.compareNoCase("retail") == 0;
-	if (style.compareNoCase("overhaul") == 0)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Overhaul needs RmlUi, which this build does not have, using Refit");
-	}
-	if (m_retailInterface)
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Retail, the GO layouts, kit art and fonts are left out");
-		return;
-	}
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "Interface: Refit");
 }
 
 #if defined(GENONLINE)
@@ -755,10 +722,6 @@ void ArchiveFileSystem::mountDataPacks(const std::vector<std::string>* include)
 		mountListedArchive(entry, priority + ARCHIVE_PRIORITY_PACK_TOP_BIGS, &genOnlineArchives);
 	}
 
-	if (m_retailInterface)
-	{
-		return;
-	}
 	mountGenOnlineMenus(genOnlineArchives);
 }
 #endif

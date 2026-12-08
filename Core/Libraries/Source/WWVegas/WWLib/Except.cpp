@@ -108,6 +108,8 @@ int ExceptionRecursions = -1;
 DynamicVectorClass<ThreadInfoType*> ThreadList;
 
 #if defined(GENONLINE)
+#if defined(GENONLINE) && defined(_WIN32)
+// GenOnline @fix bobtista 03/12/2026 The thread list lock uses the Windows heap and critical sections.
 /*
 ** Returns the CRITICAL_SECTION used to protect ThreadList.
 **
@@ -194,6 +196,7 @@ static struct ThreadListShutdownGuard
 	}
 } ThreadListShutdownGuardInstance;
 
+#endif
 #endif
 /*
 ** Definitions to allow run-time linking to the Imagehlp.dll functions.
@@ -957,11 +960,13 @@ HANDLE Get_Thread_Handle(int thread_index)
 void Unregister_Thread_ID(unsigned long thread_id, char *thread_name)
 {
 #if defined(GENONLINE)
+#if defined(GENONLINE) && defined(_WIN32)
 	ScopedThreadListLock lock(GetThreadListCS());
 	if (ThreadListDestroyed) {
 		return;
 	}
 	
+#endif
 #endif
 	for (int i=0 ; i<ThreadList.Count() ; i++) {
 		if (strcmp(thread_name, ThreadList[i]->ThreadName) == 0) {

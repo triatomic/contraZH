@@ -46,6 +46,7 @@ static void drawFramerateBar();
 #include "Common/FramePacer.h"
 #if defined(GENONLINE)
 #include "Common/AdaptiveQuality.h"
+#include "GameClient/GenOnlineInGamePanel.h"
 #endif
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
@@ -2593,6 +2594,10 @@ AGAIN:
 				}
 
 				// draw the user interface
+#if defined(GENONLINE)
+				// GenOnline @feature arcticdolphin 01/12/2026 TOGGLE_ALL_INTERFACE hides the whole interface for clean screenshots and recordings.
+				if (!GenOnlineInGamePanelIsInterfaceHidden())
+#endif
 				TheInGameUI->DRAW();
 
 				TheGameClient->DRAW();

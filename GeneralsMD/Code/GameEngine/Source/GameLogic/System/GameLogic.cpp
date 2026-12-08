@@ -93,6 +93,9 @@
 #include "GameLogic/CrateSystem.h"
 #include "GameLogic/FPUControl.h"
 #include "GameLogic/GameLogic.h"
+#if defined(GENONLINE)
+#include "GameLogic/GenOnlineBotBridge.h"
+#endif
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/AIUpdate.h"
@@ -866,6 +869,14 @@ static void placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot *pSlot, P
 // ------------------------------------------------------------------------------------------------
 LoadScreen *GameLogic::getLoadScreen( Bool loadingSaveGame )
 {
+#if defined(GENONLINE)
+	// The bot runner has no windows to show a load screen in.
+	if (TheGlobalData->m_botRunner)
+	{
+		return NULL;
+	}
+
+#endif
 	switch (m_gameMode)
 	{
 	case GAME_SHELL:
@@ -1080,10 +1091,21 @@ static void populateRandomSideAndColor( GameInfo *game )
 #if defined(GENONLINE)
 			// GenOnline @bugfix arcticdolphin 24/11/2026 A color outside the palette is drawn at random like an unset color so a bad lobby value cannot crash the match start.
 			colorIdx = -1;
+			// GenOnline @feature arcticdolphin 28/11/2026 An 8 slot game draws from the retail colours, and a slot shares a colour when every colour is taken.
+			const Int randomColors = GenOnlineColorCount(game);
+			Bool hasFreeColor = FALSE;
+			for (Int freeIdx = 0; freeIdx < randomColors && !hasFreeColor; ++freeIdx)
+				hasFreeColor = !game->isColorTaken(freeIdx);
+			if (!hasFreeColor)
+				colorIdx = i % randomColors;
 #endif
 			while (colorIdx == -1)
 			{
+#if defined(GENONLINE)
+				colorIdx = GameLogicRandomValue(0, randomColors-1);
+#else
 				colorIdx = GameLogicRandomValue(0, TheMultiplayerSettings->getNumColors()-1);
+#endif
 				if (game->isColorTaken(colorIdx))
 					colorIdx = -1;
 			}
@@ -2920,10 +2942,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// set a minimum display time for the load screen on GO to allow players to read ELO, army, stats, etc.
 	const UnsignedInt minLoadScreenDisplayTime = 2000;
 	UnsignedInt minLoadScreenEndTime = isInInternetGame() ? (timeGetTime() + minLoadScreenDisplayTime) : 0;
-	// GenOnline @feature arcticdolphin 09/11/2026 The first shell load screen stays up for the GO credit until its time passes or Esc is pressed.
-	Bool loadScreenHolds = m_loadScreen != NULL && m_loadScreen->holdsAfterLoad();
 
-	while (!isProgressComplete() || (minLoadScreenEndTime != 0 && timeGetTime() < minLoadScreenEndTime) || loadScreenHolds)
+	while (!isProgressComplete() || (minLoadScreenEndTime != 0 && timeGetTime() < minLoadScreenEndTime))
 #else
 	while (!isProgressComplete())
 #endif
@@ -2933,13 +2953,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	{
 		updateLoadProgress(101); // keep greater then 100
 		testTimeOut();
-#if defined(GENONLINE)
-		// short sleeps while the credit holds keep its bar and Esc check smooth
-		Sleep(loadScreenHolds ? 15 : 100);
-		loadScreenHolds = m_loadScreen != NULL && m_loadScreen->holdsAfterLoad();
-#else
 		Sleep(100);
-#endif
 	}
 
 #if defined(GENONLINE)
@@ -3046,7 +3060,12 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 			DEBUG_LOG(("Start of a replay game %ls, %d", localPlayer->getPlayerDisplayName().str(), localPlayer->getPlayerIndex()));
 		}
+#if defined(GENONLINE)
+		// The bot runner has no control bar windows.
+		else if (!TheGlobalData->m_botRunner)
+#else
 		else
+#endif
 		{
 			TheControlBar->setControlBarSchemeByPlayer(localPlayer);
 			TheControlBar->initSpecialPowershortcutBar(localPlayer);
@@ -5007,8 +5026,11 @@ void GameLogic::update()
 
 #if defined(GENONLINE)
 	LocalApiLiveFrameEnd();
-#else
+#endif
 
+#if defined(GENONLINE)
+	GenOnlineBotBridge::update();
+#else
 
 #endif
 

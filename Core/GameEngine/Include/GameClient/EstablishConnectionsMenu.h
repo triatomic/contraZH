@@ -47,9 +47,16 @@ public:
 protected:
 	EstablishConnectionsMenuStateType m_menuState;
 
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 28/11/2026 Row names are built per slot so the layout decides how many rows exist.
+	static const char *const m_playerReadyControlFormat;
+	static const char *const m_playerNameControlFormat;
+	static const char *const m_playerStatusControlFormat;
+#else
 	static const char *const m_playerReadyControlNames[MAX_SLOTS];
 	static const char *const m_playerNameControlNames[MAX_SLOTS];
 	static const char *const m_playerStatusControlNames[MAX_SLOTS];
+#endif
 };
 
 extern EstablishConnectionsMenu *TheEstablishConnectionsMenu;

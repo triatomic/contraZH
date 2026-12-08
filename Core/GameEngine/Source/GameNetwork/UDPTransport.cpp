@@ -346,7 +346,7 @@ Bool UDPTransport::doRecv()
 						(Int)(TheGlobalData->m_latencyAmplitude * sin(now * TheGlobalData->m_latencyPeriod)) +
 						GameClientRandomValue(-TheGlobalData->m_latencyNoise, TheGlobalData->m_latencyNoise);
 					m_delayedInBuffer[bufferIndex].message.length = incomingMessage.length;
-					m_delayedInBuffer[bufferIndex].message.addr = ntohl(from.sin_addr.S_un.S_addr);
+					m_delayedInBuffer[bufferIndex].message.addr = ntohl(from.sin_addr.s_addr);
 					m_delayedInBuffer[bufferIndex].message.port = ntohs(from.sin_port);
 					memcpy(&m_delayedInBuffer[bufferIndex].message, buf, len);
 					++bufferIndex;
@@ -364,7 +364,7 @@ Bool UDPTransport::doRecv()
 			{
 				// Empty slot; use it
 				m_inBuffer[bufferIndex].length = incomingMessage.length;
-				m_inBuffer[bufferIndex].addr = ntohl(from.sin_addr.S_un.S_addr);
+				m_inBuffer[bufferIndex].addr = ntohl(from.sin_addr.s_addr);
 				m_inBuffer[bufferIndex].port = ntohs(from.sin_port);
 				memcpy(&m_inBuffer[bufferIndex], buf, len);
 				++bufferIndex;
@@ -401,7 +401,11 @@ Bool UDPTransport::queueSend(UnsignedInt addr, UnsignedShort port, const Unsigne
 			m_outBuffer[i].port = port;
 //			m_outBuffer[i].header.flags = flags;
 //			m_outBuffer[i].header.id = id;
+#if defined(GENONLINE)
+			m_outBuffer[i].header.magic = GameMagicNumber();
+#else
 			m_outBuffer[i].header.magic = GENERALS_MAGIC_NUMBER;
+#endif
 
 			CRC crc;
 			crc.computeCRC( (unsigned char *)(&(m_outBuffer[i].header.magic)), m_outBuffer[i].length + sizeof(TransportMessageHeader) - sizeof(UnsignedInt) );

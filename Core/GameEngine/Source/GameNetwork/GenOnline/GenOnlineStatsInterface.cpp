@@ -1,5 +1,6 @@
 #include "GameNetwork/GenOnline/json.hpp"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
+#include "GameNetwork/GenOnline/GenOnlineGameFolder.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GameSpy/PersistentStorageThread.h"
 #include "GameNetwork/NetworkInterface.h"
@@ -128,7 +129,7 @@ void GenOnlineStatsInterface::GetGlobalStats(std::function<void(GlobalStats)> cb
 		cb(GlobalStats());
 		return;
 	}
-	const std::string strURI = strOrigin + GenOnlineRealtime::RestGlobalStatsPath();
+	const std::string strURI = strOrigin + GenOnlineRealtime::RestGlobalStatsPath() + "?game=" + GenOnlineGameFolder::RunningGameKey();
 
 	GenOnlineRealtimeBridge::SendWithStandbyRetry("GET /api/v1/stats/global",
 		[strURI](GenOnlineRealtimeBridge::HTTPDoneCallback fnAnswer)
@@ -148,6 +149,11 @@ void GenOnlineStatsInterface::GetGlobalStats(std::function<void(GlobalStats)> cb
 			GenOnlineRealtime::GlobalStatsResponse global;
 			if (GenOnlineRealtime::MakeRestOutcome(bSuccess, statusCode, strBody).Data(global))
 			{
+				stats.playersOnline = (Int)global.players;
+				stats.lobbies = (Int)global.lobbies;
+				stats.playersInMatch = global.players_in_match.has_value() ? (Int)*global.players_in_match : -1;
+				stats.matchesToday = global.matches_today.has_value() ? (Int)*global.matches_today : -1;
+				stats.quickmatchQueue = global.quickmatch_queue.has_value() ? (Int)global.quickmatch_queue->players : -1;
 				// Every playable side gets an entry, also one the service leaves out.
 				for (int side = 2; side <= 13; ++side)
 				{
@@ -226,14 +232,8 @@ void GenOnlineStatsInterface::findPlayerStatsByID(int64_t userID, std::function<
 						return;
 					}
 
-					if (!TryCachePlayerStats(stats, cacheRevision))
-					{
-						PSPlayerStats cachedStats;
-						const bool found = getPlayerStatsFromCache(userID, &cachedStats);
-						cb(found, cachedStats);
-						return;
-					}
-
+					// A superseded answer is still fresh from the service, only the newer request may write the cache.
+					TryCachePlayerStats(stats, cacheRevision);
 					cb(true, stats);
 				});
 		}
@@ -362,12 +362,19 @@ bool GenOnlineStatsInterface::HasFreshPlayerStats(int64_t userID)
 		&& currentTime - cacheIt->second.lastRefreshAt < STATS_CACHE_TTL;
 }
 
+uint64_t GenOnlineStatsInterface::GetPlayerStatsVersion(int64_t userID) const
+{
+	const auto cacheIt = m_playerStatsCache.find(userID);
+	return cacheIt != m_playerStatsCache.end() ? cacheIt->second.statsVersion : 0;
+}
+
 void GenOnlineStatsInterface::MarkPlayerStatsCacheStale(int64_t userID)
 {
 	PlayerStatsCacheEntry& entry = GetOrCreatePlayerStatsCacheEntry(userID);
 	entry.lastRefreshAt = {};
 	entry.lastAccessAt = std::chrono::steady_clock::now();
 	entry.cacheRevision = ++m_nextStatsCacheRevision;
+	entry.statsVersion = ++m_nextStatsVersion;
 	NetworkLog(ELogVerbosity::LOG_DEBUG, "[StatsCache] Marked stats stale for user %lld", userID);
 }
 
@@ -416,12 +423,15 @@ bool GenOnlineStatsInterface::TryCachePlayerStats(const PSPlayerStats& stats, ui
 	entry.lastRefreshAt = std::chrono::steady_clock::now();
 	entry.lastAccessAt = entry.lastRefreshAt;
 	entry.hasStats = true;
+	entry.statsVersion = ++m_nextStatsVersion;
 	NetworkLog(ELogVerbosity::LOG_DEBUG, "[StatsCache] Cached stats for user %d", stats.id);
 	return true;
 }
 
 // The last match result, kept so it can be sent again for fresh upload URLs.
 static uint64_t s_resultMatchID = 0;
+// The human players of the last match, whose cached stats the result makes stale.
+static std::vector<int64_t> s_resultPlayers;
 static std::string s_resultPath;
 static std::string s_resultBody;
 
@@ -500,12 +510,18 @@ static void SendMatchResult(uint64_t currentMatchID, bool bRetry)
 				return;
 			}
 
-			// The service counts the result into the stats of the player, so the cached own stats are fetched again.
+			// The service counts the result into the stats of the player, so the cached own stats are fetched again. The stats of the
+			// other players of the match change too, so lists fetch theirs again when they show them.
 			GenOnlineAuthInterface* pAuthInterface = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 			GenOnlineStatsInterface* pStatsInterface = GenOnlineServicesManager::GetInterface<GenOnlineStatsInterface>();
 			if (pAuthInterface != nullptr && pStatsInterface != nullptr && pAuthInterface->GetUserID() != -1)
 			{
 				const int64_t localUserID = pAuthInterface->GetUserID();
+				for (const int64_t player : s_resultPlayers)
+				{
+					if (player != localUserID)
+						pStatsInterface->MarkPlayerStatsCacheStale(player);
+				}
 				pStatsInterface->MarkPlayerStatsCacheStale(localUserID);
 				pStatsInterface->findPlayerStatsByID(localUserID, [](bool, PSPlayerStats) {}, EStatsRequestPolicy::BYPASS_CACHE_FORCE_REQUEST);
 			}
@@ -594,6 +610,16 @@ void GenOnlineStatsInterface::CommitMyOutcome(ScoreKeeper* pScoreKeeper, bool bW
 
 		int resolvedSide = -1;
 		GenOnlineGame* myGame = pLobbyInterface->GetCurrentGame();
+		s_resultPlayers.clear();
+		if (myGame != nullptr)
+		{
+			for (Int i = 0; i < MAX_SLOTS; ++i)
+			{
+				const int64_t player = myGame->getUserOfSlot(i);
+				if (player > 0)
+					s_resultPlayers.push_back(player);
+			}
+		}
 
 		    if (myGame != nullptr)
 			{

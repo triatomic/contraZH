@@ -184,6 +184,10 @@ Bool TransitionWindow::init()
 	}
 
 	m_transition = getTransitionForStyle( m_style );
+#if defined(GENONLINE)
+	if( !m_transition )
+		return FALSE;
+#endif
 	m_transition->init(m_win);
 
 	// TheSuperHackers @fix Mauller 15/05/2025 Link TransitionWindow to the GameWindow so the GameWindow can unlink itself when it is destroyed

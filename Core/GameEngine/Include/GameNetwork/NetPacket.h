@@ -83,5 +83,9 @@ protected:
 	UnsignedShort		m_lastCommandID;
 	UnsignedByte		m_lastPlayerID;
 	UnsignedByte		m_lastCommandType;
+#if defined(GENONLINE)
+	SlotMaskType		m_lastRelay;
+#else
 	UnsignedByte		m_lastRelay;
+#endif
 };

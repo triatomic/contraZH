@@ -1111,11 +1111,19 @@ void NetFileAnnounceCommandMsg::setFileID(UnsignedShort fileID) {
 	m_fileID = fileID;
 }
 
+#if defined(GENONLINE)
+SlotMaskType NetFileAnnounceCommandMsg::getPlayerMask() const {
+#else
 UnsignedByte NetFileAnnounceCommandMsg::getPlayerMask() const {
+#endif
 	return m_playerMask;
 }
 
+#if defined(GENONLINE)
+void NetFileAnnounceCommandMsg::setPlayerMask(SlotMaskType playerMask) {
+#else
 void NetFileAnnounceCommandMsg::setPlayerMask(UnsignedByte playerMask) {
+#endif
 	m_playerMask = playerMask;
 }
 

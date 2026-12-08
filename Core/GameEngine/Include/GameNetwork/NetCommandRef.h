@@ -56,8 +56,13 @@ public:
 	void setNext(NetCommandRef *next);
 	void setPrev(NetCommandRef *prev);
 
+#if defined(GENONLINE)
+	void setRelay(SlotMaskType relay);
+	SlotMaskType getRelay() const;
+#else
 	void setRelay(UnsignedByte relay);
 	UnsignedByte getRelay() const;
+#endif
 
 	time_t getTimeLastSent() const;
 	void setTimeLastSent(time_t timeLastSent);
@@ -80,7 +85,11 @@ protected:
 	NetCommandMsg *m_msg;
 	NetCommandRef *m_next;
 	NetCommandRef *m_prev;
+#if defined(GENONLINE)
+	SlotMaskType m_relay; ///< Need this in the command reference since the relay value will be different depending on where this particular reference is being sent.
+#else
 	UnsignedByte m_relay; ///< Need this in the command reference since the relay value will be different depending on where this particular reference is being sent.
+#endif
 	time_t m_timeLastSent;
 	Bool m_wasResent; ///< An ack for a resent command cannot tell which copy it answers, so it gives no latency sample.
 #if defined(GENONLINE)
@@ -203,7 +212,11 @@ inline void NetCommandRef::setRetried(Bool retried)
 /**
  * Set the send relay for this reference of the command.
  */
+#if defined(GENONLINE)
+inline void NetCommandRef::setRelay(SlotMaskType relay)
+#else
 inline void NetCommandRef::setRelay(UnsignedByte relay)
+#endif
 {
 	m_relay = relay;
 }
@@ -211,7 +224,11 @@ inline void NetCommandRef::setRelay(UnsignedByte relay)
 /**
  * Return the send relay for this refreence of the command.
  */
+#if defined(GENONLINE)
+inline SlotMaskType NetCommandRef::getRelay() const
+#else
 inline UnsignedByte NetCommandRef::getRelay() const
+#endif
 {
 	return m_relay;
 }

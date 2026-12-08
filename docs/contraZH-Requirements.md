@@ -11,7 +11,7 @@ see [Generals Online](contraZH-Generals-Online.md).
 
 | File | Needed | Without it |
 |---|---|---|
-| `genonline_zerohour@2026.11.0.gpk` | Yes | GenOnline menus and art missing |
+| `genonline_zerohour@2026.12.1.gpk` | Yes | GenOnline menus and art missing |
 | `discord-rpc.dll` | Optional | No Discord rich presence |
 | `CrashReportHandler.exe` | Only with `GENONLINE_SENTRY_DSN` set | No crash reports. Contra's builds leave the DSN empty, so they never use it |
 

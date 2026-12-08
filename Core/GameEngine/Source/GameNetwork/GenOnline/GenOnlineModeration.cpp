@@ -19,6 +19,7 @@
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeNoticeText.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeObserverChat.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 #include "GameNetwork/LANAPICallbacks.h"
@@ -28,9 +29,12 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <set>
 #include <stdexcept>
 #include <windows.h>
+#if defined(_WIN32)
 #include <shellapi.h>
+#endif
 
 namespace
 {
@@ -213,6 +217,7 @@ namespace
 {
 	GenOnlineRealtime::ChatMute s_ownChatMute;
 	GenOnlineRealtime::ChatMuteList s_memberChatMutes;
+	std::set<int64_t> s_observerChatEveryone;
 	GenOnlineRealtime::MatchReportLedger s_matchReports;
 	GenOnlineRealtime::MatchChatMirrorLimit s_mirrorLimit;
 
@@ -255,10 +260,28 @@ void SetMemberChatMute(int64_t userID, const std::optional<std::string>& mutedUn
 	s_memberChatMutes.Set(userID, GenOnlineRealtime::ChatMuteFromField(mutedUntil));
 }
 
+bool IsMemberChatMuted(int64_t userID)
+{
+	return s_memberChatMutes.IsMuted(userID, UtcNowMs());
+}
+
+void SetMemberObserverChatEveryone(int64_t userID, bool bAllowed)
+{
+	if (bAllowed)
+	{
+		s_observerChatEveryone.insert(userID);
+	}
+	else
+	{
+		s_observerChatEveryone.erase(userID);
+	}
+}
+
 void ClearChatMutes()
 {
 	s_ownChatMute = GenOnlineRealtime::ChatMute();
 	s_memberChatMutes.Clear();
+	s_observerChatEveryone.clear();
 }
 
 bool IsOnlineMatch()
@@ -273,6 +296,17 @@ std::wstring OwnMatchChatBlockedText()
 		return std::wstring();
 	}
 	return from_utf8(GenOnlineRealtime::MutedSendText(s_ownChatMute, GenOnlineLocalTimeText));
+}
+
+bool ShowsMatchChatLineFromSlot(int slot, bool bLocalObserver, bool bFromObserver)
+{
+	const bool bMarked = IsOnlineMatch() && s_observerChatEveryone.count(TheGenOnlineGame->getUserOfSlot(slot)) > 0;
+	return GenOnlineRealtime::ShowsMatchChatLine(bLocalObserver, bFromObserver, bMarked);
+}
+
+bool LocalObserverChatsToEveryone()
+{
+	return IsOnlineMatch() && GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_OBSERVER_CHAT_EVERYONE);
 }
 
 bool DropsIncomingMatchChatFromSlot(int slot, bool bFromLocalPlayer)
@@ -298,7 +332,11 @@ namespace
 		{
 			return std::wstring();
 		}
+#if !defined(_WIN32)
+		return (std::filesystem::path(root) / (GenOnlineServicesManager::GetEnvironment() == GenOnlineServicesManager::EEnvironment::TEST ? "chat_filter_env_test.json" : "chat_filter.json")).wstring();
+#else
 		return root + (GenOnlineServicesManager::GetEnvironment() == GenOnlineServicesManager::EEnvironment::TEST ? L"\\chat_filter_env_test.json" : L"\\chat_filter.json");
+#endif
 	}
 
 	// The last good list on disk lets the filter work offline and before the first download.
@@ -314,7 +352,11 @@ namespace
 		{
 			return;
 		}
+#if !defined(_WIN32)
+		std::ifstream file(std::filesystem::path(path), std::ios::binary);
+#else
 		std::ifstream file(path, std::ios::binary);
+#endif
 		const std::string body((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 		if (!body.empty() && GenOnlineChatFilterList::Parse(body, s_chatFilterList))
 		{
@@ -333,17 +375,29 @@ namespace
 		std::filesystem::create_directories(GenOnlineClientFile::RootFolder(), ec);
 		const std::wstring tempPath = path + L".tmp";
 		{
+#if !defined(_WIN32)
+			std::ofstream file(std::filesystem::path(tempPath), std::ios::binary | std::ios::trunc);
+#else
 			std::ofstream file(tempPath, std::ios::binary | std::ios::trunc);
+#endif
 			file.write(body.data(), static_cast<std::streamsize>(body.size()));
 			if (!file.good())
 			{
 				return;
 			}
 		}
+#if !defined(_WIN32)
+		std::filesystem::rename(tempPath, path, ec);
+		if (ec)
+		{
+			std::filesystem::remove(tempPath, ec);
+		}
+#else
 		if (MoveFileExW(tempPath.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) == 0)
 		{
 			DeleteFileW(tempPath.c_str());
 		}
+#endif
 	}
 
 	void FetchChatFilterList(bool bBypassCache)
@@ -579,19 +633,6 @@ void ToggleUserBlock(int64_t userID)
 	{
 		pSocial->IgnoreUser(userID);
 	}
-}
-
-GenOnlineRealtime::StaffMenu StaffActionsForSlot(int slot)
-{
-	const GameSlot* pSlot = IsOnlineMatch() ? TheGenOnlineGame->getConstSlot(slot) : nullptr;
-	if (pSlot == nullptr || !pSlot->isHuman() || TheGameLogic->isInReplayGame())
-	{
-		return GenOnlineRealtime::StaffMenu();
-	}
-	const int64_t localUserID = TheGenOnlineGame->getUserOfSlot(TheGenOnlineGame->getLocalSlotNum());
-	return GenOnlineRealtime::StaffMenuFor(TheGenOnlineGame->getUserOfSlot(slot), localUserID,
-		GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_KICK), GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_MUTE),
-		GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_BAN));
 }
 
 int64_t UserOfMatchSlot(int slot)

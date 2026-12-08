@@ -52,6 +52,9 @@
 #include "GameClient/DebugDisplay.h"	// for AudioDebugDisplay
 #include "GameClient/GameText.h"
 #include "GameClient/MetaEvent.h"
+#if defined(GENONLINE)
+#include "GameClient/GenOnlineDefaultKeys.h"
+#endif
 
 #include "GameLogic/GameLogic.h" // for TheGameLogic->getFrame()
 
@@ -179,6 +182,17 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "DECREASE_OBSERVER_STATS_FONT",                           GameMessage::MSG_META_DECREASE_OBSERVER_STATS_FONT },
 	{ "INCREASE_OBSERVER_NOTIFICATION_FONT",                    GameMessage::MSG_META_INCREASE_OBSERVER_NOTIFICATION_FONT },
 	{ "DECREASE_OBSERVER_NOTIFICATION_FONT",                    GameMessage::MSG_META_DECREASE_OBSERVER_NOTIFICATION_FONT },
+	{ "TOGGLE_QUICK_OPTIONS",                                   GameMessage::MSG_META_TOGGLE_QUICK_OPTIONS },
+	{ "TOGGLE_COMMUNICATOR",                                    GameMessage::MSG_META_TOGGLE_COMMUNICATOR },
+	{ "TOGGLE_NETWORK_DETAILS",                                 GameMessage::MSG_META_TOGGLE_NETWORK_DETAILS },
+	{ "ALT_TOGGLE_COMMUNICATOR",                                GameMessage::MSG_META_ALT_TOGGLE_COMMUNICATOR },
+	{ "CAMERA_PITCH_STEP_UP",                                   GameMessage::MSG_META_CAMERA_PITCH_STEP_UP },
+	{ "CAMERA_PITCH_STEP_DOWN",                                 GameMessage::MSG_META_CAMERA_PITCH_STEP_DOWN },
+	{ "ALT_CAMERA_PITCH_STEP_UP",                               GameMessage::MSG_META_ALT_CAMERA_PITCH_STEP_UP },
+	{ "ALT_CAMERA_PITCH_STEP_DOWN",                             GameMessage::MSG_META_ALT_CAMERA_PITCH_STEP_DOWN },
+	{ "CAMERA_ZOOM_STEP_IN",                                    GameMessage::MSG_META_CAMERA_ZOOM_STEP_IN },
+	{ "CAMERA_ZOOM_STEP_OUT",                                   GameMessage::MSG_META_CAMERA_ZOOM_STEP_OUT },
+	{ "TOGGLE_ALL_INTERFACE",                                   GameMessage::MSG_META_TOGGLE_ALL_INTERFACE },
 #endif
 	{ "BEGIN_PATH_BUILD",													GameMessage::MSG_META_BEGIN_PATH_BUILD },
 	{ "END_PATH_BUILD",														GameMessage::MSG_META_END_PATH_BUILD },
@@ -1072,46 +1086,30 @@ void MetaMap::generateMetaMap()
 	// but is not recommended, because it will cause key mapping conflicts with original game languages.
 
 #if defined(GENONLINE)
+	for (const GenOnlineDefaultKey& key : GenOnlineDefaultKeys)
 	{
-		MetaMapRec* map = TheMetaMap->getMetaMapRec(GameMessage::MSG_META_INCREASE_OBSERVER_NOTIFICATION_FONT);
+		MetaMapRec* map = TheMetaMap->getMetaMapRec(key.meta);
 		if (map->m_key == MK_NONE)
 		{
-			map->m_key = MK_RIGHT;
+			map->m_key = key.key;
 			map->m_transition = DOWN;
-			map->m_modState = SHIFT;
-			map->m_usableIn = COMMANDUSABLE_GAME;
-		}
-	}
-	{
-		MetaMapRec* map = TheMetaMap->getMetaMapRec(GameMessage::MSG_META_DECREASE_OBSERVER_NOTIFICATION_FONT);
-		if (map->m_key == MK_NONE)
-		{
-			map->m_key = MK_LEFT;
-			map->m_transition = DOWN;
-			map->m_modState = SHIFT;
-			map->m_usableIn = COMMANDUSABLE_GAME;
-		}
-	}
+			map->m_modState = key.modState;
+			map->m_usableIn = key.usableIn;
+			map->m_category = CATEGORY_GO;
 
-	{
-		MetaMapRec* map = TheMetaMap->getMetaMapRec(GameMessage::MSG_META_INCREASE_OBSERVER_STATS_FONT);
-		if (map->m_key == MK_NONE)
-		{
-			map->m_key = MK_UP;
-			map->m_transition = DOWN;
-			map->m_modState = SHIFT;
-			map->m_usableIn = COMMANDUSABLE_GAME;
-		}
-	}
-	{
-
-		MetaMapRec* map = TheMetaMap->getMetaMapRec(GameMessage::MSG_META_DECREASE_OBSERVER_STATS_FONT);
-		if (map->m_key == MK_NONE)
-		{
-			map->m_key = MK_DOWN;
-			map->m_transition = DOWN;
-			map->m_modState = SHIFT;
-			map->m_usableIn = COMMANDUSABLE_GAME;
+			// Insert and Shift+F10 stay with the communicator and the network stats, and the power keys move the control bar toggle to Shift+F9.
+			if (key.meta == GameMessage::MSG_META_TOGGLE_QUICK_OPTIONS)
+			{
+				map->m_modState = SHIFT;
+			}
+			else if (key.meta == GameMessage::MSG_META_TOGGLE_NETWORK_DETAILS)
+			{
+				map->m_key = MK_NONE;
+			}
+			else if (key.meta == GameMessage::MSG_META_TOGGLE_ALL_INTERFACE)
+			{
+				map->m_modState = CTRL;
+			}
 		}
 	}
 #endif

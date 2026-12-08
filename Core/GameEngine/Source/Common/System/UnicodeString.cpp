@@ -45,7 +45,11 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "Common/CriticalSection.h"
+#if defined(GENONLINE)
+#include "ICU/utf8.h"
+#else
 #include "WWLib/utf8.h"
+#endif
 
 
 // -----------------------------------------------------

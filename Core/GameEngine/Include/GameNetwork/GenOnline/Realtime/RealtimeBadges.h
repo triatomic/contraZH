@@ -22,11 +22,35 @@
 
 #include "GameNetwork/GenOnline/Realtime/RealtimeMessages.h"
 
+#include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace GenOnlineRealtime
 {
+
+// The highest staff rank of the badges, 0 for no badges. Empty when a badge has no rank, as from an older service, so the rank is unknown.
+inline std::optional<int64_t> StaffRankOf(const BadgeMap& definitions, const std::vector<std::string>& badges)
+{
+	int64_t rank = 0;
+	for (const std::string& badge : badges)
+	{
+		auto it = definitions.find(badge);
+		if (it == definitions.end() || !it->second.rank.has_value())
+		{
+			return std::nullopt;
+		}
+		rank = (std::max)(rank, *it->second.rank);
+	}
+	return rank;
+}
+
+// Staff act only on a user of a strictly lower rank, as the service checks. An unknown rank leaves the check to the service.
+inline bool MayModerateRank(const std::optional<int64_t>& actorRank, const std::optional<int64_t>& targetRank)
+{
+	return !actorRank.has_value() || !targetRank.has_value() || *actorRank > *targetRank;
+}
 
 inline int BadgeHexDigit(char c)
 {
@@ -87,6 +111,28 @@ inline std::string FirstBadgeTag(const BadgeMap& definitions, const std::vector<
 		}
 	}
 	return std::string();
+}
+
+// The text of a role tag box: the ASCII letters and digits of the badge tag in capitals, so "★★GO STAFF★★" reads "GO STAFF".
+inline std::string RoleTagText(const std::string& tag)
+{
+	std::string text;
+	for (char c : tag)
+	{
+		if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9'))
+		{
+			text += (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
+		}
+		else if (c == ' ' && !text.empty() && text.back() != ' ')
+		{
+			text += ' ';
+		}
+	}
+	while (!text.empty() && text.back() == ' ')
+	{
+		text.pop_back();
+	}
+	return text;
 }
 
 // "[TAG] Name", or the bare name without a tag.

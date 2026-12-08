@@ -41,8 +41,10 @@ class STLSpecialAlloc;
 //--------------------------------------------------------------------------------- System Includes
 
 #if defined(GENONLINE)
+#if defined(_WIN32)
 // GenOnline's network headers need winsock2 ahead of the winsock.h that windows.h pulls in
 #include <winsock2.h>
+#endif
 #endif
 #include <windows.h>
 

@@ -1755,6 +1755,28 @@ static inline int CheckForApocalypse( ScoreKeeper *s, const char* szWeapon )
 	return 0;
 }
 
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 28/11/2026 A layout with fewer rows than slots has no row windows for the rest.
+static Bool scoreRowExists( Int pos )
+{
+	static const char *const rowNames[] = {
+		"ScoreScreen.wnd:StaticTextPlayer%d", "ScoreScreen.wnd:StaticTextObserver%d", "ScoreScreen.wnd:StaticTextUnitsBuilt%d",
+		"ScoreScreen.wnd:StaticTextUnitsLost%d", "ScoreScreen.wnd:StaticTextUnitsDestroyed%d",
+		"ScoreScreen.wnd:StaticTextBuildingsBuilt%d", "ScoreScreen.wnd:StaticTextBuildingsLost%d",
+		"ScoreScreen.wnd:StaticTextBuildingsDestroyed%d", "ScoreScreen.wnd:StaticTextResources%d",
+		"ScoreScreen.wnd:GameWindowWinner%d"
+	};
+	for (Int n = 0; n < (Int)(sizeof(rowNames) / sizeof(rowNames[0])); ++n)
+	{
+		AsciiString winName;
+		winName.format(rowNames[n], pos);
+		if (TheWindowManager->winGetWindowFromId( parent, TheNameKeyGenerator->nameToKey( winName ) ) == nullptr)
+			return FALSE;
+	}
+	return TRUE;
+}
+
+#endif
 /** Populate the various windows with the information about the game based on each player's score
 		keeper. */
 //-------------------------------------------------------------------------------------------------
@@ -1762,6 +1784,10 @@ void populatePlayerInfo( Player *player, Int pos)
 {
 	if(!player || pos < 0 || pos >= MAX_SLOTS)
 		return;
+#if defined(GENONLINE)
+	if (!scoreRowExists(pos))
+		return;
+#endif
 	Color color = player->getPlayerColor();
 	ScoreKeeper *scoreKpr = player->getScoreKeeper();
 	if(!scoreKpr)
@@ -3055,6 +3081,10 @@ void hideWindows( Int pos )
 	GameWindow *win;
 	for( Int i = pos; i < MAX_SLOTS; ++i)
 	{
+#if defined(GENONLINE)
+		if (!scoreRowExists(i))
+			continue;
+#endif
 
 		// set the player name
 		winName.format("ScoreScreen.wnd:StaticTextPlayer%d", i);
@@ -3139,6 +3169,10 @@ void setObserverWindows( Player *player, Int i )
 {
 	if(!player || i < 0 || i >= MAX_SLOTS)
 		return;
+#if defined(GENONLINE)
+	if (!scoreRowExists(i))
+		return;
+#endif
 	AsciiString winName;
 	GameWindow *win;
 

@@ -63,6 +63,12 @@ static GameWindow *winMapPreview = nullptr;
 // GenOnline @feature arcticdolphin 08/11/2026 Search, filters and favourites replace the system and user map tabs.
 static MapSelectList mapSelectList;
 static MapSelectFilter mapSelectFilter;
+
+// GenOnline @feature arcticdolphin 28/11/2026 The rows of the screen are the slots of the game, its layout has no rows past them.
+static Int lanSlots()
+{
+	return (TheLAN && TheLAN->GetMyGame()) ? TheLAN->GetMyGame()->getSlotCount() : GENONLINE_RETAIL_SLOTS;
+}
 #else
 static NameKeyType radioButtonSystemMapsID = NAMEKEY_INVALID;
 static NameKeyType radioButtonUserMapsID = NAMEKEY_INVALID;
@@ -127,7 +133,11 @@ static void NullifyControls()
 		winMapPreview->winSetUserData(nullptr);
 		winMapPreview = nullptr;
 	}
+#if defined(GENONLINE)
+	for (Int i=0; i<lanSlots(); ++i)
+#else
 	for (Int i=0; i<MAX_SLOTS; ++i)
+#endif
 	{
 		buttonMapStartPosition[i] = nullptr;
 	}
@@ -184,7 +194,11 @@ void LanMapSelectMenuInit( WindowLayout *layout, void *userData )
 #endif
 
 	AsciiString tmpString;
+#if defined(GENONLINE)
+	for (Int i = 0; i < lanSlots(); i++)
+#else
 	for (Int i = 0; i < MAX_SLOTS; i++)
+#endif
 	{
 		tmpString.format("LanMapSelectMenu.wnd:ButtonMapStartPosition%d", i);
 		buttonMapStartPositionID[i] = TheNameKeyGenerator->nameToKey( tmpString );
