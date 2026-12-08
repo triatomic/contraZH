@@ -1146,26 +1146,28 @@ protected:
 
 			for (Int i = 0; i < m_count; i++ )
 			{
+				Coord3D newPos;
+				Real radius = m_radius.getValue();
+				Real angle = GameClientRandomValueReal(0.0f, 2.0f * PI);
+
+				newPos.x = primary->x + offset.x + radius * cos(angle);
+				newPos.y = primary->y + offset.y + radius * sin(angle);
+				newPos.z = primary->z;
+
+				// Checked at the spawn point before the system exists, so a skipped one leaves nothing at the map origin.
+				Real refHeight;
+				if (needExactCheck) {
+					FXSurfaceInfo info;
+					if (!isAllowedSurface(&newPos, &info, m_allowedSurfaceType, m_minAllowedHeight, m_maxAllowedHeight)) {
+						continue;
+					}
+
+					refHeight = info.m_isWater ? info.m_waterHeight : info.m_groundHeight;
+				}
+
 				ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(tmp);
 				if (sys)
 				{
-					Coord3D newPos;
-					Real radius = m_radius.getValue();
-					Real angle = GameClientRandomValueReal(0.0f, 2.0f * PI);
-
-					newPos.x = primary->x + offset.x + radius * cos(angle);
-					newPos.y = primary->y + offset.y + radius * sin(angle);
-
-					Real refHeight;
-					if (needExactCheck) {
-						FXSurfaceInfo info;
-						if (!isAllowedSurface(primary, &info, m_allowedSurfaceType, m_minAllowedHeight, m_maxAllowedHeight)) {
-							continue;
-						}
-
-						refHeight = info.m_isWater ? info.m_waterHeight : info.m_groundHeight;
-					}
-
 					if (m_createAtGroundHeight) {
 						if (needExactCheck) {
 							newPos.z = refHeight + offset.z + m_height.getValue();
