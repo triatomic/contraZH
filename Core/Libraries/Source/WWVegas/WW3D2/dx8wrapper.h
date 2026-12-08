@@ -302,6 +302,7 @@ public:
 	static void Do_Onetime_Device_Dependent_Shutdowns();
 
 	static bool Is_Device_Lost() { return IsDeviceLost; }
+	static bool Is_Device_Removed() { return IsDeviceRemoved; }
 	static bool Is_Initted() { return IsInitted; }
 
 	static bool Has_Stencil ();
@@ -757,6 +758,7 @@ protected:
 
 	static bool								IsInitted;
 	static bool								IsDeviceLost;
+	static bool								IsDeviceRemoved;	///< The adapter is gone, so no reset brings the device back
 #if defined(GENONLINE)
 	static bool								DeviceResetFailed;	///< Until a Reset() succeeds the device only takes TestCooperativeLevel, Reset and Release
 #endif

@@ -82,7 +82,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 
 ## Not taken from v2026.12.1
 
-- The D3D9Ex backend and the vendored d3d8to9 (`21294fa170`, `9ed3a2bc1e`, `eff623d50e`): `dx8wrapper`, `textureloader.cpp`, `Win32GameEngine.cpp`, `Win32Mouse.cpp` and `GenOnline/cmake/core-ww3d2.cmake` stay the fork's, and `GenOnline/thirdparty/d3d8to9`, `genonline-d3d8to9.cmake`, its license, its notice and `GenOnline/docs/render-backend.md` are not imported (user, 2026-12-08). The `render.backend`, `render.fullscreen_mode` and vsync fields of `GenOnlineSettings` are read and saved but nothing uses them.
+- The D3D9Ex backend and the vendored d3d8to9 (`21294fa170`, `9ed3a2bc1e`, `eff623d50e`): `dx8wrapper`, `textureloader.cpp`, `Win32GameEngine.cpp`, `Win32Mouse.cpp` and `GenOnline/cmake/core-ww3d2.cmake` stay the fork's, and `GenOnline/thirdparty/d3d8to9`, `genonline-d3d8to9.cmake`, its license, its notice and `GenOnline/docs/render-backend.md` are not imported (user, 2026-12-08). The `render.backend`, `render.fullscreen_mode` and vsync fields of `GenOnlineSettings` are read and saved but nothing uses them. Its removed-device quit is rewritten on the fork's renderer for both builds: `DX8Wrapper::Is_Device_Removed` is set on `D3DERR_DEVICEREMOVED` and `W3DDisplay::draw` shows a message and quits, while `D3DERR_DEVICEHUNG` keeps the fork's reset.
 - `IMAGE_STATUS_SAMPLE_EDGES` in `Image.h` and its use in `W3DDisplay.cpp`.
 - The kit health bars and unit info (`b7139a4090`, `c2b4b13cf3`), as above.
 - GenOnline's rebuilt Options menu (`5ffa2dbb43`, `868d47eb1d`) in `OptionsMenu.cpp`: the resolution list's item data, the text scale rebuild, the detail combo and slider hooks. Only the new hook signatures are taken.

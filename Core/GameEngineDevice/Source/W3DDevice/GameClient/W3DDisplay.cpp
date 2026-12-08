@@ -57,6 +57,7 @@ static void drawFramerateBar();
 #include "Common/PlayerList.h"
 #include "Common/StartupTiming.h"
 #include "Common/ThingTemplate.h"
+#include "Common/GameEngine.h"
 #include "Common/GameLOD.h"
 #include "Common/DrawModule.h"
 #include "GameLogic/AIPathfind.h"
@@ -2352,6 +2353,20 @@ void W3DDisplay::draw()
 
 	if (TheGlobalData->m_headless)
 		return;
+
+	// A removed device takes no reset, so the game says why and quits.
+	if (DX8Wrapper::Is_Device_Removed())
+	{
+		static Bool told = FALSE;
+		if (!told)
+		{
+			told = TRUE;
+			::MessageBoxA(ApplicationHWnd, "The graphics device was removed or its driver stopped responding, so the game has to close. Updating the graphics driver often helps.",
+				"Graphics device", MB_OK | MB_ICONERROR | MB_TOPMOST);
+			TheGameEngine->setQuitting(TRUE);
+		}
+		return;
+	}
 
 #if defined(GENONLINE)
 	updateStartupSplash();

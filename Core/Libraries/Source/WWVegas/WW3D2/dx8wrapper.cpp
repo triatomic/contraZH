@@ -172,6 +172,7 @@ unsigned							DX8Wrapper::_MainThreadID								= 0;
 bool								DX8Wrapper::CurrentDX8LightEnables[4];
 D3DLIGHT8						DX8Wrapper::CurrentDX8Lights[4];
 bool								DX8Wrapper::IsDeviceLost;
+bool								DX8Wrapper::IsDeviceRemoved = false;
 #if defined(GENONLINE)
 bool								DX8Wrapper::DeviceResetFailed = false;
 #endif
@@ -2148,6 +2149,12 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 				RENDER_LOG(("DX8Wrapper::End_Scene is resetting the device."));
 				Reset_Device();
 			}
+#if defined(BUILD_WITH_D3D9)
+			else if (hr==D3DERR_DEVICEREMOVED) {
+				DX8_ErrorCode(hr);
+				IsDeviceRemoved=true;
+			}
+#endif
 			else {
 				// Sleep it not active
 				ThreadClass::Sleep_Ms(200);
@@ -2162,6 +2169,10 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 			DX8_ErrorCode(hr);
 			RENDER_LOG(("DX8Wrapper::End_Scene is resetting the device after a GPU timeout."));
 			Reset_Device();
+		}
+		else if (hr==D3DERR_DEVICEREMOVED) {
+			DX8_ErrorCode(hr);
+			IsDeviceRemoved=true;
 		}
 		// D3D9Ex reports a covered or minimized window with this success code
 		else if (hr!=S_PRESENT_OCCLUDED) {
