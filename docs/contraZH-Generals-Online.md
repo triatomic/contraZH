@@ -103,7 +103,7 @@ Rebindable under **GO** in Options > Hotkeys; `Hotkeys.ini` names them by comman
 | Shift+F11 | `TAKE_SCREENSHOT_ALT` | JPEG screenshot, a second key beside F12 |
 | Shift+F5 | `TOGGLE_BUDDY_OVERLAY` | Open or close the communicator: the in-game panel in a match, the buddy overlay in the menus |
 | Insert | `TOGGLE_BUDDY_OVERLAY_ALT` | Same, second key |
-| ` | `ALT_TOGGLE_COMMUNICATOR` | Same, GenOnline's own key |
+| none | `ALT_TOGGLE_COMMUNICATOR` | Same, a spare command |
 | Tab | `TOGGLE_COMMUNICATOR` | Same, in the menus only |
 | Shift+Insert | `TOGGLE_QUICK_OPTIONS` | Open or close the Quick Options tab of the in-game panel |
 | none | `TOGGLE_NETWORK_DETAILS` | Show or hide the detailed network table |
@@ -113,6 +113,7 @@ Rebindable under **GO** in Options > Hotkeys; `Hotkeys.ini` names them by comman
 
 Notes:
 * GenOnline's own defaults are Insert for Quick Options, Shift+F10 for the network table and Shift+F9 for the interface. Contra moves them, because Insert and Shift+F10 were already GO keys here and Shift+F9 is where the special power keys move the control bar toggle.
+* GenOnline's own default for `ALT_TOGGLE_COMMUNICATOR` is `, which Contra leaves to its Special Powers button.
 
 A key only one command can have. When another command already uses a GO default, that command keeps
 it, and the Hotkeys screen marks the clash in red. The offline build skips these commands when it

@@ -1097,12 +1097,12 @@ void MetaMap::generateMetaMap()
 			map->m_usableIn = key.usableIn;
 			map->m_category = CATEGORY_GO;
 
-			// Insert and Shift+F10 stay with the communicator and the network stats, and the power keys move the control bar toggle to Shift+F9.
+			// Insert and Shift+F10 stay with the communicator and the network stats, ` with Contra's Special Powers button, and the power keys move the control bar toggle to Shift+F9.
 			if (key.meta == GameMessage::MSG_META_TOGGLE_QUICK_OPTIONS)
 			{
 				map->m_modState = SHIFT;
 			}
-			else if (key.meta == GameMessage::MSG_META_TOGGLE_NETWORK_DETAILS)
+			else if (key.meta == GameMessage::MSG_META_TOGGLE_NETWORK_DETAILS || key.meta == GameMessage::MSG_META_ALT_TOGGLE_COMMUNICATOR)
 			{
 				map->m_key = MK_NONE;
 			}
