@@ -1104,7 +1104,10 @@ void MetaMap::generateMetaMap()
 			}
 			else if (key.meta == GameMessage::MSG_META_TOGGLE_NETWORK_DETAILS || key.meta == GameMessage::MSG_META_ALT_TOGGLE_COMMUNICATOR)
 			{
+				// A command with no key but a usable state fires when a modifier key goes down.
 				map->m_key = MK_NONE;
+				map->m_modState = NONE;
+				map->m_usableIn = COMMANDUSABLE_NONE;
 			}
 			else if (key.meta == GameMessage::MSG_META_TOGGLE_ALL_INTERFACE)
 			{
