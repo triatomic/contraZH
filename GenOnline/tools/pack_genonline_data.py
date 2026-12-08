@@ -22,13 +22,15 @@ DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
 CORE = os.path.join(DATA, "core")
 GAMES = ("zerohour", "generals")
 
-# Shell menus the mod of an overlay owns. The pack mounts its menus above every BIG, so it leaves these out and the mod's BIGs supply them.
+# Files the mod of an overlay owns. The pack mounts its menus above every BIG and its ZZ_ image files load last, so it leaves these out and the mod's BIGs supply them.
 OVERLAY_OMITS = {
     "contra": (
         "Window\\Menus\\MainMenu.wnd",
         "Window\\Menus\\OptionsMenu.wnd",
         "Window\\Menus\\SkirmishGameOptionsMenu.wnd",
         "Window\\Menus\\LanGameOptionsMenu.wnd",
+        "Data\\INI\\MappedImages\\HandCreated\\ZZ_GenOnline_MainMenuRuler.INI",
+        "Art\\Textures\\GenOnline_MainMenuRuler.tga",
     ),
 }
 

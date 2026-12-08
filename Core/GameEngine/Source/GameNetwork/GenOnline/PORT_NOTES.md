@@ -113,7 +113,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp`, `GenOnlinePopupHostGame.cpp` | Limit Armies box hidden and unchecked in both games |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
-| `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus out; docstring names the game folder as the pack's place |
+| `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images out; docstring names the game folder as the pack's place |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
@@ -128,6 +128,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - The client signs in as `genonline_zerohour`, version `2026.12.1`, with the fork's exe CRC and Contra's INI CRC. Whether the service admits it is unknown.
 - The service can require anti-cheat per lobby; the built-in one is a stub that reports identifier 0.
 - The data pack replaces the mod's shell menus with GenOnline's, except the four in `OVERLAY_OMITS` of `pack_genonline_data.py` (main, options, skirmish and LAN options), which the Contra pack leaves to the mod's BIGs. A mod menu that gains fork controls later joins that list.
+- `OVERLAY_OMITS` also leaves out `ZZ_GenOnline_MainMenuRuler.INI` and its texture, the wide blue ruler v2026.12.1 puts behind every Zero Hour menu, so the mod's `MainMenuRuler` stays (user, 2026-12-08). GenOnline's Zero Hour layouts are framed on the wide ruler's box (30, 41, 770, 560); the mod's ruler draws its line at 41 and 759, so GenOnline's screens reach 11 units past it on each side.
 - On the `GENONLINE` side `BIGFileSystem.cpp` finds the Generals folder with `GenOnlineGameFolder::FindGeneralsFolderForZeroHour`, which wants `INI.big`, `Textures.big`, `W3D.big`, `Terrain.big` and `Maps.big` there and no Zero Hour archives. Not checked against a Contra install.
 - v2026.12.1 was built but never run: the in-game panel, the 12 slot lobby with the Rules tab, and the key changes are untested.
 - Fork features still active on the `GENONLINE` side inside simulation code, each a possible desync against official clients: `TheCommandSequence->update()` in `GameLogic.cpp`, the `countKill` gate and OnKill modules in `Object.cpp`, `aiAttackPosition(self->getPosition())` in `FireWeaponPower.cpp`, the production speed multiplier in `Upgrade.cpp`, and INI-gated changes in `AIGroup.cpp` and `AIStates.cpp`.

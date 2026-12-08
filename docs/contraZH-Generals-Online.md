@@ -44,6 +44,7 @@ The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
 * The `contra` pack leaves out `MainMenu.wnd`, `OptionsMenu.wnd`, `SkirmishGameOptionsMenu.wnd` and
 `LanGameOptionsMenu.wnd`, so those come from Contra's BIGs or loose files. The list is
 `OVERLAY_OMITS` in `pack_genonline_data.py`.
+* It also leaves out GenOnline's wide blue menu border (`ZZ_GenOnline_MainMenuRuler.INI` and its texture), so the menus keep Contra's border.
 
 GenOnline keeps its settings in `%LOCALAPPDATA%\genonline\settings.client.json`, beside its login,
 logs and crash dumps.
