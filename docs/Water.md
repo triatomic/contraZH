@@ -10,7 +10,8 @@ Shader model 3 cards draw the full look. Twelve wind waves are summed for every 
 its own heading, length and speed, so the surface never repeats and changes shape as it travels. The
 water runs from a turquoise shallow colour to a deep blue with depth, caustics play on the seabed in
 the shallows, the tall crests glow, foam lines roll in to the shore, and small sun sparkles twinkle
-beside the broad glint. `ShaderWaterTexturePattern` brings the water texture's pattern back. Shader
+beside the broad glint. `ShaderWaterTextureTint` shifts the colour to the hue of the map's water
+texture, and `ShaderWaterTexturePattern` brings the texture's pattern back. Shader
 model 2.0a cards keep the water texture and two wave layers.
 
 ## Pages

@@ -27,8 +27,9 @@
 //
 // RICH marks the ps_3_0 builds. They sum wind waves per pixel, each with its own heading, length
 // and speed, so the surface never tiles and changes shape as it travels. The water's colour runs
-// from ShaderWaterShallowColor to ShaderWaterDeepColor with depth, and ShaderWaterTexturePattern
-// brings back the water texture's pattern. Caustics play on the seabed, the crests glow and break
+// from ShaderWaterShallowColor to ShaderWaterDeepColor with depth, ShaderWaterTextureTint shifts it
+// to the water texture's hue, and ShaderWaterTexturePattern brings back the texture's pattern.
+// Caustics play on the seabed, the crests glow and break
 // into whitecaps, foam lines roll in to the shore, and two fine ripple layers give the sun its sparkles.
 // The vertex shader's openness calms the waves, swell and sparkles of enclosed water.
 
@@ -88,7 +89,7 @@ float4 DepthMapping  : register(c25);  // xy = stored scene depth of a point at 
 #endif
 #if RICH
 float4 DeepColor     : register(c26);  // w = caustic strength
-float4 WaveShading   : register(c27);  // x = how much the waves light the water colour, y = crest glow, z = whitecaps
+float4 WaveShading   : register(c27);  // x = how much the waves light the water colour, y = crest glow, z = whitecaps, w = texture tint
 float4 SparkleColor  : register(c28);  // sun colour times sparkle strength, w = specular power
 float4 RichParams    : register(c29);  // x = 1 / world units a pixel at which the fine ripples keep their size, 0 keeps it always, y = how much of the texture's pattern shows,
                                        // z = 1 where shadows leave the reflections alone, w = 1 where shadows soften with depth and sway with the ripples
@@ -429,7 +430,9 @@ float4 main(PsIn input) : COLOR
     float3 waterColor = lerp(ShallowColor.rgb, DeepColor.rgb, 1.0f - exp(-depth * 0.085f)) * pattern;
     // Light passing through the tall crests shows the shallow colour in them.
     float crest = smoothstep(0.52f, 0.80f, waves.z) * calm;
-    float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + ShallowColor.rgb * (crest * WaveShading.y)) * input.Diffuse.rgb * shade;
+    // The texture's average gives its hue alone, so the tint leaves the water as bright as it was.
+    float3 tint = lerp(1.0f, waterMean.rgb / max(dot(waterMean.rgb, 1.0f / 3.0f), 0.01f), WaveShading.w);
+    float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + ShallowColor.rgb * (crest * WaveShading.y)) * tint * input.Diffuse.rgb * shade;
 #else
     float3 body = water.rgb * input.Diffuse.rgb * shade;
 #endif

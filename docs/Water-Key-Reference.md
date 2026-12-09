@@ -44,6 +44,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `RadarWaterColor` | RGB | `R:140 G:140 B:255` | `0` - `255` each **(hard)** | Colour of water on the radar. |
 | `SkyboxTextureN` | texture | `TSMorningN.tga` | - | North face of the skybox, which shader water reflects. Also `SkyboxTextureE`, `S`, `W` and `T` (top), defaulting to `TSMorningE.tga` and so on. |
 | `ShaderWaterTexturePattern` | number | `0.1` | `0` - `1` **(hard)** | How much of the water texture's pattern shows over the water colour. `0` is the plain colour, `1` the full pattern. Shader model 3 only. |
+| `ShaderWaterTextureTint` | number | `0.25` | `0` - `1` **(hard)** | How far the water texture's average hue tints the water colour. `0` keeps the colour keys alone. The tint keeps the water's brightness. Shader model 3 only. |
 | `ShaderWaterFoamDepth` | number | `6` | `0` - `30` | Depth where shore foam fades out. `0` turns foam off, crest foam included. |
 | `ShaderWaterShoreFoamDepth` | number | `3.0` | `0.1` **(hard)** - `10` | Sets where the shoreline foam lines start, about `3.7` times this depth. Shader model 3 only. |
 | `ShaderWaterShoreFoamSurge` | number | `0.4` | `0` - `0.9` **(hard)** | How often a shoreline foam line rolls in. `0` holds the lines still. |

@@ -107,6 +107,7 @@ const FieldParse WaterTransparencySetting::m_waterTransparencySettingFieldParseT
 	{ "ShaderWaterSparkleSize",			parseRetiredKey,				nullptr,			0 },
 	{ "ShaderWaterSparkleSpread",		parseRetiredKey,				nullptr,			0 },
 	{ "ShaderWaterTexturePattern",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTexturePattern ) },
+	{ "ShaderWaterTextureTint",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTextureTint ) },
 	{ "ShaderWaterAutoMeasure",			INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterAutoMeasure ) },
 	{ "ShaderWaterOpenReach",			INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterOpenReach ) },
 	{ "ShaderWaterEnclosedCalm",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterEnclosedCalm ) },

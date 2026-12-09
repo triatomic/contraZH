@@ -61,6 +61,9 @@ line. 0 gives a hard shore edge. `ShaderWaterClarity` scales it. Same key as the
 water when `ShaderWaterOpacity` is 0.)
 * `ShaderWaterTexturePattern = 0.1` - (How much of `StandingWaterTexture`'s pattern shows over the water
 colour, 0 to 1. The pattern keeps the water colour as its average. Shader model 3 only.)
+* `ShaderWaterTextureTint = 0.25` - (How far the average hue of `StandingWaterTexture` tints the water
+colour, 0 to 1, so a map with a green or brown water texture gets greener or browner water. The tint
+keeps the water as bright as it was. 0 leaves the colour keys alone. Shader model 3 only.)
 * `ShaderWaterCrestGlow = 0.35` - (How much of the shallow colour shows in the tall crests, as light
 passing through them. 0 turns it off. Shader model 3 only.)
 * `ShaderWaterWhitecaps = 0.0` - (Foam on the highest crests of water more than 6 units deep. 0 turns

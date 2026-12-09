@@ -1451,7 +1451,7 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Vector4 richShallow(shallowSet ? shallowColor.red : 30.0f / 255.0f, shallowSet ? shallowColor.green : 199.0f / 255.0f, shallowSet ? shallowColor.blue : 192.0f / 255.0f,
 		WATER_FRESNEL_EXPONENT);
 	const Vector4 waveShading(max(TheWaterTransparency->m_shaderWaterWaveShading, 0.0f) * 4.5f, max(TheWaterTransparency->m_shaderWaterCrestGlow, 0.0f),
-		max(TheWaterTransparency->m_shaderWaterWhitecaps, 0.0f), 0.0f);
+		max(TheWaterTransparency->m_shaderWaterWhitecaps, 0.0f), WWMath::Clamp(TheWaterTransparency->m_shaderWaterTextureTint));
 
 	// The wind waves, each 1.27 times shorter and 0.73 the height of the one before, heading within the spread of the wind.
 	// Short waves travel slower than long ones, so each phase comes off the water clock on its own, in double precision.

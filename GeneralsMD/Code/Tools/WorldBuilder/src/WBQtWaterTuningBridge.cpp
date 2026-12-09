@@ -105,6 +105,8 @@ namespace
 			"Foam on the highest crests of deep water, on shader model 3 cards. 0 turns it off."),
 		WATER_REAL("ShaderWaterTexturePattern", m_shaderWaterTexturePattern, 0.0f, 1.0f, 0.01f, 1,
 			"How much of the water texture's pattern shows over the water colour. 0 is the plain colour, 1 the full pattern."),
+		WATER_REAL("ShaderWaterTextureTint", m_shaderWaterTextureTint, 0.0f, 1.0f, 0.01f, 1,
+			"How far the water texture's average hue tints the water colour, on shader model 3 cards. 0 keeps the colour keys alone."),
 		WATER_REAL("ShaderWaterOpenReach", m_shaderWaterOpenReach, 1.0f, 2550.0f, 10.0f, 1,
 			"World units from shore at which water counts as fully open. The enclosed look fades into the open look over this distance."),
 		WATER_REAL("ShaderWaterStochasticSize", m_shaderWaterStochasticSize, 0.0f, 1000.0f, 1.0f, 1,
