@@ -239,6 +239,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	m_indicatorColor(0),
 	m_ai(nullptr),
 	m_physics(nullptr),
+	m_production(nullptr),
 	m_geometryInfo(tt->getTemplateGeometryInfo()),
 	m_containedBy(nullptr),
 	m_xferContainedByID(INVALID_ID),
@@ -549,6 +550,11 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 			DEBUG_ASSERTCRASH(m_physics == nullptr, ("You should never have more than one Physics module (%s)",getTemplate()->getName().str()));
 			m_physics = (PhysicsBehavior*)newMod;
 		}
+
+		if (m_production == nullptr)
+		{
+			m_production = newMod->getProductionUpdateInterface();
+		}
 	}
 
 	if (m_ai && !m_tempWeaponBonusHelper)
@@ -756,6 +762,7 @@ Object::~Object()
 	// note, do NOT free these, there are just a shadow copy!
 	m_ai = nullptr;
 	m_physics = nullptr;
+	m_production = nullptr;
 
 	// delete any modules present
 	for (BehaviorModule** b = m_behaviors; *b; ++b)
@@ -6899,24 +6906,11 @@ void Object::clearLeechRangeModeForAllWeapons()
 }
 
 // ------------------------------------------------------------------------------------------------
-/** Search our update modules for a production update interface and return it if one is found */
+/** Our production update interface, if one of our modules has one */
 // ------------------------------------------------------------------------------------------------
 ProductionUpdateInterface* Object::getProductionUpdateInterface()
 {
-	ProductionUpdateInterface *pui;
-
-	// tell our update modules that we intend to do this special power.
-	for( BehaviorModule** u = m_behaviors; *u; ++u )
-	{
-
-		pui = (*u)->getProductionUpdateInterface();
-		if( pui )
-			return pui;
-
-	}
-
-	return nullptr;
-
+	return m_production;
 }
 
 // ------------------------------------------------------------------------------------------------
