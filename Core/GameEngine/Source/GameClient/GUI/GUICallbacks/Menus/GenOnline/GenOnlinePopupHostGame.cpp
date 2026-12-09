@@ -661,9 +661,8 @@ static void GenOnlineSaveLobbyEdit(const UnicodeString &name)
 
 	const Bool friendsOnly = GadgetCheckBoxIsChecked(checkBoxFriendsOnly);
 
-	const Bool typedNameChanged = !name.isEmpty() && name.compare(s_nameAtOpen) != 0;
-	UnicodeString taggedName;
-	const Bool nameChanged = ForkIniCheckPopupEditedName(typedNameChanged ? &name : nullptr, taggedName);
+	const Bool nameChanged = !name.isEmpty() && name.compare(s_nameAtOpen) != 0;
+	const UnicodeString taggedName = ForkIniCheckPopupName(name);
 	const Bool accessChanged = friendsOnly != entry.friends_only;
 	if (nameChanged || accessChanged)
 	{

@@ -9,76 +9,16 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
-
-#define FORK_INI_TAG "[any INI]"
-
-static const char INI_TAG[] = FORK_INI_TAG;
-static const WideChar INI_TAG_SUFFIX[] = L" " FORK_INI_TAG;
-static const Int INI_TAG_LENGTH = sizeof(INI_TAG) - 1;
+#include "GameNetwork/GenOnline/GenOnlineForkIniTag.h"
 
 static GameWindow *s_check = nullptr;
 
 // The layout's length limit of the name entry, the only name length known to pass the service
 static Int s_nameLimit = 0;
 
-static Bool s_allowAtOpen = FALSE;
-static UnicodeString s_lobbyNameAtOpen;
-
-// The length of the name in front of the tag and its blanks, or -1 without a tag
-template <class Char>
-static Int nameLengthBeforeIniTag(const Char *name, Int length)
-{
-	while (length > 0 && name[length - 1] == ' ')
-	{
-		--length;
-	}
-	if (length < INI_TAG_LENGTH)
-	{
-		return -1;
-	}
-	for (Int i = 0; i < INI_TAG_LENGTH; ++i)
-	{
-		const Char c = name[length - INI_TAG_LENGTH + i];
-		if (c != (Char)tolower(INI_TAG[i]) && c != (Char)toupper(INI_TAG[i]))
-		{
-			return -1;
-		}
-	}
-	length -= INI_TAG_LENGTH;
-	while (length > 0 && name[length - 1] == ' ')
-	{
-		--length;
-	}
-	return length;
-}
-
-static UnicodeString nameWithoutIniTag(const UnicodeString &name)
-{
-	const Int length = nameLengthBeforeIniTag(name.str(), name.getLength());
-	if (length < 0)
-	{
-		return name;
-	}
-	UnicodeString base = name;
-	base.truncateTo(length);
-	return base;
-}
-
 static UnicodeString nameWithIniTag(const UnicodeString &name, Bool allow)
 {
-	UnicodeString tagged = nameWithoutIniTag(name);
-	if (!allow)
-	{
-		return tagged;
-	}
-	tagged.trim();
-	if (s_nameLimit > INI_TAG_LENGTH + 1)
-	{
-		tagged.truncateTo(s_nameLimit - (INI_TAG_LENGTH + 1));
-		tagged.trimEnd();
-	}
-	tagged.concat(INI_TAG_SUFFIX);
-	return tagged;
+	return UnicodeString(ForkIniTagApply(std::wstring(name.str()), allow != FALSE, s_nameLimit).c_str());
 }
 
 static Bool popupAllows()
@@ -88,7 +28,7 @@ static Bool popupAllows()
 
 Bool ForkLobbyAllowsIniMismatch(const std::string &lobbyName)
 {
-	return nameLengthBeforeIniTag(lobbyName.c_str(), (Int)lobbyName.size()) >= 0;
+	return ForkIniTagNameLength(lobbyName.c_str(), (Int)lobbyName.size()) >= 0;
 }
 
 Bool ForkLobbyBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, const std::string &lobbyName)
@@ -104,8 +44,6 @@ void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *nameEntry, GameWindow 
 {
 	s_check = nullptr;
 	s_nameLimit = 0;
-	s_allowAtOpen = FALSE;
-	s_lobbyNameAtOpen.clear();
 	if (popup == nullptr || nameEntry == nullptr || checkAbove == nullptr || buttonLeft == nullptr || buttonRight == nullptr)
 	{
 		return;
@@ -158,27 +96,15 @@ void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *nameEntry, GameWindow 
 
 UnicodeString ForkIniCheckPopupOpenLobbyName(const UnicodeString &lobbyName)
 {
-	s_allowAtOpen = nameLengthBeforeIniTag(lobbyName.str(), lobbyName.getLength()) >= 0;
-	s_lobbyNameAtOpen = nameWithoutIniTag(lobbyName);
 	if (s_check != nullptr)
 	{
-		GadgetCheckBoxSetChecked(s_check, s_allowAtOpen);
+		GadgetCheckBoxSetChecked(s_check, ForkIniTagNameLength(lobbyName.str(), lobbyName.getLength()) >= 0);
+		s_check->winEnable(FALSE);
 	}
-	return s_lobbyNameAtOpen;
+	return nameWithIniTag(lobbyName, FALSE);
 }
 
 UnicodeString ForkIniCheckPopupName(const UnicodeString &typedName)
 {
 	return nameWithIniTag(typedName, popupAllows());
-}
-
-Bool ForkIniCheckPopupEditedName(const UnicodeString *typedName, UnicodeString &newName)
-{
-	const Bool allow = popupAllows();
-	if (typedName == nullptr && allow == s_allowAtOpen)
-	{
-		return FALSE;
-	}
-	newName = nameWithIniTag(typedName != nullptr ? *typedName : s_lobbyNameAtOpen, allow);
-	return TRUE;
 }

@@ -16,11 +16,9 @@ Bool ForkLobbyBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, const std::st
 // Adds the checkbox under checkAbove in the host popup and moves the two buttons down a row.
 void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *nameEntry, GameWindow *checkAbove, GameWindow *buttonLeft, GameWindow *buttonRight);
 
-// Ticks the box as the edited lobby has it and returns the lobby name without the tag.
+// Ticks the box as the edited lobby has it, locks it and returns the lobby name without the tag.
+// The choice stays as the lobby was created, because unticking cannot remove a player who is already inside.
 UnicodeString ForkIniCheckPopupOpenLobbyName(const UnicodeString &lobbyName);
 
 // The typed name with the tag the box asks for.
 UnicodeString ForkIniCheckPopupName(const UnicodeString &typedName);
-
-// The name an edit saves. typedName is null when the typed name is unchanged. FALSE when the box is unchanged too.
-Bool ForkIniCheckPopupEditedName(const UnicodeString *typedName, UnicodeString &newName);

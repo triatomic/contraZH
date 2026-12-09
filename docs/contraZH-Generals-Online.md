@@ -153,12 +153,14 @@ Note: GenOnline's own client never sends a lobby announcement, so the service ma
 
 ### Allow INI differences
 
-The Create Game and Edit Game popups get an **Allow INI differences** box. A lobby refuses a player
-whose INI files differ from the host's. With the box ticked, the lobby name ends in ` [any INI]`
-and this build lets such a player try to join. The executable must still match.
+The Create Game popup gets an **Allow INI differences** box. A lobby refuses a player whose INI
+files differ from the host's. With the box ticked, the lobby name ends in ` [INI]` and this build
+lets such a player try to join. The executable must still match.
 
 * The lobby list has no field for the choice, so the name tag carries it. The name and the tag
-together stay within the 24 characters of the name box, so a longer name is cut.
+together stay within the 24 characters of the name box, so a name over 18 characters is cut.
+* The choice is made when the lobby is created. Edit Game shows the box but locks it, because
+unticking could not remove a player who is already inside. A rename keeps the tag.
 * The game list shows a tagged lobby as joinable.
 * Different INI files can take the match out of sync.
 
