@@ -154,14 +154,16 @@ Note: GenOnline's own client never sends a lobby announcement, so the service ma
 ### Allow INI differences
 
 The Create Game popup gets an **Allow INI differences** box. A lobby refuses a player whose INI
-files differ from the host's. With the box ticked, the lobby name ends in ` [INI]` and this build
-lets such a player try to join. The executable must still match.
+files differ from the host's. With the box ticked, this build lets such a player try to join. The
+executable must still match.
 
-* The lobby list has no field for the choice, so the name tag carries it. The name and the tag
-together stay within the 24 characters of the name box, so a name over 18 characters is cut.
+* The lobby list has no field for the choice, so the lobby's Limit Armies setting carries it. The
+online build never limits armies, and the lobby name stays as typed.
 * The choice is made when the lobby is created. Edit Game shows the box but locks it, because
-unticking could not remove a player who is already inside. A rename keeps the tag.
-* The game list shows a tagged lobby as joinable.
+unticking could not remove a player who is already inside.
+* The game list shows such a lobby as joinable, and its details read **INI files: May differ**
+where the Armies line was.
+* Generals Online's own lobby views show such a lobby as one with limited armies.
 * Different INI files can take the match out of sync.
 
 Note: the Generals Online service also compares the build of each player with the lobby's. If it

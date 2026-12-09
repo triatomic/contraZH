@@ -303,17 +303,18 @@ void GenOnlinePopupHostGameInit( WindowLayout *layout, void *userData )
 			: TheGameText->FETCH_OR_SUBSTITUTE("GUI:CreateGame", L"Create Game"));
 	}
 
-	ForkIniCheckPopupInit(parentPopup, textEntryGameName, checkBoxUseStats, buttonCreateGame, buttonCancel);
+	ForkIniCheckPopupInit(parentPopup, checkBoxUseStats, buttonCreateGame, buttonCancel);
 
 	if (editMode)
 	{
 		const LobbyEntry &entry = pEditLobby->GetCurrentLobby();
 		GadgetButtonSetText(buttonCreateGame, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSaveGame", L"Save"));
-		GadgetTextEntrySetText(textEntryGameName, ForkIniCheckPopupOpenLobbyName(UnicodeString(from_utf8(entry.name).c_str())));
+		GadgetTextEntrySetText(textEntryGameName, UnicodeString(from_utf8(entry.name).c_str()));
 		s_nameAtOpen = GadgetTextEntryGetText(textEntryGameName);
 		s_nameAtOpen.trim();
 		GadgetTextEntrySetText(textEntryGamePassword, UnicodeString(from_utf8(entry.password).c_str()));
 		GadgetCheckBoxSetChecked(checkBoxFriendsOnly, entry.friends_only);
+		ForkIniCheckPopupLock(ForkLobbyAllowsIniMismatch(entry));
 		GadgetCheckBoxSetChecked(checkBoxUseStats, entry.track_stats);
 		GadgetCheckBoxSetChecked(checkBoxRequireEac, ParseAnticheatKind(entry.anticheat) == EAnticheatKind::Eac);
 
@@ -584,12 +585,11 @@ void GenOnlineCreateGame()
 	Bool useStats = GadgetCheckBoxIsChecked(checkBoxUseStats);
 	Bool bRequireEac = GadgetCheckBoxIsChecked(checkBoxRequireEac);
 
-	// A new lobby always allows observers and starts with the last army limit chosen in the lobby screen.
+	// A new lobby always allows observers. The army limit setting carries Allow INI differences.
 	const Bool bAllowObservers = TRUE;
-	Bool limitArmies = FALSE;
+	const Bool limitArmies = ForkIniCheckPopupAllows();
 	Bool limitSuperweapons = FALSE;
 #if RTS_ZEROHOUR
-	limitArmies = pref.getFactionsLimited();
 	limitSuperweapons = pref.getSuperweaponRestricted();
 #endif
 	const UnsignedInt startingCash = pref.getStartingCash().countMoney();
@@ -601,7 +601,7 @@ void GenOnlineCreateGame()
 		pref.write();
 	}
 
-	UnicodeString gameName = ForkIniCheckPopupName(GadgetTextEntryGetText(textEntryGameName));
+	UnicodeString gameName = GadgetTextEntryGetText(textEntryGameName);
 
 	const std::string passwd = GenOnlineLobbyPasswordWire(GadgetTextEntryGetText(textEntryGamePassword).str());
 
@@ -662,11 +662,10 @@ static void GenOnlineSaveLobbyEdit(const UnicodeString &name)
 	const Bool friendsOnly = GadgetCheckBoxIsChecked(checkBoxFriendsOnly);
 
 	const Bool nameChanged = !name.isEmpty() && name.compare(s_nameAtOpen) != 0;
-	const UnicodeString taggedName = ForkIniCheckPopupName(name);
 	const Bool accessChanged = friendsOnly != entry.friends_only;
 	if (nameChanged || accessChanged)
 	{
-		GenOnlineApplyLobbyDetails(nameChanged ? &taggedName : nullptr, accessChanged ? &friendsOnly : nullptr);
+		GenOnlineApplyLobbyDetails(nameChanged ? &name : nullptr, accessChanged ? &friendsOnly : nullptr);
 	}
 
 	// The password is known only when this client set it. After a host change or a restart an empty field means unchanged, and Remove password clears it.

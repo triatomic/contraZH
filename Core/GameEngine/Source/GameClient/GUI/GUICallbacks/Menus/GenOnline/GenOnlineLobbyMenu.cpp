@@ -1515,7 +1515,7 @@ static void JoinListedLobby(const LobbyEntry& Lobby, Bool bInvited)
 	}
 
 	// CRC Check
-	if (ForkLobbyBuildDiffers(Lobby.exe_crc, Lobby.ini_crc, Lobby.name))
+	if (ForkLobbyBuildDiffers(Lobby))
 	{
 		// Only Zero Hour knows the CRC of its unmodified INI files, so Generals shows the plain mismatch.
 #if defined(VANILLA_INI_CRC)

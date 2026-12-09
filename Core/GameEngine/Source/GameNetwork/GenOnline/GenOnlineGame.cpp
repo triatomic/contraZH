@@ -94,8 +94,8 @@ void GenOnlineGame::SyncWithLobby(LobbyEntry& lobby)
 	// superweapon
 	setSuperweaponRestriction(lobby.limit_superweapons);
 
-	// vanilla teams
-	setOldFactionsOnly(lobby.vanilla_teams);
+	// The fork never limits armies online, lobby.vanilla_teams carries Allow INI differences.
+	setOldFactionsOnly(FALSE);
 
 	// stats
 	setUseStats(lobby.track_stats);

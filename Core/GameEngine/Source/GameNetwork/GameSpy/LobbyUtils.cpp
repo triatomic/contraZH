@@ -767,7 +767,7 @@ static void gameTooltip(GameWindow *window,
 		value.format(L"%d", lobbyEntry.max_cam_height == 0 ? GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM : (Int)lobbyEntry.max_cam_height);
 		add(L"Camera height", value);
 #if !RTS_GENERALS
-		add(L"Armies", UnicodeString(lobbyEntry.vanilla_teams ? L"Limited" : L"Unlimited"));
+		add(L"INI files", UnicodeString(ForkLobbyAllowsIniMismatch(lobbyEntry) ? L"May differ" : L"Must match"));
 #endif
 		value.format(L"PLAYERS  %d / %d", lobbyEntry.current_players, lobbyEntry.max_players);
 		section(value);
@@ -897,7 +897,7 @@ static void gameTooltip(GameWindow *window,
 			lobbyEntry.friends_only ? L"Friends only" : L"Anyone", lobbyEntry.passworded ? L", password" : L"");
 		tooltip.concat(details);
 #if !RTS_GENERALS
-		details.format(L"\nArmies: %s", lobbyEntry.vanilla_teams ? L"Limited" : L"Unlimited");
+		details.format(L"\nINI files: %s", ForkLobbyAllowsIniMismatch(lobbyEntry) ? L"May differ" : L"Must match");
 		tooltip.concat(details);
 #endif
 	}
@@ -1227,8 +1227,8 @@ struct GameSortStruct
 #endif
 	{
 #if defined(GENONLINE)
-		const bool g1Join = !ForkLobbyBuildDiffers(g1.exe_crc, g1.ini_crc, g1.name);
-		const bool g2Join = !ForkLobbyBuildDiffers(g2.exe_crc, g2.ini_crc, g2.name);
+		const bool g1Join = !ForkLobbyBuildDiffers(g1);
+		const bool g2Join = !ForkLobbyBuildDiffers(g2);
 #else
 		// sort CRC mismatches to the bottom
 		Bool g1Good = (g1->getExeCRC() == TheGlobalData->m_exeCRC && g1->getIniCRC() == TheGlobalData->m_iniCRC);
@@ -1373,7 +1373,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 {
 #if defined(GENONLINE)
 	Color gameColor = GameSpyColor[GSCOLOR_GAME];
-	const bool sameBuild = !ForkLobbyBuildDiffers(lobbyInfo.exe_crc, lobbyInfo.ini_crc, lobbyInfo.name);
+	const bool sameBuild = !ForkLobbyBuildDiffers(lobbyInfo);
 	if (!sameBuild)
 	{
 		gameColor = GameSpyColor[GSCOLOR_GAME_CRCMISMATCH];

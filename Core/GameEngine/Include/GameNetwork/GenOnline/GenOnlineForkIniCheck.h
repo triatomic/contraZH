@@ -1,24 +1,28 @@
 #pragma once
 
-// The host's choice to let players with other INI files join. The lobby list has no field for it, so a tag at the end of the lobby name carries it.
-
-#include <string>
+// The host's choice to let players with other INI files join. The lobby list has no field for it, so the Limit Armies setting carries it: the fork hides that setting and never limits armies online.
 
 class GameWindow;
-class UnicodeString;
 
-// TRUE when the UTF-8 lobby name ends with the tag.
-Bool ForkLobbyAllowsIniMismatch(const std::string &lobbyName);
+template <class Lobby>
+Bool ForkLobbyAllowsIniMismatch(const Lobby &lobby)
+{
+	return lobby.vanilla_teams;
+}
 
-// TRUE when the local client fails the lobby's exe check, or its INI check in a lobby without the tag.
-Bool ForkLobbyBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, const std::string &lobbyName);
+// TRUE when the local client fails the exe check, or the INI check of a lobby that does not allow INI differences.
+Bool ForkBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, Bool allowsIniMismatch);
+
+template <class Lobby>
+Bool ForkLobbyBuildDiffers(const Lobby &lobby)
+{
+	return ForkBuildDiffers(lobby.exe_crc, lobby.ini_crc, ForkLobbyAllowsIniMismatch(lobby));
+}
 
 // Adds the checkbox under checkAbove in the host popup and moves the two buttons down a row.
-void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *nameEntry, GameWindow *checkAbove, GameWindow *buttonLeft, GameWindow *buttonRight);
+void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *checkAbove, GameWindow *buttonLeft, GameWindow *buttonRight);
 
-// Ticks the box as the edited lobby has it, locks it and returns the lobby name without the tag.
-// The choice stays as the lobby was created, because unticking cannot remove a player who is already inside.
-UnicodeString ForkIniCheckPopupOpenLobbyName(const UnicodeString &lobbyName);
+// Shows the edited lobby's choice and locks the box, because unticking cannot remove a player who is already inside.
+void ForkIniCheckPopupLock(Bool allows);
 
-// The typed name with the tag the box asks for.
-UnicodeString ForkIniCheckPopupName(const UnicodeString &typedName);
+Bool ForkIniCheckPopupAllows();

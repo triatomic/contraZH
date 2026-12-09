@@ -9,46 +9,25 @@
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
-#include "GameNetwork/GenOnline/GenOnlineForkIniTag.h"
 
 static GameWindow *s_check = nullptr;
 
-// The layout's length limit of the name entry, the only name length known to pass the service
-static Int s_nameLimit = 0;
-
-static UnicodeString nameWithIniTag(const UnicodeString &name, Bool allow)
-{
-	return UnicodeString(ForkIniTagApply(std::wstring(name.str()), allow != FALSE, s_nameLimit).c_str());
-}
-
-static Bool popupAllows()
-{
-	return s_check != nullptr && GadgetCheckBoxIsChecked(s_check);
-}
-
-Bool ForkLobbyAllowsIniMismatch(const std::string &lobbyName)
-{
-	return ForkIniTagNameLength(lobbyName.c_str(), (Int)lobbyName.size()) >= 0;
-}
-
-Bool ForkLobbyBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, const std::string &lobbyName)
+Bool ForkBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, Bool allowsIniMismatch)
 {
 	if (exeCRC != TheGlobalData->m_exeCRC)
 	{
 		return TRUE;
 	}
-	return iniCRC != TheGlobalData->m_iniCRC && !ForkLobbyAllowsIniMismatch(lobbyName);
+	return iniCRC != TheGlobalData->m_iniCRC && !allowsIniMismatch;
 }
 
-void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *nameEntry, GameWindow *checkAbove, GameWindow *buttonLeft, GameWindow *buttonRight)
+void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *checkAbove, GameWindow *buttonLeft, GameWindow *buttonRight)
 {
 	s_check = nullptr;
-	s_nameLimit = 0;
-	if (popup == nullptr || nameEntry == nullptr || checkAbove == nullptr || buttonLeft == nullptr || buttonRight == nullptr)
+	if (popup == nullptr || checkAbove == nullptr || buttonLeft == nullptr || buttonRight == nullptr)
 	{
 		return;
 	}
-	s_nameLimit = ((EntryData *)nameEntry->winGetUserData())->maxTextLen;
 
 	const NameKeyType id = TheNameKeyGenerator->nameToKey("PopupHostGame.wnd:CheckBoxAllowIniMismatch");
 	s_check = TheWindowManager->winGetWindowFromId(popup, id);
@@ -94,17 +73,16 @@ void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *nameEntry, GameWindow 
 	s_check->winSetTooltip(TheGameText->FETCH_OR_SUBSTITUTE("TOOLTIP:GOAllowIniMismatch", L"Players whose INI files differ from yours can join. The match can go out of sync."));
 }
 
-UnicodeString ForkIniCheckPopupOpenLobbyName(const UnicodeString &lobbyName)
+void ForkIniCheckPopupLock(Bool allows)
 {
 	if (s_check != nullptr)
 	{
-		GadgetCheckBoxSetChecked(s_check, ForkIniTagNameLength(lobbyName.str(), lobbyName.getLength()) >= 0);
+		GadgetCheckBoxSetChecked(s_check, allows);
 		s_check->winEnable(FALSE);
 	}
-	return nameWithIniTag(lobbyName, FALSE);
 }
 
-UnicodeString ForkIniCheckPopupName(const UnicodeString &typedName)
+Bool ForkIniCheckPopupAllows()
 {
-	return nameWithIniTag(typedName, popupAllows());
+	return s_check != nullptr && GadgetCheckBoxIsChecked(s_check);
 }
