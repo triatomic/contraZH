@@ -42,6 +42,24 @@
 class MapMetaDataReader
 {
 public:
+	// a cache entry may leave out any key, InitialCameraPosition included
+	MapMetaDataReader()
+		: m_numPlayers(0)
+		, m_isMultiplayer(FALSE)
+		, m_isOfficial(FALSE)
+		, m_filesize(0)
+		, m_CRC(0)
+	{
+		m_extent.zero();
+		m_timestamp.m_lowTimeStamp = 0;
+		m_timestamp.m_highTimeStamp = 0;
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+		{
+			m_waypoints[i].zero();
+		}
+		m_initialCameraPosition.zero();
+	}
+
 	Region3D m_extent;
 	Int m_numPlayers;
 	Bool m_isMultiplayer;

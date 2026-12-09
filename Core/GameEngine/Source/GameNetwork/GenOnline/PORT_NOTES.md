@@ -122,6 +122,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `Menus/GenOnline/GenOnlineInGamePanel.cpp` | the Options tooltip names Shift+Insert |
 | `GenOnline/cmake/third-party-notices.cmake` | no d3d8to9 notice |
 | `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
+| `GameClient/MapCacheJson.cpp` | `roundPosition` writes a NaN or infinite coordinate as 0, because nlohmann writes it as `null` and the reader then drops `mapcache.json` and re-parses every user map on each launch |
 
 ## Open
 

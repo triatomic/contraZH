@@ -114,6 +114,11 @@ static AsciiString fromJsonString( const std::string &text )
 //-------------------------------------------------------------------------------------------------
 static double roundPosition( Real value )
 {
+	// nlohmann writes NaN and infinity as null, and one null makes the reader drop the whole file
+	if (!std::isfinite(value))
+	{
+		return 0.0;
+	}
 	return floor(value * 100.0 + 0.5) / 100.0;
 }
 
