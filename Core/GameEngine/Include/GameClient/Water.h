@@ -96,14 +96,18 @@ class WaterTransparencySetting : public Overridable
 		Bool m_shaderWaterVirtualSun;	///< glints off a sun ahead of the camera instead of the map's sun
 		Real m_shaderWaterRefraction;	///< how far the waves bend the seabed, in screen fractions
 		Real m_shaderWaterWaveScale;	///< world units one wave tile covers
-		Real m_shaderWaterWaveStrength;	///< steepness of the waves
+		Real m_shaderWaterWaveStrength;	///< steepness of the waves, and their height on shader model 3 cards
 		Real m_shaderWaterFoamDepth;	///< depth where shore foam fades out
 		Real m_shaderWaterFoamStrength;	///< scales the foam's brightness
 		Real m_shaderWaterShoreFoamDepth;	///< depth the shoreline foam band reaches at the top of its surge
 		Real m_shaderWaterShoreFoamSurge;	///< share of the shoreline foam band the surge pulls back
 		Real m_shaderWaterClarity;		///< scales TransparentWaterDepth, higher sees deeper
 		Real m_shaderWaterOpacity;		///< opacity of deep water, 0 takes TransparentWaterMinOpacity
-		RGBColor m_shaderWaterDeepColor;	///< colour of deep water, negative takes the water texture's average
+		RGBColor m_shaderWaterDeepColor;	///< colour of deep water, negative takes the lagoon's
+		RGBColor m_shaderWaterShallowColor;	///< colour of shallow water and of the glow in the crests, negative takes the lagoon's
+		Real m_shaderWaterCaustics;		///< brightness of the caustics on the seabed, 0 turns them off
+		Real m_shaderWaterCrestGlow;	///< how much of the shallow colour shows in the tall crests
+		Real m_shaderWaterWhitecaps;	///< foam on the highest crests of deep water, 0 turns it off
 		Real m_shaderWaterWaveShading;	///< how much the waves light and shade the water's own colour
 		Real m_shaderWaterSparkle;		///< brightness of the small sun sparkles, 0 turns them off
 		Real m_shaderWaterTexturePattern;	///< how much of the water texture's pattern shows over the water colour, 0 to 1
@@ -149,7 +153,7 @@ class WaterTransparencySetting : public Overridable
 			m_shaderWaterVirtualSun = TRUE;
 			m_shaderWaterRefraction = 0.015f;
 			m_shaderWaterWaveScale = 160.0f;
-			m_shaderWaterWaveStrength = 0.2f;
+			m_shaderWaterWaveStrength = 0.38f;
 			m_shaderWaterFoamDepth = 6.0f;
 			m_shaderWaterFoamStrength = 0.15f;
 			m_shaderWaterShoreFoamDepth = 3.0f;
@@ -159,6 +163,12 @@ class WaterTransparencySetting : public Overridable
 			m_shaderWaterDeepColor.red = -1.0f;
 			m_shaderWaterDeepColor.green = -1.0f;
 			m_shaderWaterDeepColor.blue = -1.0f;
+			m_shaderWaterShallowColor.red = -1.0f;
+			m_shaderWaterShallowColor.green = -1.0f;
+			m_shaderWaterShallowColor.blue = -1.0f;
+			m_shaderWaterCaustics = 1.0f;
+			m_shaderWaterCrestGlow = 0.35f;
+			m_shaderWaterWhitecaps = 0.0f;
 			m_shaderWaterWaveShading = 0.1f;
 			m_shaderWaterSparkle = 0.6f;
 			m_shaderWaterTexturePattern = 0.1f;

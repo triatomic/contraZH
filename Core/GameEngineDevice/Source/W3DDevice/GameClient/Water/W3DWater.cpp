@@ -201,6 +201,15 @@ static ShaderClass shaderWaterShader(SC_SHADER_WATER);
 #define WATER_SPARKLE_POWER 600.0f		// specular power of the sparkles
 #define WATER_ZOOM_REFERENCE 0.3f		// world units a pixel covers at the zoom where the waves keep their ShaderWaterWaveScale size
 #define WATER_SPARKLE_DIP 12.0f			// degrees below the view's height the zoom compensated sparkle sun sits
+#define WATER_WIND_WAVES 12				// waves the ps_3_0 water sums per pixel, WAVE_COUNT in shaderwater.hlsl
+#define WATER_WIND_HEADING 60.0f		// degrees from the world's x axis the wind waves travel towards
+#define WATER_WIND_SPREAD 1.1f			// radians the waves' headings spread either side of the wind
+#define WATER_WIND_CHOP 0.25f			// how far each wave drags the ones after it, which sharpens the crests
+#define WATER_WIND_HEIGHT 16.7f			// world units of wave height per unit of ShaderWaterWaveStrength
+#define WATER_WIND_LONGEST 0.56f		// the longest wave's length, as a share of ShaderWaterWaveScale
+#define WATER_WIND_GRAVITY 16.0f		// world units a second squared, sets each wave's speed by its length
+#define WATER_FRESNEL_EXPONENT 2.6f		// below the physical 5, so a steep camera still sees the waves in the reflection
+#define WATER_CAUSTIC_CONTRAST 2.6f		// how far the caustic map's lines brighten the seabed at ShaderWaterCaustics 1
 #define CLIPMAP_CELLS 64			// cells along each side of one level, a multiple of 4
 #define CLIPMAP_FINEST_CELL 8.0f	// world units per cell of the finest level
 #define CLIPMAP_REACH 8000.0f		// world units the coarsest level reaches from the camera
@@ -684,6 +693,28 @@ static void Make_Tiling_Waves(UnsignedInt seed, Int count, Real lowest, Real hig
 	}
 }
 
+// A tiling web of caustic lines, 0 to 1, after joltz0r's water turbulence.
+static Real Caustic_Texel(Real u, Real v)
+{
+	const Real px = 2.0f * PI * u;
+	const Real py = 2.0f * PI * v;
+	Real ix = px;
+	Real iy = py;
+	Real sum = 1.0f;
+	for (Int n=0; n<4; n++)
+	{
+		const Real t = 3.0f * (1.0f - 3.5f / (Real)(n + 1));
+		const Real nextX = px + cosf(t - ix) + sinf(t + iy);
+		iy = py + sinf(t - iy) + cosf(t + ix);
+		ix = nextX;
+		const Real sx = sinf(ix + t) / 1.235f;
+		const Real sy = cosf(iy + t) / 1.235f;
+		sum += sqrtf(sx * sx * sy * sy / max(sx * sx + sy * sy, 0.000001f));
+	}
+	const Real line = 1.17f - powf(sum / 4.0f, 1.4f);
+	return min(powf(fabsf(line), 8.0f), 1.0f);
+}
+
 void WaterRenderObjClass::createNormalTexture()
 {
 #if defined(BUILD_WITH_D3D9)
@@ -778,6 +809,16 @@ void WaterRenderObjClass::createNormalTexture()
 		texels[i * 3 + 2] = WWMath::Clamp(texels[i * 3 + 2] * heightScale, -1.0f, 1.0f);
 	}
 
+	// The ps_3_0 water reads its seabed caustics from the blue channel.
+	Real *caustics = NEW Real[size * size];
+	for (Int y=0; y<size; y++)
+	{
+		for (Int x=0; x<size; x++)
+		{
+			caustics[y * size + x] = Caustic_Texel((Real)x / (Real)size, (Real)y / (Real)size);
+		}
+	}
+
 	const Int levels = m_normalTexture->Peek_D3D_Texture()->GetLevelCount();
 	Int levelSize = size;
 	for (Int level=0; level<levels; level++)
@@ -796,7 +837,8 @@ void WaterRenderObjClass::createNormalTexture()
 					const UnsignedInt r = (UnsignedInt)REAL_TO_INT((texel[0] * 0.5f + 0.5f) * 255.0f);
 					const UnsignedInt g = (UnsignedInt)REAL_TO_INT((texel[1] * 0.5f + 0.5f) * 255.0f);
 					const UnsignedInt a = (UnsignedInt)REAL_TO_INT((texel[2] * 0.5f + 0.5f) * 255.0f);
-					row[x] = 0x000000ff | (a << 24) | (r << 16) | (g << 8);
+					const UnsignedInt b = (UnsignedInt)REAL_TO_INT(caustics[y * levelSize + x] * 255.0f);
+					row[x] = b | (a << 24) | (r << 16) | (g << 8);
 				}
 			}
 			surface->Unlock();
@@ -816,6 +858,8 @@ void WaterRenderObjClass::createNormalTexture()
 						const Int src = (2 * y * levelSize + 2 * x) * 3 + c;
 						texels[(y * half + x) * 3 + c] = 0.25f * (texels[src] + texels[src + 3] + texels[src + levelSize * 3] + texels[src + levelSize * 3 + 3]);
 					}
+					const Int causticSrc = 2 * y * levelSize + 2 * x;
+					caustics[y * half + x] = 0.25f * (caustics[causticSrc] + caustics[causticSrc + 1] + caustics[causticSrc + levelSize] + caustics[causticSrc + levelSize + 1]);
 				}
 			}
 			levelSize = half;
@@ -823,6 +867,7 @@ void WaterRenderObjClass::createNormalTexture()
 	}
 
 	delete [] texels;
+	delete [] caustics;
 
 	m_normalTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	m_normalTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
@@ -1304,7 +1349,10 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Vector3 sceneLight(WWMath::Clamp(ambient.red + sunDiffuse.red), WWMath::Clamp(ambient.green + sunDiffuse.green), WWMath::Clamp(ambient.blue + sunDiffuse.blue));
 	const Real specular = TheWaterTransparency->m_shaderWaterSpecular;
 	const Vector4 sunColor(sceneLight.X * specular, sceneLight.Y * specular, sceneLight.Z * specular, WATER_FOAM_REACH);
-	const Vector4 skyTint(sceneLight.X, sceneLight.Y, sceneLight.Z, TheWaterTransparency->m_shaderWaterReflection);
+	// The ps_3_0 builds draw rivers always, and standing water unless the swell takes it.
+	const Bool rich = m_shaderWaterRichActive || (!river && m_shaderWaterSwellActive);
+	// Their gentler Fresnel curve reflects more at the same strength, so the strength comes down to match.
+	const Vector4 skyTint(sceneLight.X, sceneLight.Y, sceneLight.Z, TheWaterTransparency->m_shaderWaterReflection * (rich ? 0.733f : 1.0f));
 
 	Vector4 heightMapping(0.0f, 0.0f, 0.0f, 0.0f);
 	if (m_heightTexture != nullptr)
@@ -1324,7 +1372,8 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Real clearDepth = max(TheWaterTransparency->m_transparentWaterDepth * TheWaterTransparency->m_shaderWaterClarity * deepOpacity, 0.01f);
 	const Real foamDepth = TheWaterTransparency->m_shaderWaterFoamDepth;
 	const Vector4 waterParams(3.0f / clearDepth, deepOpacity, (foamDepth > 0.01f) ? 1.0f / foamDepth : 10000.0f, TheWaterTransparency->m_shaderWaterRefraction);
-	const Vector4 absorption(1.5f, 1.0f, 0.8f, shadowed ? 1.0f : 0.0f);
+	// The ps_3_0 water is far clearer and loses red much sooner, which turns the shallows turquoise.
+	const Vector4 absorption(rich ? 0.114f : 1.5f, rich ? 0.0333f : 1.0f, rich ? 0.0267f : 0.8f, shadowed ? 1.0f : 0.0f);
 
 	Vector4 shroudMapping(0.0f, 0.0f, 0.0f, 0.0f);
 	if (shroud != nullptr)
@@ -1390,11 +1439,40 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Vector4 surface((softEdgeDepth > 0.0f) ? 1.0f / softEdgeDepth : 10000.0f, hex.X, hex.Y, hex.Z);
 	DX8Wrapper::Set_Pixel_Shader_Constant(21, &surface, 1);
 
-	// The ps_3_0 water's colour, texture pattern, wave shading and sparkles. A negative deep colour keeps the water texture's average.
+	// The ps_3_0 water's colours, caustics, texture pattern, wave shading and sparkles. A negative colour takes the lagoon's.
 	const RGBColor &deepColor = TheWaterTransparency->m_shaderWaterDeepColor;
+	const RGBColor &shallowColor = TheWaterTransparency->m_shaderWaterShallowColor;
 	const Real sparkle = max(TheWaterTransparency->m_shaderWaterSparkle, 0.0f);
-	const Vector4 richDeep(max(deepColor.red, 0.0f), max(deepColor.green, 0.0f), max(deepColor.blue, 0.0f), (deepColor.red >= 0.0f) ? 1.0f : 0.0f);
-	const Vector4 waveShading(max(TheWaterTransparency->m_shaderWaterWaveShading, 0.0f), 0.0f, 0.0f, 0.0f);
+	const Bool deepSet = deepColor.red >= 0.0f;
+	const Bool shallowSet = shallowColor.red >= 0.0f;
+	const Vector4 richDeep(deepSet ? deepColor.red : 7.0f / 255.0f, deepSet ? deepColor.green : 62.0f / 255.0f, deepSet ? deepColor.blue : 107.0f / 255.0f,
+		max(TheWaterTransparency->m_shaderWaterCaustics, 0.0f) * WATER_CAUSTIC_CONTRAST);
+	const Vector4 richShallow(shallowSet ? shallowColor.red : 30.0f / 255.0f, shallowSet ? shallowColor.green : 199.0f / 255.0f, shallowSet ? shallowColor.blue : 192.0f / 255.0f,
+		WATER_FRESNEL_EXPONENT);
+	const Vector4 waveShading(max(TheWaterTransparency->m_shaderWaterWaveShading, 0.0f) * 4.5f, max(TheWaterTransparency->m_shaderWaterCrestGlow, 0.0f),
+		max(TheWaterTransparency->m_shaderWaterWhitecaps, 0.0f), 0.0f);
+
+	// The wind waves, each 1.27 times shorter and 0.73 the height of the one before, heading within the spread of the wind.
+	// Short waves travel slower than long ones, so each phase comes off the water clock on its own, in double precision.
+	Vector4 waves[2 * WATER_WIND_WAVES];
+	const Real firstFrequency = 2.0f * PI / (WATER_WIND_LONGEST * waveScale);
+	const Real heightTotal = (1.0f - powf(0.73f, (Real)WATER_WIND_WAVES)) / (1.0f - 0.73f);
+	const double seconds = (double)m_riverVOrigin / 0.06;
+	Real frequency = firstFrequency;
+	Real amplitude = 1.0f;
+	for (Int i=0; i<WATER_WIND_WAVES; i++)
+	{
+		const Real heading = DEG_TO_RADF(WATER_WIND_HEADING) + sinf((Real)i * 2.3999f + 0.6f) * WATER_WIND_SPREAD;
+		const Real phase = (Real)fmod((double)i * 1.7 - seconds * sqrt((double)(WATER_WIND_GRAVITY * frequency)), 2.0 * PI);
+		waves[2 * i].Set(cosf(heading) * frequency, sinf(heading) * frequency, phase, amplitude / heightTotal);
+		waves[2 * i + 1].Set(frequency / 0.7f, amplitude * WATER_WIND_CHOP * 0.84f / (firstFrequency * frequency), 0.0f, 0.0f);
+		frequency *= 1.27f;
+		amplitude *= 0.73f;
+	}
+	const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT, 0.0f, 0.0f, 0.0f);
+	DX8Wrapper::Set_Pixel_Shader_Constant(33, &richShallow, 1);
+	DX8Wrapper::Set_Pixel_Shader_Constant(34, &windShape, 1);
+	DX8Wrapper::Set_Pixel_Shader_Constant(35, waves, 2 * WATER_WIND_WAVES);
 	const Vector4 sparkleColor(sceneLight.X * sparkle, sceneLight.Y * sparkle, sceneLight.Z * sparkle, WATER_SPARKLE_POWER);
 	const Bool zoomCompensation = TheWaterTransparency->m_shaderWaterZoomCompensation;
 	const Vector4 richParams(zoomCompensation ? 1.0f / WATER_ZOOM_REFERENCE : 0.0f, WWMath::Clamp(TheWaterTransparency->m_shaderWaterTexturePattern),
@@ -1406,15 +1484,16 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	DX8Wrapper::Set_Pixel_Shader_Constant(29, &richParams, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(31, &sparkleSun, 1);
 
-	// The shoreline band follows the foam's strength, and a foam depth of 0 turns it off with the rest.
+	// The shoreline foam lines follow the foam's strength, and a foam depth of 0 turns them off with the rest.
+	// The surge key sets how often a line rolls in, 0.11 times a second at its default.
 	const Bool shoreFoam = TheGlobalData->m_shorelineFoam && foamDepth > 0.01f;
-	const Vector4 shoreFoamParams(shoreFoam ? min(foamStrength * 1.6f, 1.0f) : 0.0f, 1.0f / max(TheWaterTransparency->m_shaderWaterShoreFoamDepth, 0.1f),
-		WWMath::Clamp(TheWaterTransparency->m_shaderWaterShoreFoamSurge, 0.0f, 0.9f), 0.0f);
+	const Vector4 shoreFoamParams(shoreFoam ? min(foamStrength * 6.0f, 1.0f) : 0.0f, 1.0f / max(TheWaterTransparency->m_shaderWaterShoreFoamDepth, 0.1f),
+		WWMath::Clamp(TheWaterTransparency->m_shaderWaterShoreFoamSurge, 0.0f, 0.9f) * 0.275f, 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(32, &shoreFoamParams, 1);
 
-	// What enclosed water keeps of the open water's waves, broad layers and swell. Openness is 1 everywhere with the measure off.
+	// What enclosed water keeps of the open water's waves and swell. Openness is 1 everywhere with the measure off.
 	const Real calm = WWMath::Clamp(TheWaterTransparency->m_shaderWaterEnclosedCalm);
-	const Vector4 enclosed(1.0f - 0.6f * calm, 1.0f - 0.5f * calm, 1.0f - 0.8f * calm, 0.0f);
+	const Vector4 enclosed(1.0f - 0.6f * calm, 0.0f, 1.0f - 0.8f * calm, 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(30, &enclosed, 1);
 
 	// Standing water reads the scene's depth on stage 1 where the edge texture would be, and the white texture passes every test.

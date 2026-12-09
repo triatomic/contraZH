@@ -39,8 +39,14 @@ namespace
 	const int kSaveDelayMs = 400;
 	const int kSaveRetryMs = 1500;
 
-	// What a ticked ShaderWaterDeepColor starts from when Water.ini leaves it unset.
-	const float kDeepColorStart[3] = { 40.0f, 85.0f, 95.0f };
+	// What a ticked colour starts from when Water.ini leaves it unset, which is the game's own colour.
+	const float kDeepColorStart[3] = { 7.0f, 62.0f, 107.0f };
+	const float kShallowColorStart[3] = { 30.0f, 199.0f, 192.0f };
+
+	const float *colourStart(const QString &key)
+	{
+		return (key == QLatin1String("ShaderWaterShallowColor")) ? kShallowColorStart : kDeepColorStart;
+	}
 
 	enum
 	{
@@ -59,6 +65,7 @@ namespace
 			{ "ShaderWaterWaveStrength", "Ripple strength" },
 			{ "ShaderWaterSpecular", "Sun glint" },
 			{ "ShaderWaterDeepColor", "Deep colour" },
+			{ "ShaderWaterShallowColor", "Shallow colour" },
 			{ "ShaderWaterAutoMeasure", "Calm enclosed water automatically" },
 			{ "ShaderWaterZoomCompensation", "Keep ripple size when zooming" },
 			{ "TransparentWaterDepth", "Shore depth" },
@@ -96,7 +103,8 @@ namespace
 		{
 			return QString();
 		}
-		if (key == "ShaderWaterOpacity" || key == "ShaderWaterClarity" || key == "ShaderWaterDeepColor")
+		if (key == "ShaderWaterOpacity" || key == "ShaderWaterClarity" || key == "ShaderWaterDeepColor" ||
+			key == "ShaderWaterShallowColor" || key == "ShaderWaterCaustics")
 		{
 			return "Appearance";
 		}
@@ -674,9 +682,10 @@ void WBQtWaterTuningPanel::showRow(int r)
 		{
 			row.check->setChecked(row.inFile);
 			QPixmap swatch(60, 16);
-			swatch.fill(QColor(qBound(0, qRound((row.value[0] < 0.0f) ? kDeepColorStart[0] : row.value[0]), 255),
-				qBound(0, qRound((row.value[1] < 0.0f) ? kDeepColorStart[1] : row.value[1]), 255),
-				qBound(0, qRound((row.value[2] < 0.0f) ? kDeepColorStart[2] : row.value[2]), 255)));
+			const float *start = colourStart(row.key);
+			swatch.fill(QColor(qBound(0, qRound((row.value[0] < 0.0f) ? start[0] : row.value[0]), 255),
+				qBound(0, qRound((row.value[1] < 0.0f) ? start[1] : row.value[1]), 255),
+				qBound(0, qRound((row.value[2] < 0.0f) ? start[2] : row.value[2]), 255)));
 			row.colour->setIcon(QIcon(swatch));
 			break;
 		}
@@ -932,9 +941,10 @@ void WBQtWaterTuningPanel::onColourClicked()
 {
 	const int r = sender()->property("row").toInt();
 	Row &row = m_rows[r];
-	const QColor initial(qBound(0, qRound((row.value[0] < 0.0f) ? kDeepColorStart[0] : row.value[0]), 255),
-		qBound(0, qRound((row.value[1] < 0.0f) ? kDeepColorStart[1] : row.value[1]), 255),
-		qBound(0, qRound((row.value[2] < 0.0f) ? kDeepColorStart[2] : row.value[2]), 255));
+	const float *start = colourStart(row.key);
+	const QColor initial(qBound(0, qRound((row.value[0] < 0.0f) ? start[0] : row.value[0]), 255),
+		qBound(0, qRound((row.value[1] < 0.0f) ? start[1] : row.value[1]), 255),
+		qBound(0, qRound((row.value[2] < 0.0f) ? start[2] : row.value[2]), 255));
 	const QColor colour = QColorDialog::getColor(initial, this, settingLabel(row.key));
 	if (!colour.isValid())
 	{
@@ -1005,7 +1015,7 @@ void WBQtWaterTuningPanel::onCheckToggled(bool on)
 	{
 		if (row.value[c] < 0.0f)
 		{
-			row.value[c] = kDeepColorStart[c];
+			row.value[c] = colourStart(row.key)[c];
 		}
 	}
 	markChanged(r);

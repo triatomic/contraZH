@@ -25,9 +25,11 @@
 // HEX_TURN also turns each hex cell's pattern by its own angle, in the ps_3_0 builds, which
 // alone have the temps and slots for it.
 //
-// RICH marks the ps_3_0 builds. They colour the water by the water texture's average, or
-// ShaderWaterDeepColor, deepened by depth, with ShaderWaterTexturePattern bringing back the texture's
-// pattern. Four wave layers light that colour and add small sun sparkles beside the broad glint.
+// RICH marks the ps_3_0 builds. They sum wind waves per pixel, each with its own heading, length
+// and speed, so the surface never tiles and changes shape as it travels. The water's colour runs
+// from ShaderWaterShallowColor to ShaderWaterDeepColor with depth, and ShaderWaterTexturePattern
+// brings back the water texture's pattern. Caustics play on the seabed, the crests glow and break
+// into whitecaps, foam lines roll in to the shore, and two fine ripple layers give the sun its sparkles.
 // The vertex shader's openness calms the waves, swell and sparkles of enclosed water.
 
 #define DEPTH_TEST (!RIVER && (RICH || !PACKED))
@@ -39,7 +41,7 @@ sampler2D SceneDepth    : register(s1);   // the scene's INTZ depth, or white wh
 #else
 sampler2D EdgeTexture   : register(s1);
 #endif
-sampler2D NormalMap     : register(s2);
+sampler2D NormalMap     : register(s2);   // wave slopes in red and green, caustics in blue, swell height in alpha
 sampler2D ShroudTexture : register(s3);
 sampler2D HeightTexture : register(s4);
 sampler2D SceneTexture  : register(s5);
@@ -85,16 +87,20 @@ float4 SwellStep     : register(c24);  // x = world step for the slope
 float4 DepthMapping  : register(c25);  // xy = stored scene depth of a point at clip w, as x + y / w, z = twice the tangent of half the widest hex turn
 #endif
 #if RICH
-float4 DeepColor     : register(c26);  // w = 1 where it replaces the water texture's average colour
-float4 WaveShading   : register(c27);  // x = how much the waves light the water colour
+float4 DeepColor     : register(c26);  // w = caustic strength
+float4 WaveShading   : register(c27);  // x = how much the waves light the water colour, y = crest glow, z = whitecaps
 float4 SparkleColor  : register(c28);  // sun colour times sparkle strength, w = specular power
-float4 RichParams    : register(c29);  // x = 1 / world units a pixel at which the waves keep their size, 0 keeps it always, y = how much of the texture's pattern shows,
+float4 RichParams    : register(c29);  // x = 1 / world units a pixel at which the fine ripples keep their size, 0 keeps it always, y = how much of the texture's pattern shows,
                                        // z = 1 where shadows leave the reflections alone, w = 1 where shadows soften with depth and sway with the ripples
-float4 Enclosed      : register(c30);  // kept in enclosed water: x = wave strength, y = broad waves, z = swell
+float4 Enclosed      : register(c30);  // kept in enclosed water: x = wave strength, z = swell
 float4 SparkleSun    : register(c31);  // a sun ahead of the camera at the map sun's height, w = how far below the view to set it instead, 0 keeps the map's
 #if !RIVER
-float4 ShoreFoam     : register(c32);  // x = strength, 0 when off, y = 1 / depth the band reaches, z = share of the band the surge pulls back
+float4 ShoreFoam     : register(c32);  // x = strength, 0 when off, y = 1 / depth the foam lines start at, z = cycles a second they roll in
 #endif
+float4 ShallowColor  : register(c33);  // w = Fresnel exponent
+float4 WindShape     : register(c34);  // x = wave height in world units
+#define WAVE_COUNT 12
+float4 Waves[2 * WAVE_COUNT] : register(c35);  // per wave: xy = wave vector, z = phase, w = share of the height, then x = fade per world unit a pixel, y = drag
 #endif
 
 #include "shadowreceive.hlsli"
@@ -212,33 +218,36 @@ float2 HexWaveSlope(HexCells cells, float2 uv, float2 dx, float2 dy, float4 mean
 }
 
 #if RICH
-float2 Unturn(float2 v, float2 turn)
+// The wind waves at a world point: the surface's slope in xy and its height in z, 0 to 1.
+// Each wave drags the point the next ones read, which sharpens the crests where waves meet.
+// A wave shorter than a few pixels fades to its mean height, so nothing shimmers zoomed out.
+float3 WindWaves(float2 at, float pixel)
 {
-    return Turn(v, float2(turn.x, -turn.y));
+    float2 slope = 0.0f;
+    float height = 0.0f;
+    [unroll] for (int i=0; i<WAVE_COUNT; i++)
+    {
+        float4 wave = Waves[2 * i];
+        float4 rates = Waves[2 * i + 1];
+        float s;
+        float c;
+        sincos(dot(wave.xy, at) + wave.z, s, c);
+        float crest = exp(s - 1.0f);
+        float fade = saturate(1.43f - pixel * rates.x);
+        float push = crest * c * fade;
+        height += wave.w * lerp(0.466f, crest, fade);
+        slope += wave.xy * (push * wave.w);
+        at -= wave.xy * (push * rates.y);
+    }
+    return float3(slope, height);
 }
 
-// Wave slopes about their mean, with each hex cell turning the pattern and its slopes back into world space.
-// The drift comes before the turn, so the waves in every cell travel the same way.
-float2 HexSlopeTurned(HexCells cells, float2 uv, float2 drift, float2 dx, float2 dy, float4 mean)
+// The two fine ripple layers about their mean. They repeat too small and move too fast to show a pattern.
+float2 FineRipples(float2 uv, float2 dx, float2 dy, float time, float4 mean)
 {
-    uv += drift;
-    float2 sum = cells.weight.x * Unturn(tex2Dgrad(NormalMap, Turn(uv, cells.turn0) + cells.offset0, dx, dy).rg - mean.rg, cells.turn0);
-    sum += cells.weight.y * Unturn(tex2Dgrad(NormalMap, Turn(uv, cells.turn1) + cells.offset1, dx, dy).rg - mean.rg, cells.turn1);
-    sum += cells.weight.z * Unturn(tex2Dgrad(NormalMap, Turn(uv, cells.turn2) + cells.offset2, dx, dy).rg - mean.rg, cells.turn2);
-    return 2.0f * sum * cells.norm;
-}
-
-// The four wave layers at one size, about their mean: broad swells to fine chop, each drifting its own way.
-// The fine two skip the hex cells, since they repeat too small and move too fast to show a pattern.
-float2 RichWaves(HexCells cells, float2 uv, float2 dx, float2 dy, float time, float4 mean, float broadGain)
-{
-    float2 meanSlope = mean.rg * 2.0f - 1.0f;
-    float2 slope = 0.45f * HexSlopeTurned(cells, uv * 0.37f, time * float2(0.009f, -0.013f), dx * 0.37f, dy * 0.37f, mean);
-    slope += 0.35f * HexSlopeTurned(cells, uv, time * float2(0.031f, 0.017f), dx, dy, mean);
-    slope *= broadGain;
-    slope += 0.35f * (tex2Dgrad(NormalMap, uv * 2.7f + time * float2(-0.023f, 0.037f), dx * 2.7f, dy * 2.7f).rg * 2.0f - 1.0f - meanSlope);
-    slope += 0.25f * (tex2Dgrad(NormalMap, uv * 6.1f + time * float2(0.047f, 0.029f), dx * 6.1f, dy * 6.1f).rg * 2.0f - 1.0f - meanSlope);
-    return slope;
+    float2 slope = 0.35f * (tex2Dgrad(NormalMap, uv * 2.7f + time * float2(-0.023f, 0.037f), dx * 2.7f, dy * 2.7f).rg * 2.0f - 1.0f);
+    slope += 0.25f * (tex2Dgrad(NormalMap, uv * 6.1f + time * float2(0.047f, 0.029f), dx * 6.1f, dy * 6.1f).rg * 2.0f - 1.0f);
+    return slope - 0.6f * (mean.rg * 2.0f - 1.0f);
 }
 #endif
 
@@ -293,23 +302,28 @@ float4 main(PsIn input) : COLOR
     float2 riverSlope = tex2Dgrad(NormalMap, input.BaseUV * float2(1.0f, 2.0f), waveDx, waveDy).rg * 2.0f - 1.0f;
 #endif
 #if RICH
-    // Zoomed out, the waves double in size each time a pixel covers twice the ground, fading between sizes,
-    // so their detail never shrinks below a pixel and filters away.
     float open = input.Openness;
     float waveGain = lerp(Enclosed.x, 1.0f, open);
-    float broadGain = lerp(Enclosed.y, 1.0f, open);
     float2 groundDx = ddx(world.xy);
     float2 groundDy = ddy(world.xy);
-    float waveOctave = max(0.5f * log2(max(dot(groundDx, groundDx), dot(groundDy, groundDy)) * RichParams.x * RichParams.x), 0.0f);
-    float waveZoom = exp2(-floor(waveOctave));
-    float2 slope = lerp(RichWaves(cells, waveUV * waveZoom, waveDx * waveZoom, waveDy * waveZoom, time, waveMean, broadGain),
-        RichWaves(cells, waveUV * (0.5f * waveZoom), waveDx * (0.5f * waveZoom), waveDy * (0.5f * waveZoom), time, waveMean, broadGain),
-        frac(waveOctave));
+    float pixelSquared = max(dot(groundDx, groundDx), dot(groundDy, groundDy));
+    float3 waves = WindWaves(world.xy, sqrt(pixelSquared));
+    // Waves calm towards the shore.
+    float calm = waveGain * lerp(0.3f, 1.0f, smoothstep(0.5f, 16.0f, depth));
+    float2 slope = -waves.xy * (WindShape.x * calm);
 #if RIVER
-    slope = 0.8f * slope + 0.4f * (riverSlope - (waveMean.rg * 2.0f - 1.0f));
+    slope += 0.4f * HeightDecode.w * waveGain * (riverSlope - (waveMean.rg * 2.0f - 1.0f));
 #endif
-    slope *= waveGain;
-    float2 ripple = slope;
+    // Zoomed out, the fine ripples double in size each time a pixel covers twice the ground, fading between sizes,
+    // so their detail never shrinks below a pixel and filters away.
+    float waveOctave = max(0.5f * log2(pixelSquared * RichParams.x * RichParams.x), 0.0f);
+    float waveZoom = exp2(-floor(waveOctave));
+    float2 fine = lerp(FineRipples(waveUV * waveZoom, waveDx * waveZoom, waveDy * waveZoom, time, waveMean),
+        FineRipples(waveUV * (0.5f * waveZoom), waveDx * (0.5f * waveZoom), waveDy * (0.5f * waveZoom), time, waveMean),
+        frac(waveOctave)) * (HeightDecode.w * calm);
+    // Bending and swaying read the slopes at the size the wave texture gave them.
+    float2 ripple = slope * 2.8f;
+    float2 tilt = slope;
 #else
     float2 slope = HexWaveSlope(cells, waveUV + time * float2(0.031f, 0.017f), waveDx, waveDy, waveMean);
     // The fine, fast layer repeats too small and moves too quickly to show, so it skips the hex cells.
@@ -323,6 +337,7 @@ float4 main(PsIn input) : COLOR
 
     // Distortion follows the ripples about their average, so a lean in the normal map or the swell cannot slide whole images aside.
     float2 ripple = slope - (waveMean.rg * 2.0f - 1.0f);
+    float2 tilt = slope * HeightDecode.w;
 #endif
 #if SWELL
     // Shading and crest foam shoal as the vertex shader does; adding the raw lift to the span undoes the lift already in depth.
@@ -332,9 +347,14 @@ float4 main(PsIn input) : COLOR
     float2 swellSlope = float2(swellHere - SwellHeight(world.xy + float2(SwellStep.x, 0.0f)) * swellGain,
         swellHere - SwellHeight(world.xy + float2(0.0f, SwellStep.x)) * swellGain) * (shoal / SwellStep.x);
     swellHere *= shoal;
-    float3 normal = normalize(float3(slope * HeightDecode.w + swellSlope, 1.0f));
+    tilt += swellSlope;
+#endif
+    float3 normal = normalize(float3(tilt, 1.0f));
+#if RICH
+    // The fine ripples tilt only the glint and the sparkles, so they never grain the reflections.
+    float3 fineNormal = normalize(float3(tilt + fine, 1.0f));
 #else
-    float3 normal = normalize(float3(slope * HeightDecode.w, 1.0f));
+    float3 fineNormal = normal;
 #endif
 
     // A bent sample far from the straight one likely landed on something standing in or
@@ -375,6 +395,16 @@ float4 main(PsIn input) : COLOR
     float reflectLit = lerp(0.6f, 1.0f, lit);
 #endif
     float3 shade = lerp(ShadowColor.rgb, float3(1.0f, 1.0f, 1.0f), lit);
+    float3 toEye = normalize(Camera.xyz - world);
+
+#if RICH
+    // Caustics lie on the seabed under the point the view enters the water, in two layers drifting apart.
+    // Each reads about the map's mean, so they brighten and darken alike and filter away zoomed out.
+    float2 bed = world.xy - toEye.xy * (depth / max(toEye.z, 0.2f)) + ripple * 8.0f;
+    float caustic = 0.5f * (tex2D(NormalMap, bed * (1.0f / 95.0f) + time * float2(0.012f, 0.007f)).b
+        + tex2D(NormalMap, float2(0.8f * bed.x - 0.6f * bed.y, 0.6f * bed.x + 0.8f * bed.y) * (1.0f / 150.0f) + time * float2(-0.009f, 0.011f)).b);
+    scene *= 1.0f + (caustic - waveMean.b) * DeepColor.w * saturate(depth * 0.43f) * exp(-depth * 0.11f) * lit;
+#endif
 
 #if RIVER
     float4 water = tex2D(WaterTexture, input.BaseUV);
@@ -396,17 +426,23 @@ float4 main(PsIn input) : COLOR
 #endif
     // The pattern rides on the water colour as its ratio to the texture's average, so the average alone gives the plain colour.
     float3 pattern = lerp(1.0f, water.rgb / max(waterMean.rgb, 0.01f), RichParams.y);
-    float3 waterColor = lerp(waterMean.rgb, DeepColor.rgb, DeepColor.w) * pattern;
-    float3 body = waterColor * input.Diffuse.rgb * shade * lerp(1.0f, waveLight, WaveShading.x);
+    float3 waterColor = lerp(ShallowColor.rgb, DeepColor.rgb, 1.0f - exp(-depth * 0.085f)) * pattern;
+    // Light passing through the tall crests shows the shallow colour in them.
+    float crest = smoothstep(0.52f, 0.80f, waves.z) * calm;
+    float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + ShallowColor.rgb * (crest * WaveShading.y)) * input.Diffuse.rgb * shade;
 #else
     float3 body = water.rgb * input.Diffuse.rgb * shade;
 #endif
     float3 transmission = exp(-depth * WaterParams.x * Absorption.rgb);
     float3 opacity = WaterParams.y * (1.0f - transmission);
 
-    float3 toEye = normalize(Camera.xyz - world);
     float facing = saturate(dot(normal, toEye));
+#if RICH
+    // A low exponent has slopes leaning away from a steep camera pick up more sky, which draws the waves.
+    float fresnel = 0.02f + 0.98f * pow(1.0f - facing, ShallowColor.w);
+#else
     float fresnel = 0.02f + 0.98f * pow(1.0f - facing, 5.0f);
+#endif
     float3 sky = SkyboxColor(reflect(-toEye, normal)) * SkyTint.rgb * reflectLit;
 
     // Water off the mirror plane, as on other lakes or sloping rivers, keeps the skybox.
@@ -419,7 +455,7 @@ float4 main(PsIn input) : COLOR
     float reflection = min(fresnel * SkyTint.w + mirrored * PlanarMap.w, 0.8f);
 
     float3 halfway = normalize(ToSun.xyz + toEye);
-    float highlight = dot(normal, halfway);
+    float highlight = dot(fineNormal, halfway);
     float glint = (pow(saturate(highlight), ToSun.w) + 0.08f * pow(saturate(highlight), ToSun.w * 0.06f)) * lit;
 #if RICH
     // A narrow second highlight catches the ripples in small specks, off a sun ahead of the camera so they show from every view.
@@ -427,7 +463,7 @@ float4 main(PsIn input) : COLOR
     float2 across = -toEye.xy / max(length(toEye.xy), 0.0001f);
     float sunHeight = asin(saturate(toEye.z)) - SparkleSun.w;
     float3 sparkleSun = (SparkleSun.w > 0.0f) ? float3(across * cos(sunHeight), sin(sunHeight)) : SparkleSun.xyz;
-    float3 sparkle = SparkleColor.rgb * pow(saturate(dot(normal, normalize(sparkleSun + toEye))), SparkleColor.w) * lit;
+    float3 sparkle = SparkleColor.rgb * pow(saturate(dot(fineNormal, normalize(sparkleSun + toEye))), SparkleColor.w) * lit;
 #endif
 
     // Land within reach counts as shallow, so walls and jetties rising out of deep water gather foam too.
@@ -457,23 +493,36 @@ float4 main(PsIn input) : COLOR
     float coarseScale = fineScale * 0.5f;
 
     // Both sizes drift alike, so the coarse one becomes the next fine one without a jump.
+#if RICH
+    float2 foamShift = ripple * 0.04f + time * float2(0.011f, -0.007f);
+#else
     float2 foamShift = slope * 0.04f + time * float2(0.011f, -0.007f);
+#endif
     float4 foamMean = TextureMean(FoamTexture);
     float foam = saturate(HexSample(FoamTexture, cells, world.xy * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
     float foamCoarse = saturate(HexSample(FoamTexture, cells, world.xy * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
     foam = lerp(foam, foamCoarse, frac(octave));
+#if RICH
+    // Whitecaps break on the highest crests, away from the shore.
+    float caps = smoothstep(0.66f, 0.76f, waves.z + 0.2f * (foam - 0.4f)) * saturate((depth - 6.0f) / 14.0f) * calm * WaveShading.z * (0.5f + 0.6f * foam);
+#endif
 #if RICH && !RIVER
-    // The shoreline band surges up and back, out of step along the shore, and its web thins out with depth.
+    // Foam lines roll in to the shore, out of step along it, each with a sharp front and a tail thinning out behind.
+    // A thin line of foam holds at the waterline.
     float shoreFoam = 0.0f;
     [branch] if (ShoreFoam.x > 0.0f)
     {
-        float surgePhase = 3.0f * (sin(dot(world.xy, float2(0.013f, 0.021f))) + sin(dot(world.xy, float2(-0.009f, 0.017f))));
-        float surge = 0.5f + 0.5f * sin(time * 1.25f + surgePhase);
-        float band = saturate(1.0f - depth * ShoreFoam.y / (1.0f - ShoreFoam.z * surge));
-        shoreFoam = saturate((foam + 1.3f * band - 1.0f) * 3.0f) * ShoreFoam.x;
+        float along = sin(dot(world.xy, float2(0.013f, 0.021f))) + sin(dot(world.xy, float2(-0.009f, 0.017f)));
+        float roll = frac(depth * ShoreFoam.y * 0.48f + time * ShoreFoam.z + along);
+        float band = smoothstep(0.0f, 0.1f, roll) * pow(1.0f - roll, 2.5f) * smoothstep(0.0f, 1.0f, 1.1f - depth * ShoreFoam.y * 0.3f);
+        float contact = saturate(1.1f - depth * 0.69f);
+        shoreFoam = saturate((1.5f * band + 0.9f * contact) * (0.45f + 0.9f * foam) - 0.18f) * ShoreFoam.x;
     }
 #endif
     foam *= foamMask * Planar.w;
+#if RICH
+    foam = max(foam, caps);
+#endif
 
     // As the legacy soft water edge did, the surface fades out at the waterline instead of ending in a line.
     float edge = saturate(depth * Surface.x);

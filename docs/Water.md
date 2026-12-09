@@ -6,10 +6,12 @@ against the map's skybox, the sun glints off the waves, and foam gathers along t
 crests. Unit, building and cliff shadows darken the water when shadow mapping is on. Needs the
 Direct3D 9 build and shader model 2.0a; other cards get the old water.
 
-Shader model 3 cards draw the full look. The water texture's pattern gives way to a flat colour
-that deepens with depth, four layers of waves light that colour and bend the seabed, and small sun
-sparkles twinkle over the waves beside the broad glint. `ShaderWaterTexturePattern` brings the
-texture's pattern back. Shader model 2.0a cards keep the water texture and two wave layers.
+Shader model 3 cards draw the full look. Twelve wind waves are summed for every pixel, each with
+its own heading, length and speed, so the surface never repeats and changes shape as it travels. The
+water runs from a turquoise shallow colour to a deep blue with depth, caustics play on the seabed in
+the shallows, the tall crests glow, foam lines roll in to the shore, and small sun sparkles twinkle
+beside the broad glint. `ShaderWaterTexturePattern` brings the water texture's pattern back. Shader
+model 2.0a cards keep the water texture and two wave layers.
 
 ## Pages
 
@@ -24,9 +26,9 @@ old flat water.)
 * `WaterReflections = Yes` - (`Water reflections` in the options menu, applied on Accept. No keeps
 only the skybox in the water. The mirror draws the scene a second time at half resolution. Needs
 `CheckWaterReflections` in `OptionsMenu.wnd` for the menu control.)
-* `ShorelineFoam = Yes` - (`Shoreline foam` in the options menu. A band of surf runs along the
-waterline, washing up and back out of step along the shore, and breaks into the foam web as the
-water deepens. It follows `ShaderWaterFoamStrength`, `ShaderWaterShoreFoamDepth` and
+* `ShorelineFoam = Yes` - (`Shoreline foam` in the options menu. Lines of foam roll in to the
+shore one after another, out of step along it, and a thin line of foam holds at the waterline.
+It follows `ShaderWaterFoamStrength`, `ShaderWaterShoreFoamDepth` and
 `ShaderWaterShoreFoamSurge` shape it, and `ShaderWaterFoamDepth = 0` turns it off.
 Shader model 3 lakes and seas only, not rivers. Needs `CheckShorelineFoam` in `OptionsMenu.wnd` for
 the menu control.)

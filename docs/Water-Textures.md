@@ -2,9 +2,11 @@
 
 All sit in `Art\Textures` itself, not in a subfolder.
 
-* `TWWater01_nrm.dds` for `TWWater01.tga` - (Normal map that replaces the built-in waves, named like
+* `TWWater01_nrm.dds` for `TWWater01.tga` - (Normal map that replaces the built-in ripples, named like
 unit normal maps. It tiles every `ShaderWaterWaveScale` units, in the DirectX convention. DXT
-compressed with mipmaps; the game reads no other DDS layout.)
+compressed with mipmaps; the game reads no other DDS layout. On shader model 3 cards it replaces
+only the fine ripples, since the wind waves are computed, and it turns the caustics off, which the
+built-in map carries in its blue channel.)
 * `TWWater01_hgt.dds` - (Swell heights, greyscale DXT with mipmaps, mid grey is the resting level.
 The height is read from alpha in a DXT5 file whose alpha varies, and from green otherwise. Without
 it the swell uses the built-in waves.)
