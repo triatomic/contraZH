@@ -1421,26 +1421,7 @@ void ProductionUpdate::setHoldDoorOpen(ExitDoorType exitDoor, Bool holdIt)
 // ------------------------------------------------------------------------------------------------
 /*static*/ ProductionUpdateInterface *ProductionUpdate::getProductionUpdateInterfaceFromObject( Object *obj )
 {
-
-	// sanity
-	if( obj == nullptr )
-		return nullptr;
-
-	BehaviorModule **bmi;
-	ProductionUpdateInterface *pui = nullptr;
-	for( bmi = obj->getBehaviorModules(); *bmi; ++bmi )
-	{
-
-		pui = (*bmi)->getProductionUpdateInterface();
-		if( pui )
-			return pui;
-
-	}
-
-	// interface not found
-	return nullptr;
-
-
+	return obj ? obj->getProductionUpdateInterface() : nullptr;
 }
 
 // ------------------------------------------------------------------------------------------------
