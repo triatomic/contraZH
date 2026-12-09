@@ -170,7 +170,7 @@ it too. 0 keeps the mirror sharp.)
 ### Retired keys
 
 These keys still load but do nothing, as the water uses fixed values for them:
-`ShaderWaterShallowColor`, `ShaderWaterSparkleSize`, `ShaderWaterSparkleSpread`,
+`ShaderWaterSparkleSize`, `ShaderWaterSparkleSpread`,
 `ShaderWaterEnclosedWaves`, `ShaderWaterEnclosedWaveScale`, `ShaderWaterEnclosedSwell`,
 `ShaderWaterEnclosedColor`, `ShaderWaterStochasticSharpness`, `ShaderWaterStochasticRandom`,
 `ShaderWaterStochasticRotation`, `ShaderWaterFoamReach`, `ShaderWaterFoamScale` and

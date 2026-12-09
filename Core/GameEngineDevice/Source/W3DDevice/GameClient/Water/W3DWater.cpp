@@ -1445,8 +1445,9 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Real sparkle = max(TheWaterTransparency->m_shaderWaterSparkle, 0.0f);
 	const Bool deepSet = deepColor.red >= 0.0f;
 	const Bool shallowSet = shallowColor.red >= 0.0f;
+	// Only the generated wave texture holds caustics; a normal map's blue channel holds its own data.
 	const Vector4 richDeep(deepSet ? deepColor.red : 7.0f / 255.0f, deepSet ? deepColor.green : 62.0f / 255.0f, deepSet ? deepColor.blue : 107.0f / 255.0f,
-		max(TheWaterTransparency->m_shaderWaterCaustics, 0.0f) * WATER_CAUSTIC_CONTRAST);
+		(normalMap != nullptr) ? 0.0f : max(TheWaterTransparency->m_shaderWaterCaustics, 0.0f) * WATER_CAUSTIC_CONTRAST);
 	const Vector4 richShallow(shallowSet ? shallowColor.red : 30.0f / 255.0f, shallowSet ? shallowColor.green : 199.0f / 255.0f, shallowSet ? shallowColor.blue : 192.0f / 255.0f,
 		WATER_FRESNEL_EXPONENT);
 	const Vector4 waveShading(max(TheWaterTransparency->m_shaderWaterWaveShading, 0.0f) * 4.5f, max(TheWaterTransparency->m_shaderWaterCrestGlow, 0.0f),
@@ -1454,25 +1455,28 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 
 	// The wind waves, each 1.27 times shorter and 0.73 the height of the one before, heading within the spread of the wind.
 	// Short waves travel slower than long ones, so each phase comes off the water clock on its own, in double precision.
-	Vector4 waves[2 * WATER_WIND_WAVES];
-	const Real firstFrequency = 2.0f * PI / (WATER_WIND_LONGEST * waveScale);
-	const Real heightTotal = (1.0f - powf(0.73f, (Real)WATER_WIND_WAVES)) / (1.0f - 0.73f);
-	const double seconds = (double)m_riverVOrigin / 0.06;
-	Real frequency = firstFrequency;
-	Real amplitude = 1.0f;
-	for (Int i=0; i<WATER_WIND_WAVES; i++)
+	if (rich)
 	{
-		const Real heading = DEG_TO_RADF(WATER_WIND_HEADING) + sinf((Real)i * 2.3999f + 0.6f) * WATER_WIND_SPREAD;
-		const Real phase = (Real)fmod((double)i * 1.7 - seconds * sqrt((double)(WATER_WIND_GRAVITY * frequency)), 2.0 * PI);
-		waves[2 * i].Set(cosf(heading) * frequency, sinf(heading) * frequency, phase, amplitude / heightTotal);
-		waves[2 * i + 1].Set(frequency / 0.7f, amplitude * WATER_WIND_CHOP * 0.84f / (firstFrequency * frequency), 0.0f, 0.0f);
-		frequency *= 1.27f;
-		amplitude *= 0.73f;
+		Vector4 waves[2 * WATER_WIND_WAVES];
+		const Real firstFrequency = 2.0f * PI / (WATER_WIND_LONGEST * waveScale);
+		const Real heightTotal = (1.0f - powf(0.73f, (Real)WATER_WIND_WAVES)) / (1.0f - 0.73f);
+		const double seconds = (double)m_riverVOrigin / 0.06;
+		Real frequency = firstFrequency;
+		Real amplitude = 1.0f;
+		for (Int i=0; i<WATER_WIND_WAVES; i++)
+		{
+			const Real heading = DEG_TO_RADF(WATER_WIND_HEADING) + sinf((Real)i * 2.3999f + 0.6f) * WATER_WIND_SPREAD;
+			const Real phase = (Real)fmod((double)i * 1.7 - seconds * sqrt((double)(WATER_WIND_GRAVITY * frequency)), 2.0 * PI);
+			waves[2 * i].Set(cosf(heading) * frequency, sinf(heading) * frequency, phase, amplitude / heightTotal);
+			waves[2 * i + 1].Set(frequency / 0.7f, amplitude * WATER_WIND_CHOP * 0.84f / (firstFrequency * frequency), 0.0f, 0.0f);
+			frequency *= 1.27f;
+			amplitude *= 0.73f;
+		}
+		const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT, 0.0f, 0.0f, 0.0f);
+		DX8Wrapper::Set_Pixel_Shader_Constant(33, &richShallow, 1);
+		DX8Wrapper::Set_Pixel_Shader_Constant(34, &windShape, 1);
+		DX8Wrapper::Set_Pixel_Shader_Constant(35, waves, 2 * WATER_WIND_WAVES);
 	}
-	const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT, 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(33, &richShallow, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(34, &windShape, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(35, waves, 2 * WATER_WIND_WAVES);
 	const Vector4 sparkleColor(sceneLight.X * sparkle, sceneLight.Y * sparkle, sceneLight.Z * sparkle, WATER_SPARKLE_POWER);
 	const Bool zoomCompensation = TheWaterTransparency->m_shaderWaterZoomCompensation;
 	const Vector4 richParams(zoomCompensation ? 1.0f / WATER_ZOOM_REFERENCE : 0.0f, WWMath::Clamp(TheWaterTransparency->m_shaderWaterTexturePattern),

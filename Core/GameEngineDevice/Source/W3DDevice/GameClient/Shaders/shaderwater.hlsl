@@ -446,7 +446,13 @@ float4 main(PsIn input) : COLOR
     float3 sky = SkyboxColor(reflect(-toEye, normal)) * SkyTint.rgb * reflectLit;
 
     // Water off the mirror plane, as on other lakes or sloping rivers, keeps the skybox.
-    float4 mirror = tex2D(Reflection, screen + PlanarMap.xy + TiltOnScreen(ripple * HeightDecode.w, ahead) * Planar.z);
+#if RICH
+    // The wind waves' slopes already carry the wave strength.
+    float2 mirrorTilt = ripple * 0.38f;
+#else
+    float2 mirrorTilt = ripple * HeightDecode.w;
+#endif
+    float4 mirror = tex2D(Reflection, screen + PlanarMap.xy + TiltOnScreen(mirrorTilt, ahead) * Planar.z);
     float onPlane = saturate(1.0f - max(abs(world.z - Planar.x) - PlanarMap.z, 0.0f) * Planar.y);
     float mirrored = mirror.a * onPlane;
     sky = lerp(sky, mirror.rgb * reflectLit, mirrored);
