@@ -112,6 +112,7 @@ class WaterTransparencySetting : public Overridable
 		Real m_shaderWaterSparkle;		///< brightness of the small sun sparkles, 0 turns them off
 		Real m_shaderWaterTexturePattern;	///< how much of the water texture's pattern shows over the water colour, 0 to 1
 		Real m_shaderWaterTextureTint;	///< how far the water texture's average hue tints the water colour, 0 to 1
+		Bool m_shaderWaterTextureTintBrightness;	///< the tint also carries the texture's brightness
 		Bool m_shaderWaterAutoMeasure;	///< calms water by its distance from shore, as ponds and harbours are calmer than open sea
 		Real m_shaderWaterOpenReach;		///< world units from shore at which water counts as open
 		Real m_shaderWaterEnclosedCalm;	///< how much calmer enclosed water is than open water, 0 to 1
@@ -174,6 +175,7 @@ class WaterTransparencySetting : public Overridable
 			m_shaderWaterSparkle = 0.6f;
 			m_shaderWaterTexturePattern = 0.1f;
 			m_shaderWaterTextureTint = 0.25f;
+			m_shaderWaterTextureTintBrightness = FALSE;
 			m_shaderWaterAutoMeasure = FALSE;
 			m_shaderWaterOpenReach = 371.0f;
 			m_shaderWaterEnclosedCalm = 0.8f;

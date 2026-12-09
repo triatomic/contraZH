@@ -99,7 +99,7 @@ float4 SparkleSun    : register(c31);  // a sun ahead of the camera at the map s
 float4 ShoreFoam     : register(c32);  // x = strength, 0 when off, y = 1 / depth the foam lines start at, z = cycles a second they roll in
 #endif
 float4 ShallowColor  : register(c33);  // w = Fresnel exponent
-float4 WindShape     : register(c34);  // x = wave height in world units
+float4 WindShape     : register(c34);  // x = wave height in world units, y = 1 where the texture tint carries the texture's brightness
 #define WAVE_COUNT 12
 float4 Waves[2 * WAVE_COUNT] : register(c35);  // per wave: xy = wave vector, z = phase, w = share of the height, then x = fade per world unit a pixel, y = drag
 #endif
@@ -430,8 +430,8 @@ float4 main(PsIn input) : COLOR
     float3 waterColor = lerp(ShallowColor.rgb, DeepColor.rgb, 1.0f - exp(-depth * 0.085f)) * pattern;
     // Light passing through the tall crests shows the shallow colour in them.
     float crest = smoothstep(0.52f, 0.80f, waves.z) * calm;
-    // The texture's average gives its hue alone, so the tint leaves the water as bright as it was.
-    float3 tint = lerp(1.0f, waterMean.rgb / max(dot(waterMean.rgb, 1.0f / 3.0f), 0.01f), WaveShading.w);
+    // Divided by its own brightness the texture's average gives its hue alone; divided by 0.625 a darker texture darkens the water.
+    float3 tint = lerp(1.0f, waterMean.rgb / max(lerp(dot(waterMean.rgb, 1.0f / 3.0f), 0.625f, WindShape.y), 0.01f), WaveShading.w);
     float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + ShallowColor.rgb * (crest * WaveShading.y)) * tint * input.Diffuse.rgb * shade;
 #else
     float3 body = water.rgb * input.Diffuse.rgb * shade;

@@ -64,6 +64,9 @@ colour, 0 to 1. The pattern keeps the water colour as its average. Shader model 
 * `ShaderWaterTextureTint = 0.25` - (How far the average hue of `StandingWaterTexture` tints the water
 colour, 0 to 1, so a map with a green or brown water texture gets greener or browner water. The tint
 keeps the water as bright as it was. 0 leaves the colour keys alone. Shader model 3 only.)
+* `ShaderWaterTextureTintBrightness = No` - (Yes lets the tint carry the texture's brightness too, so a
+dark water texture darkens the water and a light one lightens it. A texture of average brightness
+0.625 changes nothing. Scaled by `ShaderWaterTextureTint`. Shader model 3 only.)
 * `ShaderWaterCrestGlow = 0.35` - (How much of the shallow colour shows in the tall crests, as light
 passing through them. 0 turns it off. Shader model 3 only.)
 * `ShaderWaterWhitecaps = 0.0` - (Foam on the highest crests of water more than 6 units deep. 0 turns

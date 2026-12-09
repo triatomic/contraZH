@@ -1472,7 +1472,8 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 			frequency *= 1.27f;
 			amplitude *= 0.73f;
 		}
-		const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT, 0.0f, 0.0f, 0.0f);
+		const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT,
+			TheWaterTransparency->m_shaderWaterTextureTintBrightness ? 1.0f : 0.0f, 0.0f, 0.0f);
 		DX8Wrapper::Set_Pixel_Shader_Constant(33, &richShallow, 1);
 		DX8Wrapper::Set_Pixel_Shader_Constant(34, &windShape, 1);
 		DX8Wrapper::Set_Pixel_Shader_Constant(35, waves, 2 * WATER_WIND_WAVES);
