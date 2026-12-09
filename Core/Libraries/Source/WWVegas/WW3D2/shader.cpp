@@ -1040,7 +1040,7 @@ bool ShaderClass::Is_Alpha_Blending_Forced()
 	return _ForceAlphaBlending;
 }
 
-// TheSuperHackers @feature Tria 22/04/2026 Global double-sided rendering override for W3DView preview.
+// TheSuperHackers @feature Tria 22/04/2026 Global double-sided rendering override.
 void ShaderClass::Force_Double_Sided(bool onoff)
 {
 	_ForceDoubleSided = onoff;

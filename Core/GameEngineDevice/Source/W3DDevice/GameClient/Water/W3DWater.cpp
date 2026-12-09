@@ -2362,8 +2362,11 @@ void WaterRenderObjClass::renderMirroredScene(RTS3DScene *scene, CameraClass *mi
 	scene->setPlanarMirrorPass(TRUE, planeZ, region);
 	DX8MeshRendererClass::Enable_Bloom_Capture(false);
 
+	// Models seen from below have no undersides, so the mirror draws their back faces instead of looking into empty hulls.
 	ShaderClass::Invert_Backface_Culling(true);
+	ShaderClass::Force_Double_Sided(true);
 	WW3D::Render(scene, mirror);
+	ShaderClass::Force_Double_Sided(false);
 	ShaderClass::Invert_Backface_Culling(false);
 
 	drawReflectionCoverage(width, height);

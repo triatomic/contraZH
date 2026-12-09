@@ -1740,6 +1740,12 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 	//terrain needs to be rendered first
 	if (terrainObject)	// Don't check visibility - terrain is always visible. jba.
 	{
+		// Terrain stays culled in the mirror, where its undersides would cover shallow water with ground.
+		const bool doubleSided = ShaderClass::Is_Double_Sided_Forced();
+		if (doubleSided)
+		{
+			ShaderClass::Force_Double_Sided(false);
+		}
 		robj=terrainObject;
 		rinfo.light_environment = nullptr;		// Terrain is self lit.
 		rinfo.Camera.Set_User_Data(this);	//pass the scene to terrain via user data.
@@ -1757,6 +1763,10 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		}
 		else
 		robj->Render(rinfo);
+		if (doubleSided)
+		{
+			ShaderClass::Force_Double_Sided(true);
+		}
 	}
 
 	if (m_drawTerrainOnly) {
