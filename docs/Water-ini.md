@@ -69,7 +69,8 @@ it off, 1 suits a rough sea. Shader model 3 only.)
 included. Pier walls, jetties and cliffs rising out of deep water gather foam within 15 world units.)
 * `ShaderWaterShoreFoamDepth = 3.0` - (Sets where the shoreline foam lines start. They fade in from
 about 3.7 times this depth and a new line follows every 2 times this depth. Gentle shores show them
-wider apart than steep ones. Needs `ShorelineFoam` in Options.ini. Shader model 3 only.)
+wider apart than steep ones, and a flat seabed shows none however shallow it lies. Needs `ShorelineFoam`
+in Options.ini. Shader model 3 only.)
 * `ShaderWaterShoreFoamSurge = 0.4` - (How often a foam line rolls in, 0 to 0.9. 0.4 sends one about
 every 9 seconds. 0 holds the lines still.)
 

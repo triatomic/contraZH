@@ -512,9 +512,13 @@ float4 main(PsIn input) : COLOR
     float shoreFoam = 0.0f;
     [branch] if (ShoreFoam.x > 0.0f)
     {
-        float along = sin(dot(world.xy, float2(0.013f, 0.021f))) + sin(dot(world.xy, float2(-0.009f, 0.017f)));
+        // The shift along the shore stays well under a cycle, or the lines would follow it and not the shore.
+        float along = 0.15f * (sin(dot(world.xy, float2(0.013f, 0.021f))) + sin(dot(world.xy, float2(-0.009f, 0.017f))));
         float roll = frac(depth * ShoreFoam.y * 0.48f + time * ShoreFoam.z + along);
         float band = smoothstep(0.0f, 0.1f, roll) * pow(1.0f - roll, 2.5f) * smoothstep(0.0f, 1.0f, 1.1f - depth * ShoreFoam.y * 0.3f);
+        // A flat seabed has no shore to roll in to, so the lines need the bed to rise across the foam's reach.
+        float2 rise = float2(ground.x - ground.y, ground.z - ground.w);
+        band *= saturate((dot(rise, rise) - 0.8f) * 0.12f);
         float contact = saturate(1.1f - depth * 0.69f);
         shoreFoam = saturate((1.5f * band + 0.9f * contact) * (0.45f + 0.9f * foam) - 0.18f) * ShoreFoam.x;
     }
