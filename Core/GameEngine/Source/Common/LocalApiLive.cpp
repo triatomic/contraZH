@@ -932,7 +932,8 @@ namespace
 		m.set_limit_superweapons(entry.limit_superweapons);
 		m.set_track_stats(entry.track_stats);
 		m.set_allow_observers(entry.allow_observers);
-		m.set_vanilla_teams(entry.vanilla_teams);
+		// entry.vanilla_teams is no army limit in the fork, see GenOnlineForkIniCheck.h.
+		m.set_vanilla_teams(false);
 		m.set_max_players(entry.max_players);
 		m.set_max_camera_height(entry.max_cam_height);
 		m.set_region(entry.region);

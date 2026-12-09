@@ -1,23 +1,14 @@
 #pragma once
 
-// The host's choice to let players with other INI files join. The lobby list has no field for it, so the Limit Armies setting carries it: the fork hides that setting and never limits armies online.
+#include "GameNetwork/GenOnline/GenOnlineLobbyInterface.h"
 
 class GameWindow;
 
-template <class Lobby>
-Bool ForkLobbyAllowsIniMismatch(const Lobby &lobby)
-{
-	return lobby.vanilla_teams;
-}
+// The host's choice to let players with other INI files join. The lobby list has no field for it, so the Limit Armies setting carries it: the fork hides that setting and never limits armies online.
+Bool ForkLobbyAllowsIniMismatch(const LobbyEntry &lobby);
 
 // TRUE when the local client fails the exe check, or the INI check of a lobby that does not allow INI differences.
-Bool ForkBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, Bool allowsIniMismatch);
-
-template <class Lobby>
-Bool ForkLobbyBuildDiffers(const Lobby &lobby)
-{
-	return ForkBuildDiffers(lobby.exe_crc, lobby.ini_crc, ForkLobbyAllowsIniMismatch(lobby));
-}
+Bool ForkLobbyBuildDiffers(const LobbyEntry &lobby);
 
 // Adds the checkbox under checkAbove in the host popup and moves the two buttons down a row.
 void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *checkAbove, GameWindow *buttonLeft, GameWindow *buttonRight);

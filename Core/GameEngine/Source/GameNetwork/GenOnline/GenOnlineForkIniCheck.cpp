@@ -12,13 +12,18 @@
 
 static GameWindow *s_check = nullptr;
 
-Bool ForkBuildDiffers(UnsignedInt exeCRC, UnsignedInt iniCRC, Bool allowsIniMismatch)
+Bool ForkLobbyAllowsIniMismatch(const LobbyEntry &lobby)
 {
-	if (exeCRC != TheGlobalData->m_exeCRC)
+	return lobby.vanilla_teams;
+}
+
+Bool ForkLobbyBuildDiffers(const LobbyEntry &lobby)
+{
+	if (lobby.exe_crc != TheGlobalData->m_exeCRC)
 	{
 		return TRUE;
 	}
-	return iniCRC != TheGlobalData->m_iniCRC && !allowsIniMismatch;
+	return lobby.ini_crc != TheGlobalData->m_iniCRC && !ForkLobbyAllowsIniMismatch(lobby);
 }
 
 void ForkIniCheckPopupInit(GameWindow *popup, GameWindow *checkAbove, GameWindow *buttonLeft, GameWindow *buttonRight)

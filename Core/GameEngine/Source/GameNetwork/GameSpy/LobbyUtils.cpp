@@ -744,7 +744,7 @@ static void gameTooltip(GameWindow *window,
 			line.section = TRUE;
 			lines.push_back(line);
 		};
-		if (lobbyEntry.exe_crc != TheGlobalData->m_exeCRC || lobbyEntry.ini_crc != TheGlobalData->m_iniCRC)
+		if (ForkLobbyBuildDiffers(lobbyEntry))
 		{
 			GenOnlineProfileLine warning;
 			warning.label = L"Your game version differs from this lobby";
