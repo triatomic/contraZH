@@ -1132,6 +1132,7 @@ void WaterRenderObjClass::updateSeabedCells()
 		}
 	}
 	m_seabedCellsStale = FALSE;
+	m_seabedCellsVersion++;
 #endif
 }
 
@@ -2819,6 +2820,7 @@ WaterRenderObjClass::WaterRenderObjClass()
 	m_waterMaskCells=nullptr;
 	m_seabedCells=nullptr;
 	m_seabedCellsStale=TRUE;
+	m_seabedCellsVersion=0;
 	m_waterCells=nullptr;
 	m_openWaterTexture=nullptr;
 	m_openWaterSignature=0;

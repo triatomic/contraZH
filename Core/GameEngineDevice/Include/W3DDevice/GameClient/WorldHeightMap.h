@@ -183,6 +183,7 @@ protected:
 	TextureClass *m_stochasticTex;	///< m_stochasticData as the seabed shaders read it, on the water height texture's layout
 	Bool m_stochasticTexDirty;	///< m_stochasticData changed since m_stochasticTex was filled
 	Real m_stochasticTexExponent;	///< the unpainted weight exponent m_stochasticTex was filled with
+	UnsignedInt m_stochasticTexVersion;	///< counts fills of m_stochasticTex
 
 	Int m_numBitmapTiles;	// Number of tiles initialized from bitmaps in m_SourceTiles.
 	Int m_numEdgeTiles;	// Number of tiles initialized from bitmaps in m_SourceTiles.
@@ -378,6 +379,8 @@ public:  // tile and texture info.
 	/// as the hex weight exponent where nothing is painted.
 	TextureClass *getStochasticTexture(Real plainExponent);
 	Bool hasStochastic() const { return m_stochasticData != nullptr; }
+	/// Changes whenever getStochasticTexture refills, so after that call it tells a reader of getStochastic the paint changed.
+	UnsignedInt getStochasticVersion() const { return m_stochasticTexVersion; }
 	/// The painted strength, seed and blending rate of a cell, all zero where nothing is painted.
 	void getStochastic(Int xIndex, Int yIndex, UnsignedByte &strength, UnsignedByte &seed, UnsignedByte &rate) const;
 	/// Generates if needed and returns each texture's glint strength and gloss, defaultGloss without a GlintGloss, and what a full channel stands for, or null.

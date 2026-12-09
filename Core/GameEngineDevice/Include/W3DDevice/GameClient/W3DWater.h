@@ -136,6 +136,8 @@ public:
 	TextureClass *getSeabedMask(Vector4 &mapping, Vector4 &hex);
 	/// Whether a height map point lies in flat standing water with ground under its surface, as of the last getSeabedMask.
 	Bool isSeabedPoint(Int x, Int y) const;
+	/// Changes whenever getSeabedMask refills the points isSeabedPoint reads.
+	UnsignedInt getSeabedVersion() const { return m_seabedCellsVersion; }
 	/// The hex cells as getSeabedMask gives them, for painted stochastic terrain, which keeps its cells with the water's tiling off.
 	static Vector4 getStochasticHex();
 	void renderPlanarReflection(CameraClass *cam);	///< mirrors the scene in the water under the view, before the views draw
@@ -328,6 +330,7 @@ protected:
 	UnsignedInt *m_waterMaskCells;		///< the mask kept on the CPU as the texture stores it, nonzero per standing water point
 	UnsignedByte *m_seabedCells;		///< 1 per mask point whose ground dips under its water
 	Bool m_seabedCellsStale;			///< the mask or the terrain heights changed since m_seabedCells was filled
+	UnsignedInt m_seabedCellsVersion;	///< counts fills of m_seabedCells
 	UnsignedInt *m_waterCells;			///< the mask's water before growing, flat water as the texture stores it and 1 for other water
 	TextureClass *m_openWaterTexture;	///< each map cell's distance to dry ground, in cells
 	UnsignedInt m_openWaterSignature;	///< mask signature the distances were measured from

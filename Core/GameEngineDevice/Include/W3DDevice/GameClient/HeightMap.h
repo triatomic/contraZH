@@ -111,6 +111,25 @@ protected:
 	std::vector<std::vector<Int> > m_tilePixelLights;	///<each VB tile's per-pixel lights
 	std::vector<Int> m_tilePixelLightCounts;	///<how many of its slots each VB tile fills
 	std::vector<Bool> m_tileSeabed;	///<whether each VB tile has standing water, so it draws through the seabed shaders
+	/// What m_tileSeabed was worked out from; it is worked out again only when one of these changes.
+	struct SeabedTileInputs
+	{
+		Int drawOriginX;
+		Int drawOriginY;
+		Int originX;
+		Int originY;
+		UnsignedInt waterVersion;	///<0 without standing water
+		UnsignedInt paintVersion;	///<0 without stochastic paint
+
+		Bool operator==(const SeabedTileInputs &other) const
+		{
+			return drawOriginX == other.drawOriginX && drawOriginY == other.drawOriginY &&
+				originX == other.originX && originY == other.originY &&
+				waterVersion == other.waterVersion && paintVersion == other.paintVersion;
+		}
+	};
+	SeabedTileInputs m_seabedTileInputs;
+	Bool m_seabedTilesValid;	///<m_tileSeabed holds for m_seabedTileInputs
 	std::vector<AABoxClass> m_tileBounds;	///<each VB tile's world bounds, for culling it
 	std::vector<Bool> m_tileBoundsStale;	///<whether each VB tile's vertices changed since its bounds were taken
 	std::vector<Bool> m_tileCulled;	///<whether the render under way leaves each VB tile out

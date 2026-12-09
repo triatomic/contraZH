@@ -488,8 +488,6 @@ for the hex cells on every pixel. */
 //=============================================================================
 void HeightMapRenderObjClass::prepareSeabed()
 {
-	m_tileSeabed.assign(m_numVertexBufferTiles, FALSE);
-
 	Vector4 constants[W3DShaderManager::SEABED_CONSTANTS];
 	TextureClass *mask = nullptr;
 	TextureClass *painted = nullptr;
@@ -516,6 +514,8 @@ void HeightMapRenderObjClass::prepareSeabed()
 	TextureClass *classMap = (mask != nullptr && painted != nullptr) ? m_map->getTerrainClassMap() : nullptr;
 	if (classMap == nullptr)
 	{
+		m_tileSeabed.assign(m_numVertexBufferTiles, FALSE);
+		m_seabedTilesValid = FALSE;
 		W3DShaderManager::setTerrainSeabed(nullptr, nullptr, nullptr, nullptr);
 		return;
 	}
@@ -539,6 +539,22 @@ void HeightMapRenderObjClass::prepareSeabed()
 	const Int xOrigin = m_map->getDrawOrgX();
 	const Int yOrigin = m_map->getDrawOrgY();
 	const Bool paint = m_map->hasStochastic();
+
+	SeabedTileInputs inputs;
+	inputs.drawOriginX = xOrigin;
+	inputs.drawOriginY = yOrigin;
+	inputs.originX = m_originX;
+	inputs.originY = m_originY;
+	inputs.waterVersion = water ? TheWaterRenderObj->getSeabedVersion() : 0;
+	inputs.paintVersion = paint ? m_map->getStochasticVersion() : 0;
+	if (m_seabedTilesValid && m_tileSeabed.size() == (size_t)m_numVertexBufferTiles && inputs == m_seabedTileInputs)
+	{
+		return;
+	}
+	m_seabedTileInputs = inputs;
+	m_seabedTilesValid = TRUE;
+
+	m_tileSeabed.assign(m_numVertexBufferTiles, FALSE);
 	for (Int y = 0; y < m_y-1; y++)
 	{
 		for (Int x = 0; x < m_x-1; x++)
@@ -1353,6 +1369,7 @@ m_numVBTilesY(0),
 m_numVertexBufferTiles(0),
 m_numBlockColumnsInLastVB(0),
 m_numBlockRowsInLastVB(0),
+m_seabedTilesValid(FALSE),
 m_cullingTiles(FALSE),
 m_numCulledTiles(0)
 {
@@ -1567,6 +1584,8 @@ Int HeightMapRenderObjClass::initHeightData(Int x, Int y, WorldHeightMap *pMap, 
 	m_originX = 0;
 	m_originY = 0;
 	scheduleFullUpdate();
+	// the water and paint versions belong to the old map
+	m_seabedTilesValid = FALSE;
 
 	// If the size changed, we need to allocate.
 	Bool needToAllocate = (x != m_x || y != m_y);
