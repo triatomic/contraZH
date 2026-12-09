@@ -78,6 +78,7 @@
 
 // GENERALS ONLINE:
 #include "GameNetwork/GenOnline/GenOnlineDefines.h"
+#include "GameNetwork/GenOnline/GenOnlineForkIniCheck.h"
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
 #include "GameNetwork/GenOnline/GenOnlineLobbyInterface.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
@@ -302,11 +303,13 @@ void GenOnlinePopupHostGameInit( WindowLayout *layout, void *userData )
 			: TheGameText->FETCH_OR_SUBSTITUTE("GUI:CreateGame", L"Create Game"));
 	}
 
+	ForkIniCheckPopupInit(parentPopup, textEntryGameName, checkBoxUseStats, buttonCreateGame, buttonCancel);
+
 	if (editMode)
 	{
 		const LobbyEntry &entry = pEditLobby->GetCurrentLobby();
 		GadgetButtonSetText(buttonCreateGame, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSaveGame", L"Save"));
-		GadgetTextEntrySetText(textEntryGameName, UnicodeString(from_utf8(entry.name).c_str()));
+		GadgetTextEntrySetText(textEntryGameName, ForkIniCheckPopupOpenLobbyName(UnicodeString(from_utf8(entry.name).c_str())));
 		s_nameAtOpen = GadgetTextEntryGetText(textEntryGameName);
 		s_nameAtOpen.trim();
 		GadgetTextEntrySetText(textEntryGamePassword, UnicodeString(from_utf8(entry.password).c_str()));
@@ -598,7 +601,7 @@ void GenOnlineCreateGame()
 		pref.write();
 	}
 
-	UnicodeString gameName = GadgetTextEntryGetText(textEntryGameName);
+	UnicodeString gameName = ForkIniCheckPopupName(GadgetTextEntryGetText(textEntryGameName));
 
 	const std::string passwd = GenOnlineLobbyPasswordWire(GadgetTextEntryGetText(textEntryGamePassword).str());
 
@@ -658,11 +661,13 @@ static void GenOnlineSaveLobbyEdit(const UnicodeString &name)
 
 	const Bool friendsOnly = GadgetCheckBoxIsChecked(checkBoxFriendsOnly);
 
-	const Bool nameChanged = !name.isEmpty() && name.compare(s_nameAtOpen) != 0;
+	const Bool typedNameChanged = !name.isEmpty() && name.compare(s_nameAtOpen) != 0;
+	UnicodeString taggedName;
+	const Bool nameChanged = ForkIniCheckPopupEditedName(typedNameChanged ? &name : nullptr, taggedName);
 	const Bool accessChanged = friendsOnly != entry.friends_only;
 	if (nameChanged || accessChanged)
 	{
-		GenOnlineApplyLobbyDetails(nameChanged ? &name : nullptr, accessChanged ? &friendsOnly : nullptr);
+		GenOnlineApplyLobbyDetails(nameChanged ? &taggedName : nullptr, accessChanged ? &friendsOnly : nullptr);
 	}
 
 	// The password is known only when this client set it. After a host change or a restart an empty field means unchanged, and Remove password clears it.

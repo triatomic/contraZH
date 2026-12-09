@@ -151,6 +151,21 @@ The tab is in the data pack's `GenOnlineGameOptionsMenu.wnd` and `GenOnlineGameO
 
 Note: GenOnline's own client never sends a lobby announcement, so the service may refuse it. The host then sees an error line and the other players' Rules tab stays blank, but the rules still apply in the match.
 
+### Allow INI differences
+
+The Create Game and Edit Game popups get an **Allow INI differences** box. A lobby refuses a player
+whose INI files differ from the host's. With the box ticked, the lobby name ends in ` [any INI]`
+and this build lets such a player try to join. The executable must still match.
+
+* The lobby list has no field for the choice, so the name tag carries it. The name and the tag
+together stay within the 24 characters of the name box, so a longer name is cut.
+* The game list shows a tagged lobby as joinable.
+* Different INI files can take the match out of sync.
+
+Note: the Generals Online service also compares the build of each player with the lobby's. If it
+compares the INI files too, it still refuses the join with "This game runs a different game
+version", and only the service's operators can change that.
+
 ### Connection options
 
 Options > Network gets a **Generals Online** group in the online build:

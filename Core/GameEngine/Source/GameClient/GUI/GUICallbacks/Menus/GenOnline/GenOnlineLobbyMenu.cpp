@@ -87,6 +87,7 @@
 #include "GameNetwork/GameSpy/LobbyUtils.h"
 #include "GameNetwork/RankPointValue.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
+#include "GameNetwork/GenOnline/GenOnlineForkIniCheck.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
 #include "GameNetwork/GenOnline/Provider/GenOnlinePluginHost.h"
 
@@ -1514,7 +1515,7 @@ static void JoinListedLobby(const LobbyEntry& Lobby, Bool bInvited)
 	}
 
 	// CRC Check
-	if (Lobby.exe_crc != TheGlobalData->m_exeCRC || Lobby.ini_crc != TheGlobalData->m_iniCRC)
+	if (ForkLobbyBuildDiffers(Lobby.exe_crc, Lobby.ini_crc, Lobby.name))
 	{
 		// Only Zero Hour knows the CRC of its unmodified INI files, so Generals shows the plain mismatch.
 #if defined(VANILLA_INI_CRC)

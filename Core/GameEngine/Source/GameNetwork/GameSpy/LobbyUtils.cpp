@@ -83,6 +83,7 @@
 #include "Common/STLTypedefs.h"
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
+#include "GameNetwork/GenOnline/GenOnlineForkIniCheck.h"
 #include "GameNetwork/GenOnline/GenOnlineLobbyInterface.h"
 #include "GameClient/GenOnlineMenus.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
@@ -1226,8 +1227,8 @@ struct GameSortStruct
 #endif
 	{
 #if defined(GENONLINE)
-		const bool g1Join = !(g1.exe_crc != TheGlobalData->m_exeCRC || g1.ini_crc != TheGlobalData->m_iniCRC);
-		const bool g2Join = !(g2.exe_crc != TheGlobalData->m_exeCRC || g2.ini_crc != TheGlobalData->m_iniCRC);
+		const bool g1Join = !ForkLobbyBuildDiffers(g1.exe_crc, g1.ini_crc, g1.name);
+		const bool g2Join = !ForkLobbyBuildDiffers(g2.exe_crc, g2.ini_crc, g2.name);
 #else
 		// sort CRC mismatches to the bottom
 		Bool g1Good = (g1->getExeCRC() == TheGlobalData->m_exeCRC && g1->getIniCRC() == TheGlobalData->m_iniCRC);
@@ -1372,7 +1373,7 @@ static Int insertGame( GameWindow *win, GameSpyStagingRoom *game, Bool showMap )
 {
 #if defined(GENONLINE)
 	Color gameColor = GameSpyColor[GSCOLOR_GAME];
-	const bool sameBuild = lobbyInfo.exe_crc == TheGlobalData->m_exeCRC && lobbyInfo.ini_crc == TheGlobalData->m_iniCRC;
+	const bool sameBuild = !ForkLobbyBuildDiffers(lobbyInfo.exe_crc, lobbyInfo.ini_crc, lobbyInfo.name);
 	if (!sameBuild)
 	{
 		gameColor = GameSpyColor[GSCOLOR_GAME_CRCMISMATCH];
