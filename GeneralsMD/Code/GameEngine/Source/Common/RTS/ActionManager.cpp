@@ -1853,8 +1853,11 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 				return ThePartitionManager->getShroudStatusForPlayer( obj->getControllingPlayer()->getPlayerIndex(), loc ) != CELLSHROUD_SHROUDED;
 #else
 				const ThingTemplate* referenceThing = mod->getReferenceThingTemplate();
+				// Contra's sneak attack modules name no ReferenceObject, so only the shroud can be checked.
 				if (!referenceThing)
-					return FALSE;
+				{
+					return ThePartitionManager->getShroudStatusForPlayer( obj->getControllingPlayer()->getPlayerIndex(), loc ) != CELLSHROUD_SHROUDED;
+				}
 
 				const Real angle = referenceThing->getPlacementViewAngle();
 
