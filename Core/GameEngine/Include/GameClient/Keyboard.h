@@ -74,7 +74,7 @@ struct KeyboardIO
 
 	UnsignedByte	key;										// KeyDefType, key data
 	UnsignedByte	status;									// StatusType, above
-	UnsignedShort	state;									// KEY_STATE_* in KeyDefs.h
+	KeyState			state;									// KEY_STATE_* in KeyDefs.h
 
 };
 
@@ -111,7 +111,7 @@ public:
 	Bool isCtrl();
 	Bool isKeyDown( KeyDefType key ) { return getKeyStateBit( key, KEY_STATE_DOWN ); }  ///< is this key currently held
 	Bool isAlt();
-	Int getModifierFlags() { return m_modifiers; }
+	KeyState getModifierFlags() { return m_modifiers; }
 	UnsignedInt getUpdateCount() const { return m_updateCount; }  ///< how many times update() has read the keys
 
 	// access methods for key data
@@ -137,10 +137,10 @@ protected:
 	Bool checkKeyRepeat();  ///< check for repeating keys
 	void readRepeatTiming();  ///< take the repeat delay and rate from the Windows keyboard settings
 	UnsignedByte getKeyStatusData( KeyDefType key );  ///< get key status
-	Bool getKeyStateBit( KeyDefType key, Int bit );  ///< get key state bit
-	void setKeyStateData( KeyDefType key, UnsignedByte data );  ///< get key state
+	Bool getKeyStateBit( KeyDefType key, KeyState bit );  ///< get key state bit
+	void setKeyStateData( KeyDefType key, KeyState data );  ///< set key state
 
-	UnsignedShort m_modifiers;
+	KeyState m_modifiers;
 	UnsignedInt m_updateCount;
 	// internal keyboard data members
 	//Bool m_capsState;			// 1 if caps lock is on
