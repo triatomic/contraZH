@@ -257,10 +257,11 @@ float3 WindWaves(float2 at, float pixel)
 }
 
 // The two fine ripple layers about their mean. They repeat too small and move too fast to show a pattern.
+// They drift 20 degrees either side of W3DWater's WATER_WIND_HEADING, so the glint travels with the wind waves.
 float2 FineRipples(float2 uv, float2 dx, float2 dy, float time, float4 mean)
 {
-    float2 slope = 0.35f * (tex2Dgrad(NormalMap, uv * 2.7f + time * float2(-0.023f, 0.037f), dx * 2.7f, dy * 2.7f).rg * 2.0f - 1.0f);
-    slope += 0.25f * (tex2Dgrad(NormalMap, uv * 6.1f + time * float2(0.047f, 0.029f), dx * 6.1f, dy * 6.1f).rg * 2.0f - 1.0f);
+    float2 slope = 0.35f * (tex2Dgrad(NormalMap, uv * 2.7f + time * float2(-0.0334f, -0.0280f), dx * 2.7f, dy * 2.7f).rg * 2.0f - 1.0f);
+    slope += 0.25f * (tex2Dgrad(NormalMap, uv * 6.1f + time * float2(-0.0048f, -0.0550f), dx * 6.1f, dy * 6.1f).rg * 2.0f - 1.0f);
     return slope - 0.6f * (mean.rg * 2.0f - 1.0f);
 }
 #endif
