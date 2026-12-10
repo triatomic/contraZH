@@ -1447,9 +1447,9 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Bool deepSet = deepColor.red >= 0.0f;
 	const Bool shallowSet = shallowColor.red >= 0.0f;
 	// Only the generated wave texture holds caustics; a normal map's blue channel holds its own data.
-	const Vector4 richDeep(deepSet ? deepColor.red : 7.0f / 255.0f, deepSet ? deepColor.green : 62.0f / 255.0f, deepSet ? deepColor.blue : 107.0f / 255.0f,
+	const Vector4 richDeep(deepSet ? deepColor.red : 4.0f / 255.0f, deepSet ? deepColor.green : 31.0f / 255.0f, deepSet ? deepColor.blue : 60.0f / 255.0f,
 		(normalMap != nullptr) ? 0.0f : max(TheWaterTransparency->m_shaderWaterCaustics, 0.0f) * WATER_CAUSTIC_CONTRAST);
-	const Vector4 richShallow(shallowSet ? shallowColor.red : 30.0f / 255.0f, shallowSet ? shallowColor.green : 199.0f / 255.0f, shallowSet ? shallowColor.blue : 192.0f / 255.0f,
+	const Vector4 richShallow(shallowSet ? shallowColor.red : 23.0f / 255.0f, shallowSet ? shallowColor.green : 133.0f / 255.0f, shallowSet ? shallowColor.blue : 133.0f / 255.0f,
 		WATER_FRESNEL_EXPONENT);
 	const Vector4 waveShading(max(TheWaterTransparency->m_shaderWaterWaveShading, 0.0f) * 4.5f, max(TheWaterTransparency->m_shaderWaterCrestGlow, 0.0f),
 		max(TheWaterTransparency->m_shaderWaterWhitecaps, 0.0f), WWMath::Clamp(TheWaterTransparency->m_shaderWaterTextureTint));

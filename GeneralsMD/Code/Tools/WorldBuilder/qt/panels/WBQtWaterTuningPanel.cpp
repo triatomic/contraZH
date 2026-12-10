@@ -40,8 +40,8 @@ namespace
 	const int kSaveRetryMs = 1500;
 
 	// What a ticked colour starts from when Water.ini leaves it unset, which is the game's own colour.
-	const float kDeepColorStart[3] = { 7.0f, 62.0f, 107.0f };
-	const float kShallowColorStart[3] = { 30.0f, 199.0f, 192.0f };
+	const float kDeepColorStart[3] = { 4.0f, 31.0f, 60.0f };
+	const float kShallowColorStart[3] = { 23.0f, 133.0f, 133.0f };
 
 	const float *colourStart(const QString &key)
 	{
