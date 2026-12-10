@@ -233,8 +233,8 @@ float3 WindWaves(float2 at, float pixel)
     float4 fieldCos;
     sincos(float4(dot(at, fieldA.xy), dot(at, fieldA.zw), dot(at, fieldB.xy), dot(at, fieldB.zw)) + Waves[2 * WAVE_COUNT + 2], fieldSin, fieldCos);
     float2 field = fieldSin.xz + fieldSin.yw;
-    float2 fieldDx = fieldCos.xz * float2(fieldA.x, fieldB.x) + fieldCos.yw * float2(fieldA.z, fieldB.z);
-    float2 fieldDy = fieldCos.xz * float2(fieldA.y, fieldB.y) + fieldCos.yw * float2(fieldA.w, fieldB.w);
+    float2 gradA = fieldCos.x * fieldA.xy + fieldCos.y * fieldA.zw;
+    float2 gradB = fieldCos.z * fieldB.xy + fieldCos.w * fieldB.zw;
     float2 slope = 0.0f;
     float height = 0.0f;
     [unroll] for (int i=0; i<WAVE_COUNT; i++)
@@ -249,7 +249,7 @@ float3 WindWaves(float2 at, float pixel)
         float push = crest * c * fade;
         height += wave.w * lerp(0.466f, crest, fade);
         // The shift turns the crests, and the slope turns with them.
-        slope += (wave.xy + float2(dot(rates.zw, fieldDx), dot(rates.zw, fieldDy))) * (push * wave.w);
+        slope += (wave.xy + rates.z * gradA + rates.w * gradB) * (push * wave.w);
         at -= wave.xy * (push * rates.y);
     }
     return float3(slope, height);

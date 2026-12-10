@@ -208,7 +208,7 @@ static ShaderClass shaderWaterShader(SC_SHADER_WATER);
 #define WATER_WIND_HEIGHT 16.7f			// world units of wave height per unit of ShaderWaterWaveStrength
 #define WATER_WIND_LONGEST 0.56f		// the longest wave's length, as a share of ShaderWaterWaveScale
 #define WATER_WIND_GRAVITY 16.0f		// world units a second squared, sets each wave's speed by its length
-#define WATER_WIND_STRAY 2.0f			// radians the slow fields shift the longest wave along its heading, which breaks up rows of crests
+#define WATER_WIND_STRAY 0.9f			// radians the slow fields shift the longest wave along its heading, which breaks up rows of crests
 #define WATER_FRESNEL_EXPONENT 2.6f		// below the physical 5, so a steep camera still sees the waves in the reflection
 #define WATER_CAUSTIC_CONTRAST 2.6f		// how far the caustic map's lines brighten the seabed at ShaderWaterCaustics 1
 #define CLIPMAP_CELLS 64			// cells along each side of one level, a multiple of 4
@@ -1469,8 +1469,8 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 			const Real heading = DEG_TO_RADF(WATER_WIND_HEADING) + sinf((Real)i * 2.3999f + 0.6f) * WATER_WIND_SPREAD;
 			const Real phase = (Real)fmod((double)i * 1.7 - seconds * sqrt((double)(WATER_WIND_GRAVITY * frequency)), 2.0 * PI);
 			waves[2 * i].Set(cosf(heading) * frequency, sinf(heading) * frequency, phase, amplitude / heightTotal);
-			// Shorter waves stray further in phase, and each wave mixes the two slow fields its own way.
-			const Real stray = WATER_WIND_STRAY * sqrtf(frequency / firstFrequency);
+			// Every wave strays the same distance by its own mix of the two slow fields. A longer stray turns the long waves back.
+			const Real stray = WATER_WIND_STRAY * frequency / firstFrequency;
 			const Real mix = (Real)i * 2.4f + 0.5f;
 			waves[2 * i + 1].Set(frequency / 0.7f, amplitude * WATER_WIND_CHOP * 0.84f / (firstFrequency * frequency), cosf(mix) * stray, sinf(mix) * stray);
 			frequency *= 1.27f;
