@@ -8,7 +8,7 @@ Direct3D 9 build and shader model 2.0a; other cards get the old water.
 
 Shader model 3 cards draw the full look. Twelve wind waves are summed for every pixel, each with
 its own heading, length and speed, so the surface never repeats and changes shape as it travels. The
-water runs from a teal shallow colour to a dark blue with depth, caustics play on the seabed in
+water runs from a turquoise shallow colour to a deep blue with depth, caustics play on the seabed in
 the shallows, the tall crests glow, and foam lines roll in to the shore. `ShaderWaterSparkle` adds
 small sun sparkles beside the broad glint, `ShaderWaterTextureTint` shifts the colour to the hue of
 the map's water texture, and `ShaderWaterTexturePattern` brings the texture's pattern back. Shader
