@@ -89,6 +89,8 @@
 #include "Common/MapObject.h"
 #endif
 
+#include <Utility/algorithm_adapter.h>
+
 #ifdef DUMP_PERF_STATS
 	long s_countInClosestObjects = 0;
 	long s_countInClosestObjectsThisFrame = 0;
@@ -1730,7 +1732,7 @@ void PartitionData::addSubPixToCoverage(PartitionCell *cell)
 		// see if we already have a coi for this cell.
 		CellAndObjectIntersection *coi = m_coiArray;
 		CellAndObjectIntersection *coiToUse = nullptr;
-		for (Int i = __min(m_coiInUseCount,m_coiArrayCount); i; --i, ++coi)
+		for (Int i = std::min(m_coiArrayCount, m_coiInUseCount); i; --i, ++coi)
 		{
 			if (coi->getCell() == cell)
 			{
