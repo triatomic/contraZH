@@ -306,6 +306,7 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 #if RTS_ZEROHOUR
 	{ "CHEAT_TOGGLE_SHADER_PANEL", GameMessage::MSG_CHEAT_TOGGLE_SHADER_PANEL },
 #endif
+	{ "CHEAT_RELOAD_SHADERS",									  GameMessage::MSG_CHEAT_RELOAD_SHADERS },
 	{ "CHEAT_COPY_OBJECT_NAME",								  GameMessage::MSG_CHEAT_COPY_OBJECT_NAME },
 	{ "CHEAT_PATHFIND_LOG_ON",									  GameMessage::MSG_CHEAT_PATHFIND_LOG_ON },
 	{ "CHEAT_PATHFIND_LOG_OFF",									  GameMessage::MSG_CHEAT_PATHFIND_LOG_OFF },
@@ -1408,6 +1409,17 @@ void MetaMap::generateMetaMap()
 		}
 	}
 #endif
+	{
+		// Shift+Ctrl+F10 is unbound in the engine defaults, in Contra's CommandMap.ini and in the demo map.
+		MetaMapRec *map = TheMetaMap->getMetaMapRec(GameMessage::MSG_CHEAT_RELOAD_SHADERS);
+		if (map->m_key == MK_NONE)
+		{
+			map->m_key = MK_F10;
+			map->m_transition = DOWN;
+			map->m_modState = SHIFT_CTRL;
+			map->m_usableIn = (CommandUsableInType)(COMMANDUSABLE_GAME | COMMANDUSABLE_OBSERVER);
+		}
+	}
 	{
 		// Copy the template names of the selected objects to the clipboard. Alt+V is unbound in
 		// the engine defaults, in Contra's CommandMap.ini and in the demo map, which already puts

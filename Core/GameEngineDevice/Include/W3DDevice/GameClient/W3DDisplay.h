@@ -206,6 +206,7 @@ public:
 	virtual Int getLastFrameDrawCalls() override;				///< returns the number of draw calls issued in the previous frame
 	virtual Bool toggleFaceCulling() override;
 	virtual Bool toggleShaderDrawCounts() override;
+	virtual void reloadShaders() override;
 
 protected:
 

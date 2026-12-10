@@ -220,6 +220,8 @@ Refreshes twice a second. Takes the key from `CHEAT_RUNSCRIPT1` in
 CommandMapDemo.ini. `CHEAT_SHOW_SHADER_DRAWS` in CommandMap.ini)
 * `Shift + Ctrl + Tab` - (Opens or hides the [debug panel](#debug-panel) with its Shaders, Unit
 spawner and Cheats tabs. `CHEAT_TOGGLE_SHADER_PANEL` in CommandMap.ini)
+* `Shift + Ctrl + F10` - (Loads every shader again, for [editing shaders](#editing-shaders) while the
+game runs. `CHEAT_RELOAD_SHADERS` in CommandMap.ini)
 * `Alt + V` - (Copies the template (INI) name of the selected objects to the clipboard, one per
 line with duplicates folded, and confirms with a message. `CHEAT_COPY_OBJECT_NAME` in CommandMap.ini)
 
@@ -280,6 +282,44 @@ Sound stops, music plays on, and the camera still moves. `TOGGLE_PAUSE_ALT` in C
 `STEP_FRAME_ALT` in CommandMap.ini)
 
 Observers can also use `P` to pause and `O` to step one frame.
+
+## Editing shaders
+
+The game reads a compiled shader from the `shaders` folder in the game folder before the copy built
+into its executable. `shader_editor.py` in the separate `Fxtuner` repository uses this to test a
+shader without building the game.
+
+```
+python shader_editor.py
+```
+
+* The list on the left holds every shader source and include of the contraZH checkout beside it.
+* The `Parameters` tab shows the shader's named numbers as sliders, each with a plain description, in
+groups. `Reset` puts one back to its saved value. The `Code` tab shows the source itself.
+* `Compile on change` compiles into the game folder shortly after a slider moves.
+* `Compile to game` (`F5`) compiles the shown shader into the game's `shaders` folder, unsaved changes
+included. An include compiles every shader that uses it. A compile error changes nothing in the game
+folder, and a double click on the error jumps to its line.
+* A running cheat build loads the new shaders by itself within a second. It watches the file
+`reload.stamp`, which the editor writes into the `shaders` folder after each compile and deletes with
+`Remove from game`. `Shift + Ctrl + F10` loads them by hand.
+* `Save` (`Ctrl + S`) writes the changed shaders to their source files, where the next build takes them.
+* `Remove from game` deletes the compiled shaders from the game folder. Do this when done, because they
+keep overriding the shaders of every later build.
+
+A shader offers a number as a slider by declaring it as a named constant with its description in a
+comment. A comment line right above a run of such constants names their group. Fifteen shaders
+declare 115 numbers this way, 39 of them in the water shader. The other shaders hold no numbers that
+shape their look.
+
+```
+// Foam
+static const float FoamSway = 0.04f;  // How far the waves push the foam pattern
+```
+
+The editor compiles with the commands of the `build/d3d9` tree, so that tree must be configured.
+`python shader_editor.py --compile shaderwater.hlsl` compiles without the window, `--compile --all`
+compiles every shader and `--clear` removes them from the game folder.
 
 ## Debug views
 

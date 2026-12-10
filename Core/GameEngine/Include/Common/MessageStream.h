@@ -514,6 +514,7 @@ public:
 		MSG_CHEAT_PATHFIND_LOG_ON,			///< start writing the per-second pathfinder counters to pathfinding.txt
 		MSG_CHEAT_PATHFIND_LOG_OFF,			///< stop writing the pathfinder counters
 		MSG_CHEAT_TOGGLE_SHADER_PANEL,
+		MSG_CHEAT_RELOAD_SHADERS,			///< load every shader again, so a loose file in the shaders folder shows without a restart
 
 #if RTS_ZEROHOUR
 		MSG_META_BEGIN_FACING_DRAG,
@@ -789,7 +790,7 @@ public:
 			return TRUE;
 		}
 #endif
-		return (t >= MSG_CHEAT_KITCHEN_SINK && t <= MSG_CHEAT_SHOW_SHADER_DRAWS) || t == MSG_CHEAT_TOGGLE_SHADER_PANEL;
+		return (t >= MSG_CHEAT_KITCHEN_SINK && t <= MSG_CHEAT_SHOW_SHADER_DRAWS) || t == MSG_CHEAT_TOGGLE_SHADER_PANEL || t == MSG_CHEAT_RELOAD_SHADERS;
 	}
 
 	Int getPlayerIndex() const { return m_playerIndex; }		///< Return the originating player

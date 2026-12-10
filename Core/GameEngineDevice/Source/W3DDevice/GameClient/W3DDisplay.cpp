@@ -2241,6 +2241,42 @@ Bool W3DDisplay::toggleFaceCulling()
 	return !DX8Wrapper::Is_Face_Culling_Disabled();
 }
 
+// Every shader owner frees its shaders before a device reset and loads them again after it.
+void W3DDisplay::reloadShaders()
+{
+	DX8Wrapper::Reset_Device();
+}
+
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+// The shader editor writes this file after the shaders it compiles into the folder, and deletes it with them.
+static void reloadShadersOnStamp()
+{
+	static Bool seen = FALSE;
+	static UnsignedInt lastCheck = 0;
+	static FILETIME lastWrite;
+
+	const UnsignedInt now = timeGetTime();
+	if (seen && now - lastCheck < 500)
+	{
+		return;
+	}
+	lastCheck = now;
+
+	WIN32_FILE_ATTRIBUTE_DATA data;
+	FILETIME written = { 0, 0 };
+	if (GetFileAttributesExA("shaders\\reload.stamp", GetFileExInfoStandard, &data))
+	{
+		written = data.ftLastWriteTime;
+	}
+	if (seen && CompareFileTime(&written, &lastWrite) != 0)
+	{
+		TheDisplay->reloadShaders();
+	}
+	seen = TRUE;
+	lastWrite = written;
+}
+#endif
+
 Bool W3DDisplay::toggleShaderDrawCounts()
 {
 	ShaderDrawCounterClass::Set_Enabled(!ShaderDrawCounterClass::Is_Enabled());
@@ -2367,6 +2403,10 @@ void W3DDisplay::draw()
 		}
 		return;
 	}
+
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	reloadShadersOnStamp();
+#endif
 
 #if defined(GENONLINE)
 	updateStartupSplash();

@@ -4945,6 +4945,15 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		}
 #endif
 
+		case GameMessage::MSG_CHEAT_RELOAD_SHADERS:
+		{
+			TheDisplay->reloadShaders();
+			TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugShadersReloaded", L"Shaders reloaded") );
+
+			disp = DESTROY_MESSAGE;
+			break;
+		}
+
 #endif
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)

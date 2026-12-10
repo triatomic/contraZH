@@ -227,6 +227,7 @@ public:
 	virtual Int getLastFrameDrawCalls() = 0;  ///< returns the number of draw calls issued in the previous frame
 	virtual Bool toggleFaceCulling() { return TRUE; }	///< toggles back face culling and returns whether it is now on
 	virtual Bool toggleShaderDrawCounts() { return FALSE; }	///< toggles the draw calls by shader overlay and returns whether it is now on
+	virtual void reloadShaders() {}	///< frees every shader and loads it again
 
 protected:
 	virtual void onBeginBatch() { }
