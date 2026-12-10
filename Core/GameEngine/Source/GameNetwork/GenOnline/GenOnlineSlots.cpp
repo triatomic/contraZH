@@ -37,8 +37,6 @@ AsciiString GenOnlineLayoutForGame(const char *layout, const GameInfo *game)
 
 Int GenOnlineColorCount(const GameInfo *game)
 {
-	const Int colors = TheMultiplayerSettings->getNumColors();
-	if (game != nullptr && GenOnlineIsWideSlotCount(game->getSlotCount()))
-		return colors;
-	return min(colors, (Int)GENONLINE_RETAIL_SLOTS);
+	// The mod defines 16 colours and an 8 slot game offers them all.
+	return TheMultiplayerSettings->getNumColors();
 }

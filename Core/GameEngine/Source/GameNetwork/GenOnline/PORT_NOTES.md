@@ -143,6 +143,7 @@ Picked 2026-12-10, when `main` was at `5f4c6614df` and had no newer tag.
 | `Menus/GenOnline/GenOnlinePopupHostGame.cpp` | `ForkIniCheckPopupInit` and `ForkIniCheckPopupLock` calls, the include, and a new lobby's `limitArmies` reads the Allow INI differences box in place of the saved army limit |
 | `Menus/GenOnline/GenOnlineLobbyMenu.cpp` | `JoinListedLobby` tests `ForkLobbyBuildDiffers`, and its `iniMismatch` is false when the lobby allows INI differences; the include |
 | `GenOnlineGame.cpp` | `SyncWithLobby` sets `oldFactionsOnly` to FALSE whatever `vanilla_teams` says |
+| `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game. GenOnline keeps an 8 slot game to the first eight, which hid half of Contra's 16, blue included, in skirmish and LAN |
 | `Common/LocalApiLive.cpp` | the lobby message always reports `vanilla_teams` as false |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
