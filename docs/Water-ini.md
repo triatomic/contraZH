@@ -22,6 +22,10 @@ blue, `R:7 G:62 B:107`. The map's light and `DiffuseColor` still tint it. Shader
 * `ShaderWaterShallowColor` - (Colour of shallow water, which fades into the deep colour over about
 25 units of depth, and of the glow in the crests. Unset is a turquoise, `R:30 G:199 B:192`. Shader
 model 3 only.)
+* `ShaderWaterFullDepthColor = No` - (Yes runs the shallow colour into the deep colour evenly from
+the waterline down to the map's lowest ground, as the radar shades its water, so deep channels and
+shelves show in the water's colour. A lake high above the map's lowest ground stays near the shallow
+colour. Shader model 3 only.)
 * `ShaderWaterCaustics = 1.0` - (Brightness of the light patterns on the seabed in the shallows. 0
 turns them off. They fade out by about 30 units of depth and in shadow. Shader model 3 only.)
 * `ShaderWaterWaveScale = 450` - (Sets the size of the waves. On shader model 3 cards the longest

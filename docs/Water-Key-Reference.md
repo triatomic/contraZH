@@ -20,6 +20,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterClarity` | number | `0.7` | `0.1` - `10` | Scales `TransparentWaterDepth` for how deep the seabed shows. |
 | `ShaderWaterDeepColor` | RGB | unset | `0` - `255` each **(hard)** | Colour of deep water. Unset is `R:7 G:62 B:107`. Shader model 3 only. |
 | `ShaderWaterShallowColor` | RGB | unset | `0` - `255` each **(hard)** | Colour of shallow water and of the glow in the crests. Unset is `R:30 G:199 B:192`. Shader model 3 only. |
+| `ShaderWaterFullDepthColor` | Yes/No | `No` | - | `Yes` runs the shallow colour into the deep colour evenly from the waterline down to the map's lowest ground, as the radar shades its water. `No` reaches the deep colour by about `25` units of depth. Shader model 3 only. |
 | `ShaderWaterCaustics` | number | `1.0` | `0` **(hard)** - `3` | Brightness of the light patterns on the seabed. `0` turns them off. Shader model 3 only. |
 | `ShaderWaterWaveScale` | number | `450` | `1` **(hard)** - `2000` | Size of the waves. The longest wind wave is `0.56` times this, and the wind waves keep their steepness. Below `50` the ripples shimmer, above `2000` they are too broad to see. |
 | `ShaderWaterWaveStrength` | number | `2.0` | `0` - `2` | Wave steepness. On shader model 3 cards the wind waves' height is this times `0.0184` times `ShaderWaterWaveScale`. `0` is flat. On shader model 2 cards the waves turn harsh above `1`. |

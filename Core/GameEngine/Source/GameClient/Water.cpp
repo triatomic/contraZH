@@ -109,6 +109,7 @@ const FieldParse WaterTransparencySetting::m_waterTransparencySettingFieldParseT
 	{ "ShaderWaterTexturePattern",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTexturePattern ) },
 	{ "ShaderWaterTextureTint",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTextureTint ) },
 	{ "ShaderWaterTextureTintBrightness",	INI::parseBool,			nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTextureTintBrightness ) },
+	{ "ShaderWaterFullDepthColor",		INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterFullDepthColor ) },
 	{ "ShaderWaterAutoMeasure",			INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterAutoMeasure ) },
 	{ "ShaderWaterOpenReach",			INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterOpenReach ) },
 	{ "ShaderWaterEnclosedCalm",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterEnclosedCalm ) },

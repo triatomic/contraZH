@@ -109,6 +109,8 @@ namespace
 			"How far the water texture's average hue tints the water colour, on shader model 3 cards. 0 keeps the colour keys alone."),
 		WATER_BOOL("ShaderWaterTextureTintBrightness", m_shaderWaterTextureTintBrightness, 1,
 			"Yes lets the texture tint carry the texture's brightness too, so a dark water texture darkens the water."),
+		WATER_BOOL("ShaderWaterFullDepthColor", m_shaderWaterFullDepthColor, 1,
+			"Yes runs the shallow colour into the deep colour over the map's whole depth, as the radar shades its water."),
 		WATER_REAL("ShaderWaterOpenReach", m_shaderWaterOpenReach, 1.0f, 2550.0f, 10.0f, 1,
 			"World units from shore at which water counts as fully open. The enclosed look fades into the open look over this distance."),
 		WATER_REAL("ShaderWaterStochasticSize", m_shaderWaterStochasticSize, 0.0f, 1000.0f, 1.0f, 1,

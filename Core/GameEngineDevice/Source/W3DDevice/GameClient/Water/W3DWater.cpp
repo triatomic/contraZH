@@ -1478,7 +1478,9 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		}
 		// Height follows the scale, so the scale leaves the waves' steepness alone.
 		const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT * waveScale,
-			TheWaterTransparency->m_shaderWaterTextureTintBrightness ? 1.0f : 0.0f, 0.0f, 0.0f);
+			TheWaterTransparency->m_shaderWaterTextureTintBrightness ? 1.0f : 0.0f,
+			TheWaterTransparency->m_shaderWaterFullDepthColor ? 1.0f : 0.0f,
+			(TheTerrainRenderObject != nullptr) ? TheTerrainRenderObject->getMinHeight() : 0.0f);
 		DX8Wrapper::Set_Pixel_Shader_Constant(33, &richShallow, 1);
 		DX8Wrapper::Set_Pixel_Shader_Constant(34, &windShape, 1);
 		// The slow fields are a few of the longest wave's lengths across and drift over minutes.

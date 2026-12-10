@@ -104,7 +104,7 @@ namespace
 			return QString();
 		}
 		if (key == "ShaderWaterOpacity" || key == "ShaderWaterClarity" || key == "ShaderWaterDeepColor" ||
-			key == "ShaderWaterShallowColor" || key == "ShaderWaterCaustics")
+			key == "ShaderWaterShallowColor" || key == "ShaderWaterCaustics" || key == "ShaderWaterFullDepthColor")
 		{
 			return "Appearance";
 		}
