@@ -111,53 +111,53 @@ float4 Waves[2 * WAVE_COUNT + 3] : register(c35);  // per wave: xy = wave vector
 // Sun glint
 static const float GlintRippleStrengthA = 0.35f;  // Strength of the larger of the two ripple layers that carry the sun glint
 static const float GlintRippleSizeA = 2.7f;  // Repeats of the larger layer per tile of the wave texture. Higher makes smaller ripples
-static const float2 GlintRippleDriftA = float2(-0.0334f, -0.0280f);  // Drift of the larger layer in tiles per second. The pattern travels against it, and the defaults head 20 degrees either side of the wind waves
+static const float2 GlintRippleDriftA = float2(-0.0334f, -0.0280f);  // Where the larger layer travels and how fast, in tiles per second. The defaults head 20 degrees either side of the wind waves [heading]
 static const float GlintRippleStrengthB = 0.25f;  // Strength of the smaller ripple layer
 static const float GlintRippleSizeB = 6.1f;  // Repeats of the smaller layer per tile of the wave texture
-static const float2 GlintRippleDriftB = float2(-0.0048f, -0.0550f);  // Drift of the smaller layer in tiles per second
+static const float2 GlintRippleDriftB = float2(-0.0048f, -0.0550f);  // Where the smaller layer travels and how fast, in tiles per second [heading]
 static const float GlintHaloStrength = 0.08f;  // Brightness of the wide soft glow around the sun glint
 static const float GlintHaloWidth = 0.06f;  // Sharpness of that glow as a share of the glint's. Lower spreads it wider
 
 // Waves
-static const float ShoreCalm = 0.3f;  // Share of the wave height left at the waterline
+static const float ShoreCalm = 0.3f;  // Share of the wave height left at the waterline [percent]
 static const float ShoreCalmDepth = 16.0f;  // Depth in world units where the waves reach their full height
 static const float WaveBend = 2.8f;  // How strongly the wind waves bend the seabed's image, sway shadows and push foam
 
 // Colour
-static const float DeepColorRate = 0.085f;  // How fast the water turns to the deep colour with depth, where the full depth colour is off
-static const float CrestGlowStart = 0.52f;  // Wave height, 0 to 1, where the crest glow begins
-static const float CrestGlowFull = 0.80f;  // Wave height where the crest glow is full
+static const float DeepColorRate = 0.085f;  // Depth by which the water has mostly turned to the deep colour, where the full depth colour is off [distance Deep Color Depth]
+static const float CrestGlowStart = 0.52f;  // Wave height where the crest glow begins [percent]
+static const float CrestGlowFull = 0.80f;  // Wave height where the crest glow is full [percent]
 
 // Reflection
 static const float MirrorWobble = 0.38f;  // How much the waves wobble the mirrored reflection
-static const float MaxReflection = 0.8f;  // The most the surface reflects. The rest always shows the water colour
-static const float ShadowedReflection = 0.6f;  // Brightness of reflections inside a shadow
+static const float MaxReflection = 0.8f;  // The most the surface reflects. The rest always shows the water colour [percent]
+static const float ShadowedReflection = 0.6f;  // Brightness of reflections inside a shadow [percent]
 
 // Seabed
-static const float RefractionDepthRate = 0.125f;  // How fast the bending of the seabed's image grows with depth
+static const float RefractionDepthRate = 0.125f;  // Depth where the seabed's image bends in full [distance Refraction Full Depth]
 static const float CausticSizeA = 95.0f;  // World units one repeat of the first caustic layer covers
 static const float CausticSizeB = 150.0f;  // World units one repeat of the second caustic layer covers
-static const float2 CausticDriftA = float2(0.012f, 0.007f);  // Drift of the first caustic layer in repeats per second
-static const float2 CausticDriftB = float2(-0.009f, 0.011f);  // Drift of the second caustic layer in repeats per second
+static const float2 CausticDriftA = float2(0.012f, 0.007f);  // Where the first caustic layer travels and how fast, in repeats per second [heading]
+static const float2 CausticDriftB = float2(-0.009f, 0.011f);  // Where the second caustic layer travels and how fast, in repeats per second [heading]
 static const float CausticSway = 8.0f;  // How far the waves shift the caustics
-static const float CausticFadeIn = 0.43f;  // How fast the caustics appear below the waterline
-static const float CausticFadeOut = 0.11f;  // How fast the caustics fade in deep water
+static const float CausticFadeIn = 0.43f;  // Depth where the caustics reach full strength [distance Caustic Full Depth]
+static const float CausticFadeOut = 0.11f;  // Depth over which the caustics fade to about a third [distance Caustic Fade Depth]
 static const float ShadowSway = 1.5f;  // How far the waves sway a shadow lying in the water
 static const float ShadowBlurRate = 0.25f;  // World units a shadow in the water blurs per unit of depth
 static const float ShadowBlurMax = 4.0f;  // The widest that blur gets, in world units
 
 // Foam
 static const float FoamSway = 0.04f;  // How far the waves push the foam pattern
-static const float2 FoamDrift = float2(0.011f, -0.007f);  // Drift of the foam pattern in tiles per second
-static const float WhitecapStart = 0.66f;  // Wave height, 0 to 1, where whitecaps begin
-static const float WhitecapFull = 0.76f;  // Wave height where whitecaps are full
+static const float2 FoamDrift = float2(0.011f, -0.007f);  // Where the foam pattern travels and how fast, in tiles per second [heading]
+static const float WhitecapStart = 0.66f;  // Wave height where whitecaps begin [percent]
+static const float WhitecapFull = 0.76f;  // Wave height where whitecaps are full [percent]
 static const float WhitecapMinDepth = 6.0f;  // Depth in world units below which no whitecaps form
 static const float WhitecapDepthRange = 14.0f;  // Further depth over which whitecaps grow to full strength
 static const float ShoreFoamLines = 0.48f;  // Rolling foam lines within the depth the shore foam starts at
 static const float ShoreFoamTail = 2.5f;  // Higher gives each rolling foam line a shorter tail
 static const float ShoreFoamLineStrength = 1.5f;  // Strength of the rolling foam lines
 static const float ShoreContactStrength = 0.9f;  // Strength of the foam held at the waterline
-static const float ShoreContactRate = 0.69f;  // How fast the waterline foam thins with depth. Higher makes a thinner line
+static const float ShoreContactRate = 0.69f;  // About how deep the foam held at the waterline reaches [distance Shore Contact Depth]
 
 #include "shadowreceive.hlsli"
 

@@ -124,7 +124,7 @@ float4 Params    : register(c6);   // x = sign of depth along the view, y = 1 wi
 float4 DepthMap  : register(c7);   // clip space to depth texcoords: xy scale, zw offset
 
 // Beam
-static const float LampWidth = 0.15f;  // The beam's half width at the lamp, as a share of its half width at the far end
+static const float LampWidth = 0.15f;  // The beam's half width at the lamp, as a share of its half width at the far end [percent]
 
 struct VsIn
 {

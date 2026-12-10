@@ -27,13 +27,17 @@ static const float GrainGustContrast = 2.4f;  // How sharply the gusts thin and 
 static const float GrainGustCut = 0.5f;  // How much is taken off the gusts before they shape the grains. Higher leaves more of the storm bare
 static const float GrainNearFadeStart = 20.0f;  // Distance from the camera in world units inside which no grains show
 static const float GrainNearFadeRange = 40.0f;  // Further distance over which the grains reach full strength
+static const float GrainDimmest = 0.6f;  // Brightness of the dimmest grains. The brightest are at full [rest GrainBrightSpan]
+static const float GrainBrightSpan = 0.4f;  // The rest of 1 after GrainDimmest
 
 // Haze
-static const float2 HazeLean = float2(0.5f, 0.3f);  // How far the gusts lean sideways per unit of height, along the map's x and y
+static const float2 HazeLean = float2(0.5f, 0.3f);  // Which way the gusts lean and how far per unit of height [direction]
 static const float HazeFineScale = 2.7f;  // Repeats of the fine gust layer per repeat of the coarse one. Higher makes smaller wisps
 static const float HazeGustContrast = 2.5f;  // How sharply the gusts bunch the haze into thick and thin
-static const float HazeShadeThin = 0.8f;  // Brightness of the haze where its gusts are thinnest
-static const float HazeShadeThick = 1.15f;  // Brightness of the haze where its gusts are thickest
+static const float HazeShadeThin = 0.8f;  // Brightness of the haze where its gusts are thinnest [percent]
+static const float HazeShadeThick = 1.15f;  // Brightness of the haze where its gusts are thickest [percent]
+static const float HazeCoarseShare = 0.6f;  // Share of the coarse gust layer in the haze. The fine layer takes the rest [rest HazeFineShare]
+static const float HazeFineShare = 0.4f;  // The rest of 1 after HazeCoarseShare
 
 float Smooth(float x)
 {
@@ -116,7 +120,7 @@ VsOut mainVS(VsIn input)
 
     // A grain smaller than a pixel would flicker, so it keeps a pixel's size and dims to match.
     float halfSize = max(Grain.x, distance * Grain.z);
-    float alpha = Box.w * edgeFade * tileFade * wrapFade * gustFade * nearFade * (Grain.x / halfSize) * (0.6f + 0.4f * input.Extra.x);
+    float alpha = Box.w * edgeFade * tileFade * wrapFade * gustFade * nearFade * (Grain.x / halfSize) * (GrainDimmest + GrainBrightSpan * input.Extra.x);
 
     float3 smear = velocity * Motion.w;
     float smearLength = length(smear);
@@ -245,7 +249,7 @@ float4 mainPS(PsIn input) : COLOR
         float2 field = (at.xy + at.z * HazeLean) * Noise.x;
         float coarse = tex2Dlod(NoiseTexture, float4(field - Noise.yz, 0.0f, 0.0f)).r;
         float fine = tex2Dlod(NoiseTexture, float4(field * HazeFineScale - Noise.yz * 3.0f + 0.37f, 0.0f, 0.0f)).g;
-        float noise = 0.6f * coarse + 0.4f * fine;
+        float noise = HazeCoarseShare * coarse + HazeFineShare * fine;
         float billow = saturate((noise - 0.5f) * HazeGustContrast + 0.5f) * 2.0f;
 
         float density = heightFade * edgeFade * lerp(1.0f, billow, Params.w);

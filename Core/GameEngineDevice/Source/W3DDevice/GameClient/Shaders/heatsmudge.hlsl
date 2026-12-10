@@ -17,7 +17,7 @@ float4 Bounds    : register(c5);   // the scene uv the copy holds, xy the least 
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
 // Smudge
-static const float Reach = 0.06f;  // The furthest shift, as a share of the sprite's size
+static const float Reach = 0.06f;  // The furthest shift, as a share of the sprite's size [percent]
 
 static const float3 Tint = float3(1.0f, 238.0f / 255.0f, 221.0f / 255.0f);
 

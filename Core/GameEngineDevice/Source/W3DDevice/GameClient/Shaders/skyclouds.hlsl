@@ -22,7 +22,7 @@ float4 Shade   : register(c8);   // rgb = the ground's colour under a thick clou
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
 // Shadow depth
-static const float CloudEdgeShade = 0.75f;  // Share of the full shade a cloud casts where it is thinnest
+static const float CloudEdgeShade = 0.75f;  // Share of the full shade a cloud casts where it is thinnest [percent]
 static const float CloudThicknessShade = 0.25f;  // How fast the shade deepens from a cloud's thin edge towards its thick middle
 
 // A mul and a mad per read, since dot products would cost more.

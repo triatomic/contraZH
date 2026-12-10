@@ -106,7 +106,7 @@ float4 CryoGlint : register(c9);   // rgb = glint colour times brightness, a = s
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
 // Fluid flow
-static const float FluidSideDrift = 0.3f;  // Sideways drift of the main flow layer as a share of its forward travel
+static const float FluidSideDrift = 0.3f;  // Sideways drift of the main flow layer as a share of its forward travel [percent]
 static const float FluidFineScale = 1.7f;  // Repeats of the finer flow layer per repeat of the main one. Higher makes finer detail
 static const float FluidSwirl = 0.4f;  // How far the main layer pushes the finer one about
 static const float FluidFineDriftX = 0.7f;  // Speed of the finer layer against the main flow, as a share of the flow's travel
@@ -115,24 +115,26 @@ static const float FluidFineDriftY = 1.3f;  // Sideways speed of the finer layer
 // Fluid body
 static const float FluidVeinSharpness = 12.0f;  // Higher makes the bright veins thinner
 static const float FluidVeinBrightness = 0.6f;  // Brightness of the veins
-static const float FluidBodyDark = 0.35f;  // Brightness of the liquid's darkest parts at full body contrast
+static const float FluidBodyDark = 0.35f;  // Brightness of the liquid's darkest parts at full body contrast [percent]
 static const float FluidBodySwing = 0.9f;  // How much brighter than that its brightest parts are
-static const float FluidGlowFloor = 0.5f;  // Share of the glow that holds steady across the liquid
+static const float FluidGlowFloor = 0.5f;  // Share of the glow that holds steady across the liquid [percent]
 static const float FluidGlowVeins = 0.5f;  // Extra glow along the veins
+static const float HotColorShare = 0.35f;  // Share of its own colour a hot spot of the liquid or a laser keeps. White takes the rest [rest HotWhiteShare]
+static const float HotWhiteShare = 0.65f;  // The rest of 1 after HotColorShare
 
 // Fluid bubbles
-static const float BubbleRarity = 0.45f;  // Share of the cells that never hold a bubble
-static const float BubbleStartSize = 0.06f;  // Radius of a bubble as it appears, as a share of its cell
+static const float BubbleRarity = 0.45f;  // Share of the cells that never hold a bubble [percent]
+static const float BubbleStartSize = 0.06f;  // Radius of a bubble as it appears, as a share of its cell [percent]
 static const float BubbleGrowth = 0.26f;  // How much that radius grows over the bubble's life
 static const float BubbleRimSharpness = 35.0f;  // Higher makes a thinner bubble rim
 static const float BubbleFillSharpness = 25.0f;  // Higher makes a harder edge on the dark inside of a bubble
-static const float BubbleShade = 0.45f;  // How much a bubble darkens the liquid inside it
+static const float BubbleShade = 0.45f;  // How much a bubble darkens the liquid inside it [percent]
 
 // Flame
 static const float FlameFineScale = 1.7f;  // Repeats of the second flicker layer per repeat of the first. Higher makes finer flicker
 static const float FlameFineRise = 1.3f;  // How much faster the second layer rises than the first
 static const float FlameSolidity = 4.0f;  // Higher lets only a fainter fringe of the flame break up
-static const float FlameWhiteStart = 0.5f;  // Brightness, 0 to 1, above which a flame starts turning white
+static const float FlameWhiteStart = 0.5f;  // Brightness above which a flame starts turning white [percent]
 
 // Electricity
 static const float ArcFineScale = 2.0f;  // Repeats of the second arc layer per repeat of the first. Higher makes finer arcs
@@ -202,7 +204,7 @@ float4 main(PsIn input) : COLOR
     float bubble = ring * life * step(BubbleRarity, seed.g) * FluidShape.x;
 
     float peak = max(color.r, max(color.g, color.b));
-    float3 highlight = color.rgb * 0.35f + peak * 0.65f;
+    float3 highlight = color.rgb * HotColorShare + peak * HotWhiteShare;
     color.rgb = color.rgb * body * (1.0f - inside * life * saturate(FluidShape.x) * BubbleShade);
     color.rgb += highlight * (vein * vein * FluidVeinBrightness + bubble);
     color.rgb += texel.rgb * input.Diffuse.rgb * FluidShape.w * (FluidGlowFloor + noiseA.g + vein * FluidGlowVeins);
@@ -282,7 +284,7 @@ float4 main(PsIn input) : COLOR
 
     // Most of the way to white at the beam's own brightness, so the core fades out with the beam.
     float peak = max(color.r, max(color.g, color.b));
-    float3 hot = color.rgb * 0.35f + peak * 0.65f;
+    float3 hot = color.rgb * HotColorShare + peak * HotWhiteShare;
     float edge = saturate(LaserEdgeSharpness - LaserEdgeSharpness * abs(side));
     color.rgb = (color.rgb * edge + hot * (core * coverage * Laser.w)) * pulse;
     color.a *= edge;

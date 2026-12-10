@@ -21,7 +21,9 @@ static const float OutlineMinHalfWidth = 0.75f;  // Half the least width of the 
 
 // Highlights
 static const float HighlightSharpness = 12.0f;  // Higher makes the two highlights that travel around the line shorter
-static const float HighlightWhiten = 0.6f;  // How far a highlight turns the line towards white
+static const float HighlightWhiten = 0.6f;  // How far a highlight turns the line towards white [percent]
+static const float LineRestBrightness = 0.65f;  // Brightness of the line away from a highlight. A highlight brings it to full [rest HighlightLift]
+static const float HighlightLift = 0.35f;  // The rest of 1 after LineRestBrightness
 
 struct PsIn
 {
@@ -63,7 +65,7 @@ float4 main(PsIn input) : COLOR
     float along = dot(normalize(position + 0.0001f), Motion.xy);
     float hot = pow(abs(along), HighlightSharpness);
 
-    float alpha = saturate(outline * (0.65f + 0.35f * hot) + glow * Glow.x * (1.0f + hot));
+    float alpha = saturate(outline * (LineRestBrightness + HighlightLift * hot) + glow * Glow.x * (1.0f + hot));
     float3 color = lerp(input.Tint.rgb, 1.0f, outline * hot * HighlightWhiten);
 
 #if defined(RING)
@@ -72,7 +74,7 @@ float4 main(PsIn input) : COLOR
     float dotPixel = max(fwidth(dotEdge), 0.0001f);
     float fromDot = abs(frac(atan2(position.y, position.x + 0.0001f) * Dots.x) - 0.5f) * Dots.y;
     float dots = saturate((max(Dots.z, dotPixel) - length(float2(dotEdge, fromDot))) / dotPixel + 0.5f);
-    float dotAlpha = dots * (0.65f + 0.35f * hot);
+    float dotAlpha = dots * (LineRestBrightness + HighlightLift * hot);
     float3 dotColor = lerp(Dotted.rgb, 1.0f, dots * hot * HighlightWhiten);
 
     // The dots lie over the first ring.

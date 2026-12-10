@@ -309,13 +309,24 @@ keep overriding the shaders of every later build.
 
 A shader offers a number as a slider by declaring it as a named constant with its description in a
 comment. A comment line right above a run of such constants names their group. Fifteen shaders
-declare 115 numbers this way, 39 of them in the water shader. The other shaders hold no numbers that
+declare 125 numbers this way, 39 of them in the water shader. The other shaders hold no numbers that
 shape their look.
 
 ```
 // Foam
 static const float FoamSway = 0.04f;  // How far the waves push the foam pattern
 ```
+
+A tag in square brackets at the end of the description shows the number in a plainer unit. The shader
+keeps its own number, and the editor converts both ways.
+
+| Tag | The slider shows |
+|---|---|
+| `[percent]` | A share of 1 as a percentage. |
+| `[distance Title]` | A rate per world unit as the distance `1 / rate`, under the given title. |
+| `[heading]` | A `float2` scroll as the heading its pattern travels, in degrees, and a speed. `0` is the map's +x and `90` its +y. |
+| `[direction]` | A `float2` as the heading it points and a length. |
+| `[rest Other]` | A percentage. The editor keeps the constant `Other` at the rest of 100 and hides it. |
 
 The editor compiles with the commands of the `build/d3d9` tree, so that tree must be configured.
 `python shader_editor.py --compile shaderwater.hlsl` compiles without the window, `--compile --all`

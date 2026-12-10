@@ -173,7 +173,7 @@ float3 BumpNormal(float3 normal, float3 position, float2 uv)
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
 // Blend tiles
-static const float BlendTileGroundHeight = 0.5f;  // Height, 0 to 1, taken for the ground under a blend tile. Higher lets the ground show through more of the tile's hollows
+static const float BlendTileGroundHeight = 0.5f;  // Height taken for the ground under a blend tile. Higher lets the ground show through more of the tile's hollows [percent]
 
 struct PsIn
 {

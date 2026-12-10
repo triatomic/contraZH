@@ -28,23 +28,25 @@ sampler2D Streaks               : register(s0);
 // Outline
 static const float2 LobeTwist = float2(4.0f, 7.0f);  // How fast the two-lobed and the three-lobed outline wind up the funnel
 static const float BulgeCount = 9.0f;  // How closely the bulges stack up the funnel. Higher packs them tighter
+static const float LobeTwoShare = 0.6f;  // Share of the two-lobed outline in the funnel. The three-lobed one takes the rest [rest LobeThreeShare]
+static const float LobeThreeShare = 0.4f;  // The rest of 1 after LobeTwoShare
 
 // Writhe
 static const float WritheBendsX = 4.2f;  // Slow bends the axis makes side to side up the funnel. Higher packs in more
 static const float WritheBendsY = 3.7f;  // Slow bends the axis makes front to back
 static const float WritheKinksX = 9.1f;  // Quick kinks on top of the side to side bends
 static const float WritheKinksY = 8.3f;  // Quick kinks on top of the front to back bends
-static const float WritheKinkSize = 0.5f;  // Size of the kinks as a share of the bends
+static const float WritheKinkSize = 0.5f;  // Size of the kinks as a share of the bends [percent]
 
 // Wall
 static const float WallThinnest = 0.45f;  // Thickness the wall keeps where the second layer is empty
 static const float WallThickening = 0.9f;  // How much the second layer thickens the wall
 static const float PatchThickening = 2.4f;  // How much a dense patch thickens the wall. Lower tears more of it open
-static const float SecondLayerColor = 0.35f;  // Share of the second layer's colour in the wall
+static const float SecondLayerColor = 0.35f;  // Share of the second layer's colour in the wall [percent]
 
 // Shade
-static const float FootShade = 0.6f;  // Brightness of the funnel at its foot
-static const float FarWallShade = 0.62f;  // Brightness of the far wall showing through the near one
+static const float FootShade = 0.6f;  // Brightness of the funnel at its foot [percent]
+static const float FarWallShade = 0.62f;  // Brightness of the far wall showing through the near one [percent]
 static const float WallShadeTurn = 0.7f;  // How sharply the shade turns from the far wall to the near one
 
 struct VsIn
@@ -82,8 +84,8 @@ VsOut mainVS(VsIn input)
     float2 thrice = float2(around.x * (4.0f * around.x * around.x - 3.0f), around.y * (3.0f - 4.0f * around.y * around.y));
     float waves = height * Chaos.w;
     float2 lobeAngle = Lobes.xy + waves * LobeTwist;
-    float lobes = 0.6f * dot(twice, float2(cos(lobeAngle.x), sin(lobeAngle.x))) +
-        0.4f * dot(thrice, float2(cos(lobeAngle.y), sin(lobeAngle.y)));
+    float lobes = LobeTwoShare * dot(twice, float2(cos(lobeAngle.x), sin(lobeAngle.x))) +
+        LobeThreeShare * dot(thrice, float2(cos(lobeAngle.y), sin(lobeAngle.y)));
     float bulge = sin(waves * BulgeCount - Lobes.z);
 
     float width = lerp(Shape.x, Shape.y, pow(max(height, 0.0001f), Shape.z)) * Shape.w;

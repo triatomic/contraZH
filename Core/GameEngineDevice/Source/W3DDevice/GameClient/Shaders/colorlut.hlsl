@@ -27,7 +27,7 @@ float4 Noise     : register(c7);   // two shifts of the noise, new every frame
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
 // Technicolor
-static const float TechnicolorDye = 0.2f;  // How strongly the Technicolor dyes pull each channel towards the other two
+static const float TechnicolorDye = 0.2f;  // How strongly the Technicolor dyes pull each channel towards the other two [percent]
 
 float Hash(float2 p)
 {
