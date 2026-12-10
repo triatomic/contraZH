@@ -6,7 +6,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 
 | Item | Value |
 |---|---|
-| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.12.1`, commit `0d3c63312f` |
+| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.12.1`, commit `0d3c63312f`, plus the commits of `main` listed under "Picked from main after v2026.12.1" |
 | Source's TheSuperHackers base | `967a361d7b` (2026-11-21) |
 | First import | branch `release/2026.11`, commit `befb25f5f9`, on TheSuperHackers `998f337e67` |
 | Ported on | branch `feat/genonline-port`, from main `96bdf583a6` |
@@ -50,6 +50,8 @@ The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `gua
 4. Regenerate the Contra overlay: `python GenOnline/tools/genonline_ui_kit.py --theme contra`, `python build/add_genonline_rules_tab_wnd.py`, then repack.
 5. `Tests/`, `.github/` and `AGENTS.md` are not imported.
 
+Commits picked between tags go the same way. `git merge-tree --write-tree --merge-base=<c>^ <tip> <c>` and `git commit-tree` stack them on the old tag with no checkout, and `2026.12.1-picks/resync.py` takes that commit as its new tip. The stack is the local branch `genonline-sync/v2026.12.1-picks`; the next tag's re-sync uses it as the old tip, or `v2026.12.1` when the branch is gone.
+
 ## Fork policy
 
 Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake options are in `cmake/config-build.cmake`.
@@ -80,6 +82,30 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - The Options screen shows the LAN IP and Online IP boxes as they are (user, 2026-12-03). GenOnline overwrites their text with `***.***.***.***` in `OptionsMenu.cpp`; that block is removed, so a re-sync must not bring it back.
 - The Options screen is the fork's tabbed one. GenOnline's own pages (`option*` in `GenOnlineOptionsMenu.cpp`) run only when its layout is loaded, which `optionPagesLoaded` tells by `ButtonTabGameplay`. On the mod's layout the file fills the network section and the chat filter only, and `forkNetworkShowTab` switches the Online and LAN panels that `build/make_tabbed_options.py` writes.
 - `MAX_SLOTS` is 12 on the `GENONLINE` side. LAN and skirmish stay at 8 slots through `GameInfo::getSlotCount`, so the mod's 8 row layouts fit.
+
+## Picked from main after v2026.12.1
+
+Picked 2026-12-10, when `main` was at `5f4c6614df` and had no newer tag.
+
+| Commit | Change |
+|---|---|
+| `0f17875970` | slow death overkill modifier converts the same on every architecture |
+| `f0b5e22349` | LAN names are 16-bit units on the wire |
+| `35a4bf8281`, `43b9f76b6b` | 2-byte wide characters in game files, the string table and the bad word list |
+| `1bde4e5d2f`, `5e92d4f593` | path separators in the map cache and map lookups |
+| `9b1dd53e2e` | `BIGFileSystem.cpp` only: a failed archive mount is reported on stderr |
+| `e0f8ad0200` | the shell keeps its screen when a pushed layout is missing |
+| `6e99eba3fd` | a join blocked by the exe CRC alone names a different game version |
+| `41a0bdfb6d` | char arrays go to `std::format` as `string_view` |
+| `cf6e906c5a`, `7dbce186a2` | communicator: player menu on an offline friend, scroll thumb drag |
+| `79c7c48c16` | a new aspect ratio selects a resolution of that ratio (GenOnline's own Options pages only) |
+| `f215705229` | string reference counts are 32 bits |
+| `46406c7a71` | GO menus keep height-scaled fonts under Classic font scaling |
+| `5f4c6614df` | text entry caret, selection and clear button (`GenOnlineTextEntryEdit.{h,cpp}`) |
+
+- The fork's Ctrl+V paste stays in `GadgetTextEntry.cpp`. GenOnline has no paste, and its Ctrl filter ignores every Ctrl key but the caret keys and A, so the paste test runs ahead of that filter. On the `GENONLINE` side `pasteClipboardIntoEntry` inserts through `GenOnlineTextEntryInsertChar`, at the caret and over a selection.
+- `handleJoinAccept`'s protocol mismatch leave message copies the player name with `lanWideStrCopy` on the `GENONLINE` side, because the LAN name fields are `UnsignedShort` there.
+- Not taken: the `StdLocalFileSystem.cpp` half of `9b1dd53e2e`, the Renderer routing refactors, the bgfx backend, SDL3, the macOS and Linux build, and the D3D9Ex brightness shader (`efa633f8db`).
 
 ## Not taken from v2026.12.1
 
@@ -114,7 +140,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | ten `ForkLobbyRules*` hook calls and the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp`, `GenOnlinePopupHostGame.cpp` | Limit Armies box hidden and unchecked in both games |
 | `Menus/GenOnline/GenOnlinePopupHostGame.cpp` | `ForkIniCheckPopupInit` and `ForkIniCheckPopupLock` calls, the include, and a new lobby's `limitArmies` reads the Allow INI differences box in place of the saved army limit |
-| `Menus/GenOnline/GenOnlineLobbyMenu.cpp` | `JoinListedLobby` tests `ForkLobbyBuildDiffers`; the include |
+| `Menus/GenOnline/GenOnlineLobbyMenu.cpp` | `JoinListedLobby` tests `ForkLobbyBuildDiffers`, and its `iniMismatch` is false when the lobby allows INI differences; the include |
 | `GenOnlineGame.cpp` | `SyncWithLobby` sets `oldFactionsOnly` to FALSE whatever `vanilla_teams` says |
 | `Common/LocalApiLive.cpp` | the lobby message always reports `vanilla_teams` as false |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |

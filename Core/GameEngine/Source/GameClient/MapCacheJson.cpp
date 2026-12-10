@@ -35,6 +35,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <algorithm>
 #include <string>
 
 typedef nlohmann::ordered_json MapCacheJsonDoc;
@@ -137,6 +138,15 @@ static AsciiString portablePathToMapKey( const AsciiString &portablePath )
 		return AsciiString::TheEmptyString;
 	AsciiString mapKey = TheGameState->portableMapPathToRealMapPath(portablePath);
 	mapKey.toLower();
+#ifndef _WIN32
+	// GenOnline @bugfix bobtista 05/12/2026 Key the cache with single '/' separators like MapCache::findMap.
+	{
+		std::string normalized(mapKey.str());
+		std::replace(normalized.begin(), normalized.end(), '\\', '/');
+		normalized.erase(std::unique(normalized.begin(), normalized.end(), [](char a, char b) { return a == '/' && b == '/'; }), normalized.end());
+		mapKey.set(normalized.c_str());
+	}
+#endif
 	return mapKey;
 }
 

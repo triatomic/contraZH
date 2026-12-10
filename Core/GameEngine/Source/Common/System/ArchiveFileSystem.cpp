@@ -963,6 +963,15 @@ ArchiveFile* ArchiveFileSystem::getArchiveFile(const AsciiString& filename, File
 	return range.get()->second;
 }
 
+#if defined(GENONLINE)
+Bool ArchiveFileSystem::isGenOnlineMenuFile(const AsciiString& filename) const
+{
+	const ArchiveFile* archive = getArchiveFile(filename);
+	return archive != nullptr && archive->getPriority() == ARCHIVE_PRIORITY_GENONLINE_GUI;
+}
+
+
+#endif
 void ArchiveFileSystem::getFileListInDirectory(const AsciiString& currentDirectory, const AsciiString& originalDirectory, const AsciiString& searchName, FilenameList &filenameList, Bool searchSubdirectories) const
 {
 	MountedArchiveList::const_iterator it = m_mountedArchives.begin();

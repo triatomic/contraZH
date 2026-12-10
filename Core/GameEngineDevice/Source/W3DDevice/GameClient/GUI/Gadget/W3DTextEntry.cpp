@@ -52,7 +52,12 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetComboBox.h"
 #include "GameClient/GadgetListBox.h"
+#include "Common/GOUIColors.h"
+#include "GameClient/GenOnlineTextEntryEdit.h"
+#include "GameClient/GenOnlineUIKit.h"
 #include "GameClient/Image.h"
+#include "GameClient/Mouse.h"
+#include <algorithm>
 #endif
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/IMEManager.h"
@@ -85,6 +90,40 @@ static Int drawPrefixImage( const EntryData *e, Int x, Int y, Int fontHeight )
 		return x;
 	TheDisplay->drawImage( e->prefixImage, x, y, x + fontHeight, y + fontHeight );
 	return x + fontHeight + GameWindowManager::winScaleLayoutSize( 3 );
+}
+
+// GenOnline @feature jawadyzbk 03/12/2026 A filled field carries a clear button at its right end.
+// Fills the selected characters behind the text. The fill is clamped by hand because it does not take the text clip region.
+static void drawSelection( GameWindow *window, DisplayString *text, Int textLeft, Int top, Int fontHeight, const IRegion2D &clip )
+{
+	Int from, to;
+	if( !GenOnlineTextEntryGetSelection( window, from, to ) )
+		return;
+	Int left = textLeft + text->getWidth( from );
+	Int right = textLeft + text->getWidth( to );
+	if( left < clip.lo.x )
+		left = clip.lo.x;
+	if( right > clip.hi.x )
+		right = clip.hi.x;
+	if( right <= left )
+		return;
+	UnsignedByte red, green, blue, alpha;
+	GameGetColorComponents( GOUIColor( GOUICOLOR_HILITE, GameMakeColor( 186, 255, 12, 255 ) ), &red, &green, &blue, &alpha );
+	// The fill stays faint so the text on top of it keeps its own colour and stays readable.
+	TheDisplay->drawFillRect( left, top, right - left, fontHeight, GameMakeColor( red, green, blue, 90 ) );
+}
+
+static void drawClearButton( GameWindow *window )
+{
+	Int left, top, size;
+	GenOnlineTextEntryGetClearRect( window, left, top, size );
+	const MouseIO *mouse = TheMouse->getMouseStatus();
+	const Bool lit = GenOnlineTextEntryIsClearHit( window, mouse->pos.x, mouse->pos.y );
+	const Color color = GenOnlineKitTextColor( lit );
+	const Int pad = size / 4;
+	const Real thickness = (Real)(std::max)( 1, GameWindowManager::winScaleLayoutSize( 1 ) );
+	TheDisplay->drawLine( left + pad, top + pad, left + size - pad, top + size - pad, thickness, color );
+	TheDisplay->drawLine( left + pad, top + size - pad, left + size - pad, top + pad, thickness, color );
 }
 
 #endif
@@ -164,6 +203,12 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 
 	// get the size of our text, and construct text
 	Int textWidth = text->getWidth();
+#if defined(GENONLINE)
+	// The margin and the prefix icon move the text origin, so the start is kept to work out the room that is left.
+	const Int startX = x;
+	const Bool clearButton = GenOnlineTextEntryHasClearButton( window );
+	Int scroll = 0;
+#endif
 
 	if (!e->drawTextFromStart)
 	{
@@ -184,27 +229,42 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 #if defined(GENONLINE)
 		// GenOnline @tweak arcticdolphin 08/11/2026 The text margins scale with the screen height.
 		x+= GameWindowManager::winScaleLayoutSize( 2 );
-		const Int textX = drawPrefixImage( e, x, y, fontHeight );
-		width -= textX - x;
-		x = textX;
+		x = drawPrefixImage( e, x, y, fontHeight );
+		width -= x - startX;
+		if( clearButton )
 #else
 		x+= 2;
-#endif
 		// draw the text
-#if defined(GENONLINE)
-		// A right-to-left text ends at its left edge, so it shows from the left where the caret sits.
-		if(textWidth < width || rtlText)
-#else
 		if(textWidth < width)
 #endif
 		{
-			text->draw( x, y, textColor, textDropColor );
 #if defined(GENONLINE)
-			cursorPos = rtlText ? x - 2 : textWidth + x;
+			Int clearLeft, clearTop, clearSize;
+			GenOnlineTextEntryGetClearRect( window, clearLeft, clearTop, clearSize );
+			const Int room = clearLeft - GameWindowManager::winScaleLayoutSize( 2 ) - x;
+			if( room < width )
+				width = room;
 #else
+			text->draw( x, y, textColor, textDropColor );
 			cursorPos = textWidth + x;
 #endif
 		}
+#if defined(GENONLINE)
+		if( width < 1 )
+			width = 1;
+		// The clip is taken again because the margin, the prefix icon and the clear button all narrow the text.
+		clipRegion.lo.x = x;
+		clipRegion.hi.x = x + width;
+		text->setClipRegion( &clipRegion );
+		e->constructText->setClipRegion( &clipRegion );
+		// A right-to-left text ends at its left edge, so it shows from the left where the caret sits.
+		scroll = rtlText ? 0 : GenOnlineTextEntryUpdateScroll( window, textWidth, width );
+		if( !rtlText )
+			drawSelection( window, text, x - scroll, y, fontHeight, clipRegion );
+		text->draw( x - scroll, y, textColor, textDropColor );
+		GenOnlineTextEntrySetLayout( window, x - scroll, width, clearButton );
+		cursorPos = rtlText ? x - 2 : x - scroll + text->getWidth( e->charPos );
+#else
 		else
 		{
 			Int div = textWidth / (width / 2) - 1;
@@ -213,6 +273,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 		}
 
 		//cursorPos = x + textWidth;
+#endif
 	}
 	else
 	{
@@ -232,21 +293,36 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 #if defined(GENONLINE)
 		x+= GameWindowManager::winScaleLayoutSize( 5 );
 		x = drawPrefixImage( e, x, y, fontHeight );
+		width -= x - startX;
+		if( width < 1 )
+			width = 1;
+		// The clip is taken again because the margin and the prefix icon narrow the text.
+		clipRegion.lo.x = x;
+		clipRegion.hi.x = x + width;
+		text->setClipRegion( &clipRegion );
+		e->constructText->setClipRegion( &clipRegion );
+		scroll = rtlText ? 0 : GenOnlineTextEntryUpdateScroll( window, textWidth, width );
+		if( !rtlText )
+			drawSelection( window, text, x - scroll, y, fontHeight, clipRegion );
+		text->draw( x - scroll, y, textColor, textDropColor );
+		GenOnlineTextEntrySetLayout( window, x - scroll, width, FALSE );
+		cursorPos = rtlText ? x - 2 : x - scroll + text->getWidth( e->charPos );
 #else
 		x+= 5;
-#endif
 		// draw the text
 		text->draw( x, y, textColor, textDropColor );
-#if defined(GENONLINE)
-		cursorPos = rtlText ? x - 2 : textWidth + x;
-#else
 		cursorPos = textWidth + x;
 #endif
 	}
 
 	if (e->constructText->getTextLength() > 0 )
 	{
+#if defined(GENONLINE)
+		// The composition is shown at the caret, which is where its characters go in.
+		e->constructText->draw( cursorPos, y, compositeColor, compositeDropColor );
+#else
 		e->constructText->draw( x + textWidth, y, compositeColor, compositeDropColor );
+#endif
 		cursorPos += e->constructText->getWidth( compositeCursorPos );
 	}
 
@@ -258,7 +334,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 
 #if defined(GENONLINE)
 	const Bool hasFocus = window == TheWindowManager->winGetFocus() || (parent && parent == TheWindowManager->winGetFocus());
-	if( e->completionEnabled && !e->secretText && !rtlText && hasFocus &&
+	if( e->completionEnabled && !e->secretText && !rtlText && hasFocus && e->charPos == (UnsignedShort)e->text->getTextLength() &&
 			e->constructText->getTextLength() == 0 && e->completionHint->getTextLength() > 0 )
 	{
 		if( e->completionHint->getFont() != window->winGetFont() )
@@ -276,6 +352,11 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 																	 cursorPos + 2, origin.y + size.y - 3 );
 	window->winSetCursorPosition( cursorPos + 2 - origin.x, 0 );
 
+#if defined(GENONLINE)
+	if( clearButton )
+		drawClearButton( window );
+
+#endif
 }
 
 ///////////////////////////////////////////////////////////////////////////////

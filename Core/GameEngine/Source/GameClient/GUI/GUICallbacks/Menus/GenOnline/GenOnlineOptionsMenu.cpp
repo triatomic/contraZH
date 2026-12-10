@@ -51,6 +51,7 @@
 #include "GameNetwork/GenOnline/ProxyLogin.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <string>
@@ -1077,6 +1078,35 @@ static void optionResolutionFill(Int aspect, Int width, Int height)
 	GadgetComboBoxSetSelectedPos(combo, selected);
 }
 
+// Accept applies only the selected resolution, so a new aspect ratio selects its display mode closest in height to the current one.
+static void optionResolutionOfRatio(Int aspect, Int &width, Int &height)
+{
+	if (optionAspectRatioOf(width, height) == aspect)
+	{
+		return;
+	}
+	const Int currentHeight = height;
+	Int bestDistance = -1;
+	for (Int mode = 0; mode < TheDisplay->getDisplayModeCount(); ++mode)
+	{
+		Int xres = 0;
+		Int yres = 0;
+		Int bitDepth = 0;
+		TheDisplay->getDisplayModeDescription(mode, &xres, &yres, &bitDepth);
+		if (optionAspectRatioOf(xres, yres) != aspect)
+		{
+			continue;
+		}
+		const Int distance = std::abs(yres - currentHeight);
+		if (bestDistance < 0 || distance < bestDistance || (distance == bestDistance && yres > height))
+		{
+			bestDistance = distance;
+			width = xres;
+			height = yres;
+		}
+	}
+}
+
 // Borderless runs at the desktop resolution, so it shows that resolution and locks the aspect ratio and resolution boxes.
 static void optionDisplayModeShow(Int mode)
 {
@@ -1646,8 +1676,11 @@ Bool GenOnlineOptionsMenuComboSelected( GameWindow *control )
 	{
 		Int ratio = 0;
 		GadgetComboBoxGetSelectedPos(control, &ratio);
+		Int width = TheDisplay->getWidth();
+		Int height = TheDisplay->getHeight();
+		optionResolutionOfRatio(ratio, width, height);
 		OptionUpdateScope scope;
-		optionResolutionFill(ratio, TheDisplay->getWidth(), TheDisplay->getHeight());
+		optionResolutionFill(ratio, width, height);
 		return TRUE;
 	}
 	if (isNetworkControl(control, "OptionsMenu.wnd:ComboBoxProxyMode") || isNetworkControl(control, "OptionsMenu.wnd:ComboBoxServer"))

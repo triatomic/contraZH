@@ -383,7 +383,11 @@ Int LocalFile::readChar()
 	Int ret = read( &character, sizeof(character) );
 
 	if (ret == sizeof(character))
+#if defined(GENONLINE)
+		return (Int)(UnsignedByte)character;
+#else
 		return (Int)character;
+#endif
 
 	return EOF;
 }
@@ -394,12 +398,30 @@ Int LocalFile::readChar()
 
 Int LocalFile::readWideChar()
 {
+#if defined(GENONLINE)
+#ifdef _WIN32
+	WideChar character = L'\0';
+
+	Int ret = read( &character, sizeof(character) );
+
+	if (ret == sizeof(character))
+		return (Int)(intptr_t)character;
+#else
+	UnsignedShort character = 0;
+
+	Int ret = read( &character, sizeof(character) );
+
+	if (ret == sizeof(character))
+		return (Int)character;
+#endif
+#else
 	WideChar character = L'\0';
 
 	Int ret = read( &character, sizeof(character) );
 
 	if (ret == sizeof(character))
 		return (Int)character;
+#endif
 
 	return WEOF;
 }
@@ -453,7 +475,18 @@ Int LocalFile::writeFormat( const WideChar* format, ... )
 	Int length = vswprintf(buffer, sizeof(buffer) / sizeof(WideChar), format, args);
 	va_end(args);
 
+#if defined(GENONLINE)
+#ifdef _WIN32
 	return write( buffer, length * sizeof(WideChar) );
+#else
+	UnsignedShort diskBuffer[1024];
+	for( Int i = 0; i < length; ++i )
+		diskBuffer[ i ] = (UnsignedShort)buffer[ i ];
+	return write( diskBuffer, length * sizeof(UnsignedShort) );
+#endif
+#else
+	return write( buffer, length * sizeof(WideChar) );
+#endif
 }
 
 //=================================================================
@@ -475,9 +508,23 @@ Int LocalFile::writeChar( const Char* character )
 
 Int LocalFile::writeChar( const WideChar* character )
 {
+#if defined(GENONLINE)
+	// GenOnline @fix bobtista 14/10/2026 Return the character written instead of its address.
+#ifdef _WIN32
 	if ( write( character, sizeof(WideChar) ) == sizeof(WideChar) ) {
 		return *character;
 	}
+#else
+	UnsignedShort diskCharacter = (UnsignedShort)(*character);
+	if ( write( &diskCharacter, sizeof(diskCharacter) ) == sizeof(diskCharacter) ) {
+		return (Int)diskCharacter;
+	}
+#endif
+#else
+	if ( write( character, sizeof(WideChar) ) == sizeof(WideChar) ) {
+		return *character;
+	}
+#endif
 
 	return WEOF;
 }

@@ -351,6 +351,19 @@ void XferDeepCRC::xferUnicodeString( UnicodeString *unicodeStringData )
 
 	// save string data
 	if( len > 0 )
+#if defined(GENONLINE)
+	{
+#ifdef _WIN32
 		xferUser( (void *)unicodeStringData->str(), sizeof( WideChar ) * len );
+#else
+		UnsignedShort diskBuffer[ 256 ];
+		for( Int i = 0; i < len; ++i )
+			diskBuffer[ i ] = (UnsignedShort)unicodeStringData->str()[ i ];
+		xferUser( diskBuffer, sizeof( UnsignedShort ) * len );
+#endif
+	}
+#else
+		xferUser( (void *)unicodeStringData->str(), sizeof( WideChar ) * len );
+#endif
 
 }

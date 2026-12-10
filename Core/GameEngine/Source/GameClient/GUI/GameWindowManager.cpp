@@ -1366,8 +1366,14 @@ Int GameWindowManager::winScaleLayoutFontSize(Int pointSize)
 	return scaled;
 }
 
-Bool GameWindowManager::winUseLegacyLayoutFonts()
+Bool GameWindowManager::winUseLegacyLayoutFonts(Bool genOnlineMenuFile)
 {
+	// GenOnline @bugfix bobtista 09/12/2026 The GO menus are laid out against the screen height, so an addon that forces Classic scaling does not change their fonts.
+	if (genOnlineMenuFile)
+	{
+		return FALSE;
+	}
+
 	return TheGlobalLanguageData != nullptr &&
 		TheGlobalLanguageData->m_resolutionFontSizeMethod == GlobalLanguage::ResolutionFontSizeMethod_Classic;
 }
@@ -3050,6 +3056,13 @@ GameWindow *GameWindowManager::gogoGadgetTextEntry( GameWindow *parent,
 	data->completionHint = TheDisplayStringManager->newDisplayString();
 	data->prefixImage = nullptr;
 	data->completionEnabled = FALSE;
+	// The caller supplies the EntryData, so the fields it does not know about are set here after the copy.
+	data->scrollOffset = 0;
+	data->layoutTextLeft = 0;
+	data->layoutTextWidth = 0;
+	data->layoutClearButton = FALSE;
+	data->selectAnchor = -1;
+	data->clearButton = FALSE;
 #endif
 
 	// set the max for the text lengths

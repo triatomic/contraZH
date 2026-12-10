@@ -309,6 +309,12 @@ typedef struct _EntryData
 	Bool completionEnabled;					// If TRUE Tab sends GEM_TAB_COMPLETE to the owner
 	DisplayString *completionHint;	// Grey suffix drawn after the text
 	const Image *prefixImage;				// Icon drawn before the text at the height of the text
+	Int scrollOffset;								// Pixels of text hidden past the left edge of the field
+	Int layoutTextLeft;							// Screen X the last draw gave the first character
+	Int layoutTextWidth;						// Pixels of text the last draw had room for
+	Bool layoutClearButton;					// TRUE when the last draw kept room for the clear button
+	Int selectAnchor;								// End of the selection the caret moved away from, or -1 when nothing is selected
+	Bool clearButton;								// TRUE when the field shows a clear button while it holds text
 
 #endif
 } EntryData;

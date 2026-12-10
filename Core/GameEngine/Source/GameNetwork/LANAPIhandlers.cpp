@@ -65,7 +65,11 @@ void LANAPI::handleRequestLocations( LANMessage *msg, UnsignedInt senderIP )
 					fillInLANMessage( &reply );
 					reply.messageType = LANMessage::MSG_GAME_ANNOUNCE;
 					strlcpy(reply.GameInfo.options, gameOpts.str(), ARRAY_SIZE(reply.GameInfo.options));
+#if defined(GENONLINE)
+					lanWideStrCopy(reply.GameInfo.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameInfo.gameName));
+#else
 					wcslcpy(reply.GameInfo.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameInfo.gameName));
+#endif
 					reply.GameInfo.inProgress = m_currentGame->isGameInProgress();
 					reply.GameInfo.isDirectConnect = m_currentGame->getIsDirectConnect();
 
@@ -89,7 +93,11 @@ void LANAPI::handleRequestLocations( LANMessage *msg, UnsignedInt senderIP )
 	{
 		removePlayer(player);
 	}
+#if defined(GENONLINE)
+	player->setName(lanWideStrToUnicode(msg->name));
+#else
 	player->setName(UnicodeString(msg->name));
+#endif
 	player->setHost(msg->hostName);
 	player->setLogin(msg->userName);
 	player->setLastHeard(timeGetTime());
@@ -114,11 +122,19 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 
 		if (m_currentGame == nullptr)
 		{
+#if defined(GENONLINE)
+			LANGameInfo *game = LookupGame(lanWideStrToUnicode(msg->GameInfo.gameName));
+#else
 			LANGameInfo *game = LookupGame(UnicodeString(msg->GameInfo.gameName));
+#endif
 			if (!game)
 			{
 				game = NEW LANGameInfo;
+#if defined(GENONLINE)
+				game->setName(lanWideStrToUnicode(msg->GameInfo.gameName));
+#else
 				game->setName(UnicodeString(msg->GameInfo.gameName));
+#endif
 				addGame(game);
 			}
 			Bool success = ParseGameOptionsString(game,AsciiString(msg->GameInfo.options));
@@ -137,11 +153,19 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 	}
 	else
 	{
+#if defined(GENONLINE)
+		LANGameInfo *game = LookupGame(lanWideStrToUnicode(msg->GameInfo.gameName));
+#else
 		LANGameInfo *game = LookupGame(UnicodeString(msg->GameInfo.gameName));
+#endif
 		if (!game)
 		{
 			game = NEW LANGameInfo;
+#if defined(GENONLINE)
+			game->setName(lanWideStrToUnicode(msg->GameInfo.gameName));
+#else
 			game->setName(UnicodeString(msg->GameInfo.gameName));
+#endif
 			addGame(game);
 		}
 		Bool success = ParseGameOptionsString(game,AsciiString(msg->GameInfo.options));
@@ -174,7 +198,11 @@ void LANAPI::handleLobbyAnnounce( LANMessage *msg, UnsignedInt senderIP )
 	{
 		removePlayer(player);
 	}
+#if defined(GENONLINE)
+	player->setName(lanWideStrToUnicode(msg->name));
+#else
 	player->setName(UnicodeString(msg->name));
+#endif
 	player->setHost(msg->hostName);
 	player->setLogin(msg->userName);
 	player->setLastHeard(timeGetTime());
@@ -202,7 +230,11 @@ void LANAPI::handleRequestGameInfo( LANMessage *msg, UnsignedInt senderIP )
 			reply.messageType = LANMessage::MSG_GAME_ANNOUNCE;
 
 			strlcpy(reply.GameInfo.options,gameOpts.str(), ARRAY_SIZE(reply.GameInfo.options));
+#if defined(GENONLINE)
+			lanWideStrCopy(reply.GameInfo.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameInfo.gameName));
+#else
 			wcslcpy(reply.GameInfo.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameInfo.gameName));
+#endif
 			reply.GameInfo.inProgress = m_currentGame->isGameInProgress();
 			reply.GameInfo.isDirectConnect = m_currentGame->getIsDirectConnect();
 
@@ -267,6 +299,9 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 	}
 	LANMessage reply;
 	fillInLANMessage( &reply );
+#if defined(GENONLINE)
+	UnicodeString incomingName = lanWideStrToUnicode(msg->name);
+#endif
 	if (!m_inLobby && m_currentGame && m_currentGame->getIP(0) == m_localIP)
 	{
 		if (m_currentGame->isGameInProgress())
@@ -361,7 +396,11 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 			// should not be in a player name. It should also not consist of only space characters.
 			if (canJoin)
 			{
+#if defined(GENONLINE)
+				if (ContainsInvalidChars(incomingName.str()) || !ContainsAnyReadableChars(incomingName.str()))
+#else
 				if (ContainsInvalidChars(msg->name) || !ContainsAnyReadableChars(msg->name))
+#endif
 				{
 					// Just deny with a duplicate name reason, for backwards compatibility with retail
 					reply.messageType = LANMessage::MSG_JOIN_DENY;
@@ -378,7 +417,11 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 			for (player = 0; canJoin && player<MAX_SLOTS; ++player)
 			{
 				LANGameSlot *slot = m_currentGame->getLANSlot(player);
+#if defined(GENONLINE)
+				if (slot->isHuman() && slot->getName().compare(incomingName.str()) == 0)
+#else
 				if (slot->isHuman() && slot->getName().compare(msg->name) == 0)
+#endif
 				{
 					// just deny duplicates
 					reply.messageType = LANMessage::MSG_JOIN_DENY;
@@ -399,22 +442,38 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 				{
 					// OK, add him in.
 					reply.messageType = LANMessage::MSG_JOIN_ACCEPT;
+#if defined(GENONLINE)
+					lanWideStrCopy(reply.GameJoined.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameJoined.gameName));
+#else
 					wcslcpy(reply.GameJoined.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameJoined.gameName));
+#endif
 					reply.GameJoined.slotPosition = player;
 					reply.GameJoined.gameIP = m_localIP;
 					reply.GameJoined.playerIP = senderIP;
 					reply.GameJoined.protocolVersion = NETWORK_PROTOCOL_VERSION;
 
 					LANGameSlot newSlot;
+#if defined(GENONLINE)
+					newSlot.setState(SLOT_PLAYER, incomingName);
+#else
 					newSlot.setState(SLOT_PLAYER, UnicodeString(msg->name));
+#endif
 					newSlot.setIP(senderIP);
 					newSlot.setPort(NETWORK_BASE_PORT_NUMBER);
 					newSlot.setLastHeard(timeGetTime());
 					newSlot.setSerial(msg->GameToJoin.serial);
 					m_currentGame->setSlot(player,newSlot);
+#if defined(GENONLINE)
+					DEBUG_LOG(("LANAPI::handleRequestJoin - added player %ls at ip 0x%08x to the game", incomingName.str(), senderIP));
+#else
 					DEBUG_LOG(("LANAPI::handleRequestJoin - added player %ls at ip 0x%08x to the game", msg->name, senderIP));
+#endif
 
+#if defined(GENONLINE)
+					OnPlayerJoin(player, incomingName);
+#else
 					OnPlayerJoin(player, UnicodeString(msg->name));
+#endif
 					responseIP = 0;
 
 					break;
@@ -424,7 +483,11 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 			if (canJoin && player == MAX_SLOTS)
 			{
 				reply.messageType = LANMessage::MSG_JOIN_DENY;
+#if defined(GENONLINE)
+				lanWideStrCopy(reply.GameNotJoined.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameNotJoined.gameName));
+#else
 				wcslcpy(reply.GameNotJoined.gameName, m_currentGame->getName().str(), ARRAY_SIZE(reply.GameNotJoined.gameName));
+#endif
 				reply.GameNotJoined.reason = LANAPIInterface::RET_GAME_FULL;
 				reply.GameNotJoined.gameIP = m_localIP;
 				reply.GameNotJoined.playerIP = senderIP;
@@ -459,7 +522,11 @@ void LANAPI::handleJoinAccept( LANMessage *msg, UnsignedInt senderIP )
 				LANMessage leaveMsg;
 				leaveMsg.messageType = LANMessage::MSG_REQUEST_GAME_LEAVE;
 				fillInLANMessage( &leaveMsg );
+#if defined(GENONLINE)
+				lanWideStrCopy(leaveMsg.PlayerInfo.playerName, m_name.str(), ARRAY_SIZE(leaveMsg.PlayerInfo.playerName));
+#else
 				wcslcpy(leaveMsg.PlayerInfo.playerName, m_name.str(), ARRAY_SIZE(leaveMsg.PlayerInfo.playerName));
+#endif
 				sendMessage(&leaveMsg);
 				m_transport->update();
 
@@ -470,7 +537,11 @@ void LANAPI::handleJoinAccept( LANMessage *msg, UnsignedInt senderIP )
 			}
 #endif
 
+#if defined(GENONLINE)
+			m_currentGame = LookupGame(lanWideStrToUnicode(msg->GameJoined.gameName));
+#else
 			m_currentGame = LookupGame(UnicodeString(msg->GameJoined.gameName));
+#endif
 
 			if (!m_currentGame)
 			{
@@ -520,7 +591,11 @@ void LANAPI::handleJoinDeny( LANMessage *msg, UnsignedInt senderIP )
 	{
 		if (m_pendingAction == ACT_JOIN) // Are we trying to join?
 		{
+#if defined(GENONLINE)
+			OnGameJoin(msg->GameNotJoined.reason, LookupGame(lanWideStrToUnicode(msg->GameNotJoined.gameName)));
+#else
 			OnGameJoin(msg->GameNotJoined.reason, LookupGame(UnicodeString(msg->GameNotJoined.gameName)));
+#endif
 			m_pendingAction = ACT_NONE;
 			m_expiration = 0;
 		}
@@ -570,7 +645,11 @@ void LANAPI::handleRequestGameLeave( LANMessage *msg, UnsignedInt senderIP )
 						slot.setState(SLOT_OPEN);
 						m_currentGame->setSlot( player, slot );
 					}
+#if defined(GENONLINE)
+					OnPlayerLeave(lanWideStrToUnicode(msg->name));
+#else
 					OnPlayerLeave(UnicodeString(msg->name));
+#endif
 					m_currentGame->getLANSlot(player)->setState(SLOT_OPEN);
 					m_currentGame->resetAccepted();
 					RequestGameOptions(GenerateGameOptionsString(), false, senderIP);
@@ -587,7 +666,11 @@ void LANAPI::handleRequestGameLeave( LANMessage *msg, UnsignedInt senderIP )
 		LANGameInfo *game = m_games;
 		while (game)
 		{
+#if defined(GENONLINE)
+			if (game->getName().compare(lanWideStrToUnicode(msg->GameToLeave.gameName).str()) == 0)
+#else
 			if (game->getName().compare(msg->GameToLeave.gameName) == 0)
+#endif
 			{
 				removeGame(game);
 				delete game;
@@ -666,15 +749,27 @@ void LANAPI::handleChat( LANMessage *msg, UnsignedInt senderIP )
 		LANPlayer *player;
 		if((player=LookupPlayer(senderIP)) != nullptr)
 		{
+#if defined(GENONLINE)
+			OnChat(UnicodeString(player->getName()), player->getIP(), lanWideStrToUnicode(msg->Chat.message), msg->Chat.chatType);
+#else
 			OnChat(UnicodeString(player->getName()), player->getIP(), UnicodeString(msg->Chat.message), msg->Chat.chatType);
+#endif
 			player->setLastHeard(timeGetTime());
 		}
 	}
 	else
 	{
+#if defined(GENONLINE)
+		if (LookupGame(lanWideStrToUnicode(msg->Chat.gameName)) != m_currentGame)
+#else
 		if (LookupGame(UnicodeString(msg->Chat.gameName)) != m_currentGame)
+#endif
 		{
+#if defined(GENONLINE)
+			DEBUG_LOG(("Game '%ls' is not my game", lanWideStrToUnicode(msg->Chat.gameName).str()));
+#else
 			DEBUG_LOG(("Game '%ls' is not my game", msg->Chat.gameName));
+#endif
 			if (m_currentGame)
 			{
 				DEBUG_LOG(("Current game is '%ls'", m_currentGame->getName().str()));
@@ -687,7 +782,11 @@ void LANAPI::handleChat( LANMessage *msg, UnsignedInt senderIP )
 		{
 			if (m_currentGame && m_currentGame->getIP(player) == senderIP)
 			{
+#if defined(GENONLINE)
+				OnChat(lanWideStrToUnicode(msg->name), m_currentGame->getIP(player), lanWideStrToUnicode(msg->Chat.message), msg->Chat.chatType);
+#else
 				OnChat(UnicodeString(msg->name), m_currentGame->getIP(player), UnicodeString(msg->Chat.message), msg->Chat.chatType);
+#endif
 				break;
 			}
 		}
@@ -737,7 +836,11 @@ void LANAPI::handleInActive(LANMessage *msg, UnsignedInt senderIP) {
 	}
 
 	UnicodeString playerName;
+#if defined(GENONLINE)
+	playerName = lanWideStrToUnicode(msg->name);
+#else
 	playerName = msg->name;
+#endif
 
 	Int slotNum = m_currentGame->getSlotNum(playerName);
 	if (slotNum < 0)

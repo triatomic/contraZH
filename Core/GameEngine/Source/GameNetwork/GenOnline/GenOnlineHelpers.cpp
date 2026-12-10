@@ -264,7 +264,8 @@ void NetworkLog(ELogVerbosity logVerbosity, const char* fmt, ...)
 	va_end(args);
 
 	const std::string strTimestamp = GetUtcTimestampNow();
-	std::string strLogBuffer = std::format("[{}] {}", strTimestamp, buffer);
+	// a char array argument formats as the whole array on libc++ (macOS), the rest of the buffer included
+	std::string strLogBuffer = std::format("[{}] {}", strTimestamp, std::string_view(buffer));
 	strOutput += strLogBuffer;
 	strOutput += "\n";
 

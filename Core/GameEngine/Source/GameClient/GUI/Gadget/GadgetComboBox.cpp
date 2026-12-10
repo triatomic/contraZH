@@ -166,7 +166,9 @@ WindowMsgHandledType GadgetComboBoxInput( GameWindow *window, UnsignedInt msg,
 
 				// --------------------------------------------------------------------
 				case KEY_DOWN:
+#if !defined(GENONLINE)
 				case KEY_RIGHT:
+#endif
 				case KEY_TAB:
 
 					if( BitIsSet( mData2, KEY_STATE_DOWN ) )
@@ -175,12 +177,34 @@ WindowMsgHandledType GadgetComboBoxInput( GameWindow *window, UnsignedInt msg,
 
 				// --------------------------------------------------------------------
 				case KEY_UP:
+#if !defined(GENONLINE)
 				case KEY_LEFT:
+#endif
 
 					if( BitIsSet( mData2, KEY_STATE_DOWN ) )
 						TheWindowManager->winPrevTab(window);
 					break;
 
+#if defined(GENONLINE)
+				// --------------------------------------------------------------------
+				// GenOnline @feature jawadyzbk 03/12/2026 An editable combo gives Left and Right to its edit box so the caret can move through the text.
+				case KEY_LEFT:
+				case KEY_RIGHT:
+				{
+					ComboBoxData *comboData = (ComboBoxData *)window->winGetUserData();
+					if( comboData != nullptr && comboData->isEditable && editBox != nullptr )
+						return TheWindowManager->winSendInputMsg( editBox, GWM_CHAR, mData1, mData2 );
+					if( BitIsSet( mData2, KEY_STATE_DOWN ) )
+					{
+						if( mData1 == KEY_LEFT )
+							TheWindowManager->winPrevTab(window);
+						else
+							TheWindowManager->winNextTab(window);
+					}
+					break;
+				}
+
+#endif
 				// --------------------------------------------------------------------
 				default:
 					return TheWindowManager->winSendInputMsg( editBox, GWM_CHAR, mData1, mData2 );

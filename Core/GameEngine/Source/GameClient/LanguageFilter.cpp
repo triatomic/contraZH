@@ -152,6 +152,8 @@ void LanguageFilter::unHaxor(UnicodeString &word) {
 
 // returning true means that there are more words in the file.
 Bool LanguageFilter::readWord(File *file1, WideChar *buf) {
+#if defined(GENONLINE)
+#ifdef _WIN32
 	Int index = 0;
 	Bool retval = TRUE;
 	Int val = 0;
@@ -182,6 +184,75 @@ Bool LanguageFilter::readWord(File *file1, WideChar *buf) {
 		buf[index] = c;
 	}
 	return retval;
+#else
+	constexpr Int MAX_BAD_WORD_CHARS = 127;
+	Int index = 0;
+	Bool retval = TRUE;
+	Int val = 0;
+
+	UnsignedShort raw = 0;
+	WideChar c;
+
+	val = file1->read(&raw, sizeof(raw));
+	if ((val == -1) || (val == 0)) {
+		buf[index] = 0;
+		return FALSE;
+	}
+	c = static_cast<WideChar>(raw);
+	buf[index] = c;
+
+	while (buf[index] != L' ') {
+		++index;
+		val = file1->read(&raw, sizeof(raw));
+		if ((val == -1) || (val == 0)) {
+			c = WEOF;
+		} else {
+			c = static_cast<WideChar>(raw);
+		}
+
+		if ((c == WEOF) || (c == L' ') || (index >= MAX_BAD_WORD_CHARS)) {
+			buf[index] = 0;
+			if (c == WEOF) {
+				retval = FALSE;
+			}
+			break;
+		}
+		buf[index] = c;
+	}
+	return retval;
+#endif
+#else
+	Int index = 0;
+	Bool retval = TRUE;
+	Int val = 0;
+
+	WideChar c;
+
+	val = file1->read(&c, sizeof(WideChar));
+	if ((val == -1) || (val == 0)) {
+		buf[index] = 0;
+		return FALSE;
+	}
+	buf[index] = c;
+
+	while (buf[index] != L' ') {
+		++index;
+		val = file1->read(&c, sizeof(WideChar));
+		if ((val == -1) || (val == 0)) {
+			c = WEOF;
+		}
+
+		if ((c == WEOF) || (c == L' ')) {
+			buf[index] = 0;
+			if (c == WEOF) {
+				retval = FALSE;
+			}
+			break;
+		}
+		buf[index] = c;
+	}
+	return retval;
+#endif
 }
 
 LanguageFilter * createLanguageFilter()

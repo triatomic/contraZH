@@ -197,6 +197,18 @@ servers carry none of it on a direct connection.
 player who answered a hello on the channel, so an official client receives at most five small
 hello packets per player.
 
+### Text fields
+
+Every text field in the online build has a movable caret and a selection:
+
+* **Left**, **Right**, **Home** and **End** move the caret. With **Ctrl**, Left and Right jump by word.
+* **Shift** with those keys, or a mouse drag, selects text. **Ctrl+A** selects all of it.
+* **Delete** and **Backspace** remove the selection or one character. **Ctrl+Backspace** removes a word.
+* A click puts the caret under the mouse. Search fields get a clear button at their right end.
+* **Ctrl+V** pastes at the caret and replaces the selection.
+
+The offline build keeps the stock field, which types and pastes at the end of the text.
+
 ## Runtime requirements
 
 See [Requirements](contraZH-Requirements.md) for the files the game folder needs and the

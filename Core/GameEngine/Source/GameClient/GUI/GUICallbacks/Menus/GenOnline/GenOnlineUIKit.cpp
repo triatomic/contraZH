@@ -13,6 +13,7 @@
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
+#include "GameClient/GenOnlineTextEntryEdit.h"
 #include "GameClient/Image.h"
 #include "GameClient/Mouse.h"
 
@@ -32,25 +33,6 @@ const Image *kitImage(const char *prefix, const char *piece)
 void drawBar(const char *prefix, const char *left, const char *center, const char *right, Int x, Int y, Int width, Int height)
 {
 	TheWindowManager->winDrawThreePieceImage(kitImage(prefix, left), kitImage(prefix, center), nullptr, kitImage(prefix, right), x, y, width, height);
-}
-
-// The clear button is a square at the right end of the field, inset from its edge.
-void searchClearRect(GameWindow *entry, Int &left, Int &top, Int &size)
-{
-	Int x, y, width, height;
-	entry->winGetScreenPosition(&x, &y);
-	entry->winGetSize(&width, &height);
-	const Int inset = (std::max)(2, height / 5);
-	size = height - 2 * inset;
-	left = x + width - inset - size;
-	top = y + inset;
-}
-
-Bool searchClearHit(GameWindow *entry, Int mouseX, Int mouseY)
-{
-	Int left, top, size;
-	searchClearRect(entry, left, top, size);
-	return GadgetTextEntryGetText(entry).getLength() > 0 && mouseX >= left && mouseX < left + size && mouseY >= top && mouseY < top + size;
 }
 
 // An empty field shows its window text as a muted hint where the typed text starts.
@@ -95,24 +77,6 @@ void drawHintField(GameWindow *window, WinInstanceData *instData)
 	{
 		drawEntryHint(window, instData);
 	}
-}
-
-void drawSearchField(GameWindow *window, WinInstanceData *instData)
-{
-	drawEntry(window, instData);
-	if (GadgetTextEntryGetText(window).getLength() > 0)
-	{
-		Int left, top, size;
-		searchClearRect(window, left, top, size);
-		const MouseIO *mouse = TheMouse->getMouseStatus();
-		const Color color = GenOnlineKitTextColor(searchClearHit(window, mouse->pos.x, mouse->pos.y));
-		const Int pad = size / 4;
-		const Real thickness = (Real)(std::max)(1, GameWindowManager::winScaleLayoutSize(1));
-		TheDisplay->drawLine(left + pad, top + pad, left + size - pad, top + size - pad, thickness, color);
-		TheDisplay->drawLine(left + pad, top + size - pad, left + size - pad, top + pad, thickness, color);
-		return;
-	}
-	drawEntryHint(window, instData);
 }
 
 std::vector<std::vector<GameWindow *> > s_tabStrips;
@@ -174,25 +138,6 @@ void drawStripTab(GameWindow *window, WinInstanceData *instData)
 	Int textWidth, textHeight;
 	text->getSize(&textWidth, &textHeight);
 	text->draw(x + (width - textWidth) / 2, y + (height - textHeight) / 2, textColor, dropColor);
-}
-
-WindowMsgHandledType inputSearchField(GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2)
-{
-	if (msg == GWM_LEFT_DOWN || msg == GWM_LEFT_UP)
-	{
-		const MouseIO *mouse = TheMouse->getMouseStatus();
-		if (searchClearHit(window, mouse->pos.x, mouse->pos.y))
-		{
-			if (msg == GWM_LEFT_DOWN)
-			{
-				GenOnlinePlayKitClick();
-				GadgetTextEntrySetText(window, UnicodeString::TheEmptyString);
-				TheWindowManager->winSendSystemMsg(window->winGetOwner(), GEM_UPDATE_TEXT, (WindowMsgData)window, 0);
-			}
-			return MSG_HANDLED;
-		}
-	}
-	return GadgetTextEntryInput(window, msg, mData1, mData2);
 }
 }
 
@@ -325,8 +270,8 @@ void GenOnlineMakeKitSearchField(GameWindow *entry, const UnicodeString &hint)
 		return;
 	}
 	entry->winSetText(hint);
-	entry->winSetDrawFunc(drawSearchField);
-	entry->winSetInputFunc(inputSearchField);
+	entry->winSetDrawFunc(drawHintField);
+	GenOnlineTextEntrySetClearButton(entry, TRUE);
 }
 
 void GenOnlineSetKitFieldHint(GameWindow *entry, const UnicodeString &hint)

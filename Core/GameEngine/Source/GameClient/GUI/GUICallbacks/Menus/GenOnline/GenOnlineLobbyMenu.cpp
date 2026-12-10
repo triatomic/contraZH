@@ -1518,17 +1518,23 @@ static void JoinListedLobby(const LobbyEntry& Lobby, Bool bInvited)
 	if (ForkLobbyBuildDiffers(Lobby))
 	{
 		// Only Zero Hour knows the CRC of its unmodified INI files, so Generals shows the plain mismatch.
+		const Bool iniMismatch = Lobby.ini_crc != TheGlobalData->m_iniCRC && !ForkLobbyAllowsIniMismatch(Lobby);
 #if defined(VANILLA_INI_CRC)
-		if (TheGlobalData->m_iniCRC != VANILLA_INI_CRC)
+		if (iniMismatch && TheGlobalData->m_iniCRC != VANILLA_INI_CRC)
 		{
 			GSMessageBoxOk(TheGameText->fetch("GUI:JoinFailedDefault"), UnicodeString(L"You have modified INI files or a modification."));
 		}
-		else if (Lobby.ini_crc != VANILLA_INI_CRC)
+		else if (iniMismatch && Lobby.ini_crc != VANILLA_INI_CRC)
 		{
 			GSMessageBoxOk(TheGameText->fetch("GUI:JoinFailedDefault"), UnicodeString(L"The host has modified INI files or a modification."));
 		}
 		else
 #endif
+		if (!iniMismatch)
+		{
+			GSMessageBoxOk(TheGameText->fetch("GUI:JoinFailedDefault"), TheGameText->fetchOrSubstitute("GUI:GOJoinFailedBuildMismatch", L"This game runs a different game version."));
+		}
+		else
 		{
 			GSMessageBoxOk(TheGameText->fetch("GUI:JoinFailedDefault"), TheGameText->fetch("GUI:JoinFailedCRCMismatch"));
 		}

@@ -20,6 +20,9 @@
 
 #include "GameNetwork/NetworkDefs.h"
 #include "Utility/stringex.h"
+#if defined(GENONLINE)
+#include <cwchar>
+#endif
 
 class AsciiString;
 class UnicodeString;
@@ -123,16 +126,32 @@ inline size_t readBytes(UnsignedByte *dest, size_t destLen, NetPacketBuf src)
 
 inline size_t readStringWithoutNull(UnicodeString &str, size_t maxStrLen, NetPacketBuf src)
 {
+#if defined(GENONLINE)
+	const size_t strLen = min(maxStrLen, src.size() / 2u);
+#else
 	const size_t strLen = min(maxStrLen, src.size() / sizeof(WideChar));
 	const size_t cpyLen = strLen * sizeof(WideChar);
+#endif
 
 	if (strLen > 0)
 	{
 		WideChar *strBuf = str.getBufferForRead(strLen);
+#if defined(GENONLINE)
+		const UnsignedByte *data = src.data();
+		for (size_t i = 0; i < strLen; ++i)
+		{
+			strBuf[i] = (WideChar)((UnsignedShort)data[i * 2] | ((UnsignedShort)data[i * 2 + 1] << 8));
+		}
+#else
 		memcpy(strBuf, src.data(), cpyLen);
+#endif
 		strBuf[strLen] = 0;
 	}
+#if defined(GENONLINE)
+	return strLen * 2u;
+#else
 	return cpyLen;
+#endif
 }
 
 inline size_t readStringWithNull(AsciiString &str, size_t maxStrLen, NetPacketBuf src)
@@ -171,12 +190,35 @@ inline size_t writeBytes(UnsignedByte *dest, const UnsignedByte *src, size_t len
 	return len;
 }
 
+#if defined(GENONLINE)
+// The wire carries UTF-16 code units, so a character outside the 16-bit range of a 4-byte wchar_t is sent as U+FFFD.
+inline UnsignedShort toWireCodeUnit(WideChar c)
+{
+#if WCHAR_MAX > 0xFFFF
+	return (UnsignedShort)(c > 0xFFFF ? 0xFFFD : c);
+#else
+	return (UnsignedShort)c;
+#endif
+}
+
+#endif
 inline size_t writeStringWithoutNull(UnsignedByte *dest, const UnicodeString &value, size_t maxLen)
 {
 	const size_t copyLen = std::min<size_t>(value.getLength(), maxLen);
+#if defined(GENONLINE)
+	const WideChar *src = value.str();
+	for (size_t i = 0; i < copyLen; ++i)
+	{
+		const UnsignedShort codeUnit = toWireCodeUnit(src[i]);
+		dest[i * 2] = (UnsignedByte)(codeUnit & 0xFF);
+		dest[i * 2 + 1] = (UnsignedByte)((codeUnit >> 8) & 0xFF);
+	}
+	return copyLen * 2u;
+#else
 	const size_t copyBytes = copyLen * sizeof(WideChar);
 	memcpy(dest, value.str(), copyBytes);
 	return copyBytes;
+#endif
 }
 
 inline size_t writeStringWithNull(UnsignedByte *dest, const AsciiString &value)

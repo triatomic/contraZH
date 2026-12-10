@@ -131,7 +131,16 @@ static void embedPristineMap( AsciiString map, Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 static void embedInUseMap( AsciiString map, Xfer *xfer )
 {
+#if defined(GENONLINE)
+#ifdef _WIN32
 	FILE *fp = fopen( map.str(), "rb" );
+#else
+	const std::string normalizedPath = NormalizeWin32PathForHost( map.str() );
+	FILE *fp = fopen( normalizedPath.c_str(), "rb" );
+#endif
+#else
+	FILE *fp = fopen( map.str(), "rb" );
+#endif
 
 	// sanity
 	if( fp == nullptr )
@@ -191,7 +200,16 @@ static void extractAndSaveMap( AsciiString mapToSave, Xfer *xfer )
 	UnsignedInt dataSize;
 
 	// open handle to output file
+#if defined(GENONLINE)
+#ifdef _WIN32
 	FILE *fp = fopen( mapToSave.str(), "w+b" );
+#else
+	const std::string normalizedPath = NormalizeWin32PathForHost( mapToSave.str() );
+	FILE *fp = fopen( normalizedPath.c_str(), "w+b" );
+#endif
+#else
+	FILE *fp = fopen( mapToSave.str(), "w+b" );
+#endif
 	if( fp == nullptr )
 	{
 

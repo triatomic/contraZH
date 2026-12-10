@@ -55,13 +55,40 @@ static int hexDigitToInt(char c)
 // Convert unicode strings into ascii quoted-printable strings
 AsciiString UnicodeStringToQuotedPrintable(UnicodeString original)
 {
+#if defined(GENONLINE)
+	// GenOnline @fix bobtista 06/12/2026 The retail bound of 1021 can write 6 bytes and a terminator past it, so the buffer has room for them.
+	static char dest[1028];
+	const WideChar *src = original.str();
+#else
 	static char dest[1024];
 	const unsigned char *src = reinterpret_cast<const unsigned char *>(original.str());
+#endif
 	int i=0;
+#if defined(GENONLINE)
+	while ( *src != 0 && i<1021 )
+#else
 	while ( !(src[0]=='\0' && src[1]=='\0') && i<1021 )
+#endif
 	{
+#if defined(GENONLINE)
+		const unsigned char bytes[2] = { (unsigned char)((*src)&0xff), (unsigned char)(((*src)>>8)&0xff) };
+		for (int b=0; b<2; ++b)
+#else
 		if (!isalnum(*src))
+#endif
 		{
+#if defined(GENONLINE)
+			if (!isalnum(bytes[b]))
+			{
+				dest[i++] = MAGIC_CHAR;
+				dest[i++] = intToHexDigit(bytes[b]>>4);
+				dest[i++] = intToHexDigit(bytes[b]&0xf);
+			}
+			else
+			{
+				dest[i++] = bytes[b];
+			}
+#else
 			dest[i++] = MAGIC_CHAR;
 			dest[i++] = intToHexDigit((*src)>>4);
 			dest[i++] = intToHexDigit((*src)&0xf);
@@ -80,6 +107,7 @@ AsciiString UnicodeStringToQuotedPrintable(UnicodeString original)
 		else
 		{
 			dest[i++] = *src;
+#endif
 		}
 		src ++;
 	}
@@ -117,13 +145,28 @@ AsciiString AsciiStringToQuotedPrintable(AsciiString original)
 UnicodeString QuotedPrintableToUnicodeString(AsciiString original)
 {
 	static WideChar dest[1024];
+#if defined(GENONLINE)
+	int di=0;
+#else
 	int i=0;
+#endif
 
+#if !defined(GENONLINE)
 	unsigned char *c = reinterpret_cast<unsigned char *>(dest);
+#endif
 	const unsigned char *src = reinterpret_cast<const unsigned char *>(original.str());
 
+#if defined(GENONLINE)
+	unsigned char lowByte=0;
+	Bool haveLow=FALSE;
+	while (*src && di<1023)
+#else
 	while (*src && i<1023)
+#endif
 	{
+#if defined(GENONLINE)
+		unsigned char value;
+#endif
 		if (*src == MAGIC_CHAR)
 		{
 			if (src[1] == '\0')
@@ -131,35 +174,73 @@ UnicodeString QuotedPrintableToUnicodeString(AsciiString original)
 				// string ends with MAGIC_CHAR
 				break;
 			}
+#if defined(GENONLINE)
+			value = hexDigitToInt(src[1]);
+#else
 			*c = hexDigitToInt(src[1]);
+#endif
 			src++;
 			if (src[1] != '\0')
 			{
+#if defined(GENONLINE)
+				value = (value<<4) | hexDigitToInt(src[1]);
+#else
 				*c = *c<<4;
 				*c = *c | hexDigitToInt(src[1]);
+#endif
 				src++;
 			}
 		}
 		else
 		{
+#if defined(GENONLINE)
+			value = *src;
+#else
 			*c = *src;
+#endif
 		}
 		src++;
+#if defined(GENONLINE)
+
+		if (!haveLow)
+		{
+			lowByte = value;
+			haveLow = TRUE;
+		}
+		else
+		{
+			dest[di++] = (WideChar)(lowByte | (value << 8));
+			haveLow = FALSE;
+		}
+#else
 		c++;
+#endif
 	}
 
+#if defined(GENONLINE)
+	if (haveLow && di<1023)
+#else
 	// Fixup odd-length strings
 	if ((c-(unsigned char *)dest)%2)
+#endif
 	{
+#if defined(GENONLINE)
+		dest[di++] = (WideChar)lowByte;
+#else
 		// OK
 	}
 	else
 	{
 		*c = '\0';
 		c++;
+#endif
 	}
 
+#if defined(GENONLINE)
+	dest[di] = 0;
+#else
 	*c = 0;
+#endif
 
 	return dest;
 }

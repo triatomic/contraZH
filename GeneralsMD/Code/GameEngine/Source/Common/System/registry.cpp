@@ -646,7 +646,8 @@ AsciiString GetRegistryLanguage()
 
 			for (auto& kvPair : languageFiles)
 			{
-				std::string filePath = std::format("{}/{}.big", szProcessDir, kvPair.first);
+				// string_view: libc++ formats a char array as the whole array, NULs and all
+				std::string filePath = std::format("{}/{}.big", std::string_view(szProcessDir), kvPair.first);
 				if (std::filesystem::exists(filePath))
 				{
 					val = kvPair.second;

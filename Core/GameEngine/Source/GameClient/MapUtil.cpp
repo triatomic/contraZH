@@ -659,6 +659,17 @@ Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Boo
 		FileInfo fileInfo;
 		AsciiString filepathLower = *filepathIt;
 		filepathLower.toLower();
+#if defined(GENONLINE)
+#ifndef _WIN32
+		// GenOnline @bugfix bobtista 05/12/2026 Key the cache with single '/' separators like MapCache::findMap, so archive paths that mix or repeat separators still match.
+		{
+			std::string normalized(filepathLower.str());
+			std::replace(normalized.begin(), normalized.end(), '\\', '/');
+			normalized.erase(std::unique(normalized.begin(), normalized.end(), [](char a, char b) { return a == '/' && b == '/'; }), normalized.end());
+			filepathLower.set(normalized.c_str());
+		}
+#endif
+#endif
 
 		const char *szFilenameLower = getLastPathSeparator(filepathLower.str());
 		if (!szFilenameLower)
@@ -1417,9 +1428,49 @@ Bool isOfficialMap( AsciiString mapName )
 }
 
 
+#if defined(GENONLINE)
+#if defined(GENONLINE) && !defined(_WIN32)
+MapCache::iterator MapCache::find(const AsciiString& mapName)
+{
+	typedef std::map<AsciiString, MapMetaData> Base;
+	Base::iterator it = Base::find(mapName);
+	if (it != end())
+	{
+		return it;
+	}
+	const char separators[2][2] = { { '\\', '/' }, { '/', '\\' } };
+	for (Int i = 0; i < 2; ++i)
+	{
+		std::string converted(mapName.str());
+		std::replace(converted.begin(), converted.end(), separators[i][0], separators[i][1]);
+		AsciiString key;
+		key.set(converted.c_str());
+		it = Base::find(key);
+		if (it != end())
+		{
+			return it;
+		}
+	}
+	return end();
+}
+#endif
+
+#endif
 const MapMetaData *MapCache::findMap(AsciiString mapName)
 {
 	mapName.toLower();
+#if defined(GENONLINE)
+	// GenOnline @bugfix bobtista 11/07/2026 Map names from other platforms can use either separator, so they are converted to the separator the cache keys use.
+	{
+		std::string normalized(mapName.str());
+#ifdef _WIN32
+		std::replace(normalized.begin(), normalized.end(), '/', '\\');
+#else
+		std::replace(normalized.begin(), normalized.end(), '\\', '/');
+#endif
+		mapName.set(normalized.c_str());
+	}
+#endif
 	MapCache::iterator it = find(mapName);
 	if (it == end())
 		return nullptr;

@@ -929,8 +929,18 @@ void RecorderClass::writeArgument(GameMessageArgumentDataType type, const GameMe
 			m_file->write( &(arg.timestamp), sizeof(arg.timestamp) );
 			break;
 		case ARGUMENTDATATYPE_WIDECHAR:
+#if defined(GENONLINE)
+		{
+			// GenOnline @fix bobtista 06/12/2026 Replays store wide characters as 2 bytes, the size of wchar_t on Windows.
+			const UnsignedShort codeUnit = (UnsignedShort)arg.wChar;
+			m_file->write( &codeUnit, sizeof(codeUnit) );
+#else
 			m_file->write( &(arg.wChar), sizeof(arg.wChar) );
+#endif
 			break;
+#if defined(GENONLINE)
+		}
+#endif
 		default:
 			DEBUG_LOG(("Unknown GameMessageArgumentDataType in RecorderClass::writeArgument"));
 			break;
@@ -1696,8 +1706,15 @@ void RecorderClass::readArgument(GameMessageArgumentDataType type, GameMessage *
 			break;
 		}
 		case ARGUMENTDATATYPE_WIDECHAR: {
+#if defined(GENONLINE)
+			// GenOnline @fix bobtista 06/12/2026 Replays store wide characters as 2 bytes, the size of wchar_t on Windows.
+			UnsignedShort codeUnit = 0;
+			m_file->read(&codeUnit, sizeof(codeUnit));
+			WideChar theid = (WideChar)codeUnit;
+#else
 			WideChar theid;
 			m_file->read(&theid, sizeof(theid));
+#endif
 			msg->appendWideCharArgument(theid);
 #ifdef DEBUG_LOGGING
 			if (m_doingAnalysis)

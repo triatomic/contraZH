@@ -115,7 +115,8 @@ enum HitKind
 	HIT_BACK,
 	HIT_MANAGE_ITEM,
 	HIT_SCROLL_UP,
-	HIT_SCROLL_DOWN
+	HIT_SCROLL_DOWN,
+	HIT_SCROLL_TRACK
 };
 
 enum ButtonAction
@@ -312,6 +313,19 @@ int64_t s_selected = -1;
 Bool s_selectedSeen = FALSE;
 Bool s_showConversation = FALSE;
 Int s_first[VIEW_COUNT] = {};
+// The scroll track of each list as last drawn, so the mouse can drag its thumb.
+struct ScrollTrack
+{
+	Int top = 0;
+	Int travel = 0;
+	Int thumbTop = 0;
+	Int thumbHeight = 0;
+	Int hidden = 0;
+};
+ScrollTrack s_scrollTrack[VIEW_COUNT];
+// The list whose scroll thumb the mouse holds, -1 while none, and the height of the grab point inside the thumb.
+Int s_scrollDragView = -1;
+Int s_scrollDragOffset = 0;
 // The player whose action menu is open and the screen point it opens at, -1 while no menu is open.
 int64_t s_menuUser = -1;
 int64_t s_menuGroup = 0;
@@ -2253,7 +2267,7 @@ void drawKitPill(KitScrollImage first, Int x, Int top, Int width, Int bottom)
 }
 
 // The scroll column of the lobby lists: a frame line, the arrow chevrons and the track with its thumb.
-void drawScrollColumn(Int left, Int top, Int bottom, Int first, Int visible, Int total, Int mouseX, Int mouseY)
+void drawScrollColumn(Int view, Int left, Int top, Int bottom, Int first, Int visible, Int total, Int mouseX, Int mouseY)
 {
 	const Int width = GameWindowManager::winScaleLayoutSize(SCROLL_COLUMN);
 	const Int line = GadgetListBoxGetKitScrollLineWidth();
@@ -2289,8 +2303,22 @@ void drawScrollColumn(Int left, Int top, Int bottom, Int first, Int visible, Int
 	const Int travel = track - thumbHeight;
 	const Int hidden = total - visible;
 	const Int thumbTop = trackTop + (hidden > 0 ? travel * first / hidden : 0);
-	const Bool hot = mouseX >= left && mouseX < left + width && mouseY >= trackTop && mouseY < trackBottom;
+	const Bool hot = s_scrollDragView == view || (mouseX >= left && mouseX < left + width && mouseY >= trackTop && mouseY < trackBottom);
 	drawKitPill(hot ? KIT_SCROLL_THUMB_HILITE_TOP : KIT_SCROLL_THUMB_TOP, pillX, thumbTop, pillWidth, thumbTop + thumbHeight);
+	s_scrollTrack[view] = { trackTop, travel, thumbTop, thumbHeight, hidden };
+	s_hits.push_back({ { left, trackTop, left + width, trackBottom }, HIT_SCROLL_TRACK, -1, view });
+}
+
+// Moves the dragged list so its thumb follows the mouse, keeping the grab point under it.
+void scrollDragTo(Int mouseY)
+{
+	const ScrollTrack &track = s_scrollTrack[s_scrollDragView];
+	if (track.travel <= 0 || track.hidden <= 0)
+	{
+		return;
+	}
+	const Int offset = std::clamp(mouseY - s_scrollDragOffset - track.top, 0, track.travel);
+	s_first[s_scrollDragView] = (offset * track.hidden + track.travel / 2) / track.travel;
 }
 
 void drawList(const Rect &listArea, Int view, Int mouseX, Int mouseY)
@@ -2357,7 +2385,7 @@ void drawList(const Rect &listArea, Int view, Int mouseX, Int mouseY)
 	if (scrolls)
 	{
 		const Int total = (Int)items.size();
-		drawScrollColumn(area.right, top, bottom, s_first[view], total - maxFirst, total, mouseX, mouseY);
+		drawScrollColumn(view, area.right, top, bottom, s_first[view], total - maxFirst, total, mouseX, mouseY);
 	}
 }
 
@@ -3291,6 +3319,7 @@ void GenOnlineBuddyOverlayInit(WindowLayout *layout, void *userData)
 	s_menuGroup = 0;
 	s_pick = Pick();
 	s_dirty = TRUE;
+	s_scrollDragView = -1;
 	for (Int &first : s_first)
 	{
 		first = 0;
@@ -3334,7 +3363,7 @@ void GenOnlineBuddyOverlayInit(WindowLayout *layout, void *userData)
 			s_tag->winSetEnabledTextColors(WHITE, BLACK);
 			s_tag->winSetHiliteTextColors(WHITE, BLACK);
 			s_tag->winSetDisabledTextColors(WHITE, BLACK);
-			GenOnlineMakeKitSearchField(s_tag, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOClanTagHint", L"Tag"));
+			GenOnlineSetKitFieldHint(s_tag, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOClanTagHint", L"Tag"));
 			s_tag->winHide(TRUE);
 		}
 		const Rect rect = windowRect();
@@ -3407,7 +3436,20 @@ WindowMsgHandledType GenOnlineBuddyOverlayInput(GameWindow *window, UnsignedInt 
 	case GWM_RIGHT_DOWN:
 	{
 		const Rect rect = windowRect();
-		if (msg == GWM_LEFT_DOWN && s_menuUser <= 0 && hitAt(mouse->pos.x, mouse->pos.y) == nullptr
+		const Hit *pressed = hitAt(mouse->pos.x, mouse->pos.y);
+		if (msg == GWM_LEFT_DOWN && s_menuUser <= 0 && !s_manageOpen && pressed != nullptr && pressed->kind == HIT_SCROLL_TRACK)
+		{
+			// A press on the thumb keeps its grab point, a press beside it centres the thumb on the mouse.
+			const ScrollTrack &track = s_scrollTrack[pressed->value];
+			const Bool onThumb = mouse->pos.y >= track.thumbTop && mouse->pos.y < track.thumbTop + track.thumbHeight;
+			s_scrollDragView = pressed->value;
+			s_scrollDragOffset = onThumb ? mouse->pos.y - track.thumbTop : track.thumbHeight / 2;
+			scrollDragTo(mouse->pos.y);
+			TheWindowManager->winCapture(window);
+			GenOnlinePlayKitClick();
+			return MSG_HANDLED;
+		}
+		if (msg == GWM_LEFT_DOWN && s_menuUser <= 0 && pressed == nullptr
 			&& mouse->pos.x >= rect.left && mouse->pos.x < rect.right && mouse->pos.y >= rect.top && mouse->pos.y < rect.top + scaleY(HEADER))
 		{
 			// The title bar is the handle, the close button and the status pill keep their clicks.
@@ -3417,13 +3459,18 @@ WindowMsgHandledType GenOnlineBuddyOverlayInput(GameWindow *window, UnsignedInt 
 			TheWindowManager->winCapture(window);
 			return MSG_HANDLED;
 		}
-		if (hitAt(mouse->pos.x, mouse->pos.y) != nullptr)
+		if (pressed != nullptr)
 		{
 			GenOnlinePlayKitClick();
 		}
 		return MSG_HANDLED;
 	}
 	case GWM_LEFT_DRAG:
+		if (s_scrollDragView >= 0)
+		{
+			scrollDragTo(mouse->pos.y);
+			return MSG_HANDLED;
+		}
 		if (s_dragging)
 		{
 			s_moved = TRUE;
@@ -3433,6 +3480,12 @@ WindowMsgHandledType GenOnlineBuddyOverlayInput(GameWindow *window, UnsignedInt 
 		}
 		return MSG_IGNORED;
 	case GWM_LEFT_UP:
+		if (s_scrollDragView >= 0)
+		{
+			s_scrollDragView = -1;
+			TheWindowManager->winRelease(window);
+			return MSG_HANDLED;
+		}
 		if (s_dragging)
 		{
 			s_dragging = FALSE;
@@ -3448,10 +3501,12 @@ WindowMsgHandledType GenOnlineBuddyOverlayInput(GameWindow *window, UnsignedInt 
 		return MSG_HANDLED;
 	case GWM_RIGHT_UP:
 	{
-		// A right click on a player opens the same action menu as a left click.
+		// A friend without a row button, such as an offline friend, is only a direct conversation row keyed by the user id of the friend.
 		closeMenu();
 		const Hit *hit = hitAt(mouse->pos.x, mouse->pos.y);
-		if (hit != nullptr && (hit->kind == HIT_ROW || hit->kind == HIT_BUTTON) && hit->user > 0)
+		const Bool playerHit = hit != nullptr && (hit->kind == HIT_ROW || hit->kind == HIT_BUTTON
+			|| (hit->kind == HIT_CONVERSATION && !GenOnlineRealtime::IsGroupConversationKey(hit->user)));
+		if (playerHit && hit->user > 0)
 		{
 			openMenu(hit->user, mouse->pos.x, mouse->pos.y, hit->group);
 		}

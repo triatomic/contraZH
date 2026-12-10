@@ -33,6 +33,10 @@
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/LANPlayer.h"
 #include "GameNetwork/LANGameInfo.h"
+#if defined(GENONLINE)
+#include <cwchar>
+#include "Common/UnicodeString.h"
+#endif
 
 //static const Int g_lanPlayerNameLength = 20;
 static const Int g_lanPlayerNameLength = 12; // reduced length because of game option length
@@ -172,7 +176,11 @@ struct LANMessage
 		MSG_REQUEST_GAME_INFO,	///< For direct connect, get the game info from a specific IP Address
 	} messageType;
 
+#if defined(GENONLINE)
+	UnsignedShort name[g_lanPlayerNameLength+1]; ///< My name, for convenience
+#else
 	WideChar name[g_lanPlayerNameLength+1]; ///< My name, for convenience
+#endif
 	char userName[g_lanLoginNameLength+1];	///< login name, for convenience
 	char hostName[g_lanHostNameLength+1];		///< machine name, for convenience
 
@@ -189,13 +197,21 @@ struct LANMessage
 		// GameJoined is sent with REQUEST_GAME_LEAVE
 		struct
 		{
+#if defined(GENONLINE)
+			UnsignedShort gameName[g_lanGameNameLength+1];
+#else
 			WideChar gameName[g_lanGameNameLength+1];
+#endif
 		} GameToLeave;
 
 		// GameInfo if sent with GAME_ANNOUNCE
 		struct
 		{
+#if defined(GENONLINE)
+			UnsignedShort gameName[g_lanGameNameLength+1];
+#else
 			WideChar gameName[g_lanGameNameLength+1];
+#endif
 			Bool inProgress;
 			char options[m_lanMaxOptionsLength+1];
 			Bool isDirectConnect;
@@ -205,7 +221,11 @@ struct LANMessage
 		struct
 		{
 			UnsignedInt ip;
+#if defined(GENONLINE)
+			UnsignedShort playerName[g_lanPlayerNameLength+1];
+#else
 			WideChar playerName[g_lanPlayerNameLength+1];
+#endif
 		} PlayerInfo;
 
 		// GameToJoin is sent with REQUEST_JOIN
@@ -221,7 +241,11 @@ struct LANMessage
 		// GameJoined is sent with JOIN_ACCEPT
 		struct
 		{
+#if defined(GENONLINE)
+			UnsignedShort gameName[g_lanGameNameLength+1];
+#else
 			WideChar gameName[g_lanGameNameLength+1];
+#endif
 			UnsignedInt gameIP;
 			UnsignedInt playerIP;
 			Int slotPosition;
@@ -231,7 +255,11 @@ struct LANMessage
 		// GameNotJoined is sent with JOIN_DENY
 		struct
 		{
+#if defined(GENONLINE)
+			UnsignedShort gameName[g_lanGameNameLength+1];
+#else
 			WideChar gameName[g_lanGameNameLength+1];
+#endif
 			UnsignedInt gameIP;
 			UnsignedInt playerIP;
 			LANAPIInterface::ReturnType reason;
@@ -240,14 +268,22 @@ struct LANMessage
 		// Accept is sent with SET_ACCEPT
 		struct
 		{
+#if defined(GENONLINE)
+			UnsignedShort gameName[g_lanGameNameLength+1];
+#else
 			WideChar gameName[g_lanGameNameLength+1];
+#endif
 			Bool isAccepted;
 		} Accept;
 
 		// Accept is sent with MAP_AVAILABILITY
 		struct
 		{
+#if defined(GENONLINE)
+			UnsignedShort gameName[g_lanGameNameLength+1];
+#else
 			WideChar gameName[g_lanGameNameLength+1];
+#endif
 			UnsignedInt mapCRC;	// to make sure we're talking about the same map
 			Bool hasMap;
 		} MapStatus;
@@ -255,9 +291,17 @@ struct LANMessage
 		// Chat is sent with CHAT
 		struct
 		{
+#if defined(GENONLINE)
+			UnsignedShort gameName[g_lanGameNameLength+1];
+#else
 			WideChar gameName[g_lanGameNameLength+1];
+#endif
 			LANAPIInterface::ChatType chatType;
+#if defined(GENONLINE)
+			UnsignedShort message[g_lanMaxChatLength+1];
+#else
 			WideChar message[g_lanMaxChatLength+1];
+#endif
 		} Chat;
 
 		// GameOptions is sent with GAME_OPTIONS
@@ -273,6 +317,39 @@ struct LANMessage
 
 static_assert(sizeof(LANMessage) <= MAX_LANAPI_PACKET_SIZE, "LANMessage struct cannot be larger than the max packet size");
 
+#if defined(GENONLINE)
+// GenOnline @bugfix bobtista 09/06/2026 The LAN wire protocol stores wide
+// strings as fixed 16-bit UTF-16 code units (the retail Win32 wire format) so the
+// byte layout of LANMessage is identical on every platform. WideChar is wchar_t,
+// which is 2 bytes on Windows but 4 bytes on macOS/Linux; copying it onto the wire
+// raw corrupted player/game names and shifted every following field, which broke
+// cross-platform LAN discovery and direct-connect joins.
+inline void lanWideStrCopy(UnsignedShort *dst, const WideChar *src, Int dstCount)
+{
+	Int i = 0;
+	for (; i < dstCount - 1 && src[i] != 0; ++i)
+	{
+#if WCHAR_MAX > 0xFFFF
+		dst[i] = (UnsignedShort)(src[i] > 0xFFFF ? 0xFFFD : src[i]);
+#else
+		dst[i] = (UnsignedShort)src[i];
+#endif
+	}
+	dst[i] = 0;
+}
+
+inline UnicodeString lanWideStrToUnicode(const UnsignedShort *src)
+{
+	UnicodeString result;
+	while (*src != 0)
+	{
+		result.concat((WideChar)*src);
+		++src;
+	}
+	return result;
+}
+
+#endif
 
 /**
  * The LANAPI class is used to instantiate a singleton which
