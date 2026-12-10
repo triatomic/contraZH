@@ -143,7 +143,7 @@ static void pasteClipboardIntoEntry( GameWindow *window, EntryData *e )
 			break;
 
 		// Tabs and other control characters would render as garbage in the entry.
-		if( *c < L' ' )
+		if( *c < L' ' || *c == 0x7F )
 			continue;
 
 		if( e->numericalOnly && TheWindowManager->winIsDigit( *c ) == 0 )
