@@ -25,9 +25,11 @@ model 3 only.)
 * `ShaderWaterCaustics = 1.8` - (Brightness of the light patterns on the seabed in the shallows. 0
 turns them off. They fade out by about 30 units of depth and in shadow. Shader model 3 only.)
 * `ShaderWaterWaveScale = 908` - (Sets the size of the waves. On shader model 3 cards the longest
-wind wave is 0.56 times this, 508 world units by default, and the fine ripples repeat over it.)
+wind wave is 0.56 times this, 508 world units by default, and the fine ripples repeat over it.
+Larger waves roll slower. The wind waves grow taller with their length, so their steepness stays
+with `ShaderWaterWaveStrength`.)
 * `ShaderWaterWaveStrength = 0.38` - (Steepness of the waves. Drives glint, sparkles, reflection and
-bending. On shader model 3 cards it also sets the height of the wind waves.)
+bending. On shader model 3 cards the wind waves stand this steep at any `ShaderWaterWaveScale`.)
 * `ShaderWaterSpecular = 1.0` - (Brightness of the broad sun glint. 0 turns it off.)
 * `ShaderWaterSparkle = 0.0` - (Brightness of the small sun specks, times the map's light, sun and
 ambient together. 0 turns them off. The specks are a narrow highlight off the ripples, from a sun

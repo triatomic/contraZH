@@ -205,7 +205,7 @@ static ShaderClass shaderWaterShader(SC_SHADER_WATER);
 #define WATER_WIND_HEADING 60.0f		// degrees from the world's x axis the wind waves travel towards
 #define WATER_WIND_SPREAD 1.1f			// radians the waves' headings spread either side of the wind
 #define WATER_WIND_CHOP 0.25f			// how far each wave drags the ones after it, which sharpens the crests
-#define WATER_WIND_HEIGHT 16.7f			// world units of wave height per unit of ShaderWaterWaveStrength
+#define WATER_WIND_HEIGHT 0.0184f		// wave height per unit of ShaderWaterWaveStrength, as a share of ShaderWaterWaveScale
 #define WATER_WIND_LONGEST 0.56f		// the longest wave's length, as a share of ShaderWaterWaveScale
 #define WATER_WIND_GRAVITY 16.0f		// world units a second squared, sets each wave's speed by its length
 #define WATER_WIND_STRAY 0.9f			// radians the slow fields shift the longest wave along its heading, which breaks up rows of crests
@@ -1476,7 +1476,8 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 			frequency *= 1.27f;
 			amplitude *= 0.73f;
 		}
-		const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT,
+		// Height follows the scale, so the scale leaves the waves' steepness alone.
+		const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT * waveScale,
 			TheWaterTransparency->m_shaderWaterTextureTintBrightness ? 1.0f : 0.0f, 0.0f, 0.0f);
 		DX8Wrapper::Set_Pixel_Shader_Constant(33, &richShallow, 1);
 		DX8Wrapper::Set_Pixel_Shader_Constant(34, &windShape, 1);
