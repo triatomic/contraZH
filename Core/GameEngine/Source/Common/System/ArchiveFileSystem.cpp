@@ -240,7 +240,9 @@ void ArchiveFileSystem::loadIntoDirectoryTree(ArchiveFile *archiveFile, Bool ove
 		}
 
 #if defined(GENONLINE)
+#if ENABLE_FILESYSTEM_LOGGING
 		DEBUG_LOG(("ArchiveFileSystem::loadIntoDirectoryTree - adding file %s, archived in %s, priority %d", it->str(), archiveFile->getName().str(), priority));
+#endif
 #else
 		dirInfo->m_files.insert(fileIt, std::make_pair(token, archiveFile));
 
