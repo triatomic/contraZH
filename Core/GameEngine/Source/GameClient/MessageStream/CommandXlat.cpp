@@ -1953,12 +1953,13 @@ void CommandTranslator::resolveContextTarget( Drawable *&draw, Object *&obj, Dra
 	//Added: shrubberies are the exception for interactions...
 	//Removed: GS Took out ObjectStatusUnselectable, since that status only prevents selection, not everything
 
-	// A rebuilding hole is masked, so a click on it targets the structure it rebuilds.
+	// A rebuilding hole is masked, so a click on one that is not allied targets the structure it rebuilds.
 	if( obj && obj->isKindOf( KINDOF_REBUILD_HOLE ) && obj->getStatusBits().test( OBJECT_STATUS_MASKED ) )
 	{
 		RebuildHoleBehaviorInterface *rhbi = RebuildHoleBehavior::getRebuildHoleBehaviorInterfaceFromObject( obj );
 		Object *rebuilt = rhbi ? TheGameLogic->findObjectByID( rhbi->getReconstructedBuildingID() ) : nullptr;
-		if( rebuilt && rebuilt->getDrawable() )
+		if( rebuilt && rebuilt->getDrawable() &&
+				ThePlayerList->getLocalPlayer()->getRelationship( rebuilt->getTeam() ) != ALLIES )
 		{
 			obj = rebuilt;
 			draw = rebuilt->getDrawable();
