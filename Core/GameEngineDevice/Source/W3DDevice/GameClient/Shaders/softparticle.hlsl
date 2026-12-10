@@ -103,6 +103,56 @@ float4 CryoTint  : register(c8);   // rgb = ice colour with its brightest channe
 float4 CryoGlint : register(c9);   // rgb = glint colour times brightness, a = shard depth
 #endif
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Fluid flow
+static const float FluidSideDrift = 0.3f;  // Sideways drift of the main flow layer as a share of its forward travel
+static const float FluidFineScale = 1.7f;  // Repeats of the finer flow layer per repeat of the main one. Higher makes finer detail
+static const float FluidSwirl = 0.4f;  // How far the main layer pushes the finer one about
+static const float FluidFineDriftX = 0.7f;  // Speed of the finer layer against the main flow, as a share of the flow's travel
+static const float FluidFineDriftY = 1.3f;  // Sideways speed of the finer layer, as a share of the flow's travel
+
+// Fluid body
+static const float FluidVeinSharpness = 12.0f;  // Higher makes the bright veins thinner
+static const float FluidVeinBrightness = 0.6f;  // Brightness of the veins
+static const float FluidBodyDark = 0.35f;  // Brightness of the liquid's darkest parts at full body contrast
+static const float FluidBodySwing = 0.9f;  // How much brighter than that its brightest parts are
+static const float FluidGlowFloor = 0.5f;  // Share of the glow that holds steady across the liquid
+static const float FluidGlowVeins = 0.5f;  // Extra glow along the veins
+
+// Fluid bubbles
+static const float BubbleRarity = 0.45f;  // Share of the cells that never hold a bubble
+static const float BubbleStartSize = 0.06f;  // Radius of a bubble as it appears, as a share of its cell
+static const float BubbleGrowth = 0.26f;  // How much that radius grows over the bubble's life
+static const float BubbleRimSharpness = 35.0f;  // Higher makes a thinner bubble rim
+static const float BubbleFillSharpness = 25.0f;  // Higher makes a harder edge on the dark inside of a bubble
+static const float BubbleShade = 0.45f;  // How much a bubble darkens the liquid inside it
+
+// Flame
+static const float FlameFineScale = 1.7f;  // Repeats of the second flicker layer per repeat of the first. Higher makes finer flicker
+static const float FlameFineRise = 1.3f;  // How much faster the second layer rises than the first
+static const float FlameSolidity = 4.0f;  // Higher lets only a fainter fringe of the flame break up
+static const float FlameWhiteStart = 0.5f;  // Brightness, 0 to 1, above which a flame starts turning white
+
+// Electricity
+static const float ArcFineScale = 2.0f;  // Repeats of the second arc layer per repeat of the first. Higher makes finer arcs
+
+// Laser
+static const float LaserEdgeSharpness = 4.0f;  // Higher narrows the soft fade at the beam's edges
+
+// Ice beam
+static const float IceToothSharpness = 12.0f;  // Higher makes the edges of the ice teeth harder
+static const float FrostBandSharpness = 3.0f;  // Higher gives the frost bands harder edges and widens them
+static const float FrostBandCut = 2.5f;  // Higher leaves fewer and narrower frost bands
+
+// Ice sprite
+static const float IceCrackSharpness = 6.0f;  // Higher makes thinner cracks
+static const float IceShardSharpness = 16.0f;  // Higher makes harder edges on the shards
+static const float IceGlintSharpness = 8.0f;  // Higher makes harder glints and more of them
+static const float IceGlintCut = 5.6f;  // Higher leaves fewer and smaller glints
+static const float IceTwinkleSharpness = 4.0f;  // Higher makes the glints snap on and off, and keeps them lit longer
+static const float IceTwinkleCut = 2.0f;  // Higher keeps the glints dark for more of the time
+
 struct PsIn
 {
     float4 Diffuse   : COLOR0;
@@ -125,8 +175,8 @@ float4 main(PsIn input) : COLOR
 #if FLUID
     float2 world = float2(dot(position, FluidWorldX), dot(position, FluidWorldY));
     float2 field = world * Fluid.z;
-    float4 noiseA = tex2D(NoiseTexture, field - float2(Fluid.x, Fluid.x * 0.3f));
-    float4 noiseB = tex2D(NoiseTexture, field * 1.7f + (noiseA.rg - 0.5f) * 0.4f + float2(Fluid.x * 0.7f, -Fluid.x * 1.3f));
+    float4 noiseA = tex2D(NoiseTexture, field - float2(Fluid.x, Fluid.x * FluidSideDrift));
+    float4 noiseB = tex2D(NoiseTexture, field * FluidFineScale + (noiseA.rg - 0.5f) * FluidSwirl + float2(Fluid.x * FluidFineDriftX, -Fluid.x * FluidFineDriftY));
     float4 mask = tex2D(ParticleTexture, input.TexCoord);
     float2 uv = saturate(input.TexCoord + (noiseA.rg + noiseB.gr - 1.0f) * Fluid.y);
     float4 texel = tex2D(ParticleTexture, uv);
@@ -136,26 +186,26 @@ float4 main(PsIn input) : COLOR
     float coverage = lerp(mask.a, 1.0f, Params.y);
     float footprint = max(mask.r, max(mask.g, mask.b)) * coverage;
     float keep = saturate(1.0f + (footprint - noiseB.b) * FluidShape.z * 4.0f);
-    float vein = saturate(1.0f - abs(noiseA.b - noiseB.g) * 12.0f);
-    float body = lerp(1.0f, 0.35f + noiseB.r * 0.9f, Fluid.w);
+    float vein = saturate(1.0f - abs(noiseA.b - noiseB.g) * FluidVeinSharpness);
+    float body = lerp(1.0f, FluidBodyDark + noiseB.r * FluidBodySwing, Fluid.w);
 
     // Each world-fixed cell grows and fades one bubble at a different phase.
     float2 cells = world * FluidShape.y;
     float4 seed = tex2D(NoiseTexture, (floor(cells) * float2(17.0f, 29.0f) + 0.5f) / 64.0f);
     float phase = frac(FluidTime.x + seed.b);
     float2 local = frac(cells) - (0.35f + seed.rg * 0.3f);
-    float radius = 0.06f + phase * 0.26f;
+    float radius = BubbleStartSize + phase * BubbleGrowth;
     float distance = length(local);
-    float ring = saturate(1.0f - abs(distance - radius) * 35.0f);
-    float inside = saturate((radius - distance) * 25.0f);
+    float ring = saturate(1.0f - abs(distance - radius) * BubbleRimSharpness);
+    float inside = saturate((radius - distance) * BubbleFillSharpness);
     float life = phase * (1.0f - phase) * 4.0f;
-    float bubble = ring * life * step(0.45f, seed.g) * FluidShape.x;
+    float bubble = ring * life * step(BubbleRarity, seed.g) * FluidShape.x;
 
     float peak = max(color.r, max(color.g, color.b));
     float3 highlight = color.rgb * 0.35f + peak * 0.65f;
-    color.rgb = color.rgb * body * (1.0f - inside * life * saturate(FluidShape.x) * 0.45f);
-    color.rgb += highlight * (vein * vein * 0.6f + bubble);
-    color.rgb += texel.rgb * input.Diffuse.rgb * FluidShape.w * (0.5f + noiseA.g + vein * 0.5f);
+    color.rgb = color.rgb * body * (1.0f - inside * life * saturate(FluidShape.x) * BubbleShade);
+    color.rgb += highlight * (vein * vein * FluidVeinBrightness + bubble);
+    color.rgb += texel.rgb * input.Diffuse.rgb * FluidShape.w * (FluidGlowFloor + noiseA.g + vein * FluidGlowVeins);
     color.rgb *= footprint * lerp(1.0f, keep, Params.y);
     color.a = mask.a * input.Diffuse.a * keep;
 #elif FLAME
@@ -163,7 +213,7 @@ float4 main(PsIn input) : COLOR
 
     // Two upright slices through the field, so the pattern changes whichever way the camera faces.
     float4 noiseA = tex2D(NoiseTexture, float2(flameWorld.x, flameWorld.z) * Flame.z - float2(0.0f, Flame.x));
-    float4 noiseB = tex2D(NoiseTexture, float2(flameWorld.y, flameWorld.z) * (Flame.z * 1.7f) - float2(0.0f, Flame.x * 1.3f));
+    float4 noiseB = tex2D(NoiseTexture, float2(flameWorld.y, flameWorld.z) * (Flame.z * FlameFineScale) - float2(0.0f, Flame.x * FlameFineRise));
 
     float2 uv = clamp(input.TexCoord + (noiseA.rg + noiseB.gr - 1.0f) * Flame.y, FlameClamp.xy, FlameClamp.zw);
     float4 texel = tex2D(ParticleTexture, uv);
@@ -178,10 +228,10 @@ float4 main(PsIn input) : COLOR
 
     // Only the texture's faintest fringe breaks up, so particles dimming with age keep their size.
     float shape = max(texel.r, max(texel.g, texel.b)) * coverage;
-    float keep = saturate(1.0f + (shape * 4.0f - noiseA.b - noiseB.b) * FlameShape.y * nearness);
+    float keep = saturate(1.0f + (shape * FlameSolidity - noiseA.b - noiseB.b) * FlameShape.y * nearness);
 
     float peak = max(color.r, max(color.g, color.b));
-    float heat = saturate((peak * lerp(input.Diffuse.a, 1.0f, Params.y) * coverage - 0.5f) * Flame.w);
+    float heat = saturate((peak * lerp(input.Diffuse.a, 1.0f, Params.y) * coverage - FlameWhiteStart) * Flame.w);
 
     // Halfway to the squared colour, so dim parts redden without losing much light.
     float3 deep = lerp(color.rgb, color.rgb * (color.rgb + peak) / max(2.0f * peak, 0.001f), nearness);
@@ -192,7 +242,7 @@ float4 main(PsIn input) : COLOR
     // The field lies in the view plane, so arcs keep their shape on ground-aligned sprites the pitched camera sees at a slant.
     float2 field = input.Position.xy * Electric.z + Electric.xy;
     float4 noiseA = tex2D(NoiseTexture, field);
-    float4 noiseB = tex2D(NoiseTexture, field * 2.0f + Electric.yx);
+    float4 noiseB = tex2D(NoiseTexture, field * ArcFineScale + Electric.yx);
 
     float2 uv = clamp(input.TexCoord + (noiseA.rg - 0.5f) * Electric.w, ElectricClamp.xy, ElectricClamp.zw);
     float4 texel = tex2D(ParticleTexture, uv);
@@ -233,7 +283,7 @@ float4 main(PsIn input) : COLOR
     // Most of the way to white at the beam's own brightness, so the core fades out with the beam.
     float peak = max(color.r, max(color.g, color.b));
     float3 hot = color.rgb * 0.35f + peak * 0.65f;
-    float edge = saturate(4.0f - 4.0f * abs(side));
+    float edge = saturate(LaserEdgeSharpness - LaserEdgeSharpness * abs(side));
     color.rgb = (color.rgb * edge + hot * (core * coverage * Laser.w)) * pulse;
     color.a *= edge;
 #elif CRYO && BEAM
@@ -255,9 +305,9 @@ float4 main(PsIn input) : COLOR
 
     // Teeth of uneven pitch and depth, half a tooth apart on the two sides.
     float tooth = abs(frac(along * CryoShape.z + shard.r + step(0.0f, side) * 0.5f) * 2.0f - 1.0f);
-    float edge = saturate((1.0f - CryoShape.y * tooth * shard.g - abs(side)) * 12.0f);
+    float edge = saturate((1.0f - CryoShape.y * tooth * shard.g - abs(side)) * IceToothSharpness);
 
-    float band = saturate((frost.r + frost.g) * 3.0f - 2.5f);
+    float band = saturate((frost.r + frost.g) * FrostBandSharpness - FrostBandCut);
     float core = exp2(side * side * Cryo.z);
     color.rgb = (lerp(ice, hot, band * CryoShape.x) + hot * (core * coverage * Cryo.w)) * edge;
     color.a *= edge;
@@ -280,13 +330,13 @@ float4 main(PsIn input) : COLOR
     float3 ice = lerp(color.rgb, CryoTint.rgb * peak, CryoTint.a);
 
     // Cracks run where two fields cross and split the faint fringe into shards.
-    float crack = saturate(1.0f - abs(shardA.b - shardB.r) * 6.0f);
+    float crack = saturate(1.0f - abs(shardA.b - shardB.r) * IceCrackSharpness);
     float shape = max(texel.r, max(texel.g, texel.b)) * coverage;
-    float keep = saturate((shape - CryoGlint.a * crack) * 16.0f + 1.0f);
+    float keep = saturate((shape - CryoGlint.a * crack) * IceShardSharpness + 1.0f);
 
     // Glints sit at the field's peaks and twinkle as a second field slides over them.
-    float sites = saturate(glintA.g * 8.0f - 5.6f);
-    float glint = sites * sites * saturate(glintB.b * 4.0f - 2.0f);
+    float sites = saturate(glintA.g * IceGlintSharpness - IceGlintCut);
+    float glint = sites * sites * saturate(glintB.b * IceTwinkleSharpness - IceTwinkleCut);
     float reach = sqrt(peak * coverage) * keep;
 
     // Alpha blending breaks up through alpha alone, so its fringe does not darken twice.

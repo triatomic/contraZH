@@ -14,6 +14,15 @@ float4 Dotted : register(c4);   // rgb = tint of the dotted ring, w = its radius
 float4 Dots   : register(c5);   // x = dots per radian, y = distance between dot centres, z = dot radius
 #endif
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Outline
+static const float OutlineMinHalfWidth = 0.75f;  // Half the least width of the line in pixels, which it keeps when the camera pulls back
+
+// Highlights
+static const float HighlightSharpness = 12.0f;  // Higher makes the two highlights that travel around the line shorter
+static const float HighlightWhiten = 0.6f;  // How far a highlight turns the line towards white
+
 struct PsIn
 {
     float4 Tint : COLOR0;
@@ -39,7 +48,7 @@ float4 main(PsIn input) : COLOR
 
     // The line keeps a pixel and a half of width when the camera pulls back.
     float pixel = max(fwidth(edge), 0.0001f);
-    float halfWidth = max(Shape.w, pixel * 0.75f);
+    float halfWidth = max(Shape.w, pixel * OutlineMinHalfWidth);
     float outline = saturate((halfWidth - abs(edge)) / pixel + 0.5f);
 
     // Two cuts open the outline around the middle of its sides, which leaves it as two brackets.
@@ -52,10 +61,10 @@ float4 main(PsIn input) : COLOR
 
     // Two highlights travel around the outline, opposite each other.
     float along = dot(normalize(position + 0.0001f), Motion.xy);
-    float hot = pow(abs(along), 12.0f);
+    float hot = pow(abs(along), HighlightSharpness);
 
     float alpha = saturate(outline * (0.65f + 0.35f * hot) + glow * Glow.x * (1.0f + hot));
-    float3 color = lerp(input.Tint.rgb, 1.0f, outline * hot * 0.6f);
+    float3 color = lerp(input.Tint.rgb, 1.0f, outline * hot * HighlightWhiten);
 
 #if defined(RING)
     // Round dots sit on the second ring and take no glow.
@@ -64,7 +73,7 @@ float4 main(PsIn input) : COLOR
     float fromDot = abs(frac(atan2(position.y, position.x + 0.0001f) * Dots.x) - 0.5f) * Dots.y;
     float dots = saturate((max(Dots.z, dotPixel) - length(float2(dotEdge, fromDot))) / dotPixel + 0.5f);
     float dotAlpha = dots * (0.65f + 0.35f * hot);
-    float3 dotColor = lerp(Dotted.rgb, 1.0f, dots * hot * 0.6f);
+    float3 dotColor = lerp(Dotted.rgb, 1.0f, dots * hot * HighlightWhiten);
 
     // The dots lie over the first ring.
     float under = alpha * (1.0f - dotAlpha);

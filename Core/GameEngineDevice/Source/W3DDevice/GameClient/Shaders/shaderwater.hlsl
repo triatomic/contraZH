@@ -106,6 +106,59 @@ float4 Waves[2 * WAVE_COUNT + 3] : register(c35);  // per wave: xy = wave vector
                                                    // then the slow fields: two rows of two wave vectors each, and a row of their four phases
 #endif
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Sun glint
+static const float GlintRippleStrengthA = 0.35f;  // Strength of the larger of the two ripple layers that carry the sun glint
+static const float GlintRippleSizeA = 2.7f;  // Repeats of the larger layer per tile of the wave texture. Higher makes smaller ripples
+static const float2 GlintRippleDriftA = float2(-0.0334f, -0.0280f);  // Drift of the larger layer in tiles per second. The pattern travels against it, and the defaults head 20 degrees either side of the wind waves
+static const float GlintRippleStrengthB = 0.25f;  // Strength of the smaller ripple layer
+static const float GlintRippleSizeB = 6.1f;  // Repeats of the smaller layer per tile of the wave texture
+static const float2 GlintRippleDriftB = float2(-0.0048f, -0.0550f);  // Drift of the smaller layer in tiles per second
+static const float GlintHaloStrength = 0.08f;  // Brightness of the wide soft glow around the sun glint
+static const float GlintHaloWidth = 0.06f;  // Sharpness of that glow as a share of the glint's. Lower spreads it wider
+
+// Waves
+static const float ShoreCalm = 0.3f;  // Share of the wave height left at the waterline
+static const float ShoreCalmDepth = 16.0f;  // Depth in world units where the waves reach their full height
+static const float WaveBend = 2.8f;  // How strongly the wind waves bend the seabed's image, sway shadows and push foam
+
+// Colour
+static const float DeepColorRate = 0.085f;  // How fast the water turns to the deep colour with depth, where the full depth colour is off
+static const float CrestGlowStart = 0.52f;  // Wave height, 0 to 1, where the crest glow begins
+static const float CrestGlowFull = 0.80f;  // Wave height where the crest glow is full
+
+// Reflection
+static const float MirrorWobble = 0.38f;  // How much the waves wobble the mirrored reflection
+static const float MaxReflection = 0.8f;  // The most the surface reflects. The rest always shows the water colour
+static const float ShadowedReflection = 0.6f;  // Brightness of reflections inside a shadow
+
+// Seabed
+static const float RefractionDepthRate = 0.125f;  // How fast the bending of the seabed's image grows with depth
+static const float CausticSizeA = 95.0f;  // World units one repeat of the first caustic layer covers
+static const float CausticSizeB = 150.0f;  // World units one repeat of the second caustic layer covers
+static const float2 CausticDriftA = float2(0.012f, 0.007f);  // Drift of the first caustic layer in repeats per second
+static const float2 CausticDriftB = float2(-0.009f, 0.011f);  // Drift of the second caustic layer in repeats per second
+static const float CausticSway = 8.0f;  // How far the waves shift the caustics
+static const float CausticFadeIn = 0.43f;  // How fast the caustics appear below the waterline
+static const float CausticFadeOut = 0.11f;  // How fast the caustics fade in deep water
+static const float ShadowSway = 1.5f;  // How far the waves sway a shadow lying in the water
+static const float ShadowBlurRate = 0.25f;  // World units a shadow in the water blurs per unit of depth
+static const float ShadowBlurMax = 4.0f;  // The widest that blur gets, in world units
+
+// Foam
+static const float FoamSway = 0.04f;  // How far the waves push the foam pattern
+static const float2 FoamDrift = float2(0.011f, -0.007f);  // Drift of the foam pattern in tiles per second
+static const float WhitecapStart = 0.66f;  // Wave height, 0 to 1, where whitecaps begin
+static const float WhitecapFull = 0.76f;  // Wave height where whitecaps are full
+static const float WhitecapMinDepth = 6.0f;  // Depth in world units below which no whitecaps form
+static const float WhitecapDepthRange = 14.0f;  // Further depth over which whitecaps grow to full strength
+static const float ShoreFoamLines = 0.48f;  // Rolling foam lines within the depth the shore foam starts at
+static const float ShoreFoamTail = 2.5f;  // Higher gives each rolling foam line a shorter tail
+static const float ShoreFoamLineStrength = 1.5f;  // Strength of the rolling foam lines
+static const float ShoreContactStrength = 0.9f;  // Strength of the foam held at the waterline
+static const float ShoreContactRate = 0.69f;  // How fast the waterline foam thins with depth. Higher makes a thinner line
+
 #include "shadowreceive.hlsli"
 
 struct PsIn
@@ -257,12 +310,11 @@ float3 WindWaves(float2 at, float pixel)
 }
 
 // The two fine ripple layers about their mean. They repeat too small and move too fast to show a pattern.
-// They drift 20 degrees either side of W3DWater's WATER_WIND_HEADING, so the glint travels with the wind waves.
 float2 FineRipples(float2 uv, float2 dx, float2 dy, float time, float4 mean)
 {
-    float2 slope = 0.35f * (tex2Dgrad(NormalMap, uv * 2.7f + time * float2(-0.0334f, -0.0280f), dx * 2.7f, dy * 2.7f).rg * 2.0f - 1.0f);
-    slope += 0.25f * (tex2Dgrad(NormalMap, uv * 6.1f + time * float2(-0.0048f, -0.0550f), dx * 6.1f, dy * 6.1f).rg * 2.0f - 1.0f);
-    return slope - 0.6f * (mean.rg * 2.0f - 1.0f);
+    float2 slope = GlintRippleStrengthA * (tex2Dgrad(NormalMap, uv * GlintRippleSizeA + time * GlintRippleDriftA, dx * GlintRippleSizeA, dy * GlintRippleSizeA).rg * 2.0f - 1.0f);
+    slope += GlintRippleStrengthB * (tex2Dgrad(NormalMap, uv * GlintRippleSizeB + time * GlintRippleDriftB, dx * GlintRippleSizeB, dy * GlintRippleSizeB).rg * 2.0f - 1.0f);
+    return slope - (GlintRippleStrengthA + GlintRippleStrengthB) * (mean.rg * 2.0f - 1.0f);
 }
 #endif
 
@@ -324,7 +376,7 @@ float4 main(PsIn input) : COLOR
     float pixelSquared = max(dot(groundDx, groundDx), dot(groundDy, groundDy));
     float3 waves = WindWaves(world.xy, sqrt(pixelSquared));
     // Waves calm towards the shore.
-    float calm = waveGain * lerp(0.3f, 1.0f, smoothstep(0.5f, 16.0f, depth));
+    float calm = waveGain * lerp(ShoreCalm, 1.0f, smoothstep(0.5f, ShoreCalmDepth, depth));
     float2 slope = -waves.xy * (WindShape.x * calm);
 #if RIVER
     slope += 0.4f * HeightDecode.w * waveGain * (riverSlope - (waveMean.rg * 2.0f - 1.0f));
@@ -337,7 +389,7 @@ float4 main(PsIn input) : COLOR
         FineRipples(waveUV * (0.5f * waveZoom), waveDx * (0.5f * waveZoom), waveDy * (0.5f * waveZoom), time, waveMean),
         frac(waveOctave)) * (HeightDecode.w * calm);
     // Bending and swaying read the slopes at the size the wave texture gave them.
-    float2 ripple = slope * 2.8f;
+    float2 ripple = slope * WaveBend;
     float2 tilt = slope;
 #else
     float2 slope = HexWaveSlope(cells, waveUV + time * float2(0.031f, 0.017f), waveDx, waveDy, waveMean);
@@ -378,7 +430,7 @@ float4 main(PsIn input) : COLOR
     float2 screen = float2(dot(worldPoint, ScreenU), dot(worldPoint, ScreenV)) * invW;
     // Clip-space w grows along the view, so its world gradient points the camera ahead however it turns.
     float2 ahead = ScreenW.xy * rsqrt(max(dot(ScreenW.xy, ScreenW.xy), 1.0f / 255.0f));
-    float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * 0.125f);
+    float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate);
     float3 straight = tex2D(SceneTexture, screen).rgb;
     float3 bent = tex2D(SceneTexture, screen + bend).rgb;
     float3 delta = bent - straight;
@@ -392,8 +444,8 @@ float4 main(PsIn input) : COLOR
 #if RICH
     // Sunlight scatters through the water, so a shadow in it blurs with depth and sways with the ripples.
     // Four spots around the point average out; with the softening off they all fall on the point itself.
-    float2 shadowSway = ripple * (1.5f * RichParams.w);
-    float shadowSpread = min(depth * 0.25f, 4.0f) * RichParams.w;
+    float2 shadowSway = ripple * (ShadowSway * RichParams.w);
+    float shadowSpread = min(depth * ShadowBlurRate, ShadowBlurMax) * RichParams.w;
     const float2 shadowTaps[4] = { float2(-0.7f, -0.7f), float2(0.7f, -0.7f), float2(-0.7f, 0.7f), float2(0.7f, 0.7f) };
     float shadowSum = 0.0f;
     [unroll] for (int tap=0; tap<4; tap++)
@@ -403,11 +455,11 @@ float4 main(PsIn input) : COLOR
     }
     float lit = lerp(1.0f, 0.25f * shadowSum, Absorption.w);
     // A shadow takes the sun's light away, not the sky's, so the reflections stay as bright as around it.
-    float reflectLit = lerp(0.6f, 1.0f, max(lit, RichParams.z));
+    float reflectLit = lerp(ShadowedReflection, 1.0f, max(lit, RichParams.z));
 #else
     float4 shadowPos = float4(dot(worldPoint, ShadowU), dot(worldPoint, ShadowV), dot(worldPoint, ShadowZ), dot(worldPoint, ShadowW));
     float lit = lerp(1.0f, ShadowLit(shadowPos), Absorption.w);
-    float reflectLit = lerp(0.6f, 1.0f, lit);
+    float reflectLit = lerp(ShadowedReflection, 1.0f, lit);
 #endif
     float3 shade = lerp(ShadowColor.rgb, float3(1.0f, 1.0f, 1.0f), lit);
     float3 toEye = normalize(Camera.xyz - world);
@@ -415,10 +467,10 @@ float4 main(PsIn input) : COLOR
 #if RICH
     // Caustics lie on the seabed under the point the view enters the water, in two layers drifting apart.
     // Each reads about the map's mean, so they brighten and darken alike and filter away zoomed out.
-    float2 bed = world.xy - toEye.xy * (depth / max(toEye.z, 0.2f)) + ripple * 8.0f;
-    float caustic = 0.5f * (tex2D(NormalMap, bed * (1.0f / 95.0f) + time * float2(0.012f, 0.007f)).b
-        + tex2D(NormalMap, float2(0.8f * bed.x - 0.6f * bed.y, 0.6f * bed.x + 0.8f * bed.y) * (1.0f / 150.0f) + time * float2(-0.009f, 0.011f)).b);
-    scene *= 1.0f + (caustic - waveMean.b) * DeepColor.w * saturate(depth * 0.43f) * exp(-depth * 0.11f) * lit;
+    float2 bed = world.xy - toEye.xy * (depth / max(toEye.z, 0.2f)) + ripple * CausticSway;
+    float caustic = 0.5f * (tex2D(NormalMap, bed * (1.0f / CausticSizeA) + time * CausticDriftA).b
+        + tex2D(NormalMap, float2(0.8f * bed.x - 0.6f * bed.y, 0.6f * bed.x + 0.8f * bed.y) * (1.0f / CausticSizeB) + time * CausticDriftB).b);
+    scene *= 1.0f + (caustic - waveMean.b) * DeepColor.w * saturate(depth * CausticFadeIn) * exp(-depth * CausticFadeOut) * lit;
 #endif
 
 #if RIVER
@@ -442,10 +494,10 @@ float4 main(PsIn input) : COLOR
     // The pattern rides on the water colour as its ratio to the texture's average, so the average alone gives the plain colour.
     float3 pattern = lerp(1.0f, water.rgb / max(waterMean.rgb, 0.01f), RichParams.y);
     // The full depth rule runs the colours evenly from the waterline down to the map's deepest water.
-    float deep = lerp(1.0f - exp(-depth * 0.085f), saturate(depth * WindShape.w), WindShape.z);
+    float deep = lerp(1.0f - exp(-depth * DeepColorRate), saturate(depth * WindShape.w), WindShape.z);
     float3 waterColor = lerp(ShallowColor.rgb, DeepColor.rgb, deep) * pattern;
     // Light passing through the tall crests shows the shallow colour in them.
-    float crest = smoothstep(0.52f, 0.80f, waves.z) * calm;
+    float crest = smoothstep(CrestGlowStart, CrestGlowFull, waves.z) * calm;
     // Divided by its own brightness the texture's average gives its hue alone; divided by 0.625 a darker texture darkens the water.
     float3 tint = lerp(1.0f, waterMean.rgb / max(lerp(dot(waterMean.rgb, 1.0f / 3.0f), 0.625f, WindShape.y), 0.01f), WaveShading.w);
     float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + ShallowColor.rgb * (crest * WaveShading.y)) * tint * input.Diffuse.rgb * shade;
@@ -467,7 +519,7 @@ float4 main(PsIn input) : COLOR
     // Water off the mirror plane, as on other lakes or sloping rivers, keeps the skybox.
 #if RICH
     // The wind waves' slopes already carry the wave strength.
-    float2 mirrorTilt = ripple * 0.38f;
+    float2 mirrorTilt = ripple * MirrorWobble;
 #else
     float2 mirrorTilt = ripple * HeightDecode.w;
 #endif
@@ -477,11 +529,11 @@ float4 main(PsIn input) : COLOR
     sky = lerp(sky, mirror.rgb * reflectLit, mirrored);
 
     // Some water colour always shows through.
-    float reflection = min(fresnel * SkyTint.w + mirrored * PlanarMap.w, 0.8f);
+    float reflection = min(fresnel * SkyTint.w + mirrored * PlanarMap.w, MaxReflection);
 
     float3 halfway = normalize(ToSun.xyz + toEye);
     float highlight = dot(fineNormal, halfway);
-    float glint = (pow(saturate(highlight), ToSun.w) + 0.08f * pow(saturate(highlight), ToSun.w * 0.06f)) * lit;
+    float glint = (pow(saturate(highlight), ToSun.w) + GlintHaloStrength * pow(saturate(highlight), ToSun.w * GlintHaloWidth)) * lit;
 #if RICH
     // A narrow second highlight catches the ripples in small specks, off a sun ahead of the camera so they show from every view.
     // Set just below the view's own height, the sun's mirror falls on ripples tilted slightly towards the camera at any pitch.
@@ -519,9 +571,9 @@ float4 main(PsIn input) : COLOR
 
     // Both sizes drift alike, so the coarse one becomes the next fine one without a jump.
 #if RICH
-    float2 foamShift = ripple * 0.04f + time * float2(0.011f, -0.007f);
+    float2 foamShift = ripple * FoamSway + time * FoamDrift;
 #else
-    float2 foamShift = slope * 0.04f + time * float2(0.011f, -0.007f);
+    float2 foamShift = slope * FoamSway + time * FoamDrift;
 #endif
     float4 foamMean = TextureMean(FoamTexture);
     float foam = saturate(HexSample(FoamTexture, cells, world.xy * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
@@ -529,7 +581,7 @@ float4 main(PsIn input) : COLOR
     foam = lerp(foam, foamCoarse, frac(octave));
 #if RICH
     // Whitecaps break on the highest crests, away from the shore.
-    float caps = smoothstep(0.66f, 0.76f, waves.z + 0.2f * (foam - 0.4f)) * saturate((depth - 6.0f) / 14.0f) * calm * WaveShading.z * (0.5f + 0.6f * foam);
+    float caps = smoothstep(WhitecapStart, WhitecapFull, waves.z + 0.2f * (foam - 0.4f)) * saturate((depth - WhitecapMinDepth) / WhitecapDepthRange) * calm * WaveShading.z * (0.5f + 0.6f * foam);
 #endif
 #if RICH && !RIVER
     // Foam lines roll in to the shore, out of step along it, each with a sharp front and a tail thinning out behind.
@@ -539,13 +591,13 @@ float4 main(PsIn input) : COLOR
     {
         // The shift along the shore stays well under a cycle, or the lines would follow it and not the shore.
         float along = 0.15f * (sin(dot(world.xy, float2(0.013f, 0.021f))) + sin(dot(world.xy, float2(-0.009f, 0.017f))));
-        float roll = frac(depth * ShoreFoam.y * 0.48f + time * ShoreFoam.z + along);
-        float band = smoothstep(0.0f, 0.1f, roll) * pow(1.0f - roll, 2.5f) * smoothstep(0.0f, 1.0f, 1.1f - depth * ShoreFoam.y * 0.3f);
+        float roll = frac(depth * ShoreFoam.y * ShoreFoamLines + time * ShoreFoam.z + along);
+        float band = smoothstep(0.0f, 0.1f, roll) * pow(1.0f - roll, ShoreFoamTail) * smoothstep(0.0f, 1.0f, 1.1f - depth * ShoreFoam.y * 0.3f);
         // A flat seabed has no shore to roll in to, so the lines need the bed to rise across the foam's reach.
         float2 rise = float2(ground.x - ground.y, ground.z - ground.w);
         band *= saturate((dot(rise, rise) - 0.8f) * 0.12f);
-        float contact = saturate(1.1f - depth * 0.69f);
-        shoreFoam = saturate((1.5f * band + 0.9f * contact) * (0.45f + 0.9f * foam) - 0.18f) * ShoreFoam.x;
+        float contact = saturate(1.1f - depth * ShoreContactRate);
+        shoreFoam = saturate((ShoreFoamLineStrength * band + ShoreContactStrength * contact) * (0.45f + 0.9f * foam) - 0.18f) * ShoreFoam.x;
     }
 #endif
     foam *= foamMask * Planar.w;

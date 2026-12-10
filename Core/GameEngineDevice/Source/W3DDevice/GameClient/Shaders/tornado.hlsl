@@ -23,6 +23,30 @@ float4 Edge                     : register(c1);   // x = 1 / the facing at which
 
 sampler2D Streaks               : register(s0);
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Outline
+static const float2 LobeTwist = float2(4.0f, 7.0f);  // How fast the two-lobed and the three-lobed outline wind up the funnel
+static const float BulgeCount = 9.0f;  // How closely the bulges stack up the funnel. Higher packs them tighter
+
+// Writhe
+static const float WritheBendsX = 4.2f;  // Slow bends the axis makes side to side up the funnel. Higher packs in more
+static const float WritheBendsY = 3.7f;  // Slow bends the axis makes front to back
+static const float WritheKinksX = 9.1f;  // Quick kinks on top of the side to side bends
+static const float WritheKinksY = 8.3f;  // Quick kinks on top of the front to back bends
+static const float WritheKinkSize = 0.5f;  // Size of the kinks as a share of the bends
+
+// Wall
+static const float WallThinnest = 0.45f;  // Thickness the wall keeps where the second layer is empty
+static const float WallThickening = 0.9f;  // How much the second layer thickens the wall
+static const float PatchThickening = 2.4f;  // How much a dense patch thickens the wall. Lower tears more of it open
+static const float SecondLayerColor = 0.35f;  // Share of the second layer's colour in the wall
+
+// Shade
+static const float FootShade = 0.6f;  // Brightness of the funnel at its foot
+static const float FarWallShade = 0.62f;  // Brightness of the far wall showing through the near one
+static const float WallShadeTurn = 0.7f;  // How sharply the shade turns from the far wall to the near one
+
 struct VsIn
 {
     float4 Position : POSITION;
@@ -57,10 +81,10 @@ VsOut mainVS(VsIn input)
     float2 twice = float2(around.x * around.x - around.y * around.y, 2.0f * around.x * around.y);
     float2 thrice = float2(around.x * (4.0f * around.x * around.x - 3.0f), around.y * (3.0f - 4.0f * around.y * around.y));
     float waves = height * Chaos.w;
-    float2 lobeAngle = Lobes.xy + waves * float2(4.0f, 7.0f);
+    float2 lobeAngle = Lobes.xy + waves * LobeTwist;
     float lobes = 0.6f * dot(twice, float2(cos(lobeAngle.x), sin(lobeAngle.x))) +
         0.4f * dot(thrice, float2(cos(lobeAngle.y), sin(lobeAngle.y)));
-    float bulge = sin(waves * 9.0f - Lobes.z);
+    float bulge = sin(waves * BulgeCount - Lobes.z);
 
     float width = lerp(Shape.x, Shape.y, pow(max(height, 0.0001f), Shape.z)) * Shape.w;
     width *= 1.0f + Chaos.x * lobes + Chaos.y * bulge;
@@ -71,8 +95,8 @@ VsOut mainVS(VsIn input)
     float2 lean = Sway.x * height * height * float2(cos(angle), sin(angle));
 
     // The axis writhes on top of its lean, least at the foot.
-    float2 writhe = float2(sin(waves * 4.2f + Writhe.x) + 0.5f * sin(waves * 9.1f - Writhe.y),
-        cos(waves * 3.7f + Writhe.z) + 0.5f * cos(waves * 8.3f - Writhe.w));
+    float2 writhe = float2(sin(waves * WritheBendsX + Writhe.x) + WritheKinkSize * sin(waves * WritheKinksX - Writhe.y),
+        cos(waves * WritheBendsY + Writhe.z) + WritheKinkSize * cos(waves * WritheKinksY - Writhe.w));
     lean += Chaos.z * height * (2.0f - height) * writhe;
     offset.xy += lean * Shape.w;
     world = Base.xyz + offset;
@@ -105,15 +129,15 @@ float4 mainPS(VsOut input) : COLOR0
     float4 first = tex2D(Streaks, input.Layers.xy + curl);
 
     // The second layer thins and thickens the first, and slow tall patches tear the wall open in places.
-    float density = first.a * (0.45f + 0.9f * second.a);
-    density = saturate(density * lerp(1.0f, 2.4f * patch.a, Edge.z));
+    float density = first.a * (WallThinnest + WallThickening * second.a);
+    density = saturate(density * lerp(1.0f, PatchThickening * patch.a, Edge.z));
 
     float wall = saturate(input.Wall.x * Edge.x);
     wall = wall * wall * (3.0f - 2.0f * wall);
 
     // The foot drags dust and the far wall shows through the near one, so both are darker.
-    float shade = lerp(0.6f, 1.0f, input.Wall.y) * lerp(0.62f, 1.0f, saturate(0.5f + 0.7f * input.Wall.z));
+    float shade = lerp(FootShade, 1.0f, input.Wall.y) * lerp(FarWallShade, 1.0f, saturate(0.5f + WallShadeTurn * input.Wall.z));
 
-    float3 color = lerp(first.rgb, second.rgb, 0.35f) * Tint.rgb * shade;
+    float3 color = lerp(first.rgb, second.rgb, SecondLayerColor) * Tint.rgb * shade;
     return float4(color, density * wall * input.Diffuse.a * Tint.a);
 }

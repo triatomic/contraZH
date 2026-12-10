@@ -41,6 +41,11 @@ float4 SkyTint   : register(c10);  // the map's light on the skybox
 float4 Frost     : register(c11);  // xy = blur radius in scene uv, z = cloudiness, w = world units to frost map uv
 float4 FrostStep : register(c12);  // xy = scene uv to frost map uv at one texel a pixel
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Frost
+static const float FrostScatter = 1.5f;  // How far the frost's crystals scatter what shows through, in blur widths
+
 struct PsIn
 {
     float2 TexCoord : TEXCOORD0;
@@ -125,7 +130,7 @@ float4 main(PsIn input) : COLOR
 #if REFRACT
     // Each crystal of the grain bends what shows through its own way, and the clouding gathers in patches.
     float4 grain = tex2D(FrostMap, float2(dot(position, ToWorldX), dot(position, ToWorldY)) * Frost.w);
-    float2 scatter = (grain.rg - 0.5f) * Frost.xy * 1.5f;
+    float2 scatter = (grain.rg - 0.5f) * Frost.xy * FrostScatter;
     float cloud = saturate(Frost.z * (0.6f + 0.8f * grain.b));
     float3 behind = lerp(BlurScene(screen + bend + scatter, turn), SkyTint.rgb, cloud);
 #endif

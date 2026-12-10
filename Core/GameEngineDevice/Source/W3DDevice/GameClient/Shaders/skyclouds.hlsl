@@ -19,6 +19,12 @@ float4 DriftBD : register(c6);   // xy for shape B, zw for the detail
 float4 Weights : register(c7);   // shape A, shape B, detail, and the offset that puts the coverage threshold at 0
 float4 Shade   : register(c8);   // rgb = the ground's colour under a thick cloud
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Shadow depth
+static const float CloudEdgeShade = 0.75f;  // Share of the full shade a cloud casts where it is thinnest
+static const float CloudThicknessShade = 0.25f;  // How fast the shade deepens from a cloud's thin edge towards its thick middle
+
 // A mul and a mad per read, since dot products would cost more.
 float2 NoiseUV(float2 p, float4 axes, float2 drift)
 {
@@ -37,6 +43,6 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     // Standard deviations above the coverage threshold. Thick middles shade fully, thin edges less.
     float depth = a * Weights.x + b * Weights.y + d * Weights.z + Weights.w;
     float edge = saturate(depth * Window.z + 0.5f);
-    float cover = edge * edge * (3.0f - 2.0f * edge) * saturate(0.75f + 0.25f * depth);
+    float cover = edge * edge * (3.0f - 2.0f * edge) * saturate(CloudEdgeShade + CloudThicknessShade * depth);
     return float4(lerp(float3(1.0f, 1.0f, 1.0f), Shade.rgb, cover), 1.0f);
 }

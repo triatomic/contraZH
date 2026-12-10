@@ -19,6 +19,12 @@ float4 WorldX    : register(c7);   // camera space to world x, y and z, one row 
 float4 WorldY    : register(c8);
 float4 WorldZ    : register(c9);
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Shimmer
+static const float ShimmerFineScale = 1.9f;  // Repeats of the second shimmer layer per repeat of the first. Higher makes finer shimmer
+static const float ShimmerFineRise = 1.4f;  // How much faster the second layer rises than the first
+
 struct PsIn
 {
     float4 Diffuse   : COLOR0;
@@ -34,7 +40,7 @@ float4 main(PsIn input) : COLOR
     float3 world = float3(dot(position, WorldX), dot(position, WorldY), dot(position, WorldZ));
 
     float2 bend = tex2D(NoiseTexture, float2(world.x, world.z) * Haze.z - float2(0.0f, Haze.x)).rg
-                + tex2D(NoiseTexture, float2(world.y, world.z) * (Haze.z * 1.9f) - float2(0.0f, Haze.x * 1.4f)).gr - 1.0f;
+                + tex2D(NoiseTexture, float2(world.y, world.z) * (Haze.z * ShimmerFineScale) - float2(0.0f, Haze.x * ShimmerFineRise)).gr - 1.0f;
 
     float4 sprite = tex2D(ParticleTexture, input.TexCoord) * input.Diffuse;
     float mask = saturate(max(sprite.r, max(sprite.g, sprite.b)) * lerp(sprite.a, 1.0f, Params.y) * Haze.w);

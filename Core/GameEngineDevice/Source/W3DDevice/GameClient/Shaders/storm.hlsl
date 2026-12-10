@@ -17,6 +17,24 @@
 #define GRAIN 0
 #endif
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Grains
+static const float GrainTileFade = 8.0f;  // How sharply the grains fade out at the edge of the square of grains around the view. Higher fades them nearer the edge
+static const float GrainGroundFade = 8.0f;  // How sharply a grain fades out as it reaches the ground. Higher fades it nearer the ground
+static const float GrainTopFade = 4.0f;  // How sharply a grain fades in at the top of the storm. Higher fades it in sooner
+static const float GrainGustContrast = 2.4f;  // How sharply the gusts thin and thicken the grains
+static const float GrainGustCut = 0.5f;  // How much is taken off the gusts before they shape the grains. Higher leaves more of the storm bare
+static const float GrainNearFadeStart = 20.0f;  // Distance from the camera in world units inside which no grains show
+static const float GrainNearFadeRange = 40.0f;  // Further distance over which the grains reach full strength
+
+// Haze
+static const float2 HazeLean = float2(0.5f, 0.3f);  // How far the gusts lean sideways per unit of height, along the map's x and y
+static const float HazeFineScale = 2.7f;  // Repeats of the fine gust layer per repeat of the coarse one. Higher makes smaller wisps
+static const float HazeGustContrast = 2.5f;  // How sharply the gusts bunch the haze into thick and thin
+static const float HazeShadeThin = 0.8f;  // Brightness of the haze where its gusts are thinnest
+static const float HazeShadeThick = 1.15f;  // Brightness of the haze where its gusts are thickest
+
 float Smooth(float x)
 {
     return x * x * (3.0f - 2.0f * x);
@@ -78,7 +96,7 @@ VsOut mainVS(VsIn input)
 
     // The tile's edge fades before the swirl moves the grain, so the fade stays in step with the wrap.
     float2 fromFocus = abs(at - Focus.xy) / (0.5f * tile);
-    float tileFade = saturate((1.0f - max(fromFocus.x, fromFocus.y)) * 8.0f);
+    float tileFade = saturate((1.0f - max(fromFocus.x, fromFocus.y)) * GrainTileFade);
     at += swirl.xy;
 
     float2 groundBytes = tex2Dlod(GroundMap, float4(at * GroundMapping.xy + GroundMapping.zw, 0.0f, 0.0f)).rg;
@@ -87,14 +105,14 @@ VsOut mainVS(VsIn input)
 
     float fromCenter = length(at - Center.xy) / Center.w;
     float edgeFade = Smooth(saturate((1.0f - fromCenter) * Box.z));
-    float wrapFade = saturate(sink * 8.0f) * saturate((1.0f - sink) * 4.0f);
+    float wrapFade = saturate(sink * GrainGroundFade) * saturate((1.0f - sink) * GrainTopFade);
     float gust = tex2Dlod(GustMap, float4(at * GustNoise.x - GustNoise.yz, 0.0f, 0.0f)).r;
-    float gustFade = lerp(1.0f, saturate(gust * 2.4f - 0.5f), Grain.w);
+    float gustFade = lerp(1.0f, saturate(gust * GrainGustContrast - GrainGustCut), Grain.w);
 
     float3 toEye = Eye.xyz - world;
     float distance = length(toEye);
     toEye /= max(distance, 0.001f);
-    float nearFade = saturate((distance - 20.0f) / 40.0f);
+    float nearFade = saturate((distance - GrainNearFadeStart) / GrainNearFadeRange);
 
     // A grain smaller than a pixel would flicker, so it keeps a pixel's size and dims to match.
     float halfSize = max(Grain.x, distance * Grain.z);
@@ -224,11 +242,11 @@ float4 mainPS(PsIn input) : COLOR
         float edgeFade = Smooth(saturate((1.0f - length(at.xy - Center.xy) / Center.w) * Shape.y));
 
         // Height shears the lookup, so the gusts lean and change up the storm. The second layer scrolls a whole multiple, which keeps its wrap seamless.
-        float2 field = (at.xy + at.z * float2(0.5f, 0.3f)) * Noise.x;
+        float2 field = (at.xy + at.z * HazeLean) * Noise.x;
         float coarse = tex2Dlod(NoiseTexture, float4(field - Noise.yz, 0.0f, 0.0f)).r;
-        float fine = tex2Dlod(NoiseTexture, float4(field * 2.7f - Noise.yz * 3.0f + 0.37f, 0.0f, 0.0f)).g;
+        float fine = tex2Dlod(NoiseTexture, float4(field * HazeFineScale - Noise.yz * 3.0f + 0.37f, 0.0f, 0.0f)).g;
         float noise = 0.6f * coarse + 0.4f * fine;
-        float billow = saturate((noise - 0.5f) * 2.5f + 0.5f) * 2.0f;
+        float billow = saturate((noise - 0.5f) * HazeGustContrast + 0.5f) * 2.0f;
 
         float density = heightFade * edgeFade * lerp(1.0f, billow, Params.w);
         crossed += density;
@@ -237,7 +255,7 @@ float4 mainPS(PsIn input) : COLOR
 
     float opticalDepth = crossed * stride * length(ray) * Noise.w;
     float alpha = min(1.0f - exp(-opticalDepth), Color.a);
-    float shade = lerp(0.8f, 1.15f, saturate(bright / max(crossed, 0.0001f)));
+    float shade = lerp(HazeShadeThin, HazeShadeThick, saturate(bright / max(crossed, 0.0001f)));
     return float4(Color.rgb * shade, alpha);
 }
 

@@ -18,6 +18,11 @@
 
 sampler2D DepthTexture : register(s0);   // the scene's INTZ depth
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Light pool
+static const float PoolEdgeSharpness = 2.5f;  // How sharply the thrown light ends at the edge of its cone. Higher gives a harder edge
+
 float Smooth(float x)
 {
     return x * x * (3.0f - 2.0f * x);
@@ -82,7 +87,7 @@ float PoolLight(float3 world, float4 origin, float4 aim, float falloff)
 
     // 0 on the light's middle line, 1 on the cone's edge.
     float off = aside / max(along * aim.w, 0.001f);
-    float cone = Smooth(saturate((1.0f - off) * 2.5f));
+    float cone = Smooth(saturate((1.0f - off) * PoolEdgeSharpness));
     float reach = pow(saturate(1.0f - along * origin.w), falloff);
     return cone * reach * step(0.0f, along);
 }
@@ -118,8 +123,8 @@ float4 Linearize : register(c5);
 float4 Params    : register(c6);   // x = sign of depth along the view, y = 1 with scene depth bound
 float4 DepthMap  : register(c7);   // clip space to depth texcoords: xy scale, zw offset
 
-// The beam's half width at the lamp, as a share of its half width at the far end.
-static const float LampWidth = 0.15f;
+// Beam
+static const float LampWidth = 0.15f;  // The beam's half width at the lamp, as a share of its half width at the far end
 
 struct VsIn
 {

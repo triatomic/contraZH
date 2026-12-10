@@ -30,6 +30,15 @@ float4 Glitch    : register(c10);  // x = bands per unit of clip y, yz = this ju
 float4 Bend      : register(c11);  // xy = scene uv per world unit at unit depth, z = red's share of the bend, w = blue's
 float4 Center    : register(c12);  // xyz = where the rings start, in camera space
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Wobble
+static const float WobbleFineScale = 1.9f;  // Repeats of the second wobble layer per repeat of the first. Higher makes finer wobble
+static const float WobbleFineSpeed = 1.3f;  // How much faster the second layer travels than the first
+
+// Glitch
+static const float GlitchGain = 4.0f;  // How readily a band jumps sideways. Higher makes more bands jump the full distance
+
 struct PsIn
 {
     float4 Diffuse  : COLOR0;
@@ -67,14 +76,14 @@ float4 main(PsIn input) : COLOR
     // Two layers of the field cross each other, so the wobble boils instead of sliding.
     float2 field = world.xy + world.z * float2(0.6f, 0.8f);
     float2 drift = tex2D(NoiseTexture, field * Wobble.x + float2(0.0f, Wobble.y)).rg
-                 + tex2D(NoiseTexture, field * (Wobble.x * 1.9f) - float2(Wobble.y * 1.3f, 0.0f)).gr - 1.0f;
+                 + tex2D(NoiseTexture, field * (Wobble.x * WobbleFineScale) - float2(Wobble.y * WobbleFineSpeed, 0.0f)).gr - 1.0f;
     push += drift * Wobble.z;
 
     // Each band reads its own texel, eleven apart so neighbours are unrelated. Cubing leaves most bands still.
     float band = ndc.y * Glitch.x;
     band -= frac(band);
     float jolt = tex2D(NoiseTexture, float2(band * 0.171875f + Glitch.y, Glitch.z)).b * 2.0f - 1.0f;
-    push.x += clamp(jolt * jolt * jolt * 4.0f, -1.0f, 1.0f) * Glitch.w;
+    push.x += clamp(jolt * jolt * jolt * GlitchGain, -1.0f, 1.0f) * Glitch.w;
 
     float4 shape = tex2D(ShapeTexture, input.TexCoord) * input.Diffuse;
     float mask = saturate(max(shape.r, max(shape.g, shape.b)) * lerp(shape.a, 1.0f, Params.y) * Wobble.w) * Params.x;

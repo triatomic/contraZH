@@ -70,6 +70,11 @@ float4 TextureInfo  : register(c7);   // x = glow mask intensity, 0 without a ma
 #include "pointlights.hlsli"
 #endif
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Highlight
+static const float HighlightFacingSharpness = 4.0f;  // How quickly the highlight comes in as a face turns towards the sun. Higher gives it a harder edge
+
 struct PsIn
 {
     float2 TexCoord  : TEXCOORD0;
@@ -159,7 +164,7 @@ float4 main(PsIn input) : COLOR
 #endif
 
     // Only faces turned towards the sun catch a highlight.
-    float facing = saturate(dot(normal, toSun) * 4.0f);
+    float facing = saturate(dot(normal, toSun) * HighlightFacingSharpness);
     float highlight = pow(saturate(dot(surface, halfway)), Gloss.x) * facing;
     highlight *= (normalLength > 1e-6f) ? 1.0f : 0.0f;
 

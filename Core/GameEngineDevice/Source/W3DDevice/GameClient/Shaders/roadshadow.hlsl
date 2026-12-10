@@ -170,6 +170,11 @@ float3 BumpNormal(float3 normal, float3 position, float2 uv)
 
 #endif
 
+// The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
+
+// Blend tiles
+static const float BlendTileGroundHeight = 0.5f;  // Height, 0 to 1, taken for the ground under a blend tile. Higher lets the ground show through more of the tile's hollows
+
 struct PsIn
 {
     float4 Diffuse   : COLOR0;
@@ -194,7 +199,7 @@ float4 main(PsIn input) : COLOR
 #if BUMP == 2
     float weight = input.Diffuse.a;
 #else
-    float weight = HeightBlendWeight(input.Diffuse.a, 0.5f, tex2D(HeightAtlas, input.RoadUV).r);
+    float weight = HeightBlendWeight(input.Diffuse.a, BlendTileGroundHeight, tex2D(HeightAtlas, input.RoadUV).r);
 #endif
 #if GLINT
     float glintStrength = dot(color.rgb, GlintAlbedo.xyz) + GlintAlbedo.w;
