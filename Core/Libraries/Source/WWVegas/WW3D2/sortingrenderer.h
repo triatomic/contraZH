@@ -57,6 +57,9 @@ public:
 	virtual bool Begin(const ShaderClass &shader, unsigned effects, const void *effectData) = 0;
 	virtual void End() = 0;
 
+	// True when the bound effect draws the same triangles once more, with its state for that pass set.
+	virtual bool Next_Pass() { return false; }
+
 	// Whether EFFECT_DISRUPT draws at all. Where it cannot, a shape that would only disrupt draws its own art instead.
 	virtual bool Can_Disrupt() = 0;
 };

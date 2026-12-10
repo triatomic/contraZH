@@ -328,6 +328,9 @@ static void Draw_Object_Node(SortingNodeStruct* state)
 	}
 #endif
 	DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+	while (soft && SoftHook->Next_Pass()) {
+		DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+	}
 	End_Soft(soft);
 }
 

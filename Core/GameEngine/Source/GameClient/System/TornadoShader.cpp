@@ -36,10 +36,12 @@ TornadoShaderTuning::TornadoShaderTuning() :
 	spin(0.45f),
 	rise(0.2f),
 	detail(2.0f),
-	edgeFade(0.35f),
+	edgeFade(0.7f),
 	brightness(1.0f),
 	ringFade(0.15f),
-	startSize(0.3f)
+	startSize(0.3f),
+	swirlWidth(9.0f),
+	swirlOpacity(1.0f)
 {
 	color.red = 1.0f;
 	color.green = 1.0f;
@@ -66,6 +68,8 @@ const FieldParse *TornadoShaderTuning::getFieldParse()
 		{ "TornadoBrightness",	INI::parseReal,			nullptr,	offsetof( TornadoShaderTuning, brightness ) },
 		{ "TornadoRingFade",		INI::parseReal,			nullptr,	offsetof( TornadoShaderTuning, ringFade ) },
 		{ "TornadoStartSize",		INI::parseReal,			nullptr,	offsetof( TornadoShaderTuning, startSize ) },
+		{ "TornadoSwirlWidth",	INI::parseReal,			nullptr,	offsetof( TornadoShaderTuning, swirlWidth ) },
+		{ "TornadoSwirlOpacity",	INI::parseReal,			nullptr,	offsetof( TornadoShaderTuning, swirlOpacity ) },
 		{ "TornadoColor",				INI::parseRGBColor,	nullptr,	offsetof( TornadoShaderTuning, color ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};

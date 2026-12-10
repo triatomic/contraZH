@@ -122,7 +122,9 @@ W3DSoftParticles::W3DSoftParticles()
 	  m_loaded(FALSE),
 	  m_disrupting(FALSE),
 	  m_smudging(FALSE),
-	  m_bound(0)
+	  m_bound(0),
+	  m_tornadoPass(0),
+	  m_tornadoSwirlFacing(0.0f)
 {
 	m_disruptionShaders[0] = 0;
 	m_disruptionShaders[1] = 0;
@@ -1054,6 +1056,23 @@ Bool W3DSoftParticles::bindSmudge()
 // The funnel's lobes, bulges and writhing repeat by this many world units of height, however tall the model.
 static const Real TORNADO_WAVE_HEIGHT = 240.0f;
 
+// FirstLayerTiles in tornado.hlsl.
+static const Real TORNADO_FIRST_LAYER_TILES = 2.0f;
+
+// A swirl's middle keeps this much width, so the shader's wall normal never comes from a point.
+static const Real TORNADO_SWIRL_HUB = 0.02f;
+
+// A swirl's rings crowd toward its middle by this power, so its streaks keep their shape all the way in.
+static const Real TORNADO_SWIRL_CURVE = 2.0f;
+
+// A funnel's passes in the order they draw. A ring mesh and a funnel with no swirl start at the inner face.
+enum
+{
+	TORNADO_PASS_SWIRL,
+	TORNADO_PASS_INNER,
+	TORNADO_PASS_OUTER
+};
+
 // A whole turn of a cycle that runs this many times a second, so the count never grows past what a float holds.
 static Real Cycle_Phase(Real timesPerSecond)
 {
@@ -1133,22 +1152,72 @@ Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 	constants[15].Set(Cycle_Phase(0.31f) * 2.0f * PI, Cycle_Phase(0.53f) * 2.0f * PI, Cycle_Phase(0.23f) * 2.0f * PI,
 		Cycle_Phase(0.43f) * 2.0f * PI);
 	constants[16].Set(1.0f, 0.4f, patchSpin, Cycle_Phase(tuning.rise * 0.35f));
+
+	// A swirl is the funnel laid flat, round and unleaning, with streaks that flow inward and turn at half the funnel's rate.
+	Int pass = TORNADO_PASS_INNER;
+	if (!draw.ring && tuning.swirlWidth > 0.0f && tuning.swirlOpacity > 0.0f)
+	{
+		memcpy(m_tornadoFunnel, &constants[8], sizeof(m_tornadoFunnel));
+		const Real halfTurn = draw.turns ? draw.turn / (2.0f * PI) : 0.0f;
+		constants[8].Set(TORNADO_SWIRL_HUB, tuning.swirlWidth, TORNADO_SWIRL_CURVE, size);
+		constants[9].X = 0.0f;
+		constants[11].Set(spin + TORNADO_FIRST_LAYER_TILES * halfTurn, -rise, detailSpin + detailAround * halfTurn, -constants[11].W);
+		constants[13].Set(0.0f, 0.0f, 0.0f, constants[13].W);
+		constants[16].Set(1.0f, 0.4f, patchSpin + halfTurn, -constants[16].W);
+		m_tornadoSwirlFacing = tuning.swirlOpacity * max(tuning.edgeFade, 0.01f);
+		pass = TORNADO_PASS_SWIRL;
+	}
 	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, 17);
 
 	const Vector4 tint(tuning.color.red * tuning.brightness, tuning.color.green * tuning.brightness, tuning.color.blue * tuning.brightness,
 		strength * min(max(draw.fade, 0.0f), 1.0f));
-	const Vector4 edge(1.0f / max(tuning.edgeFade, 0.01f), chaos * 0.14f, min(chaos * 0.7f, 1.0f), 0.0f);
+	const Vector4 edge(1.0f / max(tuning.edgeFade, 0.01f), chaos * 0.14f, min(chaos * 0.7f, 1.0f), draw.ring ? 1.0f : 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(0, &tint, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(1, &edge, 1);
 
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
 	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(m_tornadoPixelShader);
+	setTornadoPass(pass);
 	m_bound = EFFECT_TORNADO;
 	return TRUE;
 #else
 	return FALSE;
 #endif
+}
+
+// The swirl draws first and the wall's inner face next, so the outer face blends over both whatever order the mesh's triangles come in.
+void W3DSoftParticles::setTornadoPass(Int pass)
+{
+#if defined(BUILD_WITH_D3D9)
+	const Coord3D &lightPos = TheGlobalData->m_terrainLightPos[0];
+	Vector3 toSun(-lightPos.x, -lightPos.y, -lightPos.z);
+	toSun.Normalize();
+	Vector4 constants[2];
+	constants[0].Set(toSun.X, toSun.Y, toSun.Z, (pass == TORNADO_PASS_INNER) ? -1.0f : 1.0f);
+	constants[1].Set((pass == TORNADO_PASS_SWIRL) ? 1.0f : 0.0f, m_tornadoSwirlFacing, toSun.Z, 0.0f);
+	DX8Wrapper::Set_Vertex_Shader_Constant(17, constants, 2);
+
+	const bool cullClockwise = ShaderClass::Is_Backface_Culling_Inverted() != (pass != TORNADO_PASS_INNER);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, cullClockwise ? D3DCULL_CW : D3DCULL_CCW);
+	m_tornadoPass = pass;
+#endif
+}
+
+bool W3DSoftParticles::Next_Pass()
+{
+	if ((m_bound & EFFECT_TORNADO) == 0 || m_tornadoPass == TORNADO_PASS_OUTER)
+	{
+		return false;
+	}
+#if defined(BUILD_WITH_D3D9)
+	if (m_tornadoPass == TORNADO_PASS_SWIRL)
+	{
+		DX8Wrapper::Set_Vertex_Shader_Constant(8, m_tornadoFunnel, 9);
+	}
+#endif
+	setTornadoPass(m_tornadoPass + 1);
+	return true;
 }
 
 bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const void *effectData)
@@ -1338,7 +1407,7 @@ void W3DSoftParticles::End()
 	{
 		device->SetVertexShader(nullptr);
 
-		// Fog is ShaderClass state, so the next shader set restores it.
+		// Fog and culling are ShaderClass state, so the next shader set restores them.
 		ShaderClass::Invalidate();
 		m_bound = 0;
 		return;

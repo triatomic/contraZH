@@ -81,6 +81,7 @@ public:
 	/// The effect data is a flame's FlameShaderTuning, a beam's or mesh's BeamShaderTuning, with EFFECT_DISRUPT the draw's DisruptionShaderInfo or with EFFECT_TORNADO the mesh's TornadoShaderDraw, and null takes GameData.ini's. EFFECT_SMUDGE takes none.
 	virtual bool Begin(const ShaderClass &shader, unsigned effects, const void *effectData) override;
 	virtual void End() override;
+	virtual bool Next_Pass() override;
 	virtual bool Can_Disrupt() override;
 
 	void ReleaseResources();	///< drops the shaders and textures before a device reset; the next draw makes them again
@@ -103,6 +104,7 @@ private:
 	Bool bindDisruption(const ShaderClass &shader, const DisruptionShaderInfo &info);
 	Bool bindSmudge();
 	Bool bindTornado(const TornadoShaderDraw &draw);
+	void setTornadoPass(Int pass);
 	void bindSceneCopy();
 
 	DWORD m_depthShader;
@@ -137,6 +139,9 @@ private:
 	Bool m_smudging;		///< between beginSmudges and endSmudges, while the scene copy is the smudges'
 	Real m_smudgeBounds[4];	///< the scene uv the smudges' copy holds, the least x and y, then the most
 	unsigned m_bound;		///< effects the current Begin bound, for End to undo
+	Int m_tornadoPass;	///< the pass the bound tornado mesh is on
+	Real m_tornadoSwirlFacing;	///< the facing a swirl draws with at the foot
+	Real m_tornadoFunnel[9 * 4];	///< the funnel's vertex constants 8 to 16, which a swirl's pass replaces
 	D3DMATRIX m_view;
 	D3DMATRIX m_projection;
 	D3DMATRIX m_toWorld;

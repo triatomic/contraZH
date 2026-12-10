@@ -41,6 +41,8 @@ struct TornadoShaderTuning
 	Real brightness;
 	Real ringFade;		///< part of the animation loop a ring mesh takes to fade in, and again to fade out
 	Real startSize;		///< size at no strength, as a fraction of full size
+	Real swirlWidth;	///< width of the swirl on the ground, as a fraction of the model's own, 0 for none
+	Real swirlOpacity;	///< how thick the swirl is at the foot, 0 for none
 	RGBColor color;
 
 	TornadoShaderTuning();
@@ -59,4 +61,5 @@ struct TornadoShaderDraw
 	Real fade;			///< a ring mesh's place in its fade, 1 for the rest
 	Real turn;			///< radians the mesh stands turned about the axis, anticlockwise seen from above
 	Bool turns;			///< whether turn replaces the mesh's own, which it does on a tornado
+	Bool ring;			///< a ring mesh, which is loose cloud with no wall behind it
 };

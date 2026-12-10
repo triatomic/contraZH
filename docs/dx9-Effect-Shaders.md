@@ -458,12 +458,22 @@ the shader gives it the look:
 * The top leans off the axis and circles it, so the funnel sways.
 * The axis writhes on top of that lean, bulges climb the funnel, and lobes that turn with it pull its
 outline out of round.
-* Three layers of the mesh's texture run around and up the funnel at different speeds. Two of them
-curl the streaks of the third and tear holes in the wall.
-* The walls fade where they turn edge on, which hides the model's outline.
-* The foot and the far wall are darker, so the funnel reads as a hollow column.
-* Ring meshes fade in after the animation loop starts and out before it ends, so a ring that climbs
-the funnel never pops back to the bottom in view.
+* Three layers of the mesh's texture run around and up the funnel at different speeds, and their
+alpha adds up to a cloud. The wall is denser where the cloud is, and the texture's colour is the
+smoke's.
+* The wall fades toward its outline over `TornadoEdgeFade`, and empty cloud eats into it there, so the
+funnel has a soft, ragged edge and the model's own never shows.
+* The sun lights the funnel by its shape, bulges and bends included, so the side turned from the sun
+is darker. The foot is darker too.
+* The wall's inner face draws before its outer one, so the inside shows darker through gaps and
+wherever the wall leans over.
+* The top fades out over the last part of the height.
+* Dust swirls on the ground around the foot. The funnel's own mesh draws once more laid flat, under the
+wall, `TornadoSwirlWidth` wide. Its streaks spiral in toward the foot, it is thickest there and thins
+to nothing at its rim, and on a tornado it turns at half the funnel's rate. It lies flat at the height
+of the foot, so sloped ground cuts into it.
+* Ring meshes are loose cloud with no wall behind it. They fade in after the animation loop starts
+and out before it ends, so a ring that climbs the funnel never pops back to the bottom in view.
 * On a tornado, the funnel and its ring meshes turn about the axis at the `TornadoUpdate` module's
 `YawRate`, the way its `SpinForce` orbits victims. The turn in the model's own animation is dropped.
 
@@ -472,7 +482,8 @@ follows the tornado's strength. It grows from `TornadoStartSize` to full size wh
 up, and it shrinks and fades while the tornado dies.
 
 The model stands on its origin with the axis straight up. Heights are measured from the origin to the
-model's top. The texture should tile both ways and carry the streaks in its alpha. A funnel that
+model's top. The texture should tile both ways and carry the cloud's density in its alpha. Keep
+its streaks mild, because a wide funnel stretches it several times sideways. A funnel that
 should leave the top of the view needs a model that tall, about 740 world units, with the top width
 raised to suit.
 
@@ -490,8 +501,8 @@ that turn with the tornado.)
 * `TornadoFlareCurve = 2` - (1 widens evenly with height. More keeps the stem thin and opens late.)
 * `TornadoSway = 20` - (World units the top leans off the axis. 0 keeps the funnel straight.)
 * `TornadoSwaySpeed = 0.45` - (Times a second the lean circles the axis.)
-* `TornadoChaos = 1` - (How far the funnel writhes, bulges, leaves the round and tears. 0 gives a
-smooth funnel, 2 a wild one.)
+* `TornadoChaos = 1` - (How far the funnel writhes, bulges and leaves the round, and how ragged its
+outline is. 0 gives a smooth funnel, 2 a wild one.)
 * `TornadoTwist = 0.75` - (Turns the lean makes from the ground to the top, which bends the funnel
 into a corkscrew.)
 * `TornadoSpin = 0.45` - (Texture tiles a second the streaks run around the axis. On a model mapped
@@ -499,13 +510,17 @@ like a 3ds Max cylinder they run clockwise seen from above, and a negative value
 On a tornado the funnel turns at `YawRate` instead, and this only sets how fast the streak layers
 drift past each other.)
 * `TornadoRise = 0.2` - (Texture tiles a second the streaks climb.)
-* `TornadoDetail = 2` - (Tiles of the second streak layer per tile of the first.)
-* `TornadoEdgeFade = 0.35` - (How far in from its outline a wall fades, from 0 to 1.)
+* `TornadoDetail = 2` - (Tiles of the second layer per tile of the model's mapping.)
+* `TornadoEdgeFade = 0.7` - (How far in from its outline a wall fades, from 0 to 1. High values give
+soft smoke, low ones a firm wall.)
 * `TornadoBrightness = 1` - (Multiplies the colour.)
-* `TornadoColor = R:255 G:255 B:255` - (Tints the texture.)
+* `TornadoColor = R:255 G:255 B:255` - (Tints the texture, whose own colour is the smoke's.)
 * `TornadoRingFade = 0.15` - (Part of the animation loop a ring takes to fade in, and again to fade
 out. 0 leaves the rings whole.)
 * `TornadoStartSize = 0.3` - (Size at no strength, as a fraction of full size.)
+* `TornadoSwirlWidth = 9` - (Width of the dust swirl on the ground, as a fraction of the model's own.
+0 draws none.)
+* `TornadoSwirlOpacity = 1` - (How thick the swirl's dust is. 0 draws none.)
 
 ```
 Draw = W3DModelDraw ModuleTag_Draw

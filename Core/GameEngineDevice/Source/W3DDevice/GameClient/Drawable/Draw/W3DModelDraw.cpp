@@ -4313,6 +4313,7 @@ void W3DModelDraw::updateTornadoShader()
 	m_tornadoRing = m_tornadoBody;
 	m_tornadoRing.height = height;
 	m_tornadoRing.fade = fade;
+	m_tornadoRing.ring = TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
