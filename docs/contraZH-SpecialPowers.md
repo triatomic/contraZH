@@ -131,7 +131,8 @@ dead, chronodisabled and shrouded targets before applying the enum-specific rule
   revealed locations without a water restriction.
 * Paradrops and crate drops fall through to the jumpjet terrain check, so cliffs are rejected too.
 * `SPECIAL_SNEAK_ATTACK` checks its reference building's placement angle, terrain, clear path,
-  overlap and revealed shroud. Retail-compatible builds only check shroud. Custom enums using
+  overlap and revealed shroud. Retail-compatible builds only check shroud, and so does a module
+  that names no `ReferenceObject`. Custom enums using
   `BehaviorEnum = SPECIAL_SNEAK_ATTACK` get the same placement check.
 * Capture rejects allied, immune, unfinished, sold, unrevealed and undetected stealthed buildings.
   Enemy buildings need not be `CAPTURABLE`; neutral buildings must be. Visible garrison occupants
