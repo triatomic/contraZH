@@ -149,9 +149,9 @@ class WaterTransparencySetting : public Overridable
 			m_skyboxTextureW = "TSMorningW.tga";
 			m_skyboxTextureT = "TSMorningT.tga";
 
-			m_shaderWaterReflection = 3.5f;
+			m_shaderWaterReflection = 2.0f;
 			m_shaderWaterSpecular = 1.0f;
-			m_shaderWaterSpecularSpread = 0.4f;
+			m_shaderWaterSpecularSpread = 0.1f;
 			m_shaderWaterVirtualSun = TRUE;
 			m_shaderWaterRefraction = 0.015f;
 			m_shaderWaterWaveScale = 908.0f;
@@ -172,7 +172,7 @@ class WaterTransparencySetting : public Overridable
 			m_shaderWaterCrestGlow = 0.5f;
 			m_shaderWaterWhitecaps = 0.9f;
 			m_shaderWaterWaveShading = 0.1f;
-			m_shaderWaterSparkle = 0.8f;
+			m_shaderWaterSparkle = 0.0f;
 			m_shaderWaterTexturePattern = 0.1f;
 			m_shaderWaterTextureTint = 0.25f;
 			m_shaderWaterTextureTintBrightness = TRUE;

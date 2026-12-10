@@ -24,8 +24,8 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterWaveScale` | number | `908` | `1` **(hard)** - `2000` | Size of the waves. The longest wind wave is `0.56` times this. Below `50` the ripples shimmer, above `2000` they are too broad to see. |
 | `ShaderWaterWaveStrength` | number | `0.38` | `0` - `2` | Wave steepness and, on shader model 3 cards, wave height. `0` is flat. Above `1` the waves turn harsh. |
 | `ShaderWaterSpecular` | number | `1.0` | `0` - `5` | `0` turns the sun glint off. Above `5` the glint washes out to white. |
-| `ShaderWaterSparkle` | number | `0.8` | `0` **(hard)** - `10` | Brightness of the small sun sparkles. `0` turns them off. Shader model 3 only. |
-| `ShaderWaterReflection` | number | `3.5` | `0` - `10` | `0` turns the sky reflection off. Reflection is capped at 80% **(hard)**, so higher values only spread that cap to steeper views. |
+| `ShaderWaterSparkle` | number | `0.0` | `0` **(hard)** - `10` | Brightness of the small sun sparkles. `0` turns them off. Shader model 3 only. |
+| `ShaderWaterReflection` | number | `2.0` | `0` - `10` | `0` turns the sky reflection off. Reflection is capped at 80% **(hard)**, so higher values only spread that cap to steeper views. |
 | `ShaderWaterSwellHeight` | number | `0.0` | `0` - `10` | Height of the vertex waves in world units. `0` turns them off. Waves shrink in water shallower than twice this. Above `10` they cut into hulls. |
 | `ShaderWaterFoamStrength` | number | `0.15` | `0` **(hard)** - `2` | Brightness of the foam. `0` turns it off. |
 | `ShaderWaterAutoMeasure` | Yes/No | `Yes` | - | Calms water by its distance from shore. `No` gives all water the open look. Shader model 3 only. |
@@ -51,7 +51,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterShoreFoamSurge` | number | `0.4` | `0` - `0.9` **(hard)** | How often a shoreline foam line rolls in. `0` holds the lines still. |
 | `ShaderWaterCrestGlow` | number | `0.5` | `0` **(hard)** - `2` | How much of the shallow colour shows in the tall crests. `0` turns it off. Shader model 3 only. |
 | `ShaderWaterWhitecaps` | number | `0.9` | `0` **(hard)** - `2` | Foam on the highest crests of deep water. `0` turns it off. Shader model 3 only. |
-| `ShaderWaterSpecularSpread` | number | `0.4` | `0.1` **(hard)** - `16` | Widens the sun glint so it shows at more view angles. Below `1` it narrows. Above `16` the glint turns into a haze over the whole surface. |
+| `ShaderWaterSpecularSpread` | number | `0.1` | `0.1` **(hard)** - `16` | Widens the sun glint so it shows at more view angles. Below `1` it narrows. Above `16` the glint turns into a haze over the whole surface. |
 | `ShaderWaterVirtualSun` | Yes/No | `Yes` | - | `Yes` glints off a sun ahead of the camera at the map sun's height, so the glint shows from every view. |
 | `ShaderWaterRefraction` | number | `0.015` | `0` - `0.1` | Fraction of the screen the waves bend the seabed by. `0` turns it off. Above `0.05` smears. |
 | `ShaderWaterWaveShading` | number | `0.1` | `0` **(hard)** - `3` | How much the waves light and shade the water's colour. `0` leaves it flat. Shader model 3 only. |

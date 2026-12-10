@@ -29,11 +29,11 @@ wind wave is 0.56 times this, 508 world units by default, and the fine ripples r
 * `ShaderWaterWaveStrength = 0.38` - (Steepness of the waves. Drives glint, sparkles, reflection and
 bending. On shader model 3 cards it also sets the height of the wind waves.)
 * `ShaderWaterSpecular = 1.0` - (Brightness of the broad sun glint. 0 turns it off.)
-* `ShaderWaterSparkle = 0.8` - (Brightness of the small sun specks, times the map's light, sun and
+* `ShaderWaterSparkle = 0.0` - (Brightness of the small sun specks, times the map's light, sun and
 ambient together. 0 turns them off. The specks are a narrow highlight off the ripples, from a sun
 ahead of the camera, so they show from every view. More of them show as `ShaderWaterWaveStrength`
 rises. Shader model 3 only.)
-* `ShaderWaterReflection = 3.5` - (Scales the sky reflection. 0 turns it off.)
+* `ShaderWaterReflection = 2.0` - (Scales the sky reflection. 0 turns it off.)
 * `ShaderWaterSwellHeight = 0.0` - (Height of the vertex waves that lift lakes and seas, in world
 units. 0 turns them off. Needs a shader model 3 card.)
 * `ShaderWaterFoamStrength = 0.15` - (Brightness of the foam. 1 is full white web, 0 turns foam off.)
@@ -85,7 +85,7 @@ every 9 seconds. 0 holds the lines still.)
 These keys control the glint and how far the waves bend the seabed. The inset in the swell picture
 below shows the ripple pattern.
 
-* `ShaderWaterSpecularSpread = 0.4` - (Widens the sun glint. The glint is the sun's reflection, so it
+* `ShaderWaterSpecularSpread = 0.1` - (Widens the sun glint. The glint is the sun's reflection, so it
 only shows when the camera looks toward the sun, and most maps light from behind the default view.
 A wider glint catches more view angles and turns from a sharp sparkle into a broad sheen. Raise
 `ShaderWaterSpecular` with it to keep the glint bright.)
