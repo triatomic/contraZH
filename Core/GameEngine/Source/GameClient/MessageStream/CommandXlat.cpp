@@ -86,6 +86,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#include "GameLogic/Module/RebuildHoleBehavior.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/ScriptEngine.h"
@@ -1951,6 +1952,19 @@ void CommandTranslator::resolveContextTarget( Drawable *&draw, Object *&obj, Dra
 	//drawable is invalid... then convert it to a position to be evaluated instead.
 	//Added: shrubberies are the exception for interactions...
 	//Removed: GS Took out ObjectStatusUnselectable, since that status only prevents selection, not everything
+
+	// A rebuilding hole is masked, so a click on it targets the structure it rebuilds.
+	if( obj && obj->isKindOf( KINDOF_REBUILD_HOLE ) && obj->getStatusBits().test( OBJECT_STATUS_MASKED ) )
+	{
+		RebuildHoleBehaviorInterface *rhbi = RebuildHoleBehavior::getRebuildHoleBehaviorInterfaceFromObject( obj );
+		Object *rebuilt = rhbi ? TheGameLogic->findObjectByID( rhbi->getReconstructedBuildingID() ) : nullptr;
+		if( rebuilt && rebuilt->getDrawable() )
+		{
+			obj = rebuilt;
+			draw = rebuilt->getDrawable();
+		}
+	}
+
 	if ( obj == nullptr ||
 		( obj->getStatusBits().test( OBJECT_STATUS_MASKED ) &&
 		!obj->isKindOf(KINDOF_SHRUBBERY) &&
