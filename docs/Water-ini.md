@@ -19,13 +19,13 @@ These set the look of most maps. The rest are under [Advanced keys](Water-Key-Re
 * `ShaderWaterClarity = 0.7` - (How deep the seabed shows. Higher sees deeper.)
 * `ShaderWaterDeepColor` - (Colour of deep water, as `R:0-255 G:0-255 B:0-255`. Unset is a deep
 blue, `R:7 G:62 B:107`. The map's light and `DiffuseColor` still tint it. Shader model 3 only.)
-* `ShaderWaterShallowColor` - (Colour of shallow water, which fades into the deep colour over about
-25 units of depth, and of the glow in the crests. Unset is a turquoise, `R:30 G:199 B:192`. Shader
-model 3 only.)
-* `ShaderWaterFullDepthColor = No` - (Yes runs the shallow colour into the deep colour evenly from
+* `ShaderWaterShallowColor` - (Colour of shallow water, which fades into the deep colour with
+depth, and of the glow in the crests. Unset is a turquoise, `R:30 G:199 B:192`. Shader model 3
+only.)
+* `ShaderWaterFullDepthColor = Yes` - (Yes runs the shallow colour into the deep colour evenly from
 the waterline down to the map's lowest ground, as the radar shades its water, so deep channels and
 shelves show in the water's colour. A lake high above the map's lowest ground stays near the shallow
-colour. Shader model 3 only.)
+colour. No reaches the deep colour by about 25 units of depth. Shader model 3 only.)
 * `ShaderWaterCaustics = 1.0` - (Brightness of the light patterns on the seabed in the shallows. 0
 turns them off. They fade out by about 30 units of depth and in shadow. Shader model 3 only.)
 * `ShaderWaterWaveScale = 450` - (Sets the size of the waves. On shader model 3 cards the longest
@@ -43,7 +43,7 @@ rises. Shader model 3 only.)
 * `ShaderWaterSwellHeight = 0.0` - (Height of the vertex waves that lift lakes and seas, in world
 units. 0 turns them off. Needs a shader model 3 card.)
 * `ShaderWaterFoamStrength = 0.15` - (Brightness of the foam. 1 is full white web, 0 turns foam off.)
-* `ShaderWaterAutoMeasure = No` - (Calms water by its distance from shore, so ponds, harbours and
+* `ShaderWaterAutoMeasure = Yes` - (Calms water by its distance from shore, so ponds, harbours and
 rivers are calmer than open sea. See [Open water](#open-water).)
 * `ShaderWaterEnclosedCalm = 0.8` - (How much calmer enclosed water is, 0 to 1. At 1 it keeps 40% of
 the wave strength and 20% of the swell.)
@@ -75,7 +75,7 @@ dark water texture darkens the water and a light one lightens it. A texture of a
 0.625 changes nothing. Scaled by `ShaderWaterTextureTint`. Shader model 3 only.)
 * `ShaderWaterCrestGlow = 0.35` - (How much of the shallow colour shows in the tall crests, as light
 passing through them. 0 turns it off. Shader model 3 only.)
-* `ShaderWaterWhitecaps = 2.0` - (Foam on the highest crests of water more than 6 units deep. 0 turns
+* `ShaderWaterWhitecaps = 0.9` - (Foam on the highest crests of water more than 6 units deep. 0 turns
 it off, 1 suits a rough sea. Shader model 3 only.)
 * `ShaderWaterFoamDepth = 6` - (Depth where shore foam fades out. 0 turns foam off, crest foam
 included. Pier walls, jetties and cliffs rising out of deep water gather foam within 15 world units.)

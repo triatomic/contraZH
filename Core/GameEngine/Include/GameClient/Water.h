@@ -171,14 +171,14 @@ class WaterTransparencySetting : public Overridable
 			m_shaderWaterShallowColor.blue = -1.0f;
 			m_shaderWaterCaustics = 1.0f;
 			m_shaderWaterCrestGlow = 0.35f;
-			m_shaderWaterWhitecaps = 2.0f;
+			m_shaderWaterWhitecaps = 0.9f;
 			m_shaderWaterWaveShading = 0.1f;
 			m_shaderWaterSparkle = 0.6f;
 			m_shaderWaterTexturePattern = 0.24f;
 			m_shaderWaterTextureTint = 0.46f;
 			m_shaderWaterTextureTintBrightness = TRUE;
-			m_shaderWaterFullDepthColor = FALSE;
-			m_shaderWaterAutoMeasure = FALSE;
+			m_shaderWaterFullDepthColor = TRUE;
+			m_shaderWaterAutoMeasure = TRUE;
 			m_shaderWaterOpenReach = 371.0f;
 			m_shaderWaterEnclosedCalm = 0.8f;
 			m_shaderWaterZoomCompensation = FALSE;
