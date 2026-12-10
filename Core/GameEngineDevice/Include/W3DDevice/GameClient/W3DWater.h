@@ -336,6 +336,10 @@ protected:
 	UnsignedInt m_openWaterSignature;	///< mask signature the distances were measured from
 	const WorldHeightMap *m_openWaterMap;
 	UnsignedInt m_openWaterHeightVersion;	///< height texture version the distances were measured on
+	Real m_deepestWater;				///< depth of the map's deepest flat standing water, 0 without any
+	UnsignedInt m_deepestWaterSignature;	///< mask signature the depth was measured from
+	const WorldHeightMap *m_deepestWaterMap;
+	UnsignedInt m_deepestWaterHeightVersion;	///< height texture version the depth was measured on
 	UnsignedInt m_heightTextureVersion;	///< counts rebuilds of the height texture
 	Bool m_vertexTextureFetch;			///< vertex shaders can read A8R8G8B8 textures
 	Int m_waterMaskCellsWidth;
@@ -369,6 +373,7 @@ protected:
 	void updateSeabedCells();
 	Bool updateMirrorWaterSums();
 	TextureClass *updateOpenWater();
+	Real getDeepestWater();
 	void setupOpenWater(Bool river);
 	void drawRadialWater(Real planeZ);
 	void createNormalTexture();

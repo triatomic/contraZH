@@ -100,7 +100,7 @@ float4 ShoreFoam     : register(c32);  // x = strength, 0 when off, y = 1 / dept
 #endif
 float4 ShallowColor  : register(c33);  // w = Fresnel exponent
 float4 WindShape     : register(c34);  // x = wave height in world units, y = 1 where the texture tint carries the texture's brightness,
-                                       // z = 1 where the deep colour sits at the map's lowest ground, w = that ground's height
+                                       // z = 1 where the deep colour sits at the map's deepest water, w = 1 / that depth
 #define WAVE_COUNT 12
 float4 Waves[2 * WAVE_COUNT + 3] : register(c35);  // per wave: xy = wave vector, z = phase, w = share of the height, then x = fade per world unit a pixel, y = drag, zw = its mix of the slow fields
                                                    // then the slow fields: two rows of two wave vectors each, and a row of their four phases
@@ -440,8 +440,8 @@ float4 main(PsIn input) : COLOR
 #endif
     // The pattern rides on the water colour as its ratio to the texture's average, so the average alone gives the plain colour.
     float3 pattern = lerp(1.0f, water.rgb / max(waterMean.rgb, 0.01f), RichParams.y);
-    // The radar's rule runs the colours evenly from the waterline down to the map's lowest ground.
-    float deep = lerp(1.0f - exp(-depth * 0.085f), saturate(depth / max(world.z - WindShape.w, 0.1f)), WindShape.z);
+    // The full depth rule runs the colours evenly from the waterline down to the map's deepest water.
+    float deep = lerp(1.0f - exp(-depth * 0.085f), saturate(depth * WindShape.w), WindShape.z);
     float3 waterColor = lerp(ShallowColor.rgb, DeepColor.rgb, deep) * pattern;
     // Light passing through the tall crests shows the shallow colour in them.
     float crest = smoothstep(0.52f, 0.80f, waves.z) * calm;

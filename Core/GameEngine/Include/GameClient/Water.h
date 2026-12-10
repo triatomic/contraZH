@@ -113,7 +113,7 @@ class WaterTransparencySetting : public Overridable
 		Real m_shaderWaterTexturePattern;	///< how much of the water texture's pattern shows over the water colour, 0 to 1
 		Real m_shaderWaterTextureTint;	///< how far the water texture's average hue tints the water colour, 0 to 1
 		Bool m_shaderWaterTextureTintBrightness;	///< the tint also carries the texture's brightness
-		Bool m_shaderWaterFullDepthColor;	///< the deep colour sits at the map's lowest ground, as on the radar
+		Bool m_shaderWaterFullDepthColor;	///< the deep colour sits at the map's deepest water
 		Bool m_shaderWaterAutoMeasure;	///< calms water by its distance from shore, as ponds and harbours are calmer than open sea
 		Real m_shaderWaterOpenReach;		///< world units from shore at which water counts as open
 		Real m_shaderWaterEnclosedCalm;	///< how much calmer enclosed water is than open water, 0 to 1

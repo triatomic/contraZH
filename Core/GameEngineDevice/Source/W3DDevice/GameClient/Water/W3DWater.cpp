@@ -1476,11 +1476,12 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 			frequency *= 1.27f;
 			amplitude *= 0.73f;
 		}
+		// A map without flat standing water has no deepest point, and keeps the fixed blend.
+		const Real deepestWater = TheWaterTransparency->m_shaderWaterFullDepthColor ? getDeepestWater() : 0.0f;
 		// Height follows the scale, so the scale leaves the waves' steepness alone.
 		const Vector4 windShape(max(TheWaterTransparency->m_shaderWaterWaveStrength, 0.0f) * WATER_WIND_HEIGHT * waveScale,
 			TheWaterTransparency->m_shaderWaterTextureTintBrightness ? 1.0f : 0.0f,
-			TheWaterTransparency->m_shaderWaterFullDepthColor ? 1.0f : 0.0f,
-			(TheTerrainRenderObject != nullptr) ? TheTerrainRenderObject->getMinHeight() : 0.0f);
+			(deepestWater > 0.0f) ? 1.0f : 0.0f, (deepestWater > 0.0f) ? 1.0f / deepestWater : 0.0f);
 		DX8Wrapper::Set_Pixel_Shader_Constant(33, &richShallow, 1);
 		DX8Wrapper::Set_Pixel_Shader_Constant(34, &windShape, 1);
 		// The slow fields are a few of the longest wave's lengths across and drift over minutes.
@@ -2175,6 +2176,46 @@ TextureClass *WaterRenderObjClass::updateOpenWater()
 	return m_openWaterTexture;
 #else
 	return nullptr;
+#endif
+}
+
+// Rivers and sloping water carry no level in the mask, so only flat standing water is measured.
+Real WaterRenderObjClass::getDeepestWater()
+{
+#if defined(BUILD_WITH_D3D9)
+	updateWaterMask();
+	WorldHeightMap *map = TheTerrainRenderObject->getMap();
+	if (m_waterCells == nullptr || map == nullptr)
+	{
+		return 0.0f;
+	}
+	if (m_deepestWaterSignature == m_waterMaskSignature && m_deepestWaterMap == map && m_deepestWaterHeightVersion == m_heightTextureVersion)
+	{
+		return m_deepestWater;
+	}
+
+	const Int width = min(m_waterMaskCellsWidth, map->getXExtent());
+	const Int height = min(m_waterMaskCellsHeight, map->getYExtent());
+	Real deepest = 0.0f;
+	for (Int y=0; y<height; y++)
+	{
+		for (Int x=0; x<width; x++)
+		{
+			const UnsignedInt cell = m_waterCells[y * m_waterMaskCellsWidth + x];
+			if (cell > 1)
+			{
+				deepest = max(deepest, ((cell >> 8) & 0xffff) / 16.0f - map->getHeight(x, y) * MAP_HEIGHT_SCALE);
+			}
+		}
+	}
+
+	m_deepestWater = deepest;
+	m_deepestWaterSignature = m_waterMaskSignature;
+	m_deepestWaterMap = map;
+	m_deepestWaterHeightVersion = m_heightTextureVersion;
+	return m_deepestWater;
+#else
+	return 0.0f;
 #endif
 }
 
@@ -2927,6 +2968,10 @@ WaterRenderObjClass::WaterRenderObjClass()
 	m_openWaterSignature=0;
 	m_openWaterMap=nullptr;
 	m_openWaterHeightVersion=0;
+	m_deepestWater=0;
+	m_deepestWaterSignature=0;
+	m_deepestWaterMap=nullptr;
+	m_deepestWaterHeightVersion=0;
 	m_heightTextureVersion=0;
 	m_vertexTextureFetch=FALSE;
 	m_waterMaskCellsWidth=0;
