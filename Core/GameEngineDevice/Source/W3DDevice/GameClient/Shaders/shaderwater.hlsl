@@ -101,7 +101,8 @@ float4 ShoreFoam     : register(c32);  // x = strength, 0 when off, y = 1 / dept
 float4 ShallowColor  : register(c33);  // w = Fresnel exponent
 float4 WindShape     : register(c34);  // x = wave height in world units, y = 1 where the texture tint carries the texture's brightness
 #define WAVE_COUNT 12
-float4 Waves[2 * WAVE_COUNT] : register(c35);  // per wave: xy = wave vector, z = phase, w = share of the height, then x = fade per world unit a pixel, y = drag
+float4 Waves[2 * WAVE_COUNT + 3] : register(c35);  // per wave: xy = wave vector, z = phase, w = share of the height, then x = fade per world unit a pixel, y = drag, zw = its mix of the slow fields
+                                                   // then the slow fields: two rows of two wave vectors each, and a row of their four phases
 #endif
 
 #include "shadowreceive.hlsli"
@@ -222,8 +223,18 @@ float2 HexWaveSlope(HexCells cells, float2 uv, float2 dx, float2 dy, float4 mean
 // The wind waves at a world point: the surface's slope in xy and its height in z, 0 to 1.
 // Each wave drags the point the next ones read, which sharpens the crests where waves meet.
 // A wave shorter than a few pixels fades to its mean height, so nothing shimmers zoomed out.
+// Two slow fields, a few of the longest wave's lengths across, shift each wave along its heading by its own mix
+// of them, so the crests bend and the waves' crossings never line up in rows.
 float3 WindWaves(float2 at, float pixel)
 {
+    float4 fieldA = Waves[2 * WAVE_COUNT];
+    float4 fieldB = Waves[2 * WAVE_COUNT + 1];
+    float4 fieldSin;
+    float4 fieldCos;
+    sincos(float4(dot(at, fieldA.xy), dot(at, fieldA.zw), dot(at, fieldB.xy), dot(at, fieldB.zw)) + Waves[2 * WAVE_COUNT + 2], fieldSin, fieldCos);
+    float2 field = fieldSin.xz + fieldSin.yw;
+    float2 fieldDx = fieldCos.xz * float2(fieldA.x, fieldB.x) + fieldCos.yw * float2(fieldA.z, fieldB.z);
+    float2 fieldDy = fieldCos.xz * float2(fieldA.y, fieldB.y) + fieldCos.yw * float2(fieldA.w, fieldB.w);
     float2 slope = 0.0f;
     float height = 0.0f;
     [unroll] for (int i=0; i<WAVE_COUNT; i++)
@@ -232,12 +243,13 @@ float3 WindWaves(float2 at, float pixel)
         float4 rates = Waves[2 * i + 1];
         float s;
         float c;
-        sincos(dot(wave.xy, at) + wave.z, s, c);
+        sincos(dot(wave.xy, at) + wave.z + dot(rates.zw, field), s, c);
         float crest = exp(s - 1.0f);
         float fade = saturate(1.43f - pixel * rates.x);
         float push = crest * c * fade;
         height += wave.w * lerp(0.466f, crest, fade);
-        slope += wave.xy * (push * wave.w);
+        // The shift turns the crests, and the slope turns with them.
+        slope += (wave.xy + float2(dot(rates.zw, fieldDx), dot(rates.zw, fieldDy))) * (push * wave.w);
         at -= wave.xy * (push * rates.y);
     }
     return float3(slope, height);
