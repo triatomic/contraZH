@@ -226,6 +226,9 @@ static CommandStatus doGuardCommand( const CommandButton *command, GuardMode gua
 			msg->appendObjectIDArgument( target->getID() );
 			msg->appendIntegerArgument(guardMode);
 			msg->appendBooleanArgument(TheInGameUI->isInWaypointMode());
+#ifdef RTS_ZEROHOUR
+			TheInGameUI->showGuardConfirmation(*target->getPosition());
+#endif
 			pickAndPlayUnitVoiceResponse(TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_DO_GUARD_OBJECT);
 		}
 	}
@@ -252,6 +255,9 @@ static CommandStatus doGuardCommand( const CommandButton *command, GuardMode gua
 		msg->appendLocationArgument(world);
 		msg->appendIntegerArgument(guardMode);
 		msg->appendBooleanArgument(TheInGameUI->isInWaypointMode());
+#ifdef RTS_ZEROHOUR
+		TheInGameUI->showGuardConfirmation(world);
+#endif
 		pickAndPlayUnitVoiceResponse(TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_DO_GUARD_POSITION);
 	}
 

@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Fade Guard area feedback over the same ground confirmation
+
+A confirmed Guard order leaves the configured guard decal at the actual target for 1.5 seconds. The perimeter and center share an opacity curve and fade together over the final 0.8 seconds. Repeating Guard replaces the previous confirmation.

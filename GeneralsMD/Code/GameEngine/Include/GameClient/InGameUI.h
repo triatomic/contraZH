@@ -907,6 +907,7 @@ public:
 	void registerWindowLayout(WindowLayout *layout); // register a layout for updates
 	void unregisterWindowLayout(WindowLayout *layout); // stop updates for this layout
 
+  void showGuardConfirmation(const Coord3D &position);
   void triggerDoubleClickAttackMoveGuardHint();
   // TheSuperHackers @feature Flash the targeting decal where a quick cast landed.
   void triggerQuickCastHint( const CommandButton *command, const ICoord2D &screenPos );
@@ -1390,6 +1391,8 @@ protected:
 	std::map<Int, RadiusDecalTemplate> m_customRadiusCursors;
 	RadiusDecalTemplate					m_radiusCursors[RADIUSCURSOR_COUNT];
 	RadiusDecal									m_curRadiusCursor;
+	RadiusDecal m_guardConfirmation;
+	UnsignedInt m_guardConfirmationStart;
 	RadiusCursorType						m_curRcType;
 	Real										m_curRcRadiusOverride;					///< last radius override applied to m_curRadiusCursor (-1 = SpecialPower default); guards phase rebuilds
 

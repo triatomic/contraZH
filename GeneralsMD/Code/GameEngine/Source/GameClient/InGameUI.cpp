@@ -2668,6 +2668,7 @@ InGameUI::InGameUI()
 	m_frameSelectionChanged = 0;
   m_duringDoubleClickAttackMoveGuardHintTimer = 0;
 	// TheSuperHackers @feature quick cast indicator starts idle
+	m_guardConfirmationStart = 0;
 	m_quickCastHintTimer = 0;
 	m_quickCastHintPosition.zero();
 	m_quickCastHintCursorType = RADIUSCURSOR_NONE;
@@ -3251,6 +3252,20 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 //-------------------------------------------------------------------------------------------------
 void InGameUI::handleRadiusCursor()
 {
+	if (!m_guardConfirmation.isEmpty())
+	{
+		const UnsignedInt elapsed = timeGetTime() - m_guardConfirmationStart;
+		if (elapsed >= 1500 || isQuitMenuVisible())
+		{
+			m_guardConfirmation.clear();
+		}
+		else
+		{
+			const Real t = min(1.0f, (1500 - elapsed) / 800.0f);
+			m_guardConfirmation.setOpacity(0.82f * t * t * (3.0f - 2.0f * t));
+		}
+	}
+
 	if (!m_curRadiusCursor.isEmpty())
 	{
     // TheSuperHackers @feature While a cast is queued waiting on its cooldown, pin the decal
@@ -3435,6 +3450,12 @@ void InGameUI::triggerQuickCastHint( const CommandButton *command, const ICoord2
 	if( command == nullptr )
 		return;
 
+	const GUICommandType type = command->getCommandType();
+	if (type == GUI_COMMAND_GUARD || type == GUI_COMMAND_GUARD_WITHOUT_PURSUIT || type == GUI_COMMAND_GUARD_FLYING_UNITS_ONLY)
+	{
+		return;
+	}
+
 	m_quickCastHintTimer = 11;
 	resolveSpecialPowerRadiusCursor( command, m_quickCastHintCursorType, m_quickCastHintRadius );
 	m_quickCastHintTemplate = command->getSpecialPowerTemplate();
@@ -3445,6 +3466,25 @@ void InGameUI::triggerQuickCastHint( const CommandButton *command, const ICoord2
 
 	setRadiusCursor( m_quickCastHintCursorType, m_quickCastHintTemplate,
 		m_quickCastHintWeaponSlot, m_quickCastHintRadius );
+}
+
+void InGameUI::showGuardConfirmation(const Coord3D &position)
+{
+	Drawable *selected = getFirstSelectedDrawable();
+	Object *unit = selected ? selected->getObject() : nullptr;
+	Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+	if (!unit || !player || unit->getControllingPlayer() != player)
+	{
+		return;
+	}
+	const RadiusDecalTemplate *decal = getRadiusCursorTemplate(RADIUSCURSOR_GUARD_AREA);
+	if (!decal)
+	{
+		return;
+	}
+	decal->createRadiusDecal(position, AIGuardMachine::getStdGuardRange(unit), player, m_guardConfirmation);
+	m_guardConfirmation.setOpacity(0.82f);
+	m_guardConfirmationStart = timeGetTime();
 }
 
 void InGameUI::triggerDoubleClickAttackMoveGuardHint()
@@ -4248,6 +4288,7 @@ void InGameUI::reset()
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	destroyShaderDebugPanel();
 #endif
+	m_guardConfirmation.clear();
 	m_isQuitMenuVisible = FALSE;
 	m_inputEnabled = true;
 	// reset the command bar
