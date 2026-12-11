@@ -2490,6 +2490,7 @@ AIAttackMoveStateMachine::AIAttackMoveStateMachine(Object *owner, AsciiString na
 	defineState( AI_IDLE, newInstance(AIIdleState)( this, AIIdleState::DO_NOT_LOOK_FOR_TARGETS ), AI_IDLE, AI_IDLE );
 	defineState( AI_PICK_UP_CRATE, newInstance(AIPickUpCrateState)( this ), AI_IDLE, AI_IDLE );
 	defineState( AI_ATTACK_OBJECT,	newInstance(AIAttackState)(this, false, true, false, nullptr ), AI_IDLE, AI_IDLE);
+	defineState(AI_MOVE_TO, newInstance(AIMoveToState)(this), AI_IDLE, AI_IDLE);
 }
 
 //----------------------------------------------------------------------------------------------------------
@@ -4153,6 +4154,88 @@ AIAttackMoveToState::~AIAttackMoveToState()
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
+Bool AIAttackMoveToState::findEscortPosition( Coord3D &position )
+{
+	Object *owner = getMachineOwner();
+	AIUpdateInterface *ai = owner->getAI();
+	if (!owner->getCurrentCommand() || !owner->isMobile() || owner->isContained() || owner->isDisabled() || ai->getJetAIUpdate())
+	{
+		return false;
+	}
+	PartitionFilterSamePlayer filterPlayer(owner->getControllingPlayer());
+	PartitionFilterSameMapStatus filterMap(owner);
+	PartitionFilter *filters[] = { &filterPlayer, &filterMap, nullptr };
+	SimpleObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(owner, 220.0f, FROM_CENTER_2D, filters);
+	MemoryPoolObjectHolder holder(iter);
+	Object *anchor = nullptr;
+	Object *anchorTarget = nullptr;
+	Real bestDistance = 0.0f;
+	for (Object *peer = iter->first(); peer; peer = iter->next())
+	{
+		AIUpdateInterface *peerAI = peer->getAI();
+		if (peer == owner || !peerAI || !peer->isMobile() || peer->isEffectivelyDead() ||
+			peer->isContained() || peer->isDisabled() || peerAI->getJetAIUpdate())
+		{
+			continue;
+		}
+		if (peer->getCurrentCommand() != owner->getCurrentCommand() ||
+			peerAI->getAIStateType() != AI_ATTACK_MOVE_TO || !peerAI->isAttacking() || peerAI->isMoving())
+		{
+			continue;
+		}
+		Object *target = peerAI->getCurrentVictim();
+		if (!target || target->isEffectivelyDead() ||
+			peer->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, target, CMD_FROM_AI) != ATTACKRESULT_POSSIBLE ||
+			ThePartitionManager->getDistanceSquared(peer, target, FROM_BOUNDINGSPHERE_2D) > sqr(320.0f))
+		{
+			continue;
+		}
+		// A short-range attacker must still approach a target it can damage.
+		CanAttackResult ability = owner->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, target, CMD_FROM_AI);
+		if (ability == ATTACKRESULT_POSSIBLE || ability == ATTACKRESULT_POSSIBLE_AFTER_MOVING)
+		{
+			return false;
+		}
+		Real distance = ThePartitionManager->getDistanceSquared(owner, peer, FROM_CENTER_2D);
+		if (!anchor || distance < bestDistance || (distance == bestDistance && peer->getID() < anchor->getID()))
+		{
+			anchor = peer;
+			anchorTarget = target;
+			bestDistance = distance;
+		}
+	}
+	if (!anchor)
+	{
+		return false;
+	}
+	Coord3D direction = *anchorTarget->getPosition();
+	direction.sub(*anchor->getPosition());
+	direction.z = 0.0f;
+	Real length = WWMath::Sqrt(sqr(direction.x) + sqr(direction.y));
+	if (length < 1.0f)
+	{
+		return false;
+	}
+	direction.x /= length;
+	direction.y /= length;
+	Real dx = owner->getPosition()->x - anchor->getPosition()->x;
+	Real dy = owner->getPosition()->y - anchor->getPosition()->y;
+	Real forward = dx * direction.x + dy * direction.y;
+	Real rearDistance = anchor->getGeometryInfo().getBoundingCircleRadius() +
+		owner->getGeometryInfo().getBoundingCircleRadius() + 30.0f;
+	if (forward < -rearDistance - 35.0f)
+	{
+		return false;
+	}
+	// Preserve lateral separation instead of sending every supporter into one cell.
+	Real lateral = max(-90.0f, min(90.0f, -dx * direction.y + dy * direction.x));
+	position = *anchor->getPosition();
+	position.x -= direction.x * rearDistance + direction.y * lateral;
+	position.y += direction.x * lateral - direction.y * rearDistance;
+	position.z = TheTerrainLogic->getGroundHeight(position.x, position.y);
+	return true;
+}
+
 void AIAttackMoveToState::crc( Xfer *xfer )
 {
 }
@@ -4163,7 +4246,7 @@ void AIAttackMoveToState::crc( Xfer *xfer )
 void AIAttackMoveToState::xfer( Xfer *xfer )
 {
   // version
-  XferVersion currentVersion = 2;
+  XferVersion currentVersion = 3;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -4175,6 +4258,17 @@ void AIAttackMoveToState::xfer( Xfer *xfer )
 		xfer->xferInt(&m_retryCount);
 	}
 	xfer->xferSnapshot(m_attackMoveMachine);
+	if (version >= 3)
+	{
+		xfer->xferBool(&m_escortHolding);
+		xfer->xferCoord3D(&m_escortPosition);
+		xfer->xferUnsignedInt(&m_nextEscortCheck);
+	}
+	else
+	{
+		m_escortHolding = FALSE;
+		m_nextEscortCheck = 0;
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -4206,6 +4300,8 @@ StateReturnType AIAttackMoveToState::onEnter()
 	m_commandSrc = ai->getLastCommandSource();
 	m_retryCount = ATTACK_RETRY_COUNT;
 	m_frameToSleepUntil = 0;
+	m_escortHolding = FALSE;
+	m_nextEscortCheck = 0;
 	m_resumed = FALSE;
 	m_stallFrame = 0;
 
@@ -4236,7 +4332,7 @@ StateReturnType AIAttackMoveToState::update()
 		return STATE_SUCCESS;
 	}
 
-	if (!m_attackMoveMachine->isInIdleState())
+	if (!m_escortHolding && !m_attackMoveMachine->isInIdleState())
 	{
 		ai->setLocomotorGoalNone();
 		owner->clearModelConditionState(MODELCONDITION_MOVING);
@@ -4261,13 +4357,14 @@ StateReturnType AIAttackMoveToState::update()
 		}
 	}
 
-	if (m_attackMoveMachine->isInIdleState())
+	if (m_escortHolding || m_attackMoveMachine->isInIdleState())
 	{
 
 		// Check to see if we have created a crate we need to pick up.
 		Object* crate = ai->checkForCrateToPickup();
 		if (crate)
 		{
+			m_escortHolding = FALSE;
 			m_attackMoveMachine->setGoalObject(crate);
 			m_attackMoveMachine->setState( AI_PICK_UP_CRATE );
 			return STATE_CONTINUE;
@@ -4281,6 +4378,7 @@ StateReturnType AIAttackMoveToState::update()
 		if (nextObjectToAttack != nullptr)
 		{
 			ai->friend_endingMove();
+			m_escortHolding = FALSE;
 			m_attackMoveMachine->setGoalObject(nextObjectToAttack);
 			m_attackMoveMachine->setState( AI_ATTACK_OBJECT );
 			shouldRepathThisFrame = false;	// we're about to drop out of this function, but this is semantic emphasis.
@@ -4291,6 +4389,58 @@ StateReturnType AIAttackMoveToState::update()
 		}
 	}
 
+	if (m_commandSrc == CMD_FROM_PLAYER && owner->getCurrentCommand())
+	{
+		const UnsignedInt now = TheGameLogic->getFrame();
+		if (forceRetargetThisFrame || now >= m_nextEscortCheck)
+		{
+			m_nextEscortCheck = now + LOGICFRAMES_PER_SECOND / 5;
+			Coord3D rearPosition;
+			if (findEscortPosition(rearPosition))
+			{
+				const Bool newlyHolding = !m_escortHolding;
+				const Bool changedPosition = sqr(rearPosition.x - m_escortPosition.x) +
+					sqr(rearPosition.y - m_escortPosition.y) > sqr(25.0f);
+				m_escortHolding = true;
+				m_frameToSleepUntil = 0;
+				if (newlyHolding || changedPosition)
+				{
+					m_attackMoveMachine->setState(AI_IDLE);
+					ai->friend_endingMove();
+					m_escortPosition = rearPosition;
+					const Real distance = sqr(owner->getPosition()->x - rearPosition.x) +
+						sqr(owner->getPosition()->y - rearPosition.y);
+					if (distance > sqr(18.0f))
+					{
+						m_attackMoveMachine->setGoalObject(nullptr);
+						m_attackMoveMachine->setGoalPosition(&rearPosition);
+						m_attackMoveMachine->setState(AI_MOVE_TO);
+					}
+				}
+			}
+			else if (m_escortHolding)
+			{
+				m_escortHolding = false;
+				m_attackMoveMachine->setState(AI_IDLE);
+				m_frameToSleepUntil = 0;
+				m_retryCount = ATTACK_RETRY_COUNT;
+				shouldRepathThisFrame = true;
+			}
+		}
+		if (m_escortHolding)
+		{
+			if (!m_attackMoveMachine->isInIdleState())
+			{
+				m_attackMoveMachine->updateStateMachine();
+			}
+			else
+			{
+				ai->setLocomotorGoalNone();
+				owner->clearModelConditionState(MODELCONDITION_MOVING);
+			}
+			return STATE_CONTINUE;
+		}
+	}
 	if (m_frameToSleepUntil>TheGameLogic->getFrame()) {
 		return STATE_CONTINUE;
 	} else if (m_frameToSleepUntil == TheGameLogic->getFrame()) {
