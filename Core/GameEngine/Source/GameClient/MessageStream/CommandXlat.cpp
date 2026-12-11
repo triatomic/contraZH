@@ -76,6 +76,10 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/Shell.h"
 #include "GameClient/ControlBar.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/LocalCapture.h"
+#include "GameLogic/Module/SpecialAbilityUpdate.h"
+#endif
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 #include "GameClient/TerrainVisual.h"
@@ -2836,6 +2840,52 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 	{
 		return GameMessage::MSG_INVALID;
 	}
+
+#ifdef RTS_ZEROHOUR
+	if (obj && draw && TheControlBar && obj->isKindOf(KINDOF_STRUCTURE) &&
+		!command && !TheInGameUI->isInForceAttackMode() && !TheInGameUI->isInForceMoveToMode() &&
+		!TheInGameUI->isInWaypointMode() && !BitIsSet(modifiers, KEY_STATE_ALT | KEY_STATE_SHIFT))
+	{
+		GameMessage::Type capture = GameMessage::MSG_INVALID;
+		const DrawableList *selection = TheInGameUI->getAllSelectedLocalDrawables();
+		for (DrawableListCIt it = selection->begin(); it != selection->end(); ++it)
+		{
+			Object *source = (*it)->getObject();
+            if (!source || source->isEffectivelyDead() || !TheControlBar->isSmartSelectionFocused(source))
+                continue;
+			const SpecialAbilityUpdate *active = source->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
+			if (!active || !active->isActive())
+			{
+				active = source->findSpecialAbilityUpdate(SPECIAL_BLACKLOTUS_CAPTURE_BUILDING);
+			}
+			if (!active || !active->isActive())
+			{
+				continue;
+			}
+			const CommandSet *set = TheControlBar->findCommandSet(source->getCommandSetString());
+			for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i)
+			{
+				const CommandButton *button = set->getCommandButton(i);
+				if (LocalCapture::valid(button, source, obj) &&
+                    button->getSpecialPowerTemplate()->getSpecialPowerType() == active->getSpecialPowerType())
+				{
+					if (type == DO_HINT)
+					{
+						GameMessage *hint = TheMessageStream->appendMessage(GameMessage::MSG_CAPTUREBUILDING_HINT);
+						hint->appendObjectIDArgument(obj->getID());
+						return GameMessage::MSG_CAPTUREBUILDING_HINT;
+					}
+					capture = issueSpecialPowerCommand(button, type, draw, pos, source);
+					break;
+				}
+			}
+		}
+		if (capture != GameMessage::MSG_INVALID)
+		{
+			return capture;
+		}
+	}
+#endif
 
 	// ShigureUi 13/10/2026 comment it out for new waypoint system
 	/*

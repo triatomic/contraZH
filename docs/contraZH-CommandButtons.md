@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Redirect an active capture to the newly clicked building
+
+A plain click on a valid enemy or neutral structure redirects infantry or Black Lotus already performing Capture. Each eligible source uses its active capture command and the clicked building ID. Explicit force modes, waypoint orders and unrelated selection members retain their normal handling.
