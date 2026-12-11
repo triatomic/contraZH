@@ -1249,9 +1249,18 @@ void Drawable::colorTint( const RGBColor* color )
 	*
 	* Only the first draw module gets one, matching how terrain decals avoid stacking. */
 //-------------------------------------------------------------------------------------------------
+void Drawable::setRallyTargetHighlighted(Bool enabled)
+{
+	if (enabled != m_rallyTargetHighlighted)
+	{
+		m_rallyTargetHighlighted = enabled;
+		updateSelectionDecal();
+	}
+}
+
 void Drawable::updateSelectionDecal( void )
 {
-	Bool wanted = TheGlobalData && TheGlobalData->m_selectionCircleEnabled && isSelected();
+	Bool wanted = TheGlobalData && TheGlobalData->m_selectionCircleEnabled && (isSelected() || m_rallyTargetHighlighted);
 
 	const Object *obj = getObject();
 	if( obj == nullptr || obj->isEffectivelyDead() || obj->isKindOf( KINDOF_IGNORED_IN_GUI ) )

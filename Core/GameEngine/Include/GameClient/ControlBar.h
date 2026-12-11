@@ -1109,6 +1109,10 @@ protected:
 	Drawable *m_currentSelectedDrawable;					///< currently selected drawable for the context sensitive interface
 	ControlBarContext m_currContext;							///< our current displayed context
 
+	#ifdef RTS_ZEROHOUR
+	void updateRallyTargets();
+	std::vector<DrawableID> m_rallyTargets;
+#endif
 	std::vector<DrawableID> m_rallyPointDrawableIDs;						///< rally point drawable for visual rally point
 
 	Real m_displayedConstructPercent;							///< construct percent last displayed to user

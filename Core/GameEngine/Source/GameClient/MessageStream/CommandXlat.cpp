@@ -2670,6 +2670,9 @@ GameMessage::Type CommandTranslator::handleSetRallyPointCommand( const Coord3D *
 	GameMessage::Type msgType = GameMessage::MSG_SET_RALLY_POINT;
 
 	if (type == DO_COMMAND) {
+#ifdef RTS_ZEROHOUR
+		Bool accepted = FALSE;
+#endif
 		const DrawableList *allSelectedDrawables = TheInGameUI->getAllSelectedDrawables();
 
 		for (DrawableList::const_iterator it = allSelectedDrawables->begin(); it != allSelectedDrawables->end(); ++it) {
@@ -2688,10 +2691,17 @@ GameMessage::Type CommandTranslator::handleSetRallyPointCommand( const Coord3D *
                 if (target)
                 {
                     newMsg->appendObjectIDArgument(target->getID());
+                    accepted = TRUE;
                 }
 #endif
 			}
 		}
+#ifdef RTS_ZEROHOUR
+		if (accepted && target->getDrawable())
+		{
+			target->getDrawable()->flashAsSelected();
+		}
+#endif
 	} else if (type == DO_HINT) {
 		msgType = GameMessage::MSG_SET_RALLY_POINT_HINT;
 		GameMessage *hintMessage = TheMessageStream->appendMessage(msgType);

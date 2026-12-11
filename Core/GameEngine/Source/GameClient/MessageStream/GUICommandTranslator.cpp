@@ -288,6 +288,14 @@ static CommandStatus doAttackMoveCommand( const CommandButton *command, const IC
 	// send the message to set the rally point
 	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_DO_ATTACKMOVETO );
 	msg->appendLocationArgument( world );
+#ifdef RTS_ZEROHOUR
+	Drawable *picked = TheTacticalView->pickDrawable(mouse, FALSE, PICK_TYPE_SELECTABLE);
+	if (picked && Object::canRallyInto(draw->getObject(), picked->getObject()))
+	{
+		msg->appendObjectIDArgument(picked->getObject()->getID());
+		picked->flashAsSelected();
+	}
+#endif
 	msg->appendBooleanArgument(TheInGameUI->isInWaypointMode());
 
 	// Play the unit voice response
