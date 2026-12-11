@@ -1,0 +1,11 @@
+--- a/data/ini/commandbutton.ini
++++ b/data/ini/commandbutton.ini
+@@ -2043,7 +2043,7 @@
+   Command                 = ATTACK_MOVE
+   Options                 = OK_FOR_MULTI_SELECT NEED_TARGET_POS
+   TextLabel     = CONTROLBAR:AttackMove
+-  ButtonImage   = SSAttackMove2
++  ButtonImage   = SSAttackSwordsLocal
+   ButtonBorderType = SYSTEM
+   DescriptLabel = CONTROLBAR:ToolTipAttackMove
+   CursorName              = AttackMove
