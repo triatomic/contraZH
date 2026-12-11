@@ -648,7 +648,9 @@ public:  // ********************************************************************
 	virtual Coord2D getScrollAmount();										///< get scroll amount
 
 	// gui command interface
-	virtual void setGUICommand( const CommandButton *command );				///< the command has been clicked in the UI and needs additional data
+	virtual void setGUICommand( const CommandButton *command );
+    void noteOrderCursor(const CommandButton *command);
+    void clearCaptureCursor(UnsignedInt powerID);				///< the command has been clicked in the UI and needs additional data
 	virtual const CommandButton *getGUICommand() const;								///< get the pending gui command
 
 	// N-point (NEED_N_TARGET_POS) special power selection: the target clicks are captured client-side
@@ -1121,7 +1123,11 @@ protected:
 	MoveHintStruct							m_moveHint[ MAX_MOVE_HINTS ];
 	std::vector<ActionLine>			m_actionLines;																	///< one per bunch of selected units going the same way
 	Int													m_nextMoveHint;
-	const CommandButton *				m_pendingGUICommand;										///< GUI command that needs additional interaction from the user
+	Mouse::MouseCursor m_orderPointer = Mouse::INVALID_MOUSE_CURSOR;
+    Mouse::MouseCursor m_contextPointer = Mouse::NORMAL;
+    UnsignedInt m_orderPointerTime = 0;
+    const CommandButton *m_pointerCommand = nullptr;
+    const CommandButton *				m_pendingGUICommand;										///< GUI command that needs additional interaction from the user
 	std::vector<Coord3D>				m_pendingSpecialPowerLocations;					///< accepted target points for a NEED_N_TARGET_POS power (in click order)
 	Bool												m_hasSpecialPowerAreaAnchor;						///< TRUE once a RADIUS_ANCHORED_AREA anchor is captured
 	Coord3D											m_specialPowerAreaAnchor;								///< the RADIUS_ANCHORED_AREA anchor (constraint only, never delivered)

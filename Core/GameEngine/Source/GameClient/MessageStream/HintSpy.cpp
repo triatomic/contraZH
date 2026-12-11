@@ -31,6 +31,10 @@
 
 #include "Common/MessageStream.h"
 #include "GameClient/HintSpy.h"
+#ifdef RTS_ZEROHOUR
+#include "Common/Player.h"
+#include "Common/PlayerList.h"
+#endif
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameClient.h"
@@ -43,6 +47,11 @@ GameMessageDisposition HintSpyTranslator::translateGameMessage(const GameMessage
 {
 	GameMessageDisposition disp = KEEP_MESSAGE;
 
+#ifdef RTS_ZEROHOUR
+    if (msg->getType() == GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT && TheInGameUI && ThePlayerList &&
+        ThePlayerList->getLocalPlayer() && msg->getPlayerIndex() == ThePlayerList->getLocalPlayer()->getPlayerIndex())
+        TheInGameUI->clearCaptureCursor(msg->getArgument(0)->integer);
+#endif
 	/// @todo Create an automated way to associate method callbacks with messages
 	switch( msg->getType() )
 	{

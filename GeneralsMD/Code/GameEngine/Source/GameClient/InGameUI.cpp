@@ -906,15 +906,69 @@ void InGameUI::loadPostProcess()
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+void InGameUI::noteOrderCursor(const CommandButton *command)
+{
+    m_pointerCommand = command;
+    m_orderPointer = Mouse::INVALID_MOUSE_CURSOR;
+    if (command)
+    {
+        const GUICommandType type = command->getCommandType();
+        if (type == GUI_COMMAND_ATTACK_MOVE)
+            m_orderPointer = Mouse::ATTACKMOVETO;
+        else if (type == GUI_COMMAND_GUARD || type == GUI_COMMAND_GUARD_WITHOUT_PURSUIT || type == GUI_COMMAND_GUARD_FLYING_UNITS_ONLY)
+        {
+            if (TheMouse && TheMouse->isCursorDefined(Mouse::GUARD_LOCAL))
+                m_orderPointer = Mouse::GUARD_LOCAL;
+        }
+        else if (const SpecialPowerTemplate *power = command->getSpecialPowerTemplate())
+        {
+            if (power->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING ||
+                power->getSpecialPowerType() == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING)
+                m_orderPointer = Mouse::CAPTUREBUILDING;
+        }
+    }
+    m_orderPointerTime = timeGetTime();
+    setMouseCursor(m_contextPointer);
+}
+
+void InGameUI::clearCaptureCursor(UnsignedInt powerID)
+{
+    if (m_orderPointer != Mouse::CAPTUREBUILDING || !m_pointerCommand)
+        return;
+    const SpecialPowerTemplate *power = m_pointerCommand->getSpecialPowerTemplate();
+    if (power && power->getID() == powerID)
+    {
+        m_contextPointer = Mouse::NORMAL;
+        noteOrderCursor(nullptr);
+    }
+}
+
 void InGameUI::setMouseCursor(Mouse::MouseCursor c)
 {
 	if (!TheMouse)
 		return;
 
-	TheMouse->setCursor(c);
+    m_contextPointer = c;
+    if (m_mouseMode == MOUSEMODE_GUI_COMMAND && c != Mouse::ARROW && c != Mouse::SCROLL)
+        m_mouseModeCursor = c;
 
-	if (m_mouseMode == MOUSEMODE_GUI_COMMAND && c != Mouse::ARROW && c != Mouse::SCROLL)
-		m_mouseModeCursor = c;
+    if (m_orderPointer != Mouse::INVALID_MOUSE_CURSOR && c != Mouse::NONE && c != Mouse::SCROLL &&
+        getInputEnabled() && !isQuitMenuVisible() && getSelectCount() &&
+        (m_pendingGUICommand == m_pointerCommand || timeGetTime() - m_orderPointerTime < 250))
+    {
+        const MouseIO *io = TheMouse->getMouseStatus();
+        GameWindow *window = io && TheWindowManager ? TheWindowManager->getWindowUnderCursor(io->pos.x, io->pos.y) : nullptr;
+        while (window && window->winGetInputFunc() != LeftHUDInput && BitIsSet(window->winGetStatus(), WIN_STATUS_SEE_THRU))
+            window = window->winGetParent();
+        if (io && (!window || window->winGetInputFunc() == LeftHUDInput))
+        {
+            if (m_orderPointer == Mouse::ATTACKMOVETO && TheKeyboard && TheKeyboard->isCtrl())
+                c = c == Mouse::ATTACK_OBJECT || c == Mouse::FORCE_ATTACK_OBJECT ? Mouse::FORCE_ATTACK_OBJECT : Mouse::FORCE_ATTACK_GROUND;
+            else
+                c = m_orderPointer;
+        }
+    }
+    TheMouse->setCursor(c);
 
 }
 
@@ -3812,6 +3866,11 @@ void InGameUI::update()
 
 	// TheSuperHackers @feature Fire a queued quick cast as soon as its ability comes up.
 	updateQueuedQuickCast();
+    if (m_orderPointer != Mouse::INVALID_MOUSE_CURSOR && m_pointerCommand != m_pendingGUICommand &&
+        timeGetTime() - m_orderPointerTime >= 250)
+    {
+        noteOrderCursor(nullptr);
+    }
 
 	updateActionLines();
 
@@ -4245,6 +4304,9 @@ void InGameUI::unregisterWindowLayout( WindowLayout *layout )
 //-------------------------------------------------------------------------------------------------
 void InGameUI::reset()
 {
+    m_pointerCommand = nullptr;
+    m_orderPointer = Mouse::INVALID_MOUSE_CURSOR;
+    m_contextPointer = Mouse::NORMAL;
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	destroyShaderDebugPanel();
 #endif
@@ -5601,7 +5663,10 @@ void InGameUI::setGUICommand( const CommandButton *command )
 	}
 
 	// set the command
-	m_pendingGUICommand = command;
+    const Bool leavingCapture = m_pendingGUICommand && m_orderPointer == Mouse::CAPTUREBUILDING;
+    m_pendingGUICommand = command;
+    if (command || leavingCapture)
+        noteOrderCursor(command);
 
 	// Target designator checks
 	if (m_designatorCommand && m_designatorCommand != m_pendingGUICommand) {
