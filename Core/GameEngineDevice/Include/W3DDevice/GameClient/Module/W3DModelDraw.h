@@ -641,6 +641,13 @@ private:
 	Real													m_selectionDecalRadius;
 	Color													m_selectionDecalColor;
 	Bool													m_selectionDecalFootprint;
+#ifdef RTS_ZEROHOUR
+	void measureRestingFootprint();
+	Real m_restHalfX = -1.0f;
+	Real m_restHalfY = 0.0f;
+	Real m_restCenterX = 0.0f;
+	Real m_restCenterY = 0.0f;
+#endif
 	Real													m_selectionDecalDottedRadius;
 	Color													m_selectionDecalDottedColor;
 	// TheSuperHackers @feature Display decal from the template, in its own slot so it coexists

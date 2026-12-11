@@ -3232,11 +3232,8 @@ void ModelConditionInfo::WeaponBarrelInfo::setMuzzleFlashHidden(RenderObjClass *
 }
 
 //-------------------------------------------------------------------------------------------------
-void W3DModelDraw::doHideShowSubObjs(const std::vector<ModelConditionInfo::HideShowSubObjInfo>* vec)
+static void applyModelVisibility(RenderObjClass *model, const std::vector<ModelConditionInfo::HideShowSubObjInfo> *vec, const Drawable *drawable)
 {
-	if (!m_renderObject)
-		return;
-
 	if (!vec->empty())
 	{
 		for (std::vector<ModelConditionInfo::HideShowSubObjInfo>::const_iterator it = vec->begin(); it != vec->end(); ++it)
@@ -3244,26 +3241,36 @@ void W3DModelDraw::doHideShowSubObjs(const std::vector<ModelConditionInfo::HideS
 			Int objIndex;
 			RenderObjClass* subObj;
 
-			if ((subObj = m_renderObject->Get_Sub_Object_By_Name(it->subObjName.str(), &objIndex)) != nullptr)
+			if ((subObj = model->Get_Sub_Object_By_Name(it->subObjName.str(), &objIndex)) != nullptr)
 			{
 				subObj->Set_Hidden(it->hide);
 
-				const HTreeClass *htree = m_renderObject->Get_HTree();
+				const HTreeClass *htree = model->Get_HTree();
 				if (htree)
 				{
 					//get the bone of this subobject so we can hide all other child objects that use this bone
 					//as a parent.
-					Int boneIdx = m_renderObject->Get_Sub_Object_Bone_Index(0, objIndex);
-					doHideShowBoneSubObjs(it->hide, m_renderObject->Get_Num_Sub_Objects(), boneIdx, m_renderObject, htree);
+					Int boneIdx = model->Get_Sub_Object_Bone_Index(0, objIndex);
+					doHideShowBoneSubObjs(it->hide, model->Get_Num_Sub_Objects(), boneIdx, model, htree);
 				}
 				subObj->Release_Ref();
 			}
 			else
 			{
-				DEBUG_CRASH(("*** ASSET ERROR: SubObject %s not found (%s)!",it->subObjName.str(),getDrawable()->getTemplate()->getName().str()));
+				DEBUG_CRASH(("*** ASSET ERROR: SubObject %s not found (%s)!",it->subObjName.str(),drawable->getTemplate()->getName().str()));
 			}
 		}
 	}
+
+}
+
+void W3DModelDraw::doHideShowSubObjs(const std::vector<ModelConditionInfo::HideShowSubObjInfo>* vec)
+{
+	if (!m_renderObject)
+	{
+		return;
+	}
+	applyModelVisibility(m_renderObject, vec, getDrawable());
 
 	//Kris (added Aug 2002)
 	//This is really important as it allows a person to override modelcondition show/hide objects. Used by the A10 strike
@@ -3917,6 +3924,164 @@ void W3DModelDraw::handleFXEvents()
 	*
 	* With footprint set, a renderer with the footprint shader outlines the collision shape instead. */
 //-------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+static void addFoundationBounds(MeshClass *mesh, const Matrix3D &toLocal, Real band, MinMaxAABoxClass &base)
+{
+	MeshModelClass *geometry = mesh->Peek_Model();
+	if (!geometry || geometry->Get_Flag(MeshGeometryClass::SKIN) || !geometry->Get_Vertex_Count())
+	{
+		return;
+	}
+	const Vector3 *vertices = geometry->Get_Vertex_Array();
+	std::vector<Vector3> local(geometry->Get_Vertex_Count());
+	for (Int i = 0; i < geometry->Get_Vertex_Count(); ++i)
+	{
+		Matrix3D::Transform_Vector(toLocal, vertices[i], &local[i]);
+	}
+	const TriIndex *faces = geometry->Get_Polygon_Array();
+	for (Int i = 0; i < geometry->Get_Polygon_Count(); ++i)
+	{
+		const Vector3 *vertices[] = {&local[faces[i].I], &local[faces[i].J], &local[faces[i].K]};
+		for (Int j = 0; j < 3; ++j)
+		{
+			const Vector3 &a = *vertices[j], &b = *vertices[(j + 1) % 3];
+			if (fabsf(a.Z) <= band)
+			{
+				base.Add_Point(a);
+			}
+			// Include walls whose edges cross the ground without a vertex at ground level.
+			for (Int sign = -1; sign <= 1; sign += 2)
+			{
+				const Real z = sign * band;
+				if ((a.Z < z && b.Z > z) || (b.Z < z && a.Z > z))
+				{
+					base.Add_Point(a + (b - a) * ((z - a.Z) / (b.Z - a.Z)));
+				}
+			}
+		}
+	}
+}
+
+static void selectionMeshBounds(RenderObjClass *model, const Matrix3D &toLocal, AABoxClass &bounds, Bool &found,
+	MinMaxAABoxClass *foundation = nullptr, Real band = 0.0f)
+{
+	if (!model || !model->Is_Not_Hidden_At_All())
+	{
+		return;
+	}
+	if (model->Class_ID() == RenderObjClass::CLASSID_MESH)
+	{
+		AABoxClass meshBounds, localBounds;
+		model->Get_Obj_Space_Bounding_Box(meshBounds);
+		Matrix3D transform;
+		Matrix3D::Multiply(toLocal, model->Get_Transform(), &transform);
+		transform.Transform_Center_Extent_AABox(meshBounds.Center, meshBounds.Extent, &localBounds.Center, &localBounds.Extent);
+		if (foundation && fabsf(localBounds.Center.Z) <= localBounds.Extent.Z + band)
+		{
+			addFoundationBounds(static_cast<MeshClass *>(model), transform, band, *foundation);
+		}
+		if (found)
+		{
+			bounds.Add_Box(localBounds);
+		}
+		else
+		{
+			bounds = localBounds;
+			found = TRUE;
+		}
+	}
+	for (Int i = 0; i < model->Get_Num_Sub_Objects(); ++i)
+	{
+		RenderObjClass *child = model->Get_Sub_Object(i);
+		selectionMeshBounds(child, toLocal, bounds, found, foundation, band);
+		REF_PTR_RELEASE(child);
+	}
+}
+
+void W3DModelDraw::measureRestingFootprint()
+{
+	Drawable *draw = getDrawable();
+	const Object *obj = draw->getObject();
+	const GeometryInfo &geometry = obj->getGeometryInfo();
+	const Bool structure = obj->isKindOf(KINDOF_STRUCTURE);
+	m_restHalfX = geometry.getMajorRadius();
+	m_restHalfY = geometry.getGeomType() == GEOMETRY_BOX ? geometry.getMinorRadius() : m_restHalfX;
+	m_restCenterX = m_restCenterY = 0.0f;
+
+	ModelConditionFlags idle;
+	idle.set(MODELCONDITION_SNOW, draw->getModelConditionFlags().test(MODELCONDITION_SNOW));
+	idle.set(MODELCONDITION_NIGHT, draw->getModelConditionFlags().test(MODELCONDITION_NIGHT));
+	const Real scale = max(0.001f, draw->getInstanceScale());
+	Matrix3D identity(1);
+	AABoxClass bounds;
+	MinMaxAABoxClass base;
+	base.Init_Empty();
+	Bool found = FALSE;
+	for (DrawModule **module = draw->getDrawModulesNonDirty(); *module; ++module)
+	{
+		ObjectDrawInterface *part = (*module)->getObjectDrawInterface();
+		if (!part || (!structure && *module != this))
+		{
+			continue;
+		}
+		W3DModelDraw *partDraw = static_cast<W3DModelDraw *>(part);
+		const ModelConditionInfo *state = partDraw->findBestInfo(idle);
+		if (!state || state->m_modelName.isEmpty())
+		{
+			continue;
+		}
+		RenderObjClass *model = W3DDisplay::m_assetManager->Create_Render_Obj(state->m_modelName.str(), draw->getScale(), 0);
+		if (!model)
+		{
+			continue;
+		}
+		Matrix3D pose(1);
+#ifdef CACHE_ATTACH_BONE
+		const Vector3 *offset = partDraw->getW3DModelDrawModuleData()->getAttachToDrawableBoneOffset(draw);
+		if (offset)
+		{
+			pose.Set_Translation(*offset);
+		}
+#endif
+		model->Set_Transform(pose);
+		if (!state->m_animations.empty() && model->Class_ID() == RenderObjClass::CLASSID_HLOD)
+		{
+			HAnimClass *animation = state->m_animations.front().getAnimHandle();
+			if (animation)
+			{
+				const Bool last = state->m_mode == RenderObjClass::ANIM_MODE_ONCE ||
+					state->m_mode == RenderObjClass::ANIM_MODE_LOOP_BACKWARDS || testFlagBit(state->m_flags, START_FRAME_LAST);
+				model->Set_Animation(animation, last ? animation->Get_Num_Frames() - 1 : 0, RenderObjClass::ANIM_MODE_MANUAL);
+				REF_PTR_RELEASE(animation);
+			}
+		}
+		applyModelVisibility(model, &state->m_hideShowVec, draw);
+		selectionMeshBounds(model, identity, bounds, found, obj->isKindOf(KINDOF_AIRCRAFT) ? nullptr : &base, 2.0f / scale);
+		REF_PTR_RELEASE(model);
+	}
+	if (found)
+	{
+		if (base.MaxCorner.X > base.MinCorner.X && base.MaxCorner.Y > base.MinCorner.Y)
+		{
+			bounds.Init(base);
+		}
+		m_restHalfX = max(4.0f, bounds.Extent.X * scale);
+		m_restHalfY = max(4.0f, bounds.Extent.Y * scale);
+		m_restCenterX = bounds.Center.X * scale;
+		m_restCenterY = bounds.Center.Y * scale;
+		if (!structure && geometry.getGeomType() == GEOMETRY_BOX)
+		{
+			m_restHalfX = min(m_restHalfX, geometry.getMajorRadius());
+			m_restHalfY = min(m_restHalfY, geometry.getMinorRadius());
+			const Real marginX = geometry.getMajorRadius() - m_restHalfX;
+			const Real marginY = geometry.getMinorRadius() - m_restHalfY;
+			m_restCenterX = max(-marginX, min(marginX, m_restCenterX));
+			m_restCenterY = max(-marginY, min(marginY, m_restCenterY));
+		}
+	}
+}
+#endif
+
 void W3DModelDraw::setSelectionDecal(Bool enable, Real radius, Color color, Bool footprint, Real dottedRadius, Color dottedColor)
 {
 	// remembered so the ring can be recreated after a model swap tears the render object down
@@ -3955,6 +4120,20 @@ void W3DModelDraw::setSelectionDecal(Bool enable, Real radius, Color color, Bool
 		decalInfo.m_footprintIsCircle = geometry.getGeomType() != GEOMETRY_BOX;
 		decalInfo.m_footprintMajor = geometry.getMajorRadius();
 		decalInfo.m_footprintMinor = geometry.getMinorRadius();
+#ifdef RTS_ZEROHOUR
+		if (obj->isKindOf(KINDOF_STRUCTURE) || obj->isKindOf(KINDOF_VEHICLE))
+		{
+			if (m_restHalfX < 0.0f)
+			{
+				measureRestingFootprint();
+			}
+			decalInfo.m_footprintIsCircle = FALSE;
+			decalInfo.m_footprintMajor = m_restHalfX;
+			decalInfo.m_footprintMinor = m_restHalfY;
+			decalInfo.m_offsetX = -m_restCenterX;
+			decalInfo.m_offsetY = m_restCenterY;
+		}
+#endif
 	}
 	else
 	{
