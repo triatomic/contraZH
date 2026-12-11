@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Give the mobile selection footprint a forward point and a flat rear
+
+The front of a selected mobile object points along its own forward axis. The rear closes flat and the side openings retain the existing glow. Infantry have a compact footprint. Range rings and building outlines retain their own shapes.

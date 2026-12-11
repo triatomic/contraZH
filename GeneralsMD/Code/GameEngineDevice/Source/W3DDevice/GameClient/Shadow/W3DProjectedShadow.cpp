@@ -403,6 +403,11 @@ void W3DProjectedShadowManager::applyFootprintShader(const W3DProjectedShadow *s
 	constants[1] = Vector4(slant.X, slant.Y, ringRadius, FOOTPRINT_LINE_HALF_WIDTH);
 	constants[2] = Vector4(cos(turn), sin(turn), 1.0f / innerGlow, 1.0f / FOOTPRINT_OUTER_GLOW);
 	constants[3] = Vector4(FOOTPRINT_GLOW_STRENGTH * (0.85f + 0.15f * sin(pulse)), FOOTPRINT_GAP * shadow->m_footprintShoulder, 0.0f, 0.0f);
+	if (shadow->m_directionalUnit)
+	{
+		constants[3].Z = 2.0f;
+		constants[3].W = shadow->m_footprintShoulder;
+	}
 	constants[4] = Vector4(((dotColor >> 16) & 0xff) / 255.0f, ((dotColor >> 8) & 0xff) / 255.0f, (dotColor & 0xff) / 255.0f, dottedRadius);
 	constants[5] = Vector4(dotCount / (2.0f * PI), 2.0f * PI * shadow->m_footprintDottedRadius / dotCount, FOOTPRINT_DOT_RADIUS, 0.0f);
 
@@ -1933,14 +1938,14 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 		// The hexagon points along the longer axis and keeps the whole collision shape inside it.
 		Real halfLength = shadowInfo->m_footprintMajor + FOOTPRINT_PAD;
 		footprintHalfWidth = (shadowInfo->m_footprintIsCircle ? shadowInfo->m_footprintMajor : shadowInfo->m_footprintMinor) + FOOTPRINT_PAD;
-		if (footprintHalfWidth > halfLength)
+		if (footprintHalfWidth > halfLength && !shadowInfo->m_directionalUnit)
 		{
 			footprintSideways = TRUE;
 			const Real longer = footprintHalfWidth;
 			footprintHalfWidth = halfLength;
 			halfLength = longer;
 		}
-		if (shadowInfo->m_footprintIsCircle)
+		if (shadowInfo->m_footprintIsCircle && !shadowInfo->m_directionalUnit)
 		{
 			footprintShoulder = footprintHalfWidth * FOOTPRINT_TAN_30;
 			footprintTip = footprintShoulder * 2.0f;
@@ -1948,7 +1953,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 		else
 		{
 			footprintShoulder = halfLength;
-			footprintTip = halfLength + min(footprintHalfWidth * FOOTPRINT_TAN_30, FOOTPRINT_MAX_POINT);
+			footprintTip = halfLength + min(footprintHalfWidth * FOOTPRINT_TAN_30, shadowInfo->m_directionalUnit ? 4.0f : FOOTPRINT_MAX_POINT);
 		}
 
 		const Real along = (footprintTip + FOOTPRINT_MARGIN) * 2.0f;
@@ -1969,6 +1974,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 	{
 		shadow->m_isFootprint = TRUE;
 		shadow->m_footprintRing = shadowInfo->m_footprintIsRing;
+		shadow->m_directionalUnit = shadowInfo->m_directionalUnit;
 		shadow->m_footprintSideways = footprintSideways;
 		shadow->m_footprintHalfWidth = footprintHalfWidth;
 		shadow->m_footprintShoulder = footprintShoulder;
@@ -2454,6 +2460,7 @@ W3DProjectedShadow::W3DProjectedShadow()
 	m_replacedByShadowMap = FALSE;
 	m_isFootprint = FALSE;
 	m_footprintRing = FALSE;
+	m_directionalUnit = FALSE;
 	m_footprintSideways = FALSE;
 	m_footprintHalfWidth = 0.0f;
 	m_footprintShoulder = 0.0f;
