@@ -46,6 +46,11 @@
 #include "GameLogic/Module/UpdateModule.h"
 
 #include "GameClient/ControlBar.h"
+#if RTS_ZEROHOUR
+#include "GameClient/GUICallbacks.h"
+#include "GameClient/GameWindow.h"
+#include "Common/Radar.h"
+#endif
 #include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
@@ -370,12 +375,96 @@ Bool SelectionTranslator::killThemKillThemAll( Drawable *draw, GameMessage *kill
  * NOTE: This handler changes the event semantics for mouse buttons from
  * LEFT_DOWN -> LEFT_UP  to  LEFT_DOWN -> { LEFT_UP, AREA_SELECTION, or DRAWABLE_PICKED }
  */
+#if RTS_ZEROHOUR
+Bool SelectionTranslator::canPanCommand(const ICoord2D &pixel) const
+{
+	const CommandButton *command = TheInGameUI->getGUICommand();
+	if (TheGlobalData->m_useAlternateMouse || m_dragSelectBlocked ||
+		!TheGameEngine->isActive() || TheGameLogic->isGamePaused() ||
+		!TheInGameUI->getInputEnabled() || TheInGameUI->isQuitMenuVisible() ||
+		TheWindowManager->winGetFocus() ||
+		(command && command->getCommandType() != GUI_COMMAND_ATTACK_MOVE) ||
+		TheInGameUI->getPendingPlaceType() ||
+		TheInGameUI->isInReverseMoveToMode() || TheInGameUI->isInForceMoveToMode() ||
+		TheInGameUI->isInForceAttackMode() || TheInGameUI->isInWaypointMode() ||
+		(TheInGameUI->isInPreferSelectionMode() || TheKeyboard->isShift() || TheKeyboard->isAlt()) || TheKeyboard->isCtrl() ||
+		!TheInGameUI->areSelectedObjectsControllable())
+	{
+		return FALSE;
+	}
+	Coord3D radarPosition;
+	if (TheRadar && TheRadar->screenPixelToWorld(&pixel, &radarPosition))
+	{
+		return FALSE;
+	}
+	GameWindow *window = TheWindowManager->getWindowUnderCursor(pixel.x, pixel.y);
+	while (window)
+	{
+		if (window->winGetInputFunc() == LeftHUDInput)
+		{
+			break;
+		}
+		if (!BitIsSet(window->winGetStatus(), WIN_STATUS_SEE_THRU))
+		{
+			return FALSE;
+		}
+		window = window->winGetParent();
+	}
+	return TRUE;
+}
+
+void SelectionTranslator::updatePanCommand(const ICoord2D &pixel, Bool begin)
+{
+	if (!begin && !m_panActive)
+		return;
+	Coord3D point;
+	if (!m_leftMouseButtonIsDown || !m_panRightDown || m_dragSelecting || TheGlobalData->m_facingDrag ||
+		!canPanCommand(pixel) || !TheTacticalView->screenToTerrain(&pixel, &point) ||
+		(!begin && m_panSelection != *TheInGameUI->getAllSelectedDrawables()))
+	{
+		m_panActive = FALSE;
+		return;
+	}
+
+	const UnsignedInt now = timeGetTime();
+	const Bool attack = TheInGameUI->isInAttackMoveToMode() ||
+		(TheInGameUI->getGUICommand() && TheInGameUI->getGUICommand()->getCommandType() == GUI_COMMAND_ATTACK_MOVE);
+	if (begin)
+	{
+		// Leave object clicks and existing selection drags to the context translators.
+		if (TheTacticalView->pickDrawable(&pixel, FALSE, (PickType)getPickTypesForContext(true)) ||
+			(!attack && TheGameClient->evaluateContextCommand(nullptr, &point, CommandTranslator::EVALUATE_ONLY) != GameMessage::MSG_DO_MOVETO))
+			return;
+		m_panSelection = *TheInGameUI->getAllSelectedDrawables();
+		m_panActive = m_panUsedRight = m_panUsedLeft = TRUE;
+		m_panAttack = attack;
+	}
+	else
+	{
+		const Real dx = point.x - m_panGoal.x;
+		const Real dy = point.y - m_panGoal.y;
+		if ((!attack || m_panAttack) && (now - m_panLastOrder < 120 || dx * dx + dy * dy < 9.0f))
+			return;
+		m_panAttack = m_panAttack || attack;
+	}
+	GameMessage *order = TheMessageStream->appendMessage(m_panAttack ?
+		GameMessage::MSG_DO_ATTACKMOVETO : GameMessage::MSG_DO_MOVETO);
+	order->appendLocationArgument(point);
+	order->appendBooleanArgument(FALSE);
+	m_panGoal = point;
+	m_panLastOrder = now;
+}
+#endif
+
 GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessage *msg)
 {
 	GameMessageDisposition disp = KEEP_MESSAGE;
 
 	if(	!TheInGameUI->getInputEnabled() )
 	{
+#if RTS_ZEROHOUR
+		m_panActive = m_panRightDown = m_panUsedLeft = m_panUsedRight = FALSE;
+#endif
 		//Keep the message so the other translators (WindowXlat) can handle.
 		if( m_dragSelecting )
 		{
@@ -389,6 +478,17 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 	}
 
 	GameMessage::Type t = msg->getType();
+#if RTS_ZEROHOUR
+	if (t == GameMessage::MSG_FRAME_TICK && m_panActive && TheMouse)
+		updatePanCommand(TheMouse->getMouseStatus()->pos, FALSE);
+	if (t == GameMessage::MSG_META_STOP || t == GameMessage::MSG_META_OPTIONS)
+		m_panActive = FALSE;
+	if (m_panUsedLeft && (t == GameMessage::MSG_MOUSE_LEFT_CLICK || t == GameMessage::MSG_MOUSE_LEFT_DOUBLE_CLICK))
+	{
+		m_panUsedLeft = FALSE;
+		return DESTROY_MESSAGE;
+	}
+#endif
 	switch (t)
 	{
 		case GameMessage::MSG_META_BEGIN_FORCEATTACK:
@@ -564,6 +664,10 @@ GameMessageDisposition SelectionTranslator::onRawMousePosition(MAYBE_UNUSED cons
 	// modifier appears to be unused, and the argument doesn't exist.  jba.
 	//Int modifier = msg->getArgument( 1 )->integer;
 
+#if RTS_ZEROHOUR
+	if (m_panUsedLeft && m_leftMouseButtonIsDown)
+		return KEEP_MESSAGE;
+#endif
 	if (m_leftMouseButtonIsDown)
 	{
 		ICoord2D delta;
@@ -1142,12 +1246,26 @@ GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonDown(MAYBE_UNUSE
 	// cannot actually start area selection yet - have to wait for cursor to move a bit
 	m_leftMouseButtonIsDown = true;
 	m_leftMouseDownAnchor = msg->getArgument( 0 )->pixel;
+#if RTS_ZEROHOUR
+	m_panUsedLeft = FALSE;
+	if (m_panRightDown)
+		updatePanCommand(m_leftMouseDownAnchor, TRUE);
+#endif
 
 	return KEEP_MESSAGE;
 }
 
 GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonUp(MAYBE_UNUSED const GameMessage *msg)
 {
+#if RTS_ZEROHOUR
+	m_panActive = FALSE;
+	if (m_panUsedLeft && m_panAttack)
+	{
+		TheInGameUI->clearArmedMoveMode();
+		if (TheInGameUI->getGUICommand() && TheInGameUI->getGUICommand()->getCommandType() == GUI_COMMAND_ATTACK_MOVE)
+			TheInGameUI->setGUICommand(nullptr);
+	}
+#endif
 	m_leftMouseButtonIsDown = FALSE;
 
 	if (m_dragSelecting) {
@@ -1196,6 +1314,12 @@ GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonUp(MAYBE_UNUSED 
 
 GameMessageDisposition SelectionTranslator::onRawMouseRightButtonDown(MAYBE_UNUSED const GameMessage *msg)
 {
+#if RTS_ZEROHOUR
+	m_panRightDown = TRUE;
+	m_panUsedRight = FALSE;
+	if (m_leftMouseButtonIsDown)
+		updatePanCommand(msg->getArgument(0)->pixel, TRUE);
+#endif
 	// There are three ways in which we can ignore this as a deselect:
 	// 1) 2-D position on screen
 	// 2) Time has exceeded the time which we allow for this to be a click.
@@ -1209,6 +1333,14 @@ GameMessageDisposition SelectionTranslator::onRawMouseRightButtonDown(MAYBE_UNUS
 
 GameMessageDisposition SelectionTranslator::onRawMouseRightButtonUp(MAYBE_UNUSED const GameMessage *msg)
 {
+#if RTS_ZEROHOUR
+	m_panRightDown = m_panActive = FALSE;
+	if (m_panUsedRight)
+	{
+		m_panUsedRight = FALSE;
+		return KEEP_MESSAGE;
+	}
+#endif
 	const ICoord2D anchor = msg->getArgument( 0 )->pixel;
 	const UnsignedInt timeMs = (UnsignedInt) msg->getArgument( 2 )->integer;
 	const Coord3D cameraPos = TheTacticalView->getPosition();

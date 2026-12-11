@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Keep classic ground commands active during right-button camera scrolling
+
+In classic controls with Drag to Face disabled, hold either mouse button first and then hold both over navigable ground. The camera keeps scrolling and selected units steer with the pointer. Attack Move switches the held order to an attack move. Each change uses an ordinary recorded order, with a minimum interval of 120 ms and a minimum displacement of three world units. The right release preserves selection. Single-button dragging and the enabled Drag to Face binding keep their native behavior.
