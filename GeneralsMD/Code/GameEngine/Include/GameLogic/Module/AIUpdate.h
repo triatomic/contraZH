@@ -665,6 +665,8 @@ public:
 
 	// TheSuperHackers @feature Hold Fire stance -- suppresses automatic target acquisition,
 	// while still allowing explicitly commanded attacks.
+	void stopAutomaticFire() { m_stoppedFire = TRUE; }
+	Bool isFireSuppressedByStop() const;
 	Bool isHoldingFire() const { return m_isHoldingFire; }	///< is this object itself holding fire?
 	void setHoldingFire( Bool holding );										///< set the hold fire stance (logic side only!)
 	Bool isFireSuppressedByHoldFire() const;								///< are we, or any container we are inside of, holding fire?
@@ -942,6 +944,7 @@ private:
 	UnsignedInt		m_nextMoodCheckTime;
 	// TheSuperHackers @feature Hold Fire stance. True when this object will not auto-acquire targets.
 	Bool					m_isHoldingFire;
+	Bool m_stoppedFire;
 	WeaponSlotType	m_queuedShotsSlot;
 	Int						m_queuedShotsLeft;
 	Coord3D				m_queuedShotsPos;

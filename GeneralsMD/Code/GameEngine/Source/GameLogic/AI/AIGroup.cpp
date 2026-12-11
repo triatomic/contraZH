@@ -2473,6 +2473,10 @@ void AIGroup::groupIdle(CommandSourceType cmdSource)
 		AIUpdateInterface *ai = obj->getAIUpdateInterface();
 		if (ai)
 		{
+			if (cmdSource == CMD_FROM_PLAYER)
+			{
+				ai->stopAutomaticFire();
+			}
 			ai->aiIdle(cmdSource);
 			TheCommandSequence->clearObjectCommand(*i);
 

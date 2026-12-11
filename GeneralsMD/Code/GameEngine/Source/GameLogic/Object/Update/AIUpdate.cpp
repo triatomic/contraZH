@@ -387,6 +387,7 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_nextMoodCheckTime = 0;
 	// TheSuperHackers @feature Hold Fire always starts off.
 	m_isHoldingFire = FALSE;
+	m_stoppedFire = FALSE;
 	m_queuedShotsSlot = PRIMARY_WEAPON;
 	m_queuedShotsLeft = 0;
 	m_queuedShotsPos.zero();
@@ -3780,6 +3781,14 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
 
+	if (parms->m_cmdSource == CMD_FROM_PLAYER &&
+		(parms->m_cmd == AICMD_ATTACK_OBJECT || parms->m_cmd == AICMD_FORCE_ATTACK_OBJECT ||
+		 parms->m_cmd == AICMD_ATTACK_POSITION || parms->m_cmd == AICMD_ATTACKMOVE_TO_POSITION ||
+		 parms->m_cmd == AICMD_ATTACK_AREA || parms->m_cmd == AICMD_ATTACK_TEAM))
+	{
+		m_stoppedFire = FALSE;
+	}
+
 	if (PathTuning::GoalTaken)
 		m_goalTakenPending = FALSE;	// "goaltaken": a new order drops a noted re-aim
 
@@ -5523,9 +5532,22 @@ void AIUpdateInterface::setHoldingFire( Bool holding )
  * holding fire itself, or because something it is contained within is holding fire
  * (so passengers of a held transport stay silent too).
  */
+Bool AIUpdateInterface::isFireSuppressedByStop() const
+{
+	for (const Object *unit = getObject(); unit; unit = unit->getContainedBy())
+	{
+		const AIUpdateInterface *ai = unit->getAI();
+		if (ai && ai->m_stoppedFire)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 Bool AIUpdateInterface::isFireSuppressedByHoldFire( void ) const
 {
-	if( m_isHoldingFire )
+	if( m_isHoldingFire || m_stoppedFire )
 		return TRUE;
 
 	// Walk up the containment chain. Containers with no AI (eg. garrisonable buildings)
@@ -5535,7 +5557,7 @@ Bool AIUpdateInterface::isFireSuppressedByHoldFire( void ) const
 			 container = container->getContainedBy() )
 	{
 		const AIUpdateInterface *containerAI = container->getAI();
-		if( containerAI && containerAI->isHoldingFire() )
+		if( containerAI && (containerAI->isHoldingFire() || containerAI->m_stoppedFire) )
 			return TRUE;
 	}
 
@@ -5549,6 +5571,10 @@ Bool AIUpdateInterface::isFireSuppressedByHoldFire( void ) const
 Bool AIUpdateInterface::isRetaliationAllowed( void ) const
 {
 	// nearly every template allows retaliation, so answer without walking containment
+	if (isFireSuppressedByStop())
+	{
+		return FALSE;
+	}
 	if( getAIUpdateModuleData()->m_holdFireAllowsRetaliation )
 		return TRUE;
 
@@ -6647,7 +6673,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 103;
+	const XferVersion currentVersion = 104;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
   XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
@@ -6657,7 +6683,11 @@ void AIUpdateInterface::xfer( Xfer *xfer )
   }
   if (m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed())
   {
-    version = currentVersion;
+    version = 103;
+  }
+  if (m_stoppedFire)
+  {
+    version = 104;
   }
   xfer->xferVersion( &version, currentVersion );
 
@@ -6975,7 +7005,14 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	{
 		m_upgradedLocomotorSet = LOCOMOTORSET_NORMAL_UPGRADED;
 	}
-
+	if (version >= 104)
+	{
+		xfer->xferBool(&m_stoppedFire);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		m_stoppedFire = FALSE;
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
