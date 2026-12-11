@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep auto-fill boarding assignments with their original transports
+
+Auto-fill reserves each recruited infantry unit for one transport. An existing boarding order for another transport takes priority. An unqueued auto-fill stops a moving carrier once it finds its first recruit and clears older commands from the newly assigned soldiers.
