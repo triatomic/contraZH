@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Preview the rally point and route together on a completed click
+
+Locally controlled producers preview the last accepted ground click while the simulation processes it. The HUD flag and the waypoint renderer share the same position. An acknowledged order retires the preview, and an expired or rejected order falls back to the authoritative destination. The input translator still decides whether the gesture was a click or an area selection. No network messages or save fields change.

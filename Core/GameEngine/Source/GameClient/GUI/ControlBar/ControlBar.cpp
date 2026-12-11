@@ -1188,6 +1188,9 @@ ControlBar::ControlBar()
 	m_currentSelectedDrawable = nullptr;
 	m_currContext = CB_CONTEXT_NONE;
 	m_rallyPointDrawableIDs.clear();
+#ifdef RTS_ZEROHOUR
+	m_pendingRallies.clear();
+#endif
 	m_displayedConstructPercent = -1.0f;
 	m_displayedOCLTimerSeconds = 0;
 	m_displayedQueueCount = 0;
@@ -1331,6 +1334,9 @@ void ControlBar::adoptFrom( ControlBar *from )
 
 	// the old bar never destroys its markers, so the new one takes them over and replaces them
 	m_rallyPointDrawableIDs.swap( from->m_rallyPointDrawableIDs );
+#ifdef RTS_ZEROHOUR
+	m_pendingRallies.swap(from->m_pendingRallies);
+#endif
 
 	// queue orders still on their way to the logic side
 	m_multiSelectQueueCache = from->m_multiSelectQueueCache;
@@ -1636,6 +1642,9 @@ void ControlBar::reset()
 	m_sentFocusGroup.clear();
 	// do not destroy the rally drawables, they get destroyed with everything else during a reset
 	m_rallyPointDrawableIDs.clear();
+#ifdef RTS_ZEROHOUR
+	m_pendingRallies.clear();
+#endif
 	if(m_radarAttackGlowWindow)
 		m_radarAttackGlowWindow->winEnable(TRUE);
 	m_radarAttackGlowOn = FALSE;
@@ -1727,6 +1736,9 @@ void ControlBar::update()
 {
 	if (TheGlobalData->m_headless)
 		return;
+#ifdef RTS_ZEROHOUR
+	retireRallyPreviews();
+#endif
 	getStarImage();
 	updateRadarAttackGlow();
 	if(m_controlBarSchemeManager)
@@ -3544,6 +3556,57 @@ void ControlBar::setPortraitByObject( Object *obj )
 }
 
 // ------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+void ControlBar::previewRallyPoint(Object *source, const Coord3D &position)
+{
+	if (!source || !source->isLocallyControlled() || !source->getObjectExitInterface())
+		return;
+	markUIDirty();
+	for (PendingRally &preview : m_pendingRallies)
+	{
+		if (preview.producer == source->getID())
+		{
+			preview.position = position;
+			preview.frame = TheGameClient->getFrame();
+			return;
+		}
+	}
+	m_pendingRallies.push_back({source->getID(), position, TheGameClient->getFrame()});
+}
+
+const Coord3D *ControlBar::displayedRallyPoint(Object *source) const
+{
+	if (!source || source->isEffectivelyDead() || !source->getObjectExitInterface())
+		return nullptr;
+	if (source->isLocallyControlled())
+	{
+		for (const PendingRally &preview : m_pendingRallies)
+			if (preview.producer == source->getID())
+				return &preview.position;
+	}
+	return source->getObjectExitInterface()->getRallyPoint();
+}
+
+void ControlBar::retireRallyPreviews()
+{
+	for (auto it = m_pendingRallies.begin(); it != m_pendingRallies.end(); )
+	{
+		Object *source = TheGameLogic->findObjectByID(it->producer);
+		ExitInterface *exit = source ? source->getObjectExitInterface() : nullptr;
+		const Coord3D *pos = exit ? exit->getRallyPoint() : nullptr;
+		if (!exit || source->isEffectivelyDead() || !source->isLocallyControlled() ||
+			TheGameClient->getFrame() - it->frame > 120 ||
+			(pos && fabsf(pos->x - it->position.x) < 0.1f && fabsf(pos->y - it->position.y) < 0.1f))
+		{
+			it = m_pendingRallies.erase(it);
+			markUIDirty();
+		}
+		else
+			++it;
+	}
+}
+#endif
+
 /** Show a rally point marker at the world location specified.  If no location is specified
 	* any marker that we might have visible is hidden */
 // ------------------------------------------------------------------------------------------------

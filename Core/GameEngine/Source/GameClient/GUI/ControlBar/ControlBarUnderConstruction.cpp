@@ -96,7 +96,11 @@ void ControlBar::populateUnderConstruction( Object *objectUnderConstruction )
 	// and show the rally point, if it should have one,
 	ExitInterface *exit = objectUnderConstruction->getObjectExitInterface();
 	if( exit )
+#ifdef RTS_ZEROHOUR
+		showRallyPoint(displayedRallyPoint(objectUnderConstruction));
+#else
 		showRallyPoint( exit->getRallyPoint() );
+#endif
 
 
 }

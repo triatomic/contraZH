@@ -2678,6 +2678,9 @@ GameMessage::Type CommandTranslator::handleSetRallyPointCommand( const Coord3D *
 				GameMessage *newMsg = TheMessageStream->appendMessage(msgType);
 				newMsg->appendObjectIDArgument(draw->getObject()->getID());
 				newMsg->appendLocationArgument(*pos);
+#ifdef RTS_ZEROHOUR
+				TheControlBar->previewRallyPoint(draw->getObject(), *pos);
+#endif
 			}
 		}
 	} else if (type == DO_HINT) {
