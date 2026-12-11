@@ -97,6 +97,8 @@ public:
 	// our own public module methods
 
 protected:
+	Bool canAffect(Object *target) const;
+	Bool hasEffectUpgrade() const;
 
 	virtual void removeAllInfluence();			///< remove any influence we had on all objects we've affected
 	virtual void doScan();									///< do a scan

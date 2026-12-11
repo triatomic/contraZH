@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep propaganda bonuses consistent across garrisons
+
+A propaganda tower tracks eligible recipients at their occupied location. Moving between overlapping propaganda areas preserves the strongest applicable benefit. A shared tunnel interior limits the effect to its occupants.
