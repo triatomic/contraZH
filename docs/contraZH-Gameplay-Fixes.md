@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep a mobile supply crew at its working pile until reassigned
+
+A mobile GLA supply stash assigns newly trained workers to its own crew. Workers can start collecting on exit. Once a pile is in use, moving the stash leaves the workers gathering there. They deliver to a suitable stationary depot, and manual movement, building, repair or docking releases the old assignment.
