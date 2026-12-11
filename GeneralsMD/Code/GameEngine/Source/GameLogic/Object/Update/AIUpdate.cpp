@@ -5880,6 +5880,46 @@ private:
 Object *AIUpdateInterface::getHigherPriorityAircraft(const Object *groundTarget)
 {
 	Object *obj = getObject();
+	const Player *player = obj->getControllingPlayer();
+	if (player && player->getPlayerType() == PLAYER_HUMAN)
+	{
+		if (groundTarget->isAirborneTarget() || isFireSuppressedByHoldFire() ||
+			obj->testStatus(OBJECT_STATUS_IS_USING_ABILITY))
+		{
+			return nullptr;
+		}
+		const BodyModuleInterface *body = obj->getBodyModule();
+		const UnsignedInt *lastHit = body ? body->getLastDamageTimestamp() : nullptr;
+		if (!lastHit || TheGameLogic->getFrame() - *lastHit > LOGICFRAMES_PER_SECOND)
+		{
+			return nullptr;
+		}
+		const DamageInfo *damage = body->getLastDamageInfo();
+		Object *attacker = damage ? TheGameLogic->findObjectByID(damage->in.m_sourceID) : nullptr;
+		if (!attacker || attacker->isEffectivelyDead() || !attacker->isAirborneTarget() ||
+			obj->getRelationship(attacker) != ENEMIES ||
+			attacker->getShroudedStatus(player->getPlayerIndex()) != OBJECTSHROUD_CLEAR)
+		{
+			return nullptr;
+		}
+		PartitionFilterStealthedAndUndetected detected(obj, false);
+		if (!static_cast<PartitionFilter &>(detected).allow(attacker))
+		{
+			return nullptr;
+		}
+		for (Int i = 0; i < WEAPONSLOT_COUNT; ++i)
+		{
+			const WeaponSlotType slot = static_cast<WeaponSlotType>(i);
+			const Weapon *weapon = obj->getWeaponInWeaponSlot(slot);
+			if (weapon && (weapon->getAntiMask() & WEAPON_ANTI_AIRBORNE_VEHICLE) &&
+				weapon->isWithinAttackRange(obj, attacker) &&
+				obj->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, attacker, CMD_FROM_AI, slot) == ATTACKRESULT_POSSIBLE)
+			{
+				return attacker;
+			}
+		}
+		return nullptr;
+	}
 	const AttackPriorityInfo *priorities = getAttackInfo();
 	if (obj->getControllingPlayer()->getPlayerType() != PLAYER_COMPUTER || !priorities ||
 		priorities == TheScriptEngine->getDefaultAttackInfo() ||
