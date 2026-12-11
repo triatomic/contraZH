@@ -334,4 +334,4 @@ for complete power, EVA event and cursor examples.
 
 ### Fade and rotate ground confirmations for move, attack, guard and capture
 
-The newest order shows one terrain-following marker: green for move, red for attack, white for guard and a yellow pennant for capture. Repeated orders preserve rotation. The marker slows and fades smoothly during the last 0.8 seconds of its 1.5-second lifetime. A depth-tested line uses the game renderer on ground, bridges and water. The feedback requires no additional textures.
+The newest order shows one terrain-following marker: green for move, red for attack, white for guard and a yellow pennant for capture. Repeated orders preserve rotation. The marker slows and fades smoothly during the last 0.8 seconds of its 1.5-second lifetime. The optional data overlay supplies the original v152 models and capture pennant. A terrain-following line provides feedback if that order has no art installed.

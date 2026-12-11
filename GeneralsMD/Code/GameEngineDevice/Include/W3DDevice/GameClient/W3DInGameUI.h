@@ -84,6 +84,11 @@ protected:
 	void drawFacingDragAngle();						///< drag-to-face: the placement ring/arrow at the chord point
 
     class SegmentedLineClass *m_orderMarker = nullptr;
+    RenderObjClass *m_orderArt = nullptr;
+    HAnimClass *m_orderAnimation = nullptr;
+    Int m_orderArtKind = -1;
+    void removeOrderArt();
+    Bool drawOrderArt(UnsignedInt now);
 	RenderObjClass *m_buildingPlacementAnchor;
 	RenderObjClass *m_buildingPlacementArrow;
 	RenderObjClass *m_facingDragAnchor;	///< own copies, so building placement keeps its own
