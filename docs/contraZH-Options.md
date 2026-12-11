@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Preview support auras during placement and building construction
+
+Show local healing and propaganda radii on the placement ghost and on a selected friendly foundation, including a structure with no attack weapon. A foundation also shows the reach of its currently available combat weapon. The rings follow terrain and respect the defensive range option. Global healing and inactive upgrades contribute no local radius.
