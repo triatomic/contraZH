@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Anchor the white rally flag and its line to the map surface
+
+Rally markers use the terrain or bridge layer and stay above water. Their indicator and glowing route are white during day and night. Restore the shared line renderer after each rally so outpost paths retain their own styling. The change is visual and preserves the gameplay destination and the native route geometry.

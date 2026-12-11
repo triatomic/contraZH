@@ -584,8 +584,16 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
 					WW3D::Render(*m_waypointNodeRobj,localRinfo); //The little hockey puck
 
 
+					// The listening outpost and rally routes share the same line object.
+					ShaderClass rallyShader = ShaderClass::_PresetAdditiveShader;
+					rallyShader.Set_Depth_Compare(ShaderClass::PASS_LEQUAL);
+					rallyShader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+					m_line->Set_Shader(rallyShader);
+					m_line->Set_Color(Vector3(1.0f, 1.0f, 1.0f));
+					m_line->Set_Width(1.5f);
 					m_line->Set_Points( numPoints, points );
 					m_line->Render( localRinfo );
+					setDefaultLineStyle();
 
 				}
 

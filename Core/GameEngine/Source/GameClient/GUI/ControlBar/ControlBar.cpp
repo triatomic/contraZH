@@ -3594,6 +3594,17 @@ void ControlBar::showRallyPoint(const Coord3D* loc)
 	marker->setDrawableStatus(DRAWABLE_STATUS_NO_SAVE);
 	m_rallyPointDrawableIDs.push_back(marker->getID());
 
+#ifdef RTS_ZEROHOUR
+	Coord3D anchor = *loc;
+	const PathfindLayerEnum layer = TheTerrainLogic->getLayerForDestination(loc);
+	anchor.z = TheTerrainLogic->getLayerHeight(loc->x, loc->y, layer);
+	Real waterZ = 0.0f;
+	if (TheTerrainLogic->isUnderwater(loc->x, loc->y, &waterZ))
+	{
+		anchor.z = max(anchor.z, waterZ);
+	}
+	marker->setPosition(&anchor);
+#else
 	// Adapt position to water height if under water
 	Real waterZ{ 0 };
 	if (TheTerrainLogic->isUnderwater(loc->x, loc->y, &waterZ)) {
@@ -3605,8 +3616,12 @@ void ControlBar::showRallyPoint(const Coord3D* loc)
 		// set the position of the rally point drawble to the position passed in
 		marker->setPosition(loc);
 	}
+#endif
 	marker->setOrientation(TheGlobalData->m_downwindAngle); // To blow down wind -- ML
 
+#ifdef RTS_ZEROHOUR
+	marker->setIndicatorColor(GameMakeColor(255, 255, 255, 255));
+#else
 	// set the marker colors to that of the local player
 	Player* player = getCurrentlyViewedPlayer();
 	if (player)
@@ -3616,6 +3631,7 @@ void ControlBar::showRallyPoint(const Coord3D* loc)
 		else
 			marker->setIndicatorColor(player->getPlayerColor());
 	}
+#endif
 }
 
 // ------------------------------------------------------------------------------------------------
