@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep firing passengers on their transport’s explicit target
+
+When the player targets an enemy with a transport, eligible passengers and attached guns use the same target as soon as they can fire. The carrier periodically checks newly available firing ports. Repeated checks preserve the aim and reload cycle of a passenger already attacking that target.
