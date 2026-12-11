@@ -4519,6 +4519,12 @@ void Drawable::drawProgress( const IRegion2D *healthBarRegion )
 
 	const Object* obj = getObject();
 
+	// Keep GLA recovery wreck lifetimes without a floating progress bar.
+	if (obj->isKindOf(KINDOF_INERT) && strstr(obj->getTemplate()->getName().str(), "RecycleCrate") != nullptr)
+	{
+		return;
+	}
+
 	//if (!(
 	//			TheGlobalData->m_showObjectHealth &&
 	//			(isSelected() || (TheInGameUI && (TheInGameUI->getMousedOverDrawableID() == getID())))

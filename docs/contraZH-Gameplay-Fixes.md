@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Hide the lifetime bar on GLA salvage wrecks
+
+GLA recycling wrecks retain their expiry and recovery logic. The floating progress bar no longer exposes the remaining lifetime of these inert objects.
