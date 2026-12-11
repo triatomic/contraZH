@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show cast and weapon ranges when hovering a command
+
+Hover a fire-weapon or special-power button to preview the reach of matching selected units. Armed targeting keeps the preview while the pointer moves onto the map. A targeted power retains its configured impact decal at the cursor. An ordinary Attack or movement command has no hover ring. Only the local player’s visible units contribute.

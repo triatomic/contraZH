@@ -205,6 +205,12 @@ class SpecialAbilityUpdate : public SpecialPowerUpdateModule
 
 public:
 
+    virtual Real getCastPreviewRange(const SpecialPowerTemplate *power) const override
+    {
+        const SpecialAbilityUpdateModuleData *data = getSpecialAbilityUpdateModuleData();
+        return data->m_specialPowerTemplate == power ? data->m_startAbilityRange : 0.0f;
+    }
+
 	SpecialAbilityUpdate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
