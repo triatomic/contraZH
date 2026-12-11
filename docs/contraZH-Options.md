@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Finish menu transitions immediately during a match
+
+Opening and closing an in-match menu completes its transition immediately, including the return to battle. Menu transitions in the front end retain their timing.
