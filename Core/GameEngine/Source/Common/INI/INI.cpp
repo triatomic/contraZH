@@ -721,8 +721,9 @@ UnsignedInt INI::load( AsciiString filename, INILoadType loadType, Xfer *pXfer, 
 					} catch (...) {
 						DEBUG_CRASH(("Error parsing block '%s' in INI file '%s'", token, m_filename.str()) );
 						char buff[1024];
-						snprintf(buff, ARRAY_SIZE(buff), "Error parsing INI file '%s' (Line: '%s')\n",
-							m_filename.str(), currentLine.str());
+						const AsciiString archivePath = TheFileSystem->getArchivePath(m_filename.str());
+						snprintf(buff, ARRAY_SIZE(buff), "Error parsing INI file '%s' from '%s' (Line: '%s')\n",
+							m_filename.str(), archivePath.isEmpty() ? "loose file" : archivePath.str(), currentLine.str());
 
 						throw INIException(buff);
 					}
