@@ -79,8 +79,17 @@ static Bool tryQuickCast( const CommandButton *commandButton )
 	if( commandButton == nullptr || TheGlobalData == nullptr )
 		return FALSE;
 
-	if( TheGlobalData->m_castMode == CastMode_Normal )
-		return FALSE;
+    Bool queuedCapture = FALSE;
+#ifdef RTS_ZEROHOUR
+    const SpecialPowerTemplate *power = commandButton->getSpecialPowerTemplate();
+    queuedCapture = TheKeyboard && TheKeyboard->isShift() && power &&
+        (power->getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING ||
+         power->getSpecialPowerType() == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING);
+#endif
+    if (TheGlobalData->m_castMode == CastMode_Normal && !queuedCapture)
+    {
+        return FALSE;
+    }
 
 	// only from a hotkey -- see the note above
 	if( !HotKeyManager::isExecutingHotKey() )
@@ -139,7 +148,7 @@ static Bool tryQuickCast( const CommandButton *commandButton )
 	// TheSuperHackers @feature If the ability is still recharging, remember the cast and let
 	// InGameUI fire it the moment the logic side says it is ready, rather than throwing the
 	// input away. The cooldown itself is untouched -- this only stops the press being wasted.
-	if( commandButton->getSpecialPowerTemplate() )
+	if( !queuedCapture && commandButton->getSpecialPowerTemplate() )
 	{
 		Drawable *draw = TheInGameUI->getFirstSelectedDrawable();
 		Object *source = draw ? draw->getObject() : nullptr;

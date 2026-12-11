@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Resolve queued mobile abilities after reaching a point in fog
+
+Shift-clicking ground with an object-targeted mobile ability queues a visible-target search at that point. Shift plus the capture hotkey uses the same path. A hidden area is approached with an ordinary cancellable waypoint. At execution the unit rechecks its configured power, target relationship, detection, shroud, science and normal action rules. An empty area is skipped. Single-point ground powers can also be queued into fog. The saved queue stores the destination without a hidden target ID.
