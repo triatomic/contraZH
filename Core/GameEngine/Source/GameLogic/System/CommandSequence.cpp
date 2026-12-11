@@ -1278,9 +1278,29 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 		{
 			const SpecialPowerTemplate *spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID(cmdNode->m_specialPowerID);
 			SpecialPowerModuleInterface* mod = obj->getSpecialPowerModule(spTemplate);
+#ifdef RTS_ZEROHOUR
+            if (mod && ai && !mod->isReadyForCommand(cmdNode->m_specialOptions) &&
+                (mod->getReadyFrame() > TheGameLogic->getFrame() || mod->isWaitingForShots()))
+            {
+                obj->setCommandVerifyStatus(STATUS_WAITING_FOR_POWER_RECHARGE);
+                return;
+            }
+            if (!mod || (spTemplate->getRequiredScience() != SCIENCE_INVALID &&
+                !obj->getControllingPlayer()->hasScience(spTemplate->getRequiredScience())))
+            {
+                break;
+            }
+#else
 			if (!mod || !mod->isReady())
 				break;
+#endif
 
+#ifdef RTS_ZEROHOUR
+            if (!TheActionManager->canDoSpecialPower(obj, spTemplate, cmdSource, cmdNode->m_specialOptions))
+            {
+                break;
+            }
+#endif
 			mod->doSpecialPower(cmdNode->m_specialOptions);
 			obj->friend_setUndetectedDefector(FALSE);// My secret is out
 
@@ -1291,8 +1311,22 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 		{
 			const SpecialPowerTemplate *spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID(cmdNode->m_specialPowerID);
 			SpecialPowerModuleInterface *mod = obj->getSpecialPowerModule(spTemplate);
+#ifdef RTS_ZEROHOUR
+            if (mod && ai && !mod->isReadyForCommand(cmdNode->m_specialOptions) &&
+                (mod->getReadyFrame() > TheGameLogic->getFrame() || mod->isWaitingForShots()))
+            {
+                obj->setCommandVerifyStatus(STATUS_WAITING_FOR_POWER_RECHARGE);
+                return;
+            }
+            if (!mod || (spTemplate->getRequiredScience() != SCIENCE_INVALID &&
+                !obj->getControllingPlayer()->hasScience(spTemplate->getRequiredScience())))
+            {
+                break;
+            }
+#else
 			if (!mod || !mod->isReady())
 				break;
+#endif
 
 			Coord3D unitLoc = cmdNode->m_loc;
 
@@ -1305,6 +1339,12 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 				unitLoc = it->second;
 			}
 
+#ifdef RTS_ZEROHOUR
+            if (!TheActionManager->canDoSpecialPowerAtLocation(obj, &unitLoc, cmdSource, spTemplate, nullptr, cmdNode->m_specialOptions))
+            {
+                break;
+            }
+#endif
 			mod->doSpecialPowerAtLocation(&unitLoc, cmdNode->m_angle, cmdNode->m_specialOptions);
 
 			obj->friend_setUndetectedDefector(FALSE);// My secret is out
@@ -1320,9 +1360,29 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 			const SpecialPowerTemplate* spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID(cmdNode->m_specialPowerID);
 			SpecialPowerModuleInterface* mod = obj->getSpecialPowerModule(spTemplate);
 			
+#ifdef RTS_ZEROHOUR
+            if (mod && ai && !mod->isReadyForCommand(cmdNode->m_specialOptions) &&
+                (mod->getReadyFrame() > TheGameLogic->getFrame() || mod->isWaitingForShots()))
+            {
+                obj->setCommandVerifyStatus(STATUS_WAITING_FOR_POWER_RECHARGE);
+                return;
+            }
+            if (!mod || (spTemplate->getRequiredScience() != SCIENCE_INVALID &&
+                !obj->getControllingPlayer()->hasScience(spTemplate->getRequiredScience())))
+            {
+                break;
+            }
+#else
 			if (!mod || !mod->isReady())
 				break;
+#endif
 
+#ifdef RTS_ZEROHOUR
+            if (!TheActionManager->canDoSpecialPowerAtObject(obj, target, cmdSource, spTemplate, cmdNode->m_specialOptions))
+            {
+                break;
+            }
+#endif
 			mod->doSpecialPowerAtObject(target, cmdNode->m_specialOptions);
 			obj->friend_setUndetectedDefector(FALSE);// My secret is out
 
