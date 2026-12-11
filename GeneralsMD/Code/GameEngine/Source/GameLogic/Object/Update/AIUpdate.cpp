@@ -3780,6 +3780,16 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
 
+	if (parms->m_cmdSource == CMD_FROM_PLAYER &&
+		(parms->m_cmd == AICMD_MOVE_TO_POSITION || parms->m_cmd == AICMD_MOVE_TO_OBJECT ||
+		 parms->m_cmd == AICMD_ATTACK_OBJECT || parms->m_cmd == AICMD_FORCE_ATTACK_OBJECT ||
+		 parms->m_cmd == AICMD_ATTACK_POSITION || parms->m_cmd == AICMD_ATTACKMOVE_TO_POSITION))
+	{
+		// TheSuperHackers @bugfix A replacement destination can be reachable while the old path is waiting for a retry.
+		m_pathTimestamp = 0;
+		setQueueForPathTime(0);
+	}
+
 	if (PathTuning::GoalTaken)
 		m_goalTakenPending = FALSE;	// "goaltaken": a new order drops a noted re-aim
 
