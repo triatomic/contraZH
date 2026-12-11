@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Preserve an active tunnel evacuation order
+
+When automatic evacuation runs again, a passenger already leaving through a live enabled tunnel keeps its exit order. The evacuation pass still gives an order to every other passenger, and direct manual evacuation can replace the existing order.
