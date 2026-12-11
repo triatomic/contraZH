@@ -3955,6 +3955,9 @@ void W3DModelDraw::setSelectionDecal(Bool enable, Real radius, Color color, Bool
 		decalInfo.m_footprintIsCircle = geometry.getGeomType() != GEOMETRY_BOX;
 		decalInfo.m_footprintMajor = geometry.getMajorRadius();
 		decalInfo.m_footprintMinor = geometry.getMinorRadius();
+#ifdef RTS_ZEROHOUR
+		decalInfo.m_roundedBuilding = obj->isKindOf(KINDOF_STRUCTURE);
+#endif
 	}
 	else
 	{
