@@ -129,6 +129,9 @@ static Bool tryQuickCast( const CommandButton *commandButton )
 		// Superweapons are excluded on purpose: firing one at an unintended spot cannot be
 		// undone, and the stray keypress that does it is easy to make.
 		case GUI_COMMAND_SPECIAL_POWER:
+            if (queuedCapture)
+                break;
+            return FALSE;
 		case GUI_COMMAND_SPECIAL_POWER_FROM_SHORTCUT:
 			return FALSE;
 
