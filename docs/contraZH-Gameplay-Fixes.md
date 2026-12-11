@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Retry a stalled builder at another accessible work position
+
+A dozer or worker that cannot reach a construction or repair position tries another point around the foundation after three seconds without progress. The retry keeps the original build or repair order and survives save/load.
