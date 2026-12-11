@@ -1,0 +1,1613 @@
+--- a/window/controlbar.wnd
++++ b/window/controlbar.wnd
+@@ -6,7 +6,7 @@
+ ENDLAYOUTBLOCK
+ WINDOW
+   WINDOWTYPE = USER;
+-  SCREENRECT = UPPERLEFT: 0 732,
++  SCREENRECT = UPPERLEFT: 0 720,
+                BOTTOMRIGHT: 1920 1080,
+                CREATIONRESOLUTION: 1920 1080;
+   NAME = "ControlBar.wnd:ControlBarParent";
+@@ -170,7 +170,7 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1625 870,
++    SCREENRECT = UPPERLEFT: 1551 818,
+                  BOTTOMRIGHT: 1920 1080,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "ControlBar.wnd:ControlBarProBlockInputUpgrades";
+@@ -187,8 +187,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1821 794,
+-                 BOTTOMRIGHT: 1920 870,
++    SCREENRECT = UPPERLEFT: 1796 722,
++                 BOTTOMRIGHT: 1920 818,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "ControlBar.wnd:ControlBarProBlockInputGenPowerButton";
+     STATUS = ENABLED;
+@@ -1931,8 +1931,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1880 923,
+-                 BOTTOMRIGHT: 1906 1063,
++    SCREENRECT = UPPERLEFT: 1870 884,
++                 BOTTOMRIGHT: 1902 1059,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "ControlBar.wnd:GeneralsExp";
+     STATUS = ENABLED+NOFOCUS;
+@@ -1978,8 +1978,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1875 887,
+-                 BOTTOMRIGHT: 1911 1071,
++    SCREENRECT = UPPERLEFT: 1864 839,
++                 BOTTOMRIGHT: 1909 1069,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "ControlBar.wnd:ExpBarForeground";
+     STATUS = ENABLED+IMAGE+NOFOCUS;
+@@ -2025,8 +2025,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1642 887,
+-                 BOTTOMRIGHT: 1871 1071,
++    SCREENRECT = UPPERLEFT: 1572 839,
++                 BOTTOMRIGHT: 1859 1069,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "ControlBar.wnd:RightHUD";
+     STATUS = ENABLED+NOFOCUS;
+@@ -2071,8 +2071,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = USER;
+-      SCREENRECT = UPPERLEFT: 1642 887,
+-                   BOTTOMRIGHT: 1871 1071,
++      SCREENRECT = UPPERLEFT: 1572 839,
++                   BOTTOMRIGHT: 1859 1069,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "ControlBar.wnd:ProductionQueueWindow";
+       STATUS = ENABLED+NOFOCUS+IMAGE;
+@@ -2117,8 +2117,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1795 1010,
+-                     BOTTOMRIGHT: 1870 1070,
++        SCREENRECT = UPPERLEFT: 1764 992,
++                     BOTTOMRIGHT: 1858 1068,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue09";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2164,8 +2164,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1719 1010,
+-                     BOTTOMRIGHT: 1794 1070,
++        SCREENRECT = UPPERLEFT: 1669 992,
++                     BOTTOMRIGHT: 1762 1068,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue08";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2211,8 +2211,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1643 1010,
+-                     BOTTOMRIGHT: 1718 1070,
++        SCREENRECT = UPPERLEFT: 1574 992,
++                     BOTTOMRIGHT: 1668 1068,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue07";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2258,8 +2258,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1795 949,
+-                     BOTTOMRIGHT: 1870 1009,
++        SCREENRECT = UPPERLEFT: 1764 916,
++                     BOTTOMRIGHT: 1858 991,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue06";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2305,8 +2305,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1719 949,
+-                     BOTTOMRIGHT: 1794 1009,
++        SCREENRECT = UPPERLEFT: 1669 916,
++                     BOTTOMRIGHT: 1762 991,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue05";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2352,8 +2352,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1643 949,
+-                     BOTTOMRIGHT: 1718 1009,
++        SCREENRECT = UPPERLEFT: 1574 916,
++                     BOTTOMRIGHT: 1668 991,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue04";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2399,8 +2399,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1795 888,
+-                     BOTTOMRIGHT: 1870 948,
++        SCREENRECT = UPPERLEFT: 1764 840,
++                     BOTTOMRIGHT: 1858 915,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue03";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2446,8 +2446,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1719 888,
+-                     BOTTOMRIGHT: 1794 948,
++        SCREENRECT = UPPERLEFT: 1669 840,
++                     BOTTOMRIGHT: 1762 915,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue02";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2493,8 +2493,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = PUSHBUTTON;
+-        SCREENRECT = UPPERLEFT: 1643 888,
+-                     BOTTOMRIGHT: 1718 948,
++        SCREENRECT = UPPERLEFT: 1574 840,
++                     BOTTOMRIGHT: 1668 915,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:ButtonQueue01";
+         STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -2542,8 +2542,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = USER;
+-      SCREENRECT = UPPERLEFT: 1642 887,
+-                   BOTTOMRIGHT: 1871 1071,
++      SCREENRECT = UPPERLEFT: 1572 839,
++                   BOTTOMRIGHT: 1859 1069,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "ControlBar.wnd:WinUnitSelected";
+       STATUS = ENABLED+NOFOCUS+IMAGE;
+@@ -2588,8 +2588,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = USER;
+-        SCREENRECT = UPPERLEFT: 1643 888,
+-                     BOTTOMRIGHT: 1794 1009,
++        SCREENRECT = UPPERLEFT: 1574 840,
++                     BOTTOMRIGHT: 1762 991,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:CameoWindow";
+         STATUS = ENABLED;
+@@ -2635,8 +2635,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = USER;
+-        SCREENRECT = UPPERLEFT: 1795 888,
+-                     BOTTOMRIGHT: 1870 948,
++        SCREENRECT = UPPERLEFT: 1764 840,
++                     BOTTOMRIGHT: 1858 915,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:UnitUpgrade1";
+         STATUS = ENABLED+IMAGE;
+@@ -2682,8 +2682,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = USER;
+-        SCREENRECT = UPPERLEFT: 1795 949,
+-                     BOTTOMRIGHT: 1870 1009,
++        SCREENRECT = UPPERLEFT: 1764 916,
++                     BOTTOMRIGHT: 1858 991,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:UnitUpgrade2";
+         STATUS = ENABLED+IMAGE;
+@@ -2729,8 +2729,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = USER;
+-        SCREENRECT = UPPERLEFT: 1795 1010,
+-                     BOTTOMRIGHT: 1870 1070,
++        SCREENRECT = UPPERLEFT: 1764 992,
++                     BOTTOMRIGHT: 1858 1068,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:UnitUpgrade3";
+         STATUS = ENABLED+IMAGE;
+@@ -2776,8 +2776,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = USER;
+-        SCREENRECT = UPPERLEFT: 1719 1010,
+-                     BOTTOMRIGHT: 1794 1070,
++        SCREENRECT = UPPERLEFT: 1669 992,
++                     BOTTOMRIGHT: 1762 1068,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:UnitUpgrade4";
+         STATUS = ENABLED+IMAGE;
+@@ -2823,8 +2823,8 @@
+       CHILD
+       WINDOW
+         WINDOWTYPE = USER;
+-        SCREENRECT = UPPERLEFT: 1643 1010,
+-                     BOTTOMRIGHT: 1718 1070,
++        SCREENRECT = UPPERLEFT: 1574 992,
++                     BOTTOMRIGHT: 1668 1068,
+                      CREATIONRESOLUTION: 1920 1080;
+         NAME = "ControlBar.wnd:UnitUpgrade5";
+         STATUS = ENABLED+IMAGE;
+@@ -5108,8 +5108,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = PUSHBUTTON;
+-    SCREENRECT = UPPERLEFT: 1664 8,
+-                 BOTTOMRIGHT: 1716 60,
++    SCREENRECT = UPPERLEFT: 1600 -260,
++                 BOTTOMRIGHT: 1665 -195,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "ControlBar.wnd:ButtonQueueBarSupport";
+     STATUS = ENABLED+IMAGE+NOFOCUS;
+--- a/data/ini/controlbarscheme.ini
++++ b/data/ini/controlbarscheme.ini
+@@ -97,10 +97,10 @@
+   MinMaxButtonHightlited BlankTexture; SAMinMaxH
+   MinMaxButtonPushed BlankTexture; SAMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -123,9 +123,15 @@
+   CommandMarkerImage SAEmptyFrame; Exit transport icon
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName AmericaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName AmericaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName AmericaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage AmericaProGeneralsPowerWindow
+ End
+@@ -187,10 +193,10 @@
+   MinMaxButtonHightlited BlankTexture; SUMinMaxH
+   MinMaxButtonPushed BlankTexture; SUMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+   
+@@ -212,9 +218,15 @@
+   ExpBarForegroundImage GlaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName GlaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName GlaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName GlaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage GlaProGeneralsPowerWindow
+ End
+@@ -276,10 +288,10 @@
+   MinMaxButtonHightlited BlankTexture; SNMaxMinH
+   MinMaxButtonPushed BlankTexture; SNMaxMinP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -302,9 +314,15 @@
+   ExpBarForegroundImage ChinaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName ChinaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName ChinaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName ChinaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage ChinaProGeneralsPowerWindow
+ End
+@@ -389,9 +407,15 @@
+   CommandMarkerImage SAEmptyFrame; Exit transport icon
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName ObserverProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName ObserverProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName ObserverProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage AmericaProGeneralsPowerWindow
+ End
+@@ -454,10 +478,10 @@
+   MinMaxButtonHightlited BlankTexture; SAMinMaxH
+   MinMaxButtonPushed BlankTexture; SAMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -480,9 +504,15 @@
+   CommandMarkerImage SAEmptyFrame; Exit transport icon
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName AmericaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName AmericaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName AmericaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage AmericaProGeneralsPowerWindow
+ End
+@@ -543,10 +573,10 @@
+   MinMaxButtonHightlited BlankTexture; SAMinMaxH
+   MinMaxButtonPushed BlankTexture; SAMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -568,9 +598,15 @@
+   CommandMarkerImage SAEmptyFrame; Exit transport icon
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName AmericaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName AmericaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName AmericaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage AmericaProGeneralsPowerWindow
+ End
+@@ -632,10 +668,10 @@
+   MinMaxButtonHightlited BlankTexture; SAMinMaxH
+   MinMaxButtonPushed BlankTexture; SAMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -658,9 +694,15 @@
+   CommandMarkerImage SAEmptyFrame; Exit transport icon
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName AmericaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName AmericaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName AmericaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage AmericaProGeneralsPowerWindow
+ End
+@@ -747,10 +789,10 @@
+   MinMaxButtonHightlited BlankTexture; SNMaxMinH
+   MinMaxButtonPushed BlankTexture; SNMaxMinP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -773,9 +815,15 @@
+   ExpBarForegroundImage ChinaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName ChinaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName ChinaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName ChinaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage ChinaProGeneralsPowerWindow
+ End
+@@ -838,10 +886,10 @@
+   MinMaxButtonHightlited BlankTexture; SNMaxMinH
+   MinMaxButtonPushed BlankTexture; SNMaxMinP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -864,9 +912,15 @@
+   ExpBarForegroundImage ChinaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName ChinaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName ChinaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName ChinaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage ChinaProGeneralsPowerWindow
+ 
+@@ -931,10 +985,10 @@
+   MinMaxButtonHightlited BlankTexture; SNMaxMinH
+   MinMaxButtonPushed BlankTexture; SNMaxMinP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+ 
+@@ -957,9 +1011,15 @@
+   ExpBarForegroundImage ChinaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName ChinaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName ChinaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName ChinaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage ChinaProGeneralsPowerWindow
+ 
+@@ -1040,10 +1100,10 @@
+   MinMaxButtonHightlited BlankTexture; SUMinMaxH
+   MinMaxButtonPushed BlankTexture; SUMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+   
+@@ -1065,9 +1125,15 @@
+   ExpBarForegroundImage GlaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName GlaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName GlaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName GlaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage GlaProGeneralsPowerWindow
+ 
+@@ -1131,10 +1197,10 @@
+   MinMaxButtonHightlited BlankTexture; SUMinMaxH
+   MinMaxButtonPushed BlankTexture; SUMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+   
+@@ -1156,9 +1222,15 @@
+   ExpBarForegroundImage GlaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName GlaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName GlaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName GlaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage GlaProGeneralsPowerWindow
+ 
+@@ -1222,10 +1294,10 @@
+   MinMaxButtonHightlited BlankTexture; SUMinMaxH
+   MinMaxButtonPushed BlankTexture; SUMinMaxP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+   
+@@ -1247,9 +1319,15 @@
+   ExpBarForegroundImage GlaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName GlaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName GlaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName GlaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage GlaProGeneralsPowerWindow
+ 
+@@ -1312,10 +1390,10 @@
+   MinMaxButtonHightlited BlankTexture; SNMaxMinH
+   MinMaxButtonPushed BlankTexture; SNMaxMinP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+   
+@@ -1338,9 +1416,15 @@
+   ExpBarForegroundImage ChinaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName ChinaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName ChinaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName ChinaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage ChinaProGeneralsPowerWindow
+ 
+@@ -1402,10 +1486,10 @@
+   MinMaxButtonHightlited BlankTexture; SNMaxMinH
+   MinMaxButtonPushed BlankTexture; SNMaxMinP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+   
+@@ -1428,9 +1512,15 @@
+   ExpBarForegroundImage GlaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName GlaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName GlaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName GlaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage GlaProGeneralsPowerWindow
+ 
+@@ -1492,10 +1582,10 @@
+   MinMaxButtonHightlited BlankTexture; SNMaxMinH
+   MinMaxButtonPushed BlankTexture; SNMaxMinP
+ 
+-  MinMaxUL X:1829 Y:802
+-  MinMaxLR X:1920 Y:833
+-  GeneralUL X:1829 Y:840
+-  GeneralLR X:1920 Y:871
++  MinMaxUL X:1806 Y:732
++  MinMaxLR X:1920 Y:771
++  GeneralUL X:1806 Y:780
++  GeneralLR X:1920 Y:819
+   UAttackUL X:276 Y:740
+   UAttackLR X:340 Y:804
+   
+@@ -1518,9 +1608,15 @@
+   ExpBarForegroundImage AmericaProExpBar
+   ImagePart
+     Position X:0 Y:568
+-    Size X:1920 Y:512
+-    ImageName AmericaProCommandBar
+-    Layer 4 ;; layer means how deep the image will be drawn, it's a number between 0-5 with 0 being on top 
++    Size X:1620 Y:512
++    ImageName AmericaProCommandBarLeft
++    Layer 4
++  End
++  ImagePart
++    Position X:1545 Y:440
++    Size X:375 Y:640
++    ImageName AmericaProCommandBarRight
++    Layer 4
+   End
+   PowerPurchaseImage AmericaProGeneralsPowerWindow
+ 
+--- a/data/ini/mappedimages/handcreated/americacommandbarpro.ini
++++ b/data/ini/mappedimages/handcreated/americacommandbarpro.ini
+@@ -5,3 +5,19 @@
+   Coords = Left:0 Top:0 Right:1920 Bottom:512
+   Status = NONE
+ End
++
++MappedImage AmericaProCommandBarLeft
++  Texture = AmericaCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:0 Top:0 Right:1620 Bottom:512
++  Status = NONE
++End
++
++MappedImage AmericaProCommandBarRight
++  Texture = AmericaCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:1620 Top:0 Right:1920 Bottom:512
++  Status = NONE
++End
+--- a/data/ini/mappedimages/handcreated/chinacommandbarpro.ini
++++ b/data/ini/mappedimages/handcreated/chinacommandbarpro.ini
+@@ -5,3 +5,19 @@
+   Coords = Left:0 Top:0 Right:1920 Bottom:512
+   Status = NONE
+ End
++
++MappedImage ChinaProCommandBarLeft
++  Texture = ChinaCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:0 Top:0 Right:1620 Bottom:512
++  Status = NONE
++End
++
++MappedImage ChinaProCommandBarRight
++  Texture = ChinaCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:1620 Top:0 Right:1920 Bottom:512
++  Status = NONE
++End
+--- a/data/ini/mappedimages/handcreated/glacommandbarpro.ini
++++ b/data/ini/mappedimages/handcreated/glacommandbarpro.ini
+@@ -5,3 +5,19 @@
+   Coords = Left:0 Top:0 Right:1920 Bottom:512
+   Status = NONE
+ End
++
++MappedImage GlaProCommandBarLeft
++  Texture = GlaCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:0 Top:0 Right:1620 Bottom:512
++  Status = NONE
++End
++
++MappedImage GlaProCommandBarRight
++  Texture = GlaCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:1620 Top:0 Right:1920 Bottom:512
++  Status = NONE
++End
+--- a/data/ini/mappedimages/handcreated/obscommandbarpro.ini
++++ b/data/ini/mappedimages/handcreated/obscommandbarpro.ini
+@@ -5,3 +5,19 @@
+   Coords = Left:0 Top:0 Right:1920 Bottom:512
+   Status = NONE
+ End
++
++MappedImage ObserverProCommandBarLeft
++  Texture = ObsCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:0 Top:0 Right:1620 Bottom:512
++  Status = NONE
++End
++
++MappedImage ObserverProCommandBarRight
++  Texture = ObsCommandBarPro_2048_512.tga
++  TextureWidth = 2048
++  TextureHeight = 512
++  Coords = Left:1620 Top:0 Right:1920 Bottom:512
++  Status = NONE
++End
+--- a/window/genpowersshortcutbarchina.wnd
++++ b/window/genpowersshortcutbarchina.wnd
+@@ -6,8 +6,8 @@
+ ENDLAYOUTBLOCK
+ WINDOW
+   WINDOWTYPE = USER;
+-  SCREENRECT = UPPERLEFT: 1821 6,
+-               BOTTOMRIGHT: 1920 778,
++  SCREENRECT = UPPERLEFT: 1830 6,
++               BOTTOMRIGHT: 1920 709,
+                CREATIONRESOLUTION: 1920 1080;
+   NAME = "GenPowersShortcutBarChina.wnd:GenPowersShortcutBarParent";
+   STATUS = ENABLED+SEE_THRU;
+@@ -52,8 +52,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 678,
+-                 BOTTOMRIGHT: 1920 788,
++    SCREENRECT = UPPERLEFT: 1812 618,
++                 BOTTOMRIGHT: 1920 718,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent1";
+     STATUS = ENABLED+IMAGE;
+@@ -98,8 +98,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 703,
+-                   BOTTOMRIGHT: 1911 763,
++      SCREENRECT = UPPERLEFT: 1844 640,
++                   BOTTOMRIGHT: 1912 695,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand1";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -147,8 +147,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 609,
+-                 BOTTOMRIGHT: 1920 701,
++    SCREENRECT = UPPERLEFT: 1812 555,
++                 BOTTOMRIGHT: 1920 638,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent2";
+     STATUS = ENABLED+IMAGE;
+@@ -193,8 +193,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 634,
+-                   BOTTOMRIGHT: 1911 694,
++      SCREENRECT = UPPERLEFT: 1844 577,
++                   BOTTOMRIGHT: 1912 632,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand2";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -242,8 +242,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 540,
+-                 BOTTOMRIGHT: 1920 632,
++    SCREENRECT = UPPERLEFT: 1812 492,
++                 BOTTOMRIGHT: 1920 576,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent3";
+     STATUS = ENABLED+IMAGE;
+@@ -288,8 +288,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 565,
+-                   BOTTOMRIGHT: 1911 625,
++      SCREENRECT = UPPERLEFT: 1844 515,
++                   BOTTOMRIGHT: 1912 569,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand3";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -337,8 +337,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 471,
+-                 BOTTOMRIGHT: 1920 563,
++    SCREENRECT = UPPERLEFT: 1812 429,
++                 BOTTOMRIGHT: 1920 513,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent4";
+     STATUS = ENABLED+IMAGE;
+@@ -383,8 +383,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 496,
+-                   BOTTOMRIGHT: 1911 556,
++      SCREENRECT = UPPERLEFT: 1844 452,
++                   BOTTOMRIGHT: 1912 506,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand4";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -432,8 +432,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 402,
+-                 BOTTOMRIGHT: 1920 494,
++    SCREENRECT = UPPERLEFT: 1812 366,
++                 BOTTOMRIGHT: 1920 450,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent5";
+     STATUS = ENABLED+IMAGE;
+@@ -478,8 +478,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 427,
+-                   BOTTOMRIGHT: 1911 487,
++      SCREENRECT = UPPERLEFT: 1844 389,
++                   BOTTOMRIGHT: 1912 444,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand5";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -527,8 +527,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 333,
+-                 BOTTOMRIGHT: 1920 425,
++    SCREENRECT = UPPERLEFT: 1812 304,
++                 BOTTOMRIGHT: 1920 387,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent6";
+     STATUS = ENABLED+IMAGE;
+@@ -573,8 +573,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 358,
+-                   BOTTOMRIGHT: 1911 418,
++      SCREENRECT = UPPERLEFT: 1844 326,
++                   BOTTOMRIGHT: 1912 381,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand6";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -622,8 +622,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 264,
+-                 BOTTOMRIGHT: 1920 356,
++    SCREENRECT = UPPERLEFT: 1812 241,
++                 BOTTOMRIGHT: 1920 324,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent7";
+     STATUS = ENABLED+IMAGE;
+@@ -668,8 +668,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 289,
+-                   BOTTOMRIGHT: 1911 349,
++      SCREENRECT = UPPERLEFT: 1844 264,
++                   BOTTOMRIGHT: 1912 318,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand7";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -717,8 +717,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 195,
+-                 BOTTOMRIGHT: 1920 287,
++    SCREENRECT = UPPERLEFT: 1812 178,
++                 BOTTOMRIGHT: 1920 262,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent8";
+     STATUS = ENABLED+IMAGE;
+@@ -763,8 +763,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 220,
+-                   BOTTOMRIGHT: 1911 280,
++      SCREENRECT = UPPERLEFT: 1844 201,
++                   BOTTOMRIGHT: 1912 255,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand8";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -812,8 +812,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 126,
+-                 BOTTOMRIGHT: 1920 218,
++    SCREENRECT = UPPERLEFT: 1812 115,
++                 BOTTOMRIGHT: 1920 199,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent9";
+     STATUS = ENABLED+IMAGE;
+@@ -858,8 +858,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 151,
+-                   BOTTOMRIGHT: 1911 211,
++      SCREENRECT = UPPERLEFT: 1844 138,
++                   BOTTOMRIGHT: 1912 193,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand9";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -907,8 +907,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 57,
+-                 BOTTOMRIGHT: 1920 149,
++    SCREENRECT = UPPERLEFT: 1812 52,
++                 BOTTOMRIGHT: 1920 136,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarChina.wnd:ButtonParent10";
+     STATUS = ENABLED+IMAGE;
+@@ -953,8 +953,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 82,
+-                   BOTTOMRIGHT: 1911 142,
++      SCREENRECT = UPPERLEFT: 1844 75,
++                   BOTTOMRIGHT: 1912 130,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand10";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -1048,8 +1048,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 13,
+-                   BOTTOMRIGHT: 1911 73,
++      SCREENRECT = UPPERLEFT: 1844 12,
++                   BOTTOMRIGHT: 1912 67,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarChina.wnd:ButtonCommand11";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+--- a/window/genpowersshortcutbargla.wnd
++++ b/window/genpowersshortcutbargla.wnd
+@@ -6,8 +6,8 @@
+ ENDLAYOUTBLOCK
+ WINDOW
+   WINDOWTYPE = USER;
+-  SCREENRECT = UPPERLEFT: 1821 6,
+-               BOTTOMRIGHT: 1920 778,
++  SCREENRECT = UPPERLEFT: 1830 6,
++               BOTTOMRIGHT: 1920 709,
+                CREATIONRESOLUTION: 1920 1080;
+   NAME = "GenPowersShortcutBarGLA.wnd:GenPowersShortcutBarParent";
+   STATUS = ENABLED+SEE_THRU;
+@@ -52,8 +52,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 678,
+-                 BOTTOMRIGHT: 1920 788,
++    SCREENRECT = UPPERLEFT: 1812 618,
++                 BOTTOMRIGHT: 1920 718,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent1";
+     STATUS = ENABLED+IMAGE;
+@@ -98,8 +98,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 703,
+-                   BOTTOMRIGHT: 1911 763,
++      SCREENRECT = UPPERLEFT: 1844 640,
++                   BOTTOMRIGHT: 1912 695,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand1";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -147,8 +147,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 609,
+-                 BOTTOMRIGHT: 1920 701,
++    SCREENRECT = UPPERLEFT: 1812 555,
++                 BOTTOMRIGHT: 1920 638,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent2";
+     STATUS = ENABLED+IMAGE;
+@@ -193,8 +193,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 634,
+-                   BOTTOMRIGHT: 1911 694,
++      SCREENRECT = UPPERLEFT: 1844 577,
++                   BOTTOMRIGHT: 1912 632,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand2";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -242,8 +242,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 540,
+-                 BOTTOMRIGHT: 1920 632,
++    SCREENRECT = UPPERLEFT: 1812 492,
++                 BOTTOMRIGHT: 1920 576,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent3";
+     STATUS = ENABLED+IMAGE;
+@@ -288,8 +288,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 565,
+-                   BOTTOMRIGHT: 1911 625,
++      SCREENRECT = UPPERLEFT: 1844 515,
++                   BOTTOMRIGHT: 1912 569,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand3";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -337,8 +337,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 471,
+-                 BOTTOMRIGHT: 1920 563,
++    SCREENRECT = UPPERLEFT: 1812 429,
++                 BOTTOMRIGHT: 1920 513,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent4";
+     STATUS = ENABLED+IMAGE;
+@@ -383,8 +383,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 496,
+-                   BOTTOMRIGHT: 1911 556,
++      SCREENRECT = UPPERLEFT: 1844 452,
++                   BOTTOMRIGHT: 1912 506,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand4";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -432,8 +432,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 402,
+-                 BOTTOMRIGHT: 1920 494,
++    SCREENRECT = UPPERLEFT: 1812 366,
++                 BOTTOMRIGHT: 1920 450,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent5";
+     STATUS = ENABLED+IMAGE;
+@@ -478,8 +478,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 427,
+-                   BOTTOMRIGHT: 1911 487,
++      SCREENRECT = UPPERLEFT: 1844 389,
++                   BOTTOMRIGHT: 1912 444,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand5";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -527,8 +527,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 333,
+-                 BOTTOMRIGHT: 1920 425,
++    SCREENRECT = UPPERLEFT: 1812 304,
++                 BOTTOMRIGHT: 1920 387,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent6";
+     STATUS = ENABLED+IMAGE;
+@@ -573,8 +573,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 358,
+-                   BOTTOMRIGHT: 1911 418,
++      SCREENRECT = UPPERLEFT: 1844 326,
++                   BOTTOMRIGHT: 1912 381,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand6";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -622,8 +622,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 264,
+-                 BOTTOMRIGHT: 1920 356,
++    SCREENRECT = UPPERLEFT: 1812 241,
++                 BOTTOMRIGHT: 1920 324,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent7";
+     STATUS = ENABLED+IMAGE;
+@@ -668,8 +668,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 289,
+-                   BOTTOMRIGHT: 1911 349,
++      SCREENRECT = UPPERLEFT: 1844 264,
++                   BOTTOMRIGHT: 1912 318,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand7";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -717,8 +717,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 195,
+-                 BOTTOMRIGHT: 1920 287,
++    SCREENRECT = UPPERLEFT: 1812 178,
++                 BOTTOMRIGHT: 1920 262,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent8";
+     STATUS = ENABLED+IMAGE;
+@@ -763,8 +763,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 220,
+-                   BOTTOMRIGHT: 1911 280,
++      SCREENRECT = UPPERLEFT: 1844 201,
++                   BOTTOMRIGHT: 1912 255,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand8";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -812,8 +812,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 126,
+-                 BOTTOMRIGHT: 1920 218,
++    SCREENRECT = UPPERLEFT: 1812 115,
++                 BOTTOMRIGHT: 1920 199,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent9";
+     STATUS = ENABLED+IMAGE;
+@@ -858,8 +858,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 151,
+-                   BOTTOMRIGHT: 1911 211,
++      SCREENRECT = UPPERLEFT: 1844 138,
++                   BOTTOMRIGHT: 1912 193,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand9";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -907,8 +907,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 57,
+-                 BOTTOMRIGHT: 1920 149,
++    SCREENRECT = UPPERLEFT: 1812 52,
++                 BOTTOMRIGHT: 1920 136,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarGLA.wnd:ButtonParent10";
+     STATUS = ENABLED+IMAGE;
+@@ -953,8 +953,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 82,
+-                   BOTTOMRIGHT: 1911 142,
++      SCREENRECT = UPPERLEFT: 1844 75,
++                   BOTTOMRIGHT: 1912 130,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand10";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -1048,8 +1048,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 13,
+-                   BOTTOMRIGHT: 1911 73,
++      SCREENRECT = UPPERLEFT: 1844 12,
++                   BOTTOMRIGHT: 1912 67,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarGLA.wnd:ButtonCommand11";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+--- a/window/genpowersshortcutbarus.wnd
++++ b/window/genpowersshortcutbarus.wnd
+@@ -6,8 +6,8 @@
+ ENDLAYOUTBLOCK
+ WINDOW
+   WINDOWTYPE = USER;
+-  SCREENRECT = UPPERLEFT: 1821 6,
+-               BOTTOMRIGHT: 1920 778,
++  SCREENRECT = UPPERLEFT: 1830 6,
++               BOTTOMRIGHT: 1920 709,
+                CREATIONRESOLUTION: 1920 1080;
+   NAME = "GenPowersShortcutBarUS.wnd:GenPowersShortcutBarParent";
+   STATUS = ENABLED+SEE_THRU;
+@@ -52,8 +52,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 678,
+-                 BOTTOMRIGHT: 1920 788,
++    SCREENRECT = UPPERLEFT: 1812 618,
++                 BOTTOMRIGHT: 1920 718,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent1";
+     STATUS = ENABLED+IMAGE;
+@@ -98,8 +98,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 703,
+-                   BOTTOMRIGHT: 1911 763,
++      SCREENRECT = UPPERLEFT: 1844 640,
++                   BOTTOMRIGHT: 1912 695,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand1";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -147,8 +147,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 609,
+-                 BOTTOMRIGHT: 1920 701,
++    SCREENRECT = UPPERLEFT: 1812 555,
++                 BOTTOMRIGHT: 1920 638,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent2";
+     STATUS = ENABLED+IMAGE;
+@@ -193,8 +193,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 634,
+-                   BOTTOMRIGHT: 1911 694,
++      SCREENRECT = UPPERLEFT: 1844 577,
++                   BOTTOMRIGHT: 1912 632,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand2";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -242,8 +242,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 540,
+-                 BOTTOMRIGHT: 1920 632,
++    SCREENRECT = UPPERLEFT: 1812 492,
++                 BOTTOMRIGHT: 1920 576,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent3";
+     STATUS = ENABLED+IMAGE;
+@@ -288,8 +288,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 565,
+-                   BOTTOMRIGHT: 1911 625,
++      SCREENRECT = UPPERLEFT: 1844 515,
++                   BOTTOMRIGHT: 1912 569,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand3";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -337,8 +337,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 471,
+-                 BOTTOMRIGHT: 1920 563,
++    SCREENRECT = UPPERLEFT: 1812 429,
++                 BOTTOMRIGHT: 1920 513,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent4";
+     STATUS = ENABLED+IMAGE;
+@@ -383,8 +383,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 496,
+-                   BOTTOMRIGHT: 1911 556,
++      SCREENRECT = UPPERLEFT: 1844 452,
++                   BOTTOMRIGHT: 1912 506,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand4";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -432,8 +432,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 402,
+-                 BOTTOMRIGHT: 1920 494,
++    SCREENRECT = UPPERLEFT: 1812 366,
++                 BOTTOMRIGHT: 1920 450,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent5";
+     STATUS = ENABLED+IMAGE;
+@@ -478,8 +478,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 427,
+-                   BOTTOMRIGHT: 1911 487,
++      SCREENRECT = UPPERLEFT: 1844 389,
++                   BOTTOMRIGHT: 1912 444,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand5";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -527,8 +527,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 333,
+-                 BOTTOMRIGHT: 1920 425,
++    SCREENRECT = UPPERLEFT: 1812 304,
++                 BOTTOMRIGHT: 1920 387,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent6";
+     STATUS = ENABLED+IMAGE;
+@@ -573,8 +573,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 358,
+-                   BOTTOMRIGHT: 1911 418,
++      SCREENRECT = UPPERLEFT: 1844 326,
++                   BOTTOMRIGHT: 1912 381,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand6";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -622,8 +622,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 264,
+-                 BOTTOMRIGHT: 1920 356,
++    SCREENRECT = UPPERLEFT: 1812 241,
++                 BOTTOMRIGHT: 1920 324,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent7";
+     STATUS = ENABLED+IMAGE;
+@@ -668,8 +668,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 289,
+-                   BOTTOMRIGHT: 1911 349,
++      SCREENRECT = UPPERLEFT: 1844 264,
++                   BOTTOMRIGHT: 1912 318,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand7";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -717,8 +717,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 195,
+-                 BOTTOMRIGHT: 1920 287,
++    SCREENRECT = UPPERLEFT: 1812 178,
++                 BOTTOMRIGHT: 1920 262,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent8";
+     STATUS = ENABLED+IMAGE;
+@@ -763,8 +763,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 220,
+-                   BOTTOMRIGHT: 1911 280,
++      SCREENRECT = UPPERLEFT: 1844 201,
++                   BOTTOMRIGHT: 1912 255,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand8";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -812,8 +812,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 126,
+-                 BOTTOMRIGHT: 1920 218,
++    SCREENRECT = UPPERLEFT: 1812 115,
++                 BOTTOMRIGHT: 1920 199,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent9";
+     STATUS = ENABLED+IMAGE;
+@@ -858,8 +858,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 151,
+-                   BOTTOMRIGHT: 1911 211,
++      SCREENRECT = UPPERLEFT: 1844 138,
++                   BOTTOMRIGHT: 1912 193,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand9";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -907,8 +907,8 @@
+   CHILD
+   WINDOW
+     WINDOWTYPE = USER;
+-    SCREENRECT = UPPERLEFT: 1801 57,
+-                 BOTTOMRIGHT: 1920 149,
++    SCREENRECT = UPPERLEFT: 1812 52,
++                 BOTTOMRIGHT: 1920 136,
+                  CREATIONRESOLUTION: 1920 1080;
+     NAME = "GenPowersShortcutBarUS.wnd:ButtonParent10";
+     STATUS = ENABLED+IMAGE;
+@@ -953,8 +953,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 82,
+-                   BOTTOMRIGHT: 1911 142,
++      SCREENRECT = UPPERLEFT: 1844 75,
++                   BOTTOMRIGHT: 1912 130,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand10";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
+@@ -1048,8 +1048,8 @@
+     CHILD
+     WINDOW
+       WINDOWTYPE = PUSHBUTTON;
+-      SCREENRECT = UPPERLEFT: 1836 13,
+-                   BOTTOMRIGHT: 1911 73,
++      SCREENRECT = UPPERLEFT: 1844 12,
++                   BOTTOMRIGHT: 1912 67,
+                    CREATIONRESOLUTION: 1920 1080;
+       NAME = "GenPowersShortcutBarUS.wnd:ButtonCommand11";
+       STATUS = ENABLED+IMAGE+NOFOCUS+WRAP_CENTERED+ON_MOUSE_DOWN;
