@@ -882,7 +882,7 @@ void W3DView::updateCameraClipPlanes(const Matrix3D &transform)
 {
 	Real farZ;
 
-	// DrawEntireTerrain widens the draw region to the map, so the same fit covers it.
+	// Fit against the map bounds before updating the camera-dependent terrain draw region.
 	if (TheTerrainRenderObject && TheTerrainRenderObject->getMap())
 	{
 		WorldHeightMap *heightMap = TheTerrainRenderObject->getMap();
@@ -890,7 +890,14 @@ void W3DView::updateCameraClipPlanes(const Matrix3D &transform)
 		const Vector3 camPos = transform.Get_Translation();
 		const Vector3 camDir = -transform.Get_Z_Vector();
 
+#ifdef RTS_ZEROHOUR
+		Region2D region;
+		region.lo.x = region.lo.y = -heightMap->getBorderSizeInline() * MAP_XY_FACTOR;
+		region.hi.x = (heightMap->getXExtent() - 1 - heightMap->getBorderSizeInline()) * MAP_XY_FACTOR;
+		region.hi.y = (heightMap->getYExtent() - 1 - heightMap->getBorderSizeInline()) * MAP_XY_FACTOR;
+#else
 		const Region2D region = heightMap->getDrawRegion2D();
+#endif
 		const Real minZ = TheTerrainRenderObject->getMinHeight();
 
 		// Bounding sphere
@@ -950,14 +957,17 @@ void W3DView::setCameraTransform(const Matrix3D &transform)
 
 	m_3DCamera->Set_Transform(transform);
 
+#ifdef RTS_ZEROHOUR
+	// Fit the far plane to the map before computing the visible terrain footprint.
+	updateCameraClipPlanes(transform);
+#endif
 	if (TheTerrainRenderObject)
 	{
 		updateTerrain();
 	}
-
-	// TheSuperHackers @info Camera clip planes must be updated after the terrain,
-	// because the new terrain draw size is needed to calculate the far clip plane.
+#ifndef RTS_ZEROHOUR
 	updateCameraClipPlanes(transform);
+#endif
 
 	// TheSuperHackers @fix Notify the Radar about the changed view always.
 	// This way the radar view box should always be in sync with the camera view.
