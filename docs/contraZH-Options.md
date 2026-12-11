@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Stack numbered control groups next to the right HUD
+
+Numbered squads meet the left edge of the right-hand HUD. Groups 1-5 fill upward and groups 6-0 fill upward in an adjacent column. Each hotkey keeps its own slot as other squads appear or disappear. The enlarged portraits preserve the source proportions and retain the current group count, click and hotkey handling.
