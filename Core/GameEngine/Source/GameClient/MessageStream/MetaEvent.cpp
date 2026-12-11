@@ -43,6 +43,12 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/GameWindowManager.h"
+#endif
+#ifdef RTS_ZEROHOUR
+#include "Common/GameEngine.h"
+#endif
 #include "GameClient/KeyDefs.h"
 #include "GameClient/LookAtXlat.h"
 #include "GameClient/ParticleSys.h"	// for ParticleSystemDebugDisplay
@@ -720,6 +726,27 @@ void MetaEventTranslator::onKeyEvent(const GameMessage *msg, GameMessageDisposit
 
 	const MappableKeyType keyType = getActionKeyType(systemKey);
 	const MappableKeyModState keyModState = getKeyModState(systemKeyState);
+
+#if defined(RTS_ZEROHOUR)
+	if (keyType == MK_SPACE && (keyModState & ~SHIFT) == 0 &&
+		TheGameEngine && TheGameEngine->isActive() && TheGameClient->getFrame() != 0 &&
+		TheGameLogic && TheGameLogic->isInInteractiveGame() && !TheGameLogic->isGamePaused() &&
+		(!TheShell || !TheShell->isShellActive()) && TheInGameUI &&
+		(TheInGameUI->getSelectCount() || TheInGameUI->getGUICommand() || TheInGameUI->getPendingPlaceType()) &&
+		TheInGameUI->getInputEnabled() && !TheInGameUI->isQuitMenuVisible() &&
+		TheWindowManager && !TheWindowManager->winGetFocus() &&
+		ThePlayerList && ThePlayerList->getLocalPlayer() && ThePlayerList->getLocalPlayer()->isPlayerActive())
+	{
+		if (msg->getType() == GameMessage::MSG_RAW_KEY_DOWN && !(systemKeyState & KEY_STATE_AUTOREPEAT))
+		{
+			TheInGameUI->setGUICommand(nullptr);
+			TheInGameUI->placeBuildAvailable(nullptr, nullptr);
+			TheMessageStream->appendMessage(GameMessage::MSG_META_STOP);
+		}
+		disp = DESTROY_MESSAGE;
+		return;
+	}
+#endif
 
 	const Bool modStateRemoved = (keyType == MK_NONE) && (msg->getType() == GameMessage::MSG_RAW_KEY_UP);
 
