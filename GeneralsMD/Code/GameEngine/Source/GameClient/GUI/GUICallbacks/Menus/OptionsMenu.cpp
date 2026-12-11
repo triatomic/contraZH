@@ -235,6 +235,7 @@ static GameWindow *   sliderGameTimeFontSize      = nullptr;
 static GameWindow *   checkNumericalHealth        = nullptr;
 static GameWindow *   checkSmartPips              = nullptr;
 static GameWindow *   checkSelectionCircle        = nullptr;
+static GameWindow *   checkAutoAttackInRange = nullptr;
 static GameWindow *   checkDefensesRangeCircle    = nullptr;
 static GameWindow *   checkQueueBar               = nullptr;
 static GameWindow *   checkVeterancyLevel         = nullptr;
@@ -681,6 +682,7 @@ static const BoolOption BoolOptions[] =
 	{ &checkNumericalHealth, "NumericalHealth", &OptionPreferences::getNumericalHealthEnabled, &GlobalData::m_numericalHealth, FALSE },
 	{ &checkSmartPips, "SmartPips", &OptionPreferences::getSmartPipsEnabled, &GlobalData::m_smartPips, FALSE },
 	{ &checkSelectionCircle, "SelectionCircle", &OptionPreferences::getSelectionCircleEnabled, &GlobalData::m_selectionCircleEnabled, FALSE },
+	{ &checkAutoAttackInRange, "AutoAttackInRange", &OptionPreferences::getAutoAttackInRange, &GlobalData::m_autoAttackInRange, TRUE },
 	{ &checkDefensesRangeCircle, "DefensesRangeCircle", &OptionPreferences::getDefensesRangeCircleEnabled, &GlobalData::m_defensesRangeCircle, FALSE },
 	{ &checkQueueBar, "QueueBar", &OptionPreferences::getQueueBarEnabled, &GlobalData::m_queueBar, FALSE },
 	{ &checkObjectDecals, "ObjectDecals", &OptionPreferences::getObjectDecalsEnabled, &GlobalData::m_objectDecalsEnabled, TRUE },
@@ -2258,6 +2260,9 @@ static void initGameOptionsWindows()
 	checkSmartSelection = findOptionsWindow( "OptionsMenu.wnd:CheckSmartSelection" );
 	checkSmartSelectionUseMouse = findOptionsWindow( "OptionsMenu.wnd:CheckSmartSelectionUseMouse" );
 	checkSmartCommandGroup = findOptionsWindow( "OptionsMenu.wnd:CheckSmartCommandGroup" );
+	checkAutoAttackInRange = createCheckBelow(checkSmartCommandGroup, "OptionsMenu.wnd:CheckAutoAttackInRange",
+        "GUI:AutoAttackInRange", L"Auto attack in weapon range", "TOOLTIP:AutoAttackInRange",
+        L"Automatically engage visible enemies already in weapon range. Hold Fire still prevents shooting.");
 	checkFacingDrag = createFacingDragCheck();
 	checkBuildQueueBar = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckBuildQueueBar", "GUI:BuildQueueBar", L"Build Queue Bar",
 		"TOOLTIP:BuildQueueBar", L"Show every queued unit and upgrade as cameos above the radar. Click one to select its producer." );

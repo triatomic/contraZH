@@ -1783,6 +1783,10 @@ UpdateSleepTime AIUpdateInterface::update()
 	else
 	{
 #ifdef SLEEPY_AI
+        if (usesRangeAcquisition() && subMachineSleep > UPDATE_SLEEP(3))
+        {
+            return UPDATE_SLEEP(3);
+        }
 		return subMachineSleep;
 #else
 		return UPDATE_SLEEP_NONE;
@@ -5909,6 +5913,24 @@ Object *AIUpdateInterface::getHigherPriorityAircraft(const Object *groundTarget)
 /**
  * Return the next object that our mood suggests we should attack.
  */
+Bool AIUpdateInterface::usesRangeAcquisition() const
+{
+    const Object *unit = getObject();
+    const Player *owner = unit->getControllingPlayer();
+    return owner && owner->isAutoAttackInRangeEnabled() && !unit->isEffectivelyDead() &&
+        unit->isAbleToAttack() && !isFireSuppressedByHoldFire() && !unit->testStatus(OBJECT_STATUS_IS_USING_ABILITY) &&
+        (!unit->testStatus(OBJECT_STATUS_STEALTHED) || canAutoAcquireWhileStealthed());
+}
+
+UnsignedInt AIUpdateInterface::getNextMoodCheckTime() const
+{
+    if (usesRangeAcquisition())
+    {
+        return MIN(m_nextMoodCheckTime, TheGameLogic->getFrame() + 3);
+    }
+    return m_nextMoodCheckTime;
+}
+
 Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret )
 {
 	Object *obj = getObject();
@@ -5929,9 +5951,10 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	const AIUpdateModuleData* d = getAIUpdateModuleData();
 
+	const Bool autoRange = calledByAI && usesRangeAcquisition();
 	if (calledDuringIdle)
 	{
-		if ((d->m_autoAcquireEnemiesWhenIdle & AAS_Idle) == 0)
+		if (!autoRange && (d->m_autoAcquireEnemiesWhenIdle & AAS_Idle) == 0)
 		{
 			return nullptr;
 		}
@@ -5944,7 +5967,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	}
 
 	// Attack-move and pursue must acquire targets while moving so they can stop to engage.
-	if (calledDuringIdle && BitIsSet(d->m_autoAcquireEnemiesWhenIdle, AAS_Idle_Not_While_Moving))
+	if (!autoRange && calledDuringIdle && BitIsSet(d->m_autoAcquireEnemiesWhenIdle, AAS_Idle_Not_While_Moving))
 	{
 		const Real NOT_WHILE_MOVING_EPSILON = 0.001f;
 		const PhysicsBehavior *physics = obj->getPhysics();
@@ -6030,12 +6053,16 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (calledByAI)
 	{
 		// make sure it's time to check again.
-		if (now < m_nextMoodCheckTime)
+		if (autoRange && m_nextMoodCheckTime > now + 3)
+        {
+            m_nextMoodCheckTime = now + 3;
+        }
+        if (now < m_nextMoodCheckTime)
 			return nullptr;
 
-		Int checkRate = d->m_moodAttackCheckRate;
+		Int checkRate = autoRange ? 3 : d->m_moodAttackCheckRate;
 		m_nextMoodCheckTime = now + checkRate;
-		if (m_randomlyOffsetMoodCheck)
+		if (!autoRange && m_randomlyOffsetMoodCheck)
 		{
 #if defined(GENONLINE)
 			// GenOnline @bugfix arcticdolphin 09/12/2026 The random offset keeps the retail base frame steps.
@@ -6052,7 +6079,11 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	// Use Guard Outer, which typically corresponds to the total range
 	Real rangeToFindWithin = TheAI->getAdjustedVisionRangeForObject(obj, AI_VISIONFACTOR_OWNERTYPE | AI_VISIONFACTOR_MOOD);
 
-	if (rangeToFindWithin <= 0.0f)
+	if (autoRange)
+    {
+        rangeToFindWithin = MAX(rangeToFindWithin, obj->getLargestWeaponRange());
+    }
+    if (rangeToFindWithin <= 0.0f)
 		return nullptr;
 
 	//If we are contained by an object, add it's bounding radius so that large buildings can auto acquire everything in

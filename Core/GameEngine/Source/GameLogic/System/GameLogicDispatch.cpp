@@ -554,6 +554,17 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onSetMineClearingDetail(msg, currentlySelectedGroup);
 			break;
 		}
+#if RTS_ZEROHOUR
+        case GameMessage::MSG_SET_AUTO_ATTACK_IN_RANGE:
+        {
+            if (msgPlayer->getPlayerType() == PLAYER_HUMAN && msg->getArgumentCount() == 1 &&
+                msg->getArgumentDataType(0) == ARGUMENTDATATYPE_BOOLEAN)
+            {
+                msgPlayer->setAutoAttackInRange(msg->getArgument(0)->boolean);
+            }
+            break;
+        }
+#endif
 		case GameMessage::MSG_ENABLE_RETALIATION_MODE:
 		{
 			onEnableRetaliationMode(msg);
