@@ -72,6 +72,13 @@ class ValueModifierBuffEffectNugget : public BuffEffectNugget
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(ValueModifierBuffEffectNugget, "ValueModifierBuffEffectNugget")
 public:
 
+	virtual Int getDisplayDisposition() const
+	{
+		const Bool harmful = m_armorDamageScalar > 1.0f || m_sightRangeScalar < 1.0f || m_moveSpeedScalar < 1.0f;
+		const Bool helpful = m_armorDamageScalar < 1.0f || m_sightRangeScalar > 1.0f || m_moveSpeedScalar > 1.0f;
+		return harmful == helpful ? 0 : (harmful ? -1 : 1);
+	}
+
 	ValueModifierBuffEffectNugget()
 	{
 		m_armorDamageScalar = 1.0f;
@@ -413,6 +420,9 @@ const FieldParse BuffTemplate::TheBuffTemplateFieldParse[] =
 	{ "FlagModifier",			BuffTemplate::parseFlagModifier, 0, 0},
 	{ "ColorTintEffect",		ColorTintBuffEffectNugget::parse, 0, 0},
 	{ "ParticleSystemEffect",		ParticleSystemBuffEffectNugget::parse, 0, 0},
+	{ "DisplayName", INI::parseAsciiString, NULL, offsetof(BuffTemplate, m_displayName) },
+	{ "DisplayIcon", INI::parseAsciiString, NULL, offsetof(BuffTemplate, m_displayIcon) },
+	{ "DisplayDisposition", INI::parseInt, NULL, offsetof(BuffTemplate, m_displayDisposition) },
 	// Generic params:
 	{ "MaxStacksSize",		INI::parseUnsignedInt, NULL,  offsetof(BuffTemplate, m_maxStackSize)},
 	{ "HasPriorityOver",		INI::parseAsciiStringVectorAppend, NULL,  offsetof(BuffTemplate, m_priorityTemplates)},
@@ -446,6 +456,7 @@ void BuffTemplate::parseFlagModifier(INI* ini, void* instance, void* /*store*/, 
 //-------------------------------------------------------------------------------------------------
 BuffTemplate::BuffTemplate()
 {
+	m_displayDisposition = 0;
 	m_maxStackSize = 1;
 	m_stackPerSource = FALSE;
 	m_priorityTemplates.clear();
@@ -464,6 +475,9 @@ BuffTemplate::BuffTemplate()
 //-------------------------------------------------------------------------------------------------
 void BuffTemplate::clear()
 {
+	m_displayName.clear();
+	m_displayIcon.clear();
+	m_displayDisposition = 0;
 	m_bonusType = WEAPONBONUSCONDITION_INVALID;
 	m_bonusTypeAgainst = WEAPONBONUSCONDITION_INVALID;
 	m_weaponSetFlag = WEAPONSET_NONE;
@@ -738,4 +752,26 @@ void BuffTemplateStore::addBuffEffectNugget(BuffEffectNugget* nugget)
 /*static*/ void INI::parseBuffTemplateDefinition(INI* ini)
 {
 	BuffTemplateStore::parseBuffTemplateDefinition(ini);
+}
+
+Int BuffTemplate::getDisplayDisposition() const
+{
+	if (m_displayDisposition)
+	{
+		return m_displayDisposition < 0 ? -1 : 1;
+	}
+	Int result = 0;
+	for (BuffEffectNuggetVector::const_iterator it = m_nuggets.begin(); it != m_nuggets.end(); ++it)
+	{
+		const Int disposition = (*it)->getDisplayDisposition();
+		if (disposition && result && disposition != result)
+		{
+			return 0;
+		}
+		if (disposition)
+		{
+			result = disposition;
+		}
+	}
+	return result;
 }
