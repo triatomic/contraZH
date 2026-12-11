@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Show weapon reach and support auras while holding Alt
+
+Holding Alt draws terrain-following white rings for selected, visible units. Combat range includes their usable weapons and, for allied units, firing passengers and mounted guns. Active healing and propaganda radii are drawn separately. Coincident radii share one ring. Hidden units, closed transports’ weapons and private enemy passenger data stay out of the overlay.
