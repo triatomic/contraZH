@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Interpolate unit movement between network simulation frames
+
+Smooth Unit Motion uses the render clock between network ticks. The setting affects presentation only. Offline games retain their existing accumulator and the simulation still uses the network tick rate.
