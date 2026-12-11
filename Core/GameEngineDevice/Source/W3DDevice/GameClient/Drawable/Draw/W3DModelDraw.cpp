@@ -3917,6 +3917,26 @@ void W3DModelDraw::handleFXEvents()
 	*
 	* With footprint set, a renderer with the footprint shader outlines the collision shape instead. */
 //-------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+Bool W3DModelDraw::getRallyFootprint(Coord3D &center, Coord2D &axis, Coord2D &halfSize) const
+{
+	if (!m_renderObject || !m_selectionDecal || !m_selectionDecalFootprint)
+		return FALSE;
+	const Vector3 x = m_renderObject->Get_Transform().Get_X_Vector();
+	const Real length = sqrtf(x.X * x.X + x.Y * x.Y);
+	if (length < 0.001f)
+		return FALSE;
+	axis.x = x.X / length;
+	axis.y = x.Y / length;
+	const Vector3 origin = m_renderObject->Get_Position();
+	center.x = origin.X + axis.x * m_rallyCenter.x - axis.y * m_rallyCenter.y;
+	center.y = origin.Y + axis.y * m_rallyCenter.x + axis.x * m_rallyCenter.y;
+	center.z = origin.Z;
+	halfSize = m_rallyHalfSize;
+	return TRUE;
+}
+#endif
+
 void W3DModelDraw::setSelectionDecal(Bool enable, Real radius, Color color, Bool footprint, Real dottedRadius, Color dottedColor)
 {
 	// remembered so the ring can be recreated after a model swap tears the render object down
@@ -3964,6 +3984,12 @@ void W3DModelDraw::setSelectionDecal(Bool enable, Real radius, Color color, Bool
 		decalInfo.m_footprintDottedColor = dottedColor;
 	}
 
+	#ifdef RTS_ZEROHOUR
+	m_rallyCenter.x = -decalInfo.m_offsetX;
+	m_rallyCenter.y = decalInfo.m_offsetY;
+	m_rallyHalfSize.x = decalInfo.m_footprintMajor;
+	m_rallyHalfSize.y = decalInfo.m_footprintMinor;
+#endif
 	m_selectionDecal = TheProjectedShadowManager->addDecal(m_renderObject, &decalInfo);
 	if (m_selectionDecal)
 	{

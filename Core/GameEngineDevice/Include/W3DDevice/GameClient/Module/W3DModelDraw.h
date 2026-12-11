@@ -436,6 +436,9 @@ public:
 	virtual void reactToGeometryChange() override { }
 
 	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
+#ifdef RTS_ZEROHOUR
+	Bool getRallyFootprint(Coord3D &center, Coord2D &axis, Coord2D &halfSize) const override;
+#endif
 	virtual Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const override;
 	virtual Bool clientOnly_getRenderObjBoundBox(OBBoxClass * boundbox) const override;
 	virtual Bool clientOnly_getRenderObjBoneTransform(const AsciiString & boneName,Matrix3D * set_tm) const override;
@@ -641,6 +644,10 @@ private:
 	Real													m_selectionDecalRadius;
 	Color													m_selectionDecalColor;
 	Bool													m_selectionDecalFootprint;
+#ifdef RTS_ZEROHOUR
+	Coord2D m_rallyCenter = {};
+	Coord2D m_rallyHalfSize = {};
+#endif
 	Real													m_selectionDecalDottedRadius;
 	Color													m_selectionDecalDottedColor;
 	// TheSuperHackers @feature Display decal from the template, in its own slot so it coexists

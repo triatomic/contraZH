@@ -69,6 +69,9 @@
 
 #include "GameClient/AnimateWindowManager.h"
 #include "GameClient/ControlBar.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/RallyFootprint.h"
+#endif
 #include "GameClient/ControlBarScheme.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
@@ -1807,7 +1810,7 @@ void ControlBar::update()
 		if (obj && obj->getControllingPlayer() == getCurrentlyViewedPlayer() && obj->getObjectExitInterface())
 			exitPosition = obj->getObjectExitInterface()->getRallyPoint();
 
-		showRallyPoint(exitPosition);
+		showRallyPoint(exitPosition, obj);
 		return;
 	}
 
@@ -3547,8 +3550,16 @@ void ControlBar::setPortraitByObject( Object *obj )
 /** Show a rally point marker at the world location specified.  If no location is specified
 	* any marker that we might have visible is hidden */
 // ------------------------------------------------------------------------------------------------
-void ControlBar::showRallyPoint(const Coord3D* loc)
+void ControlBar::showRallyPoint(const Coord3D* loc, Object *source)
 {
+#ifdef RTS_ZEROHOUR
+	Coord3D flag;
+	if (source && loc)
+	{
+		flag = RallyFootprint::displayedFlag(source, *loc);
+		loc = &flag;
+	}
+#endif
 	// if loc is null, destroy any rally point drawable we have shown
 
 	std::vector<DrawableID>::iterator it;

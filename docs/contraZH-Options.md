@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Route rally lines outside the producer’s selection footprint
+
+Draw the route from the production doorway to the flag, with four world units between the selection outline and a route wrapping around the building. A visible direct route stays straight. Front, side and rear destinations use the shortest visible corner chain, with rounded turns. If the destination is inside the footprint, the projected flag and line end move together to its edge. This changes presentation only.
