@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Clamp HUD image edges during 2D rendering
+
+Sampling across a HUD texture edge can draw a thin line of pixels from its opposite side. The HUD renderer clamps the texture during the draw and restores the texture addressing mode for the next draw.
