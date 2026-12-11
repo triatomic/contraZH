@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Preserve the approach to a capture target during automatic acquisition
+
+When the infantry or Black Lotus Capture module is active, autonomous target acquisition yields to the capture. This includes the approach before the ability status becomes visible. Explicit replacement orders still use the ordinary command path.
