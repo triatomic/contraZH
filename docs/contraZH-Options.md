@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Show queued order paths with the rally-line stroke while Alt is held
+
+Hold Alt to inspect the selected player’s queued routes. Green links indicate movement, red links indicate attacks, and white links indicate other orders including Guard. The paths and white rally lines use the same terrain-projected stroke. Shared queued edges are drawn once. Hidden object destinations do not reveal their position.

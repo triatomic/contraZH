@@ -880,7 +880,7 @@ UnsignedInt CommandSequence::getNextLocatableCommand(Object* obj, UnsignedInt cm
 	return curCmdID;
 }
 
-Bool CommandSequence::getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc)
+Bool CommandSequence::getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc, Player *viewer, CommandType *type)
 {
 	if (!isLocatableCommand(cmdNodeID))
 		return false;
@@ -933,6 +933,13 @@ Bool CommandSequence::getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc)
 		default:
 			return false;
 	}
+	if (obj && viewer && (obj->getContainedBy() || obj->isEffectivelyDead() ||
+		obj->getShroudedStatus(viewer->getPlayerIndex()) != OBJECTSHROUD_CLEAR ||
+		(viewer->getRelationship(obj->getTeam()) == ENEMIES && obj->testStatus(OBJECT_STATUS_STEALTHED) &&
+		 !obj->testStatus(OBJECT_STATUS_DETECTED))))
+		return false;
+	if (type)
+		*type = cmdNode->m_cmdType;
 	return true;
 }
 
