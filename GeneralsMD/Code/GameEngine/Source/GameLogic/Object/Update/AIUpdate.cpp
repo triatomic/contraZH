@@ -1548,6 +1548,11 @@ void AIUpdateInterface::updateContainerRally()
         target->isContained() || unit->isContained() || unit->getRelationship(target) != ALLIES)
     {
         m_rallyContainerID = INVALID_ID;
+        if (m_waitingForRallyConstruction && !unit->isContained() && !unit->isEffectivelyDead())
+        {
+            aiIdle(CMD_FROM_AI);
+        }
+        m_waitingForRallyConstruction = FALSE;
         return;
     }
     if (getAIStateType() == AI_FOLLOW_EXITPRODUCTION_PATH || getAIStateType() == AI_EXIT)
