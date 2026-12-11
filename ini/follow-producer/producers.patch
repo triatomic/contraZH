@@ -1,0 +1,72 @@
+--- a/data/ini/object/assaultgeneral.ini
++++ b/data/ini/object/assaultgeneral.ini
+@@ -9662,6 +9662,7 @@
+ ;  End
+ 
+   Behavior = AIUpdateInterface ModuleTag_AI
++    ProducedUnitsFollow = Yes
+   End
+ 
+   Prerequisites
+@@ -16637,6 +16638,7 @@
+   End
+ 
+   Behavior = AIUpdateInterface ModuleTag_09
++    ProducedUnitsFollow = Yes
+     Turret
+       TurretTurnRate = 180
+       TurretPitchRate = 180
+--- a/data/ini/object/chemicalgeneral.ini
++++ b/data/ini/object/chemicalgeneral.ini
+@@ -608,6 +608,7 @@
+ ;  End
+ 
+   Behavior = AIUpdateInterface ModuleTag_AI
++    ProducedUnitsFollow = Yes
+   End
+ 
+   Prerequisites
+@@ -15042,6 +15043,7 @@
+   End
+ 
+   Behavior = AIUpdateInterface ModuleTag_09
++    ProducedUnitsFollow = Yes
+     Turret
+       TurretTurnRate = 180
+       TurretPitchRate = 180
+--- a/data/ini/object/stealthgeneral.ini
++++ b/data/ini/object/stealthgeneral.ini
+@@ -538,6 +538,7 @@
+ ;  End
+ 
+   Behavior = AIUpdateInterface ModuleTag_AI
++    ProducedUnitsFollow = Yes
+   End
+ 
+   Prerequisites
+@@ -16208,6 +16209,7 @@
+   ExperienceValue = 100
+ 
+   Behavior = AIUpdateInterface ModuleTag_09
++    ProducedUnitsFollow = Yes
+     Turret
+       TurretTurnRate = 180
+       TurretPitchRate = 180
+--- a/data/ini/object/demogeneral.ini
++++ b/data/ini/object/demogeneral.ini
+@@ -607,6 +607,7 @@
+ ;  End
+ 
+   Behavior = AIUpdateInterface ModuleTag_AI
++    ProducedUnitsFollow = Yes
+   End
+ 
+   Prerequisites
+@@ -17146,6 +17147,7 @@
+   ExperienceValue = 100
+ 
+   Behavior = AIUpdateInterface ModuleTag_09
++    ProducedUnitsFollow = Yes
+     Turret
+       TurretTurnRate = 180
+       TurretPitchRate = 180

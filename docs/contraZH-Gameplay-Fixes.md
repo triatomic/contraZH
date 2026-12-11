@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Let newly trained GLA command-truck units follow their producer
+
+An opt-in ProducedUnitsFollow setting lets units produced by GLA command trucks and headquarters follow their source until given a player or script command. An explicit production rally takes precedence. Entering a container pauses following and losing the producer releases the unit.
