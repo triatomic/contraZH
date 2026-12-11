@@ -51,7 +51,8 @@ hurt objects, `Always` on everything.)
 * `HealthBarColor = Default` - (`Default` | `HouseColor`. `HouseColor` draws each health bar, and
 the `NumericalHealth` number beside it, in its owner's color instead of green to red. The color
 follows `HouseColorMode`, and a disguised unit or a stealth garrison shows the color its model
-shows. Under construction and disabled objects keep their blue bar. Needs
+shows. Neutral and civilian objects keep the green to red bar. Under construction and disabled
+objects keep their blue as the bar's outline. Needs
 `ComboBoxHealthBarColor` and `HealthBarColorLabel` in `OptionsMenu.wnd` for the menu control.)
 * `AlliedDecalMode = House` - (`Hidden` | `House` | `Army`. Shows allies' general power decals once
 fired, tinted in player colour (`House`) or faction colour (`Army`). `Hidden` is retail. Enemy

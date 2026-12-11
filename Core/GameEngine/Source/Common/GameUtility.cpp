@@ -36,6 +36,9 @@
 
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GhostObject.h"
+#include "GameLogic/Object.h"
+#include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/PartitionManager.h"
 
 namespace rts
@@ -193,6 +196,36 @@ Color getHouseColorForLocalView(Color color, const Player* owner)
 		default:
 			return color; // civilians and other neutrals keep their own color
 	}
+}
+
+const Player* getApparentPlayer(const Object* obj, const Player* viewer)
+{
+	const Player* owner = obj->getControllingPlayer();
+	const Player* apparent = nullptr;
+
+	if (obj->isKindOf(KINDOF_DISGUISER) && owner != nullptr)
+	{
+		const StealthUpdate* stealth = obj->getStealth();
+		if (stealth != nullptr && stealth->isDisguised())
+		{
+			// Allies and viewers out of the game see the true owner.
+			if (owner->getRelationship(viewer->getDefaultTeam()) != ALLIES && viewer->isPlayerActive())
+			{
+				apparent = ThePlayerList->getNthPlayer(stealth->getDisguisedPlayerIndex());
+			}
+		}
+	}
+
+	if (obj->getContain() != nullptr)
+	{
+		const Player* occupier = obj->getContain()->getApparentControllingPlayer(viewer);
+		if (occupier != nullptr)
+		{
+			apparent = occupier;
+		}
+	}
+
+	return apparent;
 }
 
 void refreshHouseColors()

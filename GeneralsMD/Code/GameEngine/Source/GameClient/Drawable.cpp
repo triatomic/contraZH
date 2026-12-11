@@ -5953,38 +5953,21 @@ void Drawable::drawNumericalHealth( const IRegion2D *healthBarRegion, Real healt
 }
 
 //-------------------------------------------------------------------------------------------------
-// The house color this client sees on obj, so the bar gives away no disguise or stealth garrison.
+// The house color this client sees on obj. False for neutral and civilian objects, which have none.
 //-------------------------------------------------------------------------------------------------
-static Color getApparentHouseColor( Object *obj )
+static Bool getHealthBarHouseColor( const Object *obj, Color &houseColor )
 {
-	const Player *viewer = ThePlayerList->getLocalPlayer();
-	const Player *owner = obj->getControllingPlayer();
-	const Player *apparent = nullptr;
+	const Player *apparent = rts::getApparentPlayer( obj, ThePlayerList->getLocalPlayer() );
+	const Player *owner = apparent ? apparent : obj->getControllingPlayer();
 
-	StealthUpdate *stealth = obj->getStealth();
-	if( stealth && stealth->isDisguised() && owner && viewer->isPlayerActive() )
+	if( owner == nullptr || owner == ThePlayerList->getNeutralPlayer() || owner->getSide().compare( "Civilian" ) == 0 )
 	{
-		if( owner->getRelationship( viewer->getDefaultTeam() ) != ALLIES )
-		{
-			apparent = ThePlayerList->getNthPlayer( stealth->getDisguisedPlayerIndex() );
-		}
+		return FALSE;
 	}
 
-	if( obj->getContain() )
-	{
-		const Player *occupier = obj->getContain()->getApparentControllingPlayer( viewer );
-		if( occupier )
-		{
-			apparent = occupier;
-		}
-	}
-
-	if( apparent )
-	{
-		return rts::getHouseColorForLocalView( apparent->getPlayerColor(), apparent );
-	}
-
-	return rts::getHouseColorForLocalView( obj->getIndicatorColor(), owner );
+	const Color color = apparent ? apparent->getPlayerColor() : obj->getIndicatorColor();
+	houseColor = rts::getHouseColorForLocalView( color, owner );
+	return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -6047,7 +6030,9 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		DisabledMaskType mask = obj->getDisabledFlags();
 		mask.clear(MAKE_DISABLED_MASK(DISABLED_HELD));
 
-		if (obj->getStatusBits().test(OBJECT_STATUS_UNDER_CONSTRUCTION) || DISABLEDMASK_ANY_SET(mask))
+		const Bool showsState = obj->getStatusBits().test(OBJECT_STATUS_UNDER_CONSTRUCTION) || DISABLEDMASK_ANY_SET(mask);
+
+		if (showsState)
 		{
 			color = GameMakeColor( 0, healthRatio * 255.0f, 255, 255 );//blue to cyan
 			outlineColor = GameMakeColor( 0, healthRatio * 128.0f, 128, 255 );//dark blue to dark cyan
@@ -6094,18 +6079,17 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 			color =        GameMakeColor( 255.0 * inColor.red, 255.0 * inColor.green, 255.0 * inColor.blue, 255);
 			outlineColor = GameMakeColor( 255.0 * outColor.red, 255.0 * outColor.green, 255.0 * outColor.blue, 255);
 
-			// Options.ini HealthBarColor = HouseColor. A black house color keeps the health colors.
-			if( TheGlobalData->m_healthBarColorMode == HealthBarColorMode_HouseColor )
-			{
-				UnsignedByte red, green, blue, alpha;
-				GameGetColorComponents( getApparentHouseColor( obj ), &red, &green, &blue, &alpha );
-				if( red != 0 || green != 0 || blue != 0 )
-				{
-					color = GameMakeColor( red, green, blue, 255 );
-					outlineColor = GameMakeColor( red / 2, green / 2, blue / 2, 255 );
-				}
-			}
 
+		}
+
+		// Options.ini HealthBarColor = HouseColor. A construction or disabled bar keeps its blue as the outline.
+		Color houseColor;
+		if( TheGlobalData->m_healthBarColorMode == HealthBarColorMode_HouseColor && getHealthBarHouseColor( obj, houseColor ) )
+		{
+			UnsignedByte red, green, blue, alpha;
+			GameGetColorComponents( houseColor, &red, &green, &blue, &alpha );
+			outlineColor = showsState ? color : GameMakeColor( red / 2, green / 2, blue / 2, 255 );
+			color = GameMakeColor( red, green, blue, 255 );
 		}
 
 
