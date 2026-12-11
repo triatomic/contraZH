@@ -4764,8 +4764,8 @@ void Drawable::drawProductionBar( const IRegion2D *healthBarRegion )
 		const ProductionEntry *entry = production;
 		for (Int slot = 0; entry && slot < 2; ++slot, entry = pui->nextProduction(entry))
 		{
-			const ThingTemplate *unit = entry->getProductionObject();
-			const UpgradeTemplate *upgrade = entry->getProductionUpgrade();
+			const ThingTemplate *unit = entry->getProductionType() == PRODUCTION_UNIT ? entry->getProductionObject() : nullptr;
+			const UpgradeTemplate *upgrade = entry->getProductionType() == PRODUCTION_UPGRADE ? entry->getProductionUpgrade() : nullptr;
 			const Image *icon = unit ? unit->getButtonImage() : (upgrade ? upgrade->getButtonImage() : nullptr);
 			if (!icon)
 			{
