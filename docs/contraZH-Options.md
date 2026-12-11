@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Install a sealed local channel with crash recovery and restore
+
+Use the optional -InstallRelease launcher parameter for a declared Merser release, or -RestoreRelease to restore the previous installation. The updater verifies all sizes and SHA-256 digests, preserves unrelated files, refuses locally edited managed files and rolls interrupted updates back before starting another operation. The normal launcher works without the extra parameters. Windows Python 3.10+ is needed only for these two actions.
