@@ -863,18 +863,15 @@ void ControlBar::populateSmartSelection()
 		}
 
 		const ThingTemplate *thingTemplate = obj->getTemplate()->getReskinRoot();
+		size_t g = 0;
 #ifdef RTS_ZEROHOUR
-        if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->getProductionUpdateInterface()) && TheInGameUI->getSelectCount() > 1)
+        if (TheInGameUI->getSelectCount() > 1 &&
+            (obj->isKindOf(KINDOF_STRUCTURE) || obj->getProductionUpdateInterface()))
         {
-            if (groups.size() < MAX_SMART_SELECTION_BUTTONS)
-            {
-                SmartSelectionGroup card = {thingTemplate, 1, obj->getID()};
-                groups.push_back(card);
-            }
-            continue;
+            // Each producer has its own queue; use the normal grid capacity below.
+            g = groups.size();
         }
 #endif
-		size_t g = 0;
 		for( ; g < groups.size(); g++ )
 		{
 			if( groups[ g ].thingTemplate == thingTemplate )
