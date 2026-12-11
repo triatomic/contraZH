@@ -880,6 +880,44 @@ UnsignedInt CommandSequence::getNextLocatableCommand(Object* obj, UnsignedInt cm
 	return curCmdID;
 }
 
+#ifdef RTS_ZEROHOUR
+UnsignedInt CommandSequence::inspectOrder(Object *unit, UnsignedInt id, Player *viewer, OrderPortrait &info)
+{
+    info = OrderPortrait();
+    CommandNode *node = findCommandByID(id);
+    if (!node || !unit || !viewer || unit->getControllingPlayer() != viewer)
+    {
+        return 0;
+    }
+    ObjectToNodeMap::const_iterator next = node->m_nextCommand.find(unit->getID());
+    if (next == node->m_nextCommand.end())
+    {
+        return 0;
+    }
+    info.type = node->m_cmdType;
+    info.guard = node->m_guardMode;
+    info.weapon = node->m_weaponSlot;
+    info.shots = node->m_maxShotsToFire;
+    info.power = node->m_specialPowerID;
+    info.options = node->m_specialOptions;
+    info.buildTemplate = node->m_templateID;
+    if (node->m_targetID != INVALID_ID)
+    {
+        Object *target = TheGameLogic->findObjectByID(node->m_targetID);
+        if (!target || target->isEffectivelyDead() || target->isContained() ||
+            target->getShroudedStatus(viewer->getPlayerIndex()) != OBJECTSHROUD_CLEAR ||
+            (viewer->getRelationship(target->getTeam()) == ENEMIES && target->testStatus(OBJECT_STATUS_STEALTHED) &&
+             !target->testStatus(OBJECT_STATUS_DETECTED)))
+        {
+            return next->second;
+        }
+    }
+    info.visible = true;
+    info.hasPosition = getCommandLoc(id, info.position);
+    return next->second;
+}
+#endif
+
 Bool CommandSequence::getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc)
 {
 	if (!isLocatableCommand(cmdNodeID))
