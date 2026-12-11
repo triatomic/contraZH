@@ -61,6 +61,12 @@
 #include "GameClient/Image.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Keyboard.h"
+#ifdef RTS_ZEROHOUR
+#include "Common/Upgrade.h"
+#include "GameClient/DisplayStringManager.h"
+#include "GameClient/Mouse.h"
+#include "GameLogic/Module/ProductionUpdate.h"
+#endif
 #include "GameClient/WinInstanceData.h"
 
 //-------------------------------------------------------------------------------------------------
@@ -73,6 +79,14 @@ static WindowMsgHandledType SmartSelectionBarSystem( GameWindow *window, Unsigne
 	{
 		return MSG_IGNORED;
 	}
+#ifdef RTS_ZEROHOUR
+    const MouseIO *mouse = TheMouse ? TheMouse->getMouseStatus() : nullptr;
+    if (msg == GBM_SELECTED && mouse &&
+        TheControlBar->cancelProducerCardOrder((GameWindow *)mData1, mouse->pos.x, mouse->pos.y))
+    {
+        return MSG_HANDLED;
+    }
+#endif
 	TheControlBar->processSmartSelectionClick( (GameWindow *)mData1, msg == GBM_SELECTED_RIGHT );
 	return MSG_HANDLED;
 }
@@ -114,6 +128,12 @@ static void CameoDraw( GameWindow *window, WinInstanceData *instData )
 	{
 		s_cameoBaseDraw( window, instData );
 	}
+#ifdef RTS_ZEROHOUR
+    if (TheControlBar)
+    {
+        TheControlBar->drawProducerCard(window);
+    }
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -725,6 +745,9 @@ void ControlBar::destroySmartSelectionBar()
 //-------------------------------------------------------------------------------------------------
 void ControlBar::resetSmartSelection()
 {
+#ifdef RTS_ZEROHOUR
+    m_cardCancellations.clear();
+#endif
 	m_smartSelectionGroups.clear();
 	m_smartSelectionActive = -1;
 	updateFocusGroup();
@@ -840,6 +863,17 @@ void ControlBar::populateSmartSelection()
 		}
 
 		const ThingTemplate *thingTemplate = obj->getTemplate()->getReskinRoot();
+#ifdef RTS_ZEROHOUR
+        if ((obj->isKindOf(KINDOF_STRUCTURE) || obj->getProductionUpdateInterface()) && TheInGameUI->getSelectCount() > 1)
+        {
+            if (groups.size() < MAX_SMART_SELECTION_BUTTONS)
+            {
+                SmartSelectionGroup card = {thingTemplate, 1, obj->getID()};
+                groups.push_back(card);
+            }
+            continue;
+        }
+#endif
 		size_t g = 0;
 		for( ; g < groups.size(); g++ )
 		{
@@ -931,6 +965,31 @@ void ControlBar::updateSmartSelection()
 		return;
 	}
 
+#ifdef RTS_ZEROHOUR
+    for (std::vector<CardCancellation>::iterator it = m_cardCancellations.begin(); it != m_cardCancellations.end();)
+    {
+        Object *obj = TheGameLogic->findObjectByID(it->producer);
+        ProductionUpdateInterface *pu = obj && obj->isLocallyControlled() ? obj->getProductionUpdateInterface() : nullptr;
+        Bool present = FALSE;
+        for (const ProductionEntry *e = pu ? pu->firstProduction() : nullptr; e; e = pu->nextProduction(e))
+        {
+            if (it->upgrade ? e->getProductionType() == PRODUCTION_UPGRADE && e->getProductionUpgrade() == it->upgrade :
+                e->getProductionType() == PRODUCTION_UNIT && e->getProductionID() == it->id)
+            {
+                present = TRUE;
+                break;
+            }
+        }
+        if (!present || TheGameLogic->getFrame() - it->frame > 3 * LOGICFRAMES_PER_SECOND)
+        {
+            it = m_cardCancellations.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+#endif
 	updateCommandGroupBar();
 	updateBuildQueueBar();
 
@@ -1086,6 +1145,186 @@ void ControlBar::refreshSmartSelectionButtons()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+Object *ControlBar::getCardProducer(GameWindow *window) const
+{
+    if (!window || window->winGetParent() != m_smartSelectionParent || TheInGameUI->getSelectCount() < 2)
+    {
+        return nullptr;
+    }
+    const size_t slot = (size_t)GadgetButtonGetData(window);
+    if (!slot || slot > m_smartSelectionGroups.size())
+    {
+        return nullptr;
+    }
+    Object *object = TheGameLogic->findObjectByID(m_smartSelectionGroups[slot - 1].objectID);
+    return object && object->isLocallyControlled() && !object->isEffectivelyDead() &&
+        object->getProductionUpdateInterface() ? object : nullptr;
+}
+
+Bool ControlBar::isCardOrderCancelled(Object *producer, const ProductionEntry *entry) const
+{
+    for (size_t i = 0; i < m_cardCancellations.size(); ++i)
+    {
+        const CardCancellation &c = m_cardCancellations[i];
+        if (c.producer == producer->getID() && (entry->getProductionType() == PRODUCTION_UPGRADE
+            ? c.upgrade && c.upgrade == entry->getProductionUpgrade()
+            : !c.upgrade && c.id == entry->getProductionID()))
+        {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+void ControlBar::collectCardOrders(Object *producer, std::vector<const ProductionEntry *> &orders) const
+{
+    ProductionUpdateInterface *pu = producer->getProductionUpdateInterface();
+    for (const ProductionEntry *entry = pu->firstProduction(); entry; entry = pu->nextProduction(entry))
+    {
+        if (!isCardOrderCancelled(producer, entry))
+        {
+            orders.push_back(entry);
+        }
+    }
+}
+
+static IRegion2D productionCell(GameWindow *card, size_t count, Int index)
+{
+    Int x, y, w, h;
+    card->winGetScreenPosition(&x, &y);
+    card->winGetSize(&w, &h);
+    const Int n = count > 4 ? 3 : 2;
+    const Int col = index % n, row = index / n;
+    IRegion2D rect = {{x + w * col / n, y + h * row / n}, {x + w * (col + 1) / n, y + h * (row + 1) / n}};
+    return rect;
+}
+
+void ControlBar::drawProducerCard(GameWindow *window)
+{
+    Object *producer = getCardProducer(window);
+    if (!producer)
+    {
+        return;
+    }
+    std::vector<const ProductionEntry *> entries;
+    collectCardOrders(producer, entries);
+    for (Int i = 0; i < 9 && (size_t)i < entries.size(); ++i)
+    {
+        const ProductionEntry *entry = entries[i];
+        const Bool unit = entry->getProductionType() == PRODUCTION_UNIT;
+        const Image *image = unit ? entry->getProductionObject()->getButtonImage() : entry->getProductionUpgrade()->getButtonImage();
+        const IRegion2D rect = productionCell(window, entries.size(), i);
+        const Int w = rect.hi.x - rect.lo.x, h = rect.hi.y - rect.lo.y;
+        if (image)
+        {
+            TheDisplay->drawImage(image, rect.lo.x, rect.lo.y, rect.hi.x, rect.hi.y);
+        }
+        UnicodeString label;
+        if (entry == producer->getProductionUpdateInterface()->firstProduction())
+        {
+            const Real percent = entry->getPercentComplete();
+            TheDisplay->drawRemainingRectClock(rect.lo.x, rect.lo.y, w, h, (Int)percent, m_buildUpClockColor);
+            if (producer->isDisabled() || producer->isContained())
+            {
+                label = L"II";
+            }
+            else if (percent >= 100.0f)
+            {
+                label = L"...";
+            }
+            else
+            {
+                Player *player = producer->getControllingPlayer();
+                const Int frames = unit ? entry->getProductionObject()->calcTimeToBuild(player) :
+                    entry->getProductionUpgrade()->calcTimeToBuild(player);
+                const Int left = MAX(0, frames - entry->getCompletedBuildFrames());
+                label.format(L"%d", (left + LOGICFRAMES_PER_SECOND - 1) / LOGICFRAMES_PER_SECOND);
+            }
+        }
+        if (i == 8 && entries.size() > 9)
+        {
+            label.format(L"+%d", (Int)entries.size() - 9);
+        }
+        if (!label.isEmpty() && w > 5 && h > 5)
+        {
+            DisplayString *text = TheDisplayStringManager->newDisplayString();
+            text->setFont(TheFontLibrary->getFont("Arial", MAX(6, h / 4), TRUE));
+            text->setText(label);
+            Int tw, th;
+            text->getSize(&tw, &th);
+            if (tw <= w && th <= h)
+            {
+                text->draw(rect.lo.x + (w - tw) / 2, rect.lo.y + (h - th) / 2, 0xFFFFFFFF, 0xFF000000);
+            }
+            TheDisplayStringManager->freeDisplayString(text);
+        }
+    }
+    Int x, y, w, h;
+    window->winGetScreenPosition(&x, &y);
+    window->winGetSize(&w, &h);
+    TheDisplay->drawOpenRect(x, y, w, h, 1, 0xFFAAA052);
+}
+
+Bool ControlBar::cancelProducerCardOrder(GameWindow *window, Int x, Int y)
+{
+    Object *producer = getCardProducer(window);
+    if (!producer)
+    {
+        return FALSE;
+    }
+    std::vector<const ProductionEntry *> orders;
+    collectCardOrders(producer, orders);
+    for (Int i = 0; i < 9 && (size_t)i < orders.size(); ++i)
+    {
+        const IRegion2D rect = productionCell(window, orders.size(), i);
+        if (x < rect.lo.x || x >= rect.hi.x || y < rect.lo.y || y >= rect.hi.y)
+        {
+            continue;
+        }
+        const ProductionEntry *entry = orders[i];
+        const Bool all = TheKeyboard && TheKeyboard->isShift();
+        const Bool upgrade = entry->getProductionType() == PRODUCTION_UPGRADE;
+        GameMessage *msg = TheMessageStream->appendMessage(upgrade ? GameMessage::MSG_CANCEL_UPGRADE : GameMessage::MSG_CANCEL_UNIT_CREATE);
+        msg->appendBooleanArgument(all);
+        msg->appendIntegerArgument(upgrade ? entry->getProductionUpgrade()->getUpgradeNameKey() :
+            (all ? (Int)entry->getProductionObject()->getTemplateID() : (Int)entry->getProductionID()));
+        if (!all)
+        {
+            msg->appendObjectIDArgument(producer->getID());
+        }
+        const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+        for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it)
+        {
+            Object *obj = (*it)->getObject();
+            if (!obj || !obj->isLocallyControlled() || !obj->getProductionUpdateInterface() || (!all && obj != producer))
+            {
+                continue;
+            }
+            std::vector<const ProductionEntry *> pending;
+            collectCardOrders(obj, pending);
+            for (size_t j = 0; j < pending.size(); ++j)
+            {
+                const ProductionEntry *item = pending[j];
+                if (item->getProductionType() != entry->getProductionType() || (all ?
+                    (upgrade ? item->getProductionUpgrade() != entry->getProductionUpgrade() :
+                    item->getProductionObject() != entry->getProductionObject()) : item != entry))
+                {
+                    continue;
+                }
+                CardCancellation c = {obj->getID(), item->getProductionID(),
+                    upgrade ? item->getProductionUpgrade() : nullptr, TheGameLogic->getFrame()};
+                m_cardCancellations.push_back(c);
+            }
+        }
+        m_smartSelectionLastClickSlot = -1;
+        GadgetCheckLikeButtonSetVisualCheck(window, isIndexSmartSelectionFocused((Int)(size_t)GadgetButtonGetData(window) - 1));
+        return TRUE;
+    }
+    return FALSE;
+}
+#endif
+
 void ControlBar::processSmartSelectionClick( GameWindow *button, Bool rightClick )
 {
 	const Int groupIndex = (Int)(size_t)GadgetButtonGetData( button ) - 1;
