@@ -163,36 +163,27 @@ void Mouse::moveMouse( Int x, Int y, Int relOrAbs )
 void Mouse::updateMouseData()
 {
 	static Bool busy = FALSE;
-	Int index = 0;
-	UnsignedByte result;
-
-	// prevent reentrancy in the event we make this mouse multi-threaded
-	if( busy == FALSE )
+	if (busy)
 	{
-
-		busy = TRUE;
-
-		// Get latest mouse events from DirectX
+		return;
+	}
+	busy = TRUE;
+	m_eventsThisFrame = 0;
+	while (m_eventsThisFrame < NUM_MOUSE_EVENTS)
+	{
+		UnsignedByte result;
 		do
 		{
-			do
-			{
-				result = getMouseEvent( &m_mouseEvents[ index ], TRUE );
-			}
-			while( result == MOUSE_LOST );
-			index++;
+			result = getMouseEvent(&m_mouseEvents[m_eventsThisFrame], TRUE);
 		}
-		while( (result != MOUSE_NONE) &&
-					 (index < sizeof( m_mouseEvents ) / sizeof( MouseIO )) );
-
-		busy = FALSE;
-
+		while (result == MOUSE_LOST);
+		if (result != MOUSE_OK)
+		{
+			break;
+		}
+		++m_eventsThisFrame;
 	}
-
-	if( index > 0 )
-		m_eventsThisFrame = index - 1;
-	else
-		m_eventsThisFrame = 0;
+	busy = FALSE;
 
 }
 
@@ -703,7 +694,15 @@ void Mouse::onGamePaused(Bool paused)
 void Mouse::reset()
 {
 
-	///@ todo Write Mouse::reset() if there needs to be anything here
+#if defined(RTS_ZEROHOUR)
+	const ICoord2D position = m_currMouse.pos;
+	memset(m_mouseEvents, 0, sizeof(m_mouseEvents));
+	memset(&m_currMouse, 0, sizeof(m_currMouse));
+	m_currMouse.pos = position;
+	m_currMouse.leftState = m_currMouse.rightState = m_currMouse.middleState = MBS_Up;
+	m_prevMouse = m_currMouse;
+	m_eventsThisFrame = 0;
+#endif
 
 	// reset the text of the cursor text
   if ( m_cursorTextDisplayString )

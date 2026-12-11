@@ -160,22 +160,13 @@ UnsignedByte Win32Mouse::getMouseEvent( MouseIO *result, Bool flush )
 {
 
 	// if there is nothing here there is no event data to do
-	if( m_eventBuffer[ m_nextGetIndex ].msg == 0 )
+	if( m_eventBuffer.empty() )
 		return MOUSE_NONE;
 
 	// translate the win32 mouse message to our own system
-	translateEvent( m_nextGetIndex, result );
+	translateEvent(0, result);
 
-	// remove this event from the buffer by setting msg to zero
-	m_eventBuffer[ m_nextGetIndex ].msg = 0;
-
-	//
-	// our next get index will now be advanced to the next index, wrapping at
-	// the mad
-	//
-	m_nextGetIndex++;
-	if( m_nextGetIndex >= Mouse::NUM_MOUSE_EVENTS )
-		m_nextGetIndex = 0;
+	m_eventBuffer.pop_front();
 
 	// got event OK and all done with this one
 	return MOUSE_OK;
@@ -382,11 +373,6 @@ void Win32Mouse::translateEvent( UnsignedInt eventIndex, MouseIO *result )
 Win32Mouse::Win32Mouse()
 {
 
-	// zero our event list
-	memset( &m_eventBuffer, 0, sizeof( m_eventBuffer ) );
-
-	m_nextFreeIndex = 0;
-	m_nextGetIndex = 0;
 	m_currentWin32Cursor = NONE;
 	for (Int i=0; i<NUM_MOUSE_CURSORS; i++)
 		for (Int j=0; j<MAX_2D_CURSOR_DIRECTIONS; j++)
@@ -428,6 +414,7 @@ void Win32Mouse::init()
 //-------------------------------------------------------------------------------------------------
 void Win32Mouse::reset()
 {
+	m_eventBuffer.clear();
 
 	// extend
 	Mouse::reset();
@@ -451,26 +438,22 @@ void Win32Mouse::update()
 //-------------------------------------------------------------------------------------------------
 void Win32Mouse::addWin32Event( UINT msg, WPARAM wParam, LPARAM lParam, DWORD time )
 {
-
-	//
-	// we can only add this event if our next free index does not already
-	// have an event in it, if it does ... our buffer is full and this input
-	// event will be lost
-	//
-	if( m_eventBuffer[ m_nextFreeIndex ].msg != 0 )
+	// Keep button transitions when motion fills the input queue during a slow frame.
+	if (msg == WM_MOUSEMOVE && m_eventBuffer.size() >= Mouse::NUM_MOUSE_EVENTS - 16 &&
+		m_eventBuffer.back().msg == WM_MOUSEMOVE)
+	{
+		Win32MouseEvent &event = m_eventBuffer.back();
+		event.wParam = wParam;
+		event.lParam = lParam;
+		event.time = time;
 		return;
-
-	// add to this index
-	m_eventBuffer[ m_nextFreeIndex ].msg = msg;
-	m_eventBuffer[ m_nextFreeIndex ].wParam = wParam;
-	m_eventBuffer[ m_nextFreeIndex ].lParam = lParam;
-	m_eventBuffer[ m_nextFreeIndex ].time = time;
-
-	// wrap index at max
-	m_nextFreeIndex++;
-	if( m_nextFreeIndex >= Mouse::NUM_MOUSE_EVENTS )
-		m_nextFreeIndex = 0;
-
+	}
+	Win32MouseEvent event;
+	event.msg = msg;
+	event.wParam = wParam;
+	event.lParam = lParam;
+	event.time = time;
+	m_eventBuffer.push_back(event);
 }
 
 extern HINSTANCE ApplicationHInstance;
