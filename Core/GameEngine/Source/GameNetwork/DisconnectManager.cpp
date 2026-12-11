@@ -34,8 +34,9 @@
 #include "GameNetwork/networkutil.h"
 #include "GameNetwork/GameSpy/PingThread.h"
 #include "GameNetwork/GameSpy/GSConfig.h"
-
 #if defined(GENONLINE)
+#include "../GenOnlineInclude.h"
+
 #if !RETAIL_COMPATIBLE_NETWORKING
 static const UnsignedInt LEAVE_NOTICE_FRAME = 0xFFFFFFFF;
 
@@ -50,8 +51,8 @@ static const time_t LEAVE_NOTICE_QUIET_TIME = 3000;
 #endif
 
 static const UnsignedInt SILENT_PLAYER_TIME = 2000;
-
 #endif
+
 
 DisconnectManager::DisconnectManager()
 {
@@ -551,6 +552,7 @@ void DisconnectManager::processDisconnectPlayer(NetCommandMsg *msg, ConnectionMa
 	// a router being removed may have timed out on the sender first, so the next router in line can remove it
 	if ((Int)msg->getPlayerID() != getActingPacketRouterSlot(conMgr, slot)) {
 		DEBUG_LOG(("DisconnectManager::processDisconnectPlayer - player %d is not the acting packet router, removal of player %d held", msg->getPlayerID(), slot));
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] removal of slot %d from slot %d held until that slot is the acting packet router", slot, msg->getPlayerID());
 		// the removal of a router ahead of the sender can still be on its way, so this one waits for it
 		if (slot < MAX_SLOTS) {
 			m_heldRemovalFrom[slot] = (Int)msg->getPlayerID();
@@ -786,6 +788,8 @@ void DisconnectManager::allCommandsReady(UnsignedInt frame, ConnectionManager *c
 		if (m_disconnectState != DISCONNECTSTATETYPE_SCREENOFF) {
 			DEBUG_LOG(("DisconnectManager::allCommandsReady - setting screen state to off."));
 #if defined(GENONLINE)
+			// GenOnline @tweak arcticdolphin 09/12/2026 Support logs name the stalled frames and removed slots.
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] screen off at frame %u after %lld ms", frame, (long long)(timeGetTime() - m_timeOfDisconnectScreenOn));
 #if !RETAIL_COMPATIBLE_NETWORKING
 			// no removal: a stall on the next frame brings the screen back soon
 			m_catchUpFrame = (m_removedInRound == TRUE) ? 0 : frame + 1;
@@ -932,6 +936,10 @@ void DisconnectManager::turnOnScreen(ConnectionManager *conMgr) {
 
 	m_timeOfDisconnectScreenOn = timeGetTime();
 	DEBUG_LOG(("DisconnectManager::turnOnScreen - turned on screen at time %d", m_timeOfDisconnectScreenOn));
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 09/12/2026 Support logs name the stalled frames and removed slots.
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] screen on at frame %u", TheGameLogic->getFrame());
+#endif
 }
 
 void DisconnectManager::disconnectPlayer(Int slot, ConnectionManager *conMgr) {
@@ -941,6 +949,10 @@ void DisconnectManager::disconnectPlayer(Int slot, ConnectionManager *conMgr) {
 #endif
 #endif
 	DEBUG_LOG(("DisconnectManager::disconnectPlayer - Disconnecting slot number %d on frame %d", slot, TheGameLogic->getFrame()));
+#if defined(GENONLINE)
+	// GenOnline @tweak arcticdolphin 09/12/2026 Support logs name the stalled frames and removed slots.
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] removing slot %d on frame %u", slot, TheGameLogic->getFrame());
+#endif
 	DEBUG_ASSERTCRASH((slot >= 0) && (slot < MAX_SLOTS), ("Attempting to disconnect an invalid slot number"));
 	if ((slot < 0) || (slot >= (MAX_SLOTS))) {
 		return;

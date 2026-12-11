@@ -23,7 +23,8 @@ using Json = nlohmann::json;
 std::mutex storeMutex;
 std::string (*pathProvider)() = nullptr;
 void (*logSink)(const std::string&) = nullptr;
-// entries that could not be written, they win over the file and use the same layout
+// entries that could not be written, they win over the file and use the same layout, and a null entry is a delete that
+// could not be written so the file's copy stays hidden
 Json overlay = Json::object();
 bool fileUnreadable = false;
 
@@ -154,7 +155,12 @@ Json Merged()
 	for (const char* section : { "tokens", "proxies" })
 	{
 		for (auto it = over[section].begin(); it != over[section].end(); ++it)
-			doc[section][it.key()] = it.value();
+		{
+			if (it.value().is_null())
+				doc[section].erase(it.key());
+			else
+				doc[section][it.key()] = it.value();
+		}
 	}
 	return doc;
 }
@@ -219,10 +225,7 @@ bool Change(const char* section, const std::string& key, const Json* value)
 		return true;
 	}
 	Normalize(overlay);
-	if (value)
-		overlay[section][key] = *value;
-	else
-		overlay[section].erase(key);
+	overlay[section][key] = value ? *value : Json(nullptr);
 	return false;
 }
 
@@ -235,6 +238,21 @@ bool Find(const char* section, const std::string& key, Json& value)
 		return false;
 	value = *it;
 	return true;
+}
+
+// a delete that could not be written is retried even though the merged view already hides the entry
+bool Remove(const char* section, const std::string& key)
+{
+	Json value;
+	bool pending;
+	{
+		std::lock_guard<std::mutex> lock(storeMutex);
+		pending = overlay.is_object() && overlay.contains(section) && overlay[section].is_object() && overlay[section].contains(key)
+			&& overlay[section][key].is_null();
+	}
+	if (!pending && !Find(section, key, value))
+		return true;
+	return Change(section, key, nullptr);
 }
 }
 
@@ -270,10 +288,7 @@ bool LoadProxyLogin(const std::string& proxyKey, std::string& user, std::string&
 
 bool DeleteProxyLogin(const std::string& proxyKey)
 {
-	Json value;
-	if (proxyKey.empty() || !Find("proxies", proxyKey, value))
-		return true;
-	return Change("proxies", proxyKey, nullptr);
+	return proxyKey.empty() || Remove("proxies", proxyKey);
 }
 
 bool SaveRefreshToken(const std::string& serverKey, const std::string& token)
@@ -295,9 +310,6 @@ bool LoadRefreshToken(const std::string& serverKey, std::string& token)
 
 bool DeleteRefreshToken(const std::string& serverKey)
 {
-	Json value;
-	if (serverKey.empty() || !Find("tokens", serverKey, value))
-		return true;
-	return Change("tokens", serverKey, nullptr);
+	return serverKey.empty() || Remove("tokens", serverKey);
 }
 }

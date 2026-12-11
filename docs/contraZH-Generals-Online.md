@@ -1,6 +1,6 @@
 # Generals Online (experimental)
 
-Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.1`)
+Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.3-rc.1`)
 ([community-outpost/genonline-client](https://github.com/community-outpost/genonline-client)).
 Sign-in, lobbies, matchmaking, chat, friends and stats run over the GenOnline service
 (`api.generals.online`, REST plus a realtime hub). Match traffic runs peer to peer over Valve's
@@ -31,11 +31,11 @@ Contra's trees set these CMake options:
 
 ## Data pack and menus
 
-GenOnline's menus, art and fonts come from the data pack `genonline_zerohour@2026.12.1.gpk` next to
+GenOnline's menus, art and fonts come from the data pack `genonline_zerohour@2026.12.3.gpk` next to
 the exe. Build it with:
 
 ```
-python GenOnline/tools/pack_genonline_data.py zerohour 2026.12.1 <exe folder> contra
+python GenOnline/tools/pack_genonline_data.py zerohour 2026.12.3 <exe folder> contra
 ```
 
 The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
@@ -61,6 +61,10 @@ timers, deploy animations) keeps retail timing through a 30 Hz base frame counte
 
 * The online build has its own exe checksum, so it shares LAN games and replays only with itself.
 * Offline games keep Contra's pacing. Logic steps at 60 Hz while rendering follows the Render FPS Limit option.
+* `v2026.12.3-rc.1` moves more raw-frame code back to retail timing: weapon delays under rate-of-fire
+bonuses, turret pitch and idle scan, missile steering, helicopter crashes, friction, braking and fall
+damage, toppling, hack times, random delays and script waits. On the client side it covers recoil,
+suspension, wheel spin, water drift, tread dust and screen fades.
 
 ### Float math
 
@@ -208,6 +212,19 @@ Every text field in the online build has a movable caret and a selection:
 * **Ctrl+V** pastes at the caret and replaces the selection.
 
 The offline build keeps the stock field, which types and pastes at the end of the text.
+
+### Menus in v2026.12.3-rc.1
+
+* The lobby docks its panels in columns around a full-width chat. Drag a splitter to resize a column.
+* A Filters menu sits beside the game search, and the lists show only the rooms and games of Zero Hour.
+* The communicator sorts and searches its conversation list.
+* Staff warnings, room rules and report outcomes show in their own dialogs.
+* GenOnline's Options screen has six tabs. Contra's own Options screen is unchanged.
+* Text, move and resize cursors appear over fields, panels and splitters.
+* A modal dialog blocks the mouse for everything behind it except the communicator.
+* Check boxes and radio buttons play the click sound.
+* A focused text field keeps the keyboard when the selection changes, so typed letters never fire hotkeys.
+* Passengers can leave a China Overlord that carries a Battle Bunker, and a hijacked Overlord ejects them.
 
 ## Runtime requirements
 

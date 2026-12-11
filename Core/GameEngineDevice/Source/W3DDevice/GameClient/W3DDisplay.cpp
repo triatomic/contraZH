@@ -2581,7 +2581,12 @@ AGAIN:
 		Int numRenderTargetVertices=Debug_Statistics::Get_DX8_Vertices();
 
 		// start render block
+#if defined(GENONLINE)
+	    // GenOnline @bugfix arcticdolphin 09/12/2026 The fast replay renders once a second.
+	    if ( (TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 1) || ( ! (!TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode && TheFramePacer->isFastForwardAvailable())) )
+#else
 	    if ( (TheGameLogic->getFrame() % 30 == 1) || ( ! (!TheGameLogic->isGamePaused() && TheGlobalData->m_TiVOFastMode && TheFramePacer->isFastForwardAvailable())) )
+#endif
 #if defined(GENONLINE)
 		if (!skipRender)
 #endif

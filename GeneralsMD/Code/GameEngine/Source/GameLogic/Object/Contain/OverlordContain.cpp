@@ -487,6 +487,18 @@ const ContainedItemsList* OverlordContain::getContainedItemsList() const
 	return getRedirectedContain()->getContainedItemsList();
 }
 
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+// TheSuperHackers @info Passengers ride inside the redirected contain (Battle Bunker), so they are contained by it and not by the Overlord.
+Bool OverlordContain::isContained( const Object *obj ) const
+{
+	if( getRedirectedContain() == nullptr )
+		return TransportContain::isContained( obj );
+
+	return getRedirectedContain()->isContained( obj );
+}
+
+#endif
 //-------------------------------------------------------------------------------------------------
 Bool OverlordContain::isEnclosingContainerFor( const Object *obj ) const
 {

@@ -619,6 +619,9 @@ private:
 	Int														m_hexColor;
 	Int														m_whichAnimInCurState;						///< the index of the currently playing anim in cur state (if any)
 	WeaponRecoilInfoVec						m_weaponRecoilInfoVec[WEAPONSLOT_COUNT];
+#if defined(GENONLINE)
+	UnsignedInt									m_recoilBaseFrame = ~0u;		///< logic base frame of the last recoil step
+#endif
 	Bool													m_needRecalcBoneParticleSystems;
 #if RTS_ZEROHOUR && (defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE))
 	ModelAlignment m_debugModelAlignment;

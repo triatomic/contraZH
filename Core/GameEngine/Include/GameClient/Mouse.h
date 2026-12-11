@@ -251,6 +251,11 @@ public:
 #if defined(GENONLINE)
 		// GenOnline @feature arcticdolphin 08/11/2026 Pointing hand the shell menus show over clickable controls.
 		HAND,
+		// GenOnline @feature arcticdolphin 10/12/2026 Text beam over text fields, move over drag handles and resize over splitters.
+		TEXT,
+		MOVE,
+		RESIZE_HORIZONTAL,
+		RESIZE_VERTICAL,
 #endif
 
 		// Appended so existing cursor indices are unchanged.

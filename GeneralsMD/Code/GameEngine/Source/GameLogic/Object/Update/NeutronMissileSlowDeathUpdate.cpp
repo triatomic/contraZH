@@ -258,8 +258,14 @@ UpdateSleepTime NeutronMissileSlowDeathBehavior::update()
 			continue;
 
 		// has the time of this blast come
+#if defined(GENONLINE)
+		if( m_completedBlasts[ i ] == FALSE &&
+				// GenOnline @bugfix arcticdolphin 09/12/2026 Elapsed time counts whole base frames because the delays have fractional base frames.
+				((currFrame - m_activationFrame) / LOGICFRAMES_PER_BASEFRAME > ConvertFramesToBaseFramesReal(modData->m_blastInfo[ i ].delay)) )
+#else
 		if( m_completedBlasts[ i ] == FALSE &&
 				(currFrame - m_activationFrame > modData->m_blastInfo[ i ].delay) )
+#endif
 		{
 
 			// do the blast
@@ -271,8 +277,14 @@ UpdateSleepTime NeutronMissileSlowDeathBehavior::update()
 		}
 
 		// has the time for a scorch blast come
+#if defined(GENONLINE)
+		if( m_completedScorchBlasts[ i ] == FALSE &&
+		    // GenOnline @bugfix arcticdolphin 09/12/2026 Elapsed time counts whole base frames because the delays have fractional base frames.
+		    ((currFrame - m_activationFrame) / LOGICFRAMES_PER_BASEFRAME > ConvertFramesToBaseFramesReal(modData->m_blastInfo[ i ].scorchDelay)) )
+#else
 		if( m_completedScorchBlasts[ i ] == FALSE &&
 		    (currFrame - m_activationFrame > modData->m_blastInfo[ i ].scorchDelay) )
+#endif
 		{
 
 			// do the scorch blast
@@ -406,8 +418,14 @@ void NeutronMissileSlowDeathBehavior::doBlast( const BlastInfo *blastInfo )
 #endif
 
 			// try to topple other object
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The blast topple speed is authored per base frame.
+			other->topple( &forceVector, blastInfo->toppleSpeed / (Real)LOGICFRAMES_PER_BASEFRAME, TOPPLE_OPTIONS_NO_BOUNCE |
+																													 TOPPLE_OPTIONS_NO_FX );
+#else
 			other->topple( &forceVector, blastInfo->toppleSpeed, TOPPLE_OPTIONS_NO_BOUNCE |
 																													 TOPPLE_OPTIONS_NO_FX );
+#endif
 
 			//
 			// compute how much damage we're going to do to this object ... if the object

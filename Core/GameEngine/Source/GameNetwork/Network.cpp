@@ -231,6 +231,7 @@ public:
 #else
 	void setSawCRCMismatch(void);
 #endif
+	static void onCRCMismatchBoxClosed();
 	Bool sawCRCMismatch( void ) { return m_sawCRCMismatch; }
 	Bool isPlayerConnected( Int playerID );
 #else
@@ -556,6 +557,14 @@ void Network::applyStartRunAhead(Int runAhead, Int maxRttMs, Int pairs)
 }
 #endif
 
+// GenOnline @bugfix arcticdolphin 06/12/2026 The OK button destroys the mismatch box, so the network forgets it and does not destroy it again when the match ends.
+void Network::onCRCMismatchBoxClosed()
+{
+	Network* network = static_cast<Network*>(TheNetwork);
+	if (network != nullptr)
+		network->m_messageWindow = nullptr;
+}
+
 #if defined(GENONLINE)
 void Network::setSawCRCMismatch(UnicodeString& strMismatchDetails)
 #else
@@ -570,7 +579,7 @@ void Network::setSawCRCMismatch()
 	TheScriptActions->closeWindows( TRUE );
 #if defined(GENONLINE)
 #if defined(GENONLINE)
-	m_messageWindow = MessageBoxOk(UnicodeString(L"Mismatch Occurred"), strMismatchDetails, nullptr);
+	m_messageWindow = MessageBoxOk(UnicodeString(L"Mismatch Occurred"), strMismatchDetails, onCRCMismatchBoxClosed);
 #else
 	m_messageWindow = TheWindowManager->winCreateFromScript("Menus/CRCMismatch.wnd");
 #endif

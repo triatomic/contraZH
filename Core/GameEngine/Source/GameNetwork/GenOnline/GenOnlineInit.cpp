@@ -5,6 +5,7 @@
 #include "GameNetwork/GenOnline/WifiLowLatency.h"
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameNetwork/GenOnline/GenOnlineMatchUploads.h"
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
 #include "../json.hpp"
 #include "GameClient/MessageBox.h"
 #include "Common/FileSystem.h"
@@ -32,6 +33,7 @@
 #include <utility>
 #include "GameNetwork/GenOnline/ServiceEndpointPolicy.h"
 #include "GameNetwork/GenOnline/ProxyLogin.h"
+#include "GameNetwork/GenOnline/GenOnlineModeration.h"
 #include "GenOnlineCrashReportConfig.h"
 #include "GameNetwork/GenOnline/GenOnlineClientFile.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeRest.h"
@@ -123,6 +125,9 @@ void GenOnlineServicesManager::BeginDestroyInstance()
 		return;
 
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[GenOnline] OnlineServicesManager shutdown initiated on a worker thread");
+	// A kick or a failed sign in ends the session without ClearSession, so the queued notices must not reach the next account.
+	ClearModerationWarnings();
+	ClearReportOutcomes();
 	s_pDestroying = m_pOnlineServicesManager;
 	m_pOnlineServicesManager = nullptr;
 	// Queued retries capture the interfaces of this instance and are ticked on the main thread.
@@ -1350,6 +1355,8 @@ void GenOnlineServicesManager::WaitForScreenshotThreads()
 void GenOnlineServicesManager::Shutdown()
 {
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[GenOnline] OnlineServicesManager shutdown initiated");
+	ClearModerationWarnings();
+	ClearReportOutcomes();
 
 	// Queued retries capture the interfaces of this instance, so none of them may run on the next one.
 	GenOnlineRealtimeBridge::ShutdownRest();
@@ -1964,6 +1971,9 @@ void GenOnlineServicesManager::Tick()
 		m_pSocialInterface->TickAutoAway();
 	}
 
+	TickModerationWarnings();
+	TickReportOutcomes();
+
 	if (m_matchLoadedPendingID != 0 && TheGameLogic != nullptr && TheGameLogic->isInInternetGame() && !TheGameLogic->isLoadingMap())
 	{
 		const uint64_t matchID = m_matchLoadedPendingID;
@@ -1992,8 +2002,23 @@ static LPTOP_LEVEL_EXCEPTION_FILTER s_sentryCrashFilter = nullptr;
 static Bool s_bSentryActive = FALSE;
 static const char* s_sentryOffReason = nullptr;
 
+// The C runtime ends the process with a fast fail on an invalid argument or a pure virtual call, which no exception filter
+// sees, so raising an exception instead hands it to the crash filters that write the dump and the Sentry report.
+static void RaiseInvalidParameter(const wchar_t*, const wchar_t*, const wchar_t*, unsigned int, uintptr_t)
+{
+	RaiseException(STATUS_INVALID_CRUNTIME_PARAMETER, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+}
+
+static void RaisePureCall()
+{
+	RaiseException(STATUS_INVALID_CRUNTIME_PARAMETER, EXCEPTION_NONCONTINUABLE, 0, nullptr);
+}
+
 void GenOnlineServicesManager::InitSentry()
 {
+	_set_invalid_parameter_handler(RaiseInvalidParameter);
+	_set_purecall_handler(RaisePureCall);
+
 	// Initialize libcurl global state here, before any plugins (e.g. EasyAntiCheat) are loaded.
 	// This ensures libcurl's internal mutexes are fully initialized before the EAC plugin
 	// attempts to use them, preventing an access violation in mtx_do_lock on null mutex state.

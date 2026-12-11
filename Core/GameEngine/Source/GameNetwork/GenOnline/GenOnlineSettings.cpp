@@ -60,6 +60,11 @@
 #define SETTINGS_KEY_SOCIAL_PRESENCE_STATUS "presence_status"
 #define SETTINGS_KEY_SOCIAL_COMMUNICATOR_X "communicator_x"
 #define SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y "communicator_y"
+#define SETTINGS_KEY_SOCIAL_CONVERSATION_SORT "conversation_sort"
+
+#define SETTINGS_KEY_LOBBY "lobby"
+#define SETTINGS_KEY_LOBBY_LAYOUT "layout"
+#define SETTINGS_KEY_LOBBY_FILTERS "filters"
 
 #define SETTINGS_KEY_DEBUG "debug"
 #define SETTINGS_KEY_STATS "stats"
@@ -194,6 +199,9 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_DATA, ValueType::Object },
 		{ SETTINGS_KEY_DATA "." SETTINGS_KEY_DATA_INCLUDE, ValueType::Array },
 		{ SETTINGS_KEY_DATA "." SETTINGS_KEY_DATA_EXCLUDE, ValueType::Array },
+		{ SETTINGS_KEY_LOBBY, ValueType::Object },
+		{ SETTINGS_KEY_LOBBY "." SETTINGS_KEY_LOBBY_LAYOUT, ValueType::Object },
+		{ SETTINGS_KEY_LOBBY "." SETTINGS_KEY_LOBBY_FILTERS, ValueType::Object },
 		{ SETTINGS_KEY_MAPS, ValueType::Object },
 		{ SETTINGS_KEY_MAPS "." SETTINGS_KEY_MAPS_FAVOURITES, ValueType::Array },
 	};
@@ -548,6 +556,20 @@ void GenOnlineSettings::Load(void)
 			}
 			m_Chat_FilterLevel = GenOnlineChatFilter::LevelFromSettings(jsonSettings);
 
+			if (jsonSettings.contains(SETTINGS_KEY_LOBBY))
+			{
+				const nlohmann::json& lobbySettings = jsonSettings[SETTINGS_KEY_LOBBY];
+				// The lobby menu checks the layout and uses the default for one it cannot read.
+				if (lobbySettings.contains(SETTINGS_KEY_LOBBY_LAYOUT))
+				{
+					m_Lobby_Layout = lobbySettings[SETTINGS_KEY_LOBBY_LAYOUT].dump();
+				}
+				if (lobbySettings.contains(SETTINGS_KEY_LOBBY_FILTERS))
+				{
+					m_Lobby_Filter = GenOnlineLobbyFilter::FromJson(lobbySettings[SETTINGS_KEY_LOBBY_FILTERS]);
+				}
+			}
+
             if (jsonSettings.contains(SETTINGS_KEY_SOCIAL))
             {
                 auto socialSettings = jsonSettings[SETTINGS_KEY_SOCIAL];
@@ -603,6 +625,10 @@ void GenOnlineSettings::Load(void)
 				{
 					m_Social_CommunicatorX = socialSettings[SETTINGS_KEY_SOCIAL_COMMUNICATOR_X];
 					m_Social_CommunicatorY = socialSettings[SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y];
+				}
+				if (socialSettings.contains(SETTINGS_KEY_SOCIAL_CONVERSATION_SORT) && socialSettings[SETTINGS_KEY_SOCIAL_CONVERSATION_SORT].is_number_integer())
+				{
+					m_Social_ConversationSort = std::clamp<int>(socialSettings[SETTINGS_KEY_SOCIAL_CONVERSATION_SORT], 0, 2);
 				}
             }
 
@@ -684,6 +710,9 @@ void GenOnlineSettings::Load(void)
         m_Social_PresenceStatus = "online";
         m_Social_CommunicatorX = -1;
         m_Social_CommunicatorY = -1;
+        m_Social_ConversationSort = 0;
+		m_Lobby_Layout.clear();
+		m_Lobby_Filter = GenOnlineLobbyFilter();
 
 		m_Camera_RotateFactor = GenOnlineClientOptions::CameraFactorDefault;
 		m_Camera_PitchFactor = GenOnlineClientOptions::CameraFactorDefault;
@@ -737,6 +766,36 @@ void GenOnlineSettings::Social_SetCommunicatorPosition(int x, int y)
 	}
 	m_Social_CommunicatorX = x;
 	m_Social_CommunicatorY = y;
+	Save();
+}
+
+void GenOnlineSettings::Social_SetConversationSort(int sort)
+{
+	if (sort == m_Social_ConversationSort)
+	{
+		return;
+	}
+	m_Social_ConversationSort = sort;
+	Save();
+}
+
+void GenOnlineSettings::Lobby_SetLayout(const std::string& layout)
+{
+	if (layout == m_Lobby_Layout)
+	{
+		return;
+	}
+	m_Lobby_Layout = layout;
+	Save();
+}
+
+void GenOnlineSettings::Lobby_SetFilter(const GenOnlineLobbyFilter& filter)
+{
+	if (filter == m_Lobby_Filter)
+	{
+		return;
+	}
+	m_Lobby_Filter = filter;
 	Save();
 }
 
@@ -932,6 +991,7 @@ bool GenOnlineSettings::Save()
                     {SETTINGS_KEY_SOCIAL_PRESENCE_STATUS, m_Social_PresenceStatus},
                     {SETTINGS_KEY_SOCIAL_COMMUNICATOR_X, m_Social_CommunicatorX},
                     {SETTINGS_KEY_SOCIAL_COMMUNICATOR_Y, m_Social_CommunicatorY},
+                    {SETTINGS_KEY_SOCIAL_CONVERSATION_SORT, m_Social_ConversationSort},
                 }
         },
 
@@ -950,6 +1010,14 @@ bool GenOnlineSettings::Save()
 	if (m_Display_HasWindowed)
 	{
 		root[SETTINGS_KEY_DISPLAY] = { {SETTINGS_KEY_DISPLAY_WINDOWED, m_Display_Windowed} };
+	}
+	if (!m_Lobby_Layout.empty())
+	{
+		root[SETTINGS_KEY_LOBBY] = { {SETTINGS_KEY_LOBBY_LAYOUT, nlohmann::json::parse(m_Lobby_Layout, nullptr, false)} };
+	}
+	if (m_Lobby_Filter.ActiveCount() > 0)
+	{
+		root[SETTINGS_KEY_LOBBY][SETTINGS_KEY_LOBBY_FILTERS] = m_Lobby_Filter.ToJson();
 	}
 	if (m_Camera_DefaultView.saved)
 	{

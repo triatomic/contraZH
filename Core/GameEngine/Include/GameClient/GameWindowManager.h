@@ -255,6 +255,7 @@ public:
 	virtual void winSetLoneWindow( GameWindow *window );  ///< set the open window
 #if defined(GENONLINE)
 	GameWindow *winGetLoneWindow() const { return m_loneWindow; }  ///< the combo box whose list is open, if any
+	GameWindow *winGetMouseRegion() const { return m_currMouseRgn; }  ///< the window that takes the mouse input, a modal dialog blocks the windows behind it
 #endif
 
 	// Finds the top-level window at the mouse position that matches the required and forbidden status masks.
@@ -359,6 +360,7 @@ protected:
 	// GenOnline @feature arcticdolphin 08/11/2026 Show the Hand cursor over clickable controls in the shell menus.
 	void updateHandCursor();  ///< set or restore the Hand cursor when the window under the mouse changes
 	Bool isHandCursorWindow(GameWindow* window, Int mouseX, Int mouseY);  ///< is this window a clickable shell control under the mouse
+	Int shellCursor(GameWindow* window, Int mouseX, Int mouseY);  ///< the Mouse::MouseCursor the shell shows over this window, NONE for the menu's own
 
 #endif
 	GameWindow *m_windowList;			// list of all top level windows
@@ -376,8 +378,8 @@ protected:
 	const Image *m_cursorBitmap;
 	UnsignedInt m_captureFlags;
 #if defined(GENONLINE)
-	Bool m_handCursorShown;  ///< updateHandCursor set the Hand cursor
-	Int m_cursorBeforeHand;  ///< Mouse::MouseCursor to restore when the Hand cursor goes
+	Bool m_handCursorShown;  ///< updateHandCursor set a shell cursor
+	Int m_cursorBeforeHand;  ///< Mouse::MouseCursor to restore when the shell cursor goes
 #endif
 
 };

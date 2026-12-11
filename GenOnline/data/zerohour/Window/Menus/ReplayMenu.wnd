@@ -52,8 +52,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = USER;
-    SCREENRECT = UPPERLEFT: 30 41,
-                 BOTTOMRIGHT: 770 560,
+    SCREENRECT = UPPERLEFT: 27 36,
+                 BOTTOMRIGHT: 773 564,
                  CREATIONRESOLUTION: 800 600;
     NAME = "ReplayMenu.wnd:GadgetParent";
     STATUS = ENABLED;
@@ -68,7 +68,7 @@ WINDOW
     TEXTCOLOR = ENABLED:  255 255 255 0, ENABLEDBORDER:  255 255 255 0,
                 DISABLED: 255 255 255 0, DISABLEDBORDER: 255 255 255 0,
                 HILITE:   255 255 255 0, HILITEBORDER:   255 255 255 0;
-    ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 0 0 0 129, BORDERCOLOR: 2 2 2 0,
+    ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 2 2 2 190, BORDERCOLOR: 2 2 2 0,
                       IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                       IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                       IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
@@ -98,8 +98,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = USER;
-      SCREENRECT = UPPERLEFT: 30 41,
-                   BOTTOMRIGHT: 770 560,
+      SCREENRECT = UPPERLEFT: 27 36,
+                   BOTTOMRIGHT: 773 564,
                    CREATIONRESOLUTION: 800 600;
       NAME = "ReplayMenu.wnd:";
       STATUS = ENABLED;
@@ -114,7 +114,7 @@ WINDOW
       TEXTCOLOR = ENABLED:  255 255 255 0, ENABLEDBORDER:  255 255 255 0,
                   DISABLED: 255 255 255 0, DISABLEDBORDER: 255 255 255 0,
                   HILITE:   255 255 255 0, HILITEBORDER:   255 255 255 0;
-      ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 0 0 2 126, BORDERCOLOR: 47 55 168 255,
+      ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 2 2 2 190, BORDERCOLOR: 47 55 168 255,
                         IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                         IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                         IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
@@ -144,8 +144,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = SCROLLLISTBOX;
-        SCREENRECT = UPPERLEFT: 44 97,
-                     BOTTOMRIGHT: 565 546,
+        SCREENRECT = UPPERLEFT: 42 93,
+                     BOTTOMRIGHT: 567 548,
                      CREATIONRESOLUTION: 800 600;
         NAME = "ReplayMenu.wnd:ListboxReplayFiles";
         STATUS = ENABLED;
@@ -310,8 +310,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 578 510,
-                     BOTTOMRIGHT: 756 546,
+        SCREENRECT = UPPERLEFT: 579 511,
+                     BOTTOMRIGHT: 758 548,
                      CREATIONRESOLUTION: 800 600;
         NAME = "ReplayMenu.wnd:ButtonBack";
         STATUS = ENABLED+IMAGE;
@@ -358,8 +358,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 578 195,
-                     BOTTOMRIGHT: 756 231,
+        SCREENRECT = UPPERLEFT: 579 191,
+                     BOTTOMRIGHT: 758 228,
                      CREATIONRESOLUTION: 800 600;
         NAME = "ReplayMenu.wnd:ButtonCopyReplay";
         STATUS = ENABLED+IMAGE;
@@ -406,8 +406,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 578 146,
-                     BOTTOMRIGHT: 756 182,
+        SCREENRECT = UPPERLEFT: 579 142,
+                     BOTTOMRIGHT: 758 179,
                      CREATIONRESOLUTION: 800 600;
         NAME = "ReplayMenu.wnd:ButtonDeleteReplay";
         STATUS = ENABLED+IMAGE;
@@ -454,8 +454,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 578 97,
-                     BOTTOMRIGHT: 756 133,
+        SCREENRECT = UPPERLEFT: 579 93,
+                     BOTTOMRIGHT: 758 130,
                      CREATIONRESOLUTION: 800 600;
         NAME = "ReplayMenu.wnd:ButtonLoadReplay";
         STATUS = ENABLED+IMAGE;
@@ -502,8 +502,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = USER;
-        SCREENRECT = UPPERLEFT: 30 82,
-                     BOTTOMRIGHT: 770 83,
+        SCREENRECT = UPPERLEFT: 27 78,
+                     BOTTOMRIGHT: 773 79,
                      CREATIONRESOLUTION: 800 600;
         NAME = "ReplayMenu.wnd:Line";
         STATUS = ENABLED;
@@ -551,8 +551,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = STATICTEXT;
-      SCREENRECT = UPPERLEFT: 42 40,
-                   BOTTOMRIGHT: 406 84,
+      SCREENRECT = UPPERLEFT: 40 35,
+                   BOTTOMRIGHT: 406 80,
                    CREATIONRESOLUTION: 800 600;
       NAME = "ReplayMenu.wnd:";
       STATUS = ENABLED;
@@ -561,7 +561,7 @@ WINDOW
       INPUTCALLBACK = "[None]";
       TOOLTIPCALLBACK = "[None]";
       DRAWCALLBACK = "[None]";
-      FONT = NAME: "Placard MT Condensed", SIZE: 20, BOLD: 0;
+      FONT = NAME: "Placard MT Condensed", SIZE: 16, BOLD: 0;
       HEADERTEMPLATE = "GOTitle";
       TOOLTIPDELAY = -1;
       TEXT = "GUI:LoadReplay";

@@ -4048,7 +4048,12 @@ void WaterRenderObjClass::update()
 	reloadEditedIni();
 
 	// TheSuperHackers @tweak The water movement time step is now decoupled from the render update.
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The water steps are authored per base frame.
+	Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio() / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 	Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+#endif
 
 	// Uncapped logic speeds the water up with the fps, so there WaterAnimationFps moves it at most a logic frame per step.
 	const Bool logicUncapped = TheFramePacer->getActualLogicTimeScaleFps() >= RenderFpsPreset::UncappedFpsValue;

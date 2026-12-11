@@ -1,4 +1,4 @@
-# The Options menu: eight tabbed pages of settings, compiled by GenOnline/tools/wnd_yaml.py.
+# The Options menu: six tabbed pages of settings, compiled by GenOnline/tools/wnd_yaml.py.
 # The window names of the retail menu and of the GenOnline options code are kept so OptionsMenu.cpp, the GenOnline
 # options code and mods keep finding them. A page is one column of rows, a label on the left and its control filling
 # the rest of the width. The info column beside the pages shows the description of the setting under the mouse.
@@ -8,31 +8,32 @@
 layout_block: {init: OptionsMenuInit, update: OptionsMenuUpdate, shutdown: OptionsMenuShutdown}
 
 tokens:
+  # every size and gap is a multiple of 4, the layout grid, apart from 1 unit lines and the shared check box size
   frame_inset: 12     # frame edge to its content
-  frame_header: 32    # band above the tab row holding the screen title
-  body_top: 12        # tab row to the first page: a frame inset
+  frame_header: 28    # band above the tab row holding the screen title
+  body_top: 8         # tab row to the first page
   section_gap: 8      # between sections and above the button row
   column_gap: 16      # between the pages and the info column
   button_gap: 4       # between the buttons
-  header_h: 24        # section title band above its line
-  text_inset: 5       # labels and titles from the edge of their cell
+  header_h: 23        # section title band above its line, the 1 unit line completes it to 24
+  text_inset: 4       # labels and titles from the edge of their cell
   control_inset: 12   # controls from the edge of their cell, for the components that default to it
   label_w: 144
   label_h: 20
   control_h: 24
   slider_h: 12
-  row_h: 26           # one label and its control
+  row_h: 28           # one label and its control
   label_wide: 176     # the label column of a row
   value_w: 44         # the value shown after a slider
   info_w: 168         # the info column beside the pages
-  info_text_h: 429    # page_h less the info title, its line and a gap
+  info_text_h: 448    # page_h less the info title, its line and a gap
   check_size: 18      # the check box size of the game setup screens, so every menu shows one size
   friend_w: 52        # one check box column of the friend notifications
   friend_left: 17     # friend_w less the check box, halved
-  page_h: 458         # the frame height less its header, tab row, insets and button row
-  button_w: 122
+  page_h: 480         # the frame height less its header, tab row, insets and button row
+  button_w: 120
   button_h: 32
-  tab_w: 74           # eight tabs side by side, the line after them takes the rest of the row
+  tab_w: 96           # six tabs side by side, the line after them takes the rest of the row
   tab_h: 24           # the full tab row, the bottom line of a closed tab is the line under the row
   tab_line_top: 23    # the 1 unit line at the bottom of the tab row
 
@@ -82,14 +83,14 @@ windows:
         children:
           - component: frame
             name: OptionsMenuParentOld
-            rect: [90, 10, 709, 589]
+            rect: [88, 4, 712, 596]
             # a denser fill than the other frames keeps the menu behind it from showing through the settings
             params: {fill: "2 2 2 230"}
             column:
               items:
                 - row:
                     h: frame_header
-                    pad: [2, 0, 0, frame_inset]
+                    pad: [0, 0, 0, frame_inset]
                     items:
                       - {component: title, id: options_title, text: "GUI:Options", left: text_inset, w: 264}
                 - row:
@@ -101,9 +102,7 @@ windows:
                       - {component: tab_button, name: ButtonTabControls}
                       - {component: tab_button, name: ButtonTabDisplay}
                       - {component: tab_button, name: ButtonTabGraphics}
-                      - {component: tab_button, name: ButtonTabAudio}
                       - {component: tab_button, name: ButtonTabInterface}
-                      - {component: tab_button, name: ButtonTabAlerts}
                       - {component: tab_button, name: ButtonTabNetwork}
                       - {component: line, id: TabLineRight, top: tab_line_top}
                 - column:
@@ -146,6 +145,12 @@ windows:
                                                     - {component: row_check, name: CheckPlayerObserver, span: 2}
                                                     - {component: row_label, name: CheckMoneyPerMinuteLabel}
                                                     - {component: row_check, name: CheckMoneyPerMinute, span: 2}
+                                                    - {component: row_label, name: CheckObserverPowerUsedLabel}
+                                                    - {component: row_check, name: CheckObserverPowerUsed, span: 2}
+                                                    - {component: row_label, name: CheckObserverPowerBoughtLabel}
+                                                    - {component: row_check, name: CheckObserverPowerBought, span: 2}
+                                                    - {component: row_label, name: CheckObserverMilestoneLabel}
+                                                    - {component: row_check, name: CheckObserverMilestone, span: 2}
                                         - column:
                                             items:
                                               - {component: section_title, name: SectionGameplay3}
@@ -200,6 +205,21 @@ windows:
                                                     - {component: row_check, name: CheckEdgeScrollFullscreen, span: 2}
                                                     - {component: row_label, name: CheckEdgeScrollWindowedLabel}
                                                     - {component: row_check, name: CheckEdgeScrollWindowed, span: 2}
+                                        - column:
+                                            items:
+                                              - {component: section_title, name: SectionDisplay3}
+                                              - {component: line, id: LineDisplay3}
+                                              - grid:
+                                                  columns: [label_wide, fill, value_w]
+                                                  items:
+                                                    - {component: row_label, name: CheckCursorFullscreenGameLabel}
+                                                    - {component: row_check, name: CheckCursorFullscreenGame, span: 2}
+                                                    - {component: row_label, name: CheckCursorFullscreenMenuLabel}
+                                                    - {component: row_check, name: CheckCursorFullscreenMenu, span: 2}
+                                                    - {component: row_label, name: CheckCursorWindowedGameLabel}
+                                                    - {component: row_check, name: CheckCursorWindowedGame, span: 2}
+                                                    - {component: row_label, name: CheckCursorWindowedMenuLabel}
+                                                    - {component: row_check, name: CheckCursorWindowedMenu, span: 2}
                                   - component: group
                                     name: PageDisplay
                                     column:
@@ -227,6 +247,25 @@ windows:
                                                     - {component: row_check, name: CheckVSync, span: 2}
                                         - column:
                                             items:
+                                              - {component: section_title, name: SectionGraphics1}
+                                              - {component: line, id: LineGraphics1}
+                                              - grid:
+                                                  columns: [label_wide, fill, value_w]
+                                                  items:
+                                                    - {component: row_label, name: DetailLabel, text: "GUI:Detail"}
+                                                    - {component: row_combo, name: ComboBoxDetail, span: 2}
+                                                    - {component: row_label, name: ComboBoxAntiAliasingLabel}
+                                                    - {component: row_combo, name: ComboBoxAntiAliasing, span: 2}
+                                                    - {component: row_label, name: LowResSliderLabel, text: "GUI:LowResSlider"}
+                                                    - {component: row_slider, name: LowResSlider, tooltip: "TOOLTIP:LowResSlider", params: {min: 0, max: 2}}
+                                                    - {component: row_value, name: LowResSliderValue}
+                                                    - {component: row_label, name: ParticleCapSliderLabel, text: "GUI:ParticleCap"}
+                                                    - {component: row_slider, name: ParticleCapSlider, tooltip: "TOOLTIP:ParticleCapSlider", params: {min: 100, max: 5000}}
+                                                    - {component: row_value, name: ParticleCapSliderValue}
+                                                    - {component: row_label, name: CheckAdaptiveQualityLabel}
+                                                    - {component: row_check, name: CheckAdaptiveQuality, span: 2}
+                                        - column:
+                                            items:
                                               - {component: section_title, name: SectionDisplay2}
                                               - {component: line, id: LineDisplay2}
                                               - grid:
@@ -234,21 +273,6 @@ windows:
                                                   items:
                                                     - {component: row_label, name: ComboBoxJpegQualityLabel}
                                                     - {component: row_combo, name: ComboBoxJpegQuality, span: 2}
-                                        - column:
-                                            items:
-                                              - {component: section_title, name: SectionDisplay3}
-                                              - {component: line, id: LineDisplay3}
-                                              - grid:
-                                                  columns: [label_wide, fill, value_w]
-                                                  items:
-                                                    - {component: row_label, name: CheckCursorFullscreenGameLabel}
-                                                    - {component: row_check, name: CheckCursorFullscreenGame, span: 2}
-                                                    - {component: row_label, name: CheckCursorFullscreenMenuLabel}
-                                                    - {component: row_check, name: CheckCursorFullscreenMenu, span: 2}
-                                                    - {component: row_label, name: CheckCursorWindowedGameLabel}
-                                                    - {component: row_check, name: CheckCursorWindowedGame, span: 2}
-                                                    - {component: row_label, name: CheckCursorWindowedMenuLabel}
-                                                    - {component: row_check, name: CheckCursorWindowedMenu, span: 2}
                                   - component: group
                                     name: PageGraphics
                                     children:
@@ -257,23 +281,6 @@ windows:
                                         column:
                                           gap: section_gap
                                           items:
-                                              - column:
-                                                  items:
-                                                    - {component: section_title, name: SectionGraphics1}
-                                                    - {component: line, id: LineGraphics1}
-                                                    - grid:
-                                                        columns: [label_wide, fill, value_w]
-                                                        items:
-                                                          - {component: row_label, name: DetailLabel, text: "GUI:Detail", child_of: PageGraphics}
-                                                          - {component: row_combo, name: ComboBoxDetail, span: 2, child_of: PageGraphics}
-                                                          - {component: row_label, name: LowResSliderLabel, text: "GUI:LowResSlider"}
-                                                          - {component: row_slider, name: LowResSlider, tooltip: "TOOLTIP:LowResSlider", params: {min: 0, max: 2}}
-                                                          - {component: row_value, name: LowResSliderValue}
-                                                          - {component: row_label, name: ParticleCapSliderLabel, text: "GUI:ParticleCap"}
-                                                          - {component: row_slider, name: ParticleCapSlider, tooltip: "TOOLTIP:ParticleCapSlider", params: {min: 100, max: 5000}}
-                                                          - {component: row_value, name: ParticleCapSliderValue}
-                                                          - {component: row_label, name: CheckAdaptiveQualityLabel}
-                                                          - {component: row_check, name: CheckAdaptiveQuality, span: 2}
                                               - column:
                                                   items:
                                                     - {component: section_title, name: SectionGraphics2}
@@ -308,30 +315,25 @@ windows:
                                                           - {component: row_check, name: CheckExtraAnimations, tooltip: "TOOLTIP:ExtraAnimations", span: 2}
                                                           - {component: row_label, name: CheckNoDynamicLODLabel, text: "GUI:NoDynamicLOD"}
                                                           - {component: row_check, name: CheckNoDynamicLOD, tooltip: "TOOLTIP:NoDynamicLOD", span: 2}
-                                  - component: group
-                                    name: PageAudio
-                                    column:
-                                      gap: section_gap
-                                      items:
-                                        - column:
-                                            items:
-                                              - {component: section_title, name: SectionAudio1}
-                                              - {component: line, id: LineAudio1}
-                                              - grid:
-                                                  columns: [label_wide, fill, value_w]
+                                              - column:
                                                   items:
-                                                    - {component: row_label, name: MusicVolumeLabel, text: "GUI:MusicVolume"}
-                                                    - {component: row_slider, name: SliderMusicVolume, tooltip: "GUI:MusicVolume"}
-                                                    - {component: row_value, name: SliderMusicVolumeValue}
-                                                    - {component: row_label, name: SFXVolumeLabel, text: "GUI:SFXVolume"}
-                                                    - {component: row_slider, name: SliderSFXVolume, tooltip: "GUI:SFXVolume"}
-                                                    - {component: row_value, name: SliderSFXVolumeValue}
-                                                    - {component: row_label, name: VoiceVolumeLabel, text: "GUI:VoiceVolume"}
-                                                    - {component: row_slider, name: SliderVoiceVolume, tooltip: "GUI:VoiceVolume"}
-                                                    - {component: row_value, name: SliderVoiceVolumeValue}
-                                                    - {component: row_label, name: SliderMoneyVolumeLabel}
-                                                    - {component: row_slider, name: SliderMoneyVolume}
-                                                    - {component: row_value, name: SliderMoneyVolumeValue}
+                                                    - {component: section_title, name: SectionAudio1}
+                                                    - {component: line, id: LineAudio1}
+                                                    - grid:
+                                                        columns: [label_wide, fill, value_w]
+                                                        items:
+                                                          - {component: row_label, name: MusicVolumeLabel, text: "GUI:MusicVolume"}
+                                                          - {component: row_slider, name: SliderMusicVolume, tooltip: "GUI:MusicVolume"}
+                                                          - {component: row_value, name: SliderMusicVolumeValue}
+                                                          - {component: row_label, name: SFXVolumeLabel, text: "GUI:SFXVolume"}
+                                                          - {component: row_slider, name: SliderSFXVolume, tooltip: "GUI:SFXVolume"}
+                                                          - {component: row_value, name: SliderSFXVolumeValue}
+                                                          - {component: row_label, name: VoiceVolumeLabel, text: "GUI:VoiceVolume"}
+                                                          - {component: row_slider, name: SliderVoiceVolume, tooltip: "GUI:VoiceVolume"}
+                                                          - {component: row_value, name: SliderVoiceVolumeValue}
+                                                          - {component: row_label, name: SliderMoneyVolumeLabel}
+                                                          - {component: row_slider, name: SliderMoneyVolume}
+                                                          - {component: row_value, name: SliderMoneyVolumeValue}
                                   - component: group
                                     name: PageInterface
                                     column:
@@ -382,7 +384,7 @@ windows:
                                                     - {component: row_label, name: ComboBoxFontObserverNotesLabel}
                                                     - {component: row_combo, name: ComboBoxFontObserverNotes, span: 2}
                                   - component: group
-                                    name: PageAlerts
+                                    name: PageNetwork
                                     column:
                                       gap: section_gap
                                       items:
@@ -408,24 +410,6 @@ windows:
                                                     - {component: row_label, name: RequestReceivedLabel}
                                                     - {component: friend_check, name: CheckRequestReceivedMenus}
                                                     - {component: friend_check, name: CheckRequestReceivedGame}
-                                        - column:
-                                            items:
-                                              - {component: section_title, name: SectionInterface5}
-                                              - {component: line, id: LineInterface5}
-                                              - grid:
-                                                  columns: [label_wide, fill, value_w]
-                                                  items:
-                                                    - {component: row_label, name: CheckObserverPowerUsedLabel}
-                                                    - {component: row_check, name: CheckObserverPowerUsed, span: 2}
-                                                    - {component: row_label, name: CheckObserverPowerBoughtLabel}
-                                                    - {component: row_check, name: CheckObserverPowerBought, span: 2}
-                                                    - {component: row_label, name: CheckObserverMilestoneLabel}
-                                                    - {component: row_check, name: CheckObserverMilestone, span: 2}
-                                  - component: group
-                                    name: PageNetwork
-                                    column:
-                                      gap: section_gap
-                                      items:
                                         - column:
                                             items:
                                               - {component: section_title, name: SectionNetwork1}
@@ -476,8 +460,6 @@ windows:
                 params: {font: Times New Roman, font_size: 14, header: "[NONE]", text_color: "254 254 254 255", centered: 1}
               - {component: button, name: ButtonKeyboardOptions, rect: [747, 127, 923, 167], text: "GUI:KeyboardOptions",
                  params: {font: Times New Roman, font_size: 14, header: "[NONE]"}}
-              # anti-aliasing stays out of the game, see GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA
-              - {component: combo, name: ComboBoxAntiAliasing, rect: [199, 230, 339, 258]}
               - component: minor_title
                 id: anti_aliasing_label
                 rect: [179, 201, 343, 229]

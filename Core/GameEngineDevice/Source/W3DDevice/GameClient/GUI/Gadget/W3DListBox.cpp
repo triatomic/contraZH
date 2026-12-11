@@ -78,6 +78,8 @@
 extern void W3DGadgetVerticalSliderKitTrackDraw( GameWindow *window, WinInstanceData *instData );
 extern void W3DGadgetVerticalSliderKitThumbDraw( GameWindow *window, WinInstanceData *instData );
 extern void W3DGadgetPushButtonKitScrollArrowDraw( GameWindow *window, WinInstanceData *instData );
+// The fill strength of the kit art, FILL_ALPHA of GenOnline/tools/genonline_ui_kit.py.
+static const UnsignedInt KIT_FILL_ALPHA = 184;
 
 #endif
 ///////////////////////////////////////////////////////////////////////////////
@@ -125,29 +127,11 @@ static Int getListTextOffsetX( GameWindow *window )
 	return offset - frame;
 }
 
-static void drawKitComboFrame( GameWindow *window, Int x, Int y, Int width, Int height )
+static void drawKitComboFrame( Int x, Int y, Int width, Int height )
 {
-	GameWindow *editBox = GadgetComboBoxGetEditBox( window->winGetParent() );
-	if( editBox == nullptr )
-		return;
-
-	const Image *left = GadgetTextEntryGetEnabledImageLeft( editBox );
-	const Image *center = GadgetTextEntryGetEnabledImageCenter( editBox );
-	const Image *smallCenter = GadgetTextEntryGetEnabledImageSmallCenter( editBox );
-	const Image *right = GadgetTextEntryGetEnabledImageRight( editBox );
-	if( BitIsSet( window->winGetStatus(), WIN_STATUS_ENABLED ) == FALSE &&
-			GadgetTextEntryGetDisabledImageLeft( editBox ) && GadgetTextEntryGetDisabledImageCenter( editBox ) &&
-			GadgetTextEntryGetDisabledImageRight( editBox ) )
-	{
-		left = GadgetTextEntryGetDisabledImageLeft( editBox );
-		center = GadgetTextEntryGetDisabledImageCenter( editBox );
-		smallCenter = GadgetTextEntryGetDisabledImageSmallCenter( editBox );
-		right = GadgetTextEntryGetDisabledImageRight( editBox );
-	}
-
+	// GenOnline @tweak arcticdolphin 10/12/2026 An open drop-down list draws no edge, only its field closes with the control edge.
 	// GenOnline @bugfix arcticdolphin 08/11/2026 An open drop-down hides the controls under it, the kit field fill is translucent.
 	TheDisplay->drawFillRect( x, y, width, height, GOUIColor( GOUICOLOR_FIELD_FILL, GameMakeColor( 5, 7, 15, 255 ) ) );
-	TheWindowManager->winDrawThreePieceImage( left, center, smallCenter, right, x, y, width, height );
 }
 
 #endif
@@ -271,6 +255,54 @@ static void drawHiliteBar( const Image *left, const Image *right,
 // drawListBoxText ============================================================
 /** Draw the text for a listbox */
 //=============================================================================
+#if defined(GENONLINE)
+// GenOnline @tweak arcticdolphin 09/12/2026 Text wider than its column of a multi column list ends in an ellipsis and keeps a gap to the next column.
+static void drawKitCellText( DisplayString *string, Bool ellipsis, IRegion2D region, Int x, Int y, Color color, Color dropColor )
+{
+	Int textWidth = 0;
+	Int textHeight = 0;
+	string->getSize( &textWidth, &textHeight );
+	const Int dot = (std::max)( 1, textHeight / 8 );
+	const Int room = region.hi.x - dot * 2 - x;
+	if( !ellipsis || textWidth <= room )
+	{
+		string->setClipRegion( &region );
+		string->draw( x, y, color, dropColor );
+		return;
+	}
+
+	Int fit = 0;
+	for( Int lo = 1, hi = string->getTextLength(); lo <= hi; )
+	{
+		const Int mid = (lo + hi) / 2;
+		if( string->getWidth( mid ) + dot * 6 <= room )
+		{
+			fit = mid;
+			lo = mid + 1;
+		}
+		else
+		{
+			hi = mid - 1;
+		}
+	}
+
+	const Int cut = x + string->getWidth( fit );
+	region.hi.x = (std::min)( region.hi.x, cut );
+	string->setClipRegion( &region );
+	string->draw( x, y, color, dropColor );
+
+	const Int dotY = y + textHeight * 3 / 4 - dot;
+	if( dotY < region.lo.y || dotY + dot > region.hi.y )
+	{
+		return;
+	}
+	for( Int k = 0; k < 3; ++k )
+	{
+		TheDisplay->drawFillRect( cut + dot + k * dot * 2, dotY, dot, dot, color );
+	}
+}
+
+#endif
 static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 														 Int x, Int y, Int width, Int height,
 														 Bool useImages )
@@ -563,10 +595,8 @@ static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 						// draw this text after setting the clip region for it
 						string->setClipRegion( &columnRegion );
 #if defined(GENONLINE)
-						string->draw( columnX + textOffsetX,
-													rowDrawY - textTrim,
-													textColor,
-													dropColor );
+						drawKitCellText( string, list->columns > 1, columnRegion, columnX + textOffsetX,
+														 rowDrawY - textTrim, textColor, dropColor );
 #else
 						string->draw( columnX + TEXT_X_OFFSET,
 													rowDrawY,
@@ -585,10 +615,8 @@ static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 						// set clip region and draw
 						string->setClipRegion( &columnRegion );
 #if defined(GENONLINE)
-						string->draw( columnX + textOffsetX,
-													rowDrawY - textTrim,
-													textColor,
-													dropColor );
+						drawKitCellText( string, list->columns > 1, columnRegion, columnX + textOffsetX,
+														 rowDrawY - textTrim, textColor, dropColor );
 #else
 						string->draw( columnX + TEXT_X_OFFSET,
 													rowDrawY,
@@ -717,7 +745,7 @@ void W3DGadgetListBoxDraw( GameWindow *window, WinInstanceData *instData )
 	const Int comboFrame = GadgetListBoxGetKitComboFrame( window );
 	if( comboFrame > 0 )
 	{
-		drawKitComboFrame( window, x, y, width, height );
+		drawKitComboFrame( x, y, width, height );
 		border = WIN_COLOR_UNDEFINED;
 		background = WIN_COLOR_UNDEFINED;
 	}
@@ -726,7 +754,12 @@ void W3DGadgetListBoxDraw( GameWindow *window, WinInstanceData *instData )
 	const Int listFrame = GadgetListBoxGetKitListFrame( window );
 	const Bool kitBorder = comboFrame <= 0 && listFrame > 0;
 	if( kitBorder )
+	{
 		border = WIN_COLOR_UNDEFINED;
+		// GenOnline @tweak arcticdolphin 09/12/2026 A framed list with a background takes the kit fill at the strength of the kit panels and fields.
+		if( background != WIN_COLOR_UNDEFINED && (background >> 24) != 0 )
+			background = (GOUIColor( GOUICOLOR_FIELD_FILL, background ) & 0x00FFFFFF) | (KIT_FILL_ALPHA << 24);
+	}
 
 #endif
 	// draw the back border

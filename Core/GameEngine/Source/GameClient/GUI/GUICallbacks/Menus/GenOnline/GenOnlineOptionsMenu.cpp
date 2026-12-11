@@ -508,7 +508,7 @@ static void chatFilterInit()
 
 // The Options menu pages. A control is looked up by its window name and every lookup tolerates a missing window, because the layouts of the two games differ.
 
-static const char *const optionTabs[] = { "Gameplay", "Controls", "Display", "Graphics", "Audio", "Interface", "Alerts", "Network" };
+static const char *const optionTabs[] = { "Gameplay", "Controls", "Display", "Graphics", "Interface", "Network" };
 static const Int optionTabCount = static_cast<Int>(sizeof(optionTabs) / sizeof(optionTabs[0]));
 
 static GameWindow *optionControl(const std::string &name)
@@ -587,11 +587,9 @@ static const OptionText optionTexts[] =
 	{ "ButtonTabGameplay", L"GAMEPLAY", nullptr, nullptr },
 	{ "ButtonTabControls", L"CONTROLS", nullptr, nullptr },
 	{ "ButtonTabDisplay", L"DISPLAY", nullptr, nullptr },
-	{ "ButtonTabGraphics", L"GRAPHICS", nullptr, nullptr },
-	{ "ButtonTabAudio", L"AUDIO", nullptr, nullptr },
+	{ "ButtonTabGraphics", L"EFFECTS", nullptr, nullptr },
 	{ "ButtonTabInterface", L"INTERFACE", nullptr, nullptr },
-	{ "ButtonTabAlerts", L"ALERTS", nullptr, nullptr },
-	{ "ButtonTabNetwork", L"NETWORK", nullptr, nullptr },
+	{ "ButtonTabNetwork", L"ONLINE", nullptr, nullptr },
 
 	{ "SectionGameplay1", L"Commands", nullptr, nullptr },
 	{ "SectionGameplay2", L"Observing", nullptr, nullptr },
@@ -610,7 +608,6 @@ static const OptionText optionTexts[] =
 	{ "SectionInterface2", L"Chat", nullptr, nullptr },
 	{ "SectionInterface3", L"Friend notifications", nullptr, nullptr },
 	{ "SectionInterface4", L"In game readouts", nullptr, nullptr },
-	{ "SectionInterface5", L"Observer notifications", nullptr, nullptr },
 	{ "SectionNetwork1", L"Generals Online", nullptr, nullptr },
 	{ "SectionNetwork2", L"LAN", nullptr, nullptr },
 
@@ -627,8 +624,8 @@ static const OptionText optionTexts[] =
 	{ "ComboBoxJpegQualityLabel", L"JPEG quality", "ComboBoxJpegQuality", L"The quality of screenshots saved as JPEG." },
 	{ "SliderMoneyVolumeLabel", L"Money volume", "SliderMoneyVolume", L"The volume of the sound that plays while money is spent or earned." },
 	{ "CheckRightMouseScrollLabel", L"Right mouse scrolling", "CheckRightMouseScroll", L"Scrolls the view with the right mouse button when the alternate mouse mode is on." },
-	{ "CheckEdgeScrollFullscreenLabel", L"Edge scrolling, fullscreen", "CheckEdgeScrollFullscreen", L"Scrolls the view when the cursor touches the screen edge. Needs the cursor kept in the window in game, on the Display page." },
-	{ "CheckEdgeScrollWindowedLabel", L"Edge scrolling, windowed", "CheckEdgeScrollWindowed", L"Scrolls the view when the cursor touches the window edge. Needs the cursor kept in the window in game, on the Display page." },
+	{ "CheckEdgeScrollFullscreenLabel", L"Edge scrolling, fullscreen", "CheckEdgeScrollFullscreen", L"Scrolls the view when the cursor touches the screen edge. Needs the cursor kept in the window in game, further down this page." },
+	{ "CheckEdgeScrollWindowedLabel", L"Edge scrolling, windowed", "CheckEdgeScrollWindowed", L"Scrolls the view when the cursor touches the window edge. Needs the cursor kept in the window in game, further down this page." },
 	{ "SliderCameraRotateLabel", L"Rotation speed", "SliderCameraRotate", L"How fast the keyboard rotates the camera." },
 	{ "SliderCameraPitchLabel", L"Pitch speed", "SliderCameraPitch", L"How fast the keyboard tilts the camera." },
 	{ "SliderCameraZoomLabel", L"Zoom speed", "SliderCameraZoom", L"How fast the keyboard and the mouse wheel zoom the camera." },

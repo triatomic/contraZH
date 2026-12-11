@@ -502,8 +502,15 @@ const FieldParse EvaSideSounds::s_evaSideSounds[] =
 EvaCheckInfo::EvaCheckInfo() :
 	m_message(EVA_COUNT),
 	m_priority(1), // lowest of all priorities
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The default is given in base frames.
+	m_framesBetweenChecks(ConvertBaseFramesToFrames(900)),
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The default is given in base frames.
+	m_framesToExpire(ConvertBaseFramesToFrames(150))
+#else
 	m_framesBetweenChecks(30 * LOGICFRAMES_PER_SECOND),	// 30 seconds
 	m_framesToExpire(150) // 5 seconds at 30 fps
+#endif
 {
 
 

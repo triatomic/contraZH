@@ -10,10 +10,12 @@
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GenOnlineTextEntryEdit.h"
+#include "GameClient/HeaderTemplate.h"
 #include "GameClient/Image.h"
 #include "GameClient/Mouse.h"
 
@@ -194,7 +196,7 @@ void GenOnlineDrawKitStripTab(Int x, Int y, Int width, Int height, Bool first, B
 {
 	const Int line = (std::max)(1, GadgetListBoxGetKitScrollLineWidth());
 	const Color frame = GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 55, 168, 255));
-	const Color edge = GOUIColor(GOUICOLOR_LINE_HILITE, GameMakeColor(98, 109, 250, 255));
+	const Color edge = GOUIColor(GOUICOLOR_LINE_HILITE, GameMakeColor(37, 52, 255, 255));
 	if (lit)
 	{
 		TheWindowManager->winFillRect(GameMakeColor(43, 52, 184, 96), 1.0f, x, y, x + width, y + height);
@@ -261,6 +263,27 @@ void GenOnlinePlayKitClick()
 	{
 		TheAudio->addAudioEvent(&click);
 	}
+}
+
+void GenOnlineMakeKitSectionLabel(GameWindow *label)
+{
+	if (label == nullptr)
+	{
+		return;
+	}
+	GameFont *font = TheHeaderTemplateManager->getFontFromTemplate("GOLabelSmall");
+	if (font != nullptr)
+	{
+		label->winSetFont(font);
+	}
+	label->winSetEnabledTextColors(GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)), GameMakeColor(0, 0, 0, 255));
+	const UnicodeString text = GadgetStaticTextGetText(label);
+	UnicodeString upper;
+	for (Int i = 0; i < text.getLength(); ++i)
+	{
+		upper.concat((WideChar)towupper(text.getCharAt(i)));
+	}
+	GadgetStaticTextSetText(label, upper);
 }
 
 void GenOnlineMakeKitSearchField(GameWindow *entry, const UnicodeString &hint)

@@ -320,8 +320,26 @@ Real FramePacer::getActualLogicTimeScaleRatio(LogicTimeQueryFlags flags) const
 	return (Real)getActualLogicTimeScaleFps(flags) / LOGICFRAMES_PER_SECONDS_REAL;
 }
 
+#if defined(GENONLINE)
+Bool FramePacer::isFastForwardActive() const
+{
+	if (TheGameLogic == nullptr || TheGameLogic->isGamePaused() || !TheGlobalData->m_TiVOFastMode)
+	{
+		return FALSE;
+	}
+	return isFastForwardAvailable();
+}
+
+#endif
 Real FramePacer::getActualLogicTimeScaleOverFpsRatio(LogicTimeQueryFlags flags) const
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 Fast forward steps the logic once per drawn frame, so the client animations step a full logic frame too.
+	if (isFastForwardActive() && getActualLogicTimeScaleFps(flags) > 0)
+	{
+		return 1.0f;
+	}
+#endif
 	// Clamps ratio to min 1, because the logic frame rate is currently capped by the render frame rate.
 	return min(1.0f, (Real)getActualLogicTimeScaleFps(flags) / getUpdateFps());
 }

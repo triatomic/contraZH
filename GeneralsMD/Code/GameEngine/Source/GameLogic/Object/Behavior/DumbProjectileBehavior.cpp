@@ -415,9 +415,16 @@ void DumbProjectileBehavior::projectileFireAtObjectOrPosition( const Object *vic
  	PhysicsBehavior* physics = projectile->getPhysics();
  	if ( d->m_tumbleRandomly && physics)
 	{
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The tumble rates are authored per base frame.
+		physics->setPitchRate( GameLogicRandomValueReal( -1.0f/PI, 1.0f/PI ) / (Real)LOGICFRAMES_PER_BASEFRAME );
+		physics->setYawRate( GameLogicRandomValueReal( -1.0f/PI, 1.0f/PI ) / (Real)LOGICFRAMES_PER_BASEFRAME );
+		physics->setRollRate( GameLogicRandomValueReal( -1.0f/PI, 1.0f/PI ) / (Real)LOGICFRAMES_PER_BASEFRAME );
+#else
 		physics->setPitchRate( GameLogicRandomValueReal( -1.0f/PI, 1.0f/PI ) );
 		physics->setYawRate( GameLogicRandomValueReal( -1.0f/PI, 1.0f/PI ) );
 		physics->setRollRate( GameLogicRandomValueReal( -1.0f/PI, 1.0f/PI ) );
+#endif
 	}
 
 	m_flightPathStart = *getObject()->getPosition();

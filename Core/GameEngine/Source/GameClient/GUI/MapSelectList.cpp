@@ -1203,6 +1203,19 @@ void MapSelectList::toggleFavouriteAtRow( Int row )
 void MapSelectList::refreshLegend( const AsciiString &mapPath )
 {
 	clearLegendItems();
+	// The title names the selected map, because the list row of a long name is cut and may be scrolled away.
+	GameWindow *title = findChild("StaticTextTitle");
+	if (title)
+	{
+		UnicodeString text = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSelectMap", L"Select map");
+		const MapMetaData *mapData = mapPath.isEmpty() ? nullptr : TheMapCache->findMap(mapPath);
+		if (mapData)
+		{
+			text.concat(L": ");
+			text.concat(mapData->m_displayName);
+		}
+		GadgetStaticTextSetText(title, text);
+	}
 	if (!m_legend || mapPath.isEmpty())
 		return;
 
