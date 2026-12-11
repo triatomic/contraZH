@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Default Zero Hour countdowns to remaining seconds
+
+A new Zero Hour profile shows production and ability countdowns in seconds. Reset Defaults restores seconds, while an explicit None or Auto setting remains effective.
