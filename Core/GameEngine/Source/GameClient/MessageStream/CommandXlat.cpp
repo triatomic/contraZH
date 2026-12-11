@@ -4083,7 +4083,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				if( mode >= HealthBarDisplayMode_Count || mode < 0 )
 					mode = HealthBarDisplayMode_Classic;
 
-				TheWritableGlobalData->m_healthBarDisplayMode = mode;
+				GlobalData::setInAllOverrides( &GlobalData::m_healthBarDisplayMode, mode );
 
 				switch( mode )
 				{
@@ -4117,7 +4117,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				if( mode >= HouseColorMode_Count || mode < 0 )
 					mode = HouseColorMode_PlayerColors;
 
-				TheWritableGlobalData->m_houseColorMode = mode;
+				GlobalData::setInAllOverrides( &GlobalData::m_houseColorMode, mode );
 				rts::refreshHouseColors();
 
 				if( mode == HouseColorMode_Basic )

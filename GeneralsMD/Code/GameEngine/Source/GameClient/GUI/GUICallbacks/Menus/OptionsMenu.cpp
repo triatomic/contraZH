@@ -1450,6 +1450,7 @@ static void saveOptions()
 		if (mode != GAME_LAN && mode != GAME_INTERNET)
 		{
 			const Real height = pref->getMaxCameraHeight();
+			// A plain write: the height can be this map's own default, which must not reach other maps.
 			TheWritableGlobalData->m_maxCameraHeight = height;
 			if (TheTacticalView && TheGameLogic->isInGame() && mode != GAME_SHELL)
 			{

@@ -734,15 +734,15 @@ void DeclineResolution()
 
 	// the window frame follows m_windowed, so it must change before the mode does
 	const Bool newFramed = TheGlobalData->m_windowed;
-	TheWritableGlobalData->m_windowed = oldDispSettings.framed;
+	GlobalData::setInAllOverrides( &GlobalData::m_windowed, oldDispSettings.framed );
 	if (TheDisplay->setDisplayMode(oldDispSettings.xRes, oldDispSettings.yRes,
 										oldDispSettings.bitDepth, oldDispSettings.windowed))
 	{
 		dispChanged = FALSE;
 		newDispSettings = oldDispSettings;
 
-		TheWritableGlobalData->m_xResolution = newDispSettings.xRes;
-		TheWritableGlobalData->m_yResolution = newDispSettings.yRes;
+		GlobalData::setInAllOverrides( &GlobalData::m_xResolution, newDispSettings.xRes );
+		GlobalData::setInAllOverrides( &GlobalData::m_yResolution, newDispSettings.yRes );
 
 		TheHeaderTemplateManager->onResolutionChanged();
 		TheMouse->onResolutionChanged();
@@ -754,7 +754,7 @@ void DeclineResolution()
 		optionPref["Resolution"] = prefString;
 
 		// The options menu already stored the new window flags, so declining has to take them back
-		TheWritableGlobalData->m_borderlessWindow = oldDispSettings.windowed && !oldDispSettings.framed;
+		GlobalData::setInAllOverrides( &GlobalData::m_borderlessWindow, oldDispSettings.windowed && !oldDispSettings.framed );
 		optionPref["BorderlessWindow"] = TheGlobalData->m_borderlessWindow ? "yes" : "no";
 		optionPref["Windowed"] = oldDispSettings.framed ? "yes" : "no";
 		optionPref.write();
@@ -767,7 +767,7 @@ void DeclineResolution()
 	}
 	else
 	{
-		TheWritableGlobalData->m_windowed = newFramed;
+		GlobalData::setInAllOverrides( &GlobalData::m_windowed, newFramed );
 	}
 }
 
