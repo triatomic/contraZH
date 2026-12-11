@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Board a tunnel at a reachable side of its footprint
+
+Ground units approach the nearest accessible edge of a tunnel based on their position, width, the orientation of the building and terrain accessibility. Units entering from the same side retain their lateral separation. Contact with the selected edge completes native boarding with the usual capacity and ownership checks. Aircraft, pilot landing and other containers use their configured entry points.
