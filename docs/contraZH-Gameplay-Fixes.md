@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Apply buff auras at a passenger’s physical location
+
+Buff emitters continue to affect eligible units after entering a transport or garrison. Eligibility uses the target’s relationship, kind, map status and the carrier’s airborne state. A shared tunnel interior has its own eligible occupants.
