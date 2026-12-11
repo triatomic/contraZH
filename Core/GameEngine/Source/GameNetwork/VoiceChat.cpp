@@ -1457,7 +1457,9 @@ void VoiceChat::update()
 			s.lastRefreshMs = now;
 			refreshPeers(s, now);
 		}
-		s.keyDown = s.peerCount > 0 && isTalkKeyDown();
+		// The key is read with no peers too, so its held-for-text state follows the release.
+		const Bool talkKey = isTalkKeyDown();
+		s.keyDown = s.peerCount > 0 && talkKey;
 		s.openMic = TheGlobalData->m_voiceOpenMic;
 		s.mainTickMs = now;
 		if (s.online)
