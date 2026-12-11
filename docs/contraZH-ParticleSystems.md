@@ -159,15 +159,15 @@ original particle footprint. Other particle shaders keep their existing hardware
 
 * `OrbitRate = 0` - (Default. Degrees per second the particles circle the emitter's vertical axis.)
 
-Each particle turns around the emitter while its own velocity carries it in, out, up or down, so
-debris and dust can swirl around a tornado or a vortex. A positive rate turns counter-clockwise
-seen from above, and a negative rate clockwise.
+Each particle turns around the place its emitter had when the particle appeared, while its own
+velocity carries it in, out, up or down, so debris and dust can swirl around a tornado or a vortex.
+A positive rate turns counter-clockwise seen from above, and a negative rate clockwise.
 
 Notes:
 * Particles of one system turn at 70% to 130% of the rate, so they pass each other.
 * The velocity turns with the particle. With `VelocityType = OUTWARD` an inward speed stays inward.
-* The centre follows a moving emitter. Put the system on the object's origin, since a system on an
-  offset bone circles that bone.
+* A moving emitter leaves its particles circling where they appeared, as a swirling wake.
+* Put the system on the object's origin, since a system on an offset bone circles that bone.
 
 ## Snow move effects
 
