@@ -961,6 +961,22 @@ void W3DGadgetPushButtonImageDrawOne( GameWindow *window,
 
 	//Now render overlays that pertain to the correct state.
 
+#ifdef RTS_ZEROHOUR
+	const Bool flashing = BitIsSet(window->winGetStatus(), WIN_STATUS_FLASHING) != 0;
+	const Bool overlay = BitIsSet(window->winGetStatus(), WIN_STATUS_USE_OVERLAY_STATES) != 0;
+	const Bool selected = BitIsSet(instData->getState(), WIN_STATE_SELECTED) != 0;
+	const Bool hovered = BitIsSet(instData->getState(), WIN_STATE_HILITED) != 0;
+	if (flashing || (overlay && window->winGetEnabled() && (selected || hovered)))
+	{
+		const Int thickness = selected ? MAX(2, (Int)TheDisplay->getHeight() / 540) : 1;
+		if (size.x > 2 * thickness + 2 && size.y > 2 * thickness + 2)
+		{
+			TheDisplay->drawOpenRect(start.x, start.y, size.x, size.y, thickness + 2, 0xFF171A14);
+			TheDisplay->drawOpenRect(start.x + 1, start.y + 1, size.x - 2, size.y - 2, thickness,
+				selected || flashing ? 0xFFF3EBCF : 0xFFB7AC86);
+		}
+	}
+#else
 	if( BitIsSet( window->winGetStatus(), WIN_STATUS_FLASHING ) )
 	{
 		//Handle cameo flashing (let the flashing stack with overlay states)
@@ -998,6 +1014,8 @@ void W3DGadgetPushButtonImageDrawOne( GameWindow *window,
 			}
 		}
 	}
+
+#endif
 
 	// TheSuperHackers @feature Draw the corner letter last, so it stays readable on top of the
 	// hilite and pushed overlays. A caller's own letter takes the corner over the hotkey; a cameo

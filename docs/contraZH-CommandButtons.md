@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Outline hovered and selected cameos without washing out their portraits
+
+Draw a warm white frame for a selected command or portrait and a muted gold edge on hover. The image, countdown shading, count and health overlays remain legible. The treatment applies to Zero Hour buttons that use the native cameo selection overlays.
