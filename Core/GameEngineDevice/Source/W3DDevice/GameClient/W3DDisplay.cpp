@@ -3468,6 +3468,61 @@ void W3DDisplay::drawRemainingRectClock(Int startX, Int startY, Int width, Int h
 /** Draws an images at the screen coordinates and keeps it within the end
 	* screen coords specified */
 //=============================================================================
+#ifdef RTS_ZEROHOUR
+void W3DDisplay::drawImageCircle(const Image *image, Int centerX, Int centerY, Int radius, Color color)
+{
+	if (radius <= 0)
+	{
+		return;
+	}
+	TextureClass *tex = image ? (BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE) ?
+		(TextureClass *)image->getRawTextureData() : getImageTexture(image)) : nullptr;
+	setup2DRenderState(tex, DRAW_IMAGE_ALPHA, FALSE);
+	Region2D plainUV;
+	plainUV.lo.x = plainUV.lo.y = 0.0f;
+	plainUV.hi.x = plainUV.hi.y = 1.0f;
+	const Region2D *uv = image ? image->getUV() : &plainUV;
+	const Bool rotated = image && BitIsSet(image->getStatus(), IMAGE_STATUS_ROTATED_90_CLOCKWISE);
+	const Real width = image ? __max(1, image->getImageWidth()) : 1;
+	const Real height = image ? __max(1, image->getImageHeight()) : 1;
+	const Real cropX = __min(1.0f, height / width), cropY = __min(1.0f, width / height);
+	const Vector2 center((Real)centerX, (Real)centerY);
+	const Vector2 uvCenter((uv->lo.x + uv->hi.x) * 0.5f, (uv->lo.y + uv->hi.y) * 0.5f);
+	const Real inner = radius - 0.65f, outer = radius + 0.65f;
+	const Color transparent = color & 0x00FFFFFF;
+	const Int segments = __min(64, __max(20, radius * 2));
+	for (Int i = 0; i < segments; ++i)
+	{
+		Vector2 points[2][2], texCoords[2][2];
+		for (Int j = 0; j < 2; ++j)
+		{
+			const Real angle = (Real)(i + j) * 2.0f * PI / segments;
+			const Real dx = (Real)cos(angle), dy = (Real)sin(angle);
+			for (Int k = 0; k < 2; ++k)
+			{
+				const Real r = k ? outer : inner;
+				points[k][j] = Vector2(centerX + dx * r, centerY + dy * r);
+				const Real sample = __min(1.0f, r / radius);
+				const Real x = 0.5f + dx * 0.5f * cropX * sample, y = 0.5f + dy * 0.5f * cropY * sample;
+				texCoords[k][j] = rotated ? Vector2(uv->hi.x - y * (uv->hi.x - uv->lo.x), uv->lo.y + x * (uv->hi.y - uv->lo.y)) :
+					Vector2(uv->lo.x + x * (uv->hi.x - uv->lo.x), uv->lo.y + y * (uv->hi.y - uv->lo.y));
+			}
+		}
+		m_2DRender->Add_Tri(center, points[0][1], points[0][0], uvCenter, texCoords[0][1], texCoords[0][0], color);
+		Int offset = m_2DRender->Get_Color_Array().Count();
+		m_2DRender->Add_Tri(points[0][0], points[0][1], points[1][0], texCoords[0][0], texCoords[0][1], texCoords[1][0], color);
+		m_2DRender->Get_Color_Array()[offset + 2] = transparent;
+		offset = m_2DRender->Get_Color_Array().Count();
+		m_2DRender->Add_Tri(points[1][0], points[0][1], points[1][1], texCoords[1][0], texCoords[0][1], texCoords[1][1], transparent);
+		m_2DRender->Get_Color_Array()[offset + 1] = color;
+	}
+	if (!m_isBatching)
+	{
+		m_2DRender->Render();
+	}
+}
+#endif
+
 void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 														Int endX, Int endY, Color color, DrawImageMode mode)
 {

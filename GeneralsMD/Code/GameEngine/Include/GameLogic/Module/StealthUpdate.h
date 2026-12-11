@@ -134,6 +134,9 @@ class StealthUpdate : public UpdateModule
 	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( StealthUpdate, StealthUpdateModuleData );
 
 public:
+    UnsignedInt getDetectionExpiry() const { return m_detectionExpiresFrame; }
+    UnsignedInt getTemporaryStealthExpiry() const { return m_temporaryStealthEndFrame; }
+
 
 	StealthUpdate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration

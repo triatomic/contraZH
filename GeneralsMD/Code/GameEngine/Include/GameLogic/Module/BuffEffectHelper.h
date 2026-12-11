@@ -98,6 +98,8 @@ class BuffEffectHelper : public ObjectHelper
 		MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(BuffEffectHelper, "BuffEffectHelper")
 
 public:
+    const std::vector<BuffEffectTracker> &getActiveEffects() const { return m_buffEffects; }
+
 
 	BuffEffectHelper(Thing* thing, const ModuleData* modData);
 	// virtual destructor prototype provided by memory pool object

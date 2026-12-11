@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Show active combat effects above the money display
+
+A compact row above the money display shows the combat effects of the selected friendly group. Focusing one member narrows the row to that unit. Identical effects share an icon with the nearest finite expiry. Positive and negative effects have distinct rims, expired icons fade over 180 ms, and hovering shows the effect and its remaining duration. The HUD reads existing simulation state without storing timers in saves.
