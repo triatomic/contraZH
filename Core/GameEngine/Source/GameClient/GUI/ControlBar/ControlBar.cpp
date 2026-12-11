@@ -1626,6 +1626,9 @@ void ControlBar::init()
 //-------------------------------------------------------------------------------------------------
 void ControlBar::reset()
 {
+#ifdef RTS_ZEROHOUR
+    m_pendingProductionCancels.clear();
+#endif
 #if defined(RTS_ZEROHOUR)
 	m_portraitObjectID = INVALID_ID;
 #endif
@@ -1727,6 +1730,9 @@ void ControlBar::update()
 {
 	if (TheGlobalData->m_headless)
 		return;
+#ifdef RTS_ZEROHOUR
+	updatePendingProductionCancels();
+#endif
 	getStarImage();
 	updateRadarAttackGlow();
 	if(m_controlBarSchemeManager)

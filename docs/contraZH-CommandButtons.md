@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Close production queue gaps immediately when cancelling orders
+
+Immediately hides a cancelled unit or upgrade in single and shared production queues and restores the producer portrait after the last visible order. Local prediction is keyed to the producer and item, reconciles with the simulation and expires if an order is refused. The existing message stream still applies ownership, cancellation, refunds and queue reordering.
