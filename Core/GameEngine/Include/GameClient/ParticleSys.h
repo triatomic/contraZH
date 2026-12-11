@@ -185,6 +185,7 @@ public:
 
 	void draw( Real timeScale ); ///< render update
 	Coord3D computePosition( Real timeScale ) const;
+	Real computeOrbitAngle( Real timeScale ) const;
 
 	void applyForce( const Coord3D *force );		///< add the given acceleration
 
@@ -456,6 +457,7 @@ public:
 	// Only meaningful with IsGroundAligned; a billboarded particle is unaffected either way.
 	Bool m_conformToTerrain;
 	Bool m_isParticleUpTowardsEmitter;					///< if true, align the up direction to be towards the emitter.
+	Real m_orbitRate;														///< degrees a particle circles the emitter's vertical axis each second
 
 	// Auto shades the system as flame when it rides a projectile of a FLAME weapon.
 	enum FlameShaderMode
@@ -795,6 +797,8 @@ public:
 	void setSkipParentXfrm(Bool enable) { m_skipParentXfrm = enable; } ///<disable transforming particle system with parent matrix.
 
 	const Coord3D *getDriftVelocity() { return &m_driftVelocity; }	///< get the drift velocity of the system
+	Real getOrbitRate() const { return m_orbitRate; }
+	const Coord3D *getOrbitCenter() const { return &m_orbitCenter; }
 
 	void attachToDrawable( const Drawable *draw );							///< attach this particle system to a Drawable
 	void attachToObject( const Object *obj );									///< attach this particle system to an Object
@@ -978,6 +982,7 @@ protected:
 
 	Matrix3D					m_localTransform;								///< local orientation & position of system
 	Matrix3D					m_transform;										///< composite transform of parent Drawable and local
+	Coord3D						m_orbitCenter;									///< the emitter's last place in the world, kept after its parent is gone
 
 	UnsignedInt				m_burstDelayLeft;								///< when zero, emit a particle burst
 	UnsignedInt				m_delayLeft;										///< decremented until zero

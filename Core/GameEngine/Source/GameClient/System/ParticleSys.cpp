@@ -545,9 +545,26 @@ Bool Particle::update()
 }
 
 // ------------------------------------------------------------------------------------------------
+static void rotateXY(Real angle, Real &x, Real &y)
+{
+	const Real c = Cos(angle);
+	const Real s = Sin(angle);
+	const Real turned = x * c - y * s;
+	y = x * s + y * c;
+	x = turned;
+}
+
+// ------------------------------------------------------------------------------------------------
 void Particle::draw(Real timeScale)
 {
 	m_pos = computePosition(timeScale);
+
+	// The velocity turns with the orbit, so an inward speed stays inward.
+	const Real orbit = computeOrbitAngle(timeScale);
+	if (orbit != 0.0f)
+	{
+		rotateXY(orbit, m_vel.x, m_vel.y);
+	}
 
 	// update orientation
 #if PARTICLE_USE_XY_ROTATION
@@ -592,6 +609,16 @@ void Particle::draw(Real timeScale)
 }
 
 // ------------------------------------------------------------------------------------------------
+/** The wind randomness spreads the speeds, so particles of one system pass each other. */
+// ------------------------------------------------------------------------------------------------
+Real Particle::computeOrbitAngle(Real timeScale) const
+{
+	// Particles step at the base frame rate, whatever the logic rate is.
+	const Real radiansPerStep = m_system->getOrbitRate() * (PI / 180.0f) / BaseFps;
+	return radiansPerStep * m_windRandomness * timeScale;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** Compute the position after a movement step without changing the particle. */
 // ------------------------------------------------------------------------------------------------
 Coord3D Particle::computePosition(Real timeScale) const
@@ -601,6 +628,17 @@ Coord3D Particle::computePosition(Real timeScale) const
 	pos.x += (m_vel.x + driftVel->x) * timeScale;
 	pos.y += (m_vel.y + driftVel->y) * timeScale;
 	pos.z += (m_vel.z + driftVel->z) * timeScale;
+
+	const Real orbit = computeOrbitAngle(timeScale);
+	if (orbit != 0.0f)
+	{
+		const Coord3D *center = m_system->getOrbitCenter();
+		Real x = pos.x - center->x;
+		Real y = pos.y - center->y;
+		rotateXY(orbit, x, y);
+		pos.x = center->x + x;
+		pos.y = center->y + y;
+	}
 
 	if (m_system->getWindMotion() == ParticleSystemInfo::WIND_MOTION_NOT_USED)
 	{
@@ -895,6 +933,7 @@ ParticleSystemInfo::ParticleSystemInfo()
 	m_conformToTerrain = false;
 	m_isEmitAboveGroundOnly = false;
 	m_isParticleUpTowardsEmitter = false;
+	m_orbitRate = 0.0f;
 	m_flameShader = FLAME_SHADER_AUTO;
 	m_electricShader = ELECTRIC_SHADER_AUTO;
 	m_laserShader = LASER_SHADER_AUTO;
@@ -980,7 +1019,8 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 	// version 5 adds m_laserShader
 	// version 6 adds m_cryoShader
 	// version 7 serializes the particle alignment as an enum instead of a boolean
-	XferVersion currentVersion = 7;
+	// version 8 adds m_orbitRate
+	XferVersion currentVersion = 8;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1246,6 +1286,11 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 		xfer->xferUser( &m_cryoShader, sizeof( CryoShaderMode ) );
 	}
 
+	if( version >= 8 )
+	{
+		xfer->xferReal( &m_orbitRate );
+	}
+
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1319,6 +1364,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_isIdentity = true;
 	m_transform.Make_Identity();
 	m_skipParentXfrm = false;
+	m_orbitCenter.zero();
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	m_debugWorldPositionValid = FALSE;
@@ -1417,6 +1463,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_conformToTerrain = sysTemplate->m_conformToTerrain;
 	m_isEmitAboveGroundOnly = sysTemplate->m_isEmitAboveGroundOnly;
 	m_isParticleUpTowardsEmitter = sysTemplate->m_isParticleUpTowardsEmitter;
+	m_orbitRate = sysTemplate->m_orbitRate;
 	m_flameShader = sysTemplate->m_flameShader;
 	m_flameKnown = FALSE;
 	m_flameAuto = FALSE;
@@ -2557,6 +2604,12 @@ void ParticleSystem::updateTransform()
 		m_pos = controlPos;
 	}
 
+	// A destroyed system has lost its parent, and its local transform is no place in the world.
+	if (!m_isDestroyed)
+	{
+		m_orbitCenter.set( m_transform.Get_X_Translation(), m_transform.Get_Y_Translation(), m_transform.Get_Z_Translation() );
+	}
+
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	m_debugWorldPositionValid = TRUE;
 #endif
@@ -3007,6 +3060,10 @@ void ParticleSystem::xfer( Xfer *xfer )
 
 	// transform
 	xfer->xferUser( &m_transform, sizeof( Matrix3D ) );
+	if( xfer->getXferMode() == XFER_LOAD )
+	{
+		m_orbitCenter.set( m_transform.Get_X_Translation(), m_transform.Get_Y_Translation(), m_transform.Get_Z_Translation() );
+	}
 
 	// burst delay left
 	xfer->xferUnsignedInt( &m_burstDelayLeft );
@@ -3281,6 +3338,7 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "IsEmitAboveGroundOnly",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmitAboveGroundOnly) },
 	{ "IsParticleUpTowardsEmitter",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isParticleUpTowardsEmitter) },
 
+	{ "OrbitRate",					INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_orbitRate ) },
 	{ "WindMotion",					INI::parseIndexList, WindMotionNames, offsetof( ParticleSystemTemplate, m_windMotion ) },
 	{ "FlameShader",				INI::parseIndexList, FlameShaderModeNames, offsetof( ParticleSystemTemplate, m_flameShader ) },
 	{ "ElectricShader",			INI::parseIndexList, ElectricShaderModeNames, offsetof( ParticleSystemTemplate, m_electricShader ) },

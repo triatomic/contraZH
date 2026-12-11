@@ -155,6 +155,20 @@ also follow the mesh, and cryo and electric particle-scale settings change its f
 * Flame and electric terrain shaders require shader model 2.0a and keep warped edges inside the
 original particle footprint. Other particle shaders keep their existing hardware requirements.
 
+## OrbitRate
+
+* `OrbitRate = 0` - (Default. Degrees per second the particles circle the emitter's vertical axis.)
+
+Each particle turns around the emitter while its own velocity carries it in, out, up or down, so
+debris and dust can swirl around a tornado or a vortex. A positive rate turns counter-clockwise
+seen from above, and a negative rate clockwise.
+
+Notes:
+* Particles of one system turn at 70% to 130% of the rate, so they pass each other.
+* The velocity turns with the particle. With `VelocityType = OUTWARD` an inward speed stays inward.
+* The centre follows a moving emitter. Put the system on the object's origin, since a system on an
+  offset bone circles that bone.
+
 ## Snow move effects
 
 A vehicle showing its `SNOW` model state swaps its move particles for the system of the same name
