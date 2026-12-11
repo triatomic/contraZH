@@ -1,0 +1,7 @@
+--- a/data/generals.str
++++ b/data/generals.str
+@@ -4253,3 +4253,3 @@
+ CONTROLBAR:ToolTipFireSuperWeapondeployatmines
+-"Deploy Anti-Tank mines \n\n Countdown Timer: 3:30"
++"Air-drop hidden anti-tank mines. Infantry do not trigger them. \n\n Countdown Timer: 3:30"
+ END
