@@ -54,6 +54,7 @@
 #include "Common/RandomValue.h"
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/HeightMap.h"
+#include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
@@ -427,6 +428,8 @@ void W3DBibBuffer::renderBibs()
 	DX8Wrapper::Set_Index_Buffer(m_indexBib,0);
 	DX8Wrapper::Set_Vertex_Buffer(m_vertexBib);
 	DX8Wrapper::Set_Shader(detailAlphaShader);
+	DX8Wrapper::Apply_Render_State_Changes();
+	const Bool tinted = W3DShaderManager::setLightingModifierTint(1);
 	if (m_curNumNormalBibIndices) {
 		DX8Wrapper::Set_Texture(0,m_bibTexture);
 		DX8Wrapper::Draw_Triangles(	0, m_curNumNormalBibIndices/3, 0,	m_curNumNormalBibVertex);
@@ -435,6 +438,9 @@ void W3DBibBuffer::renderBibs()
 		DX8Wrapper::Set_Texture(0,m_highlightBibTexture);
 		DX8Wrapper::Draw_Triangles(	m_curNumNormalBibIndices, (m_curNumBibIndices-m_curNumNormalBibIndices)/3,
 						m_curNumNormalBibVertex,	m_curNumBibVertices-m_curNumNormalBibVertex);
+	}
+	if (tinted) {
+		W3DShaderManager::clearLightingModifierTint(1);
 	}
 }
 

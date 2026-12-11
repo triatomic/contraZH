@@ -382,7 +382,6 @@ StatDumpClass TheStatDump("StatisticsDump.txt");
 
 //=============================================================================
 RTS3DScene *W3DDisplay::m_3DScene = nullptr;
-Real W3DDisplay::m_ambientScale = 1.0f;
 RTS2DScene *W3DDisplay::m_2DScene = nullptr;
 RTS3DInterfaceScene *W3DDisplay::m_3DInterfaceScene = nullptr;
 W3DAssetManager *W3DDisplay::m_assetManager = nullptr;
@@ -472,10 +471,6 @@ W3DDisplay::W3DDisplay()
 #endif
 	for (i=0; i<LightEnvironmentClass::MAX_LIGHTS; i++)
 		m_myLight[i] = nullptr;
-	m_ambientFade = 1.0f;
-	m_ambientDimKeep = 1.0f;
-	m_ambientDimRate = 1.0f;
-	m_ambientDimFrame = 0;
 	m_2DRender = nullptr;
 	m_isClippedEnabled = FALSE;
 	m_clipRegion.lo.x = 0;
@@ -1293,12 +1288,6 @@ void W3DDisplay::reset()
 
 	if (TheWritableGlobalData)
 		TheWritableGlobalData->m_drawSkyBox =0;
-
-	// The next map lights itself, so a dimming left from this one is only forgotten.
-	m_ambientScale = 1.0f;
-	m_ambientFade = 1.0f;
-	m_ambientDimKeep = 1.0f;
-	m_ambientDimFrame = 0;
 }
 
 const UnsignedInt START_CUMU_FRAME = LOGICFRAMES_PER_SECOND / 2;	// skip first half-sec
@@ -2401,8 +2390,6 @@ void W3DDisplay::draw()
 	if (TheGlobalData->m_headless)
 		return;
 
-	updateAmbientLight();
-
 	// A removed device takes no reset, so the game says why and quits.
 	if (DX8Wrapper::Is_Device_Removed())
 	{
@@ -2980,71 +2967,6 @@ void W3DDisplay::enableLetterBox(Bool enable)
 	}
 }
 
-// The world relights each time the ambient fade has moved this far, a step too small to see.
-static const Real AMBIENT_RELIGHT_STEP = 1.0f / 64.0f;
-
-// The terrain and what lies on it read the ambient light from the current copy, so a dimming goes there and the map's own stays whole.
-static void Scale_Terrain_Ambient(TimeOfDay tod, Real scale)
-{
-	for (Int i = 0; i < MAX_GLOBAL_LIGHTS; i++)
-	{
-		const RGBColor &ambient = TheGlobalData->m_terrainLighting[tod][i].ambient;
-		TheWritableGlobalData->m_terrainAmbient[i].red = ambient.red * scale;
-		TheWritableGlobalData->m_terrainAmbient[i].green = ambient.green * scale;
-		TheWritableGlobalData->m_terrainAmbient[i].blue = ambient.blue * scale;
-	}
-}
-
-// W3DDisplay::dimAmbientLight ================================================
-//=============================================================================
-void W3DDisplay::dimAmbientLight( Real keep, Real fadeSeconds )
-{
-	keep = max(keep, 0.0f);
-	if (keep >= 1.0f)
-	{
-		return;
-	}
-
-	// The deepest dimming asked for in a logic frame wins.
-	const UnsignedInt frame = TheGameLogic->getFrame();
-	if (frame == m_ambientDimFrame && keep >= m_ambientDimKeep)
-	{
-		return;
-	}
-	m_ambientDimFrame = frame;
-	m_ambientDimKeep = keep;
-	m_ambientDimRate = (1.0f - keep) / max(fadeSeconds, 0.01f);
-}
-
-// W3DDisplay::updateAmbientLight =============================================
-/** Fades the map's ambient light toward what the logic last asked for and relights the world as it goes. */
-//=============================================================================
-void W3DDisplay::updateAmbientLight()
-{
-	// A request lasts into the logic frame after its own, which also holds it through a pause.
-	Real target = 1.0f;
-	if (TheGameLogic != nullptr && TheGameLogic->getFrame() - m_ambientDimFrame <= 1)
-	{
-		target = m_ambientDimKeep;
-	}
-	if (m_ambientFade == target && m_ambientScale == target)
-	{
-		return;
-	}
-
-	const Real step = m_ambientDimRate * WW3D::Get_Sync_Frame_Time() * 0.001f;
-	m_ambientFade = (m_ambientFade < target) ? min(m_ambientFade + step, target) : max(m_ambientFade - step, target);
-	if (m_ambientFade != target && fabs(m_ambientFade - m_ambientScale) < AMBIENT_RELIGHT_STEP)
-	{
-		return;
-	}
-
-	m_ambientScale = m_ambientFade;
-	const TimeOfDay tod = TheGlobalData->m_timeOfDay;
-	Scale_Terrain_Ambient(tod, m_ambientScale);
-	setTimeOfDay(tod);
-}
-
 // W3DDisplay::setTimeOfDay ===================================================
 /** */
 //=============================================================================
@@ -3052,15 +2974,9 @@ void W3DDisplay::setTimeOfDay( TimeOfDay tod )
 {
 	const GlobalData::TerrainLighting *ol=&TheGlobalData->m_terrainObjectsLighting[tod][0];
 
-	// A new time of day arrives with its ambient light whole, so a dimming under way goes back in.
-	if (m_ambientScale != 1.0f)
-	{
-		Scale_Terrain_Ambient(tod, m_ambientScale);
-	}
-
 	if( m_3DScene )
 	{
-		m_3DScene->Set_Ambient_Light( Vector3(ol->ambient.red, ol->ambient.green, ol->ambient.blue) * m_ambientScale );
+		m_3DScene->Set_Ambient_Light( Vector3(ol->ambient.red, ol->ambient.green, ol->ambient.blue) );
 	}
 
 	for (Int i=0; i<LightEnvironmentClass::MAX_LIGHTS; i++)

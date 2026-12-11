@@ -62,8 +62,8 @@
 #include "W3DDevice/GameClient/Module/W3DPropDraw.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
-#include "W3DDevice/GameClient/W3DDisplay.h"
 #include "GameLogic/PartitionManager.h"
+#include "GameClient/GlobalLightingModifier.h"
 
 
 
@@ -332,8 +332,10 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 
 	LightEnvironmentClass lightEnv;
 	Vector3 center(0,0,0); // arbitrary center point. [6/6/2003]
-	Vector3 ambient(objectLighting[0].ambient.red, objectLighting[0].ambient.green, objectLighting[0].ambient.blue);
-	ambient *= W3DDisplay::getAmbientLightScale();
+	// Props light themselves from the map's tables, which the scene's lighting modifier never touches.
+	RGBColor lightMul, lightAdd;
+	GlobalLightingModifierManager::get().computeCombined(lightMul, lightAdd);
+	Vector3 ambient(objectLighting[0].ambient.red * lightMul.red + lightAdd.red, objectLighting[0].ambient.green * lightMul.green + lightAdd.green, objectLighting[0].ambient.blue * lightMul.blue + lightAdd.blue);
 	lightEnv.Reset(center, ambient);
 
 	Matrix3D mtx;
@@ -344,9 +346,9 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 	for (i = 0; i < MAX_GLOBAL_LIGHTS; ++i)
 	{
 			m_light->Set_Ambient(zeroVector);
-			m_light->Set_Diffuse(Vector3(objectLighting[i].diffuse.red,
-																		 objectLighting[i].diffuse.green,
-																		 objectLighting[i].diffuse.blue));
+			m_light->Set_Diffuse(Vector3(objectLighting[i].diffuse.red * lightMul.red + lightAdd.red,
+																		 objectLighting[i].diffuse.green * lightMul.green + lightAdd.green,
+																		 objectLighting[i].diffuse.blue * lightMul.blue + lightAdd.blue));
 			m_light->Set_Specular(zeroVector);
 			mtx.Set(xVector, yVector, Vector3(objectLighting[i].lightPos.x, objectLighting[i].lightPos.y, objectLighting[i].lightPos.z), zeroVector);
 			m_light->Set_Transform(mtx);

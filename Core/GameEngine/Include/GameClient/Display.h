@@ -148,8 +148,6 @@ public:
 	virtual void step() {}; ///< Do one fixed time step
 	virtual void draw() override;																		///< Redraw the entire display
 	virtual void setTimeOfDay( TimeOfDay tod ) = 0;								///< Set the time of day for this display
-	/// Holds the map's ambient light at this part of its own for the current logic frame, faded there over this long. The light returns once no frame asks.
-	virtual void dimAmbientLight( Real keep, Real fadeSeconds ) {}
 	virtual void createLightPulse( const Coord3D *pos, const RGBColor *color, Real innerRadius,Real attenuationWidth,
 																 UnsignedInt increaseFrameTime, UnsignedInt decayFrameTime//, Bool donut = FALSE
 																 ) = 0;

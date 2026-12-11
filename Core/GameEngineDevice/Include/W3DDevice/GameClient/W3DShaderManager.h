@@ -94,6 +94,8 @@ public:
 	static Int getShaderPasses(ShaderTypes shader);	///<rendering passes required for shader
 	static Int setShader(ShaderTypes shader, Int pass);	///<enable specific shader pass.
 	static Int setShroudTex(Int stage);	///<Set shroud in a texture stage.
+	static Bool setLightingModifierTint(Int stage);	///<Multiply a texture stage by the map's lighting modifier.
+	static void clearLightingModifierTint(Int stage);
 	static void resetShader(ShaderTypes shader);	///<make sure W3D2 gets restored to normal
 	/// The shader texture slot the terrain's normal atlas goes in.
 	enum { TERRAIN_NORMAL_TEXTURE = 4 };
