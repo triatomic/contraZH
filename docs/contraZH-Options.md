@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Show the active gathering crew above each owned mobile supply stash
+
+Hold Alt to see the worker icon and the current gathering crew above each visible owned mobile GLA supply stash. The counter includes pickup and delivery, removes workers sent to another job and shows zero for an idle stash. The client queries the same drop-off selection as the worker without updating the simulation.

@@ -83,6 +83,7 @@
 #include "GameClient/Image.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/Keyboard.h"
+#include "GameLogic/Module/WorkerAIUpdate.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/Mouse.h"
 #if defined(GENONLINE)
@@ -2802,6 +2803,7 @@ InGameUI::InGameUI()
 #endif
 
 	// TheSuperHackers @info the default font, size and positions of the various counters were chosen based on GenTools implementation
+	m_supplyCrewText = nullptr;
 	m_networkLatencyString = nullptr;
 	m_networkLatencyFont = "Tahoma";
 	m_networkLatencyPointSize = TheGlobalData->m_networkLatencyFontSize;
@@ -4388,6 +4390,8 @@ void InGameUI::freeCustomUiResources()
 #if defined(GENONLINE)
 	GetOnlineGameHooks()->releaseNetworkOverlay();
 #endif
+	TheDisplayStringManager->freeDisplayString(m_supplyCrewText);
+	m_supplyCrewText = nullptr;
 	TheDisplayStringManager->freeDisplayString(m_networkLatencyString);
 	m_networkLatencyString = nullptr;
 	TheDisplayStringManager->freeDisplayString(m_renderFpsString);
@@ -6724,6 +6728,81 @@ Bool InGameUI::getFacingDragPreview( Coord3D *anchor, Real *angle, Bool *showArr
 //-------------------------------------------------------------------------------------------------
 /** This is called after the WindowManager has drawn the menus. */
 //-------------------------------------------------------------------------------------------------
+void InGameUI::drawSupplyWorkerCounters()
+{
+	if (!TheKeyboard || !(TheKeyboard->getModifierFlags() & (KEY_STATE_LALT | KEY_STATE_RALT)) ||
+		!TheGameLogic->isInGame() || TheGameLogic->isInShellGame() || isQuitMenuVisible() ||
+		(TheShell && TheShell->isShellActive()) || !TheTacticalView || !TheControlBar || TheControlBar->isObserverControlBarOn())
+	{
+		return;
+	}
+	Player *player = ThePlayerList->getLocalPlayer();
+	if (!player)
+	{
+		return;
+	}
+	std::map<ObjectID, Int> crews;
+	for (Object *object = TheGameLogic->getFirstObject(); object; object = object->getNextObject())
+	{
+		if (object->getControllingPlayer() != player || object->isEffectivelyDead() || object->isContained())
+		{
+			continue;
+		}
+		if (object->isKindOf(KINDOF_VEHICLE) && object->findUpdateModule(NAMEKEY("SupplyCenterDockUpdate")))
+		{
+			crews[object->getID()];
+		}
+		const AIUpdateInterface *ai = object->getAI();
+		const WorkerAIInterface *worker = ai ? ai->getWorkerAIInterface() : nullptr;
+		const Object *home = worker ? worker->getActiveDeliveryCenter() : nullptr;
+		if (home && home->isKindOf(KINDOF_VEHICLE) && home->getControllingPlayer() == player)
+		{
+			++crews[home->getID()];
+		}
+	}
+	if (crews.empty())
+	{
+		return;
+	}
+	if (!m_supplyCrewText)
+	{
+		m_supplyCrewText = TheDisplayStringManager->newDisplayString();
+	}
+	const Int height = TheTacticalView->getHeight();
+	const Int side = max(15, height * 24 / 1080);
+	m_supplyCrewText->setFont(TheFontLibrary->getFont("Arial", max(9, height * 15 / 1080), TRUE));
+	const Image *icon = TheMappedImageCollection->findImageByName("SupplyWorkerCounter");
+	for (std::map<ObjectID, Int>::const_iterator it = crews.begin(); it != crews.end(); ++it)
+	{
+		Object *home = TheGameLogic->findObjectByID(it->first);
+		if (!home || home->isEffectivelyDead() || home->isContained() || !home->getDrawable() ||
+			home->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || home->testStatus(OBJECT_STATUS_SOLD) ||
+			home->getShroudedStatus(player->getPlayerIndex()) != OBJECTSHROUD_CLEAR)
+		{
+			continue;
+		}
+		Coord3D world;
+		home->getHealthBoxPosition(world);
+		home->getDrawable()->addDrawnOffset(&world);
+		ICoord2D screen;
+		if (!TheTacticalView->worldToScreen(&world, &screen))
+		{
+			continue;
+		}
+		UnicodeString label;
+		label.format(L"%d / 6", it->second);
+		m_supplyCrewText->setText(label);
+		Int width, textHeight;
+		m_supplyCrewText->getSize(&width, &textHeight);
+		const Int y = screen.y - textHeight - 4;
+		if (icon)
+		{
+			TheDisplay->drawImage(icon, screen.x - side / 2, y - side, screen.x - side / 2 + side, y);
+		}
+		m_supplyCrewText->draw(screen.x - width / 2, y, 0xFFFFFFFF, 0xFF000000);
+	}
+}
+
 void InGameUI::postWindowDraw()
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
@@ -6737,6 +6816,8 @@ void InGameUI::postWindowDraw()
 		drawWindowNameOverlay();
 	}
 #endif
+
+	drawSupplyWorkerCounters();
 
 	Int hudOffsetX = 0;
 	Int hudOffsetY = 0;
