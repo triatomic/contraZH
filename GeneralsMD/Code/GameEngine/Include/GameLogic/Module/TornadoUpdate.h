@@ -62,6 +62,8 @@ public:
 	DamageType			m_damageType;
 	DeathType			m_deathType;
 	Bool				m_killObjectWhenDone;		///< destroy this object once the effect has faded
+	Real				m_ambientLight;				///< part of the map's ambient light kept until the fade begins, 1 leaves the light alone
+	UnsignedInt			m_ambientFadeFrames;		///< time the light takes to dim, and to come back
 
 	static void buildFieldParse(MultiIniFieldParse& p);
 };

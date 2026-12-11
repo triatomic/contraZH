@@ -136,6 +136,10 @@ public:
 	virtual void createDisruption( const Coord3D *pos, Real radius, const DisruptionShaderInfo *info, UnsignedInt durationFrames, Real fade ) override;
 	virtual void createStorm( const Coord3D *pos, const StormShaderInfo *info, UnsignedInt durationFrames ) override;
 	virtual void setTimeOfDay ( TimeOfDay tod ) override;
+	virtual void dimAmbientLight( Real keep, Real fadeSeconds ) override;
+
+	/// The part of the map's ambient light the world is lit with, 1 while nothing dims it.
+	static Real getAmbientLightScale() { return m_ambientScale; }
 
 	/// draw a line on the display in screen coordinates
 	virtual void drawLine( Int startX, Int startY, Int endX, Int endY,
@@ -226,12 +230,18 @@ protected:
 	void setup2DRenderState(TextureClass *tex, DrawImageMode mode, Bool grayscale);
 	TextureClass *getImageTexture(const Image *image);	///< cached texture lookup for mapped images
 	void releaseImageTextures();
+	void updateAmbientLight();
 	virtual void onBeginBatch() override;
 	virtual void onEndBatch() override;
 	virtual void onFlush() override;
 
 	Byte m_initialized;												///< TRUE when system is initialized
 	LightClass *m_myLight[LightEnvironmentClass::MAX_LIGHTS];										///< light hack for now
+	static Real m_ambientScale;							///< part of the map's ambient light the world is lit with
+	Real m_ambientFade;											///< where the fade stands, which the world follows in steps
+	Real m_ambientDimKeep;									///< part of the ambient light the last asking logic frame wants kept
+	Real m_ambientDimRate;									///< how much of the ambient light the fade crosses in a second
+	UnsignedInt m_ambientDimFrame;					///< logic frame that last asked for a dimming
 	Render2DClass *m_2DRender;								///< interface for common 2D functions
 	IRegion2D m_clipRegion;									///< the clipping region for images
 	Bool m_isClippedEnabled;	///<used by 2D drawing operations to define clip re

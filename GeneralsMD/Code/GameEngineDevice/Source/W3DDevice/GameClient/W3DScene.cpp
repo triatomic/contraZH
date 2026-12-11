@@ -51,6 +51,7 @@
 #include "GameClient/GlobalLightingModifier.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DScene.h"
+#include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "W3DDevice/GameClient/W3DShadowMap.h"
@@ -1560,7 +1561,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 			TheGlobalData->m_useSpecular ? TheGlobalData->m_unitSpecularIntensity : 0.0f,
 			TheGlobalData->m_unitSpecularPower, TheGlobalData->m_specularDebug);
 		W3DShaderManager::setSurfaceBumps(TheGlobalData->m_useNormalMaps,
-			Vector3(sun.ambient.red, sun.ambient.green, sun.ambient.blue),
+			Vector3(sun.ambient.red, sun.ambient.green, sun.ambient.blue) * W3DDisplay::getAmbientLightScale(),
 			TheGlobalData->m_unitBumpHeight, TheGlobalData->m_unitNormalMapStrength);
 		W3DShaderManager::setTerrainBumps(TheGlobalData->m_useNormalMaps, TheGlobalData->m_terrainNormalMapStrength,
 			TheGlobalData->m_normalMapDebug, TheGlobalData->m_roadBumpHeight);

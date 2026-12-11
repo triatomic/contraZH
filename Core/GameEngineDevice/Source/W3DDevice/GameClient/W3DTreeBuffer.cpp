@@ -75,6 +75,7 @@ enum
 #include "GameClient/FXList.h"
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/HeightMap.h"
+#include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/Module/W3DTreeDraw.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
@@ -637,9 +638,10 @@ UnsignedInt W3DTreeBuffer::doLighting(const Vector3 *normal,
 
 	Real shadeR, shadeG, shadeB;
 	Real shade;
-	shadeR = objectLighting[0].ambient.red+emissive->X;	//only the first light contributes to ambient
-	shadeG = objectLighting[0].ambient.green+emissive->Y;
-	shadeB = objectLighting[0].ambient.blue+emissive->Z;
+	const Real ambientScale = W3DDisplay::getAmbientLightScale();
+	shadeR = objectLighting[0].ambient.red*ambientScale+emissive->X;	//only the first light contributes to ambient
+	shadeG = objectLighting[0].ambient.green*ambientScale+emissive->Y;
+	shadeB = objectLighting[0].ambient.blue*ambientScale+emissive->Z;
 
 	Int i;
 	for	(i=0; i<MAX_GLOBAL_LIGHTS; i++) {

@@ -62,6 +62,7 @@
 #include "W3DDevice/GameClient/Module/W3DPropDraw.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
+#include "W3DDevice/GameClient/W3DDisplay.h"
 #include "GameLogic/PartitionManager.h"
 
 
@@ -332,6 +333,7 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 	LightEnvironmentClass lightEnv;
 	Vector3 center(0,0,0); // arbitrary center point. [6/6/2003]
 	Vector3 ambient(objectLighting[0].ambient.red, objectLighting[0].ambient.green, objectLighting[0].ambient.blue);
+	ambient *= W3DDisplay::getAmbientLightScale();
 	lightEnv.Reset(center, ambient);
 
 	Matrix3D mtx;

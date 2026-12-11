@@ -1465,6 +1465,8 @@ Behavior = TornadoUpdate ModuleTag_Tornado
   DamageType = EXPLOSION          ; (default = EXPLOSION)
   DeathType = EXPLODED            ; (default = EXPLODED)
   KillObjectWhenDone = No         ; (default = No; Yes destroys the object once the ramp down finishes)
+  AmbientLight = 50%              ; (default = 50%; part of the map's ambient light kept while the tornado runs; 100% leaves the light alone)
+  AmbientFadeTime = 5000          ; (default = 5000; ms the light takes to dim, and to come back)
 End
 ```
 **Notes:**
@@ -1499,6 +1501,10 @@ End
 - `KillObjectWhenDone = Yes` destroys the object after decay. A `LifetimeUpdate` or OCL lifetime
   can also destroy the object and release its victims. A standalone tornado with
   `FullStrengthTime = 0` and no `LifetimeUpdate` starts fading after 30 seconds at full strength.
+- The map's ambient light fades to `AmbientLight` of its own over `AmbientFadeTime` while the
+  tornado builds and holds, for terrain, objects, trees and props alike, wherever the camera is.
+  It fades back over the same time once the ramp down begins or the object dies. Sun light and
+  the map's lighting settings stay as they are. With several tornadoes the darkest one wins.
 
 ### StickyProjectileUpdate
 

@@ -25,6 +25,7 @@
 #include "Common/Xfer.h"
 #include "Lib/trig.h"
 #include "Common/GlobalData.h"
+#include "GameClient/Display.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
@@ -96,6 +97,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 	m_damageType = DAMAGE_EXPLOSION;
 	m_deathType = DEATH_EXPLODED;
 	m_killObjectWhenDone = FALSE;
+	m_ambientLight = 0.5f;
+	m_ambientFadeFrames = 5 * LOGICFRAMES_PER_SECOND;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -130,6 +133,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 		{ "DamageType",			DamageTypeFlags::parseSingleBitFromINI,	nullptr,					offsetof( TornadoUpdateModuleData, m_damageType ) },
 		{ "DeathType",			INI::parseIndexList,					TheDeathNames,				offsetof( TornadoUpdateModuleData, m_deathType ) },
 		{ "KillObjectWhenDone",	INI::parseBool,							nullptr,					offsetof( TornadoUpdateModuleData, m_killObjectWhenDone ) },
+		{ "AmbientLight",		INI::parsePercentToReal,				nullptr,					offsetof( TornadoUpdateModuleData, m_ambientLight ) },
+		{ "AmbientFadeTime",	INI::parseDurationUnsignedInt,			nullptr,					offsetof( TornadoUpdateModuleData, m_ambientFadeFrames ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
@@ -680,6 +685,12 @@ UpdateSleepTime TornadoUpdate::update( void )
 			TheGameLogic->destroyObject( me );
 		}
 		return UPDATE_SLEEP_FOREVER;
+	}
+
+	// The asking only reaches the display, so it leaves the logic as it was.
+	if( !m_rampingDown && data->m_ambientLight < 1.0f && TheDisplay != nullptr )
+	{
+		TheDisplay->dimAmbientLight( data->m_ambientLight, data->m_ambientFadeFrames * SECONDS_PER_LOGICFRAME_REAL );
 	}
 
 	HoldParams p;
