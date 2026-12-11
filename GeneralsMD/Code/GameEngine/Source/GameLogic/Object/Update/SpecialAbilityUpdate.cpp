@@ -1411,7 +1411,7 @@ Bool SpecialAbilityUpdate::continuePreparation()
           {
 
             RGBColor myHouseColor;
-            myHouseColor.setFromInt( getObject()->getIndicatorColor() );
+            myHouseColor.setFromInt( getObject()->getControllingPlayer()->getPlayerColor() );
 
             Real saturation = TheGlobalData->m_selectionFlashSaturationFactor;
             targetDraw->saturateRGB( myHouseColor, saturation );
