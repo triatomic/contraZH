@@ -36,6 +36,10 @@
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#if defined(RTS_ZEROHOUR)
+#include "Common/ThingTemplate.h"
+#include "GameLogic/Module/UpdateModule.h"
+#endif
 
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/GameLogic.h"
@@ -537,6 +541,13 @@ void W3DRadar::drawIcons( Int pixelX, Int pixelY, Int width, Int height )
 		if (!canRenderObject(heroObj, player))
 			continue;
 
+#if defined(RTS_ZEROHOUR)
+		if (getMinimapObjectImage(obj))
+		{
+			continue;
+		}
+#endif
+
 		drawHeroIcon(pixelX, pixelY, width, height, obj->getPosition());
 	}
 }
@@ -583,6 +594,20 @@ Bool W3DRadar::canRenderObject( const RadarObject *rObj, const Player *localPlay
 
 	const Int playerIndex = localPlayer->getPlayerIndex();
 	const Object *obj = rObj->friend_getObject();
+#if defined(RTS_ZEROHOUR)
+	if (obj->testStatus(OBJECT_STATUS_UNSELECTABLE))
+	{
+		for (BehaviorModule **module = obj->getBehaviorModules(); *module; ++module)
+		{
+			SlavedUpdateInterface *slave = (*module)->getSlavedUpdateInterface();
+			const Object *parent = slave ? TheGameLogic->findObjectByID(slave->getSlaverID()) : nullptr;
+			if (parent && parent->isKindOf(KINDOF_STRUCTURE) && parent->isKindOf(KINDOF_SPAWNS_ARE_THE_WEAPONS))
+			{
+				return false;
+			}
+		}
+	}
+#endif
 
 	//
 	// check for shrouded status
@@ -631,6 +656,136 @@ Bool W3DRadar::canRenderObject( const RadarObject *rObj, const Player *localPlay
 	*
 	* Called once per pass; see RadarBlipPass. */
 //-------------------------------------------------------------------------------------------------
+#if defined(RTS_ZEROHOUR)
+const Image *getMinimapTemplateImage(const ThingTemplate *tmpl)
+{
+	if (!tmpl || !TheMappedImageCollection)
+	{
+		return nullptr;
+	}
+	const AsciiString name = tmpl->getName();
+	const char *text = name.str();
+	const char *legacyName = nullptr;
+	if (strstr(text, "GLASupplyStash") && tmpl->isKindOf(KINDOF_VEHICLE))
+	{
+		legacyName = "MerserRadarSupply";
+	}
+	if (tmpl->isKindOf(KINDOF_INFANTRY))
+	{
+		if (strstr(text, "GLAInfantryWorker"))
+		{
+			legacyName = "MerserRadarWorker";
+		}
+		if (strstr(text, "GLAInfantryTunnelDefender"))
+		{
+			legacyName = "MerserRadarRPG";
+		}
+		if (strstr(text, "GLAInfantryRebel"))
+		{
+			legacyName = "MerserRadarRebel";
+		}
+	}
+	if (legacyName)
+	{
+		return TheMappedImageCollection->findImageByName(legacyName);
+	}
+	const Bool assault = tmpl->getDefaultOwningSide() == "GLAAssaultGeneral" ||
+		strncmp(text, "Aslt_", 5) == 0 || strncmp(text, "Asslt_", 6) == 0 ||
+		strncmp(text, "GLAInfantryAlshain", 18) == 0 || strncmp(text, "GLAAntiTankObstacle", 19) == 0;
+	const Bool utility = (tmpl->isKindOf(KINDOF_TECH_BUILDING) || name == "TechSupplyDropZone") &&
+		!strstr(text, "Bunker") && !strstr(text, "Obstacle") && !strstr(text, "FireBase");
+	if (!assault && !utility)
+	{
+		return nullptr;
+	}
+	if (!utility && tmpl->isKindOf(KINDOF_STRUCTURE) &&
+		(!tmpl->isKindOf(KINDOF_VEHICLE) || tmpl->isKindOf(KINDOF_COMMANDCENTER)))
+	{
+		return nullptr;
+	}
+	const Image *portrait = tmpl->getSelectedPortraitImage();
+	if (!portrait)
+	{
+		return nullptr;
+	}
+	AsciiString imageName("MerserRadar125_");
+	imageName.concat(portrait->getName());
+	const Image *image = TheMappedImageCollection->findImageByName(imageName);
+	if (!image && (portrait->getName() == "SUTerrorist_L" || portrait->getName() == "SUComBikeT_L" ||
+		portrait->getName() == "SUHole_L"))
+	{
+		return portrait;
+	}
+	return image;
+}
+
+const Image *getMinimapObjectImage(const Object *obj)
+{
+	if (!obj || (obj->testStatus(OBJECT_STATUS_DISGUISED) &&
+		TheControlBar->getCurrentlyViewedPlayerRelationship(obj->getTeam()) == ENEMIES))
+	{
+		return nullptr;
+	}
+	return getMinimapTemplateImage(obj->getTemplate());
+}
+
+void W3DRadar::drawUnitIcons(const RadarObject *list, Int pixelX, Int pixelY, Int width, Int height)
+{
+	Player *player = rts::getObservedOrLocalPlayer();
+	const Int size = max(16, min(28, Int(TheDisplay->getHeight()) / 60));
+	const Real xSample = m_mapExtent.width() / getCellWidth();
+	const Real ySample = m_mapExtent.height() / getCellHeight();
+	for (const RadarObject *entry = list; entry; entry = entry->friend_getNext())
+	{
+		if (!canRenderObject(entry, player))
+		{
+			continue;
+		}
+		const Object *obj = entry->friend_getObject();
+		const Image *icon = getMinimapObjectImage(obj);
+		if (!icon)
+		{
+			continue;
+		}
+		AsciiString maskName(icon->getName());
+		maskName.concat("Mask");
+		const Image *mask = TheMappedImageCollection->findImageByName(maskName);
+		ICoord2D point;
+		point.x = obj->getPosition()->x / xSample;
+		point.y = obj->getPosition()->y / ySample;
+		if (!legalRadarPoint(point.x, point.y))
+		{
+			continue;
+		}
+		ICoord2D screen;
+		radarToPixel(&point, &screen, pixelX, pixelY, width, height);
+		const Int x = max(pixelX + 1, min(pixelX + width - size - 1, screen.x - size / 2));
+		const Int y = max(pixelY + 1, min(pixelY + height - size - 1, screen.y - size / 2));
+		UnsignedByte red, green, blue, alpha;
+		GameGetColorComponents(entry->getColor(), &red, &green, &blue, &alpha);
+		if (obj->testStatus(OBJECT_STATUS_STEALTHED))
+		{
+			alpha = stealthBlinkAlpha();
+		}
+		if (mask)
+		{
+			const Color outline = GameMakeColor(red, green, blue, alpha);
+			for (Int dx = -1; dx <= 1; ++dx)
+			{
+				for (Int dy = -1; dy <= 1; ++dy)
+				{
+					if (dx || dy)
+					{
+						TheDisplay->drawImage(mask, x + dx, y + dy, x + size + dx, y + size + dy, outline);
+					}
+				}
+			}
+		}
+		TheDisplay->drawImage(icon, x, y, x + size, y + size, GameMakeColor(255, 255, 255, alpha));
+	}
+}
+#endif
+
 void W3DRadar::drawObjectListBlips( const RadarObject *listHead, RadarBlipPass pass,
 																 Int pixelX, Int pixelY, Int width, Int height )
 {
@@ -664,6 +819,12 @@ void W3DRadar::drawObjectListBlips( const RadarObject *listHead, RadarBlipPass p
 
 		// get object position
 		const Object *obj = rObj->friend_getObject();
+#if defined(RTS_ZEROHOUR)
+		if (getMinimapObjectImage(obj))
+		{
+			continue;
+		}
+#endif
 		const Coord3D *pos = obj->getPosition();
 
 		// world to radar cell, then radar cell to a pixel inside the radar image
@@ -756,6 +917,12 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, TextureClass *text
 
 		// get object position
 		const Object *obj = rObj->friend_getObject();
+#if defined(RTS_ZEROHOUR)
+		if (getMinimapObjectImage(obj))
+		{
+			continue;
+		}
+#endif
 		const Coord3D *pos = obj->getPosition();
 
 		// compute object position as a radar blip
@@ -1827,6 +1994,13 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 
 		TheDisplay->endBatch();
 	}
+
+#if defined(RTS_ZEROHOUR)
+	TheDisplay->beginBatch();
+	drawUnitIcons(m_objectList, ul.x, ul.y, scaledWidth, scaledHeight);
+	drawUnitIcons(m_localObjectList, ul.x, ul.y, scaledWidth, scaledHeight);
+	TheDisplay->endBatch();
+#endif
 
 	// draw any icons
 	drawIcons( ul.x, ul.y, scaledWidth, scaledHeight );

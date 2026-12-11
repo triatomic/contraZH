@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Show unit and neutral technology icons on the minimap
+
+Assault GLA units and useful neutral technology buildings have small minimap portraits with player-colour outlines. Army structures use standard dots. Disguises, shroud and stealth keep their existing visibility checks. The accompanying optional data pack enables the custom images.
