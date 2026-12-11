@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Issue attack at the pointer on the assigned Attack Move hotkey
+
+An enabled-by-default option makes the bound Attack Move key immediately attack a visible enemy under the pointer or attack-move to ground. Holding the key steers over ground at a bounded rate. Shift queues one order. A click, another command, a selection change, or leaving the playfield ends steering. Disabling the option restores the existing cast behavior.

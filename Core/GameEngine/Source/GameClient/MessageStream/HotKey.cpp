@@ -62,6 +62,10 @@
 #include "Common/FileSystem.h"
 #include "Common/INI.h"
 // TheSuperHackers @feature for hold to aim quick cast
+#ifdef RTS_ZEROHOUR
+#include "GameClient/SelectionXlat.h"
+#include "GameClient/GadgetPushButton.h"
+#endif
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
 //-----------------------------------------------------------------------------
@@ -84,7 +88,16 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 	const Bool holdToAim = TheGlobalData &&
 		TheGlobalData->m_castMode == CastMode_QuickCastWithIndicator;
 
-	if ( t == GameMessage::MSG_RAW_KEY_UP || (holdToAim && t == GameMessage::MSG_RAW_KEY_DOWN) )
+    Bool checkAttack = FALSE;
+#ifdef RTS_ZEROHOUR
+    if (t == GameMessage::MSG_RAW_KEY_UP && TheSelectionTranslator &&
+        TheSelectionTranslator->consumeQuickAttackRelease(msg->getArgument(0)->integer))
+    {
+        return DESTROY_MESSAGE;
+    }
+    checkAttack = TheGlobalData && TheGlobalData->m_attackQuickCast && TheSelectionTranslator;
+#endif
+	if ( t == GameMessage::MSG_RAW_KEY_UP || ((checkAttack || holdToAim) && t == GameMessage::MSG_RAW_KEY_DOWN) )
 	{
 
 		//char key = msg->getArgument(0)->integer;
@@ -129,6 +142,37 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 		}
 		if( TheHotKeyManager )
 		{
+#ifdef RTS_ZEROHOUR
+            if (t == GameMessage::MSG_RAW_KEY_DOWN && checkAttack)
+            {
+                GameWindow *win = TheHotKeyManager->findHotKeyWindow(aKey, TRUE);
+                if (!win)
+                {
+                    win = TheHotKeyManager->findHotKeyWindow(aKey, FALSE);
+                }
+                if (win && TheControlBar && TheHotKeyManager->isHotKeyClaimed(aKey))
+                {
+                    const void *data = GadgetButtonGetData(win);
+                    // Other hotkey windows can store a slot index instead of a CommandButton.
+                    for (const CommandButton *cmd = TheControlBar->getCommandButtons(); cmd; cmd = cmd->getNext())
+                    {
+                        if (cmd == data && cmd->getCommandType() == GUI_COMMAND_ATTACK_MOVE)
+                        {
+                            if ((keyState & KEY_STATE_AUTOREPEAT) ||
+                                TheSelectionTranslator->beginQuickAttack(msg->getArgument(0)->integer, (newModState & SHIFT) != 0))
+                            {
+                                return DESTROY_MESSAGE;
+                            }
+                            break;
+                        }
+                    }
+                }
+                if (!holdToAim)
+                {
+                    return KEEP_MESSAGE;
+                }
+            }
+#endif
 			// key down arms and previews, key up commits at wherever the cursor ended up
 			HotKeyManager::setQuickCastAiming( holdToAim && t == GameMessage::MSG_RAW_KEY_DOWN );
 
