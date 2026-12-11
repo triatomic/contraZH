@@ -1826,9 +1826,9 @@ CanAttackResult Object::getAbleToUseWeaponAgainstTarget( AbleToAttackType attack
 
 
 //=============================================================================
-Bool Object::chooseBestWeaponForTarget(const Object* target, WeaponChoiceCriteria criteria, CommandSourceType cmdSource )
+Bool Object::chooseBestWeaponForTarget(const Object* target, WeaponChoiceCriteria criteria, CommandSourceType cmdSource, UnsignedInt readyTurretSlots)
 {
-	return m_weaponSet.chooseBestWeaponForTarget(this, target, criteria, cmdSource );
+	return m_weaponSet.chooseBestWeaponForTarget(this, target, criteria, cmdSource, readyTurretSlots);
 }
 
 //DECLARE_PERF_TIMER(fireCurrentWeapon)
