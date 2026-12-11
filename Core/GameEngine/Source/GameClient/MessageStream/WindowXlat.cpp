@@ -361,6 +361,13 @@ GameMessageDisposition WindowTranslator::translateGameMessage(const GameMessage 
 				returnCode = WIN_INPUT_USED;
 			}
 
+			// A modifier's release always reaches the game, or the mode its press began stays on.
+			if( msg->getType() == GameMessage::MSG_RAW_KEY_UP &&
+					( key == KEY_LCTRL || key == KEY_RCTRL || key == KEY_LALT || key == KEY_RALT || key == KEY_LSHIFT || key == KEY_RSHIFT ) )
+			{
+				forceKeepMessage = TRUE;
+			}
+
 			break;
 
 		}
