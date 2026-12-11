@@ -76,6 +76,9 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/Shell.h"
 #include "GameClient/ControlBar.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/LocalCapture.h"
+#endif
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 #include "GameClient/TerrainVisual.h"
@@ -2080,6 +2083,18 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 {
 	GameMessage::Type msgType = GameMessage::MSG_INVALID;
 
+#ifdef RTS_ZEROHOUR
+    // A pointed object takes precedence. Shift is reserved for explicit waypoint targets.
+    if (!draw && !obj && pos && LocalCapture::isCapture(command) && !TheInGameUI->isInWaypointMode() &&
+        !(TheKeyboard && TheKeyboard->isShift()))
+    {
+        if (Object *nearby = LocalCapture::nearest(command, nullptr, *pos))
+        {
+            obj = nearby;
+            draw = obj->getDrawable();
+        }
+    }
+#endif
 	resolveGuiCommandTarget( command, draw, obj );
 
 	Bool currentlyValid = FALSE;
@@ -2126,6 +2141,10 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 
 	if( currentlyValid )
 	{
+#ifdef RTS_ZEROHOUR
+        if (type == DO_COMMAND && draw && LocalCapture::isCapture(command))
+            draw->flashAsSelected();
+#endif
 		if( type == DO_COMMAND || type == EVALUATE_ONLY )
 		{
 			switch( command->getCommandType() )

@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Resolve a manual Capture click on open ground to a visible building
+
+While the Capture button is armed, a ground click picks the closest eligible visible building to the pointer and flashes the accepted target. A directly pointed object takes priority. Shift and waypoint input retain explicit point targeting. The eligibility helper is shared with the independent keyboard port.
