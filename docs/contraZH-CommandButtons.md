@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show the two upcoming production portraits above owned buildings with Alt
+
+Hold Alt to see the current production and the next queued unit or upgrade above each visible owned building. The active portrait uses the queue shading, current skin color and remaining seconds. Releasing Alt restores the regular progress-bar display.

@@ -77,6 +77,8 @@
 
 #include "GameClient/Anim2D.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/Keyboard.h"
+#include "Common/Upgrade.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/Drawable.h"
@@ -739,6 +741,12 @@ Drawable::~Drawable()
 {
 	Int i;
 
+
+	if (m_productionTimer)
+	{
+		TheDisplayStringManager->freeDisplayString(m_productionTimer);
+		m_productionTimer = nullptr;
+	}
 
 	if( m_constructDisplayString )
 		TheDisplayStringManager->freeDisplayString( m_constructDisplayString );
@@ -4714,9 +4722,14 @@ void Drawable::drawProductionBar( const IRegion2D *healthBarRegion )
 
 	const Object* obj = getObject();
 
+	const Bool showQueue = obj && obj->isKindOf(KINDOF_STRUCTURE) && !obj->isContained() &&
+		TheControlBar && !TheControlBar->isObserverControlBarOn() && TheKeyboard &&
+		(TheKeyboard->getModifierFlags() & (KEY_STATE_LALT | KEY_STATE_RALT)) &&
+		ThePlayerList && obj->getControllingPlayer() == ThePlayerList->getLocalPlayer() &&
+		!isScriptHidingUI() && TheInGameUI && !TheInGameUI->isQuitMenuVisible();
 	const Bool alwaysVisible = TheGlobalData->m_healthBarDisplayMode == HealthBarDisplayMode_Always && !isScriptHidingUI();
 
-	if (!(
+	if (!showQueue && !(
 				TheGlobalData->m_showObjectHealth &&
 				(alwaysVisible || isSelected() || (TheInGameUI && (TheInGameUI->getMousedOverDrawableID() == getID()))) &&
 				obj->getControllingPlayer() == rts::getObservedOrLocalPlayer()
@@ -4740,6 +4753,48 @@ void Drawable::drawProductionBar( const IRegion2D *healthBarRegion )
 	const ProductionEntry *production = pui->firstProduction();
 	if (!production)
 	{
+		return;
+	}
+
+	if (showQueue)
+	{
+		const Real scale = max(0.8f, min(1.5f, TheDisplay->getHeight() / 900.0f));
+		const Int width = Int(37 * scale), height = Int(29 * scale), gap = max(2, Int(3 * scale));
+		const Int y = healthBarRegion->lo.y - height - gap;
+		const ProductionEntry *entry = production;
+		for (Int slot = 0; entry && slot < 2; ++slot, entry = pui->nextProduction(entry))
+		{
+			const ThingTemplate *unit = entry->getProductionObject();
+			const UpgradeTemplate *upgrade = entry->getProductionUpgrade();
+			const Image *icon = unit ? unit->getButtonImage() : (upgrade ? upgrade->getButtonImage() : nullptr);
+			if (!icon)
+			{
+				continue;
+			}
+			const Int x = healthBarRegion->lo.x + slot * (width + gap);
+			TheDisplay->drawImage(icon, x, y, x + width, y + height);
+			if (slot == 0)
+			{
+				const Real percent = entry->getPercentComplete();
+				TheDisplay->drawRemainingRectClock(x, y, width, height, Int(percent), TheControlBar->getBuildUpClockColor());
+				if (TheGlobalData->m_buildTimerDisplayMode != BuildTimerDisplayMode_None)
+				{
+					const Int frames = unit ? unit->calcTimeToBuild(obj->getControllingPlayer()) : upgrade->calcTimeToBuild(obj->getControllingPlayer());
+					const Int remaining = REAL_TO_INT_CEIL(max(0.0f, frames * (100.0f - percent) / 100.0f));
+					if (!m_productionTimer)
+					{
+						m_productionTimer = TheDisplayStringManager->newDisplayString();
+					}
+					UnicodeString label;
+					label.format(L"%d", (remaining + LOGICFRAMES_PER_SECOND - 1) / LOGICFRAMES_PER_SECOND);
+					m_productionTimer->setFont(TheFontLibrary->getFont("Arial", max(6, height / 3), TRUE));
+					m_productionTimer->setText(label);
+					Int tw, th;
+					m_productionTimer->getSize(&tw, &th);
+					m_productionTimer->draw(x + (width - tw) / 2, y + (height - th) / 2, 0xFFFFFFFF, 0xFF000000);
+				}
+			}
+		}
 		return;
 	}
 
