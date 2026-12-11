@@ -51,6 +51,7 @@
 #include "WW3D2/ww3d.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/hanim.h"
+#include "WW3D2/segline.h"
 
 #if defined(GENONLINE)
 #include "../GenOnlineInit.h"
@@ -272,16 +273,6 @@ void DebugHintObject::Render(RenderInfoClass & rinfo)
 //-------------------------------------------------------------------------------------------------
 W3DInGameUI::W3DInGameUI()
 {
-	Int i;
-
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
-	{
-
-		m_moveHintRenderObj[ i ] = nullptr;
-		m_moveHintAnim[ i ] = nullptr;
-
-	}
-
 	m_buildingPlacementAnchor = nullptr;
 	m_buildingPlacementArrow = nullptr;
 	m_facingDragAnchor = nullptr;
@@ -293,17 +284,11 @@ W3DInGameUI::W3DInGameUI()
 //-------------------------------------------------------------------------------------------------
 W3DInGameUI::~W3DInGameUI()
 {
-	Int i;
-
-	// remove render objects for hints
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
-	{
-
-		REF_PTR_RELEASE( m_moveHintRenderObj[ i ] );
-		REF_PTR_RELEASE( m_moveHintAnim[ i ] );
-
-	}
-
+    if (m_orderMarker)
+    {
+        m_orderMarker->Remove();
+        REF_PTR_RELEASE(m_orderMarker);
+    }
 	REF_PTR_RELEASE( m_buildingPlacementAnchor );
 	REF_PTR_RELEASE( m_buildingPlacementArrow );
 	REF_PTR_RELEASE( m_facingDragAnchor );
@@ -387,6 +372,10 @@ void W3DInGameUI::update()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::reset()
 {
+    if (m_orderMarker)
+    {
+        m_orderMarker->Remove();
+    }
 
 	// call base
 	InGameUI::reset();
@@ -572,123 +561,64 @@ void W3DInGameUI::drawActionLines()
 /** Draw the visual feedback for clicking in the world and telling units
 	* to move there */
 //-------------------------------------------------------------------------------------------------
-void W3DInGameUI::drawMoveHints( View *view )
+void W3DInGameUI::drawMoveHints(View *view)
 {
-	Int i;
-//	Real width = 1.0f;
-//	UnsignedInt color = 0x9933FF33;  //0xAARRGGBB
-
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
-	{
-		Int elapsed = TheGameClient->getFrame() - m_moveHint[i].frame;
-
-		if( elapsed <= 40 )
-		{
-			RectClass rect;
-
-			// if this hint is not in this view ignore it
-			/// @todo write this to check if point is visible in view
-//			if( view->pointInView( &m_moveHint[ i ].pos == FALSE )
-//				continue;
-
-			// create render object and add to scene of needed
-			if( m_moveHintRenderObj[ i ] == nullptr )
-			{
-				RenderObjClass *hint;
-				HAnimClass *anim;
-
-				// create hint object
-				hint = W3DDisplay::m_assetManager->Create_Render_Obj(TheGlobalData->m_moveHintName.str());
-
-				AsciiString animName;
-				animName.format("%s.%s", TheGlobalData->m_moveHintName.str(), TheGlobalData->m_moveHintName.str());
-				anim = W3DDisplay::m_assetManager->Get_HAnim(animName.str());
-
-				// sanity
-				if( hint == nullptr )
-				{
-
-					DEBUG_CRASH(("unable to create hint"));
-					return;
-
-				}
-
-				// assign render objects to GUI data
-				m_moveHintRenderObj[ i ] = hint;
-
-				// note that 'anim' is returned from Get_HAnim with an AddRef, so we don't need to addref it again.
-				// however, we do need to release the contents of moveHintAnim (if any)
-				REF_PTR_RELEASE(m_moveHintAnim[i]);
-				m_moveHintAnim[i] = anim;
-
-			}
-
-			// show the render object if hidden
-			if( m_moveHintRenderObj[ i ]->Is_Hidden() == 1 ) {
-				m_moveHintRenderObj[ i ]->Set_Hidden( 0 );
-				// add to scene
-				W3DDisplay::m_3DScene->Add_Render_Object( m_moveHintRenderObj[ i ] );
-				if (m_moveHintAnim[i])
-					m_moveHintRenderObj[i]->Set_Animation(m_moveHintAnim[i], 0, RenderObjClass::ANIM_MODE_ONCE);
-			}
-
-			// move this hint render object to the position and align with terrain
-			Matrix3D transform;
-			PathfindLayerEnum layer = TheTerrainLogic->alignOnTerrain( 0, m_moveHint[ i ].pos, true, transform );
-
-			Real waterZ;
-			if (layer == LAYER_GROUND && TheTerrainLogic->isUnderwater(m_moveHint[ i ].pos.x, m_moveHint[ i ].pos.y, &waterZ))
-			{
-				Coord3D tmp = m_moveHint[ i ].pos;
-				tmp.z = waterZ;
-				Coord3D normal;
-				normal.x = 0;
-				normal.y = 0;
-				normal.z = 1;
-				makeAlignToNormalMatrix(0, tmp, normal, transform);
-			}
-
-			m_moveHintRenderObj[ i ]->Set_Transform( transform );
-
-#if 0
-			// if there is a source then draw line from source to destination
-			Object *obj = TheGameLogic->getObject( m_moveHint[ i ].sourceID );
-			if( obj )
-			{
-				Drawable *source = obj->getDrawable();
-
-				if( source )
-				{
-					Coord3D pos;
-					ICoord2D start, end;
-
-					// project start and end point to screen point
-					source->getPosition( &pos );
-					view->worldToScreen( &pos, &start );
-					view->worldToScreen( &hintPos, &end );
-
-					// draw the line
-					TheDisplay->drawLine( start.x, start.y, end.x, end.y, width, color );
-
-				}
-			}
-#endif
-
-		}
-		else
-		{
-
-			// hide hint marker
-			if( m_moveHintRenderObj[ i ] )
-				if( m_moveHintRenderObj[ i ]->Is_Hidden() == 0 ) {
-					m_moveHintRenderObj[ i ]->Set_Hidden( 1 );
-					W3DDisplay::m_3DScene->Remove_Render_Object( m_moveHintRenderObj[ i ] );
-				}
-
-		}
-
-	}
-
+    if (view != TheTacticalView)
+    {
+        return;
+    }
+    const UnsignedInt now = timeGetTime();
+    if (!m_groundClock.visible(now) || !getInputEnabled() || isQuitMenuVisible() || !TheTerrainLogic ||
+        !TheGameLogic || !TheGameLogic->isInGame() || TheGameLogic->getGameMode() == GAME_SHELL)
+    {
+        if (m_orderMarker && m_orderMarker->Peek_Scene())
+        {
+            m_orderMarker->Remove();
+        }
+        return;
+    }
+    if (!m_orderMarker)
+    {
+        m_orderMarker = NEW SegmentedLineClass;
+        ShaderClass shader = ShaderClass::_PresetAlphaShader;
+        shader.Set_Texturing(ShaderClass::TEXTURING_DISABLE);
+        shader.Set_Depth_Compare(ShaderClass::PASS_LEQUAL);
+        shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+        m_orderMarker->Set_Shader(shader);
+        m_orderMarker->Set_Width(0.75f);
+    }
+    // A compact four-point marker rotates about the click; a pennant stays upright.
+    static const Vector2 marker[] = {{0,5},{1.4f,1.4f},{5,0},{1.4f,-1.4f},{0,-5},
+        {-1.4f,-1.4f},{-5,0},{-1.4f,1.4f},{0,5}};
+    static const Vector2 pennant[] = {{-2,-5},{-2,5},{4,3},{-2,1}};
+    static const Vector3 colors[] = {{0.20f,1.0f,0.28f},{1.0f,0.18f,0.10f},{1,1,1},{1.0f,0.83f,0.10f}};
+    const Bool capture = m_groundOrder == GROUND_CAPTURE;
+    const Vector2 *shape = capture ? pennant : marker;
+    const Int count = capture ? ARRAY_SIZE(pennant) : ARRAY_SIZE(marker);
+    const Real angle = capture ? 0.0f : m_groundClock.rotation(now);
+    const Real c = cosf(angle), s = sinf(angle);
+    Matrix3D ground;
+    const PathfindLayerEnum layer = TheTerrainLogic->alignOnTerrain(0, m_groundPosition, true, ground);
+    Vector3 points[ARRAY_SIZE(marker)];
+    for (Int i = 0; i < count; ++i)
+    {
+        const Real x = m_groundPosition.x + c * shape[i].X - s * shape[i].Y;
+        const Real y = m_groundPosition.y + s * shape[i].X + c * shape[i].Y;
+        Real z = TheTerrainLogic->getLayerHeight(x, y, layer);
+        Real water;
+        if (layer == LAYER_GROUND && TheTerrainLogic->isUnderwater(x, y, &water))
+        {
+            z = MAX(z, water);
+        }
+        points[i].Set(x, y, z + 0.8f);
+    }
+    m_orderMarker->Set_Points(count, points);
+    m_orderMarker->Set_Color(colors[m_groundOrder]);
+    m_orderMarker->Set_Opacity(OrderFeedback::clickOpacity(m_groundClock.age(now)));
+    if (!m_orderMarker->Peek_Scene())
+    {
+        W3DDisplay::m_3DScene->Add_Render_Object(m_orderMarker);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------

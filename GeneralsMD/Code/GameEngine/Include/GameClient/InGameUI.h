@@ -32,7 +32,8 @@
 
 #include "Common/GameCommon.h"
 #include "Common/GameType.h"
-#include "Common/MessageStream.h"		// for GameMessageTranslator
+#include "Common/MessageStream.h"
+#include "GameClient/OrderFeedback.h"		// for GameMessageTranslator
 #include "Common/KindOf.h"
 #include "Common/SpecialPowerType.h"
 #include "Common/Snapshot.h"
@@ -615,6 +616,7 @@ public:  // ********************************************************************
 	// interface for graphical "hints" which provide visual feedback for user-interface commands
 	virtual void beginAreaSelectHint( const GameMessage *msg );	///< Used by HintSpy. An area selection is occurring, start graphical "hint"
 	virtual void endAreaSelectHint( const GameMessage *msg );		///< Used by HintSpy. An area selection had occurred, finish graphical "hint"
+	void createTargetOrderHint(const GameMessage *msg);
 	virtual void createMoveHint( const GameMessage *msg );			///< A move command has occurred, start graphical "hint"
 	virtual void createAttackHint( const GameMessage *msg );		///< An attack command has occurred, start graphical "hint"
 	virtual void createForceAttackHint( const GameMessage *msg );		///< A force attack command has occurred, start graphical "hint"
@@ -1012,6 +1014,12 @@ protected:
 	};
 
 #endif
+	enum GroundOrderKind { GROUND_MOVE, GROUND_ATTACK, GROUND_GUARD, GROUND_CAPTURE };
+    void showGroundOrder(GroundOrderKind kind, const Coord3D &point);
+    GroundOrderKind m_groundOrder = GROUND_MOVE;
+    OrderFeedback::ClickClock m_groundClock;
+    Coord3D m_groundPosition = {};
+    UnsignedInt m_groundSerial = 0;
 	struct MoveHintStruct
 	{
 		Coord3D pos;						///< World coords of destination point

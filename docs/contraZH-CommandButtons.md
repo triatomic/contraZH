@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Fade and rotate ground confirmations for move, attack, guard and capture
+
+The newest order shows one terrain-following marker: green for move, red for attack, white for guard and a yellow pennant for capture. Repeated orders preserve rotation. The marker slows and fades smoothly during the last 0.8 seconds of its 1.5-second lifetime. A depth-tested line uses the game renderer on ground, bridges and water. The feedback requires no additional textures.
