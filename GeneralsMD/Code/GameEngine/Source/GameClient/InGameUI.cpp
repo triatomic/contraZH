@@ -108,6 +108,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Weapon.h"
+#include "GameLogic/Module/WeaponSetUpgrade.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PartitionManager.h"
@@ -5847,12 +5848,31 @@ void InGameUI::destroySpecialPowerLocationDecals( void )
 //-------------------------------------------------------------------------------------------------
 // TheSuperHackers @feature Placement range ring.
 //-------------------------------------------------------------------------------------------------
-/** Widest reach against ground targets and widest reach against air targets of any weapon the
-	* template can ever field.
-	*
-	* Every weapon set counts, not just the default one, so an upgradeable defense shows the reach it
-	* ends up with rather than one the player has to measure again after the upgrade. */
-//-------------------------------------------------------------------------------------------------
+static Bool activeRangeUpgrade(const UpgradeMuxData &data, const Player *player)
+{
+	UpgradeMaskType activation, conflicting, completed;
+	data.getUpgradeActivationMasks(activation, conflicting);
+	if (player)
+	{
+		completed = player->getCompletedUpgradeMask();
+	}
+	return activation.any() && completed.testForNone(conflicting) &&
+		(data.m_requiresAllTriggers ? completed.testForAll(activation) : completed.testForAny(activation));
+}
+
+static Bool combatRangeWeapon(const WeaponTemplate *weapon)
+{
+	if (!weapon || !IsHealthDamagingDamage(weapon->getDamageType()) ||
+		weapon->getDamageType() == DAMAGE_HEALING || weapon->getDamageType() == DAMAGE_HAZARD_CLEANUP ||
+		weapon->getDamageType() == DAMAGE_DISARM || weapon->getDamageType() == DAMAGE_DEPLOY ||
+		!(weapon->getAffectsMask() & WEAPON_AFFECTS_ENEMIES))
+	{
+		return FALSE;
+	}
+	const WeaponBonus bonus;
+	return weapon->getPrimaryDamage(bonus) > 0.0f || weapon->getSecondaryDamage(bonus) > 0.0f;
+}
+
 void InGameUI::getPlacementRangeCircleRadii( const ThingTemplate *build, Real &ground, Real &air ) const
 {
 	ground = 0.0f;
@@ -5864,36 +5884,55 @@ void InGameUI::getPlacementRangeCircleRadii( const ThingTemplate *build, Real &g
 		return;
 	}
 
-	const WeaponTemplateSetVector& sets = build->getWeaponTemplateSets();
-	for( WeaponTemplateSetVector::const_iterator it = sets.begin(); it != sets.end(); ++it )
+	const Player *player = ThePlayerList->getLocalPlayer();
+	const ModuleInfo &modules = build->getBehaviorModuleInfo();
+	WeaponSetFlags flags;
+	for (Int i = 0; i < modules.getCount(); ++i)
 	{
-		if( it->hasAnyWeapons() == false )
+		if (modules.getNthName(i) != "WeaponSetUpgrade")
+		{
+			continue;
+		}
+		const WeaponSetUpgradeModuleData *data = static_cast<const WeaponSetUpgradeModuleData *>(modules.getNthData(i));
+		if (!activeRangeUpgrade(data->m_upgradeMuxData, player))
+		{
+			continue;
+		}
+		if (data->m_weaponSetFlag > WEAPONSET_NONE)
+		{
+			flags.set(data->m_weaponSetFlag);
+		}
+		for (Int j = 0; j < WEAPONSET_COUNT; ++j)
+		{
+			if (data->m_weaponSetFlagsToClear.test((WeaponSetType)j))
+			{
+				flags.clear((WeaponSetType)j);
+			}
+		}
+	}
+	const WeaponTemplateSet *set = build->findWeaponTemplateSet(flags);
+	for (Int slot = 0; set && slot < WEAPONSLOT_COUNT; ++slot)
+	{
+		const WeaponTemplate *weapon = set->getNth((WeaponSlotType)slot);
+		if (!weapon || (!combatRangeWeapon(weapon) &&
+			!(weapon->getAntiMask() & (WEAPON_ANTI_PROJECTILE | WEAPON_ANTI_BALLISTIC_MISSILE))))
 		{
 			continue;
 		}
 
-		for( Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot )
+		const Real range = weapon->getUnmodifiedAttackRange();
+		const Int mask = weapon->getAntiMask();
+		if( (mask & WEAPON_ANTI_GROUND) && range > ground )
 		{
-			const WeaponTemplate *weapon = it->getNth( (WeaponSlotType)slot );
-			if( weapon == nullptr )
-			{
-				continue;
-			}
-
-			const Real range = weapon->getUnmodifiedAttackRange();
-			const Int mask = weapon->getAntiMask();
-			if( (mask & WEAPON_ANTI_GROUND) && range > ground )
-			{
-				ground = range;
-			}
-			if( (mask & PlacementAirWeaponMask) && range > air )
-			{
-				air = range;
-			}
-			if( range > widest )
-			{
-				widest = range;
-			}
+			ground = range;
+		}
+		if( (mask & PlacementAirWeaponMask) && range > air )
+		{
+			air = range;
+		}
+		if( range > widest )
+		{
+			widest = range;
 		}
 	}
 
