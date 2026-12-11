@@ -138,7 +138,7 @@ static void drawTextPlate( Int textX, Int textY, Int width, Int height, Color co
 //=============================================================================
 static void drawButtonCountdown( GameWindow *window, Int seconds )
 {
-	if( seconds < 0 )
+	if( seconds < 0 && seconds != BUTTON_COUNTDOWN_WAITING )
 		return;
 
 	if( !TheGlobalData || TheGlobalData->m_buildTimerDisplayMode == BuildTimerDisplayMode_None )
@@ -164,7 +164,11 @@ static void drawButtonCountdown( GameWindow *window, Int seconds )
 	if( s_countdownLastSeconds != seconds || s_countdownLastMode != TheGlobalData->m_buildTimerDisplayMode )
 	{
 		UnicodeString text;
-		if( TheGlobalData->m_buildTimerDisplayMode == BuildTimerDisplayMode_Auto && seconds >= 60 )
+		if (seconds == BUTTON_COUNTDOWN_WAITING)
+		{
+			text.set(L"...");
+		}
+		else if( TheGlobalData->m_buildTimerDisplayMode == BuildTimerDisplayMode_Auto && seconds >= 60 )
 			text.format( L"%d:%2.2d", seconds / 60, seconds % 60 );
 		else
 			text.format( L"%d", seconds );
@@ -651,7 +655,7 @@ void W3DGadgetPushButtonDraw( GameWindow *window, WinInstanceData *instData )
 
 		// TheSuperHackers @feature Countdown text, after the clock so the darkening does not
 		// swallow the digits. One shot, like the clock above.
-		if( pData->countdownSeconds >= 0 )
+		if( pData->countdownSeconds >= 0 || pData->countdownSeconds == BUTTON_COUNTDOWN_WAITING )
 		{
 			drawButtonCountdown( window, pData->countdownSeconds );
 			pData->countdownSeconds = -1;
@@ -930,7 +934,7 @@ void W3DGadgetPushButtonImageDrawOne( GameWindow *window,
 
 		// TheSuperHackers @feature Countdown text, after the clock so the darkening does not
 		// swallow the digits. One shot, like the clock above.
-		if( pData->countdownSeconds >= 0 )
+		if( pData->countdownSeconds >= 0 || pData->countdownSeconds == BUTTON_COUNTDOWN_WAITING )
 		{
 			drawButtonCountdown( window, pData->countdownSeconds );
 			pData->countdownSeconds = -1;
@@ -1241,7 +1245,7 @@ void W3DGadgetPushButtonImageDrawThree(GameWindow *window, WinInstanceData *inst
 
 		// TheSuperHackers @feature Countdown text, after the clock so the darkening does not
 		// swallow the digits. One shot, like the clock above.
-		if( pData->countdownSeconds >= 0 )
+		if( pData->countdownSeconds >= 0 || pData->countdownSeconds == BUTTON_COUNTDOWN_WAITING )
 		{
 			drawButtonCountdown( window, pData->countdownSeconds );
 			pData->countdownSeconds = -1;

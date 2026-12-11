@@ -216,7 +216,13 @@ void ControlBar::updateBuildQueueBar()
 				if( production == head )
 				{
 					entry.building = TRUE;
-					entry.percent = MAX( entry.percent, (Int)production->getPercentComplete() );
+#ifdef RTS_ZEROHOUR
+                    Real percent = 0.0f;
+                    pu->getRemainingProductionFrames(production, &percent);
+                    entry.percent = MAX(entry.percent, (Int)percent);
+#else
+                    entry.percent = MAX( entry.percent, (Int)production->getPercentComplete() );
+#endif
 				}
 			}
 		}
