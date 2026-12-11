@@ -28,6 +28,9 @@
 #pragma once
 
 #include "GameClient/InGameUI.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/HoldMoveGesture.h"
+#endif
 
 class ThingTemplate;
 
@@ -52,7 +55,12 @@ private:
 	UnsignedInt m_rightMouseDownTimeMs;    ///< timer used for checking double click for type selection
 	Coord3D m_rightMouseDownCameraPos;
 #if RTS_ZEROHOUR
-	Bool m_dragSelectBlocked;	// set while drag-to-face owns the mouse buttons
+	HoldMoveGesture m_holdMove;
+    DrawableList m_holdMoveSelection;
+    Bool m_skipHeldClick = FALSE;
+    Bool canHoldMove(const ICoord2D &pixel) const;
+    void updateHoldMove(const ICoord2D &pixel);
+    Bool m_dragSelectBlocked;	// set while drag-to-face owns the mouse buttons
 #endif
 
 	SelectCountMap m_selectCountMap;

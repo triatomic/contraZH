@@ -46,6 +46,11 @@
 #include "GameLogic/Module/UpdateModule.h"
 
 #include "GameClient/ControlBar.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/GUICallbacks.h"
+#include "GameClient/GameWindow.h"
+#include "Common/Radar.h"
+#endif
 #include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
@@ -370,13 +375,80 @@ Bool SelectionTranslator::killThemKillThemAll( Drawable *draw, GameMessage *kill
  * NOTE: This handler changes the event semantics for mouse buttons from
  * LEFT_DOWN -> LEFT_UP  to  LEFT_DOWN -> { LEFT_UP, AREA_SELECTION, or DRAWABLE_PICKED }
  */
+#ifdef RTS_ZEROHOUR
+// TheSuperHackers @feature Classic ground steering shares the original area-selection dead zone.
+Bool SelectionTranslator::canHoldMove(const ICoord2D &pixel) const
+{
+	const CommandButton *command = TheInGameUI->getGUICommand();
+	if (TheGlobalData->m_useAlternateMouse || m_dragSelectBlocked ||
+		!TheGameEngine->isActive() || TheGameLogic->isGamePaused() ||
+		!TheInGameUI->getInputEnabled() || TheInGameUI->isQuitMenuVisible() ||
+		TheWindowManager->winGetFocus() ||
+		(command && command->getCommandType() != GUI_COMMAND_ATTACK_MOVE) ||
+		TheInGameUI->getPendingPlaceType() ||
+		TheInGameUI->isInReverseMoveToMode() || TheInGameUI->isInForceMoveToMode() ||
+		TheInGameUI->isInForceAttackMode() || TheInGameUI->isInWaypointMode() ||
+		(TheInGameUI->isInPreferSelectionMode() || TheKeyboard->isShift() || TheKeyboard->isAlt()) || TheKeyboard->isCtrl() ||
+		!TheInGameUI->areSelectedObjectsControllable())
+	{
+		return FALSE;
+	}
+	Coord3D radarPosition;
+	if (TheRadar && TheRadar->screenPixelToWorld(&pixel, &radarPosition))
+	{
+		return FALSE;
+	}
+	GameWindow *window = TheWindowManager->getWindowUnderCursor(pixel.x, pixel.y);
+	while (window)
+	{
+		if (window->winGetInputFunc() == LeftHUDInput)
+		{
+			break;
+		}
+		if (!BitIsSet(window->winGetStatus(), WIN_STATUS_SEE_THRU))
+		{
+			return FALSE;
+		}
+		window = window->winGetParent();
+	}
+	return TRUE;
+}
+
+void SelectionTranslator::updateHoldMove(const ICoord2D &pixel)
+{
+    if (!m_holdMove.pending() && !m_holdMove.active())
+    {
+        return;
+    }
+
+    Coord3D point = {};
+    const Bool valid = m_leftMouseButtonIsDown && !m_dragSelecting && canHoldMove(pixel) &&
+        m_holdMoveSelection == *TheInGameUI->getAllSelectedDrawables() &&
+        TheTacticalView->screenToTerrain(&pixel, &point);
+    const Int tolerance = __min(3, TheMouse->m_dragTolerance);
+    const Bool dragged = abs(pixel.x - m_leftMouseDownAnchor.x) > tolerance ||
+        abs(pixel.y - m_leftMouseDownAnchor.y) > tolerance;
+    if (m_holdMove.update(timeGetTime(), valid, dragged, point.x, point.y))
+    {
+        const Bool attack = m_holdMove.attack() || TheInGameUI->isInAttackMoveToMode();
+        GameMessage *order = TheMessageStream->appendMessage(attack ?
+            GameMessage::MSG_DO_ATTACKMOVETO : GameMessage::MSG_DO_MOVETO);
+        order->appendLocationArgument(point);
+        order->appendBooleanArgument(FALSE);  // Native isWaypoint argument.
+    }
+}
+#endif
+
 GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessage *msg)
 {
 	GameMessageDisposition disp = KEEP_MESSAGE;
 
 	if(	!TheInGameUI->getInputEnabled() )
 	{
-		//Keep the message so the other translators (WindowXlat) can handle.
+		#ifdef RTS_ZEROHOUR
+        m_holdMove.cancel();
+#endif
+        //Keep the message so the other translators (WindowXlat) can handle.
 		if( m_dragSelecting )
 		{
 			//Turn off drag select
@@ -389,7 +461,23 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 	}
 
 	GameMessage::Type t = msg->getType();
-	switch (t)
+#ifdef RTS_ZEROHOUR
+    if (t == GameMessage::MSG_FRAME_TICK && TheMouse && TheTacticalView)
+    {
+        updateHoldMove(TheMouse->getMouseStatus()->pos);
+    }
+    if (t == GameMessage::MSG_META_STOP)
+    {
+        m_holdMove.cancel();
+    }
+    if ((t == GameMessage::MSG_MOUSE_LEFT_CLICK || t == GameMessage::MSG_MOUSE_LEFT_DOUBLE_CLICK) &&
+        (m_skipHeldClick || m_holdMove.ownsDrag()))
+    {
+        m_skipHeldClick = FALSE;
+        return DESTROY_MESSAGE;
+    }
+#endif
+    switch (t)
 	{
 		case GameMessage::MSG_META_BEGIN_FORCEATTACK:
 		{
@@ -560,8 +648,15 @@ GameMessageDisposition SelectionTranslator::onRawMousePosition(MAYBE_UNUSED cons
 {
 	ICoord2D pixel;
 	pixel = msg->getArgument( 0 )->pixel;
+#ifdef RTS_ZEROHOUR
+    updateHoldMove(pixel);
+    if (m_holdMove.ownsDrag())
+    {
+        return KEEP_MESSAGE;
+    }
+#endif
 
-	// modifier appears to be unused, and the argument doesn't exist.  jba.
+    // modifier appears to be unused, and the argument doesn't exist.  jba.
 	//Int modifier = msg->getArgument( 1 )->integer;
 
 	if (m_leftMouseButtonIsDown)
@@ -1142,12 +1237,43 @@ GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonDown(MAYBE_UNUSE
 	// cannot actually start area selection yet - have to wait for cursor to move a bit
 	m_leftMouseButtonIsDown = true;
 	m_leftMouseDownAnchor = msg->getArgument( 0 )->pixel;
+#ifdef RTS_ZEROHOUR
+    m_skipHeldClick = FALSE;
+    m_holdMove.reset();
+    const ICoord2D &pixel = m_leftMouseDownAnchor;
+    Coord3D pos;
+    if (canHoldMove(pixel) &&
+        !TheTacticalView->pickDrawable(&pixel, FALSE, (PickType)getPickTypesForContext(true)) &&
+        TheTacticalView->screenToTerrain(&pixel, &pos))
+    {
+        const Bool attack = TheInGameUI->isInAttackMoveToMode() ||
+            (TheInGameUI->getGUICommand() && TheInGameUI->getGUICommand()->getCommandType() == GUI_COMMAND_ATTACK_MOVE);
+        if (attack || TheGameClient->evaluateContextCommand(nullptr, &pos, CommandTranslator::EVALUATE_ONLY) == GameMessage::MSG_DO_MOVETO)
+        {
+            m_holdMoveSelection = *TheInGameUI->getAllSelectedDrawables();
+            m_holdMove.begin(timeGetTime(), attack);
+        }
+    }
+#endif
 
 	return KEEP_MESSAGE;
 }
 
 GameMessageDisposition SelectionTranslator::onRawMouseLeftButtonUp(MAYBE_UNUSED const GameMessage *msg)
 {
+#ifdef RTS_ZEROHOUR
+    if (m_holdMove.release())
+    {
+        m_leftMouseButtonIsDown = FALSE;
+        m_skipHeldClick = TRUE;
+        TheInGameUI->clearArmedMoveMode();
+        if (TheInGameUI->getGUICommand() && TheInGameUI->getGUICommand()->getCommandType() == GUI_COMMAND_ATTACK_MOVE)
+        {
+            TheInGameUI->setGUICommand(nullptr);
+        }
+        return KEEP_MESSAGE;
+    }
+#endif
 	m_leftMouseButtonIsDown = FALSE;
 
 	if (m_dragSelecting) {
@@ -1575,6 +1701,12 @@ void SelectionTranslator::setDragSelecting(Bool dragSelect)
 void SelectionTranslator::setLeftMouseButton(Bool state)
 {
 	m_leftMouseButtonIsDown = state;
+#ifdef RTS_ZEROHOUR
+    if (!state)
+    {
+        m_holdMove.cancel();
+    }
+#endif
 }
 
 // Drag-to-face took the left button: drop the box without selecting, and clear its drawing.
@@ -1582,6 +1714,10 @@ void SelectionTranslator::setLeftMouseButton(Bool state)
 void SelectionTranslator::setDragSelectBlocked(Bool blocked)
 {
 	m_dragSelectBlocked = blocked;
+    if (blocked)
+    {
+        m_holdMove.reset();
+    }
 	if (!blocked)
 	{
 		return;
