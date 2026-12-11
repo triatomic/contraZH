@@ -214,7 +214,10 @@ public:
 	void friend_bindToDrawable( Drawable *draw );									///< set drawable association. for use ONLY by GameLogic!
 	Drawable* getDrawable() const { return m_drawable; }					///< drawable (if any) bound to obj
 
-	ObjectID getProducerID() const { return m_producerID; }
+	static Bool canRallyInto(const Object *source, const Object *target);
+    ObjectID getRallyContainerID() const { return m_rallyContainerID; }
+    void setRallyContainerID(ObjectID target) { m_rallyContainerID = target; }
+    ObjectID getProducerID() const { return m_producerID; }
 	void setProducer(const Object* obj);
 
 	ObjectID getBuilderID() const { return m_builderID; }
@@ -806,6 +809,7 @@ private:
 	};
 
 	ObjectID			m_id;												///< this object's unique ID
+	ObjectID m_rallyContainerID;
 	ObjectID			m_producerID;								///< object that produced us, if any
 	ObjectID			m_builderID;								///< object that is building or has built us (dozers or workers are builders)
 	Drawable*			m_drawable;									///< drawable (if any) for this object

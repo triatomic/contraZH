@@ -81,6 +81,7 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/CountermeasuresBehavior.h"
 #include "GameLogic/Module/CreateModule.h"
@@ -341,6 +342,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	// will cause network messages to be sent
 	// which use this ID.
 	m_id = INVALID_ID;
+	m_rallyContainerID = INVALID_ID;
 	m_producerID = INVALID_ID;
 	m_builderID = INVALID_ID;
 
@@ -4556,9 +4558,9 @@ void Object::xfer( Xfer *xfer )
 #endif
 
 #else
-	const XferVersion currentVersion = 11;
+	const XferVersion currentVersion = 12;
 #endif
-	XferVersion version = currentVersion;
+	XferVersion version = m_rallyContainerID == INVALID_ID ? (XferVersion)11 : currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
 	// object ID
@@ -5043,6 +5045,15 @@ void Object::xfer( Xfer *xfer )
 		m_sellAgeStartFrame = 0;
 	}
 
+    if (version >= 12)
+    {
+        xfer->xferObjectID(&m_rallyContainerID);
+    }
+    else if (xfer->getXferMode() == XFER_LOAD)
+    {
+        m_rallyContainerID = INVALID_ID;
+    }
+
 }  // end xfer
 
 //-------------------------------------------------------------------------------------------------
@@ -5137,8 +5148,65 @@ void Object::removeUpgrade( const UpgradeTemplate *upgradeT )
 //-------------------------------------------------------------------------------------------------
 /** Central point for onCapture logic */
 //-------------------------------------------------------------------------------------------------
+Bool Object::canRallyInto(const Object *source, const Object *target)
+{
+	if (!source || !target || source == target || !target->isKindOf(KINDOF_STRUCTURE) || target->isEffectivelyDead() || target->getContainedBy() ||
+		source->getRelationship(target) != ALLIES)
+	{
+		return FALSE;
+	}
+	ContainModuleInterface *contain = target->getContain();
+	if (!contain || !contain->isDisplayedOnControlBar() || contain->getContainMax() <= 0 ||
+		contain->isSpecialOverlordStyleContainer() || contain->isSpecialZeroSlotContainer() || contain->isRiderChangeContain())
+	{
+		return FALSE;
+	}
+	// Production routes must have at least one compatible product; relay buildings keep their generic route.
+	const CommandSet *commands = TheControlBar ? TheControlBar->findCommandSet(source->getCommandSetString()) : nullptr;
+	const ModuleInfo &modules = target->getTemplate()->getBehaviorModuleInfo();
+	const OpenContainModuleData *rules = nullptr;
+	for (Int i = 0; i < modules.getCount() && !rules; ++i)
+	{
+		rules = dynamic_cast<const OpenContainModuleData *>(modules.getNthData(i));
+	}
+	Bool hasProducts = FALSE;
+	for (Int i = 0; commands && rules && i < MAX_COMMANDS_PER_SET; ++i)
+	{
+		const CommandButton *command = commands->getCommandButton(i);
+		const ThingTemplate *product = command && command->getCommandType() == GUI_COMMAND_UNIT_BUILD ? command->getThingTemplate() : nullptr;
+		if (!product)
+		{
+			continue;
+		}
+		hasProducts = TRUE;
+		if (contain->isTunnelContain() ? product->isKindOf(KINDOF_AIRCRAFT) :
+			(!product->isAnyKindOf(rules->m_allowInsideKindOf) || product->isAnyKindOf(rules->m_forbidInsideKindOf)))
+		{
+			continue;
+		}
+		Bool allowed = rules->m_allowInsideObjects.empty();
+		for (size_t j = 0; j < rules->m_allowInsideObjects.size(); ++j)
+		{
+			allowed = allowed || rules->m_allowInsideObjects[j].compareNoCase(product->getName()) == 0;
+		}
+		for (size_t j = 0; j < rules->m_forbidInsideObjects.size(); ++j)
+		{
+			if (rules->m_forbidInsideObjects[j].compareNoCase(product->getName()) == 0)
+			{
+				allowed = FALSE;
+			}
+		}
+		if (allowed)
+		{
+			return TRUE;
+		}
+	}
+	return !hasProducts && source->getContain() && source->getObjectExitInterface();
+}
+
 void Object::onCapture( Player *oldOwner, Player *newOwner )
 {
+	m_rallyContainerID = INVALID_ID;
 	if (oldOwner != newOwner)
 	{
 		m_sellAgeStartFrame = TheGameLogic->getFrame();
