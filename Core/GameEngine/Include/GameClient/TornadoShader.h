@@ -43,7 +43,7 @@ struct TornadoShaderTuning
 	Real startSize;		///< size at no strength, as a fraction of full size
 	Real swirlWidth;	///< width of the swirl on the ground, as a fraction of the model's own, 0 for none
 	Real swirlOpacity;	///< how thick the swirl is at the foot, 0 for none
-	Real grain;				///< how far fine specks break up the smoke, 0 for smooth smoke
+	Real grain;				///< how strong the film grain on the smoke is, 0 for smooth smoke
 	RGBColor color;
 
 	TornadoShaderTuning();

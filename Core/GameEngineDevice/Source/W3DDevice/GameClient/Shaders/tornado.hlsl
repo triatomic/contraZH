@@ -1,8 +1,8 @@
 // A tornado model's meshes. The vertex shader widens the model with height into a funnel, leans and
 // writhes it off its axis, pulls its outline out of round and scales it with the tornado's strength.
 // The pixel shader draws the wall as a soft, lit body of smoke from three layers of the mesh's texture,
-// which run around and up the funnel and eat into the wall toward its outline. Fine specks from the
-// shared noise texture break the smoke up into grain.
+// which run around and up the funnel and eat into the wall toward its outline. Film grain, a texel to
+// a screen pixel, breaks the smoke up.
 //
 // The model stands on its axis: Base is the foot, and every mesh is shaped by its height above it.
 // Each mesh draws twice, the inner face of its wall first and the outer face over it. Before both, the
@@ -22,16 +22,14 @@ float4 Writhe                   : register(c15);  // four angles the axis writhe
 float4 Patch                    : register(c16);  // xy = third layer's uv scale; zw = its uv offset
 float4 Sun                      : register(c17);  // xyz = direction to the sun; w = 1 on the wall's outer face, -1 on its inner
 float4 Swirl                    : register(c18);  // x = 1 on the ground swirl's pass; y = its facing at the foot; z = how far the ground faces the sun
-float4 CameraRight              : register(c19);  // xyz = the camera's right in the world
-float4 CameraUp                 : register(c20);  // xyz = the camera's up in the world
-float4 GrainDrift               : register(c21);  // xy = first grain layer's uv offset; zw = second layer's
+float4 GrainScreen              : register(c19);  // xy = grain tiles across half the screen, y turned down; zw = those plus the grain's shift now
 
 float4 Tint                     : register(c0);   // rgb = colour; a = opacity
 float4 Edge                     : register(c1);   // x = 1 / the facing at which a wall is whole; y = curl in uv; z = how far the cloud eats into the wall; w = 1 on a ring mesh
-float4 Grain                    : register(c2);   // x = how far the specks break up the smoke
+float4 Grain                    : register(c2);   // x = how strong the grain is
 
 sampler2D Streaks               : register(s0);
-sampler2D Specks                : register(s2);
+sampler2D FilmGrain             : register(s2);
 
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
@@ -66,10 +64,9 @@ static const float SwirlStretch = 0.8f;  // Tiles of the texture from the swirl'
 static const float SwirlDensity = 1.6f;  // How thick the swirl's dust is at the foot. It thins toward the rim
 
 // Grain
-static const float GrainSize = 8.0f;  // World units one tile of the specks covers. Lower gives finer grain
-static const float2 GrainTurn = float2(1.36f, 1.02f);  // How the second layer of specks lies turned and scaled against the first, which hides the tile's repeat
-static const float GrainCut = 1.5f;  // How far a speck thins the smoke or thickens it
-static const float GrainShade = 0.6f;  // How far a speck darkens the smoke or brightens it
+static const float GrainCut = 0.5f;  // How far a grain thins the smoke or thickens it
+static const float GrainShade = 0.9f;  // How far a grain darkens the smoke or brightens it
+static const float GrainLift = 0.05f;  // Light a bright grain adds and a dark one takes, which shows the grain on the darkest smoke
 
 // Shade
 static const float ThinShade = 0.7f;  // Brightness of the wall where the cloud is empty [percent]
@@ -92,7 +89,7 @@ struct VsOut
     float4 Layers   : TEXCOORD0;  // xy = first layer, zw = second
     float4 Wall     : TEXCOORD1;  // x = facing; y = height; z = 1 on the outer face, -1 on the inner; w = how far it faces the sun
     float2 Patch    : TEXCOORD2;
-    float4 Grain    : TEXCOORD3;  // xy = first layer of specks, zw = second
+    float4 Grain    : TEXCOORD3;  // xy / w = the pixel's place in the grain texture
 };
 
 VsOut mainVS(VsIn input)
@@ -167,10 +164,8 @@ VsOut mainVS(VsIn input)
     output.Layers.zw = uv * Detail.xy + Flow.zw;
     output.Patch = uv * Patch.xy + Patch.zw;
 
-    // The grain hangs in the air on a plane that faces the camera, so its specks stay round and the funnel turns through them.
-    float2 plane = float2(dot(world, CameraRight.xyz), dot(world, CameraUp.xyz)) / GrainSize;
-    output.Grain.xy = plane + GrainDrift.xy;
-    output.Grain.zw = float2(dot(plane, float2(GrainTurn.x, -GrainTurn.y)), dot(plane, GrainTurn.yx)) + GrainDrift.zw;
+    // The grain keeps to the screen, so its coordinates stay in clip space and the pixel shader divides them by w.
+    output.Grain = float4(output.Position.xy * GrainScreen.xy + output.Position.w * GrainScreen.zw, 0.0f, output.Position.w);
 
     float3 toCamera = normalize(CameraPosition.xyz - world);
     output.Wall.x = lerp(dot(normal, toCamera) * Sun.w, Swirl.y * SwirlDensity * inward, Swirl.x);
@@ -199,13 +194,13 @@ float4 mainPS(VsOut input) : COLOR0
     float density = wall * lerp(ThinnestWall * (1.0f - Edge.w), 1.0f, cloud) * Densest;
     density *= saturate((1.0f - input.Wall.y) / TopFade);
 
-    // Two layers of specks drift across each other, so the grain shifts without sliding as one sheet.
-    float speck = (tex2D(Specks, input.Grain.xy).r + tex2D(Specks, input.Grain.zw).g - 1.0f) * Grain.x;
+    // Each screen pixel takes a grain of its own.
+    float speck = (tex2Dproj(FilmGrain, input.Grain).r * 2.0f - 1.0f) * Grain.x;
     density *= max(1.0f + GrainCut * speck, 0.0f);
 
     float shade = lerp(ThinShade, 1.0f, cloud) * lerp(ShadowSide, 1.0f, saturate(0.5f + 0.5f * input.Wall.w));
     shade *= lerp(InsideShade, 1.0f, saturate(input.Wall.z)) * lerp(FootShade, 1.0f, saturate(input.Wall.y / FootReach));
 
-    float3 color = lerp(first.rgb, second.rgb, SecondLayerColor) * Tint.rgb * shade * (1.0f + GrainShade * speck);
+    float3 color = lerp(first.rgb, second.rgb, SecondLayerColor) * Tint.rgb * shade * (1.0f + GrainShade * speck) + GrainLift * speck;
     return float4(color, density * input.Diffuse.a * Tint.a);
 }

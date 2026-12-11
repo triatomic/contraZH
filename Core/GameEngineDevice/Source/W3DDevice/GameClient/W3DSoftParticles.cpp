@@ -91,6 +91,10 @@ static const Int NOISE_STAGE = 2;
 static const Int SCENE_STAGE = 3;
 
 static const Int NOISE_SIZE = 64;
+static const Int GRAIN_SIZE = 256;
+
+// The film grain jumps to a new place this many times a second, as film runs.
+static const Int GRAIN_STEPS_PER_SECOND = 24;
 
 W3DSoftParticles::W3DSoftParticles()
 	: m_depthShader(0),
@@ -118,6 +122,7 @@ W3DSoftParticles::W3DSoftParticles()
 	  m_tornadoVertexShader(0),
 	  m_tornadoPixelShader(0),
 	  m_noise(nullptr),
+	  m_grain(nullptr),
 	  m_sceneCopy(nullptr),
 	  m_loaded(FALSE),
 	  m_disrupting(FALSE),
@@ -222,6 +227,11 @@ void W3DSoftParticles::ReleaseResources()
 	{
 		m_noise->Release();
 		m_noise = nullptr;
+	}
+	if (m_grain != nullptr)
+	{
+		m_grain->Release();
+		m_grain = nullptr;
 	}
 	if (m_sceneCopy != nullptr)
 	{
@@ -410,9 +420,13 @@ Bool W3DSoftParticles::loadShaders()
 			}
 #endif
 			if (FlameShaderMode != FLAME_SHADER_OFF || ElectricShaderMode != 0 || LaserShaderMode != 0 || CryoShaderMode != 0 || DisruptionShaderMode != 0 || FluidShaderMode != 0 ||
-				SmudgeShaderMode != 0 || TornadoShaderMode != 0)
+				SmudgeShaderMode != 0)
 			{
 				createNoise();
+			}
+			if (TornadoShaderMode != 0)
+			{
+				createGrain();
 			}
 		}
 	}
@@ -489,6 +503,47 @@ void W3DSoftParticles::createNoise()
 
 	lockable->UnlockRect(0);
 	DX8Wrapper::_Upload_Lockable_Texture(m_noise);
+#endif
+}
+
+// Each texel sums four bytes of one random sequence, so the grain bunches about middle grey as film's does.
+void W3DSoftParticles::createGrain()
+{
+#if defined(BUILD_WITH_D3D9)
+	m_grain = DX8Wrapper::_Create_DX8_Texture(GRAIN_SIZE, GRAIN_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	if (m_grain == nullptr)
+	{
+		return;
+	}
+
+	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(m_grain);
+	D3DLOCKED_RECT locked;
+	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
+	{
+		m_grain->Release();
+		m_grain = nullptr;
+		return;
+	}
+
+	UnsignedInt seed = 0x9e3779b9u;
+	for (Int y = 0; y < GRAIN_SIZE; y++)
+	{
+		UnsignedInt *row = (UnsignedInt *)((UnsignedByte *)locked.pBits + y * locked.Pitch);
+		for (Int x = 0; x < GRAIN_SIZE; x++)
+		{
+			Int sum = 0;
+			for (Int byte = 0; byte < 4; byte++)
+			{
+				seed = seed * 1664525u + 1013904223u;
+				sum += (Int)(seed >> 24);
+			}
+			const UnsignedInt value = (UnsignedInt)min(max(128 + (sum - 510) * 2 / 7, 0), 255);
+			row[x] = 0xff000000u | (value << 16) | (value << 8) | value;
+		}
+	}
+
+	lockable->UnlockRect(0);
+	DX8Wrapper::_Upload_Lockable_Texture(m_grain);
 #endif
 }
 
@@ -1175,15 +1230,19 @@ Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 	DX8Wrapper::Set_Pixel_Shader_Constant(0, &tint, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(1, &edge, 1);
 
-	// The grain lies on the camera's plane, and its two layers drift at these tiles a second.
-	Vector4 grain[3];
-	grain[0].Set(m_toWorld.m[0][0], m_toWorld.m[0][1], m_toWorld.m[0][2], 0.0f);
-	grain[1].Set(m_toWorld.m[1][0], m_toWorld.m[1][1], m_toWorld.m[1][2], 0.0f);
-	grain[2].Set(Cycle_Phase(0.13f), -Cycle_Phase(0.41f), -Cycle_Phase(0.17f), -Cycle_Phase(0.29f));
-	DX8Wrapper::Set_Vertex_Shader_Constant(19, grain, 3);
-	const Vector4 specks((m_noise != nullptr) ? max(tuning.grain, 0.0f) : 0.0f, 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(2, &specks, 1);
-	Bind_Noise(m_noise);
+	// A grain texel covers a pixel of the back buffer, sampled at its centre, and the whole grain jumps by whole texels.
+	D3DVIEWPORT8 viewport;
+	DX8Wrapper::Get_Viewport(viewport);
+	const Real across = 0.5f * viewport.Width / (GRAIN_SIZE * DX8Wrapper::Get_Super_Sampling());
+	const Real down = 0.5f * viewport.Height / (GRAIN_SIZE * DX8Wrapper::Get_Super_Sampling());
+	const UnsignedInt step = (UnsignedInt)(WW3D::Get_Sync_Time() / 1000.0 * GRAIN_STEPS_PER_SECOND);
+	const Vector4 screen(across, -down, across + ((step * 73u) % GRAIN_SIZE + 0.5f) / GRAIN_SIZE, down + ((step * 151u) % GRAIN_SIZE + 0.5f) / GRAIN_SIZE);
+	DX8Wrapper::Set_Vertex_Shader_Constant(19, &screen, 1);
+	const Vector4 grain((m_grain != nullptr) ? max(tuning.grain, 0.0f) : 0.0f, 0.0f, 0.0f, 0.0f);
+	DX8Wrapper::Set_Pixel_Shader_Constant(2, &grain, 1);
+	Bind_Noise(m_grain);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MINFILTER, D3DTEXF_POINT);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
 
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
 	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));

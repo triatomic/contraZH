@@ -42,7 +42,7 @@ TornadoShaderTuning::TornadoShaderTuning() :
 	startSize(0.3f),
 	swirlWidth(9.0f),
 	swirlOpacity(1.0f),
-	grain(0.5f)
+	grain(1.0f)
 {
 	color.red = 1.0f;
 	color.green = 1.0f;
