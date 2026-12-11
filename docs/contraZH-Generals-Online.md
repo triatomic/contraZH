@@ -226,7 +226,7 @@ The offline build keeps the stock field, which types and pastes at the end of th
 * A modal dialog blocks the mouse for everything behind it except the communicator.
 * Check boxes and radio buttons play the click sound.
 * A focused text field keeps the keyboard when the selection changes, so typed letters never fire hotkeys.
-* Passengers can leave a China Overlord that carries a Battle Bunker, and a hijacked Overlord ejects them.
+* Passengers can leave a China Overlord that carries a Battle Bunker.
 
 ## Runtime requirements
 

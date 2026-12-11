@@ -85,6 +85,12 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - `MAX_SLOTS` is 12 on the `GENONLINE` side. LAN and skirmish stay at 8 slots through `GameInfo::getSlotCount`, so the mod's 8 row layouts fit.
 - Player colours are the mod's `multiplayer.ini` list and every game offers all of them (user, 2026-12-11). `GenOnlineColorCount` returns the whole list, where GenOnline keeps an 8 slot game to the first eight. The Contra pack leaves out `ZZ_GenOnline_Colors12.INI`, which recolours eight retail colours by tooltip name and adds colours for 12 slot games (White, Grey, Teal and Brown in v2026.12.1; Magenta, Teal, Brown and Mint in rc.1). Contra's 16 colours cover 12 slots.
 
+## Picked from main after v2026.12.3-rc.1
+
+Stacked on `genonline-sync/v2026.12.3-rc.1`, so the next re-sync counts them as taken.
+
+- `04244c0407` reverts `d1362f0aa5`. A hijacked Overlord no longer ejects the Battle Bunker's passengers, and `TransportContain.cpp` is the fork's file again.
+
 ## Not taken from v2026.12.3-rc.1
 
 rc.1 is `main` at `b5d984dfc5` plus 23 UI commits. Of its 122 commits past v2026.12.1 the port holds 53.
