@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Initialize the auto-exit indicator on a new tunnel
+
+A newly constructed tunnel initializes its automatic-exit indicator from network state on its first completed update. Reused module memory can no longer make it skip initialization.
