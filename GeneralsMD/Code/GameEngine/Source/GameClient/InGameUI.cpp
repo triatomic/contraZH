@@ -27,7 +27,8 @@
 // Author: Michael S. Booth, March 2001
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"
+#include "GameClient/ArmySelection.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #define DEFINE_SHADOW_NAMES
 #define DEFINE_RADIUSCURSOR_NAMES
@@ -526,7 +527,7 @@ static Bool kindOfUnitSelection( Drawable *test, void *userData )
 		if (!object)
 			return FALSE;
 
-		Bool isKindOfMatch = object->isKindOfMulti(data->m_mustbeSet, data->m_mustbeClear);
+		Bool isKindOfMatch = matchesArmySelection(object, data->m_mustbeSet, data->m_mustbeClear);
 
 		// only select objects if not already selected
 		if( object && isKindOfMatch &&

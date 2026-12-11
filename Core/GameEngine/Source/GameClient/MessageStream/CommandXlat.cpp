@@ -26,7 +26,10 @@
 // Translate raw input events into tactical commands
 // Author: Michael S. Booth, February 2001
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/ArmySelection.h"
+#endif	// This must go first in EVERY cpp file in the GameEngine
 
 #include "stdlib.h"				// VC++ wants this here, or gives compile error...
 
@@ -3620,12 +3623,16 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			for( DrawableListCIt it = drawList->begin(); it != drawList->end(); ++it )
 			{
 				draw = *it;
-				if( selectAircraft && (draw->isAnyKindOf( disqualifyingKindofs ) || !draw->isKindOf( KINDOF_AIRCRAFT )) )
+                Bool excluded = draw->isAnyKindOf(disqualifyingKindofs);
+#ifdef RTS_ZEROHOUR
+                excluded = !matchesArmySelection(draw->getObject(), KindOfMaskType(), disqualifyingKindofs);
+#endif
+				if( selectAircraft && (excluded || !draw->isKindOf( KINDOF_AIRCRAFT )) )
 				{
 					TheInGameUI->deselectAllDrawables();
 					break;
 				}
-				else if( !selectAircraft && (draw->isAnyKindOf( disqualifyingKindofs ) || draw->isKindOf( KINDOF_STRUCTURE )) )
+				else if( !selectAircraft && (excluded || draw->isKindOf( KINDOF_STRUCTURE )) )
 				{
 					TheInGameUI->deselectAllDrawables();
 					break;
