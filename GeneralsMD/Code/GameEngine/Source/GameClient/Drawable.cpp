@@ -5953,6 +5953,41 @@ void Drawable::drawNumericalHealth( const IRegion2D *healthBarRegion, Real healt
 }
 
 //-------------------------------------------------------------------------------------------------
+// The house color this client sees on obj, so the bar gives away no disguise or stealth garrison.
+//-------------------------------------------------------------------------------------------------
+static Color getApparentHouseColor( Object *obj )
+{
+	const Player *viewer = ThePlayerList->getLocalPlayer();
+	const Player *owner = obj->getControllingPlayer();
+	const Player *apparent = nullptr;
+
+	StealthUpdate *stealth = obj->getStealth();
+	if( stealth && stealth->isDisguised() && owner && viewer->isPlayerActive() )
+	{
+		if( owner->getRelationship( viewer->getDefaultTeam() ) != ALLIES )
+		{
+			apparent = ThePlayerList->getNthPlayer( stealth->getDisguisedPlayerIndex() );
+		}
+	}
+
+	if( obj->getContain() )
+	{
+		const Player *occupier = obj->getContain()->getApparentControllingPlayer( viewer );
+		if( occupier )
+		{
+			apparent = occupier;
+		}
+	}
+
+	if( apparent )
+	{
+		return rts::getHouseColorForLocalView( apparent->getPlayerColor(), apparent );
+	}
+
+	return rts::getHouseColorForLocalView( obj->getIndicatorColor(), owner );
+}
+
+//-------------------------------------------------------------------------------------------------
 void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 {
 	if (!healthBarRegion)
@@ -6059,6 +6094,17 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 			color =        GameMakeColor( 255.0 * inColor.red, 255.0 * inColor.green, 255.0 * inColor.blue, 255);
 			outlineColor = GameMakeColor( 255.0 * outColor.red, 255.0 * outColor.green, 255.0 * outColor.blue, 255);
 
+			// Options.ini HealthBarColor = HouseColor. A black house color keeps the health colors.
+			if( TheGlobalData->m_healthBarColorMode == HealthBarColorMode_HouseColor )
+			{
+				UnsignedByte red, green, blue, alpha;
+				GameGetColorComponents( getApparentHouseColor( obj ), &red, &green, &blue, &alpha );
+				if( red != 0 || green != 0 || blue != 0 )
+				{
+					color = GameMakeColor( red, green, blue, 255 );
+					outlineColor = GameMakeColor( red / 2, green / 2, blue / 2, 255 );
+				}
+			}
 
 		}
 

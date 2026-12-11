@@ -217,6 +217,7 @@ static GameWindow *   buttonMainBack              = nullptr;
 static GameWindow *   buttonMainDefaults          = nullptr;
 
 static GameWindow *   comboBoxHealthBars          = nullptr;
+static GameWindow *   comboBoxHealthBarColor      = nullptr;
 static GameWindow *   comboBoxAlliedDecals        = nullptr;
 static GameWindow *   comboBoxHouseColors         = nullptr;
 static GameWindow *   comboBoxInterfaceStyle      = nullptr;
@@ -322,6 +323,8 @@ static const CursorCaptureMode CursorCapturePresets[] =
 };
 static const Int DefaultTimeFontSize = 8;
 static_assert( ARRAY_SIZE(HealthBarModeNames) == HealthBarDisplayMode_Count, "HealthBarModeNames out of date" );
+static const char *const HealthBarColorModeNames[] = { "Default", "HouseColor" };
+static_assert( ARRAY_SIZE(HealthBarColorModeNames) == HealthBarColorMode_Count, "HealthBarColorModeNames out of date" );
 static const char *const AlliedDecalModeNames[] = { "Hidden", "House", "Army" };
 static_assert( ARRAY_SIZE(AlliedDecalModeNames) == AlliedDecalMode_Count, "AlliedDecalModeNames out of date" );
 static const char *const HouseColorModeNames[] = { "Default", "Basic" };
@@ -830,6 +833,7 @@ static void populateGameOptions()
 	}
 
 	setComboPos( comboBoxHealthBars, pref->getHealthBarDisplayMode() );
+	setComboPos( comboBoxHealthBarColor, pref->getHealthBarColorMode() );
 	setComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() );
 	setComboPos( comboBoxHouseColors, pref->getHouseColorMode() );
 	setComboPos( comboBoxInterfaceStyle, TheArchiveFileSystem->getInterfaceStyle() );
@@ -900,6 +904,7 @@ static void setGameOptionsDefaults()
 	}
 
 	setComboPos( comboBoxHealthBars, HealthBarDisplayMode_Default );
+	setComboPos( comboBoxHealthBarColor, HealthBarColorMode_Default );
 	setComboPos( comboBoxAlliedDecals, AlliedDecalMode_Default );
 	setComboPos( comboBoxHouseColors, HouseColorMode_Default );
 	setComboPos( comboBoxBuildTimers, BuildTimerDisplayMode_Default );
@@ -1461,6 +1466,10 @@ static void saveOptions()
 		Int idx = clamp( 0, getComboPos( comboBoxHealthBars, pref->getHealthBarDisplayMode() ), (Int)HealthBarDisplayMode_Count - 1 );
 		(*pref)["HealthBarDisplayMode"] = HealthBarModeNames[idx];
 		TheWritableGlobalData->m_healthBarDisplayMode = idx;
+
+		idx = clamp( 0, getComboPos( comboBoxHealthBarColor, pref->getHealthBarColorMode() ), (Int)HealthBarColorMode_Count - 1 );
+		(*pref)["HealthBarColor"] = HealthBarColorModeNames[idx];
+		TheWritableGlobalData->m_healthBarColorMode = idx;
 
 		idx = clamp( 0, getComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() ), (Int)AlliedDecalMode_Count - 1 );
 		(*pref)["AlliedDecalMode"] = AlliedDecalModeNames[idx];
@@ -2228,6 +2237,7 @@ static void initGameOptionsWindows()
 	buttonMainDefaults = findOptionsWindow( "OptionsMenu.wnd:ButtonDefaults" );
 
 	comboBoxHealthBars = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHealthBars" );
+	comboBoxHealthBarColor = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHealthBarColor" );
 	comboBoxAlliedDecals = findOptionsWindow( "OptionsMenu.wnd:ComboBoxAlliedDecals" );
 	comboBoxHouseColors = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHouseColors" );
 	comboBoxInterfaceStyle = findOptionsWindow( "OptionsMenu.wnd:ComboBoxInterfaceStyle" );
@@ -2324,6 +2334,7 @@ static void initGameOptionsWindows()
 	setLabelText( "OptionsMenu.wnd:GameOptionsTitle", "GUI:GameOptions" );
 	setLabelText( "OptionsMenu.wnd:DisplayGroupLabel", "GUI:GameOptionsDisplay" );
 	setLabelText( "OptionsMenu.wnd:HealthBarsLabel", "GUI:HealthBars" );
+	setLabelText( "OptionsMenu.wnd:HealthBarColorLabel", "GUI:HealthBarColor" );
 	setLabelText( "OptionsMenu.wnd:AlliedDecalsLabel", "GUI:AlliedDecals" );
 	setLabelText( "OptionsMenu.wnd:HouseColorsLabel", "GUI:HouseColors" );
 	setLabelText( "OptionsMenu.wnd:InterfaceStyleLabel", "GUI:InterfaceStyle" );
@@ -2395,6 +2406,7 @@ static void initGameOptionsWindows()
 	setCheckText( checkShadowMap, "GUI:ShadowMap", "TOOLTIP:ShadowMap" );
 
 	setTooltip( comboBoxHealthBars, "TOOLTIP:HealthBars" );
+	setTooltip( comboBoxHealthBarColor, "TOOLTIP:HealthBarColor" );
 	setTooltip( comboBoxAlliedDecals, "TOOLTIP:AlliedDecals" );
 	setTooltip( comboBoxHouseColors, "TOOLTIP:HouseColors" );
 	setTooltip( comboBoxInterfaceStyle, "TOOLTIP:InterfaceStyle" );
@@ -2422,6 +2434,7 @@ static void initGameOptionsWindows()
 	setTooltip( textEntryKeyboardOverlayBackdropOpacity, "TOOLTIP:ColorChannel" );
 
 	addComboEntries( comboBoxHealthBars, "GUI:HealthBars", HealthBarDisplayMode_Count );
+	addComboEntries( comboBoxHealthBarColor, "GUI:HealthBarColor", HealthBarColorMode_Count );
 	addComboEntries( comboBoxAlliedDecals, "GUI:AlliedDecals", AlliedDecalMode_Count );
 	addComboEntries( comboBoxHouseColors, "GUI:HouseColors", HouseColorMode_Count );
 	addComboEntries( comboBoxInterfaceStyle, "GUI:InterfaceStyle", InterfaceStyle_Count );

@@ -1771,6 +1771,7 @@ GlobalData::GlobalData()
 	m_guardRequiresVisibility = FALSE;
 	// TheSuperHackers @feature Health bars behave exactly as they always have unless Options.ini says otherwise.
 	m_healthBarDisplayMode = HealthBarDisplayMode_Default;
+	m_healthBarColorMode = HealthBarColorMode_Default;
 	m_alliedDecalMode = AlliedDecalMode_Default;
 	m_houseColorMode = HouseColorMode_Default;
 	m_buildTimerDisplayMode = BuildTimerDisplayMode_Default;
@@ -2195,6 +2196,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_useRightMouseScrollWithAlternateMouse = optionPref.getRightMouseScrollWithAlternateMouseEnabled();
 	TheWritableGlobalData->m_clientRetaliationModeEnabled = optionPref.getRetaliationModeEnabled();
 	TheWritableGlobalData->m_healthBarDisplayMode = optionPref.getHealthBarDisplayMode();
+	TheWritableGlobalData->m_healthBarColorMode = optionPref.getHealthBarColorMode();
 	TheWritableGlobalData->m_alliedDecalMode = optionPref.getAlliedDecalMode();
 	TheWritableGlobalData->m_houseColorMode = optionPref.getHouseColorMode();
 	TheWritableGlobalData->m_buildTimerDisplayMode = optionPref.getBuildTimerDisplayMode();

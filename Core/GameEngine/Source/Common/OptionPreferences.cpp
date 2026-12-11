@@ -242,6 +242,25 @@ HealthBarDisplayMode OptionPreferences::getHealthBarDisplayMode(void) const
 	return HealthBarDisplayMode_Default;
 }
 
+// Options.ini: HealthBarColor = Default | HouseColor (a plain index also works).
+HealthBarColorMode OptionPreferences::getHealthBarColorMode(void) const
+{
+	OptionPreferences::const_iterator it = find("HealthBarColor");
+	if (it == end())
+		return HealthBarColorMode_Default;
+
+	if (stricmp(it->second.str(), "HouseColor") == 0)
+		return HealthBarColorMode_HouseColor;
+	if (stricmp(it->second.str(), "Default") == 0)
+		return HealthBarColorMode_Health;
+
+	Int mode = atoi(it->second.str());
+	if (mode >= 0 && mode < HealthBarColorMode_Count)
+		return (HealthBarColorMode)mode;
+
+	return HealthBarColorMode_Default;
+}
+
 // Options.ini: AlliedDecalMode = Hidden | House | Army (a plain index also works).
 AlliedDecalMode OptionPreferences::getAlliedDecalMode(void) const
 {

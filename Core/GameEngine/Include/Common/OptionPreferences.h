@@ -98,6 +98,16 @@ enum HealthBarDisplayMode CPP_11(: Int)
 	HealthBarDisplayMode_Default = HealthBarDisplayMode_Classic
 };
 
+// Options.ini: HealthBarColor = Default | HouseColor
+enum HealthBarColorMode CPP_11(: Int)
+{
+	HealthBarColorMode_Health = 0,	///< green to red by health (retail behavior)
+	HealthBarColorMode_HouseColor,	///< the owner's color as this client draws it
+
+	HealthBarColorMode_Count,
+	HealthBarColorMode_Default = HealthBarColorMode_Health
+};
+
 enum AlliedDecalMode CPP_11(: Int)
 {
 	AlliedDecalMode_Hidden = 0,	///< only your own power decals are drawn (retail behavior)
@@ -167,6 +177,7 @@ public:
 	Bool getRightMouseScrollWithAlternateMouseEnabled() const;
 	Bool getRetaliationModeEnabled();
 	HealthBarDisplayMode getHealthBarDisplayMode() const;
+	HealthBarColorMode getHealthBarColorMode() const;
 	AlliedDecalMode getAlliedDecalMode() const;
 	HouseColorMode getHouseColorMode() const;
 	Int getInterfaceStyle() const;	///< an InterfaceStyle, or InterfaceStyle_Unset when none is saved
