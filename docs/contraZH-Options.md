@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Prepare Merser releases against the current Dev data
+
+Run scripts/Prepare-ContraRelease.ps1 with -DevDirectory, -MerserDirectory and -CacheDirectory. It returns a sealed release directory for the installer. New, removed and updated Dev assets propagate through the overlay. Shared INIs merge only at unambiguous edits, and a different base executable requires a compatible Merser engine. A verified cached result can be reused.
