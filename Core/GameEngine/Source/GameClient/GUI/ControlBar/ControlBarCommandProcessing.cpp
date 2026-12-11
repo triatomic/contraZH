@@ -828,6 +828,14 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 		TheAudio->addAudioEvent( &sound );
 	}
 
+#ifdef RTS_ZEROHOUR
+	if (commandButton->getCommandType() == GUI_COMMAND_EVACUATE && TheKeyboard && TheKeyboard->isAlt() && hasSelectedTunnel())
+	{
+		TheInGameUI->setGUICommand(nullptr);
+		TheMessageStream->appendMessage(GameMessage::MSG_TOGGLE_TUNNEL_AUTO_POP);
+		return CBC_COMMAND_USED;
+	}
+#endif
 	if( BitIsSet( commandButton->getOptions(), COMMAND_OPTION_NEED_TARGET ) )
 	{
 		if (commandButton->getOptions() & USES_MINE_CLEARING_WEAPONSET)
