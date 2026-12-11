@@ -334,3 +334,11 @@ void ChronoSphereUpdateModule::loadPostProcess( void )
 	// would RELEASE_CRASH. Nothing needs re-arming anyway - UpdateModule::xfer already restored our
 	// wake frame, and GameLogic::loadPostProcess rebuilds the heap from it.
 }
+
+Bool ChronoSphereUpdateModule::getActivityProgress(UnitActivityInfo &activity) const
+{
+	const ChronoSphereUpdateModuleData *data = getChronoSphereUpdateModuleData();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	return m_active && m_teleportFrame > now && activity.set(m_teleportFrame - now,
+		data->m_teleportDelayFrames, "Teleporting", data->m_specialPowerTemplate);
+}
