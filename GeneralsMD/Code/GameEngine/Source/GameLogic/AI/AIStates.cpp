@@ -67,6 +67,7 @@
 #include "GameLogic/Weapon.h"
 
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ChinookAIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -7621,6 +7622,17 @@ StateReturnType AIEnterState::update()
 #endif
 	{
 		code = STATE_CONTINUE;
+	}
+
+	ConvertToHijackedVehicleCrateCollide *hijacker = ConvertToHijackedVehicleCrateCollide::find(obj);
+	if (hijacker && obj->getRelationship(goal) == ENEMIES && code == STATE_SUCCESS)
+	{
+		if (hijacker->wouldLikeToCollideWith(goal))
+		{
+			hijacker->onCollide(goal, nullptr, nullptr);
+			return STATE_SUCCESS;
+		}
+		return STATE_CONTINUE;
 	}
 
 	if (code == STATE_SUCCESS)
