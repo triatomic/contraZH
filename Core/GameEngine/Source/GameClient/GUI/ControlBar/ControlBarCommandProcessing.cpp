@@ -147,7 +147,7 @@ static Bool tryQuickCast( const CommandButton *commandButton )
 		{
 			SpecialPowerModuleInterface *mod =
 				source->getSpecialPowerModule( commandButton->getSpecialPowerTemplate() );
-			if( mod && !mod->isReady() )
+			if( mod && !mod->isReady() && !TheInGameUI->isQueuedUnitPowerInput(commandButton) )
 			{
 				TheInGameUI->queueQuickCast( commandButton, mouseIO->pos );
 				TheInGameUI->triggerQuickCastHint( commandButton, mouseIO->pos );
@@ -1934,7 +1934,11 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 			msg->appendIntegerArgument( commandButton->getSpecialPowerTemplate()->getID() );
 			msg->appendIntegerArgument( commandButton->getOptions() );
 			msg->appendObjectIDArgument( INVALID_ID );	// no specific source
-			msg->appendBooleanArgument(TheInGameUI->isInWaypointMode());
+#ifdef RTS_ZEROHOUR
+            msg->appendBooleanArgument(TheInGameUI->isInWaypointMode() || TheInGameUI->isQueuedUnitPowerInput(commandButton));
+#else
+            msg->appendBooleanArgument(TheInGameUI->isInWaypointMode());
+#endif
 			break;
 
 		}
