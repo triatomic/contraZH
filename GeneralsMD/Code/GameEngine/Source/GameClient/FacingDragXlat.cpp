@@ -42,7 +42,7 @@
 #include "GameLogic/TerrainLogic.h"
 
 static const Int FACING_DRAG_MIN_PIXELS = 20;	///< FacingDragThreshold when Options.ini has none
-static const Int FACING_DRAG_MAX_PIXELS = 400;
+static const Int FACING_DRAG_MAX_PIXELS = 60;	///< keeps a one-row drag possible
 
 //-------------------------------------------------------------------------------------------------
 FacingDragAction facingDragOnButton( FacingDragState &state, FacingDragButton button, Bool down, const ICoord2D &pos,
@@ -128,9 +128,10 @@ FacingDragTranslator::FacingDragTranslator() :
 	m_anchorWorld.zero();
 	OptionPreferences prefs;
 	OptionPreferences::const_iterator threshold = prefs.find( "FacingDragThreshold" );
-	if( threshold != prefs.end() )
+	const Int pixels = threshold != prefs.end() ? atoi( threshold->second.str() ) : 0;
+	if( pixels > 0 )
 	{
-		m_minPixels = clamp( 1, atoi( threshold->second.str() ), FACING_DRAG_MAX_PIXELS );
+		m_minPixels = pixels < FACING_DRAG_MAX_PIXELS ? pixels : FACING_DRAG_MAX_PIXELS;
 	}
 	OptionPreferences::const_iterator order = prefs.find( "FormationOrder" );
 	OptionPreferences::const_iterator wheels = prefs.find( "FormationWheels" );
@@ -419,11 +420,11 @@ Bool FacingDragTranslator::computeFacing( const ICoord2D &cursor, Int moverCount
 }
 
 //-------------------------------------------------------------------------------------------------
-// The movers at the chord; their ghosts come once the drag has a facing (the anchor ring meanwhile).
+// The movers at the chord; their ghosts come once the drag has a facing (the hold key's anchor ring meanwhile).
 void FacingDragTranslator::beginPreview()
 {
 	endPreview();
-	TheInGameUI->setFacingDragPreview( m_anchorValid, &m_anchorWorld, 0.0f, FALSE );
+	TheInGameUI->setFacingDragPreview( m_anchorValid && m_hotkeyHeld, &m_anchorWorld, 0.0f, FALSE );
 
 	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
 	for( DrawableListCIt it = selected->begin(); it != selected->end(); ++it )
@@ -463,7 +464,7 @@ void FacingDragTranslator::updatePreview( const ICoord2D &cursor )
 	Real angle = 0.0f;
 	Int rows = 1;
 	const Bool hasFacing = computeFacing( cursor, (Int)m_ghostObjects.size(), &angle, &rows );
-	TheInGameUI->setFacingDragPreview( m_anchorValid, &m_anchorWorld, angle, hasFacing );
+	TheInGameUI->setFacingDragPreview( m_anchorValid && ( m_hotkeyHeld || hasFacing ), &m_anchorWorld, angle, hasFacing );
 	if( !hasFacing )
 	{
 		destroyGhosts();
