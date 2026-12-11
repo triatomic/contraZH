@@ -729,6 +729,31 @@ UpdateSleepTime ProductionUpdate::update()
 	UnsignedInt now = TheGameLogic->getFrame();
 	Object *us = getObject();
 
+	// A contained producer keeps its queue, but cannot work or release units.
+	if (us->getContainedBy())
+	{
+		for (Int i = 0; i < d->m_numDoorAnimations; ++i)
+		{
+			if (m_doors[i].m_doorOpenedFrame)
+			{
+				++m_doors[i].m_doorOpenedFrame;
+			}
+			if (m_doors[i].m_doorWaitOpenFrame)
+			{
+				++m_doors[i].m_doorWaitOpenFrame;
+			}
+			if (m_doors[i].m_doorClosedFrame)
+			{
+				++m_doors[i].m_doorClosedFrame;
+			}
+		}
+		if (m_constructionCompleteFrame)
+		{
+			++m_constructionCompleteFrame;
+		}
+		return UPDATE_SLEEP_NONE;
+	}
+
 	// update the door behaviors
 	if( d->m_numDoorAnimations > 0 )
 		updateDoors();

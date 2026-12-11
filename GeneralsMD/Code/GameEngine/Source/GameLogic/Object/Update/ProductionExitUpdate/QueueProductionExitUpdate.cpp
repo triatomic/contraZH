@@ -217,6 +217,11 @@ Bool QueueProductionExitUpdate::isFreeToExit() const
 //-------------------------------------------------------------------------------------------------
 UpdateSleepTime QueueProductionExitUpdate::update()
 {
+	if (getObject()->getContainedBy())
+	{
+		return UPDATE_SLEEP_NONE;
+	}
+
 	// This update needs to decide when we are again free to exit something
 	if (isFreeToExit())
 	{
