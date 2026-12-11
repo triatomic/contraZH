@@ -413,9 +413,9 @@ UnsignedInt ControlBar::calcBuildQueueRoomLeft(Object* obj, const ThingTemplate 
 }
 
 //-------------------------------------------------------------------------------------------------
-// ShigureUi 20/09/2026 calculate build limit but not more than SHIFT_CLICK_BATCH_SIZE
+// Account for pending purchases when capping the requested batch.
 //-------------------------------------------------------------------------------------------------
-UnsignedInt ControlBar::calcBuildLimitLeft(Player *player, const ThingTemplate *thing)
+UnsignedInt ControlBar::calcBuildLimitLeft(Player *player, const ThingTemplate *thing, UnsignedInt requested)
 {
 	if (!thing || !player)
 		return 0;
@@ -425,7 +425,7 @@ UnsignedInt ControlBar::calcBuildLimitLeft(Player *player, const ThingTemplate *
 	std::pair<std::multimap<ObjectID, BuildQueueCacheNode>::iterator, std::multimap<ObjectID, BuildQueueCacheNode>::iterator> pr;
 	pr = std::make_pair(m_multiSelectQueueCache.begin(), m_multiSelectQueueCache.end());
 
-	UnsignedInt limitLeft = SHIFT_CLICK_BATCH_SIZE;
+	UnsignedInt limitLeft = requested;
 
 	if (thing->getMaxSimultaneousOfType())
 	{
@@ -1154,13 +1154,27 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 
 			// the batch stops where the money or the per type limit runs out; canMakeUnit
 			// already vouched for the first unit
+#if RTS_ZEROHOUR
+			if (unitsToQueue == SHIFT_CLICK_BATCH_SIZE && whatToBuild->isKindOf(KINDOF_INFANTRY) &&
+				whatToBuild->isKindOf(KINDOF_HARVESTER) && whatToBuild->isKindOf(KINDOF_DOZER))
+			{
+				for (ObjectVector::const_iterator factory = okFactories.begin(); factory != okFactories.end(); ++factory)
+				{
+					if ((*factory)->isKindOf(KINDOF_FS_SUPPLY_CENTER))
+					{
+						unitsToQueue = 6;
+						break;
+					}
+				}
+			}
+#endif
 			const Int unitCost = whatToBuild->calcCostToBuild(player);
 			if (unitCost > 0)
 			{
 				unitsToQueue = MIN(unitsToQueue, (Int)(player->getMoney()->countMoney() / unitCost));
 			}
 
-			unitsToQueue = MIN(unitsToQueue, calcBuildLimitLeft(player, whatToBuild));
+			unitsToQueue = MIN(unitsToQueue, calcBuildLimitLeft(player, whatToBuild, unitsToQueue));
 
 			const Int unitFrames = whatToBuild->calcTimeToBuild(player);
 			for( Int queued = 0; queued < unitsToQueue; )
