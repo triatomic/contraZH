@@ -280,6 +280,19 @@ static CommandStatus doAttackMoveCommand( const CommandButton *command, const IC
 	if( draw == nullptr || draw->getObject() == nullptr )
 		return COMMAND_COMPLETE;
 
+#ifdef RTS_ZEROHOUR
+	Drawable *picked = TheTacticalView->pickDrawable(mouse, FALSE, PICK_TYPE_SELECTABLE);
+	Object *enemy = picked ? picked->getObject() : nullptr;
+	if (TheInGameUI->isExplicitAttackMoveTarget(enemy))
+	{
+		GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_DO_ATTACK_OBJECT);
+		msg->appendObjectIDArgument(enemy->getID());
+		msg->appendBooleanArgument(TheInGameUI->isInWaypointMode());
+		pickAndPlayUnitVoiceResponse(TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_DO_ATTACK_OBJECT);
+		return COMMAND_COMPLETE;
+	}
+#endif
+
 	// convert mouse point to world coords
 	Coord3D world;
 	if( !TheTacticalView->screenToTerrain( mouse, &world ) )
