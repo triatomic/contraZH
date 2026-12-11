@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Use the player color on the individually focused selection footprint
+
+The individual object focused through Tab or its selection portrait uses its player color. Other selected objects use white. Changing focus recolors the existing ground decal without changing its size or recreating it.

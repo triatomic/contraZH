@@ -51,6 +51,9 @@
 #include "Common/GameLOD.h"
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/ControlBar.h"
+#endif
 #include "GameClient/FXList.h"
 #include "GameClient/Shadow.h"
 #include "GameLogic/GameLogic.h"		// for real-time frame
@@ -2780,6 +2783,21 @@ void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 		transformMtx = &transformMtxLocal;
 	}
 
+#endif
+
+#ifdef RTS_ZEROHOUR
+	if (m_selectionDecal && m_selectionDecalFootprint && getDrawable()->isSelected())
+	{
+		const Object *owner = getDrawable()->getObject();
+		const Bool focused = owner && owner->getControllingPlayer() && TheControlBar &&
+			TheControlBar->getSmartSelectionFocusObject() == owner->getID();
+		const Color color = focused ? owner->getControllingPlayer()->getPlayerColor() : GameMakeColor(255, 255, 255, 255);
+		if (color != m_selectionDecalColor)
+		{
+			m_selectionDecalColor = color;
+			m_selectionDecal->setColor(color);
+		}
+	}
 #endif
 
 	// update whether or not we should be animating.
