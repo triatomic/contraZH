@@ -31,6 +31,7 @@ OVERLAY_OMITS = {
         "Window\\Menus\\LanGameOptionsMenu.wnd",
         "Data\\INI\\MappedImages\\HandCreated\\ZZ_GenOnline_MainMenuRuler.INI",
         "Art\\Textures\\GenOnline_MainMenuRuler.tga",
+        "Data\\INI\\Multiplayer\\ZZ_GenOnline_Colors12.INI",
     ),
 }
 

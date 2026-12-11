@@ -55,30 +55,6 @@ AsciiString GenOnlineLayoutForSlots(const char *layout, Int slots)
 
 Int GenOnlineColorCount(const GameInfo *game, Bool afterClose)
 {
-	const Int colors = TheMultiplayerSettings->getNumColors();
-	// Starting the game closes the open slots, so a prediction made before it sees only the occupied ones.
-	if (afterClose && game != nullptr)
-	{
-		for (Int i = 0; i < game->getSlotCount(); ++i)
-		{
-			const GameSlot *slot = game->getConstSlot(i);
-			if (slot != nullptr && slot->isOccupied() && (i >= GENONLINE_RETAIL_SLOTS || slot->getColor() >= GENONLINE_RETAIL_SLOTS))
-				return colors;
-		}
-		return min(colors, (Int)GENONLINE_RETAIL_SLOTS);
-	}
-	if (GenOnlineIsWideSlotCount(GenOnlineShownSlotCount(game)))
-		return colors;
-
-	// A colour past the retail eight picked while the extra rows were open stays selectable after they close.
-	if (game != nullptr)
-	{
-		for (Int i = 0; i < game->getSlotCount(); ++i)
-		{
-			const GameSlot *slot = game->getConstSlot(i);
-			if (slot != nullptr && slot->getColor() >= GENONLINE_RETAIL_SLOTS)
-				return colors;
-		}
-	}
-	return min(colors, (Int)GENONLINE_RETAIL_SLOTS);
+	// The colours are the mod's own, and every game offers them all.
+	return TheMultiplayerSettings->getNumColors();
 }

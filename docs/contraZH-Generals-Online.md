@@ -45,6 +45,8 @@ The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
 `LanGameOptionsMenu.wnd`, so those come from Contra's BIGs or loose files. The list is
 `OVERLAY_OMITS` in `pack_genonline_data.py`.
 * It also leaves out GenOnline's wide blue menu border (`ZZ_GenOnline_MainMenuRuler.INI` and its texture), so the menus keep Contra's border.
+* It leaves out GenOnline's player colour file (`ZZ_GenOnline_Colors12.INI`) too. The player colours are
+the 16 of Contra's `multiplayer.ini`, with Contra's own shades, and every game offers all of them.
 
 GenOnline keeps its settings in `%LOCALAPPDATA%\genonline\settings.client.json`, beside its login,
 logs and crash dumps.

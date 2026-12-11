@@ -83,7 +83,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - The Options screen is the fork's tabbed one. GenOnline's own pages (`option*` in `GenOnlineOptionsMenu.cpp`) run only when its layout is loaded, which `optionPagesLoaded` tells by `ButtonTabGameplay`. On the mod's layout the file fills the network section and the chat filter only, and `forkNetworkShowTab` switches the Online and LAN panels that `build/make_tabbed_options.py` writes.
 - `ArchiveFileSystem::loadIntoDirectoryTree` logs each archived file only with `ENABLE_FILESYSTEM_LOGGING`, as the OFF build does. GenOnline logs them always, which wrote 44,600 lines and 7 MB to `DebugLogFile.txt` at every launch.
 - `MAX_SLOTS` is 12 on the `GENONLINE` side. LAN and skirmish stay at 8 slots through `GameInfo::getSlotCount`, so the mod's 8 row layouts fit.
-- An 8 slot game offers the first eight colours of `multiplayer.ini`, as GenOnline has it (`GenOnlineColorCount`; user, 2026-12-11). Contra defines 16, so skirmish and LAN show Red to Green and leave out Aquamarine to Pink.
+- Player colours are the mod's `multiplayer.ini` list and every game offers all of them (user, 2026-12-11). `GenOnlineColorCount` returns the whole list, where GenOnline keeps an 8 slot game to the first eight. The Contra pack leaves out `ZZ_GenOnline_Colors12.INI`, which recolours eight retail colours by tooltip name and adds colours for 12 slot games (White, Grey, Teal and Brown in v2026.12.1; Magenta, Teal, Brown and Mint in rc.1). Contra's 16 colours cover 12 slots.
 
 ## Not taken from v2026.12.3-rc.1
 
@@ -141,7 +141,8 @@ Adapted to the fork's code:
 | `Common/LocalApiLive.cpp` | the lobby message always reports `vanilla_teams` as false |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
-| `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images out; docstring names the game folder as the pack's place |
+| `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
+| `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
