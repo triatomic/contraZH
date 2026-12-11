@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Make the individual focus visible in the unit health bar
+
+The health bar of the individually focused selected object grows three pixels taller. Its fill moves 22% toward white while retaining damage and player-color distinctions. The existing display preferences still apply.

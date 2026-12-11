@@ -6101,6 +6101,18 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		Real healthBoxHeight = max(3, healthBarRegion->hi.y - healthBarRegion->lo.y);
 		Real healthBoxOutlineSize = 1.0f;
 
+		if (isSelected() && TheGlobalData->m_selectionCircleEnabled && TheControlBar &&
+			TheControlBar->getSmartSelectionFocusObject() == obj->getID())
+		{
+			healthBoxHeight += 3.0f;
+			Real red, green, blue, alpha;
+			GameGetColorComponentsReal(color, &red, &green, &blue, &alpha);
+			const Real highlight = 0.22f;
+			color = GameMakeColor((red + (1.0f - red) * highlight) * 255.0f,
+				(green + (1.0f - green) * highlight) * 255.0f,
+				(blue + (1.0f - blue) * highlight) * 255.0f, 255);
+		}
+
 		// draw the health box outline
 		TheDisplay->drawOpenRect( healthBarRegion->lo.x, healthBarRegion->lo.y, healthBoxWidth, healthBoxHeight,
 															healthBoxOutlineSize, outlineColor );
