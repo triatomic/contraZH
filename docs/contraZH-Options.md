@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Draw queued action portraits over their map destinations
+
+Selected units show circular action pictures at their queued destinations. Ordinary active movement has no persistent marker. Shared orders draw once. Command pictures distinguish normal and air-only Guard. Enemy targets disappear in fog or stealth.

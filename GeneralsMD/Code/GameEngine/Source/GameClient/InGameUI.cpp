@@ -105,6 +105,7 @@
 #include "GameLogic/AIGuard.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CommandSequence.h"
+#include "GameClient/QueuedOrderPortrait.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Weapon.h"
@@ -6724,6 +6725,63 @@ Bool InGameUI::getFacingDragPreview( Coord3D *anchor, Real *angle, Bool *showArr
 //-------------------------------------------------------------------------------------------------
 /** This is called after the WindowManager has drawn the menus. */
 //-------------------------------------------------------------------------------------------------
+void InGameUI::drawQueuedWorldPortraits()
+{
+    if (!m_inputEnabled || !TheTacticalView || !TheCommandSequence || !TheControlBar || !TheMappedImageCollection ||
+        !ThePlayerList || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame() || isQuitMenuVisible() ||
+        (TheShell && TheShell->isShellActive()) || (TheWindowManager && TheWindowManager->hasActiveModalWindow()))
+    {
+        return;
+    }
+    Player *player = ThePlayerList->getLocalPlayer();
+    // TheSuperHackers @feature Inspect an owned unit's queued destinations directly on the battlefield.
+    int originX, originY;
+    TheTacticalView->getOrigin(&originX, &originY);
+    const Int right = originX + TheTacticalView->getWidth();
+    const Int bottom = originY + TheTacticalView->getHeight();
+    const Int radius = max(8, (Int)(12 * TheDisplay->getHeight() / 768));
+    std::set<std::pair<UnsignedInt, const Image *> > drawn;
+    std::map<std::pair<Int, Int>, Int> stacks;
+    const DrawableList *selected = getAllSelectedDrawables();
+    for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it)
+    {
+        Object *unit = (*it)->getObject();
+        if (!unit || unit->getControllingPlayer() != player || unit->isEffectivelyDead())
+        {
+            continue;
+        }
+        const UnsignedInt first = unit->getCurrentCommand();
+        for (UnsignedInt id = first, next = 0; id; id = next)
+        {
+            CommandSequence::OrderPortrait order;
+            next = TheCommandSequence->inspectOrder(unit, id, player, order);
+            if (!order.visible || !order.hasPosition || (id == first &&
+                (order.type == CommandSequence::COMMAND_DO_MOVETO || order.type == CommandSequence::COMMAND_DO_REVERSE_MOVETO)))
+            {
+                continue;
+            }
+            ICoord2D pos;
+            if (!TheTacticalView->worldToScreen(&order.position, &pos) || pos.x < originX + radius ||
+                pos.y < originY + 2 * radius + 5 || pos.x >= right - radius || pos.y >= bottom)
+            {
+                continue;
+            }
+            const Image *icon = queuedOrderPortrait(unit, order);
+            if (!drawn.insert(std::make_pair(id, icon)).second)
+            {
+                continue;
+            }
+            const Int stack = stacks[std::make_pair(pos.x / 8, pos.y / 8)]++;
+            const Int x = pos.x + stack * (2 * radius + 2);
+            if (x + radius < right)
+            {
+                TheDisplay->drawLine(x, pos.y-5, pos.x, pos.y, 1, 0xFFE0E0E0);
+                drawQueuedPortrait(icon, x, pos.y-radius-5, radius, 0xFFE0E0E0);
+            }
+        }
+    }
+}
+
 void InGameUI::postWindowDraw()
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
@@ -6737,6 +6795,8 @@ void InGameUI::postWindowDraw()
 		drawWindowNameOverlay();
 	}
 #endif
+
+	drawQueuedWorldPortraits();
 
 	Int hudOffsetX = 0;
 	Int hudOffsetY = 0;
