@@ -6090,7 +6090,8 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		flags |= AI::IGNORE_INSIGNIFICANT_BUILDINGS;
 	}
 
-	if( d->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings )
+	if ((d->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings) ||
+		(!calledDuringIdle && state == AI_ATTACK_MOVE_TO && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN))
 	{
 		flags |= AI::ATTACK_BUILDINGS;
 	}

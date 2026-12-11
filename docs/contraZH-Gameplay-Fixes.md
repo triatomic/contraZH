@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Let a player’s attack-move engage visible enemy buildings
+
+A human attack-move can acquire an eligible enemy building. Idle acquisition continues to use the unit’s AutoAcquireEnemiesWhenIdle settings. Existing weapon, line-of-sight and visibility checks still apply.
