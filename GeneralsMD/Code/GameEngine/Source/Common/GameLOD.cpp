@@ -531,11 +531,11 @@ void GameLODManager::applyStaticLODLevel(StaticGameLODLevel level)
 
 	if (TheGlobalData)
 	{
-		TheWritableGlobalData->m_maxParticleCount=lodInfo->m_maxParticleCount;
-		TheWritableGlobalData->m_useShadowVolumes=lodInfo->m_useShadowVolumes;
-		TheWritableGlobalData->m_useShadowDecals=lodInfo->m_useShadowDecals;
+		GlobalData::setInAllOverrides( &GlobalData::m_maxParticleCount, lodInfo->m_maxParticleCount );
+		GlobalData::setInAllOverrides( &GlobalData::m_useShadowVolumes, lodInfo->m_useShadowVolumes );
+		GlobalData::setInAllOverrides( &GlobalData::m_useShadowDecals, lodInfo->m_useShadowDecals );
 
-		TheWritableGlobalData->m_textureReductionFactor = requestedTextureReduction;
+		GlobalData::setInAllOverrides( &GlobalData::m_textureReductionFactor, requestedTextureReduction );
 
 		//Check if shadow state changed
 		if (m_currentStaticLOD == STATIC_GAME_LOD_UNKNOWN	||
@@ -549,9 +549,9 @@ void GameLODManager::applyStaticLODLevel(StaticGameLODLevel level)
 			}
 		}
 
-		TheWritableGlobalData->m_useCloudMap=lodInfo->m_useCloudMap;
-		TheWritableGlobalData->m_useLightMap=lodInfo->m_useLightMap;
-		TheWritableGlobalData->m_showSoftWaterEdge=lodInfo->m_showSoftWaterEdge;
+		GlobalData::setInAllOverrides( &GlobalData::m_useCloudMap, lodInfo->m_useCloudMap );
+		GlobalData::setInAllOverrides( &GlobalData::m_useLightMap, lodInfo->m_useLightMap );
+		GlobalData::setInAllOverrides( &GlobalData::m_showSoftWaterEdge, lodInfo->m_showSoftWaterEdge );
 		//Check if shoreline blending mode has changed
 		if (m_currentStaticLOD == STATIC_GAME_LOD_UNKNOWN || lodInfo->m_showSoftWaterEdge != prevLodInfo->m_showSoftWaterEdge)
 		{
@@ -559,15 +559,15 @@ void GameLODManager::applyStaticLODLevel(StaticGameLODLevel level)
 				TheTerrainVisual->setShoreLineDetail();
 		}
 
-		TheWritableGlobalData->m_maxTankTrackEdges=lodInfo->m_maxTankTrackEdges;
-		TheWritableGlobalData->m_maxTankTrackOpaqueEdges=lodInfo->m_maxTankTrackOpaqueEdges;
-		TheWritableGlobalData->m_maxTankTrackFadeDelay=lodInfo->m_maxTankTrackFadeDelay;
-		TheWritableGlobalData->m_useTreeSway=lodInfo->m_useTreeSway;
-		TheWritableGlobalData->m_useDrawModuleLOD=!lodInfo->m_useBuildupScaffolds;
-		TheWritableGlobalData->m_useHeatEffects=lodInfo->m_useHeatEffects;
-		TheWritableGlobalData->m_enableDynamicLOD = lodInfo->m_enableDynamicLOD;
-		TheWritableGlobalData->m_useFpsLimit = lodInfo->m_useFpsLimit;
-		TheWritableGlobalData->m_useTrees = requestedTrees;
+		GlobalData::setInAllOverrides( &GlobalData::m_maxTankTrackEdges, lodInfo->m_maxTankTrackEdges );
+		GlobalData::setInAllOverrides( &GlobalData::m_maxTankTrackOpaqueEdges, lodInfo->m_maxTankTrackOpaqueEdges );
+		GlobalData::setInAllOverrides( &GlobalData::m_maxTankTrackFadeDelay, lodInfo->m_maxTankTrackFadeDelay );
+		GlobalData::setInAllOverrides( &GlobalData::m_useTreeSway, lodInfo->m_useTreeSway );
+		GlobalData::setInAllOverrides( &GlobalData::m_useDrawModuleLOD, !lodInfo->m_useBuildupScaffolds );
+		GlobalData::setInAllOverrides( &GlobalData::m_useHeatEffects, lodInfo->m_useHeatEffects );
+		GlobalData::setInAllOverrides( &GlobalData::m_enableDynamicLOD, lodInfo->m_enableDynamicLOD );
+		GlobalData::setInAllOverrides( &GlobalData::m_useFpsLimit, lodInfo->m_useFpsLimit );
+		GlobalData::setInAllOverrides( &GlobalData::m_useTrees, requestedTrees );
 		// GameData is the baseline a detail level can only add to, and re-enabling costs a mesh cache rebuild
 		const Bool skipSort = lodInfo->m_skipTranslucencySort || TheGlobalData->m_skipTranslucencySort;
 		if (WW3D::Is_Sorting_Enabled() == skipSort)
