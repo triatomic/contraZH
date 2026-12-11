@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep captured technology buildings as attack-move fallback targets
+
+Human-controlled units skip enemy-owned technology structures during ordinary automatic acquisition. Attack-move first looks for another eligible enemy, then considers a captured tech structure. Direct attack orders still target the selected structure. Computer-controlled players retain their configured targeting.

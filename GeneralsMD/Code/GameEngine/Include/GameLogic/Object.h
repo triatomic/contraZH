@@ -310,6 +310,7 @@ public:
 
 	inline Bool isCaptured() const { return BitIsSet(m_privateStatus, CAPTURED); }
 	void setCaptured(Bool isCaptured);
+	Bool isNeutralTechStructure() const;
 
 	inline const GeometryInfo& getGeometryInfo() const { return m_geometryInfo; }
 	void setGeometryInfo(const GeometryInfo& geom);

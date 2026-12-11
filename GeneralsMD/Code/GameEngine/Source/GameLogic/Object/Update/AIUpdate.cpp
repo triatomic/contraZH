@@ -5841,6 +5841,15 @@ void AIUpdateInterface::setLoadFactors(Real speed, Real turnRate, Real accel, Re
 
 
 //----------------------------------------------------------------------------------------------
+class PartitionFilterExcludeTechBuildings : public PartitionFilter
+{
+public:
+	virtual Bool allow(Object *target) override { return !target->isNeutralTechStructure(); }
+#if defined(RTS_DEBUG)
+	virtual const char *debugGetName() override { return "PartitionFilterExcludeTechBuildings"; }
+#endif
+};
+
 class PartitionFilterAttackMoveAircraft : public PartitionFilter
 {
 public:
@@ -6019,6 +6028,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		}
 
 		if (teamVictim && getAttitude() >= ATTITUDE_NORMAL &&
+			(obj->getControllingPlayer()->getPlayerType() != PLAYER_HUMAN || !teamVictim->isNeutralTechStructure()) &&
 			(!requireAircraftInRange || attackMoveAircraft.allow(teamVictim)))
 		{
 			return teamVictim;
@@ -6140,9 +6150,20 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		Matrix3D::Rotate_Vector(*obj->getTransformMatrix(), localAim.Get_X_Vector(), &aimDirection);
 	}
 
-	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
-		requireAircraftInRange ? &attackMoveAircraft : nullptr,
-		scan == TARGET_ACQUISITION_AIM ? &aimDirection : nullptr, scanningTurret);
+	const Bool preferOtherTargets = state == AI_ATTACK_MOVE_TO && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN;
+	PartitionFilterExcludeTechBuildings excludeTech;
+	PartitionFilter *filter = requireAircraftInRange ? &attackMoveAircraft : nullptr;
+	if (preferOtherTargets)
+	{
+		filter = &excludeTech;
+		flags |= AI::ATTACK_BUILDINGS;
+	}
+	const Vector3 *aim = scan == TARGET_ACQUISITION_AIM ? &aimDirection : nullptr;
+	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(), filter, aim, scanningTurret);
+	if (!newVictim && preferOtherTargets)
+	{
+		newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(), nullptr, aim, scanningTurret);
+	}
 
 /*
 DEBUG_LOG(("GNMT frame %d: %s %08lx (con %s %08lx) uses range %f, flags %08lx, %s finds %s %08lx",

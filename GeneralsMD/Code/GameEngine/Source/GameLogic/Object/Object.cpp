@@ -2412,6 +2412,24 @@ void Object::setEffectivelyDead(Bool dead)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Object::isNeutralTechStructure() const
+{
+	if (!isKindOf(KINDOF_STRUCTURE))
+	{
+		return FALSE;
+	}
+	if (isKindOf(KINDOF_TECH_BUILDING))
+	{
+		return TRUE;
+	}
+	if (!isKindOf(KINDOF_CAPTURABLE))
+	{
+		return FALSE;
+	}
+	const AsciiString &side = getTemplate()->getDefaultOwningSide();
+	return side.compareNoCase("Tech") == 0 || side.compareNoCase("Civilian") == 0;
+}
+
 void Object::setCaptured(Bool isCaptured)
 {
 	if (isCaptured)
