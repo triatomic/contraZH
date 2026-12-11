@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Fit multi-selection portraits inside the right HUD grid
+
+In Zero Hour the right selection panel fits the complete set of selectable portraits in left-to-right rows. Integer cell boundaries avoid gaps, including the last full row. More than sixteen portraits can be displayed. Single-object selection keeps its normal portrait, queue and upgrades. Schemes with no suitable right panel keep the existing row.

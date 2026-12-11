@@ -336,7 +336,7 @@ Bool ControlBar::getCameoRowHousing( IRegion2D *housing, Bool *closed ) const
 {
 	GameWindow *commandWindow = m_contextParent[ CP_COMMAND ] ? m_contextParent[ CP_COMMAND ] : m_contextParent[ CP_MASTER ];
 	Coord2D scale;
-	if( commandWindow == nullptr || findFramePart( &scale ) == nullptr )
+	if( hasRightSelectionGrid() || commandWindow == nullptr || findFramePart( &scale ) == nullptr )
 	{
 		return FALSE;
 	}
@@ -577,19 +577,8 @@ UnsignedInt ControlBar::getCameoRowStatus() const
 /** A top level row of small cameos, hidden, with one based slots in the button data so an
 	* unset payload never reads as slot zero. */
 //-------------------------------------------------------------------------------------------------
-GameWindow *ControlBar::createCameoRow( GameWinSystemFunc systemFunc, Int slotCount, Bool rightClick, const ICoord2D &buttonSize, GameWindow **buttons )
+GameWindow *ControlBar::createCameoButton(GameWindow *parent, Int index, Bool rightClick, const ICoord2D &buttonSize)
 {
-	const Int stride = buttonSize.x + CAMEO_ROW_GAP;
-
-	const UnsignedInt parentStatus = getCameoRowStatus() | WIN_STATUS_SEE_THRU;
-	GameWindow *parent = TheWindowManager->winCreate( nullptr, parentStatus, 0, 0,
-		slotCount * stride - CAMEO_ROW_GAP, buttonSize.y, systemFunc );
-	if( parent == nullptr )
-	{
-		return nullptr;
-	}
-	parent->winSetInputFunc( CameoRowInput );
-
 	GameWindow *commandButton = m_commandWindows[ 0 ];
 	GameFont *font = commandButton ? commandButton->winGetFont() : nullptr;
 	if( font == nullptr )
@@ -608,44 +597,60 @@ GameWindow *ControlBar::createCameoRow( GameWinSystemFunc systemFunc, Int slotCo
 	const Color dropColor = GameMakeColor( 0, 0, 0, 255 );
 	const UnsignedInt rightClickStatus = rightClick ? WIN_STATUS_RIGHT_CLICK : 0;
 
-	for( Int i = 0; i < slotCount; i++ )
+	WinInstanceData instData;
+	instData.init();
+	instData.m_style = GWS_PUSH_BUTTON | GWS_MOUSE_TRACK;
+	// the button input reads the right click flag off the instance data, not the window
+	instData.m_status = rightClickStatus;
+
+	GameWindow *button = TheWindowManager->gogoGadgetPushButton( parent,
+		WIN_STATUS_ENABLED | WIN_STATUS_IMAGE | WIN_STATUS_USE_OVERLAY_STATES |
+		WIN_STATUS_COUNT_BADGE | WIN_STATUS_HIDDEN | rightClickStatus,
+		index * (buttonSize.x + CAMEO_ROW_GAP), 0, buttonSize.x, buttonSize.y,
+		&instData, font, FALSE );
+	if( button == nullptr )
 	{
-		WinInstanceData instData;
-		instData.init();
-		instData.m_style = GWS_PUSH_BUTTON | GWS_MOUSE_TRACK;
-		// the button input reads the right click flag off the instance data, not the window
-		instData.m_status = rightClickStatus;
-
-		GameWindow *button = TheWindowManager->gogoGadgetPushButton( parent,
-			WIN_STATUS_ENABLED | WIN_STATUS_IMAGE | WIN_STATUS_USE_OVERLAY_STATES |
-			WIN_STATUS_COUNT_BADGE | WIN_STATUS_HIDDEN | rightClickStatus,
-			i * stride, 0, buttonSize.x, buttonSize.y,
-			&instData, font, FALSE );
-		if( button == nullptr )
-		{
-			continue;
-		}
-
-		GadgetButtonSetData( button, (void *)(size_t)( i + 1 ) );
-		button->winSetFont( font );
-		if( commandButton )
-		{
-			button->winSetEnabledTextColors( commandButton->winGetEnabledTextColor(), commandButton->winGetEnabledTextBorderColor() );
-			button->winSetHiliteTextColors( commandButton->winGetHiliteTextColor(), commandButton->winGetHiliteTextBorderColor() );
-			button->winSetDisabledTextColors( commandButton->winGetDisabledTextColor(), commandButton->winGetDisabledTextBorderColor() );
-		}
-		else
-		{
-			button->winSetEnabledTextColors( textColor, dropColor );
-			button->winSetHiliteTextColors( textColor, dropColor );
-			button->winSetDisabledTextColors( textColor, dropColor );
-		}
-		s_cameoBaseDraw = button->winGetDrawFunc();
-		button->winSetDrawFunc( CameoDraw );
-		GadgetButtonSetAltSound( button, "GUICommandBarClick" );
-
-		buttons[ i ] = button;
+		return nullptr;
 	}
+
+	GadgetButtonSetData( button, (void *)(size_t)( index + 1 ) );
+	button->winSetFont( font );
+	if( commandButton )
+	{
+		button->winSetEnabledTextColors( commandButton->winGetEnabledTextColor(), commandButton->winGetEnabledTextBorderColor() );
+		button->winSetHiliteTextColors( commandButton->winGetHiliteTextColor(), commandButton->winGetHiliteTextBorderColor() );
+		button->winSetDisabledTextColors( commandButton->winGetDisabledTextColor(), commandButton->winGetDisabledTextBorderColor() );
+	}
+	else
+	{
+		button->winSetEnabledTextColors( textColor, dropColor );
+		button->winSetHiliteTextColors( textColor, dropColor );
+		button->winSetDisabledTextColors( textColor, dropColor );
+	}
+	s_cameoBaseDraw = button->winGetDrawFunc();
+	button->winSetDrawFunc( CameoDraw );
+	GadgetButtonSetAltSound( button, "GUICommandBarClick" );
+
+	return button;
+}
+
+GameWindow *ControlBar::createCameoRow( GameWinSystemFunc systemFunc, Int slotCount, Bool rightClick, const ICoord2D &buttonSize, GameWindow **buttons )
+{
+	const Int stride = buttonSize.x + CAMEO_ROW_GAP;
+
+	const UnsignedInt parentStatus = getCameoRowStatus() | WIN_STATUS_SEE_THRU;
+	GameWindow *parent = TheWindowManager->winCreate( nullptr, parentStatus, 0, 0,
+		slotCount * stride - CAMEO_ROW_GAP, buttonSize.y, systemFunc );
+	if( parent == nullptr )
+	{
+		return nullptr;
+	}
+	parent->winSetInputFunc( CameoRowInput );
+
+	for (Int i = 0; i < slotCount; ++i)
+    {
+        buttons[i] = createCameoButton(parent, i, rightClick, buttonSize);
+    }
 	return parent;
 }
 
@@ -684,7 +689,7 @@ void ControlBar::initSmartSelectionBar( const ICoord2D &commandButtonSize )
 		m_cameoRowBlocker->winSetTooltipFunc( CameoRowBlockerTooltip );
 	}
 
-	m_smartSelectionParent = createCameoRow( SmartSelectionBarSystem, MAX_SMART_SELECTION_BUTTONS, TRUE, m_smartSelectionButtonSize, m_smartSelectionButtons );
+	m_smartSelectionParent = createCameoRow( SmartSelectionBarSystem, MAX_SMART_SELECTION_BUTTONS, TRUE, m_smartSelectionButtonSize, m_smartSelectionButtons.data() );
 	for( Int i = 0; i < MAX_SMART_SELECTION_BUTTONS; i++ )
 	{
 		if( m_smartSelectionButtons[ i ] )
@@ -706,10 +711,7 @@ void ControlBar::destroySmartSelectionBar()
 		TheWindowManager->winDestroy( m_smartSelectionParent );
 	}
 	m_smartSelectionParent = nullptr;
-	for( Int i = 0; i < MAX_SMART_SELECTION_BUTTONS; i++ )
-	{
-		m_smartSelectionButtons[ i ] = nullptr;
-	}
+	m_smartSelectionButtons.assign(MAX_SMART_SELECTION_BUTTONS, nullptr);
 	destroyCommandGroupBar();
 	destroyBuildQueueBar();
 	if( m_cameoRowBlocker )
@@ -729,7 +731,7 @@ void ControlBar::resetSmartSelection()
 	m_smartSelectionActive = -1;
 	updateFocusGroup();
 	// the row hides without a refresh pass, so the rank overlays are cleared here
-	for( Int i = 0; i < MAX_SMART_SELECTION_BUTTONS; i++ )
+	for( size_t i = 0; i < m_smartSelectionButtons.size(); ++i )
 	{
 		GadgetButtonDrawOverlayImage( m_smartSelectionButtons[ i ], nullptr );
 	}
@@ -816,6 +818,15 @@ Bool ControlBar::isIndexSmartSelectionFocused( Int groupIndex ) const
 /** Runs whenever the UI is marked dirty, which is far more often than the selection changes,
 	* so the entries are rebuilt into a local and the row only repainted when they differ. */
 //-------------------------------------------------------------------------------------------------
+Bool ControlBar::hasRightSelectionGrid() const
+{
+#ifdef RTS_ZEROHOUR
+    return TheGlobalData->m_smartSelection && !m_isObserverCommandBar && m_rightHUDWindow && m_rightHUDUnitSelectParent;
+#else
+    return FALSE;
+#endif
+}
+
 void ControlBar::populateSmartSelection()
 {
 	if( m_smartSelectionParent == nullptr )
@@ -850,7 +861,7 @@ void ControlBar::populateSmartSelection()
 		}
 		if( g == groups.size() )
 		{
-			if( g >= MAX_SMART_SELECTION_BUTTONS )
+			if( !hasRightSelectionGrid() && g >= MAX_SMART_SELECTION_BUTTONS )
 			{
 				continue;
 			}
@@ -871,7 +882,7 @@ void ControlBar::populateSmartSelection()
 		SmartSelectionGroup group = groups[ 0 ];
 		group.count = 1;
 		groups.clear();
-		for( DrawableListCIt it = selected->begin(); it != selected->end() && groups.size() < MAX_SMART_SELECTION_BUTTONS; ++it )
+		for( DrawableListCIt it = selected->begin(); it != selected->end() && (hasRightSelectionGrid() || groups.size() < MAX_SMART_SELECTION_BUTTONS); ++it )
 		{
 			Object *obj = getSmartSelectionObject( *it );
 			if( obj )
@@ -935,7 +946,9 @@ void ControlBar::updateSmartSelection()
 	updateBuildQueueBar();
 
 	GameWindow *master = m_contextParent[ CP_MASTER ];
-	if( master == nullptr || master->winIsHidden() || m_smartSelectionGroups.empty() )
+	if( master == nullptr || master->winIsHidden() || m_smartSelectionGroups.empty() ||
+        (hasRightSelectionGrid() && (TheInGameUI->getSelectCount() < 2 || TheWindowManager->isHidden(m_rightHUDWindow) ||
+        TheInGameUI->isQuitMenuVisible())))
 	{
 		if( !m_smartSelectionParent->winIsHidden() )
 		{
@@ -945,53 +958,100 @@ void ControlBar::updateSmartSelection()
 		return;
 	}
 
-	// the bar's parent window starts well above its visible frame, so the layout anchors to the
-	// command grid, whose top sits at the frame
-	const CameoRowLayout layout = getCameoRowLayout();
-	const Int cameoHeight = m_smartSelectionButtonSize.y;
-	Int rowY = getCameoStackBottom( layout ) - cameoHeight;
-
-	// the money display and the power bar rise out of a bare frame, so a row that would run into
-	// one lifts above it; the second pass catches a window the first lift moved the row into
-	if( !layout.housed )
+	if (hasRightSelectionGrid())
 	{
-		const Int rowRight = layout.cameoLeft + getCameoRowWidth( (Int)m_smartSelectionGroups.size() );
-		GameWindow *obstacles[] = { m_smartSelectionMoneyWindow, m_smartSelectionPowerWindow };
-		// the money housing slopes out about a cameo's width left of the money text
-		const Int margins[] = { m_smartSelectionButtonSize.x, 0 };
-		for( Int pass = 0; pass < 2; pass++ )
+		ICoord2D gridPos, gridSize;
+		m_rightHUDWindow->winGetScreenPosition(&gridPos.x, &gridPos.y);
+		m_rightHUDWindow->winGetSize(&gridSize.x, &gridSize.y);
+		if (gridSize.x <= 0 || gridSize.y <= 0)
 		{
-			for( Int i = 0; i < (Int)ARRAY_SIZE( obstacles ); i++ )
+			m_smartSelectionParent->winHide(TRUE);
+			return;
+		}
+		const Int count = (Int)m_smartSelectionGroups.size();
+		Int columns = 1;
+		Int cellHeight = 1;
+		for( ; columns <= count; ++columns )
+		{
+			const Int rows = (count + columns - 1) / columns;
+			cellHeight = __max(1, (gridSize.x / columns) * m_smartSelectionButtonSize.y / m_smartSelectionButtonSize.x);
+			if( rows * cellHeight <= gridSize.y )
 			{
-				GameWindow *obstacle = obstacles[ i ];
-				if( obstacle == nullptr || obstacle->winIsHidden() )
-				{
-					continue;
-				}
-				ICoord2D pos, size;
-				obstacle->winGetScreenPosition( &pos.x, &pos.y );
-				obstacle->winGetSize( &size.x, &size.y );
-				const Bool besideRow = rowRight > pos.x - margins[ i ] && layout.cameoLeft < pos.x + size.x;
-				const Bool levelWithRow = pos.y < rowY + cameoHeight + CAMEO_ROW_GAP && pos.y + size.y > rowY;
-				if( besideRow && levelWithRow )
-				{
-					rowY = pos.y - CAMEO_ROW_GAP - cameoHeight;
-				}
+				break;
+			}
+		}
+		columns = __min(columns, count);
+		const Int rows = (count + columns - 1) / columns;
+		const Int contentHeight = gridSize.y / cellHeight == rows ? gridSize.y : rows * cellHeight;
+		m_smartSelectionParent->winSetPosition(gridPos.x, gridPos.y);
+		m_smartSelectionParent->winSetSize(gridSize.x, gridSize.y);
+		m_rightHUDUnitSelectParent->winHide(TRUE);
+		if (m_contextParent[CP_BUILD_QUEUE])
+		{
+			m_contextParent[CP_BUILD_QUEUE]->winHide(TRUE);
+		}
+		m_rightHUDWindow->winSetStatus(WIN_STATUS_IMAGE);
+		for (Int i = 0; i < count; ++i)
+		{
+			if (m_smartSelectionButtons[i])
+			{
+				const Int column = i % columns;
+				const Int row = i / columns;
+				const Int left = column * gridSize.x / columns;
+				const Int top = row * contentHeight / rows;
+				const Int slotWidth = (column + 1) * gridSize.x / columns - left;
+				const Int slotHeight = (row + 1) * contentHeight / rows - top;
+				m_smartSelectionButtons[i]->winSetPosition(left, top);
+				m_smartSelectionButtons[i]->winSetSize(slotWidth, slotHeight);
 			}
 		}
 	}
+	else
+	{
+		// the bar's parent window starts well above its visible frame, so the layout anchors to the
+		// command grid, whose top sits at the frame
+		const CameoRowLayout layout = getCameoRowLayout();
+		const Int cameoHeight = m_smartSelectionButtonSize.y;
+		Int rowY = getCameoStackBottom( layout ) - cameoHeight;
 
-	m_smartSelectionParent->winSetPosition( layout.cameoLeft, rowY );
+		// the money display and the power bar rise out of a bare frame, so a row that would run into
+		// one lifts above it; the second pass catches a window the first lift moved the row into
+		if( !layout.housed )
+		{
+			const Int rowRight = layout.cameoLeft + getCameoRowWidth( (Int)m_smartSelectionGroups.size() );
+			GameWindow *obstacles[] = { m_smartSelectionMoneyWindow, m_smartSelectionPowerWindow };
+			// the money housing slopes out about a cameo's width left of the money text
+			const Int margins[] = { m_smartSelectionButtonSize.x, 0 };
+			for( Int pass = 0; pass < 2; pass++ )
+			{
+				for( Int i = 0; i < (Int)ARRAY_SIZE( obstacles ); i++ )
+				{
+					GameWindow *obstacle = obstacles[ i ];
+					if( obstacle == nullptr || obstacle->winIsHidden() )
+					{
+						continue;
+					}
+					ICoord2D pos, size;
+					obstacle->winGetScreenPosition( &pos.x, &pos.y );
+					obstacle->winGetSize( &size.x, &size.y );
+					const Bool besideRow = rowRight > pos.x - margins[ i ] && layout.cameoLeft < pos.x + size.x;
+					const Bool levelWithRow = pos.y < rowY + cameoHeight + CAMEO_ROW_GAP && pos.y + size.y > rowY;
+					if( besideRow && levelWithRow )
+					{
+						rowY = pos.y - CAMEO_ROW_GAP - cameoHeight;
+					}
+				}
+			}
+		}
+
+		m_smartSelectionParent->winSetPosition( layout.cameoLeft, rowY );
+	}
 	m_smartSelectionParent->winHide( FALSE );
 	updateCameoRowBlocker();
 
 	// a cameo for a type wears the best rank among its members, so one pass over the selection
 	// feeds every cameo, and a rank gained under an unchanged selection still lands
-	VeterancyLevel bestLevel[ MAX_SMART_SELECTION_BUTTONS ];
-	for( size_t g = 0; g < m_smartSelectionGroups.size(); g++ )
-	{
-		bestLevel[ g ] = LEVEL_INVALID;
-	}
+	std::vector<VeterancyLevel> bestLevel(m_smartSelectionGroups.size(), LEVEL_INVALID);
 	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
 	for( DrawableListCIt it = selected->begin(); it != selected->end(); ++it )
 	{
@@ -1052,8 +1112,17 @@ void ControlBar::updateSmartSelection()
 void ControlBar::refreshSmartSelectionButtons()
 {
 	const size_t groupCount = m_smartSelectionGroups.size();
+    while (m_smartSelectionButtons.size() < groupCount)
+    {
+        GameWindow *card = createCameoButton(m_smartSelectionParent, (Int)m_smartSelectionButtons.size(), TRUE, m_smartSelectionButtonSize);
+        if (card)
+        {
+            GadgetButtonEnableCheckLike(card, TRUE, FALSE);
+        }
+        m_smartSelectionButtons.push_back(card);
+    }
 
-	for( Int i = 0; i < MAX_SMART_SELECTION_BUTTONS; i++ )
+	for( size_t i = 0; i < m_smartSelectionButtons.size(); ++i )
 	{
 		GameWindow *button = m_smartSelectionButtons[ i ];
 		if( button == nullptr )
