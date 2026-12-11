@@ -488,7 +488,9 @@ click brings it back. The button turns green while the player talks and shows a 
 muted. It appears only for a player whose game has voice chat. A mute lasts until the game closes.
 * The voice chat key is **Voice chat (hold)** on the Hotkeys screen, `VOICE_TALK` in `Hotkeys.ini`.
 The default is V. Its modifier keys must be held, and other held modifiers do not block it. A
-mouse button works as this key too. V still types into a chat line that has the focus, and it
+mouse button works as this key too. While a chat line or another text field has the focus, a talk
+key that writes a letter only writes it and does not open the microphone, until the key is
+released. A key with Ctrl or Alt, a function key and a mouse button still talk while you type. V
 still presses a command button whose hotkey is V.
 * The players who talk show at the left edge of the screen, one line per player in the player's
 house color, as the first 7 characters of the name with the army in brackets.
