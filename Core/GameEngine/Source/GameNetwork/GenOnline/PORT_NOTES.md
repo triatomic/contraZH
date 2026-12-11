@@ -143,6 +143,7 @@ Adapted to the fork's code:
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
 | `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game |
+| `GenOnline/tools/genonline_cursor.py`, `GenOnline_Cursor.ini`, the `GENONLINE` cursor names in `Mouse.cpp` | the shell's move cross is `MouseCursor ShellMove`. GenOnline names it `Move`, the name of the unit move order cursor, so its block replaced that cursor's art and the shell cursor stayed undefined |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |

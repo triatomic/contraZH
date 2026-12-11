@@ -1467,7 +1467,7 @@ Int Mouse::getCursorIndex(const AsciiString& name)
 #if defined(GENONLINE)
 		"Hand",
 		"Text",
-		"Move",
+		"ShellMove",	// "Move" above is the unit move order cursor
 		"ResizeHorizontal",
 		"ResizeVertical",
 #endif
