@@ -848,3 +848,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Wait one second before opening Zero Hour hover cards
+
+Command and world hover cards open after a stationary one-second hover. Moving to another command starts a new wait. Script debugging keeps its instant world tooltip.

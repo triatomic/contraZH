@@ -771,9 +771,13 @@ void Mouse::createStreamMessages()
 	msg->appendPixelArgument( m_currMouse.pos );
 	msg->appendIntegerArgument( TheKeyboard->getModifierFlags() );
 
+#ifdef RTS_ZEROHOUR
+	Int delay = 1000;
+#else
   Int delay = m_tooltipDelayTime;
   if(m_tooltipDelay >= 0 )
      delay = m_tooltipDelay;
+#endif
 	if( TheGlobalData->m_scriptDebug )
 	{
 		//No delay while scriptdebugging!
