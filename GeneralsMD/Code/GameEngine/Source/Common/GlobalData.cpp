@@ -1776,8 +1776,8 @@ GlobalData::GlobalData()
 	m_houseColorMode = HouseColorMode_Default;
 	m_buildTimerDisplayMode = BuildTimerDisplayMode_Default;
 	m_castMode = CastMode_Default;
-	m_selectionCircleEnabled = FALSE;
-	m_defensesRangeCircle = FALSE;
+	m_selectionCircleEnabled = TRUE;
+	m_defensesRangeCircle = TRUE;
 	m_queueBar = FALSE;
 	m_objectDecalsEnabled = TRUE;
 	m_smartPips = FALSE;

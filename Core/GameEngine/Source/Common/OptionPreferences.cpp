@@ -391,21 +391,22 @@ Bool OptionPreferences::getGridHotkeyUnitOrders(void) const
 // every selected object.
 Bool OptionPreferences::getSelectionCircleEnabled(void) const
 {
-	OptionPreferences::const_iterator it = find("SelectionCircle");
-	if (it == end())
-		return FALSE;
-
-	if (stricmp(it->second.str(), "yes") == 0) {
-		return TRUE;
-	}
-	return FALSE;
+#ifdef RTS_ZEROHOUR
+	return getBool("SelectionCircle", TRUE);
+#else
+	return getBool("SelectionCircle", FALSE);
+#endif
 }
 
 // TheSuperHackers @feature Options.ini: DefensesRangeCircle = Yes rings the attack range of an
 // armed structure while it is being placed.
 Bool OptionPreferences::getDefensesRangeCircleEnabled(void) const
 {
+#ifdef RTS_ZEROHOUR
+	return getBool("DefensesRangeCircle", TRUE);
+#else
 	return getBool("DefensesRangeCircle", FALSE);
+#endif
 }
 
 Bool OptionPreferences::getQueueBarEnabled(void) const
