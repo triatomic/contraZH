@@ -5909,7 +5909,7 @@ Object *AIUpdateInterface::getHigherPriorityAircraft(const Object *groundTarget)
 /**
  * Return the next object that our mood suggests we should attack.
  */
-Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret )
+Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret, const Coord3D *attackDestination )
 {
 	Object *obj = getObject();
 
@@ -6111,6 +6111,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		)
 	{
 		flags |= AI::UNFOGGED;
+	}
+
+	// Scripted priority lists keep the native priority and aim-direction rules.
+	if (attackDestination && TheGlobalData->m_smartAttackMove &&
+		obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN &&
+		(!getAttackInfo() || getAttackInfo() == TheScriptEngine->getDefaultAttackInfo()))
+	{
+		return TheAI->findAttackMoveTarget(obj, *attackDestination, rangeToFindWithin);
 	}
 
 	const TargetAcquisitionScanType scan = d->m_targetAcquisitionScan == TARGET_ACQUISITION_INHERIT ?
