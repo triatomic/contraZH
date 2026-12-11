@@ -1107,7 +1107,7 @@ public:
 	UnsignedInt getFieldParticleCount()     const { return m_fieldParticleCount; }
 	UnsignedInt getUpdateCount()            const { return m_updateCount; }	///< particle updates run so far, which paces what changes once per update
 #if defined(GENONLINE)
-	UnsignedInt getSkippedBaseFrames()      const { return m_skippedBaseFrames; }
+	UnsignedInt getParticleStepFrame() const { return m_particleBaseFrame - m_skippedBaseFrames; } ///< base frame count of the particle steps actually taken
 #endif
 
 	UnsignedInt getParticleSystemCount() const { return m_particleSystemCount; }
@@ -1150,7 +1150,7 @@ protected:
 	UnsignedInt m_updateCount;
 #if defined(GENONLINE)
 	UnsignedInt m_particleBaseFrame; ///< logic base frame of the last particle step
-	UnsignedInt m_skippedBaseFrames; ///< base frames between the last two particle steps
+	UnsignedInt m_skippedBaseFrames; ///< base frames the logic ran ahead without a particle step
 	Bool m_hasParticleBaseFrame;
 #endif
 

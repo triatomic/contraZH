@@ -335,7 +335,7 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 	m_createTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-	m_createTimestamp = TheGameLogic->getFrameLegacy();
+	m_createTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 	m_createTimestamp = TheGameClient->getFrame();
 #endif
@@ -467,20 +467,7 @@ Bool Particle::update()
 	m_accel.y = 0.0f;
 	m_accel.z = 0.0f;
 
-#if defined(GENONLINE)
-	UnsignedInt frameCount = getElapsedFrames();
-
-	// An age counts steps, so base frames that passed without a particle step move the creation forward.
-	const UnsignedInt skippedFrames = TheParticleSystemManager->getSkippedBaseFrames();
-	if (skippedFrames > 0 && frameCount > 0)
-	{
-		const UnsignedInt takenFrames = min( skippedFrames, frameCount - 1 );
-		m_createTimestamp += takenFrames;
-		frameCount -= takenFrames;
-	}
-#else
 	const UnsignedInt frameCount = getElapsedFrames();
-#endif
 
 	// TheSuperHackers @info Skip the rest of the logic update on the creation frame. No render update has
 	// integrated this particle yet, so its rates must stay at their initial values for this frame, and testing
@@ -712,8 +699,8 @@ UnsignedInt Particle::getElapsedFrames() const
 	return TheGameLogic->getFrame() - m_createTimestamp;
 #else
 #if defined(GENONLINE)
-	// update() steps on the logic base frame, so an age counted on it matches the steps a particle has taken.
-	return TheGameLogic->getFrameLegacy() - m_createTimestamp;
+	// GenOnline @bugfix arcticdolphin 08/12/2026 Particle ages count the particle steps taken, so fast forward and catch up keep colour and alpha on their key frames.
+	return TheParticleSystemManager->getParticleStepFrame() - m_createTimestamp;
 #else
 	return TheGameClient->getFrame() - m_createTimestamp;
 #endif
@@ -1390,7 +1377,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_startTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-	m_startTimestamp = TheGameLogic->getFrameLegacy();
+	m_startTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 	m_startTimestamp = TheGameClient->getFrame();
 #endif
@@ -2340,7 +2327,7 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 			m_startTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-			m_startTimestamp = TheGameLogic->getFrameLegacy();
+			m_startTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 			m_startTimestamp = TheGameClient->getFrame();
 #endif
@@ -3733,7 +3720,9 @@ void ParticleSystemManager::reset()
 
 	m_drawnLogicFramePhase = 1.0f;
 #if defined(GENONLINE)
+	m_particleBaseFrame = 0;
 	m_hasParticleBaseFrame = FALSE;
+	m_skippedBaseFrames = 0;
 #endif
 
 	// leave templates as-is
@@ -3753,7 +3742,11 @@ void ParticleSystemManager::update()
 	{
 		return;
 	}
-	m_skippedBaseFrames = (m_hasParticleBaseFrame && baseFrame > m_particleBaseFrame + 1) ? baseFrame - m_particleBaseFrame - 1 : 0;
+	// GenOnline @bugfix arcticdolphin 10/12/2026 Base frames the logic ran ahead during catch up are not particle steps, so ages skip them.
+	if (m_hasParticleBaseFrame && baseFrame > m_particleBaseFrame + 1)
+	{
+		m_skippedBaseFrames += baseFrame - m_particleBaseFrame - 1;
+	}
 	m_particleBaseFrame = baseFrame;
 	m_hasParticleBaseFrame = TRUE;
 #endif
