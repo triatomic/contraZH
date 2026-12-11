@@ -53,6 +53,7 @@
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/DisconnectMenu.h"
 #include "GameLogic/ScriptEngine.h"
+#include "GameLogic/ScriptActions.h"
 
 
 
@@ -332,6 +333,11 @@ void ToggleQuitMenu()
 	}
 	else
 	{
+
+		if (TheScriptEngine && (TheScriptEngine->isReviewingMatch() || TheScriptEngine->hasShownMPLocalDefeatWindow()))
+		{
+			TheScriptActions->closeWindows(FALSE);
+		}
 
 		TheMouse->setCursor( Mouse::ARROW );
 

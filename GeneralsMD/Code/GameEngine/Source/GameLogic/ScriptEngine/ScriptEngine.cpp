@@ -6052,7 +6052,7 @@ void ScriptEngine::update()
 	}
 
 	if (m_endGameTimer>=0) {
-		return; // we are just timing down
+		return; // Result scripts stay stopped during the exit timer or match review.
 	}
 
 	if (TheScriptActions) {
@@ -6237,6 +6237,13 @@ void ScriptEngine::startEndGameTimer()
 #else
 	m_endGameTimer = FRAMES_TO_SHOW_WIN_LOSE_MESSAGE;
 #endif
+}
+
+void ScriptEngine::startMatchReview()
+{
+	// Zero stops result scripts without scheduling an automatic exit.
+	m_endGameTimer = 0;
+	startCloseWindowTimer();
 }
 
 //-------------------------------------------------------------------------------------------------
