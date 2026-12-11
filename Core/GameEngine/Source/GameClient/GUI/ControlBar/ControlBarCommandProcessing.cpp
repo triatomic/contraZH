@@ -79,7 +79,7 @@ static const Int SHIFT_CLICK_BATCH_SIZE = 5;
 
 static Bool tryCaptureHotKey(const CommandButton *command)
 {
-	if (!HotKeyManager::isExecutingHotKey() || !LocalCapture::isCapture(command) ||
+	if (!HotKeyManager::isExecutingHotKey() || HotKeyManager::isQuickCastAiming() || !LocalCapture::isCapture(command) ||
 		!TheInGameUI ||
 		(TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_PLAYBACK))
 	{
@@ -104,7 +104,8 @@ static Bool tryCaptureHotKey(const CommandButton *command)
 	for (DrawableList::const_iterator it = selected->begin(); it != selected->end(); ++it)
 	{
 		Object *source = (*it)->getObject();
-		if (!source || source->getControllingPlayer() != ThePlayerList->getLocalPlayer())
+		if (!source || source->getControllingPlayer() != ThePlayerList->getLocalPlayer() ||
+            !TheControlBar->isSmartSelectionFocused(source))
 		{
 			continue;
 		}
@@ -118,6 +119,7 @@ static Bool tryCaptureHotKey(const CommandButton *command)
 		message->appendObjectIDArgument(target->getID());
 		message->appendIntegerArgument(command->getOptions());
 		message->appendObjectIDArgument(source->getID());
+        message->appendBooleanArgument(FALSE);
 		reserved.insert(target->getID());
 	}
 	if (!reserved.empty())
