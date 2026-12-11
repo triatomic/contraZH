@@ -410,7 +410,7 @@ Bool W3DSoftParticles::loadShaders()
 			}
 #endif
 			if (FlameShaderMode != FLAME_SHADER_OFF || ElectricShaderMode != 0 || LaserShaderMode != 0 || CryoShaderMode != 0 || DisruptionShaderMode != 0 || FluidShaderMode != 0 ||
-				SmudgeShaderMode != 0)
+				SmudgeShaderMode != 0 || TornadoShaderMode != 0)
 			{
 				createNoise();
 			}
@@ -1175,6 +1175,16 @@ Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 	DX8Wrapper::Set_Pixel_Shader_Constant(0, &tint, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(1, &edge, 1);
 
+	// The grain lies on the camera's plane, and its two layers drift at these tiles a second.
+	Vector4 grain[3];
+	grain[0].Set(m_toWorld.m[0][0], m_toWorld.m[0][1], m_toWorld.m[0][2], 0.0f);
+	grain[1].Set(m_toWorld.m[1][0], m_toWorld.m[1][1], m_toWorld.m[1][2], 0.0f);
+	grain[2].Set(Cycle_Phase(0.13f), -Cycle_Phase(0.41f), -Cycle_Phase(0.17f), -Cycle_Phase(0.29f));
+	DX8Wrapper::Set_Vertex_Shader_Constant(19, grain, 3);
+	const Vector4 specks((m_noise != nullptr) ? max(tuning.grain, 0.0f) : 0.0f, 0.0f, 0.0f, 0.0f);
+	DX8Wrapper::Set_Pixel_Shader_Constant(2, &specks, 1);
+	Bind_Noise(m_noise);
+
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
 	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(m_tornadoPixelShader);
@@ -1406,6 +1416,7 @@ void W3DSoftParticles::End()
 	if ((m_bound & EFFECT_TORNADO) != 0)
 	{
 		device->SetVertexShader(nullptr);
+		device->SetTexture(NOISE_STAGE, nullptr);
 
 		// Fog and culling are ShaderClass state, so the next shader set restores them.
 		ShaderClass::Invalidate();

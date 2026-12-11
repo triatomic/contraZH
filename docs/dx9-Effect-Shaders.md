@@ -468,6 +468,9 @@ is darker. The foot is darker too.
 * The wall's inner face draws before its outer one, so the inside shows darker through gaps and
 wherever the wall leans over.
 * The top fades out over the last part of the height.
+* Fine specks break the smoke up into grain, by `TornadoGrain`. They thin and shade the funnel, its
+rings and its swirl. The specks hang in the air facing the camera and drift slowly, so the funnel
+turns through them.
 * Dust swirls on the ground around the foot. The funnel's own mesh draws once more laid flat, under the
 wall, `TornadoSwirlWidth` wide. Its streaks spiral in toward the foot, it is thickest there and thins
 to nothing at its rim, and on a tornado it turns at half the funnel's rate. It lies flat at the height
@@ -521,6 +524,8 @@ out. 0 leaves the rings whole.)
 * `TornadoSwirlWidth = 9` - (Width of the dust swirl on the ground, as a fraction of the model's own.
 0 draws none.)
 * `TornadoSwirlOpacity = 1` - (How thick the swirl's dust is. 0 draws none.)
+* `TornadoGrain = 0.5` - (How far fine specks break up the smoke into grain. 0 keeps it smooth, 1 is
+coarse dust.)
 
 ```
 Draw = W3DModelDraw ModuleTag_Draw
