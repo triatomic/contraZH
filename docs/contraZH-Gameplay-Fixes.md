@@ -848,3 +848,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Route ground vehicles through an allied GLA scrap factory
+
+A rally inside an allied Assault Scrap Factory sends newly produced ground vehicles to its native salvage crates. Vehicles reserve distinct eligible crates and continue to the factory’s outgoing rally after collecting their upgrades or finding no usable scrap. Player orders cancel the route. Chains are bounded and survive save/load. Includes the original factory exit and automatic rally tags as a patch against December Dev data.

@@ -974,7 +974,17 @@ private:
 	Bool				m_isSafePath;								///< True if we are just approaching to tighten.
 	Bool				m_movementComplete;					///< True if we finished an AIInternalMoveToState.
 	Bool				m_isMoving;									///< True if we are in an AIInternalMoveToState.
-	Bool				m_faceOnArrival;						///< drag-to-face: turn to m_facingOnArrival once arrived
+	ObjectID m_scrapFactory = INVALID_ID;
+    ObjectID m_scrapCrate = INVALID_ID;
+    UnsignedInt m_nextScrapCheck = 0;
+    UnsignedInt m_scrapDeadline = 0;
+    UnsignedInt m_emptyScrapSince = 0;
+    Coord3D m_scrapLastPosition = {};
+    std::vector<ObjectID> m_scrapVisits;
+    Object *findRallyScrap(Object *factory);
+    void finishScrapRally(Object *factory);
+    void updateScrapRally();
+    Bool                m_faceOnArrival;						///< drag-to-face: turn to m_facingOnArrival once arrived
 	Real				m_facingOnArrival;					///< angle in radians
 	UnsignedInt	m_facingOrderFrame;					///< frame of the facing order
 	Bool				m_facingAroundCenter;				///< the facing turn in progress ignores TurnPivotOffset

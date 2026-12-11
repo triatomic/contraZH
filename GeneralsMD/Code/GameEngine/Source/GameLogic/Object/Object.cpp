@@ -2862,6 +2862,33 @@ void Object::onCollide( Object *other, const Coord3D *loc, const Coord3D *normal
 }
 
 //-------------------------------------------------------------------------------------------------
+Object *Object::findScrapFactoryAt(const Object *source, const Coord3D &point)
+{
+    Object *best = nullptr;
+    Real bestDistance = FLT_MAX;
+    for (Object *factory = TheGameLogic->getFirstObject(); factory; factory = factory->getNextObject())
+    {
+        if (factory == source || !factory->isKindOf(KINDOF_STRUCTURE) || factory->isEffectivelyDead() ||
+            factory->testStatus(OBJECT_STATUS_SOLD) || factory->getTemplate()->getName() != "Aslt_GLAScrapFactory" ||
+            source->getRelationship(factory) != ALLIES)
+        {
+            continue;
+        }
+        const Real dx = point.x - factory->getPosition()->x, dy = point.y - factory->getPosition()->y;
+        const Real angle = factory->getOrientation(), c = Cos(angle), s = Sin(angle);
+        const Coord3D local = {dx * c + dy * s, -dx * s + dy * c, 0};
+        const Coord3D origin = {0, 0, 0};
+        const Real distance = dx * dx + dy * dy;
+        if (factory->getGeometryInfo().isPointInFootprint(origin, local) &&
+            (!best || distance < bestDistance || (distance == bestDistance && factory->getID() < best->getID())))
+        {
+            best = factory;
+            bestDistance = distance;
+        }
+    }
+    return best;
+}
+
 Bool Object::isSalvageCrate() const
 {
 	for( BehaviorModule** m = m_behaviors; *m; ++m )
