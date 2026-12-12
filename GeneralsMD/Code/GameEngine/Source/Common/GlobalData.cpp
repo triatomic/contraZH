@@ -1777,6 +1777,7 @@ GlobalData::GlobalData()
 	m_buildTimerDisplayMode = BuildTimerDisplayMode_Default;
 	m_castMode = CastMode_Default;
 	m_selectionCircleEnabled = FALSE;
+	m_autoAttackInRange = TRUE;
 	m_defensesRangeCircle = FALSE;
 	m_queueBar = FALSE;
 	m_objectDecalsEnabled = TRUE;
@@ -2202,6 +2203,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_buildTimerDisplayMode = optionPref.getBuildTimerDisplayMode();
 	TheWritableGlobalData->m_castMode = optionPref.getCastMode();
 	TheWritableGlobalData->m_selectionCircleEnabled = optionPref.getSelectionCircleEnabled();
+	TheWritableGlobalData->m_autoAttackInRange = optionPref.getAutoAttackInRange();
 	TheWritableGlobalData->m_defensesRangeCircle = optionPref.getDefensesRangeCircleEnabled();
 	TheWritableGlobalData->m_queueBar = optionPref.getQueueBarEnabled();
 	TheWritableGlobalData->m_objectDecalsEnabled = optionPref.getObjectDecalsEnabled();

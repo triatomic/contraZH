@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Add a synchronized in-range auto-attack preference
+
+Game Options gains an enabled-by-default Auto attack in weapon range checkbox. The local player sends the setting through the recorded command stream. The simulation saves it per player and uses it to check visible enemies in weapon range every three simulation frames. Hold Fire, unit-specific weapon restrictions, team relations and the existing target scan ordering are respected. Computer players use their native acquisition rules. Turrets can pre-aim visible enemies outside reach, prefer a target they can already fire on, and stop tracking when visibility is lost. Pre-aim never orders the chassis to chase.
