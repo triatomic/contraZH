@@ -1747,6 +1747,16 @@ void OpenContain::orderAllPassengersToExit( CommandSourceType commandSource, Boo
 		// call it
 		if( rider->getAI() )
 		{
+			if (!instantly && commandSource == CMD_FROM_AI && isTunnelContain() &&
+				rider->getAI()->getAIStateType() == AI_EXIT)
+			{
+				Object *exit = rider->getAI()->getGoalObject();
+				if (exit && !exit->isEffectivelyDead() && !exit->isDisabled() &&
+					exit->getContain() && exit->getContain()->isTunnelContain())
+				{
+					continue;
+				}
+			}
 			if( instantly )
 			{
 				rider->getAI()->aiExitInstantly( getObject(), commandSource );
