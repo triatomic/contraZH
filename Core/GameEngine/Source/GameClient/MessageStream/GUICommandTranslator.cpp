@@ -361,6 +361,14 @@ static CommandStatus doSetRallyPointCommand( const CommandButton *command, const
 	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_SET_RALLY_POINT );
 	msg->appendObjectIDArgument( draw->getObject()->getID() );
 	msg->appendLocationArgument( world );
+#ifdef RTS_ZEROHOUR
+	Drawable *picked = TheTacticalView->pickDrawable(mouse, FALSE, PICK_TYPE_SELECTABLE);
+	if (picked && Object::canRallyInto(draw->getObject(), picked->getObject()))
+	{
+		msg->appendObjectIDArgument(picked->getObject()->getID());
+		picked->flashAsSelected();
+	}
+#endif
 
 	return COMMAND_COMPLETE;
 

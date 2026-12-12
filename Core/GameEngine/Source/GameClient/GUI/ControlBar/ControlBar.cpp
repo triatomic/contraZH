@@ -1188,6 +1188,9 @@ ControlBar::ControlBar()
 	m_currentSelectedDrawable = nullptr;
 	m_currContext = CB_CONTEXT_NONE;
 	m_rallyPointDrawableIDs.clear();
+#ifdef RTS_ZEROHOUR
+	m_rallyTargets.clear();
+#endif
 	m_displayedConstructPercent = -1.0f;
 	m_displayedOCLTimerSeconds = 0;
 	m_displayedQueueCount = 0;
@@ -1331,6 +1334,9 @@ void ControlBar::adoptFrom( ControlBar *from )
 
 	// the old bar never destroys its markers, so the new one takes them over and replaces them
 	m_rallyPointDrawableIDs.swap( from->m_rallyPointDrawableIDs );
+#ifdef RTS_ZEROHOUR
+	m_rallyTargets.swap(from->m_rallyTargets);
+#endif
 
 	// queue orders still on their way to the logic side
 	m_multiSelectQueueCache = from->m_multiSelectQueueCache;
@@ -1636,6 +1642,9 @@ void ControlBar::reset()
 	m_sentFocusGroup.clear();
 	// do not destroy the rally drawables, they get destroyed with everything else during a reset
 	m_rallyPointDrawableIDs.clear();
+#ifdef RTS_ZEROHOUR
+	m_rallyTargets.clear();
+#endif
 	if(m_radarAttackGlowWindow)
 		m_radarAttackGlowWindow->winEnable(TRUE);
 	m_radarAttackGlowOn = FALSE;
@@ -1723,10 +1732,48 @@ void ControlBar::reset()
 /** Update phase, we can track if our selected object is destroyed, update button
 	* percentages, status, enabled status etc */
 //-------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+// A destination is never selected by this preview. Several producers can own the same outline.
+void ControlBar::updateRallyTargets()
+{
+	std::vector<DrawableID> next;
+	const DrawableList *selection = TheInGameUI->getAllSelectedDrawables();
+	for (DrawableListCIt it = selection->begin(); it != selection->end(); ++it)
+	{
+		Object *source = (*it)->getObject();
+		if (!source || source->getRallyContainerID() == INVALID_ID || source->isEffectivelyDead() ||
+			source->getControllingPlayer() != getCurrentlyViewedPlayer())
+			continue;
+
+		Object *target = TheGameLogic->findObjectByID(source->getRallyContainerID());
+		Drawable *draw = target ? target->getDrawable() : nullptr;
+		if (draw && !target->isEffectivelyDead() && source->getRelationship(target) == ALLIES &&
+			std::find(next.begin(), next.end(), draw->getID()) == next.end())
+		{
+			next.push_back(draw->getID());
+			draw->setRallyTargetHighlighted(TRUE);
+		}
+	}
+	for (DrawableID id : m_rallyTargets)
+	{
+		if (std::find(next.begin(), next.end(), id) == next.end())
+		{
+			Drawable *draw = TheGameClient->findDrawableByID(id);
+			if (draw)
+				draw->setRallyTargetHighlighted(FALSE);
+		}
+	}
+	m_rallyTargets.swap(next);
+}
+#endif
+
 void ControlBar::update()
 {
 	if (TheGlobalData->m_headless)
 		return;
+#ifdef RTS_ZEROHOUR
+	updateRallyTargets();
+#endif
 	getStarImage();
 	updateRadarAttackGlow();
 	if(m_controlBarSchemeManager)
@@ -3563,6 +3610,18 @@ void ControlBar::showRallyPoint(const Coord3D* loc)
 		m_rallyPointDrawableIDs.clear();
 		return;
 	}
+
+#ifdef RTS_ZEROHOUR
+	// An allied building already has a decal. Do not place a ground flag inside it.
+	const DrawableList *selection = TheInGameUI->getAllSelectedDrawables();
+	for (DrawableListCIt it = selection->begin(); it != selection->end(); ++it)
+	{
+		Object *source = (*it)->getObject();
+		if (source && source->getRallyContainerID() != INVALID_ID && source->getObjectExitInterface() &&
+			source->getObjectExitInterface()->getRallyPoint() == loc)
+			return;
+	}
+#endif
 
 	Drawable* marker = nullptr;
 

@@ -411,6 +411,8 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_isSafePath = FALSE;
 	m_movementComplete = FALSE;
 	m_isMoving = FALSE;
+	m_rallyContainerID = INVALID_ID;
+	m_waitingForRallyConstruction = FALSE;
 	m_faceOnArrival = FALSE;
 	m_facingOnArrival = 0.0f;
 	m_facingOrderFrame = 0;
@@ -1537,6 +1539,55 @@ void AIUpdateInterface::friend_notifyStateMachineChanged()
  * The "main loop" of the AI subsystem
  */
 DECLARE_PERF_TIMER(AIUpdateInterface_update)
+// TheSuperHackers @feature A paused foundation keeps its rally assignment until a replacement order arrives.
+void AIUpdateInterface::updateContainerRally()
+{
+    Object *unit = getObject();
+    Object *target = TheGameLogic->findObjectByID(m_rallyContainerID);
+    if (!target || target->isEffectivelyDead() || target->testStatus(OBJECT_STATUS_SOLD) ||
+        target->isContained() || unit->isContained() || unit->getRelationship(target) != ALLIES)
+    {
+        m_rallyContainerID = INVALID_ID;
+        if (m_waitingForRallyConstruction && !unit->isContained() && !unit->isEffectivelyDead())
+        {
+            aiIdle(CMD_FROM_AI);
+        }
+        m_waitingForRallyConstruction = FALSE;
+        return;
+    }
+    if (getAIStateType() == AI_FOLLOW_EXITPRODUCTION_PATH || getAIStateType() == AI_EXIT)
+    {
+        return;
+    }
+
+    const Bool building = target->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION);
+    if (building && m_waitingForRallyConstruction)
+    {
+        return;
+    }
+    if (!building)
+    {
+        m_rallyContainerID = INVALID_ID;
+        if (target->getContain() && TheActionManager->canEnterObject(unit, target, CMD_FROM_PLAYER, CHECK_CAPACITY))
+        {
+            aiEnter(target, CMD_FROM_AI);
+            return;
+        }
+    }
+
+    m_waitingForRallyConstruction = building;
+    Coord3D point = *target->getPosition();
+    const Real angle = (unit->getID() % 16) * (2.0f * PI / 16.0f);
+    const Real radius = target->getGeometryInfo().getBoundingCircleRadius() +
+        unit->getGeometryInfo().getBoundingCircleRadius() + 22.0f;
+    point.x += (Real)Cos(angle) * radius;
+    point.y += (Real)Sin(angle) * radius;
+    if (TheAI->pathfinder()->adjustDestination(unit, getLocomotorSet(), &point))
+    {
+        aiMoveToPosition(&point, CMD_FROM_AI);
+    }
+}
+
 UpdateSleepTime AIUpdateInterface::update()
 {
 	//DEBUG_LOG(("AIUpdateInterface frame %d: %08lx",TheGameLogic->getFrame(),getObject()));
@@ -1569,6 +1620,11 @@ UpdateSleepTime AIUpdateInterface::update()
 
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
 	UpdateSleepTime subMachineSleep = UPDATE_SLEEP_FOREVER;
+    if (m_rallyContainerID != INVALID_ID)
+    {
+        updateContainerRally();
+        subMachineSleep = UPDATE_SLEEP_NONE;
+    }
 
 	StateReturnType stRet = getStateMachine()->updateStateMachine();
 
@@ -3780,6 +3836,12 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
 
+    if (parms->m_cmdSource == CMD_FROM_PLAYER)
+    {
+        m_rallyContainerID = INVALID_ID;
+        m_waitingForRallyConstruction = FALSE;
+    }
+
 	if (PathTuning::GoalTaken)
 		m_goalTakenPending = FALSE;	// "goaltaken": a new order drops a noted re-aim
 
@@ -3892,7 +3954,17 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_FOLLOW_EXITPRODUCTION_PATH:
 		{
 			std::vector<Coord3D> coords = parms->m_coords;
-			privateFollowPath(&coords, parms->m_obj, parms->m_cmdSource, TRUE);
+			if (parms->m_obj && parms->m_obj->getObjectExitInterface() &&
+                parms->m_obj->getObjectExitInterface()->getRallyPoint() && isDoingGroundMovement())
+            {
+                m_rallyContainerID = parms->m_obj->getRallyContainerID();
+                m_waitingForRallyConstruction = FALSE;
+                if (m_rallyContainerID != INVALID_ID && coords.size() > 1)
+                {
+                    coords.pop_back();
+                }
+            }
+            privateFollowPath(&coords, parms->m_obj, parms->m_cmdSource, TRUE);
 			break;
 		}
 		case AICMD_ATTACK_OBJECT:
@@ -6647,7 +6719,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 103;
+	const XferVersion currentVersion = 104;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
   XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
@@ -6656,6 +6728,10 @@ void AIUpdateInterface::xfer( Xfer *xfer )
     version = 102;
   }
   if (m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed())
+  {
+    version = 103;
+  }
+  if (m_rallyContainerID != INVALID_ID)
   {
     version = currentVersion;
   }
@@ -6975,6 +7051,17 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	{
 		m_upgradedLocomotorSet = LOCOMOTORSET_NORMAL_UPGRADED;
 	}
+
+    if (version >= 104)
+    {
+        xfer->xferObjectID(&m_rallyContainerID);
+        xfer->xferBool(&m_waitingForRallyConstruction);
+    }
+    else if (xfer->getXferMode() == XFER_LOAD)
+    {
+        m_rallyContainerID = INVALID_ID;
+        m_waitingForRallyConstruction = FALSE;
+    }
 
 }
 

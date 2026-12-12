@@ -974,7 +974,10 @@ private:
 	Bool				m_isSafePath;								///< True if we are just approaching to tighten.
 	Bool				m_movementComplete;					///< True if we finished an AIInternalMoveToState.
 	Bool				m_isMoving;									///< True if we are in an AIInternalMoveToState.
-	Bool				m_faceOnArrival;						///< drag-to-face: turn to m_facingOnArrival once arrived
+	void updateContainerRally();
+    ObjectID m_rallyContainerID;
+    Bool m_waitingForRallyConstruction;
+    Bool                m_faceOnArrival;						///< drag-to-face: turn to m_facingOnArrival once arrived
 	Real				m_facingOnArrival;					///< angle in radians
 	UnsignedInt	m_facingOrderFrame;					///< frame of the facing order
 	Bool				m_facingAroundCenter;				///< the facing turn in progress ignores TurnPivotOffset

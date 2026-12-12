@@ -140,7 +140,7 @@ static void doMoveTo( Object *obj, const Coord3D *pos )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-static void doSetRallyPoint( Object *obj, const Coord3D& pos )
+static void doSetRallyPoint( Object *obj, const Coord3D& pos, Object *target )
 {
 	Bool isLocalPlayer = obj->isLocallyControlled();
 
@@ -174,7 +174,7 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 
 	LocomotorSet locomotorSet;
 	locomotorSet.addLocomotor( TheLocomotorStore->findLocomotorTemplate( key ) );
-	if( TheAI->pathfinder()->clientSafeQuickDoesPathExist( locomotorSet, obj->getRequiredBridgeHeight(), obj->getPosition(), &rallyPointPos ) == FALSE )
+	if( !target && TheAI->pathfinder()->clientSafeQuickDoesPathExist( locomotorSet, obj->getRequiredBridgeHeight(), obj->getPosition(), &rallyPointPos ) == FALSE )
 	{
 
 		// user feedback
@@ -225,6 +225,9 @@ static void doSetRallyPoint( Object *obj, const Coord3D& pos )
 	{
 		// set the rally point
 		exitInterface->setRallyPoint( &rallyPointPos );
+#ifdef RTS_ZEROHOUR
+        obj->setRallyContainerID(target ? target->getID() : INVALID_ID);
+#endif
 
 	}
 
@@ -1293,6 +1296,11 @@ bool GameLogic::onEndPathBuild(MAYBE_UNUSED GameMessage *msg)
 
 bool GameLogic::onSetRallyPoint(MAYBE_UNUSED GameMessage *msg)
 {
+    if ((msg->getArgumentCount() != 2 && msg->getArgumentCount() != 3) ||
+        msg->getArgumentDataType(0) != ARGUMENTDATATYPE_OBJECTID || msg->getArgumentDataType(1) != ARGUMENTDATATYPE_LOCATION)
+    {
+        return false;
+    }
 	Object *obj = findObjectByID( msg->getArgument( 0 )->objectID );
 	Coord3D dest = msg->getArgument( 1 )->location;
 
@@ -1312,7 +1320,23 @@ bool GameLogic::onSetRallyPoint(MAYBE_UNUSED GameMessage *msg)
 	}
 #endif
 
-	doSetRallyPoint( obj, dest );
+	Object *target = nullptr;
+#ifdef RTS_ZEROHOUR
+    if (msg->getArgumentCount() == 3)
+    {
+        if (msg->getArgumentDataType(2) != ARGUMENTDATATYPE_OBJECTID || obj->getControllingPlayer() != getMessagePlayer(msg))
+        {
+            return false;
+        }
+        target = findObjectByID(msg->getArgument(2)->objectID);
+        if (!Object::canRallyInto(obj, target))
+        {
+            return false;
+        }
+        dest = *target->getPosition();
+    }
+#endif
+    doSetRallyPoint(obj, dest, target);
 
 	return true;
 }
@@ -1750,6 +1774,19 @@ bool GameLogic::onDoStop(MAYBE_UNUSED GameMessage *msg, AIGroupPtr &currentlySel
 	if (currentlySelectedGroup)
 	{
 		currentlySelectedGroup->releaseWeaponLockForGroup(LOCKED_TEMPORARILY);	// release any temporary locks.
+#ifdef RTS_ZEROHOUR
+        const VecObjectID &ids = currentlySelectedGroup->getAllIDs();
+        for (VecObjectID::const_iterator it = ids.begin(); it != ids.end(); ++it)
+        {
+            Object *source = findObjectByID(*it);
+            ExitInterface *exit = source ? source->getObjectExitInterface() : nullptr;
+            if (exit)
+            {
+                exit->setRallyPoint(nullptr);
+                source->setRallyContainerID(INVALID_ID);
+            }
+        }
+#endif
 		currentlySelectedGroup->groupIdle(CMD_FROM_PLAYER);
 	}
 

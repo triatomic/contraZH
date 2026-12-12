@@ -2665,21 +2665,43 @@ GameMessage::Type CommandTranslator::handlePickUpPrisonerCommand( Drawable *draw
 }
 #endif
 
-GameMessage::Type CommandTranslator::handleSetRallyPointCommand( const Coord3D *pos, CommandEvaluateType type )
+GameMessage::Type CommandTranslator::handleSetRallyPointCommand( const Coord3D *pos, CommandEvaluateType type, Object *target )
 {
 	GameMessage::Type msgType = GameMessage::MSG_SET_RALLY_POINT;
 
 	if (type == DO_COMMAND) {
+#ifdef RTS_ZEROHOUR
+		Bool accepted = FALSE;
+#endif
 		const DrawableList *allSelectedDrawables = TheInGameUI->getAllSelectedDrawables();
 
 		for (DrawableList::const_iterator it = allSelectedDrawables->begin(); it != allSelectedDrawables->end(); ++it) {
 			Drawable *draw = (*it);
 			if (draw && draw->getObject()) {
+#ifdef RTS_ZEROHOUR
+                if (target && !Object::canRallyInto(draw->getObject(), target))
+                {
+                    continue;
+                }
+#endif
 				GameMessage *newMsg = TheMessageStream->appendMessage(msgType);
 				newMsg->appendObjectIDArgument(draw->getObject()->getID());
 				newMsg->appendLocationArgument(*pos);
+#ifdef RTS_ZEROHOUR
+                if (target)
+                {
+                    newMsg->appendObjectIDArgument(target->getID());
+                    accepted = TRUE;
+                }
+#endif
 			}
 		}
+#ifdef RTS_ZEROHOUR
+		if (accepted && target->getDrawable())
+		{
+			target->getDrawable()->flashAsSelected();
+		}
+#endif
 	} else if (type == DO_HINT) {
 		msgType = GameMessage::MSG_SET_RALLY_POINT_HINT;
 		GameMessage *hintMessage = TheMessageStream->appendMessage(msgType);
@@ -2964,9 +2986,13 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 		return handlePickUpPrisonerCommand( draw, obj, type );
 	}
 #endif
-	else if ( !draw && TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_SET_RALLY_POINT, nullptr, InGameUI::SELECTION_ALL, FALSE ))
+	else if ((!draw
+#ifdef RTS_ZEROHOUR
+        || (TheInGameUI->getFirstSelectedDrawable() && Object::canRallyInto(TheInGameUI->getFirstSelectedDrawable()->getObject(), obj))
+#endif
+        ) && TheInGameUI->canSelectedObjectsDoAction(InGameUI::ACTIONTYPE_SET_RALLY_POINT, nullptr, InGameUI::SELECTION_ALL, FALSE))
 	{
-		return handleSetRallyPointCommand( pos, type );
+		return handleSetRallyPointCommand( pos, type, obj );
 	}
 	else if( draw && result == ATTACKRESULT_INVALID_SHOT )
 	{

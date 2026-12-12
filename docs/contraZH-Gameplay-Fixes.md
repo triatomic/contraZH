@@ -840,3 +840,9 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Rally produced ground units to an allied container
+
+A production rally can target an allied building that accepts at least one of its products. Ground units finish their factory exit, then board through the normal entry command. An unfinished destination holds the order while the unit waits nearby. Full containers and incompatible products stop outside. A manual unit order cancels waiting, Stop clears a selected producer’s rally, and pending targets survive save/load.
+
+The native boarding cursor and a single selection flash identify compatible destinations. Producers sharing one container highlight it with one selection decal, including during construction. Ground rallies keep their normal flag.

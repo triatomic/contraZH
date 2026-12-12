@@ -435,6 +435,7 @@ public:
 	// TheSuperHackers @feature Green selection ring decal (Options.ini: SelectionCircle).
 	// Client only -- never xfer'd, never read by game logic.
 	void updateSelectionDecal( void );
+	void setRallyTargetHighlighted(Bool enabled);
 	void onSelected();														///< Work unrelated to selection that must happen at time of selection
 	void onUnselected();													///< Work unrelated to selection that must happen at time of unselection
 
@@ -841,6 +842,7 @@ private:
 	Real m_jammingOverlayIntensity;			///< opacity of the scrolling jamming overlay pass, 0 = no pass
 	Real m_frozenOverlayIntensity;			///< opacity of the frozen overlay pass, 0 = no pass
 	// --------- BYTE-SIZED THINGS GO HERE
+	Bool m_rallyTargetHighlighted = FALSE;
 	Byte m_selected;						///< drawable is selected or not
 
 	Bool m_hidden;							///< drawable is "hidden" or not (overrides stealth effects)
