@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Train six GLA workers per Shift-click at a supply center
+
+Shift-clicking the worker at a GLA supply center requests a crew of six. A single click trains one worker. Queue capacity, unit limits and available cash still cap the request.

@@ -1324,7 +1324,7 @@ protected:
 	std::multimap<ObjectID, BuildQueueCacheNode> m_multiSelectQueueCache;
 	Real calcEstimatedProductionFinishedTime(Object* obj);
 	UnsignedInt calcBuildQueueRoomLeft(Object* obj, const ThingTemplate* thing, const UpgradeTemplate* upgrade);
-	UnsignedInt calcBuildLimitLeft(Player* player, const ThingTemplate* thing);
+	UnsignedInt calcBuildLimitLeft(Player* player, const ThingTemplate* thing, UnsignedInt requested);
 
 public:
 	void removeUnitFromBuildQueueCache(ObjectID objID, ProductionID productionID);
