@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Enable selection and placement circles on fresh Zero Hour profiles
+
+The selected-object ring and the defense placement radius are enabled for a fresh Zero Hour profile and by Reset Defaults. The existing per-profile controls remain available.
