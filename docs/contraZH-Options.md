@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Fit the selection footprint to the resting model and its foundation
+
+Compute the footprint in model-local space from the completed idle model. Include separate foundation pieces and fences at ground level. Ground vehicles use stable chassis bounds limited to their box collision dimensions. Drawing or reselecting during working, movement or construction animations preserves the fitted dimensions and center.

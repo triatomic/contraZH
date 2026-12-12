@@ -1955,8 +1955,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 		const Real across = (footprintHalfWidth + FOOTPRINT_MARGIN) * 2.0f;
 		decalSizeX = footprintSideways ? across : along;
 		decalSizeY = footprintSideways ? along : across;
-		decalOffsetX = 0.0f;
-		decalOffsetY = 0.0f;
+		// Keep the model-local center supplied by the fitted selection footprint.
 	}
 
 	W3DProjectedShadow *shadow = NEW W3DProjectedShadow;
