@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Preserve mouse clicks during slow frames and match startup
+
+The Windows input queue keeps button transitions when mouse motion fills a frame. Excess consecutive motion coalesces, and remaining events are processed on later frames. Match reset clears stale button states while preserving pointer position.
