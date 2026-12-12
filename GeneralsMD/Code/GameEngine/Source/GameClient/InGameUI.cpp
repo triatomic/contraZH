@@ -7954,6 +7954,19 @@ Bool InGameUI::canSelectedObjectsNonAttackInteractWithObject( const Object *obje
 	return FALSE;
 }
 
+Bool InGameUI::isExplicitAttackMoveTarget(const Object *target) const
+{
+	const Player *player = ThePlayerList->getLocalPlayer();
+	if (!target || !player || target->isEffectivelyDead() || target->isContained() ||
+		player->getRelationship(target->getTeam()) != ENEMIES ||
+		target->getShroudedStatus(player->getPlayerIndex()) != OBJECTSHROUD_CLEAR)
+	{
+		return FALSE;
+	}
+	const CanAttackResult result = getCanSelectedObjectsAttack(ACTIONTYPE_ATTACK_OBJECT, target, SELECTION_ANY);
+	return result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING;
+}
+
 CanAttackResult InGameUI::getCanSelectedObjectsAttack( ActionType action, const Object *objectToInteractWith, SelectionRules rule, Bool additionalChecking ) const
 {
 	//Kris: Aug 16, 2003

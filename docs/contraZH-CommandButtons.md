@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Target the visible enemy under the attack-move cursor
+
+Using Attack Move on a visible hostile object sends an ordinary direct attack when a selected unit can engage it. A click on terrain sends the existing attack-move order. Both orders keep the engine’s normal waypoint flag.

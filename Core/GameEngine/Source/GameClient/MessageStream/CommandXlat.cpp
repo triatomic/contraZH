@@ -1258,6 +1258,12 @@ GameMessage::Type CommandTranslator::issueMoveToLocationCommand( const Coord3D *
 		if( TheInGameUI->isInAttackMoveToMode())
 		{
 			msgType = GameMessage::MSG_DO_ATTACKMOVETO;
+#ifdef RTS_ZEROHOUR
+			if (TheInGameUI->isExplicitAttackMoveTarget(obj))
+			{
+				msgType = GameMessage::MSG_DO_ATTACK_OBJECT;
+			}
+#endif
 		}
 		else if( TheInGameUI->isInReverseMoveToMode() )
 		{
