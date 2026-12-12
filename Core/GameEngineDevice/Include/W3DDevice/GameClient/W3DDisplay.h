@@ -158,6 +158,9 @@ public:
 														 UnsignedInt color ) override;
 
 	/// Draw a percentage of a rectangle, much like a clock (0 to x%)
+#ifdef RTS_ZEROHOUR
+	void drawSmoothRectClock(Int x, Int y, Int width, Int height, Real percent, Color color, Bool inverse) override;
+#endif
 	virtual void drawRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
 
 	/// Draw's the remaining percentage of a rectangle (x% to 100)

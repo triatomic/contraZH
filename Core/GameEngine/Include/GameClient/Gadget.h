@@ -444,7 +444,7 @@ typedef struct _RadioButtonData
 typedef struct _PushButtonData
 {
 	UnsignedByte drawClock;	///< We only want to draw the clock if, well, we want to
-	Int  percentClock;			///< The percentage of the clock we want to draw
+	Real percentClock;			///< The percentage of the clock we want to draw
 	Color colorClock;				///< The color to display the clock at
 	Bool drawBorder;				///< We only want to draw the border if we want to
 	Color colorBorder;			///< The color for the border around the button

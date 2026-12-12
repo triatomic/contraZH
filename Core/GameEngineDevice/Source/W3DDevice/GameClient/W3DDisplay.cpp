@@ -3127,6 +3127,123 @@ void W3DDisplay::drawFillRect( Int startX, Int startY, Int width, Int height,
 	}
 }
 
+#if defined(RTS_ZEROHOUR)
+namespace
+{
+Int clipClockPolygon(const Vector2 *input, Int count, Vector2 *output, const Vector2 &normal, Real offset, Bool positive)
+{
+	Int written = 0;
+	for (Int i = 0; i < count; ++i)
+	{
+		const Vector2 &a = input[i], &b = input[(i + 1) % count];
+		const Real da = a.X * normal.X + a.Y * normal.Y - offset;
+		const Real db = b.X * normal.X + b.Y * normal.Y - offset;
+		const Bool insideA = positive ? da >= 0.0f : da <= 0.0f;
+		const Bool insideB = positive ? db >= 0.0f : db <= 0.0f;
+		if (insideA)
+		{
+			output[written++] = a;
+		}
+		if (insideA != insideB)
+		{
+			const Real t = da / (da - db);
+			output[written++] = Vector2(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t);
+		}
+	}
+	return written;
+}
+
+void addClockPolygon(Render2DClass *render, const Vector2 *points, Int count, const Vector2 &origin,
+	const Vector2 &normal, Real feather, Color color)
+{
+	for (Int i = 1; i + 1 < count; ++i)
+	{
+		const Int indices[3] = { 0, i + 1, i };
+		Vector2 vertices[3];
+		Color colors[3];
+		for (Int k = 0; k < 3; ++k)
+		{
+			const Vector2 &p = points[indices[k]];
+			vertices[k] = Vector2(origin.X + p.X, origin.Y + p.Y);
+			const Real coverage = feather > 0.0f ? __max(0.0f, __min(1.0f, (p.X * normal.X + p.Y * normal.Y) / feather)) : 1.0f;
+			colors[k] = (color & 0x00FFFFFF) | ((UnsignedInt)((color >> 24) * coverage + 0.5f) << 24);
+		}
+		const Int offset = render->Get_Color_Array().Count();
+		render->Add_Tri(vertices[0], vertices[1], vertices[2], Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), color);
+		for (Int k = 0; k < 3; ++k)
+		{
+			render->Get_Color_Array()[offset + k] = colors[k];
+		}
+	}
+}
+}
+
+void W3DDisplay::drawSmoothRectClock(Int startX, Int startY, Int width, Int height, Real percent, Color color, Bool inverse)
+{
+	if (width <= 0 || height <= 0 || !(percent >= 0.0f && percent <= 100.0f))
+	{
+		return;
+	}
+	if ((!inverse && percent == 0.0f) || (inverse && percent == 100.0f))
+	{
+		return;
+	}
+	setup2DRenderState(nullptr, DRAW_IMAGE_ALPHA, FALSE);
+	if ((!inverse && percent == 100.0f) || (inverse && percent == 0.0f))
+	{
+		m_2DRender->Add_Rect(RectClass(startX, startY, startX + width, startY + height), 0, 0, color);
+	}
+	else
+	{
+		const Real halfWidth = width * 0.5f, halfHeight = height * 0.5f;
+		const Vector2 origin(startX + halfWidth, startY + halfHeight);
+		const Real cut = percent * (2.0f * PI / 100.0f);
+		const Real start = inverse ? cut : 0.0f, end = inverse ? 2.0f * PI : cut;
+		const Real corner = (Real)atan2(halfWidth, halfHeight);
+		const Real corners[4] = { corner, PI - corner, PI + corner, 2.0f * PI - corner };
+		Real angles[6];
+		Int count = 0;
+		angles[count++] = start;
+		for (Int i = 0; i < 4; ++i)
+		{
+			if (corners[i] > start && corners[i] < end)
+			{
+				angles[count++] = corners[i];
+			}
+		}
+		angles[count++] = end;
+		const Vector2 direction((Real)sin(cut), -(Real)cos(cut));
+		const Vector2 normal = inverse ? Vector2(-direction.Y, direction.X) : Vector2(direction.Y, -direction.X);
+		const Real feather = __min(1.75f, __min(halfWidth, halfHeight) * 0.25f);
+		for (Int i = 0; i + 1 < count; ++i)
+		{
+			Vector2 triangle[3] = { Vector2(0, 0), Vector2(0, 0), Vector2(0, 0) };
+			for (Int k = 0; k < 2; ++k)
+			{
+				const Real dx = (Real)sin(angles[i + k]), dy = -(Real)cos(angles[i + k]);
+				const Real radius = __min(halfWidth / __max((Real)fabs(dx), 0.000001f), halfHeight / __max((Real)fabs(dy), 0.000001f));
+				triangle[k + 1] = Vector2(dx * radius, dy * radius);
+			}
+			Vector2 front[12], behind[12], positive[12], negative[12], band[12], solid[12];
+			const Int frontCount = clipClockPolygon(triangle, 3, front, direction, 0.0f, TRUE);
+			const Int behindCount = clipClockPolygon(triangle, 3, behind, direction, 0.0f, FALSE);
+			addClockPolygon(m_2DRender, behind, behindCount, origin, normal, 0.0f, color);
+			const Int positiveCount = clipClockPolygon(front, frontCount, positive, normal, 0.0f, TRUE);
+			const Int negativeCount = clipClockPolygon(front, frontCount, negative, normal, 0.0f, FALSE);
+			addClockPolygon(m_2DRender, negative, negativeCount, origin, normal, 0.0f, color);
+			const Int bandCount = clipClockPolygon(positive, positiveCount, band, normal, feather, FALSE);
+			const Int solidCount = clipClockPolygon(positive, positiveCount, solid, normal, feather, TRUE);
+			addClockPolygon(m_2DRender, band, bandCount, origin, normal, feather, color);
+			addClockPolygon(m_2DRender, solid, solidCount, origin, normal, 0.0f, color);
+		}
+	}
+	if (!m_isBatching)
+	{
+		m_2DRender->Render();
+	}
+}
+#endif
+
 void W3DDisplay::drawRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color)
 {
 	// sanity
