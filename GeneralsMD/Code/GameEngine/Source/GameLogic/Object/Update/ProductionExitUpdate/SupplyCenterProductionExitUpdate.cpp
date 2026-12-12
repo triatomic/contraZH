@@ -120,6 +120,15 @@ void SupplyCenterProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDo
 		AIUpdateInterface  *ai = newObj->getAIUpdateInterface();
 		if( ai )
 		{
+			if (ai->getWorkerAIInterface())
+			{
+				const Real dx = tmp.x - createPoint.x;
+				const Real dy = tmp.y - createPoint.y;
+				if (dx * dx + dy * dy > 0.01f)
+				{
+					newObj->setOrientation(WWMath::Atan2(dy, dx));
+				}
+			}
 			ai->aiFollowExitProductionPath( &exitPath, creationObject, CMD_FROM_AI );
 
 			// Here is the special bit for this exit style, force wanting on SupplyTruck types

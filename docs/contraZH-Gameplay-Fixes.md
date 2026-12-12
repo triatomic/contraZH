@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Face a newly produced worker toward the supply exit
+
+A worker leaving a supply center starts facing along its production exit path. It can begin moving without first turning toward the exit waypoint. Other produced units keep their normal exit orientation.
