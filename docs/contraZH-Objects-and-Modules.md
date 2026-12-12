@@ -1988,3 +1988,7 @@ Weapon FreezeGun
   ; ...other weapon fields...
 End
 ```
+
+### Expose names, icons and dispositions for buff templates
+
+Mods can supply DisplayName, DisplayIcon and DisplayDisposition on a buff template. A modifier with consistently helpful or harmful numeric effects can derive its display disposition automatically.
