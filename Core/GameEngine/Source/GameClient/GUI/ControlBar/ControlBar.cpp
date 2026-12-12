@@ -58,6 +58,9 @@
 #include "GameLogic/ExperienceTracker.h"
 #endif
 #include "GameLogic/Object.h"
+#ifdef RTS_ZEROHOUR
+#include "GameLogic/Weapon.h"
+#endif
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -4722,6 +4725,53 @@ Bool ControlBar::canShowSpecialPowerShortcut() const
 }
 
 //-------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+struct UnitShortcutReload
+{
+	const ThingTemplate *thing;
+	Object *object;
+	const CommandButton *fireCommand;
+	UnsignedInt readyFrame;
+	UnitShortcutReload(const ThingTemplate *t) : thing(t), object(nullptr), fireCommand(nullptr), readyFrame(FOREVER) {}
+};
+
+static void findUnitShortcutReload(Object *object, void *context)
+{
+	UnitShortcutReload *result = (UnitShortcutReload *)context;
+	if (!result->thing || !result->thing->isEquivalentTo(object->getTemplate()) ||
+		object->isEffectivelyDead() || object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
+		object->testStatus(OBJECT_STATUS_SOLD))
+	{
+		return;
+	}
+	const CommandSet *set = TheControlBar->findCommandSet(object->getCommandSetString());
+	for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i)
+	{
+		const CommandButton *button = set->getCommandButton(i);
+		if (!button || button->getCommandType() != GUI_COMMAND_FIRE_WEAPON)
+		{
+			continue;
+		}
+		const Weapon *weapon = object->getWeaponInWeaponSlot(button->getWeaponSlot());
+		if (!weapon)
+		{
+			continue;
+		}
+		const UnsignedInt ready = weapon->getStatus() == RELOADING_CLIP ? weapon->getPossibleNextShotFrame() : 0;
+		if (!result->object || ready < result->readyFrame)
+		{
+			result->object = object;
+			result->fireCommand = button;
+			result->readyFrame = ready;
+		}
+		if (result->readyFrame == 0)
+		{
+			return;
+		}
+	}
+}
+#endif
+
 void ControlBar::updateSpecialPowerShortcut()
 {
 	if(!m_specialPowerShortcutParent || !m_specialPowerShortcutButtons ||
@@ -4792,6 +4842,14 @@ void ControlBar::updateSpecialPowerShortcut()
 		}
 		else if( command->getCommandType() == GUI_COMMAND_SELECT_ALL_UNITS_OF_TYPE )
 		{
+#ifdef RTS_ZEROHOUR
+            PushButtonData *buttonData = (PushButtonData *)win->winGetUserData();
+            if (buttonData)
+            {
+                buttonData->countdownSeconds = -1;
+                buttonData->drawClock = NO_CLOCK;
+            }
+#endif
 			availability = COMMAND_HIDDEN;
 			Object *obj = ThePlayerList->getLocalPlayer()->findAnyExistingObjectWithThingTemplate( command->getThingTemplate() );
 			if( obj )
@@ -4821,6 +4879,24 @@ void ControlBar::updateSpecialPowerShortcut()
 						}
 					}
 				}
+#ifdef RTS_ZEROHOUR
+                else
+                {
+                    UnitShortcutReload reload(command->getThingTemplate());
+                    ThePlayerList->getLocalPlayer()->iterateObjects(findUnitShortcutReload, &reload);
+                    const UnsignedInt now = TheGameLogic->getFrame();
+                    if (reload.object && reload.readyFrame > now)
+                    {
+                        const Weapon *weapon = reload.object->getWeaponInWeaponSlot(reload.fireCommand->getWeaponSlot());
+                        GadgetButtonDrawInverseClock(win, weapon->getPercentReadyToFire() * 100.0f, m_buildUpClockColor);
+                        if (TheGlobalData->m_buildTimerDisplayMode != BuildTimerDisplayMode_None)
+                        {
+                            const Int remaining = (reload.readyFrame - now + LOGICFRAMES_PER_SECOND - 1) / LOGICFRAMES_PER_SECOND;
+                            GadgetButtonDrawCountdown(win, remaining);
+                        }
+                    }
+                }
+#endif
 			}
 		}
 

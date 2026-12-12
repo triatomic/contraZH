@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show the next weapon reload on unit selection shortcuts
+
+The unit-type shortcut shows the shortest remaining clip reload among the local player’s matching units with a fire-weapon button. A ready weapon clears the timer. The shortcut stays enabled for selection throughout the reload. Existing special-power clocks keep their priority.
