@@ -74,6 +74,63 @@ static const Int SHIFT_CLICK_BATCH_SIZE = 5;
  * Deliberately limited to keyboard activation. Clicking a cameo with the mouse leaves the
  * cursor over the control bar, where there is no world position worth targeting.
  */
+#ifdef RTS_ZEROHOUR
+#include "GameClient/LocalCapture.h"
+
+static Bool tryCaptureHotKey(const CommandButton *command)
+{
+	if (!HotKeyManager::isExecutingHotKey() || HotKeyManager::isQuickCastAiming() || !LocalCapture::isCapture(command) ||
+		!TheInGameUI ||
+		(TheRecorder && TheRecorder->getMode() == RECORDERMODETYPE_PLAYBACK))
+	{
+		return FALSE;
+	}
+	const MouseIO *mouse = TheMouse ? TheMouse->getMouseStatus() : nullptr;
+	Coord3D point;
+	if (!mouse || !TheTacticalView || (TheWindowManager && TheWindowManager->getWindowUnderCursor(mouse->pos.x, mouse->pos.y)) ||
+		!TheTacticalView->screenToTerrain(&mouse->pos, &point))
+	{
+		return FALSE;
+	}
+	if (TheKeyboard && TheKeyboard->isShift())
+	{
+		return FALSE;
+	}
+	Drawable *pointed = TheTacticalView->pickDrawable(&mouse->pos, FALSE, PICK_TYPE_SELECTABLE);
+	Object *explicitTarget = pointed ? pointed->getObject() : nullptr;
+	const Bool explicitBuilding = explicitTarget && explicitTarget->isKindOf(KINDOF_STRUCTURE);
+	std::set<ObjectID> reserved;
+	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+	for (DrawableList::const_iterator it = selected->begin(); it != selected->end(); ++it)
+	{
+		Object *source = (*it)->getObject();
+		if (!source || source->getControllingPlayer() != ThePlayerList->getLocalPlayer() ||
+            !TheControlBar->isSmartSelectionFocused(source))
+		{
+			continue;
+		}
+		Object *target = explicitBuilding ? explicitTarget : LocalCapture::nearest(command, source, point, &reserved);
+		if (!target || (explicitBuilding && !LocalCapture::valid(command, source, target)))
+		{
+			continue;
+		}
+		GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT);
+		message->appendIntegerArgument(command->getSpecialPowerTemplate()->getID());
+		message->appendObjectIDArgument(target->getID());
+		message->appendIntegerArgument(command->getOptions());
+		message->appendObjectIDArgument(source->getID());
+        message->appendBooleanArgument(FALSE);
+		reserved.insert(target->getID());
+	}
+	if (!reserved.empty())
+	{
+		TheInGameUI->setGUICommand(nullptr);
+		return TRUE;
+	}
+	return FALSE;
+}
+#endif
+
 static Bool tryQuickCast( const CommandButton *commandButton )
 {
 	if( commandButton == nullptr || TheGlobalData == nullptr )
@@ -849,7 +906,7 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 		// TheSuperHackers @feature Quick cast fires the command at the cursor instead of waiting for
 		// a second click. If it declines -- wrong mode, unsafe command, cursor not over the
 		// battlefield -- fall through and arm normally, so nothing is ever silently swallowed.
-		if( tryQuickCast( commandButton ) )
+		if( tryCaptureHotKey(commandButton) || tryQuickCast( commandButton ) )
 			return CBC_COMMAND_USED;
 
 		TheInGameUI->setGUICommand( commandButton );
