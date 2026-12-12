@@ -214,6 +214,7 @@ public:
 	void friend_bindToDrawable( Drawable *draw );									///< set drawable association. for use ONLY by GameLogic!
 	Drawable* getDrawable() const { return m_drawable; }					///< drawable (if any) bound to obj
 
+	static Object *findScrapFactoryAt(const Object *source, const Coord3D &point);
 	ObjectID getProducerID() const { return m_producerID; }
 	void setProducer(const Object* obj);
 

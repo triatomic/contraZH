@@ -1537,6 +1537,156 @@ void AIUpdateInterface::friend_notifyStateMachineChanged()
  * The "main loop" of the AI subsystem
  */
 DECLARE_PERF_TIMER(AIUpdateInterface_update)
+Object *AIUpdateInterface::findRallyScrap(Object *factory)
+{
+    Object *unit = getObject();
+    std::set<ObjectID> reserved;
+    for (Object *other = TheGameLogic->getFirstObject(); other; other = other->getNextObject())
+    {
+        const AIUpdateInterface *ai = other->getAIUpdateInterface();
+        if (ai && other != unit && !other->isEffectivelyDead() && !other->isContained() && ai->m_scrapCrate != INVALID_ID)
+        {
+            reserved.insert(ai->m_scrapCrate);
+        }
+    }
+    Object *best = nullptr;
+    Real nearest = FLT_MAX;
+    for (Object *candidate = TheGameLogic->getFirstObject(); candidate; candidate = candidate->getNextObject())
+    {
+        if (!candidate->isSalvageCrate() || candidate->isEffectivelyDead() || reserved.count(candidate->getID()))
+        {
+            continue;
+        }
+        const Coord3D &p = *candidate->getPosition();
+        if (sqr(p.x - factory->getPosition()->x) + sqr(p.y - factory->getPosition()->y) > sqr(220.0f))
+        {
+            continue;
+        }
+        const Real distance = sqr(p.x - unit->getPosition()->x) + sqr(p.y - unit->getPosition()->y);
+        if (best && (distance > nearest || (distance == nearest && candidate->getID() >= best->getID())))
+        {
+            continue;
+        }
+        for (BehaviorModule **module = candidate->getBehaviorModules(); *module; ++module)
+        {
+            CollideModuleInterface *collide = (*module)->getCollide();
+            if (collide && collide->isSalvageCrateCollide() && collide->wouldLikeToCollideWith(unit))
+            {
+                best = candidate;
+                nearest = distance;
+                break;
+            }
+        }
+    }
+    return best;
+}
+
+void AIUpdateInterface::finishScrapRally(Object *factory)
+{
+    m_scrapFactory = m_scrapCrate = INVALID_ID;
+    m_emptyScrapSince = 0;
+    ExitInterface *exit = factory->getObjectExitInterface();
+    const Coord3D *point = exit ? exit->getRallyPoint() : nullptr;
+    if (point)
+    {
+        Object *next = Object::findScrapFactoryAt(factory, *point);
+        if (!next)
+        {
+            m_scrapVisits.clear();
+            aiMoveToPosition(point, CMD_FROM_AI);
+            return;
+        }
+        if (m_scrapVisits.size() < 16 && std::find(m_scrapVisits.begin(), m_scrapVisits.end(), next->getID()) == m_scrapVisits.end())
+        {
+            m_scrapFactory = next->getID();
+            m_scrapVisits.push_back(m_scrapFactory);
+            m_scrapDeadline = TheGameLogic->getFrame() + 15 * LOGICFRAMES_PER_SECOND;
+            return;
+        }
+    }
+    m_scrapVisits.clear();
+    aiIdle(CMD_FROM_AI);
+}
+
+void AIUpdateInterface::updateScrapRally()
+{
+    const UnsignedInt now = TheGameLogic->getFrame();
+    if (now < m_nextScrapCheck)
+    {
+        return;
+    }
+    m_nextScrapCheck = now + 6;
+    Object *unit = getObject();
+    Object *factory = TheGameLogic->findObjectByID(m_scrapFactory);
+    if (!factory || factory->isEffectivelyDead() || factory->testStatus(OBJECT_STATUS_SOLD) ||
+        unit->getRelationship(factory) != ALLIES || unit->isContained() || unit->isEffectivelyDead())
+    {
+        m_scrapFactory = m_scrapCrate = INVALID_ID;
+        m_scrapVisits.clear();
+        return;
+    }
+    if (getAIStateType() == AI_FOLLOW_EXITPRODUCTION_PATH || factory->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+    {
+        m_scrapDeadline = now + 15 * LOGICFRAMES_PER_SECOND;
+        return;
+    }
+    const Coord3D &pos = *unit->getPosition();
+    if (sqr(pos.x - m_scrapLastPosition.x) + sqr(pos.y - m_scrapLastPosition.y) > 16.0f)
+    {
+        m_scrapLastPosition = pos;
+        m_scrapDeadline = now + 15 * LOGICFRAMES_PER_SECOND;
+    }
+    const Bool needsWeapon = unit->isKindOf(KINDOF_WEAPON_SALVAGER) && !unit->testWeaponSetFlag(WEAPONSET_CRATEUPGRADE_TWO);
+    const Bool needsArmor = unit->isKindOf(KINDOF_ARMOR_SALVAGER) && !unit->testArmorSetFlag(ARMORSET_CRATE_UPGRADE_TWO);
+    if (now > m_scrapDeadline || (!needsWeapon && !needsArmor))
+    {
+        finishScrapRally(factory);
+        return;
+    }
+    Object *crate = TheGameLogic->findObjectByID(m_scrapCrate);
+    if (!crate || crate->isEffectivelyDead())
+    {
+        crate = findRallyScrap(factory);
+        m_scrapCrate = crate ? crate->getID() : INVALID_ID;
+    }
+    if (crate)
+    {
+        m_emptyScrapSince = 0;
+        const Coord3D *goal = getGoalPosition();
+        const Coord3D &point = *crate->getPosition();
+        if (!isMoving() || !goal || sqr(goal->x - point.x) + sqr(goal->y - point.y) > 16.0f)
+        {
+            aiMoveToPosition(&point, CMD_FROM_AI);
+        }
+        return;
+    }
+    const Real radius = factory->getGeometryInfo().getBoundingCircleRadius() + 65.0f;
+    if (sqr(pos.x - factory->getPosition()->x) + sqr(pos.y - factory->getPosition()->y) > sqr(radius))
+    {
+        if (!isMoving())
+        {
+            Coord3D point = *factory->getPosition();
+            const Real dx = pos.x - point.x, dy = pos.y - point.y;
+            const Real scale = (radius - 15.0f) / Sqrt(dx * dx + dy * dy);
+            point.x += dx * scale;
+            point.y += dy * scale;
+            if (TheAI->pathfinder()->adjustDestination(unit, getLocomotorSet(), &point))
+            {
+                aiMoveToPosition(&point, CMD_FROM_AI);
+            }
+        }
+        return;
+    }
+    if (!m_emptyScrapSince)
+    {
+        m_emptyScrapSince = now;
+    }
+    if (now - m_emptyScrapSince >= 3 * LOGICFRAMES_PER_SECOND)
+    {
+        finishScrapRally(factory);
+    }
+}
+
 UpdateSleepTime AIUpdateInterface::update()
 {
 	//DEBUG_LOG(("AIUpdateInterface frame %d: %08lx",TheGameLogic->getFrame(),getObject()));
@@ -1569,6 +1719,11 @@ UpdateSleepTime AIUpdateInterface::update()
 
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
 	UpdateSleepTime subMachineSleep = UPDATE_SLEEP_FOREVER;
+    if (m_scrapFactory != INVALID_ID)
+    {
+        updateScrapRally();
+        subMachineSleep = UPDATE_SLEEP_NONE;
+    }
 
 	StateReturnType stRet = getStateMachine()->updateStateMachine();
 
@@ -3780,6 +3935,11 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
 
+    if (parms->m_cmdSource == CMD_FROM_PLAYER)
+    {
+        m_scrapFactory = m_scrapCrate = INVALID_ID;
+        m_scrapVisits.clear();
+    }
 	if (PathTuning::GoalTaken)
 		m_goalTakenPending = FALSE;	// "goaltaken": a new order drops a noted re-aim
 
@@ -3892,6 +4052,27 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		case AICMD_FOLLOW_EXITPRODUCTION_PATH:
 		{
 			std::vector<Coord3D> coords = parms->m_coords;
+            Object *source = parms->m_obj;
+            ExitInterface *exit = source ? source->getObjectExitInterface() : nullptr;
+            const Coord3D *rally = exit ? exit->getRallyPoint() : nullptr;
+            if (rally && isDoingGroundMovement() && getObject()->isKindOf(KINDOF_VEHICLE))
+            {
+                Object *factory = Object::findScrapFactoryAt(source, *rally);
+                if (factory)
+                {
+                    m_scrapFactory = factory->getID();
+                    m_scrapCrate = INVALID_ID;
+                    m_scrapVisits.clear();
+                    m_scrapVisits.push_back(m_scrapFactory);
+                    m_nextScrapCheck = m_emptyScrapSince = 0;
+                    m_scrapDeadline = TheGameLogic->getFrame() + 15 * LOGICFRAMES_PER_SECOND;
+                    m_scrapLastPosition = *getObject()->getPosition();
+                    if (coords.size() > 1)
+                    {
+                        coords.pop_back();
+                    }
+                }
+            }
 			privateFollowPath(&coords, parms->m_obj, parms->m_cmdSource, TRUE);
 			break;
 		}
@@ -6647,7 +6828,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 103;
+	const XferVersion currentVersion = 104;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
   XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
@@ -6656,6 +6837,10 @@ void AIUpdateInterface::xfer( Xfer *xfer )
     version = 102;
   }
   if (m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed())
+  {
+    version = 103;
+  }
+  if (m_scrapFactory != INVALID_ID)
   {
     version = currentVersion;
   }
@@ -6975,6 +7160,31 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	{
 		m_upgradedLocomotorSet = LOCOMOTORSET_NORMAL_UPGRADED;
 	}
+
+    if (version >= 104)
+    {
+        xfer->xferObjectID(&m_scrapFactory);
+        xfer->xferObjectID(&m_scrapCrate);
+        xfer->xferUnsignedInt(&m_nextScrapCheck);
+        xfer->xferUnsignedInt(&m_scrapDeadline);
+        xfer->xferUnsignedInt(&m_emptyScrapSince);
+        xfer->xferCoord3D(&m_scrapLastPosition);
+        UnsignedByte count = (UnsignedByte)m_scrapVisits.size();
+        xfer->xferUnsignedByte(&count);
+        if (xfer->getXferMode() == XFER_LOAD)
+        {
+            m_scrapVisits.resize(count);
+        }
+        for (UnsignedInt i = 0; i < count; ++i)
+        {
+            xfer->xferObjectID(&m_scrapVisits[i]);
+        }
+    }
+    else if (xfer->getXferMode() == XFER_LOAD)
+    {
+        m_scrapFactory = m_scrapCrate = INVALID_ID;
+        m_scrapVisits.clear();
+    }
 
 }
 
