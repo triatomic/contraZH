@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Expose shared unit abilities and weapon orders in group selection
+
+Units sharing a command button can use their weapon and unit-specific special abilities from multi-selection. The command set intersection, script-only flag and normal eligibility checks still apply.
