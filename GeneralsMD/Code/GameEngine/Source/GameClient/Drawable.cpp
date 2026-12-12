@@ -4707,6 +4707,19 @@ Real Drawable::getBarBelowHealthYOffset( const IRegion2D *healthBarRegion, Real 
 // ------------------------------------------------------------------------------------------------
 void Drawable::drawProductionBar( const IRegion2D *healthBarRegion )
 {
+	const Object *producer = getObject();
+	const Player *local = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
+	if (!producer || !local)
+	{
+		return;
+	}
+	const Bool observing = local->isPlayerObserver() || (TheGameLogic && TheGameLogic->isInReplayGame());
+	const Player *viewed = observing && TheControlBar ? TheControlBar->getObservedPlayer() : local;
+	if (viewed && producer->getControllingPlayer() != viewed)
+	{
+		return;
+	}
+
 	if (!healthBarRegion)
 	{
 		return;
