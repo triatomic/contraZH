@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Apply temporary weapon bonuses at a passenger’s physical location
+
+Weapon and temporary movement bonuses reach eligible passengers at their carrier’s location. Each recipient is checked individually. Shared tunnel interiors are evaluated separately from the map around each entrance.
