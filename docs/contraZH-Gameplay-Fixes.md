@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Use a ready weapon on the same autonomous turret during reload
+
+An autonomous turret with several weapons can choose a ready, in-range weapon on its own mount after firing. It keeps its selected weapon when none is ready. Player weapon locks and weapons on other mounts are respected.

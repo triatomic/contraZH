@@ -580,7 +580,7 @@ public:
 		If there is no weapon that can damage the target, false is returned (and the current-weapon is unchanged).
 		Note that this DOES take weapon attack range into account.
 	*/
-	Bool chooseBestWeaponForTarget(const Object* target, WeaponChoiceCriteria criteria, CommandSourceType cmdSource);
+	Bool chooseBestWeaponForTarget(const Object* target, WeaponChoiceCriteria criteria, CommandSourceType cmdSource, UnsignedInt readyTurretSlots = 0);
 
 	// set and/or clear a single modelcondition flag
 	void setModelConditionState( ModelConditionFlagType a );
