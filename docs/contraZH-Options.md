@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Find invalid command buttons before starting a mod build
+
+Pass -ExtractedDataRoot to the launcher to validate the effective extracted mod data. Validation follows nested INI includes and identifies the first invalid command by file, command set, slot and button name.
