@@ -45,6 +45,11 @@
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/UpdateModule.h"
 
+#ifdef RTS_ZEROHOUR
+#include "GameClient/GUICallbacks.h"
+#include "GameClient/GameWindow.h"
+#include "Common/Radar.h"
+#endif
 #include "GameClient/ControlBar.h"
 #include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
@@ -370,6 +375,123 @@ Bool SelectionTranslator::killThemKillThemAll( Drawable *draw, GameMessage *kill
  * NOTE: This handler changes the event semantics for mouse buttons from
  * LEFT_DOWN -> LEFT_UP  to  LEFT_DOWN -> { LEFT_UP, AREA_SELECTION, or DRAWABLE_PICKED }
  */
+#ifdef RTS_ZEROHOUR
+Bool SelectionTranslator::quickAttackPoint(Coord3D &point) const
+{
+	const ICoord2D pixel = TheMouse->getMouseStatus()->pos;
+	const CommandButton *command = TheInGameUI->getGUICommand();
+	if (!TheGlobalData->m_attackQuickCast ||
+		!TheGameEngine->isActive() || TheGameLogic->isGamePaused() ||
+		!TheInGameUI->getInputEnabled() || TheInGameUI->isQuitMenuVisible() ||
+		TheWindowManager->winGetFocus() ||
+		(command && command->getCommandType() != GUI_COMMAND_ATTACK_MOVE) ||
+		TheInGameUI->getPendingPlaceType() ||
+		TheInGameUI->isInReverseMoveToMode() || TheInGameUI->isInForceMoveToMode() ||
+		TheInGameUI->isInForceAttackMode() ||
+		TheKeyboard->isCtrl() ||
+		!TheInGameUI->areSelectedObjectsControllable())
+	{
+		return FALSE;
+	}
+	Coord3D radarPosition;
+	if (TheRadar && TheRadar->screenPixelToWorld(&pixel, &radarPosition))
+	{
+		return FALSE;
+	}
+	GameWindow *window = TheWindowManager->getWindowUnderCursor(pixel.x, pixel.y);
+	while (window)
+	{
+		if (window->winGetInputFunc() == LeftHUDInput)
+		{
+			break;
+		}
+		if (!BitIsSet(window->winGetStatus(), WIN_STATUS_SEE_THRU))
+		{
+			return FALSE;
+		}
+		window = window->winGetParent();
+	}
+	return TheTacticalView->screenToTerrain(&pixel, &point);
+}
+Bool SelectionTranslator::consumeQuickAttackRelease(Int key)
+{
+    if (m_quickAttackKey != key)
+    {
+        return FALSE;
+    }
+    m_quickAttackKey = -1;
+    m_steeringAttack = FALSE;
+    m_quickAttackSelection.clear();
+    return TRUE;
+}
+
+Bool SelectionTranslator::beginQuickAttack(Int key, Bool queued)
+{
+    Coord3D point;
+    if (!TheMouse || !TheTacticalView || !quickAttackPoint(point))
+    {
+        return FALSE;
+    }
+    const ICoord2D pixel = TheMouse->getMouseStatus()->pos;
+    Drawable *draw = TheTacticalView->pickDrawable(&pixel, FALSE, PICK_TYPE_SELECTABLE);
+    Object *obj = draw ? draw->getObject() : nullptr;
+    Player *local = ThePlayerList->getLocalPlayer();
+    Bool attackObject = FALSE;
+    if (obj && local && local->getRelationship(obj->getTeam()) == ENEMIES)
+    {
+        const ObjectShroudStatus visibility = obj->getShroudedStatus(local->getPlayerIndex());
+        attackObject = (visibility == OBJECTSHROUD_CLEAR || visibility == OBJECTSHROUD_PARTIAL_CLEAR) &&
+            TheGameClient->evaluateContextCommand(draw, &point, CommandTranslator::EVALUATE_ONLY) == GameMessage::MSG_DO_ATTACK_OBJECT;
+    }
+    GameMessage *order = TheMessageStream->appendMessage(attackObject ?
+        GameMessage::MSG_DO_ATTACK_OBJECT : GameMessage::MSG_DO_ATTACKMOVETO);
+    if (attackObject)
+    {
+        order->appendObjectIDArgument(obj->getID());
+    }
+    else
+    {
+        order->appendLocationArgument(point);
+    }
+    order->appendBooleanArgument(queued);
+    TheInGameUI->clearArmedMoveMode();
+    TheInGameUI->setGUICommand(nullptr);
+    m_quickAttackKey = key;
+    m_steeringAttack = !queued && !attackObject;
+    m_quickAttackSelection = *TheInGameUI->getAllSelectedDrawables();
+    m_lastAttackSteer = timeGetTime();
+    m_lastAttackPoint = point;
+    return TRUE;
+}
+
+void SelectionTranslator::updateQuickAttack()
+{
+    if (!m_steeringAttack)
+    {
+        return;
+    }
+    Coord3D point;
+    if (!TheKeyboard->isKeyDown((KeyDefType)m_quickAttackKey) || m_leftMouseButtonIsDown ||
+        TheMouse->getMouseStatus()->rightState == MBS_Down || !quickAttackPoint(point) ||
+        *TheInGameUI->getAllSelectedDrawables() != m_quickAttackSelection)
+    {
+        m_steeringAttack = FALSE;
+        return;
+    }
+    const UnsignedInt now = timeGetTime();
+    const Real dx = point.x - m_lastAttackPoint.x;
+    const Real dy = point.y - m_lastAttackPoint.y;
+    if (now - m_lastAttackSteer >= 120 && dx * dx + dy * dy >= 9.0f)
+    {
+        GameMessage *order = TheMessageStream->appendMessage(GameMessage::MSG_DO_ATTACKMOVETO);
+        order->appendLocationArgument(point);
+        order->appendBooleanArgument(FALSE);
+        m_lastAttackPoint = point;
+        m_lastAttackSteer = now;
+    }
+}
+#endif
+
 GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessage *msg)
 {
 	GameMessageDisposition disp = KEEP_MESSAGE;
@@ -389,6 +511,18 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 	}
 
 	GameMessage::Type t = msg->getType();
+#ifdef RTS_ZEROHOUR
+    if (t == GameMessage::MSG_FRAME_TICK)
+    {
+        updateQuickAttack();
+    }
+    else if (t == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN || t == GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN ||
+             t == GameMessage::MSG_MOUSE_LEFT_CLICK || t == GameMessage::MSG_META_STOP ||
+             (t == GameMessage::MSG_RAW_KEY_DOWN && msg->getArgument(0)->integer != m_quickAttackKey))
+    {
+        m_steeringAttack = FALSE;
+    }
+#endif
 	switch (t)
 	{
 		case GameMessage::MSG_META_BEGIN_FORCEATTACK:

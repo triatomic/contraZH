@@ -235,6 +235,7 @@ static GameWindow *   sliderGameTimeFontSize      = nullptr;
 static GameWindow *   checkNumericalHealth        = nullptr;
 static GameWindow *   checkSmartPips              = nullptr;
 static GameWindow *   checkSelectionCircle        = nullptr;
+static GameWindow *   checkAttackQuickCast = nullptr;
 static GameWindow *   checkDefensesRangeCircle    = nullptr;
 static GameWindow *   checkQueueBar               = nullptr;
 static GameWindow *   checkVeterancyLevel         = nullptr;
@@ -681,6 +682,7 @@ static const BoolOption BoolOptions[] =
 	{ &checkNumericalHealth, "NumericalHealth", &OptionPreferences::getNumericalHealthEnabled, &GlobalData::m_numericalHealth, FALSE },
 	{ &checkSmartPips, "SmartPips", &OptionPreferences::getSmartPipsEnabled, &GlobalData::m_smartPips, FALSE },
 	{ &checkSelectionCircle, "SelectionCircle", &OptionPreferences::getSelectionCircleEnabled, &GlobalData::m_selectionCircleEnabled, FALSE },
+	{ &checkAttackQuickCast, "AttackQuickCast", &OptionPreferences::getAttackQuickCast, &GlobalData::m_attackQuickCast, TRUE },
 	{ &checkDefensesRangeCircle, "DefensesRangeCircle", &OptionPreferences::getDefensesRangeCircleEnabled, &GlobalData::m_defensesRangeCircle, FALSE },
 	{ &checkQueueBar, "QueueBar", &OptionPreferences::getQueueBarEnabled, &GlobalData::m_queueBar, FALSE },
 	{ &checkObjectDecals, "ObjectDecals", &OptionPreferences::getObjectDecalsEnabled, &GlobalData::m_objectDecalsEnabled, TRUE },
@@ -2259,6 +2261,9 @@ static void initGameOptionsWindows()
 	checkSmartSelectionUseMouse = findOptionsWindow( "OptionsMenu.wnd:CheckSmartSelectionUseMouse" );
 	checkSmartCommandGroup = findOptionsWindow( "OptionsMenu.wnd:CheckSmartCommandGroup" );
 	checkFacingDrag = createFacingDragCheck();
+	checkAttackQuickCast = createCheckBelow(checkSmartCommandGroup, "OptionsMenu.wnd:CheckAttackQuickCast",
+        "GUI:AttackQuickCast", L"Quick attack at cursor", "TOOLTIP:AttackQuickCast",
+        L"Press the Attack Move hotkey to attack at the cursor. Hold to steer or use Shift to queue.");
 	checkBuildQueueBar = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckBuildQueueBar", "GUI:BuildQueueBar", L"Build Queue Bar",
 		"TOOLTIP:BuildQueueBar", L"Show every queued unit and upgrade as cameos above the radar. Click one to select its producer." );
 	checkSidePowers = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSidePowers", "GUI:SidePowers", L"Side powers",

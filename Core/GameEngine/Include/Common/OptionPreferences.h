@@ -186,6 +186,7 @@ public:
 	CastMode getCastMode() const;
 	Bool getSelectionCircleEnabled() const;
 	// Options.ini: DefensesRangeCircle = Yes rings the attack range of an armed structure being placed
+	Bool getAttackQuickCast() const;
 	Bool getDefensesRangeCircleEnabled() const;
 	// Options.ini: QueueBar = Yes shows a button each for idle infantry, vehicles, aircraft and support units
 	Bool getQueueBarEnabled() const;
