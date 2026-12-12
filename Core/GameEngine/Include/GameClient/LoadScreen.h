@@ -206,6 +206,7 @@ private:
 
 	void activatePieces( Int frame, const GeneralPersona *generalPlayer, const GeneralPersona *generalOpponent );
 	void activatePiecesMinSpec(const GeneralPersona *generalPlayer, const GeneralPersona *generalOpponent);
+	void showFinishedIntro(const GeneralPersona *generalPlayer, const GeneralPersona *generalOpponent);
 };
 
 

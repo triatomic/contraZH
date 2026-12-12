@@ -1187,16 +1187,30 @@ void ChallengeLoadScreen::activatePiecesMinSpec(const GeneralPersona *generalPla
 //	GadgetStaticTextSetText( m_bioAgeEntryRight, TheGameText->fetch(generalOpponent->getBioDOB()) );
 	GadgetStaticTextSetText( m_bioBirthplaceEntryRight, opponentRank );
 	GadgetStaticTextSetText( m_bioStrategyEntryRight, TheGameText->fetch(generalOpponent->getBioStrategy()) );
-	m_portraitLeft->winSetEnabledImage(0, generalPlayer->getBioPortraitLarge() );
-	m_portraitRight->winSetEnabledImage(0, generalOpponent->getBioPortraitLarge() );
-	m_portraitLeft->winHide(FALSE);
-	m_portraitRight->winHide(FALSE);
 	m_overlayReticleCircleAlphaOuter->winHide(FALSE);
 	m_overlayReticleCircleAlphaInner->winHide(FALSE);
 	m_overlayVsBackdrop->winHide(FALSE);
 	m_overlayVsBackdrop->winHide(FALSE);
 	m_overlayVs->winHide(FALSE);
 	m_wndVideoManager->playMovie( m_overlayVs, "VSSmall", WINDOW_PLAY_MOVIE_SHOW_LAST_FRAME);
+}
+
+void ChallengeLoadScreen::showFinishedIntro(const GeneralPersona *generalPlayer, const GeneralPersona *generalOpponent)
+{
+	m_videoStream->frameGoto(m_videoStream->frameCount());
+	m_videoStream->frameDecompress();
+	m_videoStream->frameRender(m_videoBuffer);
+	m_loadScreen->winGetInstanceData()->setVideoBuffer(m_videoBuffer);
+
+	activatePiecesMinSpec(generalPlayer, generalOpponent);
+	showChallengePortrait( m_wndVideoManager, m_portraitMovieLeft, m_portraitLeft,
+		generalPlayer->getPortraitMovieLeftName(), generalPlayer->getBioPortraitLarge() );
+	showChallengePortrait( m_wndVideoManager, m_portraitMovieRight, m_portraitRight,
+		generalOpponent->getPortraitMovieRightName(), generalOpponent->getBioPortraitLarge() );
+	m_wndVideoManager->showLastFrames();
+
+	TheWindowManager->update();
+	TheDisplay->draw();
 }
 
 
@@ -1333,6 +1347,7 @@ void ChallengeLoadScreen::init( GameInfo *game )
 		{
 			if (GameClient::isMovieAbortRequested())
 			{
+				showFinishedIntro(generalPlayer, generalOpponent);
 				break;
 			}
 
@@ -1398,6 +1413,10 @@ void ChallengeLoadScreen::init( GameInfo *game )
 			m_loadScreen->winGetInstanceData()->setVideoBuffer(m_videoBuffer);
 
 		activatePiecesMinSpec(generalPlayer, generalOpponent);
+		m_portraitLeft->winSetEnabledImage(0, generalPlayer->getBioPortraitLarge() );
+		m_portraitRight->winSetEnabledImage(0, generalOpponent->getBioPortraitLarge() );
+		m_portraitLeft->winHide(FALSE);
+		m_portraitRight->winHide(FALSE);
 
 		Int delay = mission->m_voiceLength * 1000;
 		Int begin = timeGetTime();

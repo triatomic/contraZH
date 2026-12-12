@@ -138,6 +138,7 @@ public:
 	void stopAllMovies();											///< Stop all playing movies
 	void pauseAllMovies();										///< Pauses all movies on their current frame
 	void resumeAllMovies();										///< Resume Playing all movies
+	void showLastFrames();										///< Jump every movie to its last frame and pause it there
 	Int getWinState( GameWindow *win );			///< return the current state of the window.
 
 private:

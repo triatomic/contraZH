@@ -437,6 +437,24 @@ void WindowVideoManager::resumeAllMovies()
 	m_pauseAllMovies = FALSE;
 }
 
+void WindowVideoManager::showLastFrames()
+{
+	WindowVideoMap::iterator it = m_playingVideos.begin();
+	while(it != m_playingVideos.end())
+	{
+		WindowVideo *winVid = it->second;
+		if(winVid)
+		{
+			VideoStreamInterface *videoStream = winVid->getVideoStream();
+			videoStream->frameGoto(videoStream->frameCount());
+			videoStream->frameDecompress();
+			videoStream->frameRender(winVid->getVideoBuffer());
+			winVid->setWindowState(WINDOW_VIDEO_STATE_PAUSE);
+		}
+		it++;
+	}
+}
+
 Int WindowVideoManager::getWinState( GameWindow *win )
 {
 	WindowVideoMap::iterator it = m_playingVideos.find(win);

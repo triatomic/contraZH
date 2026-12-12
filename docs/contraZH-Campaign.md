@@ -82,4 +82,6 @@ player a color. Maps without one keep the random color.
 
 * The challenge intro plays its background and portraits once. Portrait movies hold their final
   rendered frame, and the screen can show the large bio portrait when a movie is unavailable.
+* Pressing Esc during the challenge intro jumps to its finished screen, with the full general
+  profiles and the last frame of the background, portrait and VS movies.
 * Challenge missions can use opponent-only personas with no campaign selection button.
