@@ -117,6 +117,7 @@ public:
 
 	AsciiString getStartingBuilding() const { return m_startingBuilding; }
 	AsciiString getStartingUnit( Int i ) const;
+	Bool getStartingUnitOffset(Int i, Coord3D &offset) const;
 
 	const ProductionChangeMap& getProductionCostChanges() const { return m_productionCostChanges; }
 	const ProductionChangeMap& getProductionTimeChanges() const { return m_productionTimeChanges; }
@@ -184,7 +185,8 @@ private:
 	Money						m_money;							///< starting credits, if any
 	RGBColor				m_preferredColor;			///< our preferred starting color
 	AsciiString			m_startingBuilding;		///< template name of our multiplayer start building (con yard, i'd expect)
-	AsciiString			m_startingUnits[MAX_MP_STARTING_UNITS];		///< template names of our multiplayer start units
+	AsciiString			m_startingUnits[MAX_MP_STARTING_UNITS];
+	Coord3D m_startingUnitOffsets[MAX_MP_STARTING_UNITS];		///< template names of our multiplayer start units
 	ProductionChangeMap			m_productionCostChanges;
 	ProductionChangeMap			m_productionTimeChanges;
 	ProductionVeterancyMap	m_productionVeterancyLevels;

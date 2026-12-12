@@ -845,7 +845,31 @@ static void placeNetworkBuildingsForPlayer(Int slotNum, const GameSlot *pSlot, P
 			options.maxRadius = conYard->getGeometryInfo().getBoundingSphereRadius() * 1.3f;
 			DEBUG_LOG(("Placing starting object %d (%s)", i, objName.str()));
 			ThePartitionManager->update();
-			Bool foundPos = ThePartitionManager->findPositionAround(&pos, &options, &objPos);
+			Bool foundPos = FALSE;
+			Coord3D offset;
+			if (pTemplate->getStartingUnitOffset(i, offset))
+			{
+				Coord3D preferred = *conYard->getPosition();
+				preferred.x += offset.x;
+				preferred.y += offset.y;
+				Region3D extent;
+				TheTerrainLogic->getMaximumPathfindExtent(&extent);
+				preferred.x = __max(extent.lo.x + 10.0f, __min(extent.hi.x - 10.0f, preferred.x));
+				preferred.y = __max(extent.lo.y + 10.0f, __min(extent.hi.y - 10.0f, preferred.y));
+				preferred.z = TheTerrainLogic->getGroundHeight(preferred.x, preferred.y);
+				FindPositionOptions nearby;
+				nearby.maxRadius = 40.0f;
+				nearby.startAngle = 0.0f;
+				foundPos = ThePartitionManager->findPositionAround(&preferred, &nearby, &objPos);
+				if (foundPos)
+				{
+					objPos.z += offset.z;
+				}
+			}
+			if (!foundPos)
+			{
+				foundPos = ThePartitionManager->findPositionAround(&pos, &options, &objPos);
+			}
 			if (foundPos)
 			{
 				Object *unit = placeObjectAtPosition(slotNum, objName, objPos, pPlayer, pTemplate);
