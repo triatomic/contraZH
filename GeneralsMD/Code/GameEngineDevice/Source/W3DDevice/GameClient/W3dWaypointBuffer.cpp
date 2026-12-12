@@ -73,6 +73,16 @@
 #include "GameLogic/Object.h"
 
 #include "GameLogic/Module/AIUpdate.h"
+#include "Common/Player.h"
+#include "Common/PlayerList.h"
+#include "GameClient/Keyboard.h"
+#include "GameClient/Shell.h"
+#include "GameLogic/TerrainLogic.h"
+#include "GameLogic/Weapon.h"
+#include "GameLogic/Module/AutoHealBehavior.h"
+#include "GameLogic/Module/PropagandaTowerBehavior.h"
+#include "GameLogic/Module/ContainModule.h"
+#include <set>
 
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -150,6 +160,146 @@ void W3DWaypointBuffer::setDefaultLineStyle()
 //=============================================================================
 /** Draws the waypoints. Uses camera to cull */
 //=============================================================================
+namespace
+{
+Bool combatRangeWeapon(const WeaponTemplate *weapon)
+{
+	if (!weapon || !IsHealthDamagingDamage(weapon->getDamageType()) ||
+		weapon->getDamageType() == DAMAGE_HEALING || weapon->getDamageType() == DAMAGE_HAZARD_CLEANUP ||
+		weapon->getDamageType() == DAMAGE_DISARM || weapon->getDamageType() == DAMAGE_DEPLOY ||
+		!(weapon->getAffectsMask() & WEAPON_AFFECTS_ENEMIES))
+	{
+		return FALSE;
+	}
+	const WeaponBonus bonus;
+	return weapon->getPrimaryDamage(bonus) > 0.0f || weapon->getSecondaryDamage(bonus) > 0.0f;
+}
+
+void collectRanges(Object *object, Bool weapons, Bool inspectContents, Int depth, Real &reach, std::set<Real> &auras)
+{
+    if (!object || object->isEffectivelyDead() || depth > 8)
+    {
+        return;
+    }
+    for (Int i = 0; weapons && i < WEAPONSLOT_COUNT; ++i)
+    {
+        const WeaponSlotType slot = (WeaponSlotType)i;
+        const Weapon *weapon = object->getWeaponInWeaponSlot(slot);
+        if (!weapon || !combatRangeWeapon(weapon->getTemplate()))
+        {
+            continue;
+        }
+        const UnsignedInt sources = object->getWeaponInWeaponSlotCommandSourceMask(slot);
+        if (sources & ((1 << CMD_FROM_PLAYER) | CMD_DEFAULT_SWITCH_WEAPON))
+        {
+            reach = __max(reach, weapon->getAttackRange(object));
+        }
+    }
+    DisabledMaskType blocked = MAKE_DISABLED_MASK(DISABLED_HELD);
+    FLIP_DISABLEDMASK(blocked);
+    if (!TEST_DISABLEDMASK_ANY(object->getDisabledFlags(), blocked))
+    {
+        for (BehaviorModule **mod = object->getBehaviorModules(); mod && *mod; ++mod)
+        {
+            if ((*mod)->getModuleNameKey() == NAMEKEY("AutoHealBehavior"))
+            {
+                auras.insert(static_cast<AutoHealBehavior *>(*mod)->getLocalHealingRadius());
+            }
+            else if ((*mod)->getModuleNameKey() == NAMEKEY("PropagandaTowerBehavior"))
+            {
+#if RETAIL_COMPATIBLE_CRC
+                if (object->getContainedBy() && object->getContainedBy()->getContainedBy())
+#else
+                if (object->getEnclosingContainedBy())
+#endif
+                {
+                    continue;
+                }
+                auras.insert(static_cast<PropagandaTowerBehavior *>(*mod)->getAuraRadius());
+            }
+        }
+    }
+    ContainModuleInterface *contain = object->getContain();
+    if (!inspectContents || !contain)
+    {
+        return;
+    }
+    const ContainedItemsList *lists[] = {contain->getContainedItemsList(), contain->getAddOnList()};
+    for (Int list = 0; list < 2; ++list)
+    {
+        if (!lists[list])
+        {
+            continue;
+        }
+        for (ContainedItemsList::const_iterator it = lists[list]->begin(); it != lists[list]->end(); ++it)
+        {
+            const Bool canFire = weapons && (list == 1 || contain->isPassengerAllowedToFire((*it)->getID()));
+            collectRanges(*it, canFire, TRUE, depth + 1, reach, auras);
+        }
+    }
+}
+
+// TheSuperHackers @feature Draw the outer glow and its white edge at the same terrain samples.
+void drawSelectedRanges(SegmentedLineClass *line, RenderInfoClass &rinfo)
+{
+    if (!TheKeyboard || !(TheKeyboard->getModifierFlags() & (KEY_STATE_LALT | KEY_STATE_RALT)) ||
+        !TheInGameUI->getInputEnabled() || TheInGameUI->isQuitMenuVisible() ||
+        (TheShell && TheShell->isShellActive()) || !TheTerrainLogic || !ThePlayerList)
+    {
+        return;
+    }
+    const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+    Player *viewer = ThePlayerList->getLocalPlayer();
+    if (!selected || selected->empty() || !viewer)
+    {
+        return;
+    }
+    ShaderClass shader = ShaderClass::_PresetAdditiveShader;
+    shader.Set_Depth_Compare(ShaderClass::PASS_LEQUAL);
+    shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+    line->Set_Shader(shader);
+    for (DrawableList::const_iterator it = selected->begin(); it != selected->end(); ++it)
+    {
+        Object *obj = (*it)->getObject();
+        if (!obj || obj->isEffectivelyDead() || obj->isContained() || (*it)->isDrawableEffectivelyHidden() ||
+            obj->getShroudedStatus(viewer->getPlayerIndex()) != OBJECTSHROUD_CLEAR)
+        {
+            continue;
+        }
+        std::set<Real> radii;
+        Real reach = 0.0f;
+        collectRanges(obj, TRUE, viewer == obj->getControllingPlayer() || viewer->getRelationship(obj->getTeam()) == ALLIES,
+            0, reach, radii);
+        radii.insert(reach);
+        const Coord3D &center = *obj->getPosition();
+        for (std::set<Real>::const_iterator radius = radii.begin(); radius != radii.end(); ++radius)
+        {
+            if (*radius <= 0.0f || *radius >= 10000.0f)
+            {
+                continue;
+            }
+            Vector3 points[129];
+            const Int steps = __min(128, __max(32, (Int)(*radius * 0.4f)));
+            for (Int i = 0; i < steps; ++i)
+            {
+                const Real angle = i * (2.0f * PI / steps);
+                const Real x = center.x + *radius * (Real)Cos(angle);
+                const Real y = center.y + *radius * (Real)Sin(angle);
+                points[i].Set(x, y, TheTerrainLogic->getGroundHeight(x, y) + 0.8f);
+            }
+            points[steps] = points[0];
+            line->Set_Points(steps + 1, points);
+            line->Set_Color(Vector3(0.18f, 0.18f, 0.18f));
+            line->Set_Width(2.6f);
+            line->Render(rinfo);
+            line->Set_Color(Vector3(0.95f, 0.95f, 0.95f));
+            line->Set_Width(1.0f);
+            line->Render(rinfo);
+        }
+    }
+}
+}
+
 void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
 {
 
@@ -157,6 +307,7 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
     return;
 
 
+  drawSelectedRanges(m_line, rinfo);
   setDefaultLineStyle();
 
 

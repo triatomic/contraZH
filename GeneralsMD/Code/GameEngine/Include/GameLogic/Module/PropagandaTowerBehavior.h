@@ -73,6 +73,8 @@ class PropagandaTowerBehavior : public UpdateModule,
 
 public:
 
+	Real getAuraRadius() const { return getPropagandaTowerBehaviorModuleData()->m_scanRadius; }
+
 	PropagandaTowerBehavior( Thing *thing, const ModuleData *modData );
 	// virtual destructor prototype provided by MemoryPoolObject
 
