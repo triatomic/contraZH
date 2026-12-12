@@ -4303,6 +4303,37 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 //-------------------------------------------------------------------------------------------------
 /** Every frame: the tucked button under the cursor slides out to the left, the others slide back. */
 //-------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+const CommandButton *ControlBar::getWorldPreviewCommand() const
+{
+    if (const CommandButton *armed = TheInGameUI->getGUICommand())
+    {
+        return armed;
+    }
+    const MouseIO *mouse = TheMouse ? TheMouse->getMouseStatus() : nullptr;
+    GameWindow *window = mouse && TheWindowManager ? TheWindowManager->getWindowUnderCursor(mouse->pos.x, mouse->pos.y, TRUE) : nullptr;
+    if (!window)
+    {
+        return nullptr;
+    }
+    for (Int i = 0; i < MAX_COMMANDS_PER_SET; ++i)
+    {
+        if (window == m_commandWindows[i])
+        {
+            return static_cast<const CommandButton *>(GadgetButtonGetData(window));
+        }
+    }
+    for (Int i = 0; i < m_currentlyUsedSpecialPowersButtons; ++i)
+    {
+        if (window == m_specialPowerShortcutButtons[i])
+        {
+            return static_cast<const CommandButton *>(GadgetButtonGetData(window));
+        }
+    }
+    return nullptr;
+}
+#endif
+
 void ControlBar::updateSpecialPowerShortcutPull()
 {
 	if( m_specialPowerShortcutPullMax <= 0 )
