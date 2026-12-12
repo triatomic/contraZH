@@ -5929,9 +5929,16 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	const AIUpdateModuleData* d = getAIUpdateModuleData();
 
+	const Object *carrier = obj->getContainedBy();
+	const Bool driveBy = calledDuringIdle && carrier && carrier->isKindOf(KINDOF_VEHICLE) &&
+		carrier->getAI() && carrier->getAI()->isMoving() && carrier->getContain() &&
+		carrier->getControllingPlayer() == obj->getControllingPlayer() && obj->getControllingPlayer() &&
+		obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN &&
+		carrier->getContain()->isPassengerAllowedToFire(obj->getID());
+
 	if (calledDuringIdle)
 	{
-		if ((d->m_autoAcquireEnemiesWhenIdle & AAS_Idle) == 0)
+		if (!driveBy && (d->m_autoAcquireEnemiesWhenIdle & AAS_Idle) == 0)
 		{
 			return nullptr;
 		}
@@ -6006,7 +6013,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 
 	// Check if team auto targets same victim.
 	Object *teamVictim = nullptr;
-	if (calledByAI && obj->getTeam()->getPrototype()->getTemplateInfo()->m_attackCommonTarget)
+	if (!driveBy && calledByAI && obj->getTeam()->getPrototype()->getTemplateInfo()->m_attackCommonTarget)
 	{
 		teamVictim = obj->getTeam()->getTeamTargetObject();
 		if (teamVictim) {
@@ -6033,9 +6040,9 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		if (now < m_nextMoodCheckTime)
 			return nullptr;
 
-		Int checkRate = d->m_moodAttackCheckRate;
+		Int checkRate = driveBy ? min(3U, d->m_moodAttackCheckRate) : d->m_moodAttackCheckRate;
 		m_nextMoodCheckTime = now + checkRate;
-		if (m_randomlyOffsetMoodCheck)
+		if (m_randomlyOffsetMoodCheck && !driveBy)
 		{
 #if defined(GENONLINE)
 			// GenOnline @bugfix arcticdolphin 09/12/2026 The random offset keeps the retail base frame steps.
@@ -6090,7 +6097,7 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		flags |= AI::IGNORE_INSIGNIFICANT_BUILDINGS;
 	}
 
-	if( d->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings )
+	if( driveBy || (d->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings) )
 	{
 		flags |= AI::ATTACK_BUILDINGS;
 	}
@@ -6098,14 +6105,14 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	// if we're called by AI, and are human controlled, then our AI will not
 	// allow us to pursue the target. therefore, we should ensure that we only
 	// look for targets that are already within attack range (as opposed to vision range).
-	if (calledByAI && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN)
+	if (driveBy || (calledByAI && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN))
 	{
 		flags |= AI::WITHIN_ATTACK_RANGE;
 	}
 
 	// Instead of shroud affecting the ability to attack, it affects the ability to target.
 	// The same checks apply as the old WeaponSet check (now commented out, search for getShroudedStatus)
-	if( calledByAI &&
+	if( (driveBy || calledByAI) &&
 			obj->getControllingPlayer() &&
 			obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN
 		)
@@ -6140,6 +6147,10 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 		Matrix3D::Rotate_Vector(*obj->getTransformMatrix(), localAim.Get_X_Vector(), &aimDirection);
 	}
 
+	if (driveBy)
+	{
+		rangeToFindWithin = max(rangeToFindWithin, obj->getLargestWeaponRange());
+	}
 	Object *newVictim = TheAI->findClosestEnemy(obj, rangeToFindWithin, flags, getAttackInfo(),
 		requireAircraftInRange ? &attackMoveAircraft : nullptr,
 		scan == TARGET_ACQUISITION_AIM ? &aimDirection : nullptr, scanningTurret);
