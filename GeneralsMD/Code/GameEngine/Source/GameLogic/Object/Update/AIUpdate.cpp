@@ -69,6 +69,7 @@
 #include "GameLogic/Module/RadiusDecalUpdate.h"
 #include "GameLogic/ArmorSet.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptCLP.h"
@@ -5916,6 +5917,13 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	// if we're dead, we can't attack
 	if (obj->isEffectivelyDead())
 		return nullptr;
+
+    // The approach starts before OBJECT_STATUS_IS_USING_ABILITY is set.
+    const SpecialAbilityUpdate *infantry = obj->findSpecialAbilityUpdate(SPECIAL_INFANTRY_CAPTURE_BUILDING);
+    const SpecialAbilityUpdate *lotus = obj->findSpecialAbilityUpdate(SPECIAL_BLACKLOTUS_CAPTURE_BUILDING);
+    if ((infantry && infantry->isActive()) || (lotus && lotus->isActive()))
+        return nullptr;
+
 
 	// TheSuperHackers @feature Hold Fire skips the mood scan entirely. The authoritative veto lives
 	// in WeaponSet::getAbleToAttackSpecificObject (so the guard machines' own scans obey it too);
