@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Show the selected unit’s current and pending orders in the HUD
+
+A strip above the control bar shows the focused unit’s live command sequence, including construction, movement, attacks and abilities. The first order is larger with a green rim. Smaller pending orders use gray rims and direction tabs. Only owned units expose orders.

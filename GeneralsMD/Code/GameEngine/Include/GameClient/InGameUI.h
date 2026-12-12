@@ -706,6 +706,7 @@ public:  // ********************************************************************
 	virtual void preDraw();														///< Logic which needs to occur before the UI renders
 	virtual void draw() override = 0;													///< Render the in-game user interface
 	virtual void postDraw();													///< Logic which needs to occur after the UI renders
+	void drawQueuedHudPortraits();
 	virtual void postWindowDraw();											///< Logic which needs to occur after the WindowManager has repainted the menus
 
 	/// Ingame video playback

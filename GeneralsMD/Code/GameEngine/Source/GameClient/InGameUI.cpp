@@ -105,6 +105,7 @@
 #include "GameLogic/AIGuard.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CommandSequence.h"
+#include "GameClient/QueuedOrderPortrait.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Weapon.h"
@@ -5911,6 +5912,72 @@ void InGameUI::getPlacementRangeCircleRadii( const ThingTemplate *build, Real &g
 	* decal slot is free for as long as it exists. The decal follows the render object, so the ring
 	* tracks the ghost around the map without any per frame work. */
 //-------------------------------------------------------------------------------------------------
+void InGameUI::drawQueuedHudPortraits()
+{
+    if (!m_inputEnabled || !TheTacticalView || !TheCommandSequence || !TheControlBar || !TheMappedImageCollection ||
+        !ThePlayerList || !TheGameLogic->isInGame() || TheGameLogic->isInShellGame() || isQuitMenuVisible() ||
+        (TheShell && TheShell->isShellActive()) || (TheWindowManager && TheWindowManager->hasActiveModalWindow()))
+    {
+        return;
+    }
+    Player *player = ThePlayerList->getLocalPlayer();
+    Drawable *focus = TheControlBar->getSmartSelectionFocusDrawable();
+    if (!focus)
+    {
+        focus = getFirstSelectedDrawable();
+    }
+    Object *unit = focus ? focus->getObject() : nullptr;
+    if (!unit || unit->getControllingPlayer() != player || unit->isEffectivelyDead())
+    {
+        return;
+    }
+    const Real scale = TheDisplay->getHeight() / 768.0f;
+    const Int firstRadius = max(16, (Int)(30 * scale));
+    const Int laterRadius = max(12, (Int)(23 * scale));
+    Int originX, originY;
+    TheTacticalView->getOrigin(&originX, &originY);
+    Int x = originX + 8;
+    Int bottom = originY + TheTacticalView->getHeight();
+    const NameKeyType barID = TheNameKeyGenerator->nameToKey("ControlBar.wnd:ControlBarParent");
+    GameWindow *bar = TheWindowManager->winGetWindowFromId(nullptr, barID);
+    if (bar && !bar->winIsHidden())
+    {
+        Int barX, barY;
+        bar->winGetScreenPosition(&barX, &barY);
+        if (barY > originY + 2 * firstRadius)
+        {
+            bottom = min(bottom, barY);
+        }
+    }
+    const Int y = bottom - firstRadius - 8;
+    const Int right = originX + TheTacticalView->getWidth();
+    Bool first = TRUE;
+    for (UnsignedInt id = unit->getCurrentCommand(), next = 0; id; id = next)
+    {
+        CommandSequence::OrderPortrait order;
+        next = TheCommandSequence->inspectOrder(unit, id, player, order);
+        if (!order.visible)
+        {
+            continue;
+        }
+        Int radius = first ? firstRadius : laterRadius;
+        if (x + 2 * radius + 5 > right)
+        {
+            break;
+        }
+        Color rim = first ? 0xFF92DB63 : 0xFFAAAAAA;
+        drawQueuedPortrait(queuedOrderPortrait(unit, order), x + radius, y, radius, rim);
+        x += 2 * radius;
+        if (next)
+        {
+            TheDisplay->drawLine(x-1, y-4, x+4, y, 2, rim);
+            TheDisplay->drawLine(x+4, y, x-1, y+4, 2, rim);
+        }
+        x += 7;
+        first = FALSE;
+    }
+}
+
 void InGameUI::updatePlacementRangeCircle( Drawable *icon )
 {
 	if( icon == nullptr )
@@ -6737,6 +6804,8 @@ void InGameUI::postWindowDraw()
 		drawWindowNameOverlay();
 	}
 #endif
+
+	drawQueuedHudPortraits();
 
 	Int hudOffsetX = 0;
 	Int hudOffsetY = 0;
