@@ -71,6 +71,9 @@
 
 static Bool buttonTriggersOnMouseDown(GameWindow *window)
 {
+#ifdef RTS_ZEROHOUR
+	return TRUE;
+#else
 	// Buttons with the on down status set trigger on mouse down. jba. [8/6/2003]
 	Bool onDown = BitIsSet( window->winGetStatus(), WIN_STATUS_ON_MOUSE_DOWN);
 
@@ -79,6 +82,7 @@ static Bool buttonTriggersOnMouseDown(GameWindow *window)
 		onDown = true;
 	}
 	return onDown;
+#endif
 }
 
 // GadgetPushButtonInput ======================================================
@@ -329,6 +333,13 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 
 					// just select as normal
 					BitSet( instData->m_state, WIN_STATE_SELECTED );
+#ifdef RTS_ZEROHOUR
+							if (instData->getOwner())
+							{
+								TheWindowManager->winSendSystemMsg(instData->getOwner(), GBM_SELECTED_RIGHT,
+									(WindowMsgData)window, mData1);
+							}
+#endif
 
 				}
 
@@ -356,6 +367,7 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 						BitIsSet( window->winGetStatus(), WIN_STATUS_CHECK_LIKE ) == FALSE )
 				{
 
+#ifndef RTS_ZEROHOUR
 #if defined(GENONLINE)
 					if( instData->getOwner() != nullptr )
 						TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED_RIGHT,
@@ -363,6 +375,7 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 #else
 					TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED_RIGHT,
 																							(WindowMsgData)window, mData1 );
+#endif
 #endif
 
 					BitClear( instData->m_state, WIN_STATE_SELECTED );
@@ -397,6 +410,12 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 				case KEY_SPACE:
 				{
 
+#ifdef RTS_ZEROHOUR
+					if (BitIsSet(mData2, KEY_STATE_AUTOREPEAT))
+					{
+						break;
+					}
+#endif
 					if( BitIsSet( mData2, KEY_STATE_UP ) )
 					{
 
@@ -408,6 +427,7 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 								BitIsSet( window->winGetStatus(), WIN_STATUS_CHECK_LIKE ) == FALSE )
 						{
 
+#ifndef RTS_ZEROHOUR
 #if defined(GENONLINE)
 							if( instData->getOwner() != nullptr )
 								TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
@@ -415,6 +435,7 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 #else
 							TheWindowManager->winSendSystemMsg( instData->getOwner(), GBM_SELECTED,
 																									(WindowMsgData)window, 0 );
+#endif
 #endif
 
 							BitClear( instData->m_state, WIN_STATE_SELECTED );
@@ -453,6 +474,13 @@ WindowMsgHandledType GadgetPushButtonInput( GameWindow *window,
 
 							// just select as normal
 							BitSet( instData->m_state, WIN_STATE_SELECTED );
+#ifdef RTS_ZEROHOUR
+							if (instData->getOwner())
+							{
+								TheWindowManager->winSendSystemMsg(instData->getOwner(), GBM_SELECTED,
+									(WindowMsgData)window, mData1);
+							}
+#endif
 
 						}
 
