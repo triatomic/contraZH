@@ -226,6 +226,7 @@ public:
 
 	// physical properties
 	Bool isMobile() const;																	///< returns true if object is currently able to move
+	Bool canGuardAir() const;
 	Bool isAbleToAttack() const;														///< returns true if object currently has some kind of attack capability
 
 	void maskObject( Bool mask );				///< mask/unmask object

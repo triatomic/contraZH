@@ -3525,7 +3525,7 @@ void AIGroup::groupGuardPosition( const Coord3D *pos, GuardMode guardMode, Bool 
 	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
 	{
 		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
-		if (ai)
+		if (ai && (guardMode != GUARDMODE_GUARD_FLYING_UNITS_ONLY || (*i)->canGuardAir()))
 		{
 			TheCommandSequence->issueCommand(cmdNode, *i, isWaypoint, cmdSource);
 		}
@@ -3549,7 +3549,7 @@ void AIGroup::groupGuardObject( Object *objToGuard, GuardMode guardMode, Bool is
 	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
 	{
 		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
-		if (ai)
+		if (ai && (guardMode != GUARDMODE_GUARD_FLYING_UNITS_ONLY || (*i)->canGuardAir()))
 		{
 			TheCommandSequence->issueCommand(cmdNode, *i, isWaypoint, cmdSource);
 		}
@@ -3571,7 +3571,7 @@ void AIGroup::groupGuardArea( const PolygonTrigger *areaToGuard, GuardMode guard
 	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
 	{
 		AIUpdateInterface *ai = (*i)->getAIUpdateInterface();
-		if (ai)
+		if (ai && (guardMode != GUARDMODE_GUARD_FLYING_UNITS_ONLY || (*i)->canGuardAir()))
 		{
 			ai->aiGuardArea( areaToGuard, guardMode, cmdSource );
 		}

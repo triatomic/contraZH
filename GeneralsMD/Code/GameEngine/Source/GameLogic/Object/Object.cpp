@@ -3682,6 +3682,19 @@ void Object::createVeterancyLevelFX(VeterancyLevel oldLevel, VeterancyLevel newL
 /**
  * Returns true if object currently has some kind of attack capability
  */
+Bool Object::canGuardAir() const
+{
+	for (Int i = 0; i < WEAPONSLOT_COUNT; ++i)
+	{
+		const Weapon *weapon = getWeaponInWeaponSlot((WeaponSlotType)i);
+		if (weapon && (weapon->getTemplate()->getAntiMask() & WEAPON_ANTI_AIRBORNE_VEHICLE))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 Bool Object::isAbleToAttack() const
 {
 
