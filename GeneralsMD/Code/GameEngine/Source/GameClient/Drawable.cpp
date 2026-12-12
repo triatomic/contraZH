@@ -27,7 +27,8 @@
 // Author: Michael S. Booth, March 2001
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"
+#include "GameClient/ConstructionPreview.h"	// This must go first in EVERY cpp file in the GameEngine
 
 // TheSuperHackers @feature For TheWeaponSlotTypeNames, used by the weapon set overlay.
 #define DEFINE_WEAPONSLOTTYPE_NAMES
@@ -5754,19 +5755,20 @@ void Drawable::drawConstructPercent( const IRegion2D *healthBarRegion )
 	if( m_constructDisplayString == nullptr )
 		m_constructDisplayString = TheDisplayStringManager->newDisplayString();
 
-	// set the string if the value has changed
-	if( m_lastConstructDisplayed != obj->getConstructionPercent() )
+	UnicodeString label;
+	label.format(TheGameText->fetch("CONTROLBAR:UnderConstructionDesc"), obj->getConstructionPercent());
+	if (TheKeyboard && TheKeyboard->isAlt() && ThePlayerList &&
+		ThePlayerList->getLocalPlayer() == obj->getControllingPlayer())
 	{
-		UnicodeString buffer;
-
-
-		buffer.format( TheGameText->fetch("CONTROLBAR:UnderConstructionDesc"), obj->getConstructionPercent());
-		m_constructDisplayString->setText( buffer );
-
-		// record this percent as our last displayed so we don't un-necessarily rebuild the string
-		m_lastConstructDisplayed = obj->getConstructionPercent();
-
+		UnicodeString time;
+		time.format(L" (%.1f s)", constructionSecondsRemaining(obj));
+		label.concat(time);
 	}
+	if (m_constructDisplayString->getText() != label)
+	{
+		m_constructDisplayString->setText(label);
+	}
+	m_lastConstructDisplayed = obj->getConstructionPercent();
 
 	// get center position in drawable
 	ICoord2D screen;
