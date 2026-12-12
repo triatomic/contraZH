@@ -668,6 +668,7 @@ public:  // ********************************************************************
 
 	// build interface
 	virtual void placeBuildAvailable( const ThingTemplate *build, const DrawableList *buildDrawables );				///< built thing being placed
+	const Drawable *getFirstPlacementGhost() const { return m_pendingPlaceType && m_placeIcon ? m_placeIcon[0] : nullptr; }
 	virtual const ThingTemplate *getPendingPlaceType();					///< get item we're trying to place
 	virtual const std::list<ObjectID> *getPendingPlaceSourceObjectIDs();			///< get producing object
 	virtual Bool getPreventLeftClickDeselectionInAlternateMouseModeForOneClick() const { return m_preventLeftClickDeselectionInAlternateMouseModeForOneClick; }

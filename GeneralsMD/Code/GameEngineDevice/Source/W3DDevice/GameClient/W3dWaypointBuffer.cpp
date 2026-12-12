@@ -73,6 +73,14 @@
 #include "GameLogic/Object.h"
 
 #include "GameLogic/Module/AIUpdate.h"
+#include "Common/Player.h"
+#include "Common/PlayerList.h"
+#include "GameClient/Shell.h"
+#include "GameLogic/Module/AutoHealBehavior.h"
+#include "GameLogic/Module/PropagandaTowerBehavior.h"
+#include "GameLogic/TerrainLogic.h"
+#include "GameLogic/Weapon.h"
+#include <set>
 
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -150,6 +158,108 @@ void W3DWaypointBuffer::setDefaultLineStyle()
 //=============================================================================
 /** Draws the waypoints. Uses camera to cull */
 //=============================================================================
+namespace
+{
+Bool previewUpgradeActive(const UpgradeMuxData &data, const Player *player)
+{
+	UpgradeMaskType activation, conflicting, completed;
+	data.getUpgradeActivationMasks(activation, conflicting);
+	if (player)
+	{
+		completed = player->getCompletedUpgradeMask();
+	}
+	return activation.any() && completed.testForNone(conflicting) &&
+		(data.m_requiresAllTriggers ? completed.testForAll(activation) : completed.testForAny(activation));
+}
+
+Bool previewCombatWeapon(const WeaponTemplate *weapon)
+{
+	if (!weapon || !IsHealthDamagingDamage(weapon->getDamageType()) ||
+		weapon->getDamageType() == DAMAGE_HEALING || weapon->getDamageType() == DAMAGE_HAZARD_CLEANUP ||
+		weapon->getDamageType() == DAMAGE_DISARM || weapon->getDamageType() == DAMAGE_DEPLOY ||
+		!(weapon->getAffectsMask() & WEAPON_AFFECTS_ENEMIES))
+	{
+		return FALSE;
+	}
+	const WeaponBonus bonus;
+	return weapon->getPrimaryDamage(bonus) > 0.0f || weapon->getSecondaryDamage(bonus) > 0.0f;
+}
+
+void drawFoundationRadii(const Drawable *drawable, const Player *player, bool preview,
+    SegmentedLineClass *line, RenderInfoClass &rinfo)
+{
+    if (!drawable || drawable->isDrawableEffectivelyHidden())
+    {
+        return;
+    }
+    const Object *object = drawable->getObject();
+    if (!preview && (!object || object->isEffectivelyDead() || !object->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) ||
+        object->getControllingPlayer() != player))
+    {
+        return;
+    }
+    const ThingTemplate *thing = drawable->getTemplate();
+    if (!thing)
+    {
+        return;
+    }
+    const ModuleInfo &modules = thing->getBehaviorModuleInfo();
+    std::set<Real> radii;
+	for (Int i = 0; i < modules.getCount(); ++i)
+	{
+		if (modules.getNthName(i) == "PropagandaTowerBehavior")
+		{
+			const PropagandaTowerBehaviorModuleData *data = static_cast<const PropagandaTowerBehaviorModuleData *>(modules.getNthData(i));
+			radii.insert(data->m_scanRadius);
+		}
+		else if (modules.getNthName(i) == "AutoHealBehavior")
+		{
+			const AutoHealBehaviorModuleData *data = static_cast<const AutoHealBehaviorModuleData *>(modules.getNthData(i));
+			if (!data->m_affectsWholePlayer && (data->m_initiallyActive || previewUpgradeActive(data->m_upgradeMuxData, player)))
+			{
+				radii.insert(data->m_radius);
+			}
+		}
+	}
+    if (!preview)
+    {
+        for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
+        {
+            const Weapon *weapon = object->getWeaponInWeaponSlot((WeaponSlotType)slot);
+            if (weapon && previewCombatWeapon(weapon->getTemplate()))
+            {
+                radii.insert(weapon->getAttackRange(object));
+            }
+        }
+    }
+    const Coord3D &center = *drawable->getPosition();
+    for (std::set<Real>::const_iterator it = radii.begin(); it != radii.end(); ++it)
+    {
+        if (*it <= 0.0f || *it >= 10000.0f)
+        {
+            continue;
+        }
+        Vector3 points[129];
+        const Int steps = __min(128, __max(32, (Int)(*it * 0.4f)));
+        for (Int i = 0; i < steps; ++i)
+        {
+            const Real angle = (2.0f * PI / steps) * i;
+            const Real x = center.x + *it * (Real)Cos(angle);
+            const Real y = center.y + *it * (Real)Sin(angle);
+            points[i].Set(x, y, TheTerrainLogic->getGroundHeight(x, y) + 0.8f);
+        }
+        points[steps] = points[0];
+        line->Set_Points(steps + 1, points);
+        line->Set_Color(Vector3(0.18f, 0.18f, 0.18f));
+        line->Set_Width(2.6f);
+        line->Render(rinfo);
+        line->Set_Color(Vector3(0.95f, 0.95f, 0.95f));
+        line->Set_Width(1.0f);
+        line->Render(rinfo);
+    }
+}
+}
+
 void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
 {
 
@@ -160,6 +270,26 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
   setDefaultLineStyle();
 
 
+
+    if (TheGlobalData && TheGlobalData->m_defensesRangeCircle && ThePlayerList && TheTerrainLogic &&
+        TheInGameUI->getInputEnabled() && !TheInGameUI->isQuitMenuVisible() &&
+        !(TheShell && TheShell->isShellActive()))
+    {
+        Player *viewer = ThePlayerList->getLocalPlayer();
+        if (viewer)
+        {
+            drawFoundationRadii(TheInGameUI->getFirstPlacementGhost(), viewer, true, m_line, rinfo);
+            const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+            if (selected)
+            {
+                for (DrawableList::const_iterator it = selected->begin(); it != selected->end(); ++it)
+                {
+                    drawFoundationRadii(*it, viewer, false, m_line, rinfo);
+                }
+            }
+            setDefaultLineStyle();
+        }
+    }
 
 	if( TheInGameUI->isInWaypointMode() )
 	{
