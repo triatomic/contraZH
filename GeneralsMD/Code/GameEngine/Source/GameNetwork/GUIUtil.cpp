@@ -198,8 +198,8 @@ void ShowUnderlyingGUIElements( Bool show, const char *layoutFilename, const cha
 void PopulateColorComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
 {
 #if defined(GENONLINE)
-	// GenOnline @feature arcticdolphin 28/11/2026 The colours past the retail eight belong to 12 slot games.
-	Int numColors = GenOnlineColorCount(myGame);
+	// GenOnline @feature arcticdolphin 28/11/2026 The colours past the retail eight belong to 12 slot games, where every player can pick any of them.
+	Int numColors = GenOnlineIsWideSlotCount(GenOnlineOfferedSlotCount(myGame)) ? TheMultiplayerSettings->getNumColors() : GenOnlineColorCount(myGame);
 #else
 	Int numColors = TheMultiplayerSettings->getNumColors();
 #endif
@@ -250,7 +250,9 @@ void PopulateColorComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myG
 
 		if (!bFoundColorName) // use raw instead
 		{
-			colorName.format(L"%hs", def->getTooltipName().str());
+			// A colour name missing from the game text shows the part of its key after the colon.
+			const char *rawName = strchr(def->getTooltipName().str(), ':');
+			colorName.format(L"%hs", rawName != nullptr ? rawName + 1 : def->getTooltipName().str());
 		}
 #else
 		colorName = TheGameText->fetch(def->getTooltipName().str());
@@ -398,7 +400,8 @@ UnsignedInt GetTeamUiColor(Int teamNumber)
 void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
 {
 #if defined(GENONLINE)
-	Int numTeams = myGame->getSlotCount()/2;
+	// GenOnline @bugfix arcticdolphin 11/12/2026 A game that keeps to the retail eight slots offers the retail four teams.
+	Int numTeams = GenOnlineOfferedSlotCount(myGame)/2;
 #else
 	Int numTeams = MAX_SLOTS/2;
 #endif

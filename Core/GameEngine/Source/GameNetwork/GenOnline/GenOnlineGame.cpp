@@ -106,6 +106,8 @@ void GenOnlineGame::SyncWithLobby(LobbyEntry& lobby)
 	// observers
 	setAllowObservers(lobby.allow_observers);
 
+	setTwelveSlotLobby(lobby.twelve_slots.has_value() ? (*lobby.twelve_slots ? 1 : 0) : -1);
+
 	setHasPassword(lobby.passworded);
 
 	setExeCRC(lobby.exe_crc);

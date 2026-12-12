@@ -335,7 +335,7 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 	m_createTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-	m_createTimestamp = TheGameLogic->getFrameLegacy();
+	m_createTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 	m_createTimestamp = TheGameClient->getFrame();
 #endif
@@ -467,20 +467,7 @@ Bool Particle::update()
 	m_accel.y = 0.0f;
 	m_accel.z = 0.0f;
 
-#if defined(GENONLINE)
-	UnsignedInt frameCount = getElapsedFrames();
-
-	// An age counts steps, so base frames that passed without a particle step move the creation forward.
-	const UnsignedInt skippedFrames = TheParticleSystemManager->getSkippedBaseFrames();
-	if (skippedFrames > 0 && frameCount > 0)
-	{
-		const UnsignedInt takenFrames = min( skippedFrames, frameCount - 1 );
-		m_createTimestamp += takenFrames;
-		frameCount -= takenFrames;
-	}
-#else
 	const UnsignedInt frameCount = getElapsedFrames();
-#endif
 
 	// TheSuperHackers @info Skip the rest of the logic update on the creation frame. No render update has
 	// integrated this particle yet, so its rates must stay at their initial values for this frame, and testing
@@ -558,9 +545,26 @@ Bool Particle::update()
 }
 
 // ------------------------------------------------------------------------------------------------
+static void rotateXY(Real angle, Real &x, Real &y)
+{
+	const Real c = Cos(angle);
+	const Real s = Sin(angle);
+	const Real turned = x * c - y * s;
+	y = x * s + y * c;
+	x = turned;
+}
+
+// ------------------------------------------------------------------------------------------------
 void Particle::draw(Real timeScale)
 {
 	m_pos = computePosition(timeScale);
+
+	// The velocity turns with the orbit, so an inward speed stays inward.
+	const Real orbit = computeOrbitAngle(timeScale);
+	if (orbit != 0.0f)
+	{
+		rotateXY(orbit, m_vel.x, m_vel.y);
+	}
 
 	// update orientation
 #if PARTICLE_USE_XY_ROTATION
@@ -605,6 +609,22 @@ void Particle::draw(Real timeScale)
 }
 
 // ------------------------------------------------------------------------------------------------
+/** The wind randomness spreads the speeds, so particles of one system pass each other. */
+// ------------------------------------------------------------------------------------------------
+Real Particle::computeOrbitAngle(Real timeScale) const
+{
+	const Real rate = m_system->getOrbitRate();
+	if (rate == 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// Particles step at the base frame rate, whatever the logic rate is.
+	const Real radiansPerStep = rate * (PI / 180.0f) / BaseFps;
+	return radiansPerStep * m_windRandomness * timeScale;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** Compute the position after a movement step without changing the particle. */
 // ------------------------------------------------------------------------------------------------
 Coord3D Particle::computePosition(Real timeScale) const
@@ -614,6 +634,16 @@ Coord3D Particle::computePosition(Real timeScale) const
 	pos.x += (m_vel.x + driftVel->x) * timeScale;
 	pos.y += (m_vel.y + driftVel->y) * timeScale;
 	pos.z += (m_vel.z + driftVel->z) * timeScale;
+
+	const Real orbit = computeOrbitAngle(timeScale);
+	if (orbit != 0.0f)
+	{
+		Real x = pos.x - m_emitterPos.x;
+		Real y = pos.y - m_emitterPos.y;
+		rotateXY(orbit, x, y);
+		pos.x = m_emitterPos.x + x;
+		pos.y = m_emitterPos.y + y;
+	}
 
 	if (m_system->getWindMotion() == ParticleSystemInfo::WIND_MOTION_NOT_USED)
 	{
@@ -712,8 +742,8 @@ UnsignedInt Particle::getElapsedFrames() const
 	return TheGameLogic->getFrame() - m_createTimestamp;
 #else
 #if defined(GENONLINE)
-	// update() steps on the logic base frame, so an age counted on it matches the steps a particle has taken.
-	return TheGameLogic->getFrameLegacy() - m_createTimestamp;
+	// GenOnline @bugfix arcticdolphin 08/12/2026 Particle ages count the particle steps taken, so fast forward and catch up keep colour and alpha on their key frames.
+	return TheParticleSystemManager->getParticleStepFrame() - m_createTimestamp;
 #else
 	return TheGameClient->getFrame() - m_createTimestamp;
 #endif
@@ -908,6 +938,7 @@ ParticleSystemInfo::ParticleSystemInfo()
 	m_conformToTerrain = false;
 	m_isEmitAboveGroundOnly = false;
 	m_isParticleUpTowardsEmitter = false;
+	m_orbitRate = 0.0f;
 	m_flameShader = FLAME_SHADER_AUTO;
 	m_electricShader = ELECTRIC_SHADER_AUTO;
 	m_laserShader = LASER_SHADER_AUTO;
@@ -993,7 +1024,8 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 	// version 5 adds m_laserShader
 	// version 6 adds m_cryoShader
 	// version 7 serializes the particle alignment as an enum instead of a boolean
-	XferVersion currentVersion = 7;
+	// version 8 adds m_orbitRate
+	XferVersion currentVersion = 8;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1259,6 +1291,11 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 		xfer->xferUser( &m_cryoShader, sizeof( CryoShaderMode ) );
 	}
 
+	if( version >= 8 )
+	{
+		xfer->xferReal( &m_orbitRate );
+	}
+
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1390,7 +1427,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_startTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-	m_startTimestamp = TheGameLogic->getFrameLegacy();
+	m_startTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 	m_startTimestamp = TheGameClient->getFrame();
 #endif
@@ -1430,6 +1467,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_conformToTerrain = sysTemplate->m_conformToTerrain;
 	m_isEmitAboveGroundOnly = sysTemplate->m_isEmitAboveGroundOnly;
 	m_isParticleUpTowardsEmitter = sysTemplate->m_isParticleUpTowardsEmitter;
+	m_orbitRate = sysTemplate->m_orbitRate;
 	m_flameShader = sysTemplate->m_flameShader;
 	m_flameKnown = FALSE;
 	m_flameAuto = FALSE;
@@ -2340,7 +2378,7 @@ Bool ParticleSystem::update( Int localPlayerIndex  )
 			m_startTimestamp = TheGameLogic->getFrame();
 #else
 #if defined(GENONLINE)
-			m_startTimestamp = TheGameLogic->getFrameLegacy();
+			m_startTimestamp = TheParticleSystemManager->getParticleStepFrame();
 #else
 			m_startTimestamp = TheGameClient->getFrame();
 #endif
@@ -3294,6 +3332,7 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "IsEmitAboveGroundOnly",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmitAboveGroundOnly) },
 	{ "IsParticleUpTowardsEmitter",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isParticleUpTowardsEmitter) },
 
+	{ "OrbitRate",					INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_orbitRate ) },
 	{ "WindMotion",					INI::parseIndexList, WindMotionNames, offsetof( ParticleSystemTemplate, m_windMotion ) },
 	{ "FlameShader",				INI::parseIndexList, FlameShaderModeNames, offsetof( ParticleSystemTemplate, m_flameShader ) },
 	{ "ElectricShader",			INI::parseIndexList, ElectricShaderModeNames, offsetof( ParticleSystemTemplate, m_electricShader ) },
@@ -3733,7 +3772,9 @@ void ParticleSystemManager::reset()
 
 	m_drawnLogicFramePhase = 1.0f;
 #if defined(GENONLINE)
+	m_particleBaseFrame = 0;
 	m_hasParticleBaseFrame = FALSE;
+	m_skippedBaseFrames = 0;
 #endif
 
 	// leave templates as-is
@@ -3753,7 +3794,11 @@ void ParticleSystemManager::update()
 	{
 		return;
 	}
-	m_skippedBaseFrames = (m_hasParticleBaseFrame && baseFrame > m_particleBaseFrame + 1) ? baseFrame - m_particleBaseFrame - 1 : 0;
+	// GenOnline @bugfix arcticdolphin 10/12/2026 Base frames the logic ran ahead during catch up are not particle steps, so ages skip them.
+	if (m_hasParticleBaseFrame && baseFrame > m_particleBaseFrame + 1)
+	{
+		m_skippedBaseFrames += baseFrame - m_particleBaseFrame - 1;
+	}
 	m_particleBaseFrame = baseFrame;
 	m_hasParticleBaseFrame = TRUE;
 #endif

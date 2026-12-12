@@ -28,6 +28,9 @@
 #include "Common/GameState.h"
 #include "Common/Registry.h"
 #include "GameNetwork/LANAPI.h"
+#if defined(GENONLINE)
+#include "GameNetwork/LANAPICallbacks.h"
+#endif
 #include "GameNetwork/networkutil.h"
 #if defined(GENONLINE)
 #include "GameNetwork/UDPTransport.h"
@@ -707,8 +710,48 @@ void LANAPI::RequestGameJoinDirectConnect(UnsignedInt ipaddress)
 	m_expiration = timeGetTime() + m_actionTimeout;
 }
 
+#if defined(GENONLINE)
+void LANAPI::KeepOut( UnsignedInt ip )
+{
+	if (AmIHost() && ip != m_localIP)
+		m_keptOut.push_back(ip);
+}
+
+// The host is whoever holds slot 0, to every client old and new, so the hand-over is a trade of slots sent as the last options of the old host.
+void LANAPI::MakeHost( Int slot )
+{
+	if (!AmIHost() || m_currentGame->isGameInProgress() || slot <= 0 || slot >= MAX_SLOTS || !m_currentGame->getLANSlot(slot)->isHuman())
+		return;
+
+	const LANGameSlot mine = *m_currentGame->getLANSlot(0);
+	m_currentGame->setSlot(0, *m_currentGame->getLANSlot(slot));
+	m_currentGame->setSlot(slot, mine);
+	m_currentGame->resetAccepted();
+	m_currentGame->setLastHeard(timeGetTime());
+	m_keptOut.clear();
+	// shortcut: sent twice because a client that misses it waits out the old host, make it an acknowledged message if that shows
+	// GenerateGameOptionsString is empty for anyone but the host, which this client no longer is
+	const AsciiString options = GameInfoToAsciiString(m_currentGame);
+	RequestGameOptions(options, true);
+	RequestGameOptions(options, true);
+	m_transport->update();
+	lanApplyRole();
+}
+
+#endif
 void LANAPI::RequestGameLeave()
 {
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 11/12/2026 A host who leaves hands the game to the next player instead of ending it.
+	for (Int next = 1; AmIHost() && !m_currentGame->isGameInProgress() && next < MAX_SLOTS; ++next)
+	{
+		if (m_currentGame->getLANSlot(next)->isHuman())
+		{
+			MakeHost(next);
+			break;
+		}
+	}
+#endif
 	LANMessage msg;
 	msg.messageType = LANMessage::MSG_REQUEST_GAME_LEAVE;
 	fillInLANMessage( &msg );
@@ -942,6 +985,9 @@ void LANAPI::RequestGameCreate( UnicodeString gameName, Bool isDirectConnect )
 	// No games of the same name should exist...  Ignore that for now.
 	/// @todo: make sure LAN games with identical names don't crash things like in RA2.
 
+#if defined(GENONLINE)
+	m_keptOut.clear();
+#endif
 	if ((!m_inLobby || m_currentGame) && !isDirectConnect)
 	{
 		DEBUG_ASSERTCRASH(m_inLobby && m_currentGame, ("Can't create a game while in one!"));
@@ -958,6 +1004,10 @@ void LANAPI::RequestGameCreate( UnicodeString gameName, Bool isDirectConnect )
 	// Create the local game object
 	m_inLobby = false;
 	LANGameInfo *myGame = NEW LANGameInfo;
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 11/12/2026 A host with the 12 slot permission hosts a 12 slot game.
+	myGame->setSlotCount(GenOnlineHostSlotCount());
+#endif
 
 	myGame->setSeed(GetTickCount());
 

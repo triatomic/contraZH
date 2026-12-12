@@ -73,33 +73,33 @@
 namespace
 {
 
-// 800x600 layout units, every size and gap a multiple of 4 like the layout grid, with the window keeping its right edge on the communicator button and its top under the dock.
-constexpr Int WINDOW_WIDTH = 320;
-constexpr Int LIST_WIDTH = 136;
-constexpr Int CONVERSATION_HEADER = 28;
-constexpr Int NEW_CHAT_ROW = 24;
-constexpr Int CLAN_HEADER = 32;
-constexpr Int INVITE_CARD = 40;
+// 800x600 layout units at the sizes of the menus (20 unit controls, 24 unit tabs, 10 and 8 point text), every size and gap a multiple of 4 like the layout grid, with the window keeping its right edge on the communicator button and its top under the dock.
+constexpr Int WINDOW_WIDTH = 400;
+constexpr Int LIST_WIDTH = 172;
+constexpr Int CONVERSATION_HEADER = 32;
+constexpr Int NEW_CHAT_ROW = 28;
+constexpr Int CLAN_HEADER = 40;
+constexpr Int INVITE_CARD = 48;
 // A display this narrow shows the list or the conversation, never both.
 constexpr Int NARROW_DISPLAY_WIDTH = 1024;
-constexpr Int WINDOW_HEIGHT = 340;
+constexpr Int WINDOW_HEIGHT = 424;
 constexpr Int WINDOW_MIN_BOTTOM_GAP = 8;
 constexpr Int DOCK_GAP = 4;
 constexpr Int PAD = 8;
-constexpr Int HEADER = 28;
-constexpr Int TABS = 20;
-constexpr Int SEARCH = 16;
-constexpr Int TAG_WIDTH = 44;
+constexpr Int HEADER = 32;
+constexpr Int TABS = 24;
+constexpr Int SEARCH = 20;
+constexpr Int TAG_WIDTH = 56;
 constexpr Int BUTTON_GAP = 4;
-constexpr Int GROUP = 16;
-constexpr Int ROW = 24;
-constexpr Int FOOTER = 16;
-constexpr Int BUTTON_HEIGHT = 16;
-constexpr Int EMBLEM = 16;
-constexpr Int HEADER_EMBLEM = 16;
+constexpr Int GROUP = 20;
+constexpr Int ROW = 28;
+constexpr Int FOOTER = 20;
+constexpr Int BUTTON_HEIGHT = 20;
+constexpr Int EMBLEM = 20;
+constexpr Int HEADER_EMBLEM = 20;
 constexpr Int REFRESH_MS = 500;
 constexpr Int CARD_MATCHES = 3;
-constexpr Int MENU_ROW = 16;
+constexpr Int MENU_ROW = 20;
 constexpr Int SCROLL_COLUMN = 21; ///< in screen pixels like the kit list scroll bar
 
 enum HitKind
@@ -3382,9 +3382,9 @@ void GenOnlineBuddyOverlayInit(WindowLayout *layout, void *userData)
 	}
 
 	s_parent = layout->getFirstWindow();
-	s_textName = newString("GOLabelSmall");
-	s_textSmall = newString("GOLabelTiny");
-	s_textTiny = newString("GOLabelTiny");
+	s_textName = newString("GOLabelRegular");
+	s_textSmall = newString("GOLabelSmall");
+	s_textTiny = newString("GOLabelSmall");
 	s_moved = FALSE;
 	s_dragging = FALSE;
 	const Int savedX = GenOnlineServicesManager::Settings.Social_CommunicatorX();
@@ -3419,7 +3419,7 @@ void GenOnlineBuddyOverlayInit(WindowLayout *layout, void *userData)
 	{
 		s_parent->winSetDrawFunc(drawCommunicator);
 		s_parent->winSetTooltipFunc(rowTooltip);
-		GameFont *font = TheHeaderTemplateManager->getFontFromTemplate("GOLabelSmall");
+		GameFont *font = TheHeaderTemplateManager->getFontFromTemplate("GOTextEntry");
 		WinInstanceData instance;
 		instance.init();
 		instance.m_style = GWS_ENTRY_FIELD;

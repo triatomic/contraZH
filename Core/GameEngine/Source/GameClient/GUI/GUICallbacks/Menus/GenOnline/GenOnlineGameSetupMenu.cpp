@@ -55,6 +55,7 @@
 #include "GameClient/KeyDefs.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GadgetComboBox.h"
+#include "GameClient/GenOnlineStartingCash.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GUI/ChatCompletionSets.h"
@@ -202,6 +203,16 @@ static GameWindow *parentWOLGameSetup = nullptr;
 static GameWindow *buttonBack = nullptr;
 static GameWindow *buttonStart = nullptr;
 static GameWindow *buttonSelectMap = nullptr;
+// Whether the maker of the current lobby held the twelve slot permission, empty when the service does not say.
+static std::optional<bool> lobbyTwelveSlots()
+{
+	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	return lobby != nullptr ? lobby->GetCurrentLobby().twelve_slots : std::optional<bool>();
+}
+
+// The host's label of the map button, which the suggestion label replaces for the other players.
+static UnicodeString s_selectMapLabel;
+static int64_t s_shownSuggestSeconds = -1;
 static GameWindow *buttonChat = nullptr;
 static GameWindow *textEntryChat = nullptr;
 static GameWindow *textEntryMapDisplay = nullptr;
@@ -1021,62 +1032,12 @@ static void handleTeamSelection(int index)
 // The starting cash field holds a plain number, so the host can type any amount.
 static void showStartingCash(UnsignedInt value)
 {
-	UnicodeString text;
-	text.format(L"%u", value);
-	if (wcscmp(GadgetComboBoxGetText(comboBoxStartingCash).str(), text.str()) != 0)
-		GadgetComboBoxSetText(comboBoxStartingCash, text);
-}
-
-// Reads the digits of the field, so a preset entry such as "$10,000" reads as 10000, and rounds to the nearest 5000.
-static UnsignedInt parseStartingCash(const UnicodeString& text)
-{
-	UnsignedInt value = 0;
-	for (const WideChar* c = text.str(); *c != 0; ++c)
-	{
-		if (*c >= L'0' && *c <= L'9' && value < 100000000)
-			value = value * 10 + (UnsignedInt)(*c - L'0');
-	}
-	return ((value + 2500) / 5000) * 5000;
+	GenOnlineStartingCashShow(comboBoxStartingCash, value);
 }
 
 static void setupStartingCashField()
 {
-	GadgetComboBoxSetIsEditable(comboBoxStartingCash, TRUE);
-	GameWindow* editBox = GadgetComboBoxGetEditBox(comboBoxStartingCash);
-	// The editable helper only ORs status flags in, so the NO_INPUT flag from the layout stays set unless it is cleared here.
-	if (editBox != nullptr)
-		editBox->winClearStatus(WIN_STATUS_NO_INPUT);
-	EntryData* entry = editBox ? (EntryData*)editBox->winGetUserData() : nullptr;
-	if (entry != nullptr)
-	{
-		entry->numericalOnly = TRUE;
-		entry->maxTextLen = 7;
-		GadgetTextEntrySetPrefixText(editBox, UnicodeString(L"$"));
-	}
-
-	// The drop-down lists only the INI amounts, the host types any other amount into the field.
-	GadgetComboBoxReset(comboBoxStartingCash);
-	MultiplayerStartingMoneyList amounts = TheMultiplayerSettings->getStartingMoneyList();
-	std::sort(amounts.begin(), amounts.end(), [](const Money &a, const Money &b) { return a.countMoney() < b.countMoney(); });
-	amounts.erase(std::unique(amounts.begin(), amounts.end(), [](const Money &a, const Money &b) { return a.amountEqual(b); }), amounts.end());
-	for (const Money &amount : amounts)
-	{
-		const UnsignedInt value = amount.countMoney();
-		UnicodeString text;
-		if (value >= 1000)
-			text.format(L"$%u,%03u", value / 1000, value % 1000);
-		else
-			text.format(L"$%u", value);
-		const Int index = GadgetComboBoxAddEntry(comboBoxStartingCash, text, comboBoxStartingCash->winGetEnabledTextColor());
-		GadgetComboBoxSetItemData(comboBoxStartingCash, index, (void *)(uintptr_t)value);
-	}
-
-	if (editBox != nullptr)
-	{
-		UnicodeString defaultText;
-		defaultText.format(L"%u", TheMultiplayerSettings->getDefaultStartingMoney().countMoney());
-		GenOnlineTextEntrySetResetButton(editBox, defaultText);
-	}
+	GenOnlineStartingCashSetup(comboBoxStartingCash);
 }
 
 static void handleStartingCashSelection()
@@ -1085,7 +1046,7 @@ static void handleStartingCashSelection()
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	GenOnlineGame* game = pLobbyInterface == nullptr ? nullptr : pLobbyInterface->GetCurrentGame();
 	const UnsignedInt current = game == nullptr ? 0 : game->getStartingCash().countMoney();
-	UnsignedInt startingCashValue = parseStartingCash(GadgetComboBoxGetText(comboBoxStartingCash));
+	UnsignedInt startingCashValue = GenOnlineStartingCashParse(GadgetComboBoxGetText(comboBoxStartingCash));
 	if (startingCashValue == 0)
 		startingCashValue = current;
 	showStartingCash(startingCashValue);
@@ -1920,12 +1881,10 @@ static void updateCameraHeightFocus()
 static void updateStartingCashFocus()
 {
 	static Bool s_cashEntryFocused = FALSE;
-	const Bool focused = comboBoxStartingCash != nullptr && TheWindowManager->winGetFocus() == GadgetComboBoxGetEditBox(comboBoxStartingCash);
-	if (s_cashEntryFocused && !focused && !syncingOptions)
+	if (GenOnlineStartingCashLeft(comboBoxStartingCash, s_cashEntryFocused) && !syncingOptions)
 	{
 		handleStartingCashSelection();
 	}
-	s_cashEntryFocused = focused;
 }
 
 // The host changes the observer seat and the army limit in the lobby. A new lobby starts with the last army limit and always allows observers.
@@ -1981,6 +1940,12 @@ static void initCameraHeight()
 	{
 		GadgetStaticTextSetText(cameraHeightLabel, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineCameraHeight", L"Camera height"));
 		GenOnlineMakeKitSectionLabel(cameraHeightLabel);
+		// The label sits over the left edge of its field like the starting cash label.
+		TextData *data = (TextData *)cameraHeightLabel->winGetUserData();
+		if (data != nullptr)
+		{
+			data->centered = FALSE;
+		}
 	}
 
 	if (textEntryCameraHeight != nullptr)
@@ -2185,23 +2150,7 @@ static void WOLConnectionIndicatorDraw(GameWindow *window, WinInstanceData *inst
     const Int box = layout.box;
     const Int boxLeft = x;
     const Int boxTop = layout.boxTop;
-    // GenOnline @tweak arcticdolphin 02/12/2026 The accept box is a thin kit frame with the kit tick and crown art, tinted from the theme, and a faint success tint for a ready player.
-    if (cell.ready && !cell.host)
-    {
-        UnsignedByte red, green, blue, alpha;
-        GameGetColorComponents(GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(56, 224, 122, 255)), &red, &green, &blue, &alpha);
-        TheWindowManager->winFillRect(GameMakeColor(red, green, blue, 48), 1.0f, boxLeft, boxTop, boxLeft + box, boxTop + box);
-    }
-    GadgetListBoxDrawKitFrame(GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 55, 168, 255)), boxLeft, boxTop, box, box);
-
-    const char *glyphName = cell.host ? "GOSetupCrown" : cell.ready ? "GOSetupTick" : nullptr;
-    const Image *glyph = glyphName != nullptr ? TheMappedImageCollection->findImageByName(glyphName) : nullptr;
-    if (glyph != nullptr)
-    {
-        const Color tint = cell.host ? GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)) : GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(56, 224, 122, 255));
-        const Int inset = (std::max)(1, box / 8);
-        TheDisplay->drawImage(glyph, boxLeft + inset, boxTop + inset, boxLeft + box - inset, boxTop + box - inset, tint);
-    }
+    GenOnlineDrawReadyBox(boxLeft, boxTop, box, cell.host, cell.ready);
 
     if (cell.shield)
     {
@@ -2325,12 +2274,21 @@ static void refreshPlayerCombos(GenOnlineGame *game, Bool isHost)
 
 	playerCombosLocalSlot = localSlot;
 	playerCombosForHost = isHost;
+	// The service lets any host change the slots past the retail eight of a lobby whose maker held the permission, an older one asks it of each host.
+	const Bool mayOpenExtraSlots = lobbyTwelveSlots().value_or(GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_LOBBY_TWELVE_SLOTS));
 	for (Int i = 0; i < GenOnlineSetupSlots(); ++i)
 	{
 		populatePlayerCombo(i, game, FALSE);
 		// The name label lies over the combo box and takes its clicks.
 		staticTextPlayer[i]->winHide(isHost);
-		comboBoxPlayer[i]->winEnable(isHost && i != localSlot);
+		comboBoxPlayer[i]->winEnable(isHost && i != localSlot && (i < GENONLINE_RETAIL_SLOTS || mayOpenExtraSlots));
+		// The retail slot update never disables the AI controls a former host had, so they close here after the host changes.
+		if (!isHost && i != localSlot)
+		{
+			comboBoxColor[i]->winEnable(FALSE);
+			comboBoxPlayerTemplate[i]->winEnable(FALSE);
+			comboBoxTeam[i]->winEnable(FALSE);
+		}
 	}
 }
 
@@ -2356,7 +2314,7 @@ static void updateRowButtons(GenOnlineGame *game, Bool isHost)
 	}
 }
 
-// The 12 row layout is always loaded, the rows past the retail eight show only when one of them is used or for a host who may open them.
+// The 12 row layout is always loaded, the rows past the retail eight show only in a lobby made with 12 slots.
 static const Int EXTRA_ROW_WINDOWS = 9;
 static Bool s_extraRowsShown = TRUE;
 static Bool s_extraRowHidden[MAX_SLOTS][EXTRA_ROW_WINDOWS];
@@ -2367,14 +2325,13 @@ static void resetExtraRows()
 	memset(s_extraRowHidden, 0, sizeof(s_extraRowHidden));
 }
 
-static void updateExtraRows(GenOnlineGame *game, Bool isHost)
+static void updateExtraRows(GenOnlineGame *game)
 {
 	if (game == nullptr || GenOnlineSetupSlots() <= GENONLINE_RETAIL_SLOTS)
 	{
 		return;
 	}
-	const Bool show = GenOnlineShownSlotCount(game) > GENONLINE_RETAIL_SLOTS
-		|| (isHost && GenOnlineRealtimeBridge::HasPermission(GenOnlineRealtime::PERMISSION_LOBBY_TWELVE_SLOTS));
+	const Bool show = GenOnlineIsWideSlotCount(GenOnlineOfferedSlotCount(game));
 
 	// Only windows this hid are shown again, so the slot state keeps deciding the rest.
 	for (Int i = GENONLINE_RETAIL_SLOTS; i < GenOnlineSetupSlots(); ++i)
@@ -2741,6 +2698,8 @@ void GenOnlineInitGameGadgets()
 	parentWOLGameSetup = TheWindowManager->winGetWindowFromId( nullptr, parentWOLGameSetupID );
 	buttonChat = TheWindowManager->winGetWindowFromId( parentWOLGameSetup,buttonChatID  );
 	buttonSelectMap = TheWindowManager->winGetWindowFromId( parentWOLGameSetup,buttonSelectMapID  );
+	s_selectMapLabel = buttonSelectMap != nullptr ? buttonSelectMap->winGetText() : UnicodeString::TheEmptyString;
+	s_shownSuggestSeconds = -1;
 	checkBoxUseStats = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, checkBoxUseStatsID );
 	buttonStart = TheWindowManager->winGetWindowFromId( parentWOLGameSetup,buttonStartID  );
 	if (buttonStart != nullptr)
@@ -2858,13 +2817,11 @@ void GenOnlineInitGameGadgets()
 			GenOnlineMakeKitSectionLabel(findInfo(heading));
 		}
 		// The field labels sit over the left edge of their field like the other labels of the panel.
-		for (GameWindow *label : { findInfo("StartingCashLabel"), cameraHeightLabel })
+		GameWindow *startingCashLabel = findInfo("StartingCashLabel");
+		TextData *startingCashData = startingCashLabel != nullptr ? (TextData *)startingCashLabel->winGetUserData() : nullptr;
+		if (startingCashData != nullptr)
 		{
-			TextData *data = label != nullptr ? (TextData *)label->winGetUserData() : nullptr;
-			if (data != nullptr)
-			{
-				data->centered = FALSE;
-			}
+			startingCashData->centered = FALSE;
 		}
 		listboxInfo = findInfo("ListboxInfo");
 		if (listboxInfo != nullptr && GadgetListBoxGetNumEntries(listboxInfo) == 0)
@@ -3042,7 +2999,6 @@ void GenOnlineDeinitGameGadgets()
 	}
 	checkBoxUseStats = NULL;
   checkBoxLimitSuperweapons = NULL;
-  GenOnlineTextEntrySetResetButton(nullptr, UnicodeString::TheEmptyString);
   comboBoxStartingCash = NULL;
 
 //	GameWindow *staticTextTitle = NULL;
@@ -3427,7 +3383,11 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 		// GenOnline @feature arcticdolphin 02/12/2026 Players open the map selector to suggest a map in the chat.
 		buttonSelectMap->winEnable( pLobbyInterface->CanSuggestMap() );
 		if (pLobbyInterface->CanSuggestMap())
+		{
 			GadgetButtonSetText(buttonSelectMap, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineSuggestMap", L"Suggest map"));
+			// Marks the suggestion label as shown, so the update puts the host's label back after a host change.
+			s_shownSuggestSeconds = -2;
+		}
 		GenOnlineInitialAcceptEnable = FALSE;
 
 		GenOnlineDisplaySlotList();
@@ -3776,9 +3736,17 @@ static void UpdateStartControls()
 	// A player waits out the map suggestion limit with the remaining seconds on the button.
 	const int64_t suggestWaitMs = canChangeSettings || !lobby->CanSuggestMap() ? 0 : lobby->MapSuggestionWaitMs();
 	buttonSelectMap->winEnable((canChangeSettings || lobby->CanSuggestMap()) && phase == EStartPhase::Idle && suggestWaitMs == 0);
-	if (!canChangeSettings && lobby->CanSuggestMap())
+	if (canChangeSettings)
 	{
-		static int64_t s_shownSuggestSeconds = -1;
+		// A player who became host gets the host's label back.
+		if (s_shownSuggestSeconds != -1)
+		{
+			s_shownSuggestSeconds = -1;
+			GadgetButtonSetText(buttonSelectMap, s_selectMapLabel);
+		}
+	}
+	else if (lobby->CanSuggestMap())
+	{
 		const int64_t seconds = (suggestWaitMs + 999) / 1000;
 		if (seconds != s_shownSuggestSeconds)
 		{
@@ -3827,7 +3795,7 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 	GenOnlineLobbyInterface* pLobbyForRows = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (pLobbyForRows != nullptr)
 	{
-		updateExtraRows(pLobbyForRows->GetCurrentGame(), pLobbyForRows->IsHost());
+		updateExtraRows(pLobbyForRows->GetCurrentGame());
 	}
 
 	GenOnlineLobbyInterface* pLobbyForOlderChat = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();

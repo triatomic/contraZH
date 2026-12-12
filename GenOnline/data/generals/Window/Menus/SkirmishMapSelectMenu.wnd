@@ -53,7 +53,7 @@ WINDOW
   WINDOW
     WINDOWTYPE = USER;
     SCREENRECT = UPPERLEFT: 130 105,
-                 BOTTOMRIGHT: 670 496,
+                 BOTTOMRIGHT: 670 495,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:WinGadgetBorder";
     STATUS = ENABLED;
@@ -99,8 +99,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 480 460,
-                 BOTTOMRIGHT: 565 486,
+    SCREENRECT = UPPERLEFT: 414 447,
+                 BOTTOMRIGHT: 534 479,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonOK";
     STATUS = ENABLED+IMAGE+NOFOCUS;
@@ -147,8 +147,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = SCROLLLISTBOX;
-    SCREENRECT = UPPERLEFT: 140 215,
-                 BOTTOMRIGHT: 470 486,
+    SCREENRECT = UPPERLEFT: 142 215,
+                 BOTTOMRIGHT: 470 441,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ListboxMap";
     STATUS = ENABLED;
@@ -314,8 +314,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 575 460,
-                 BOTTOMRIGHT: 660 486,
+    SCREENRECT = UPPERLEFT: 538 447,
+                 BOTTOMRIGHT: 658 479,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonBack";
     STATUS = ENABLED+IMAGE+NOFOCUS;
@@ -362,8 +362,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = USER;
-    SCREENRECT = UPPERLEFT: 480 195,
-                 BOTTOMRIGHT: 660 435,
+    SCREENRECT = UPPERLEFT: 476 195,
+                 BOTTOMRIGHT: 658 401,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:WinMapPreview";
     STATUS = ENABLED;
@@ -408,8 +408,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 481 199,
-                   BOTTOMRIGHT: 497 216,
+      SCREENRECT = UPPERLEFT: 481 198,
+                   BOTTOMRIGHT: 497 215,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition0";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -455,8 +455,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 480 218,
-                   BOTTOMRIGHT: 496 235,
+      SCREENRECT = UPPERLEFT: 480 217,
+                   BOTTOMRIGHT: 496 234,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition1";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -502,8 +502,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 488 226,
-                   BOTTOMRIGHT: 504 243,
+      SCREENRECT = UPPERLEFT: 488 225,
+                   BOTTOMRIGHT: 504 242,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition2";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -549,8 +549,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 496 234,
-                   BOTTOMRIGHT: 512 251,
+      SCREENRECT = UPPERLEFT: 496 233,
+                   BOTTOMRIGHT: 512 250,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition3";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -596,8 +596,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 505 245,
-                   BOTTOMRIGHT: 521 262,
+      SCREENRECT = UPPERLEFT: 505 244,
+                   BOTTOMRIGHT: 521 261,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition4";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -643,8 +643,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 512 250,
-                   BOTTOMRIGHT: 528 267,
+      SCREENRECT = UPPERLEFT: 512 249,
+                   BOTTOMRIGHT: 528 266,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition5";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -690,8 +690,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 520 258,
-                   BOTTOMRIGHT: 536 275,
+      SCREENRECT = UPPERLEFT: 520 257,
+                   BOTTOMRIGHT: 536 274,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition6";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -737,8 +737,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 528 266,
-                   BOTTOMRIGHT: 544 283,
+      SCREENRECT = UPPERLEFT: 528 265,
+                   BOTTOMRIGHT: 544 282,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SkirmishMapSelectMenu.wnd:ButtonMapStartPosition7";
       STATUS = ENABLED+IMAGE+RIGHT_CLICK;
@@ -882,7 +882,7 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = ENTRYFIELD;
-    SCREENRECT = UPPERLEFT: 140 141,
+    SCREENRECT = UPPERLEFT: 142 141,
                  BOTTOMRIGHT: 470 163,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:TextEntryMapSearch";
@@ -934,7 +934,7 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 140 169,
+    SCREENRECT = UPPERLEFT: 142 169,
                  BOTTOMRIGHT: 198 189,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonTabMapsAll";
@@ -981,8 +981,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 200 169,
-                 BOTTOMRIGHT: 266 189,
+    SCREENRECT = UPPERLEFT: 200 168,
+                 BOTTOMRIGHT: 266 188,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonTabMapsOfficial";
     STATUS = ENABLED+IMAGE+CHECK_LIKE;
@@ -1028,8 +1028,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 268 169,
-                 BOTTOMRIGHT: 334 189,
+    SCREENRECT = UPPERLEFT: 268 168,
+                 BOTTOMRIGHT: 334 188,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonTabMapsUser";
     STATUS = ENABLED+IMAGE+CHECK_LIKE;
@@ -1075,8 +1075,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 336 169,
-                 BOTTOMRIGHT: 402 189,
+    SCREENRECT = UPPERLEFT: 336 168,
+                 BOTTOMRIGHT: 402 188,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonTabMapsFavourites";
     STATUS = ENABLED+IMAGE+CHECK_LIKE;
@@ -1122,8 +1122,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 404 169,
-                 BOTTOMRIGHT: 470 189,
+    SCREENRECT = UPPERLEFT: 404 168,
+                 BOTTOMRIGHT: 470 188,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonTabMapsQuickMatch";
     STATUS = ENABLED+IMAGE+CHECK_LIKE;
@@ -1216,8 +1216,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 348 195,
-                 BOTTOMRIGHT: 418 213,
+    SCREENRECT = UPPERLEFT: 348 194,
+                 BOTTOMRIGHT: 418 212,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonHeaderPlayers";
     STATUS = ENABLED;
@@ -1263,8 +1263,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = PUSHBUTTON;
-    SCREENRECT = UPPERLEFT: 420 195,
-                 BOTTOMRIGHT: 470 213,
+    SCREENRECT = UPPERLEFT: 420 194,
+                 BOTTOMRIGHT: 470 212,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ButtonHeaderSize";
     STATUS = ENABLED;
@@ -1310,8 +1310,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = STATICTEXT;
-    SCREENRECT = UPPERLEFT: 480 169,
-                 BOTTOMRIGHT: 660 189,
+    SCREENRECT = UPPERLEFT: 476 169,
+                 BOTTOMRIGHT: 658 189,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:StaticTextMapCount";
     STATUS = ENABLED+NOINPUT+NOFOCUS;
@@ -1358,8 +1358,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = STATICTEXT;
-    SCREENRECT = UPPERLEFT: 480 440,
-                 BOTTOMRIGHT: 660 456,
+    SCREENRECT = UPPERLEFT: 476 407,
+                 BOTTOMRIGHT: 658 441,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:StaticTextMapLegend";
     STATUS = ENABLED+NOINPUT+NOFOCUS;
@@ -1406,8 +1406,8 @@ WINDOW
   CHILD
   WINDOW
     WINDOWTYPE = COMBOBOX;
-    SCREENRECT = UPPERLEFT: 480 141,
-                 BOTTOMRIGHT: 660 163,
+    SCREENRECT = UPPERLEFT: 476 141,
+                 BOTTOMRIGHT: 658 163,
                  CREATIONRESOLUTION: 800 600;
     NAME = "SkirmishMapSelectMenu.wnd:ComboBoxMapPlayers";
     STATUS = ENABLED+IMAGE;

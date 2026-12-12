@@ -108,6 +108,14 @@ inline bool GenOnlineSlotLayoutName(char *out, size_t outLen, const char *layout
 	return true;
 }
 
+// The slot count a screen layout was made for, 12 for the variant whose file name ends in 12.
+inline int GenOnlineLayoutSlotCount(const char *layout)
+{
+	const char *ext = strrchr(layout, '.');
+	const size_t stem = ext ? (size_t)(ext - layout) : strlen(layout);
+	return stem >= 2 && strncmp(layout + stem - 2, "12", 2) == 0 ? GENONLINE_MAX_SLOTS : GENONLINE_RETAIL_SLOTS;
+}
+
 // The slot count of the game the network runs, the retail 8 when no game runs.
 int GenOnlineNetworkSlotCount();
 void GenOnlineSetNetworkSlotCount(int slots);

@@ -9,6 +9,7 @@ struct GenOnlineLobbyDockWindows
 	GameWindow *filters = nullptr;		///< games: the Filters button right of the search field, optional
 	GameWindow *gameList = nullptr;		///< games: the panel that holds the header cells and the list
 	GameWindow *gameListBox = nullptr;
+	GameWindow *gameListHead = nullptr;	///< games: a strip over the list in its own height, optional
 	GameWindow *rooms = nullptr;		///< players: the room picker over the list, optional
 	GameWindow *players = nullptr;
 	GameWindow *chat = nullptr;
