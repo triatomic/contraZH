@@ -46,6 +46,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
+#include "GameLogic/Module/WorkerAIUpdate.h"
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
@@ -532,6 +533,15 @@ Object *ResourceGatheringManager::findBestSupplyWarehouse( Object *queryObject )
 		maxDistanceSquared = supplyTruckAI->getWarehouseScanDistance() * supplyTruckAI->getWarehouseScanDistance();
 	}
 
+	WorkerAIInterface *worker = queryObject->getAI()->getWorkerAIInterface();
+	Object *home = worker ? worker->getSupplyHome() : nullptr;
+
+	Object *worksite = worker ? worker->getSupplyWorksite() : nullptr;
+	if (worksite)
+	{
+		return computeRelativeCost(queryObject, worksite, nullptr) != FLT_MAX ? worksite : nullptr;
+	}
+
 	//Otherwise, search for a good one.
 	Real bestCost = FLT_MAX;
 
@@ -549,6 +559,11 @@ Object *ResourceGatheringManager::findBestSupplyWarehouse( Object *queryObject )
 		{
 			Real distanceSquared;
 			Real currentCost = computeRelativeCost( queryObject, currentWarehouse, &distanceSquared );
+			if (home && currentCost != FLT_MAX)
+			{
+				distanceSquared = ThePartitionManager->getDistanceSquared(home, currentWarehouse, FROM_CENTER_3D);
+				currentCost += distanceSquared;
+			}
 			if( (currentCost < bestCost) && (distanceSquared < maxDistanceSquared) )
 			{
 				bestWarehouse = currentWarehouse;
@@ -575,6 +590,13 @@ Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 	if( ( queryObject == nullptr ) || ( queryObject->getAI() == nullptr ) )
 		return nullptr;
 
+	WorkerAIInterface *worker = queryObject->getAI()->getWorkerAIInterface();
+	Object *home = worker ? worker->getSupplyHome() : nullptr;
+	if (home && worker->canDeliverFromWorksite(home))
+	{
+		return !home->isContained() && TheActionManager->canTransferSuppliesAt(queryObject, home) ? home : nullptr;
+	}
+
 	SupplyTruckAIInterface *supplyTruckAI = queryObject->getAI()->getSupplyTruckAIInterface();
 	if( supplyTruckAI )
 	{
@@ -586,7 +608,7 @@ Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 			static const NameKeyType key_centerUpdate = NAMEKEY("SupplyCenterDockUpdate");
 			SupplyCenterDockUpdate *centerModule = (SupplyCenterDockUpdate*)dock->findUpdateModule( key_centerUpdate );
 			//If remotely okay, let User win.
-			if( centerModule && computeRelativeCost( queryObject, dock, nullptr ) != FLT_MAX )
+			if( centerModule && (!worker || worker->canDeliverFromWorksite(dock)) && computeRelativeCost(queryObject, dock, nullptr) != FLT_MAX )
 				return dock;
 		}
 		// Please note, there is not a separate Warehouse and Center memory by Design.  Because
@@ -605,11 +627,16 @@ Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 
 		if( currentCenter == nullptr )
 		{
-			iterator = m_supplyCenters.erase( iterator );
+			iterator = m_supplyCenters.erase(iterator);
 		}
 		else
 		{
-			Real currentCost = computeRelativeCost( queryObject, currentCenter, nullptr );
+			if (worker && !worker->canDeliverFromWorksite(currentCenter))
+			{
+				++iterator;
+				continue;
+			}
+			Real currentCost = computeRelativeCost(queryObject, currentCenter, nullptr);
 			if( currentCost < bestCost )
 			{
 				bestCenter = currentCenter;
