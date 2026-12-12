@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Clear path retry delays when a player replaces a movement order
+
+A fresh player move or attack can request a path immediately after an earlier failed route. Path retries for the active order and autonomous navigation keep their existing limits.
