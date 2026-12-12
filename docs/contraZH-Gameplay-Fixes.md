@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Count garrisoned units toward the Chinese horde bonus
+
+Eligible infantry sharing a transport or garrison count toward the configured horde threshold. The bonus updates when passengers enter or leave. Shared tunnel interiors are evaluated without treating every tunnel exit as a nearby passenger.
