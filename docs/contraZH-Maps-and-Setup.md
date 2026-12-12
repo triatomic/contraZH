@@ -436,3 +436,7 @@ limit.
 official and custom maps.
 * The box takes its height from the top of the list and copies the look of the setup screen's text
 box (player name in skirmish, chat in LAN), so mod layouts need no `.wnd` change.
+
+### LAN host camera height
+
+The host can set **Max Camera Height** in the lobby Rules tab. Valid entries and the enabled state are remembered for the next hosted lobby. Turning the rule off retains the last value. Clients use the current host rule. A partially typed number stays in the field while editing.

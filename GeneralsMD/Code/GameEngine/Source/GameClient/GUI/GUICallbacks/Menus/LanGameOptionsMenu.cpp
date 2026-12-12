@@ -86,6 +86,9 @@ static bool s_isIniting = FALSE;
 
 // Blocks the checkbox message from re-entering the commit while the controls are refreshed
 static bool s_isShowingMaxCameraHeight = FALSE;
+static Int s_lastLanCameraHeight;
+static const char lanCameraHeightKey[] = "LobbyMaxCameraHeight";
+static const char lanCameraHeightEnabledKey[] = "LobbyMaxCameraHeightEnabled";
 
 // Setting a checkbox or combo box sends the same message as a click, so refreshes from the game info ignore them
 static Bool s_isRefreshingControls = FALSE;
@@ -297,7 +300,7 @@ static void playerTooltip(GameWindow *window,
 	setLANPlayerTooltip(player);
 }
 
-static void commitLanMaxCameraHeight();
+static void commitLanMaxCameraHeight(Bool typing = FALSE);
 #if defined(GENONLINE)
 static void handleStartingCashSelection();
 #endif
@@ -998,16 +1001,19 @@ void lanUpdateSlotList()
 //-------------------------------------------------------------------------------------------------
 /** Initialize the Gadgets Options Menu */
 //-------------------------------------------------------------------------------------------------
-// Zero means no shared limit, and the entry then shows GameData's value greyed out
-static void showLanMaxCameraHeight(Int value, Bool host)
+static void showLanMaxCameraHeight(Int value, Bool host, Bool keepEntry = FALSE)
 {
 	s_isShowingMaxCameraHeight = TRUE;
 
 	const Bool enabled = value != 0;
 	GadgetCheckBoxSetChecked(checkMaxCameraHeight, enabled);
-	UnicodeString shown;
-	shown.format(L"%d", enabled ? value : (Int)TheGlobalData->m_defaultMaxCameraHeight);
-	GadgetTextEntrySetText(textEntryMaxCameraHeight, shown);
+	if (!keepEntry || !enabled)
+	{
+		const Int inactiveHeight = host ? s_lastLanCameraHeight : (Int)TheGlobalData->m_defaultMaxCameraHeight;
+		UnicodeString shown;
+		shown.format(L"%d", enabled ? value : inactiveHeight);
+		GadgetTextEntrySetText(textEntryMaxCameraHeight, shown);
+	}
 	checkMaxCameraHeight->winEnable(host);
 	textEntryMaxCameraHeight->winEnable(host && enabled);
 
@@ -1015,7 +1021,7 @@ static void showLanMaxCameraHeight(Int value, Bool host)
 }
 
 // The host's shared camera limit; unchecked means none and every player keeps GameData's limit
-static void commitLanMaxCameraHeight()
+static void commitLanMaxCameraHeight(Bool typing)
 {
 	LANGameInfo *myGame = TheLAN->GetMyGame();
 	if (!myGame || !myGame->amIHost() || !checkMaxCameraHeight || !textEntryMaxCameraHeight)
@@ -1033,15 +1039,32 @@ static void commitLanMaxCameraHeight()
 	{
 		AsciiString text;
 		text.translate(GadgetTextEntryGetText(textEntryMaxCameraHeight));
-		value = clamp((Int)OptionPreferences::MaxCameraHeightMin, atoi(text.str()), (Int)OptionPreferences::MaxCameraHeightMax);
+		char *end;
+		const long entered = strtol(text.str(), &end, 10);
+		const Bool numeric = end != text.str() && *end == 0;
+		const Int minimum = OptionPreferences::MaxCameraHeightMin;
+		const Int maximum = OptionPreferences::MaxCameraHeightMax;
+		if (typing && (!numeric || entered < minimum || entered > maximum))
+		{
+			return;
+		}
+		value = numeric ? (Int)clamp((long)minimum, entered, (long)maximum) : s_lastLanCameraHeight;
+		s_lastLanCameraHeight = value;
 	}
-	showLanMaxCameraHeight(value, TRUE);
+	if (!typing)
+	{
+		showLanMaxCameraHeight(value, TRUE);
+	}
 
 	if (value == myGame->getMaxCameraHeight())
 	{
 		return;
 	}
 	myGame->setMaxCameraHeight(value);
+	LANPreferences pref;
+	pref.setInt(lanCameraHeightKey, s_lastLanCameraHeight);
+	pref.setBool(lanCameraHeightEnabledKey, value != 0);
+	pref.write();
 	myGame->resetAccepted();
 
 	if (!s_isIniting)
@@ -1390,6 +1413,9 @@ void LanGameOptionsMenuInit( WindowLayout *layout, void *userData )
 		LANGameInfo *game = TheLAN->GetMyGame();
 		LANGameSlot *slot = game->getLANSlot(0);
 		LANPreferences pref;
+		s_lastLanCameraHeight = clamp((Int)OptionPreferences::MaxCameraHeightMin,
+			pref.getInt(lanCameraHeightKey, (Int)TheGlobalData->m_defaultMaxCameraHeight), (Int)OptionPreferences::MaxCameraHeightMax);
+		game->setMaxCameraHeight(pref.getBool(lanCameraHeightEnabledKey, FALSE) ? s_lastLanCameraHeight : 0);
 		slot->setColor( pref.getPreferredColor() );
 		slot->setPlayerTemplate( pref.getPreferredFaction() );
 		slot->setNATBehavior(FirewallHelperClass::FIREWALL_TYPE_SIMPLE);
@@ -1548,7 +1574,9 @@ void updateGameOptions()
 
 		if (checkMaxCameraHeight && textEntryMaxCameraHeight)
 		{
-			showLanMaxCameraHeight(theGame->getMaxCameraHeight(), TheLAN->AmIHost());
+			const Bool host = TheLAN->AmIHost();
+			const Bool editing = host && !s_isIniting && TheWindowManager->winGetFocus() == textEntryMaxCameraHeight;
+			showLanMaxCameraHeight(theGame->getMaxCameraHeight(), host, editing);
 		}
 
 		if (checkCoopBuildings)
@@ -2113,6 +2141,14 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
 			break;
 		}
 		//-------------------------------------------------------------------------------------------------
+		case GEM_UPDATE_TEXT:
+			if ((GameWindow *)mData1 == textEntryMaxCameraHeight && !LANbuttonPushed && !s_isRefreshingControls)
+			{
+				commitLanMaxCameraHeight(TRUE);
+				return MSG_HANDLED;
+			}
+			return MSG_IGNORED;
+
 		case GEM_EDIT_DONE:
 			{
 				if (LANbuttonPushed)
