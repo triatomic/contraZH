@@ -60,6 +60,8 @@
 #endif
 #endif
 
+#include <Utility/algorithm_adapter.h>
+
 
 #if defined(RTS_DEBUG) && defined(DEBUG_CRC) && !RETAIL_COMPATIBLE_NETWORKING
 Int NET_CRC_INTERVAL = 1;
@@ -457,14 +459,14 @@ void Network::init()
 
 	m_lastFrame = 0;
 #if defined(GENONLINE)
-	m_runAhead = min(max(30, MIN_RUNAHEAD), MAX_FRAMES_AHEAD / 2); ///< @todo: don't hard-code the run-ahead.
+	m_runAhead = std::min(MAX_FRAMES_AHEAD / 2, std::max(MIN_RUNAHEAD, 30)); ///< @todo: don't hard-code the run-ahead.
 #if defined(GENONLINE)
 	m_frameRate = LOGICFRAMES_PER_SECOND; // the logic rate update() sets once the match runs
 #else
 	m_frameRate = 30;
 #endif
 #else
-	m_runAhead = min(max(30, MIN_RUNAHEAD), MAX_FRAMES_AHEAD/2); ///< @todo: don't hard-code the run-ahead.
+	m_runAhead = std::min(MAX_FRAMES_AHEAD/2, std::max(MIN_RUNAHEAD, 30)); ///< @todo: don't hard-code the run-ahead.
 	m_frameRate = 30;
 #endif
 	m_lastExecutionFrame = m_runAhead - 1; // subtract 1 since we're starting on frame 0

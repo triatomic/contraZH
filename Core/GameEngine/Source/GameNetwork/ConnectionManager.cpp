@@ -60,6 +60,8 @@
 #include "GameClient/InGameUI.h"
 #include "WWLib/TARGA.h"
 
+#include <Utility/algorithm_adapter.h>
+
 #if defined(GENONLINE)
 #include "../GenOnlineTransport.h"
 #include "../NetworkMesh.h"
@@ -2284,7 +2286,7 @@ void ConnectionManager::processFileProgress(NetFileProgressCommandMsg *msg)
 	}
 	const UnsignedShort fileID = msg->getFileID();
 	const Int oldProgress = s_fileProgressMap[playerID][fileID];
-	s_fileProgressMap[playerID][fileID] = max(oldProgress, msg->getProgress());
+	s_fileProgressMap[playerID][fileID] = std::max(msg->getProgress(), oldProgress);
 }
 
 void ConnectionManager::processProgress( NetProgressCommandMsg *msg )
