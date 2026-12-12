@@ -49,6 +49,7 @@
 #include "GameLogic/CommandSequence.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Locomotor.h"
+#include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/BridgeBehavior.h"
 #include "GameLogic/Module/BridgeTowerBehavior.h"
@@ -237,6 +238,42 @@ StateReturnType DozerActionPickActionPosState::update()
 //-------------------------------------------------------------------------------------------------
 /** Dozer moves to the action position */
 //-------------------------------------------------------------------------------------------------
+
+// Construction approach state survives retries and save/load without restarting the player's order.
+class BuilderApproachProgress
+{
+public:
+	BuilderApproachProgress() : m_target(INVALID_ID), m_frame(0) { m_position.zero(); }
+	Bool stalled(const Object *builder, const Object *target)
+	{
+		const UnsignedInt now = TheGameLogic->getFrame();
+		const Coord3D &position = *builder->getPosition();
+		if (m_target != target->getID() || now < m_frame ||
+			sqr(position.x - m_position.x) + sqr(position.y - m_position.y) > 16.0f)
+		{
+			m_target = target->getID();
+			m_position = position;
+			m_frame = now;
+		}
+		if (now - m_frame < 3 * LOGICFRAMES_PER_SECOND)
+		{
+			return FALSE;
+		}
+		m_frame = now;
+		return TRUE;
+	}
+	void xfer(Xfer *xfer)
+	{
+		xfer->xferObjectID(&m_target);
+		xfer->xferUnsignedInt(&m_frame);
+		xfer->xferCoord3D(&m_position);
+	}
+private:
+	ObjectID m_target;
+	UnsignedInt m_frame;
+	Coord3D m_position;
+};
+
 class DozerActionMoveToActionPosState : public State
 {
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(DozerActionMoveToActionPosState, "DozerActionMoveToActionPosState")
@@ -254,6 +291,7 @@ protected:
 
 protected:
 
+	BuilderApproachProgress m_approachProgress;
 	DozerTask m_task;						///< our task
 
 };
@@ -272,11 +310,15 @@ void DozerActionMoveToActionPosState::crc( Xfer *xfer )
 void DozerActionMoveToActionPosState::xfer( Xfer *xfer )
 {
   // version
-  XferVersion currentVersion = 1;
+  XferVersion currentVersion = 2;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
 	xfer->xferUser(&m_task, sizeof(m_task));
+	if (version >= 2)
+	{
+		m_approachProgress.xfer(xfer);
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -363,11 +405,19 @@ StateReturnType DozerActionMoveToActionPosState::update()
 	}
 
 
-	// if we're in the idle state fail our move
-	// Failure transition is back to DOZER_ACTION_PICK_ACTION_POS, so
-	// it is ok to fail. jba.
-	if( ai && ai->isIdle() )
-		return STATE_FAILURE;
+	// An unreachable cached dock must not keep restarting the same approach forever.
+	if (ai && m_approachProgress.stalled(dozer, goalObject))
+	{
+		DozerAIInterface *builder = ai->getDozerAIInterface();
+		if (builder && builder->refreshBuildPosition(m_task))
+		{
+			return STATE_FAILURE;
+		}
+		if (ai->isIdle())
+		{
+			return STATE_FAILURE;
+		}
+	}
 
 	return STATE_CONTINUE;
 
@@ -399,6 +449,7 @@ protected:
 
 protected:
 
+	BuilderApproachProgress m_approachProgress;
 	DozerTask m_task;						///< our task
 	UnsignedInt m_enterFrame;		///< frame we entered this state on
 
@@ -418,11 +469,15 @@ void DozerActionDoActionState::crc( Xfer *xfer )
 void DozerActionDoActionState::xfer( Xfer *xfer )
 {
   // version
-  XferVersion currentVersion = 1;
+  XferVersion currentVersion = 2;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
 	xfer->xferUser(&m_task, sizeof(m_task));
+	if (version >= 2)
+	{
+		m_approachProgress.xfer(xfer);
+	}
 	xfer->xferUnsignedInt(&m_enterFrame);
 }
 
@@ -517,6 +572,13 @@ StateReturnType DozerActionDoActionState::update()
 			// if we're moving to the build dock location, when we become idle we are there
 			if( dozerAI->getBuildSubTask() == DOZER_MOVING_TO_BUILD_DOCK_LOCATION )
 			{
+				if (!ai->isIdle() && m_approachProgress.stalled(dozer, goalObject))
+				{
+					if (dozerAI->refreshBuildPosition(m_task))
+					{
+						dozerAI->setBuildSubTask(DOZER_SELECT_BUILD_DOCK_LOCATION);
+					}
+				}
 				if( ai->isIdle() )
 				{
 					dozerAI->setBuildSubTask( DOZER_DO_BUILD_AT_DOCK );
@@ -1982,6 +2044,57 @@ void DozerAIUpdate::privateResumeConstruction( Object *obj, CommandSourceType cm
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+/*static*/ Bool DozerAIUpdate::findAlternateBuildPosition(Object *me, Object *target,
+	const Coord3D *previous, Coord3D &position)
+{
+	AIUpdateInterface *ai = me->getAIUpdateInterface();
+	if (!ai || me->isUsingAirborneLocomotor() || target->isKindOf(KINDOF_BRIDGE))
+	{
+		return FALSE;
+	}
+	const GeometryInfo &geometry = target->getGeometryInfo();
+	const Coord3D &center = *target->getPosition();
+	const Real clearance = me->getGeometryInfo().getBoundingCircleRadius() + PATHFIND_CELL_SIZE_F;
+	Bool found = FALSE;
+	Real bestDistance = 1e30f;
+	for (Int i = 0; i < 32; ++i)
+	{
+		const Real angle = 2.0f * PI * i / 32.0f;
+		const Real x = Cos(angle), y = Sin(angle);
+		Real radius = geometry.getMajorRadius();
+		if (geometry.getGeomType() == GEOMETRY_BOX)
+		{
+			const Real rx = fabs(x) > 0.001f ? geometry.getMajorRadius() / fabs(x) : 1e10f;
+			const Real ry = fabs(y) > 0.001f ? geometry.getMinorRadius() / fabs(y) : 1e10f;
+			radius = min(rx, ry);
+		}
+		const Real worldAngle = angle + target->getOrientation();
+		Coord3D candidate = center;
+		candidate.x += Cos(worldAngle) * (radius + clearance);
+		candidate.y += Sin(worldAngle) * (radius + clearance);
+		candidate.z = TheTerrainLogic->getGroundHeight(candidate.x, candidate.y);
+		if (fabs(candidate.z - center.z) > 10.0f ||
+			(previous && sqr(candidate.x - previous->x) + sqr(candidate.y - previous->y) < sqr(30.0f)))
+		{
+			continue;
+		}
+		Coord3D adjusted = candidate;
+		if (!TheAI->pathfinder()->adjustToPossibleDestination(me, ai->getLocomotorSet(), &adjusted) ||
+			sqr(adjusted.x - candidate.x) + sqr(adjusted.y - candidate.y) > sqr(PATHFIND_CELL_SIZE_F))
+		{
+			continue;
+		}
+		const Real distance = sqr(candidate.x - me->getPosition()->x) + sqr(candidate.y - me->getPosition()->y);
+		if (distance < bestDistance)
+		{
+			bestDistance = distance;
+			position = candidate;
+			found = TRUE;
+		}
+	}
+	return found;
+}
+
 /*static*/ Bool DozerAIUpdate::findGoodBuildOrRepairPosition(const Object* me, const Object* target, Coord3D& positionOut)
 {
 	// The place we go to build or repair is the closest spot from us to them
@@ -2020,6 +2133,21 @@ void DozerAIUpdate::privateResumeConstruction( Object *obj, CommandSourceType cm
 	Bool spotFound = ThePartitionManager->findPositionAround( &workingPosition, &fpOptions, &bestPosition );
 
 	positionOut = spotFound ? bestPosition : workingPosition;
+	if (!me->isUsingAirborneLocomotor() && !target->isKindOf(KINDOF_BRIDGE))
+	{
+		Object *builder = const_cast<Object *>(me);
+		AIUpdateInterface *ai = builder->getAIUpdateInterface();
+		Coord3D adjusted = positionOut;
+		if (ai && (!spotFound || !TheAI->pathfinder()->adjustToPossibleDestination(builder, ai->getLocomotorSet(), &adjusted) ||
+			sqr(adjusted.x - positionOut.x) + sqr(adjusted.y - positionOut.y) > sqr(PATHFIND_CELL_SIZE_F)))
+		{
+			if (findAlternateBuildPosition(builder, const_cast<Object *>(target), nullptr, adjusted))
+			{
+				positionOut = adjusted;
+				spotFound = TRUE;
+			}
+		}
+	}
 
 	return spotFound;
 
@@ -2075,6 +2203,31 @@ void DozerAIUpdate::privateResumeConstruction( Object *obj, CommandSourceType cm
 //-------------------------------------------------------------------------------------------------
 /** Issue and order to the dozer */
 //-------------------------------------------------------------------------------------------------
+
+Bool DozerAIUpdate::refreshBuildPosition(DozerTask task)
+{
+	if (task != DOZER_TASK_BUILD && task != DOZER_TASK_REPAIR)
+	{
+		return FALSE;
+	}
+	Object *target = TheGameLogic->findObjectByID(getTaskTarget(task));
+	Coord3D position;
+	if (!target || !DozerAIUpdate::findAlternateBuildPosition(getObject(), target,
+		getDockPoint(task, DOZER_DOCK_POINT_ACTION), position))
+	{
+		return FALSE;
+	}
+	m_dockPoint[task][DOZER_DOCK_POINT_START].location = position;
+	m_dockPoint[task][DOZER_DOCK_POINT_ACTION].location = position;
+	Coord3D offset;
+	offset.set(position.x - target->getPosition()->x, position.y - target->getPosition()->y, 0);
+	offset.normalize();
+	offset.scale(5 * PATHFIND_CELL_SIZE_F);
+	position.add(offset);
+	m_dockPoint[task][DOZER_DOCK_POINT_END].location = position;
+	return TRUE;
+}
+
 void DozerAIUpdate::newTask( DozerTask task, Object *target )
 {
 

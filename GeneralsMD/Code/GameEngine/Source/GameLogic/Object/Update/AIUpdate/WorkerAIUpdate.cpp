@@ -642,6 +642,26 @@ void WorkerAIUpdate::privateResumeConstruction( Object *obj, CommandSourceType c
 //-------------------------------------------------------------------------------------------------
 /** Issue and order to the dozer */
 //-------------------------------------------------------------------------------------------------
+
+Bool WorkerAIUpdate::refreshBuildPosition(DozerTask task)
+{
+	if (task != DOZER_TASK_BUILD && task != DOZER_TASK_REPAIR)
+	{
+		return FALSE;
+	}
+	Object *target = TheGameLogic->findObjectByID(getTaskTarget(task));
+	Coord3D position;
+	if (!target || !DozerAIUpdate::findAlternateBuildPosition(getObject(), target,
+		getDockPoint(task, DOZER_DOCK_POINT_ACTION), position))
+	{
+		return FALSE;
+	}
+	m_dockPoint[task][DOZER_DOCK_POINT_START].location = position;
+	m_dockPoint[task][DOZER_DOCK_POINT_ACTION].location = position;
+	m_dockPoint[task][DOZER_DOCK_POINT_END].location = position;
+	return TRUE;
+}
+
 void WorkerAIUpdate::newTask( DozerTask task, Object* target )
 {
 
