@@ -78,13 +78,31 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 	GameMessageDisposition disp = KEEP_MESSAGE;
 	GameMessage::Type t = msg->getType();
 
-	// TheSuperHackers @feature In QuickCastWithIndicator mode a hotkey arms on key down so the
-	// player can see the targeting decal and still adjust aim, then fires on key up. Every other
-	// mode keeps the original behaviour of acting only on key up.
-	const Bool holdToAim = TheGlobalData &&
-		TheGlobalData->m_castMode == CastMode_QuickCastWithIndicator;
+    const Bool holdToAim = TheGlobalData && TheGlobalData->m_castMode == CastMode_QuickCastWithIndicator;
+#ifdef RTS_ZEROHOUR
+    if (t != GameMessage::MSG_RAW_KEY_UP && t != GameMessage::MSG_RAW_KEY_DOWN)
+        return disp;
 
-	if ( t == GameMessage::MSG_RAW_KEY_UP || (holdToAim && t == GameMessage::MSG_RAW_KEY_DOWN) )
+    const Int keyCode = msg->getArgument(0)->integer;
+    if (t == GameMessage::MSG_RAW_KEY_UP)
+    {
+        if (m_pressedCommandKeys.erase(keyCode))
+            return DESTROY_MESSAGE;
+        if (!holdToAim)
+            return KEEP_MESSAGE;
+    }
+    else if (msg->getArgument(1)->integer & KEY_STATE_AUTOREPEAT)
+    {
+        return m_pressedCommandKeys.count(keyCode) ? DESTROY_MESSAGE : KEEP_MESSAGE;
+    }
+    else
+    {
+        // A fresh press also recovers a release lost while the game was unfocused.
+        m_pressedCommandKeys.erase(keyCode);
+    }
+#else
+    if (t == GameMessage::MSG_RAW_KEY_UP || (holdToAim && t == GameMessage::MSG_RAW_KEY_DOWN))
+#endif
 	{
 
 		//char key = msg->getArgument(0)->integer;
@@ -133,7 +151,13 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 			HotKeyManager::setQuickCastAiming( holdToAim && t == GameMessage::MSG_RAW_KEY_DOWN );
 
 			if( TheHotKeyManager->executeHotKey(aKey) )
+            {
 				disp = DESTROY_MESSAGE;
+#ifdef RTS_ZEROHOUR
+                if (!holdToAim && t == GameMessage::MSG_RAW_KEY_DOWN)
+                    m_pressedCommandKeys.insert(keyCode);
+#endif
+            }
 
 			HotKeyManager::setQuickCastAiming( FALSE );
 		}
