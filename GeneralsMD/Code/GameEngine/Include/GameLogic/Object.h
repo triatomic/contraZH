@@ -671,6 +671,9 @@ public:
 	/// mid-teleport, either moving by teleport or recovering from a teleport ability
 	Bool isTeleporting() const { return isDisabledByType( DISABLED_TELEPORT ) || isDisabledByType( DISABLED_TELEPORT_RECOVER ); }
 
+    const BuffEffectHelper *getBuffEffectHelper() const { return m_buffEffectHelper; }
+    const TempWeaponBonusHelper *getTempWeaponBonusHelper() const { return m_tempWeaponBonusHelper; }
+    const StatusDamageHelper *getStatusDamageHelper() const { return m_statusDamageHelper; }
 	UnsignedInt getDisabledUntil( DisabledType type = DISABLED_ANY ) const;
 
 	void pauseAllSpecialPowers( const Bool disabling ) const;

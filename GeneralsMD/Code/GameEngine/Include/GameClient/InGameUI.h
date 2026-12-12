@@ -59,6 +59,8 @@ class SpecialPowerTemplate;
 class WindowLayout;
 class Anim2DTemplate;
 class Anim2D;
+#include "GameClient/CombatStatusRow.h"
+
 class Shadow;
 enum LegalBuildCode CPP_11(: Int);
 enum KindOfType CPP_11(: Int);
@@ -1165,6 +1167,8 @@ protected:
 	// Video playback data
 	VideoBuffer*								m_cameoVideoBuffer;///< video playback buffer
 	VideoStreamInterface*				m_cameoVideoStream;///< Video stream;
+
+	CombatStatusRow m_combatStatusRow;
 
 	// Network Latency Counter
 	DisplayString *							m_networkLatencyString;
