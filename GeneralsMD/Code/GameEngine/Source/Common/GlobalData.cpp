@@ -297,6 +297,9 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 
 /*static*/ const FieldParse GlobalData::s_GlobalDataFieldParseTable[] =
 {
+	{ "SmartAttackMove", INI::parseBool, nullptr, offsetof(GlobalData, m_smartAttackMove) },
+	{ "SmartAttackCursorRadius", INI::parseReal, nullptr, offsetof(GlobalData, m_smartAttackCursorRadius) },
+	{ "AttackMoveAcquireRadius", INI::parseReal, nullptr, offsetof(GlobalData, m_attackMoveAcquireRadius) },
 	{ "Windowed",									INI::parseBool,				nullptr,			offsetof( GlobalData, m_windowed ) },
 	{ "XResolution",							INI::parseInt,				nullptr,			offsetof( GlobalData, m_xResolution ) },
 	{ "YResolution",							INI::parseInt,				nullptr,			offsetof( GlobalData, m_yResolution ) },
@@ -1804,6 +1807,9 @@ GlobalData::GlobalData()
 	m_voiceIndicatorMode = VoiceIndicatorMode_Default;
 	m_actionLineMode = ActionLineMode_Default;
 	m_doubleClickAttackMove = FALSE;
+	m_smartAttackMove = FALSE;
+	m_smartAttackCursorRadius = 100.0f;
+	m_attackMoveAcquireRadius = 150.0f;
 	m_facingDrag = TRUE;		// on by default (the Options check box turns it off)
 
 	m_useOldMoveSpeed = TRUE;

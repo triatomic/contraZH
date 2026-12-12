@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Prioritize visible enemies around the player’s attack-move destination
+
+A shared GameData option, SmartAttackMove, lets human attack-move orders prioritize targets near the destination. SmartAttackCursorRadius defaults to 100 and AttackMoveAcquireRadius to 150. Units can fire at their full weapon range. Equidistant candidates are resolved by object ID. Enemy-owned neutral tech structures are a fallback. The rule is part of match data so peers use the same targeting policy.
