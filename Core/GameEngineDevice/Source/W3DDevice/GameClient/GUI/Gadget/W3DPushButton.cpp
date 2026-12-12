@@ -181,11 +181,14 @@ static void drawButtonCountdown( GameWindow *window, Int seconds )
 	Int width, height;
 	s_countdownString->getSize( &width, &height );
 
-	// centered along the bottom, clear of the hotkey badge in the top left
 	const Int textX = origin.x + (size.x / 2) - (width / 2);
+#ifdef RTS_ZEROHOUR
+	const Int textY = origin.y + (size.y - height) / 2;
+#else
 	const Int textY = origin.y + size.y - height - 2;
 
 	drawTextPlate( textX, textY, width, height, GameMakeColor( 0, 0, 0, 128 ) );
+#endif
 
 	s_countdownString->draw( textX, textY,
 		GameMakeColor( 255, 255, 255, 255 ), GameMakeColor( 0, 0, 0, 255 ) );
