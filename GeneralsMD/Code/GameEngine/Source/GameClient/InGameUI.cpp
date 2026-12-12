@@ -4245,6 +4245,7 @@ void InGameUI::unregisterWindowLayout( WindowLayout *layout )
 //-------------------------------------------------------------------------------------------------
 void InGameUI::reset()
 {
+    m_groundClock = OrderFeedback::ClickClock();
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	destroyShaderDebugPanel();
 #endif
@@ -4634,52 +4635,101 @@ void InGameUI::endAreaSelectHint( const GameMessage *msg )
 //-------------------------------------------------------------------------------------------------
 /** A move command has occurred, start graphical "hint". */
 //-------------------------------------------------------------------------------------------------
-void InGameUI::createMoveHint( const GameMessage *msg )
+void InGameUI::showGroundOrder(GroundOrderKind kind, const Coord3D &point)
 {
-	Int i;
+    m_groundOrder = kind;
+    m_groundPosition = point;
+    m_groundClock.touch(0, ++m_groundSerial, timeGetTime());
+}
 
-	// first, remove any existing move hint for this source if present
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
-		if( m_moveHint[ i ].sourceID == msg->getArgument( 0 )->objectID &&
-				m_moveHint[ i ].frame != 0 )
-			expireHint( MOVE_HINT, i );
-
-
-	if( getSelectCount() == 1 )
-	{
-		Drawable *draw = getFirstSelectedDrawable();
-		Object *obj = draw ? draw->getObject() : nullptr;
-		if( obj && obj->isKindOf( KINDOF_IMMOBILE ) )
-		{
-			//Don't allow move hints to be created if our selected object can't move!
-			return;
-		}
-	}
-
-	m_moveHint[ m_nextMoveHint ].frame = TheGameClient->getFrame();
-	m_moveHint[ m_nextMoveHint ].pos = msg->getArgument( 0 )->location;
-
-	m_nextMoveHint++;
-
-	// wrap around
-	if (m_nextMoveHint == InGameUI::MAX_MOVE_HINTS)
-		m_nextMoveHint = 0;
+void InGameUI::createMoveHint(const GameMessage *msg)
+{
+    if (!msg || !msg->getArgumentCount() || msg->getArgumentDataType(0) != ARGUMENTDATATYPE_LOCATION)
+    {
+        return;
+    }
+    const Drawable *draw = getSelectCount() == 1 ? getFirstSelectedDrawable() : nullptr;
+    if (draw && draw->getObject() && draw->getObject()->isKindOf(KINDOF_IMMOBILE))
+    {
+        return;
+    }
+    showGroundOrder(msg->getType() == GameMessage::MSG_DO_ATTACKMOVETO ? GROUND_ATTACK : GROUND_MOVE,
+        msg->getArgument(0)->location);
 }
 
 //-------------------------------------------------------------------------------------------------
 /** An attack command has occurred, start graphical "hint". */
 //-------------------------------------------------------------------------------------------------
-void InGameUI::createAttackHint( const GameMessage *msg )
+void InGameUI::createAttackHint(const GameMessage *msg)
 {
+    createTargetOrderHint(msg);
+}
 
+void InGameUI::createTargetOrderHint(const GameMessage *msg)
+{
+    if (!msg || !msg->getArgumentCount() || !ThePlayerList || !TheGameLogic)
+    {
+        return;
+    }
+    const GameMessage::Type type = msg->getType();
+    GroundOrderKind kind = GROUND_ATTACK;
+    Int index = 0;
+    if (type == GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT)
+    {
+        if (msg->getArgumentCount() < 2 || !TheSpecialPowerStore ||
+            msg->getArgumentDataType(0) != ARGUMENTDATATYPE_INTEGER)
+        {
+            return;
+        }
+        const SpecialPowerTemplate *power = TheSpecialPowerStore->findSpecialPowerTemplateByID(msg->getArgument(0)->integer);
+        if (!power || (power->getSpecialPowerType() != SPECIAL_INFANTRY_CAPTURE_BUILDING &&
+            power->getSpecialPowerType() != SPECIAL_BLACKLOTUS_CAPTURE_BUILDING))
+        {
+            return;
+        }
+        kind = GROUND_CAPTURE;
+        index = 1;
+    }
+    else if (type == GameMessage::MSG_DO_GUARD_POSITION || type == GameMessage::MSG_DO_GUARD_OBJECT)
+    {
+        kind = GROUND_GUARD;
+    }
+    if (msg->getArgumentDataType(index) == ARGUMENTDATATYPE_LOCATION)
+    {
+        showGroundOrder(kind, msg->getArgument(index)->location);
+    }
+    else if (msg->getArgumentDataType(index) == ARGUMENTDATATYPE_OBJECTID)
+    {
+        Player *local = ThePlayerList->getLocalPlayer();
+        Object *target = TheGameLogic->findObjectByID(msg->getArgument(index)->objectID);
+        if (target && local && !target->isEffectivelyDead() &&
+            target->getShroudedStatus(local->getPlayerIndex()) == OBJECTSHROUD_CLEAR)
+        {
+            Coord3D point = *target->getPosition();
+            if (kind == GROUND_CAPTURE && TheMouse && TheTacticalView)
+            {
+                const ICoord2D pixel = TheMouse->getMouseStatus()->pos;
+                Drawable *hit = TheTacticalView->pickDrawable(&pixel, FALSE, PICK_TYPE_SELECTABLE);
+                if (hit && hit->getObject() == target)
+                {
+                    Coord3D ground;
+                    if (TheTacticalView->screenToTerrain(&pixel, &ground))
+                    {
+                        point = ground;
+                    }
+                }
+            }
+            showGroundOrder(kind, point);
+        }
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
 /** A force attack command has occurred, start graphical "hint". */
 //-------------------------------------------------------------------------------------------------
-void InGameUI::createForceAttackHint( const GameMessage *msg )
+void InGameUI::createForceAttackHint(const GameMessage *msg)
 {
-
+    createTargetOrderHint(msg);
 }
 
 //-------------------------------------------------------------------------------------------------
