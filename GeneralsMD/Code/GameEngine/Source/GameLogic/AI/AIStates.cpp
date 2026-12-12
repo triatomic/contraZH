@@ -7448,6 +7448,66 @@ static PilotLandingResult requestPilotLandingForEntry(Object* obj, Object* goal,
 }
 
 //----------------------------------------------------------------------------------------------------------
+// TheSuperHackers @feature Ground units can make contact along the accessible faces of a tunnel.
+static Bool usesTunnelSideEntry(Object *rider, Object *goal)
+{
+    return goal && goal->isKindOf(KINDOF_STRUCTURE) && goal->getContain() && goal->getContain()->isTunnelContain() &&
+        rider->getAI()->isDoingGroundMovement() && rider->getAI()->getCurLocomotor();
+}
+
+static Bool chooseTunnelSide(Object *rider, Object *tunnel, Coord3D &entry)
+{
+    Pathfinder *finder = TheAI->pathfinder();
+    const Coord3D &center = *tunnel->getPosition();
+    const Coord3D &origin = *rider->getPosition();
+    const Real c = Cos(tunnel->getOrientation());
+    const Real s = Sin(tunnel->getOrientation());
+    const GeometryInfo &geometry = tunnel->getGeometryInfo();
+    const Real rx = geometry.getMajorRadius();
+    const Real ry = geometry.getGeomType() == GEOMETRY_BOX ? geometry.getMinorRadius() : rx;
+    const Real width = rider->getGeometryInfo().getBoundingCircleRadius();
+    const Real gap = width + PATHFIND_CELL_SIZE_F;
+    const Real xLimit = MAX(0.0f, rx - width * 0.5f);
+    const Real yLimit = MAX(0.0f, ry - width * 0.5f);
+    const Real dx = origin.x - center.x, dy = origin.y - center.y;
+    const Real ox = dx * c + dy * s, oy = dy * c - dx * s;
+    Real best = -1.0f;
+    for (Int side = 0; side < 4; ++side)
+    {
+        const Real nx = side == 0 ? 1.0f : (side == 2 ? -1.0f : 0.0f);
+        const Real ny = side == 1 ? 1.0f : (side == 3 ? -1.0f : 0.0f);
+        const Real x = nx ? nx * rx : MAX(-xLimit, MIN(xLimit, ox));
+        const Real y = ny ? ny * ry : MAX(-yLimit, MIN(yLimit, oy));
+        Coord3D door = {center.x + c * x - s * y, center.y + s * x + c * y, center.z};
+        Coord3D approach = {door.x + (nx * c - ny * s) * gap, door.y + (nx * s + ny * c) * gap, center.z};
+        const Real d2 = sqr(approach.x - origin.x) + sqr(approach.y - origin.y);
+        if ((best >= 0.0f && best <= d2) || !finder->validMovementTerrainForObject(rider, rider->getAI()->getCurLocomotor(), &approach) ||
+            !finder->clientSafeQuickDoesPathExist(rider->getAI()->getLocomotorSet(), rider->getRequiredBridgeHeight(), &origin, &approach))
+        {
+            continue;
+        }
+        Bool clear = TRUE;
+        for (Int sample = 0; sample <= 4; ++sample)
+        {
+            Coord3D point = {door.x + (approach.x - door.x) * sample / 4.0f,
+                door.y + (approach.y - door.y) * sample / 4.0f, center.z};
+            const PathfindCell *cell = finder->getCell(tunnel->getLayer(), &point);
+            if (!cell || (cell->getType() != PathfindCell::CELL_CLEAR && cell->getObstacleID() != tunnel->getID()))
+            {
+                clear = FALSE;
+                break;
+            }
+        }
+        if (clear)
+        {
+            best = d2;
+            entry = door;
+            entry.z = TheTerrainLogic->getLayerHeight(entry.x, entry.y, tunnel->getLayer());
+        }
+    }
+    return best >= 0.0f;
+}
+
 StateReturnType AIEnterState::onEnter()
 {
 	m_entryToClear = INVALID_ID;
@@ -7462,7 +7522,12 @@ StateReturnType AIEnterState::onEnter()
 		if( !TheActionManager->canEnterObject( obj, goal, obj->getAI()->getLastCommandSource(), CHECK_CAPACITY ) )
 			return STATE_FAILURE;
 
-		{ m_goalPosition = goal->getEnterPosition(obj->getID()); m_goalSet = TRUE; }
+		m_goalPosition = goal->getEnterPosition(obj->getID());
+        if (usesTunnelSideEntry(obj, goal) && !chooseTunnelSide(obj, goal, m_goalPosition))
+        {
+            return STATE_FAILURE;
+        }
+        m_goalSet = TRUE;
 		const PilotLandingResult landing = requestPilotLandingForEntry(obj, goal, m_goalPosition);
 		if (landing == PILOT_LANDING_NO_SITE)
 		{
@@ -7502,6 +7567,7 @@ void AIEnterState::onExit( StateExitType status )
 	AIUpdateInterface *ai = obj->getAI();
 	if (ai)
 	{
+		ai->setPathExtraDistance(0.0f);
 		ai->ignoreObstacle( nullptr );
 		if (ai->getCurLocomotor())
 		{
@@ -7557,9 +7623,15 @@ StateReturnType AIEnterState::update()
 			return STATE_FAILURE;
 		}
 
-		{ m_goalPosition = goal->getEnterPosition(obj->getID()); m_goalSet = TRUE; }
-		obj->getAI()->friend_setGoalObject(goal);
-		{ m_goalPosition = goal->getEnterPosition(obj->getID()); m_goalSet = TRUE; }// setGoalObject will override the goal position
+        const Bool sideEntry = usesTunnelSideEntry(obj, goal);
+        const Coord3D entry = sideEntry ? m_goalPosition : goal->getEnterPosition(obj->getID());
+        obj->getAI()->friend_setGoalObject(goal);
+        m_goalPosition = entry;
+        m_goalSet = TRUE;
+        if (sideEntry)
+        {
+            obj->getAI()->setPathExtraDistance(4.0f * PATHFIND_CELL_SIZE_F);
+        }
 		if (!TheActionManager->canEnterObject(obj, goal, obj->getAI()->getLastCommandSource(), CHECK_CAPACITY))
 		{
 			/*
@@ -7606,6 +7678,12 @@ StateReturnType AIEnterState::update()
 	}
 
 	StateReturnType code = AIInternalMoveToState::update();
+    if (code != STATE_FAILURE && goal && usesTunnelSideEntry(obj, goal) &&
+        sqr(obj->getPosition()->x - m_goalPosition.x) + sqr(obj->getPosition()->y - m_goalPosition.y) <=
+            sqr(MAX(2.0f, obj->getGeometryInfo().getBoundingCircleRadius() * 0.75f)))
+    {
+        code = STATE_SUCCESS;
+    }
 	if (landing == PILOT_LANDING_REQUESTED && code == STATE_SUCCESS)
 	{
 		return STATE_CONTINUE;
@@ -7640,6 +7718,16 @@ StateReturnType AIEnterState::update()
 					radius = goal->getGeometryInfo().getMajorRadius();
 				}
 				Bool closeEnough = dx*dx+dy*dy < sqr(radius);
+                if (usesTunnelSideEntry(obj, goal))
+                {
+                    closeEnough = sqr(obj->getPosition()->x - m_goalPosition.x) +
+                        sqr(obj->getPosition()->y - m_goalPosition.y) <=
+                        sqr(MAX(2.0f, obj->getGeometryInfo().getBoundingCircleRadius() * 0.75f));
+                    if (!closeEnough)
+                    {
+                        return STATE_CONTINUE;
+                    }
+                }
 				if (closeEnough) {
 					// Grab the container and force ourselves into it.
 					// This case is primarily to handle transports on the map border for scripted setup.
