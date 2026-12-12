@@ -620,6 +620,8 @@ struct LobbyState : WireObject
 	// "public" or "friends".
 	std::string visibility;
 	bool has_password = false;
+	// Whether the user who made the lobby held the twelve slot permission. An older service leaves it out.
+	std::optional<bool> twelve_slots;
 	MapReference map;
 	std::string region;
 	std::string anticheat;
@@ -641,6 +643,7 @@ struct LobbyState : WireObject
 		v("state", state);
 		v("visibility", visibility);
 		v("has_password", has_password);
+		v("twelve_slots", twelve_slots);
 		v("map", map);
 		v("region", region);
 		v("anticheat", anticheat);

@@ -445,7 +445,11 @@ static void populateQMColorComboBox(QuickMatchPreferences& pref)
 		if (!def)
 			continue;
 
-		colorName = TheGameText->fetch(def->getTooltipName().str());
+		// A colour name missing from the game text shows the part of its key after the colon, as on the setup screens.
+		const char *rawName = strchr(def->getTooltipName().str(), ':');
+		UnicodeString placeholder;
+		placeholder.format(L"%hs", rawName != nullptr ? rawName + 1 : def->getTooltipName().str());
+		colorName = TheGameText->FETCH_OR_SUBSTITUTE(def->getTooltipName().str(), placeholder.str());
 		newIndex = GadgetComboBoxAddEntry(comboBoxColor, colorName, def->getColor());
 		GadgetComboBoxSetItemData(comboBoxColor, newIndex, (void *)c);
 	}

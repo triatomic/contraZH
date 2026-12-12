@@ -1704,20 +1704,6 @@ void GenOnlineServicesManager::Init()
 
 	GenOnlinePluginHost::LoadPlugin(GenOnlineServicesManager::Settings.GetPlugins());
 
-	// TODO_GENONLINE: Get all of this from the service
-	int moneyVal = 100000;
-	int maxMoneyVal = 1000000;
-
-	while (moneyVal <= maxMoneyVal)
-	{
-		
-		Money newMoneyVal;
-		newMoneyVal.deposit(moneyVal, false);
-		TheMultiplayerSettings->addStartingMoneyChoice(newMoneyVal, false);
-
-		moneyVal += 50000;
-	}
-
 }
 
 

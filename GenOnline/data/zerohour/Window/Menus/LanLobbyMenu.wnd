@@ -98,8 +98,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = STATICTEXT;
-      SCREENRECT = UPPERLEFT: 384 40,
-                   BOTTOMRIGHT: 536 64,
+      SCREENRECT = UPPERLEFT: 470 41,
+                   BOTTOMRIGHT: 538 63,
                    CREATIONRESOLUTION: 800 600;
       NAME = "LanLobbyMenu.wnd:StaticTextPlayerName";
       STATUS = ENABLED+NOINPUT+NOFOCUS;
@@ -340,7 +340,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = ENTRYFIELD;
       SCREENRECT = UPPERLEFT: 542 41,
-                   BOTTOMRIGHT: 698 63,
+                   BOTTOMRIGHT: 767 63,
                    CREATIONRESOLUTION: 800 600;
       NAME = "LanLobbyMenu.wnd:TextEntryPlayerName";
       STATUS = ENABLED+IMAGE;
@@ -392,8 +392,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = SCROLLLISTBOX;
-      SCREENRECT = UPPERLEFT: 542 88,
-                   BOTTOMRIGHT: 767 196,
+      SCREENRECT = UPPERLEFT: 542 76,
+                   BOTTOMRIGHT: 767 301,
                    CREATIONRESOLUTION: 800 600;
       NAME = "LanLobbyMenu.wnd:ListboxPlayers";
       STATUS = ENABLED+NOFOCUS;
@@ -653,7 +653,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = SCROLLLISTBOX;
-      SCREENRECT = UPPERLEFT: 33 88,
+      SCREENRECT = UPPERLEFT: 33 76,
                    BOTTOMRIGHT: 536 301,
                    CREATIONRESOLUTION: 800 600;
       NAME = "LanLobbyMenu.wnd:ListboxGames";
@@ -702,7 +702,10 @@ WINDOW
                     AUTOPURGE: 0,
                     SCROLLBAR: 1,
                     MULTISELECT: 0,
-                    COLUMNS: 1,
+                    COLUMNS: 3,
+                    COLUMNSWIDTH: 44,
+                    COLUMNSWIDTH: 40,
+                    COLUMNSWIDTH: 16,
                     FORCESELECT: 0;
       LISTBOXENABLEDUPBUTTONDRAWDATA = IMAGE: VSliderUpButtonEnabled, COLOR: 255 0 0 255, BORDERCOLOR: 255 128 128 255,
                                        IMAGE: VSliderUpButtonHiliteSelected, COLOR: 255 255 0 255, BORDERCOLOR: 254 254 254 255,
@@ -1077,7 +1080,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = ENTRYFIELD;
       SCREENRECT = UPPERLEFT: 33 489,
-                   BOTTOMRIGHT: 723 511,
+                   BOTTOMRIGHT: 732 511,
                    CREATIONRESOLUTION: 800 600;
       NAME = "LanLobbyMenu.wnd:TextEntryChat";
       STATUS = ENABLED+IMAGE;
@@ -1178,7 +1181,7 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = PUSHBUTTON;
-      SCREENRECT = UPPERLEFT: 729 489,
+      SCREENRECT = UPPERLEFT: 736 489,
                    BOTTOMRIGHT: 767 511,
                    CREATIONRESOLUTION: 800 600;
       NAME = "LanLobbyMenu.wnd:ButtonEmote";

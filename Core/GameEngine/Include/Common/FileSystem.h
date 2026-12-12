@@ -201,6 +201,7 @@ public:
 	void getFileListInDirectory(const AsciiString& directory, const AsciiString& searchName, FilenameList &filenameList, Bool searchSubdirectories) const; ///< search the given directory for files matching the searchName (egs. *.ini, *.rep).  Possibly search subdirectories.
 	Bool getFileInfo(const AsciiString& filename, FileInfo *fileInfo, FileInstance instance = 0) const; ///< fills in the FileInfo struct for the file given. returns TRUE if successful.
 	Bool getLooseFileInfo(const AsciiString& filename, FileInfo *fileInfo) const; ///< fills in the FileInfo of the loose file only. Once seen, later reads load it before any archived copy.
+	AsciiString getArchivePath(const Char *filename) const; ///< path of the archive openFile reads the file from, empty for a loose file
 
 	Bool createDirectory(AsciiString directory); ///< create a directory of the given name.
 

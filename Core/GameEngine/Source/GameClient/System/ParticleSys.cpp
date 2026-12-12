@@ -613,8 +613,14 @@ void Particle::draw(Real timeScale)
 // ------------------------------------------------------------------------------------------------
 Real Particle::computeOrbitAngle(Real timeScale) const
 {
+	const Real rate = m_system->getOrbitRate();
+	if (rate == 0.0f)
+	{
+		return 0.0f;
+	}
+
 	// Particles step at the base frame rate, whatever the logic rate is.
-	const Real radiansPerStep = m_system->getOrbitRate() * (PI / 180.0f) / BaseFps;
+	const Real radiansPerStep = rate * (PI / 180.0f) / BaseFps;
 	return radiansPerStep * m_windRandomness * timeScale;
 }
 
@@ -632,12 +638,11 @@ Coord3D Particle::computePosition(Real timeScale) const
 	const Real orbit = computeOrbitAngle(timeScale);
 	if (orbit != 0.0f)
 	{
-		const Coord3D *center = m_system->getOrbitCenter();
-		Real x = pos.x - center->x;
-		Real y = pos.y - center->y;
+		Real x = pos.x - m_emitterPos.x;
+		Real y = pos.y - m_emitterPos.y;
 		rotateXY(orbit, x, y);
-		pos.x = center->x + x;
-		pos.y = center->y + y;
+		pos.x = m_emitterPos.x + x;
+		pos.y = m_emitterPos.y + y;
 	}
 
 	if (m_system->getWindMotion() == ParticleSystemInfo::WIND_MOTION_NOT_USED)
@@ -1364,7 +1369,6 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	m_isIdentity = true;
 	m_transform.Make_Identity();
 	m_skipParentXfrm = false;
-	m_orbitCenter.zero();
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	m_debugWorldPositionValid = FALSE;
@@ -2604,12 +2608,6 @@ void ParticleSystem::updateTransform()
 		m_pos = controlPos;
 	}
 
-	// A destroyed system has lost its parent, and its local transform is no place in the world.
-	if (!m_isDestroyed)
-	{
-		m_orbitCenter.set( m_transform.Get_X_Translation(), m_transform.Get_Y_Translation(), m_transform.Get_Z_Translation() );
-	}
-
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	m_debugWorldPositionValid = TRUE;
 #endif
@@ -3060,10 +3058,6 @@ void ParticleSystem::xfer( Xfer *xfer )
 
 	// transform
 	xfer->xferUser( &m_transform, sizeof( Matrix3D ) );
-	if( xfer->getXferMode() == XFER_LOAD )
-	{
-		m_orbitCenter.set( m_transform.Get_X_Translation(), m_transform.Get_Y_Translation(), m_transform.Get_Z_Translation() );
-	}
 
 	// burst delay left
 	xfer->xferUnsignedInt( &m_burstDelayLeft );

@@ -193,9 +193,9 @@ SLIDER_HOVER = rgba("#2B34B8", 0.25)
 SLIDER_TRACK = rgba("#2F37A8", 0.5)
 SLIDER_FILL = EDGE
 # the thumb is a plain bar at the value, 4 units wide and 1.75 track heights tall (W3DHorizontalSlider)
-# the thumb takes the pale edge tone at rest and white under the mouse, a slider has no text, so it never turns green
+# the thumb takes the hover edge tone at rest, so it stands off the value without the cyan of a pressed control, and white under the mouse
 SLIDER_MARKER = {
-    "": EDGE_PRESSED,
+    "": EDGE_HOVER,
     "Hilite": GLYPH,
     "Disabled": EDGE_OFF,
 }
@@ -223,13 +223,6 @@ BLOCK_BUTTONS = {"GOBlockEnabled": "Enabled", "GOBlockHilite": "Hilite"}
 REPORT_BUTTONS = {"GOReportEnabled": "Enabled", "GOReportHilite": "Hilite"}
 # the edit button in the game setup screen header that opens the lobby name, access and password popup
 EDIT_LOBBY_BUTTONS = {"GOEditLobbyEnabled": "Enabled", "GOEditLobbyHilite": "Hilite", "GOEditLobbyPushed": "Pushed", "GOEditLobbyDisabled": "Disabled"}
-# map start positions: a ring. Like a tab, the chosen one takes the position colour and the one under the mouse the hover fill
-PLAYER_STARTS = {
-    "PlayerStart": (EDGE, FILL),
-    "PlayerStartHilite": (EDGE_HOVER, HOVER_FILL),
-    "PlayerStartHilitePushed": (POSITION, PRESSED_FILL),
-    "PlayerStartDisabled": (EDGE_OFF, FILL_OFF),
-}
 # scroll bar thumb: a slim plain bar in the middle of the thumb rect, lighter under the mouse or dragged
 SCROLL_THUMBS = {
     "Enabled": EDGE,
@@ -404,11 +397,14 @@ ARROW_GLYPH_SHARE = 0.55
 COMBO_FIELD_STATES = ("Enabled", "Hilite", "Disabled")
 
 
-def arrow_piece(w, h, up, state, edged=True):
+def arrow_piece(w, h, up, state, edged=True, field=None):
     """The drop-down arrow: the right end of the field box with a stroke chevron and no line on its left,
-    so field and arrow read as one control. The chevron takes ARROW_GLYPH_SHARE of the box, the size of the row menu chevron."""
+    so field and arrow read as one control. The chevron takes ARROW_GLYPH_SHARE of the box, the size of the row menu chevron.
+    field is a (line, fill) pair that replaces the control edge and fill, for the arrow of a combo that is typed in."""
     line, _, glyph, _ = CONTROL[state]
     fill = ARROW_FILLS[state]
+    if field is not None:
+        line, fill = field
     weight = CONTROL_LINE if edged else 0
     side = min(w - weight, h) * ARROW_GLYPH_SHARE
     hit = chevron_glyph(w, h, up, ((w - weight - side) / 2.0, (h - side) / 2.0, side, side))
@@ -624,20 +620,6 @@ def refresh_glyph(w, h):
                         solids=[((11.2, 4.8), (8.0, 2.3), (8.0, 7.3))])
 
 
-def ring_piece(w, h, line, fill):
-    """A map start marker: a ring with the even 2 unit glyph stroke, filled inside."""
-    cx, cy, r = w / 2.0, h / 2.0, min(w, h) / 2.0 - 1.0
-    stroke = GLYPH_STROKE_UNITS * min(w, h) / GLYPH_GRID
-
-    def sample(x, y):
-        d = r - math.hypot(x - cx, y - cy)
-        if d < 0.0:
-            return TRANSPARENT
-        return line if d < stroke else fill
-
-    return paint(w, h, sample)
-
-
 def bar_piece(w, h, color, width):
     """A vertical plain bar of the given width, centred, with a pixel of room above and below."""
     left, right = (w - width) / 2.0, (w + width) / 2.0
@@ -703,6 +685,10 @@ def pieces():
         out.append((f"ComboField{state}RepeatingCenter", 20, 22, button_piece(20, 22, "middle", line, fill, CONTROL_LINE)))
         out.append((f"ComboField{state}SmallRepeatingCenter", 10, 22, button_piece(10, 22, "middle", line, fill, CONTROL_LINE)))
         out.append((f"ComboFieldArrow{state}", 21, 22, arrow_piece(21, 22, False, state)))
+    # the arrow of a combo that is typed in closes the TextEntry field of the same state
+    for state, (line, fill) in FIELD.items():
+        glyph_state = "Hilite" if state == "Focus" else state
+        out.append((f"TextEntryArrow{state}", 21, 22, arrow_piece(21, 22, False, glyph_state, field=(line, fill))))
     for prefix, color in LIST_SELECTION.items():
         out.append((f"{prefix}LeftEnd", 10, 20, flat_piece(10, 20, color)))
         out.append((f"{prefix}RightEnd", 10, 20, flat_piece(10, 20, color)))
@@ -723,8 +709,6 @@ def pieces():
         out.append((name, 21, 21, symbol_piece(21, 21, state, close_glyph(21, 21))))
     for name, state in REFRESH_BUTTONS.items():
         out.append((name, 24, 24, symbol_piece(24, 24, state, refresh_glyph(24, 24))))
-    for name, (line, fill) in PLAYER_STARTS.items():
-        out.append((name, 25, 25, ring_piece(25, 25, line, fill)))
     out.append(("arrow", 13, 16, glyph_arrow(13, 16)))
     out.append(("hilightedbox", 11, 13, box_piece(11, 13, *SLIDER_ON)))
     out.append(("dehilightedbox", 11, 13, box_piece(11, 13, *SLIDER_OFF)))

@@ -26,38 +26,38 @@ def _setup_rects(zero_hour=True):
     The Game panel holds a fixed grid of options and the status list under the map. Generals has no starting cash, superweapon or army controls."""
     p = "GameSpyGameOptionsMenu.wnd:"
     rects = {
-        p + "StaticTextPlayers": (99, 87, 247, 103),
-        p + "StaticTextColor": (247, 87, 305, 103),
-        p + "StaticTextFaction": (305, 87, 429, 103),
+        p + "StaticTextPlayers": (99, 87, 217, 103),
+        p + "StaticTextColor": (217, 87, 275, 103),
+        p + "StaticTextFaction": (275, 87, 429, 103),
         p + "StaticTextTeam": (429, 87, 493, 103),
         p + "ListboxChatWindowGameSpyGameSetup": (47, 111 + SETUP_ROWS * 20, 531, 480),
         p + "TextEntryChat": (47, 486, 497, 511),
         p + "ButtonEmote": (501, 486, 531, 511),
         p + "ButtonStart": (47, 517, 219, 553),
         p + "ButtonBack": (581, 517, 753, 553),
-        p + "PanelGame": (537, 85, 753, 511),
         p + "StaticTextMapPreview": (545, 89, 745, 109),
         # the heading row is 41 to 79 tall, the pencil is a square of the 28 unit top bar button centred in it and right aligned like the room picker
         p + "ButtonEditLobby": (725, 46, 753, 74),
         p + "MapWindow": (572, 113, 718, 259),
-        p + "TextEntryMapDisplay": (545, 263, 745, 287),
-        p + "ButtonSelectMap": (545, 290, 745, 314),
+        p + "StaticTextMapSymbols": (545, 262, 745, 276),
+        p + "TextEntryMapDisplay": (545, 279, 745, 303),
+        p + "ButtonSelectMap": (545, 306, 745, 330),
     }
     # the options under SELECT MAP are a fixed grid of two columns, Generals keeps the camera height in the left one
     left, right = (545, 643), (647, 745)
     camera = left if not zero_hour else right
     cash = right if not zero_hour else left
-    rects[p + "MaxCameraHeightLabel"] = (camera[0], 320, camera[1], 336)
-    rects[p + "TextEntryMaxCameraHeight"] = (camera[0], 338, camera[1], 358)
-    rects[p + "StartingCashLabel"] = (cash[0], 320, cash[1], 336)
-    rects[p + "ComboBoxStartingCash"] = (cash[0], 338, cash[1], 358)
+    rects[p + "MaxCameraHeightLabel"] = (camera[0], 336, camera[1], 352)
+    rects[p + "TextEntryMaxCameraHeight"] = (camera[0], 354, camera[1], 374)
+    rects[p + "StartingCashLabel"] = (cash[0], 336, cash[1], 352)
+    rects[p + "ComboBoxStartingCash"] = (cash[0], 354, cash[1], 374)
     # the check boxes stack under the cash and camera row, the status list takes the rest of the panel and holds every row without scrolling
-    checks = 364
+    checks = 380
     if zero_hour:
-        rects[p + "CheckboxLimitSuperweapons"] = (545, 364, 745, 382)
-        rects[p + "CheckBoxLimitArmies"] = (545, 384, 745, 402)
-        checks = 404
-    rects[p + "CheckBoxUseStats"] = (545, 364, 745, 382)
+        rects[p + "CheckboxLimitSuperweapons"] = (545, 380, 745, 398)
+        rects[p + "CheckBoxLimitArmies"] = (545, 400, 745, 418)
+        checks = 420
+    rects[p + "CheckBoxUseStats"] = (545, 380, 745, 398)
     rects[p + "CheckBoxAllowObservers"] = (545, checks, 745, checks + 18)
     rects[p + "ListboxInfo"] = (545, checks + 24, 745, 503)
     # the rows touch with no gap and the chat takes the space under them, so the game grows the chat over rows it hides
@@ -65,10 +65,10 @@ def _setup_rects(zero_hour=True):
         top = 105 + i * 20
         # the status cell packs the accept box, the shield and the connection bars, the player column takes the rest
         rects[p + f"GenericPing{i}"] = (47, top, 95, top + 20)
-        rects[p + f"StaticTextPlayer{i}"] = (99, top, 247, top + 20)
-        rects[p + f"ComboBoxPlayer{i}"] = (99, top, 247, top + 20)
-        rects[p + f"ComboBoxColor{i}"] = (247, top, 305, top + 20)
-        rects[p + f"ComboBoxPlayerTemplate{i}"] = (305, top, 429, top + 20)
+        rects[p + f"StaticTextPlayer{i}"] = (99, top, 217, top + 20)
+        rects[p + f"ComboBoxPlayer{i}"] = (99, top, 217, top + 20)
+        rects[p + f"ComboBoxColor{i}"] = (217, top, 275, top + 20)
+        rects[p + f"ComboBoxPlayerTemplate{i}"] = (275, top, 429, top + 20)
         rects[p + f"ComboBoxTeam{i}"] = (429, top, 493, top + 20)
         # Remove and its menu of remove options form one split button that touches the team field, its menu segment as wide as a drop-down arrow.
         rects[p + f"ButtonKick{i}"] = (493, top, 512, top + 20)
@@ -278,6 +278,8 @@ FIXES = {
     "Window/Menus/SkirmishMapSelectMenu.wnd": _map_source_tabs("SkirmishMapSelectMenu"),
     # the logo centres on the button column (540 to 748), the logo image centres its wordmark
     "Window/Menus/MainMenu.wnd": {"MainMenu.wnd:Logo": (500, 16, 788, 110)},
+    # the score screen's four bottom buttons share one width, so Save Replay and Exit match when the middle two hide
+    "Window/Menus/ScoreScreen.wnd": {"ScoreScreen.wnd:ButtonSaveReplay": (70, 516, 227, 553), "ScoreScreen.wnd:ButtonBuddy": (238, 516, 395, 553), "ScoreScreen.wnd:ButtonContinue": (406, 516, 563, 553), "ScoreScreen.wnd:ButtonOk": (574, 516, 731, 553)},
     # the LAN lobby takes the grid of the online lobby: the games on the left, the players and the game info on the right, the
     # chat under both and the four buttons at the online button width
     "Window/Menus/LanLobbyMenu.wnd": {
@@ -344,10 +346,10 @@ GENERALS_FIXES = {
         "ScoreScreen.wnd:ListboxChatWindowScoreScreen": (69, 387, 735, 480),
         "ScoreScreen.wnd:TextEntryChat": (68, 488, 696, 513),
         "ScoreScreen.wnd:ButtonEmote": (700, 488, 736, 512),
-        "ScoreScreen.wnd:ButtonSaveReplay": (68, 518, 241, 554),
-        "ScoreScreen.wnd:ButtonBuddy": (252, 518, 425, 554),
-        "ScoreScreen.wnd:ButtonContinue": (436, 518, 609, 554),
-        "ScoreScreen.wnd:ButtonOk": (620, 518, 748, 554),
+        "ScoreScreen.wnd:ButtonSaveReplay": (68, 518, 230, 554),
+        "ScoreScreen.wnd:ButtonBuddy": (240, 518, 402, 554),
+        "ScoreScreen.wnd:ButtonContinue": (413, 518, 575, 554),
+        "ScoreScreen.wnd:ButtonOk": (586, 518, 748, 554),
     },
 }
 

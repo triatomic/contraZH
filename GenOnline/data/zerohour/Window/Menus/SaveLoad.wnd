@@ -68,7 +68,7 @@ WINDOW
     TEXTCOLOR = ENABLED:  255 255 255 0, ENABLEDBORDER:  255 255 255 0,
                 DISABLED: 255 255 255 0, DISABLEDBORDER: 255 255 255 0,
                 HILITE:   255 255 255 0, HILITEBORDER:   255 255 255 0;
-    ENABLEDDRAWDATA = IMAGE: BlackSquare, COLOR: 0 0 0 126, BORDERCOLOR: 47 55 168 255,
+    ENABLEDDRAWDATA = IMAGE: BlackSquare, COLOR: 2 2 2 190, BORDERCOLOR: 47 55 168 255,
                       IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                       IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                       IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
@@ -98,8 +98,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = USER;
-      SCREENRECT = UPPERLEFT: 43 511,
-                   BOTTOMRIGHT: 758 548,
+      SCREENRECT = UPPERLEFT: 33 519,
+                   BOTTOMRIGHT: 767 556,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SaveLoad.wnd:MenuButtonFrame";
       STATUS = ENABLED;
@@ -144,8 +144,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 589 511,
-                     BOTTOMRIGHT: 758 548,
+        SCREENRECT = UPPERLEFT: 588 519,
+                     BOTTOMRIGHT: 767 556,
                      CREATIONRESOLUTION: 800 600;
         NAME = "SaveLoad.wnd:ButtonBack";
         STATUS = ENABLED+IMAGE;
@@ -192,8 +192,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 225 511,
-                     BOTTOMRIGHT: 394 548,
+        SCREENRECT = UPPERLEFT: 218 519,
+                     BOTTOMRIGHT: 397 556,
                      CREATIONRESOLUTION: 800 600;
         NAME = "SaveLoad.wnd:ButtonLoad";
         STATUS = ENABLED+IMAGE;
@@ -240,8 +240,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 43 511,
-                     BOTTOMRIGHT: 212 548,
+        SCREENRECT = UPPERLEFT: 33 519,
+                     BOTTOMRIGHT: 212 556,
                      CREATIONRESOLUTION: 800 600;
         NAME = "SaveLoad.wnd:ButtonSave";
         STATUS = ENABLED+IMAGE;
@@ -288,8 +288,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 407 511,
-                     BOTTOMRIGHT: 576 548,
+        SCREENRECT = UPPERLEFT: 403 519,
+                     BOTTOMRIGHT: 582 556,
                      CREATIONRESOLUTION: 800 600;
         NAME = "SaveLoad.wnd:ButtonDelete";
         STATUS = ENABLED+IMAGE;
@@ -339,7 +339,7 @@ WINDOW
     WINDOW
       WINDOWTYPE = STATICTEXT;
       SCREENRECT = UPPERLEFT: 33 36,
-                   BOTTOMRIGHT: 398 68,
+                   BOTTOMRIGHT: 382 68,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SaveLoad.wnd:";
       STATUS = ENABLED;
@@ -387,8 +387,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = SCROLLLISTBOX;
-      SCREENRECT = UPPERLEFT: 43 83,
-                   BOTTOMRIGHT: 758 499,
+      SCREENRECT = UPPERLEFT: 33 76,
+                   BOTTOMRIGHT: 767 513,
                    CREATIONRESOLUTION: 800 600;
       NAME = "SaveLoad.wnd:ListboxGames";
       STATUS = ENABLED;
@@ -437,8 +437,8 @@ WINDOW
                     SCROLLBAR: 1,
                     MULTISELECT: 0,
                     COLUMNS: 3,
-                    COLUMNSWIDTH: 60,
-                    COLUMNSWIDTH: 20,
+                    COLUMNSWIDTH: 44,
+                    COLUMNSWIDTH: 36,
                     COLUMNSWIDTH: 20,
                     FORCESELECT: 1;
       LISTBOXENABLEDUPBUTTONDRAWDATA = IMAGE: VSliderUpButtonEnabled, COLOR: 0 0 0 126, BORDERCOLOR: 47 55 168 255,
@@ -569,7 +569,7 @@ WINDOW
       TEXTCOLOR = ENABLED:  255 255 255 0, ENABLEDBORDER:  255 255 255 0,
                   DISABLED: 255 255 255 0, DISABLEDBORDER: 255 255 255 0,
                   HILITE:   255 255 255 0, HILITEBORDER:   255 255 255 0;
-      ENABLEDDRAWDATA = IMAGE: BlackSquare, COLOR: 0 0 1 200, BORDERCOLOR: 47 55 168 255,
+      ENABLEDDRAWDATA = IMAGE: BlackSquare, COLOR: 0 0 0 126, BORDERCOLOR: 47 55 168 255,
                         IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                         IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
                         IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
