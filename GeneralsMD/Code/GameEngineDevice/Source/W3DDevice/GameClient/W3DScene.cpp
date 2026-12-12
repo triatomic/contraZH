@@ -2415,7 +2415,8 @@ void RTS3DScene::updatePixelLights(CameraClass &camera)
 			DrawableInfo *info = (DrawableInfo *)object->Get_User_Data();
 			Drawable *draw = info != nullptr ? info->m_drawable : nullptr;
 			if ((draw == nullptr && (!TheGlobalData->m_isWorldBuilder || info != nullptr)) ||
-				(draw != nullptr && (draw->areLightsDisabled() || draw->isDrawableEffectivelyHidden() || draw->getFullyObscuredByShroud() ||
+				(draw != nullptr && (draw->testDrawableStatus(DRAWABLE_STATUS_NO_SHADERS) || draw->areLightsDisabled() ||
+				draw->isDrawableEffectivelyHidden() || draw->getFullyObscuredByShroud() ||
 				(draw->getObject() != nullptr && draw->getObject()->getShroudedStatus(localPlayerIndex) >= OBJECTSHROUD_FOGGED))))
 			{
 				continue;
