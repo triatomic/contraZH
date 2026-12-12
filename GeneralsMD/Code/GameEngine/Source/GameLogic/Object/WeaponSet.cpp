@@ -657,6 +657,18 @@ CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attac
 		(source->getControllingPlayer() == victim->getControllingPlayer() ||
 		 source->getRelationship(victim) == ALLIES);
 
+	if (commandSource == CMD_FROM_AI &&
+		(attackType == ATTACK_NEW_TARGET || attackType == ATTACK_TUNNEL_NETWORK_GUARD) &&
+		victim->isNeutralTechStructure() && source->getRelationship(victim) == ENEMIES &&
+		source->getControllingPlayer() && source->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN)
+	{
+		const AIUpdateInterface *ai = source->getAI();
+		if (!ai || ai->getAIStateType() != AI_ATTACK_MOVE_TO)
+		{
+			return ATTACKRESULT_NOT_POSSIBLE;
+		}
+	}
+
 // ----- examine VICTIM to determine legality of attack
 
 	//
