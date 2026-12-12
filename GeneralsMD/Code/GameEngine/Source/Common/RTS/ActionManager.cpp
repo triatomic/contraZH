@@ -34,6 +34,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
 
 #include "Common/ActionManager.h"
 #include "Common/BuildAssistant.h"
@@ -669,6 +670,12 @@ Bool ActionManager::canEnterObject( const Object *obj, const Object *objectToEnt
 		if (!collide)
 			continue;
 
+		if (collide->isHijackedVehicleCrateCollide() &&
+			static_cast<ConvertToHijackedVehicleCrateCollide *>(*m)->canPlanCapture(objectToEnter))
+		{
+			return TRUE;
+		}
+
 		if( collide->wouldLikeToCollideWith( objectToEnter ) )
 		{
 			//I thought this was a little confusing that it would return TRUE here before
@@ -1046,7 +1053,8 @@ Bool ActionManager::canHijackVehicle( const Object *obj, const Object *objectToH
 		if (!collide)
 			continue;
 
-		if( collide->wouldLikeToCollideWith( objectToHijack ) && collide->isHijackedVehicleCrateCollide() )
+		if( collide->isHijackedVehicleCrateCollide() &&
+			static_cast<ConvertToHijackedVehicleCrateCollide *>(*m)->canPlanCapture(objectToHijack) )
 		{
 			return TRUE;
 		}

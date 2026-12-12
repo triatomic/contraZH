@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Assign separate vehicles to hijackers on attack move
+
+Ground and airborne hijackers on an explicit attack move reserve different eligible vehicles near the chosen point. They approach through their native movement states, capture on contact and try a different approach when blocked. Replacement orders release reservations. Capture state is serialized.

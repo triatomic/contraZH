@@ -58,6 +58,7 @@
 #include "GameLogic/PathTuning.h"
 #include "GameLogic/Locomotor.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/GasBehavior.h"
@@ -1565,6 +1566,12 @@ UpdateSleepTime AIUpdateInterface::update()
 	{
 		m_isInUpdate = FALSE;
 		return UPDATE_SLEEP_NONE;
+	}
+
+	ConvertToHijackedVehicleCrateCollide *capture = ConvertToHijackedVehicleCrateCollide::find(getObject());
+	if (capture)
+	{
+		capture->updateCapture();
 	}
 
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
@@ -3826,6 +3833,14 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 #endif
 
 
+	if (parms->m_cmdSource == CMD_FROM_PLAYER && parms->m_cmd != AICMD_ATTACKMOVE_TO_POSITION && parms->m_cmd != AICMD_ENTER)
+	{
+		ConvertToHijackedVehicleCrateCollide *hijacker = ConvertToHijackedVehicleCrateCollide::find(getObject());
+		if (hijacker)
+		{
+			hijacker->cancelCapture();
+		}
+	}
 	m_cappedLegs = 0;
 	// "colhold": a new command ends the hold, but for the commands of the frame the goal was given (the group move's own)
 	// and a move out of the way
@@ -4808,6 +4823,16 @@ void AIUpdateInterface::privateAttackMoveToPosition( const Coord3D *pos, Int max
 	//doesn't want to get reset when ordered to move.
 	//chooseLocomotorSet(LOCOMOTORSET_NORMAL);
 
+	ConvertToHijackedVehicleCrateCollide *hijacker = ConvertToHijackedVehicleCrateCollide::find(getObject());
+	if (hijacker && cmdSource == CMD_FROM_PLAYER)
+	{
+		hijacker->beginCapture(*pos);
+		if (hijacker->isCapturing())
+		{
+			return;
+		}
+	}
+
 	getStateMachine()->clear();
 	setGoalPositionClipped(pos, cmdSource);
 	setLastCommandSource( cmdSource );
@@ -4983,6 +5008,14 @@ void AIUpdateInterface::privateEnter( Object *obj, CommandSourceType cmdSource )
 	Object *me = getObject();
 	if( me->isMobile() == FALSE )
 		return;
+
+	ConvertToHijackedVehicleCrateCollide *hijacker = ConvertToHijackedVehicleCrateCollide::find(me);
+	if (hijacker && obj && cmdSource == CMD_FROM_PLAYER &&
+		TheActionManager->canHijackVehicle(me, obj, cmdSource))
+	{
+		hijacker->beginCapture(*obj->getPosition(), obj);
+		return;
+	}
 
 	//Resetting the locomotor here was initially added for scripting purposes. It has been moved
 	//to the responsibility of the script to reset the locomotor before moving. This is needed because
