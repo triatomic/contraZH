@@ -1,0 +1,9 @@
+--- a/data/ini/commandset.ini
++++ b/data/ini/commandset.ini
+@@ -4438,5 +4438,5 @@
+  11 = Command_EmptyCrawler ;Command_Evacuate
+  12 = Infa_Command_CombatDrop
+- 16 = Command_AttackMove
++ 15 = Command_AttackMove
+  17 = Command_Guard
+  18 = Command_Stop
