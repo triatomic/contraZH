@@ -3383,12 +3383,6 @@ void W3DModelDraw::computeDrawnTurretAngles(Real* angles, Real* pitches)
 #if RTS_ZEROHOUR
 	// Turrets blend between their last two logic frames along with the drawable.
 	const Real progress = getDrawable()->getDrawnProgress();
-	if (progress >= 1.0f)
-	{
-		m_drawnTurretValid = FALSE;
-		return;
-	}
-
 	const UnsignedInt frame = TheGameLogic->getFrame();
 	const Bool advance = m_drawnTurretValid && frame > m_drawnTurretFrame && frame - m_drawnTurretFrame <= max(1u, TheGameEngine->getLogicFramesStepped());
 	const Bool snap = !advance && !(m_drawnTurretValid && frame == m_drawnTurretFrame);
@@ -3408,10 +3402,14 @@ void W3DModelDraw::computeDrawnTurretAngles(Real* angles, Real* pitches)
 		m_drawnTurretAngle[i][1] = angles[i];
 		m_drawnTurretPitch[i][1] = pitches[i];
 
-		const Real prevAngle = m_drawnTurretAngle[i][0];
-		const Real prevPitch = m_drawnTurretPitch[i][0];
-		angles[i] = prevAngle + normalizeAngle(angles[i] - prevAngle) * progress;
-		pitches[i] = prevPitch + normalizeAngle(pitches[i] - prevPitch) * progress;
+		// At the endpoint the raw angles are already correct. Keep this sample for the next tick.
+		if (progress < 1.0f)
+		{
+			const Real prevAngle = m_drawnTurretAngle[i][0];
+			const Real prevPitch = m_drawnTurretPitch[i][0];
+			angles[i] = prevAngle + normalizeAngle(angles[i] - prevAngle) * progress;
+			pitches[i] = prevPitch + normalizeAngle(pitches[i] - prevPitch) * progress;
+		}
 	}
 
 	m_drawnTurretFrame = frame;
