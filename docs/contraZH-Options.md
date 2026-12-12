@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Preview the range of available defensive weapons during placement
+
+The placement ghost resolves the current player’s weapon-set upgrades before computing its ground and air ranges. Utility-only weapons such as disarm and hazard cleanup no longer supply a combat radius. The existing anti-projectile fallback and separate air ring still apply.
