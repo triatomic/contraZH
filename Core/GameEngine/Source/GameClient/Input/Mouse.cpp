@@ -725,6 +725,14 @@ void Mouse::update()
 }
 
 #if defined(GENONLINE)
+const MouseIO *Mouse::processLoadScreenEvent(Int index)
+{
+	if (index < 0 || index >= m_eventsThisFrame)
+		return nullptr;
+	processMouseEvent(index);
+	return &m_currMouse;
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Release all buttons without an event, so no click or drag is created for a release the OS ate */
 //-------------------------------------------------------------------------------------------------
@@ -1467,7 +1475,7 @@ Int Mouse::getCursorIndex(const AsciiString& name)
 #if defined(GENONLINE)
 		"Hand",
 		"Text",
-		"ShellMove",	// "Move" above is the unit move order cursor
+		"MoveShell",
 		"ResizeHorizontal",
 		"ResizeVertical",
 #endif

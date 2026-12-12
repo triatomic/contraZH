@@ -30,16 +30,6 @@ void GenOnlineTextEntryGetClearRect( GameWindow *window, Int &left, Int &top, In
 // TRUE when the point is on a shown clear button.
 Bool GenOnlineTextEntryIsClearHit( GameWindow *window, Int mouseX, Int mouseY );
 
-// Gives a field a reset button at its right end that puts the text back to the given default and sends GEM_EDIT_DONE to
-// the owner. One field has it at a time, and an empty text or no window removes it.
-void GenOnlineTextEntrySetResetButton( GameWindow *window, const UnicodeString &defaultText );
-
-// TRUE when the field shows the reset button.
-Bool GenOnlineTextEntryHasResetButton( GameWindow *window );
-
-// TRUE when the point is on a shown reset button.
-Bool GenOnlineTextEntryIsResetHit( GameWindow *window, Int mouseX, Int mouseY );
-
 // Records where the draw put the first character and how much room it had, so a press maps to the characters on screen.
 void GenOnlineTextEntrySetLayout( GameWindow *window, Int textLeft, Int textWidth, Bool clearButton );
 

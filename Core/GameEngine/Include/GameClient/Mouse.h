@@ -317,6 +317,9 @@ public:
 #endif
 
 	// access methods for the mouse data
+#if defined(GENONLINE)
+	const MouseIO *processLoadScreenEvent(Int index); ///< Read UI-only input without writing game messages.
+#endif
 	const MouseIO *getMouseStatus() { return &m_currMouse; }							///< get current mouse status
 
   Int  getCursorTooltipDelay() { return m_tooltipDelay; }

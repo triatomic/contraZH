@@ -1,6 +1,6 @@
 # Generals Online (experimental)
 
-Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.3-rc.1`)
+Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.3`)
 ([community-outpost/genonline-client](https://github.com/community-outpost/genonline-client)).
 Sign-in, lobbies, matchmaking, chat, friends and stats run over the GenOnline service
 (`api.generals.online`, REST plus a realtime hub). Match traffic runs peer to peer over Valve's
@@ -227,6 +227,22 @@ The offline build keeps the stock field, which types and pastes at the end of th
 * Check boxes and radio buttons play the click sound.
 * A focused text field keeps the keyboard when the selection changes, so typed letters never fire hotkeys.
 * Passengers can leave a China Overlord that carries a Battle Bunker.
+
+### Menus in v2026.12.3
+
+* The LAN lobby has the dock and game cards of the online lobby.
+* A LAN host removes a player, keeps one out or hands the game over from the player's drop-down. Other players
+suggest a map with the map button, and the host takes it with a double click on the chat line.
+* Starting cash is a typed amount in the LAN and skirmish setups, rounded to 5000.
+* The LAN games, replay and save game lists have a search field and sortable column headers.
+* The setup screens show a map's supply and tech icons under its preview.
+* The opening Dozer or Worker can be queued on the load screen in online, LAN and skirmish games.
+* The custom game list filters by the type of game named in the lobby title.
+* In-game chat starts below the latency and frame rate row.
+* The camera height limit lifts for a player who surrendered or was defeated in an online match.
+* Paused special powers no longer show as almost ready.
+* Generals and Zero Hour keep separate logins, and the sign-in permissions survive offline.
+* Skirmish and LAN games stay at 8 slots, and the LAN camera height limit stays Contra's own control.
 
 ## Runtime requirements
 

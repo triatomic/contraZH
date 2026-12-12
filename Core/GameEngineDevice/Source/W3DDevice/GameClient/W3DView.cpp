@@ -80,6 +80,9 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/OpenContain.h"
+#if defined(GENONLINE)
+#include "GameLogic/VictoryConditions.h"
+#endif
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/TerrainLogic.h"									///< @todo This should be TerrainVisual (client side)
@@ -3240,7 +3243,8 @@ void W3DView::setHeightAboveGround(Real z)
 {
 #if defined(GENONLINE)
 #if defined(GENONLINE)
-	if (GenOnlineForkIsOnlineMatch() && ThePlayerList && ThePlayerList->getLocalPlayer() && ThePlayerList->getLocalPlayer()->isPlayerObserver())
+	// GenOnline @bugfix arcticdolphin 11/12/2026 A player who surrendered or was defeated watches on like an observer, so the camera height limit lifts for them too.
+	if (GenOnlineForkIsOnlineMatch() && ThePlayerList && ThePlayerList->getLocalPlayer() && (ThePlayerList->getLocalPlayer()->isPlayerObserver() || (TheVictoryConditions && TheVictoryConditions->isLocalDefeat())))
 	{
 		const Real cameraHeightForReset = 500.0f;
 		m_maxHeightAboveGround = z > cameraHeightForReset ? (float)GENONLINE_MAX_LOBBY_CAMERA_ZOOM : cameraHeightForReset;

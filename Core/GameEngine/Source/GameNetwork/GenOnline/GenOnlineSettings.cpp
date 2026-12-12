@@ -2,6 +2,7 @@
 #include "GameNetwork/GenOnline/GenOnlineClientFile.h"
 #include "GameNetwork/GenOnline/GenOnlineChatFilter.h"
 #include "Common/CommandLine.h"
+#include "GameNetwork/GameInfo.h"
 #include "../json.hpp"
 #include "../GenOnlineLobbyInterface.h"
 #include "../GenOnlineInit.h"
@@ -108,6 +109,12 @@ float GenOnlineSettings::DetermineCameraMaxHeight()
 			LobbyEntry& theLobby = pLobbyInterface->GetCurrentLobby();
 			return (float)theLobby.max_cam_height;
 		}
+	}
+
+	// a skirmish or LAN game carries the limit its host set
+	if (TheGameInfo != nullptr && TheGameInfo->getMaxCameraHeight() > 0)
+	{
+		return (float)TheGameInfo->getMaxCameraHeight();
 	}
 
 	return (float)GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM;
