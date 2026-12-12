@@ -2,7 +2,7 @@
 
 Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.3`)
 ([community-outpost/genonline-client](https://github.com/community-outpost/genonline-client)).
-Sign-in, lobbies, matchmaking, chat, friends and stats run over the GenOnline service
+Sign-in, lobbies, chat, friends and stats run over the GenOnline service
 (`api.generals.online`, REST plus a realtime hub). Match traffic runs peer to peer over Valve's
 GameNetworkingSockets.
 
@@ -47,6 +47,7 @@ The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
 * It also leaves out GenOnline's wide blue menu border (`ZZ_GenOnline_MainMenuRuler.INI` and its texture), so the menus keep Contra's border.
 * It leaves out GenOnline's player colour file (`ZZ_GenOnline_Colors12.INI`) too. The player colours are
 the 16 of Contra's `multiplayer.ini`, with Contra's own shades, and every game offers all of them.
+* The welcome screen puts Custom Match first. Its Quickmatch button is disabled in Contra's builds.
 
 GenOnline keeps its settings in `%LOCALAPPDATA%\genonline\settings.client.json`, beside its login,
 logs and crash dumps.

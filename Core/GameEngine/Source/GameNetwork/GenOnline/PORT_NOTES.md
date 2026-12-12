@@ -49,7 +49,7 @@ The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `gua
 1. Per engine file, build the guarded form of the old pair (old TheSuperHackers base, old tip) and of the new pair, both from the tip resolved with `GENONLINE` defined, because GenOnline guards its own edits since rc.2. Three-way merge old guarded to new guarded into our file.
 2. GenOnline's own files are copied when ours equals the old tip and three-way merged when it carries a fork edit.
 3. Resolve conflicts by hand, then `guard_merge.py --check-resolved <path>`: with `GENONLINE` undefined the file must equal its pre-merge content. For a file with many conflicts, `2026.12.1/rebuild.py` merges GenOnline's delta with `GENONLINE` defined and rebuilds the guards against the fork's file.
-4. Regenerate the Contra overlay: `python GenOnline/tools/genonline_ui_kit.py --theme contra`, `python build/add_genonline_rules_tab_wnd.py`, then repack.
+4. Regenerate the Contra overlay: `python GenOnline/tools/genonline_ui_kit.py --theme contra`, `python build/add_genonline_rules_tab_wnd.py`, `python build/genonline-port/make_contra_welcome_wnd.py`, then repack.
 5. `Tests/`, `.github/` and `AGENTS.md` are not imported.
 
 A tag that holds commits the fork leaves out goes through a stack. `2026.12.3-rc.1/stack.py` cherry-picks the wanted commits onto the old tip with `git merge-tree --write-tree --merge-base=<c>^ <tip> <c>` and `git commit-tree`, with no checkout, and `resync.py` takes the stack as its new tip. Its `SKIP` list names the commits left out. The stack is the local branch `genonline-sync/v2026.12.3`; the next re-sync extends it and uses it as the old tip. A pick that conflicts on the stack because of a skipped commit gets a hand-made tree (`2026.12.3/fix_tree.py`, `stack.py --resolved`). Commits picked between tags go the same way.
@@ -63,6 +63,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | Download and launch GenOnline's patcher | `GENONLINE_FORK_SELF_UPDATE` | 0 |
 | Send machine GUID, MAC, volume serial; list loaded modules | `GENONLINE_FORK_HW_FINGERPRINT` | 0, fields sent empty |
 | Ignore Options.ini texture filter and anisotropy | `GENONLINE_FORK_NO_TEXTURE_FILTER_OPTIONS` | 0 |
+| Quickmatch button of the welcome screen | `GENONLINE_FORK_QUICKMATCH` | 0, button disabled |
 | Crash reports to GenOnline's server | cache `GENONLINE_SENTRY_DSN` | empty, reporting off |
 | VC++ runtime check that can download the redistributable | option `GENONLINE_FORK_VCRUNTIME_CHECK` | OFF |
 | GameMath deterministic math | option `RTS_GENERALS_ONLINE_DETERMINISTIC_MATH` | OFF, CPU float math |

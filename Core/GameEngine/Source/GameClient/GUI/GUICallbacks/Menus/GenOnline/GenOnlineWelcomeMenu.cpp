@@ -432,15 +432,8 @@ static void drawArmyCell(GameWindow *window, WinInstanceData *)
 
 static void enableControls( Bool state )
 {
-#if GENONLINE_FORK_QUICKMATCH
 	if (buttonQuickMatch)
-		buttonQuickMatch->winEnable(state);
-#else
-	if (buttonQuickMatch)
-	{
-		buttonQuickMatch->winEnable(FALSE);
-	}
-#endif
+		buttonQuickMatch->winEnable(state && GENONLINE_FORK_QUICKMATCH);
 	if (buttonLobby)
 		buttonLobby->winEnable(state);
 }
