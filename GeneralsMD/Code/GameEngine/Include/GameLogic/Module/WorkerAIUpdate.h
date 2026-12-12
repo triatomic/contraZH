@@ -118,6 +118,7 @@ public:
 class WorkerAIInterface
 {
 	public:
+		virtual const Object *getActiveDeliveryCenter() const = 0;
 		virtual void exitingSupplyTruckState() = 0; ///< This worker is leaving a supply truck task and should go back to Dozer mode.
 };
 
@@ -212,6 +213,7 @@ public:
 	void resetSupplyTruckBrain();
 	void resetDozerBrain();
 
+	virtual const Object *getActiveDeliveryCenter() const override;
 	virtual void exitingSupplyTruckState() override; ///< This worker is leaving a supply truck task and should go back to Dozer mode.
 
 	virtual UpdateSleepTime update() override;				///< the update entry point

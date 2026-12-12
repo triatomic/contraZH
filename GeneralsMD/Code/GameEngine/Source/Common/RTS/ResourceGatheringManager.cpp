@@ -333,7 +333,7 @@ Bool ResourceGatheringManager::hasFreeSupplySource(const Player *player, Int min
 	return false;
 }
 
-Object *ResourceGatheringManager::getWorkerSupplyTruck(Object *worker)
+Object *ResourceGatheringManager::getWorkerSupplyTruck(Object *worker, Bool readOnly)
 {
 	Object *truck = TheGameLogic->findObjectByID(worker->getProducerID());
 	if (!truck || truck->isEffectivelyDead() || truck->getControllingPlayer() != worker->getControllingPlayer() ||
@@ -341,7 +341,10 @@ Object *ResourceGatheringManager::getWorkerSupplyTruck(Object *worker)
 	{
 		return nullptr;
 	}
-	updateSupplySourceReservations();
+	if (!readOnly)
+	{
+		updateSupplySourceReservations();
+	}
 	SupplySourceReservations::const_iterator it = m_supplySourceReservations.find(truck->getID());
 	return it != m_supplySourceReservations.end() && it->second.managesWorkers ? truck : nullptr;
 }
@@ -562,9 +565,9 @@ Object *ResourceGatheringManager::findBestSupplyWarehouse( Object *queryObject )
 	return bestWarehouse;
 }
 
-Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
+Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject, Bool readOnly )
 {
-	Object *truck = queryObject ? getWorkerSupplyTruck(queryObject) : nullptr;
+	Object *truck = queryObject ? getWorkerSupplyTruck(queryObject, readOnly) : nullptr;
 	if (truck)
 	{
 		return TheActionManager->canTransferSuppliesAt(queryObject, truck) ? truck : nullptr;
@@ -603,7 +606,7 @@ Object *ResourceGatheringManager::findBestSupplyCenter( Object *queryObject )
 		ObjectID currentID = *iterator;
 		Object *currentCenter =TheGameLogic->findObjectByID(currentID);
 
-		if( currentCenter == nullptr )
+		if( currentCenter == nullptr && !readOnly )
 		{
 			iterator = m_supplyCenters.erase( iterator );
 		}
