@@ -175,6 +175,8 @@ public:
 	virtual const ProductionEntry *firstProduction() const = 0;
 	virtual const ProductionEntry *nextProduction( const ProductionEntry *p ) const = 0;
 
+	virtual Int getRemainingProductionFrames(const ProductionEntry *entry, Real *percentComplete) const = 0;
+
 	virtual void setHoldDoorOpen(ExitDoorType exitDoor, Bool holdIt) = 0;
 
 	//These functions keep track of the special power construction of a new building via a special power instead of standard production interface.
@@ -236,6 +238,8 @@ public:
 	// walking the production list from outside
 	virtual const ProductionEntry *firstProduction() const override { return m_productionQueue; }
 	virtual const ProductionEntry *nextProduction( const ProductionEntry *p ) const override { return p ? p->m_next : nullptr; }
+
+	virtual Int getRemainingProductionFrames(const ProductionEntry *entry, Real *percentComplete) const override;
 
 	virtual void setHoldDoorOpen(ExitDoorType exitDoor, Bool holdIt) override;
 

@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Include factory door time in the active production countdown
+
+The active production slot includes remaining assembly, exit delay and the time needed to open the assigned door. When assembly has finished and the exit is blocked, the timer shows an ellipsis. Single and multi-factory panels and the aggregate queue use the same progress calculation. Research continues to use its own build time.

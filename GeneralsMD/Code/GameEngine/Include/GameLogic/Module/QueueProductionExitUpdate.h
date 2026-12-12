@@ -81,6 +81,7 @@ class QueueProductionExitUpdate : public UpdateModule, public ExitInterface
 public:
 
 	virtual ExitInterface* getUpdateExitInterface() override { return this; }
+	virtual Int getProductionExitDelayFrames() const override { return m_currentBurstCount > 0 ? 0 : (Int)m_currentDelay; }
 
 	QueueProductionExitUpdate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
