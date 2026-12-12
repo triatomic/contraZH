@@ -37,6 +37,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 - The overlay's `ZZ_GenOnline_Logo.INI` is empty on purpose. The Zero Hour one redefines `GeneralsLogo` to the retail texture and would override the mod's logo. The Generals Online logo on the first load screen (`GOLoadLogo`) is kept, as its authors ask in `LoadScreen.cpp`.
 - The overlay's `Window/Menus/GenOnlineGameOptionsMenu.wnd` and `GenOnlineGameOptionsMenu12.wnd` (the 12 slot lobby) are GenOnline's lobby layouts plus the mod's Game and Rules tabs. They are generated: after a re-sync run `python build/add_genonline_rules_tab_wnd.py` and repack. The script renames GenOnline's own `PanelGame` frame to `PanelSettingsFrame`, because the tab code uses that name.
 - The overlay's `Window/Menus/MultiplayerLoadScreen.wnd` and `GameSpyLoadScreen.wnd` are the mod's load screens plus the start markers 9 to 12 GenOnline adds to the retail ones. GenOnline ships both layouts since v2026.12.3, and without the overlay copies the pack would replace the mod's with retail colours. They are generated: when GenOnline or the mod changes one, run `python build/genonline-port/make_contra_loadscreens.py <game folder>` and repack.
+- The overlay's `Window/Menus/GenOnlineWelcomeMenu.wnd` is GenOnline's layout with the Custom Match and Quickmatch buttons in each other's place. It is generated: after a re-sync run `python build/genonline-port/make_contra_welcome_wnd.py` and repack.
 - The ON build runs the logic at 60 Hz in every mode and has its own exe CRC, so it cannot share LAN games or replays with the OFF build.
 
 ## Re-syncing with GenOnline
@@ -166,7 +167,7 @@ Adapted to the fork's code:
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
 | `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game; `GenOnlineHostSlotCount` returns 8 |
-| `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser) |
+| `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser); with `GENONLINE_FORK_QUICKMATCH` 0 the Quickmatch button stays disabled |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
 | `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box; `optionPagesLoaded` gates and the Online and LAN tab code (`forkNetwork*`); no `keepPlayerFramesPerSecondLimit` call |
