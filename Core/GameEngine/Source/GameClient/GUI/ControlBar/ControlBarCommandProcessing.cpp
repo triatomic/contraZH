@@ -723,6 +723,11 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 	if( commandButton == nullptr )
 		return CBC_COMMAND_NOT_USED;
 
+#ifdef RTS_ZEROHOUR
+    if (gadgetMessage == GBM_SELECTED && TheInGameUI)
+        TheInGameUI->noteOrderCursor(commandButton);
+#endif
+
 	// if the button is flashing, tell it to stop flashing
 	commandButton->setFlashCount(0);
 	setFlash( FALSE );
