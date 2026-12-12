@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Fit the far clipping plane to the map before updating visible terrain
+
+The far plane uses map extents including the border. Zooming or turning no longer fits the new frame’s clipping distance to the previous terrain draw region.
