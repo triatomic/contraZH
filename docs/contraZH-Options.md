@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Verify a local channel release against its published file list
+
+Pass -ReleaseDirectory to the launcher to check the Merser source manifest before starting. Check the declared relative paths, file lengths and SHA-256 digests. Both Merser and legacy Mercer manifest names are supported. Unlisted files need no manifest entry.
