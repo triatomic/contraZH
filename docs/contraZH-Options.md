@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Follow the pointer after a stationary ground press in classic controls
+
+Holding the classic command button on empty navigable ground for 450 ms steers selected controllable units. Moving early still starts a selection box. Once engaged, steering sends movement only after the pointer has moved three world units and at least 120 ms have elapsed. An armed attack-move uses the same gesture. Selection changes, menu focus and Stop end steering. The native drag-to-face chord keeps priority.
