@@ -108,6 +108,7 @@ public:
 	void	Enable_Alpha(bool b);
 	void	Enable_Grayscale(bool b);///<added for generals to draw disabled button states - MW
 	void  Enable_Texturing(bool b);
+	void  Enable_Texture_Clamp(bool b) { ClampTexture = b; }
 
 	ShaderClass *			Get_Shader() { return &Shader; }
 	static ShaderClass	Get_Default_Shader();
@@ -173,6 +174,7 @@ protected:
 	unsigned long								PreAllocatedColors[60];
 	bool											IsHidden;
 	bool											IsGrayScale;
+	bool											ClampTexture;
 	float											ZValue;
 
 	static RectClass							ScreenResolution;

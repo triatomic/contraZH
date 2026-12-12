@@ -71,6 +71,7 @@ Render2DClass::Render2DClass( TextureClass* tex ) :
 	ZValue(0),
 	IsHidden( false ),
 	IsGrayScale (false),
+	ClampTexture(false),
 	Indices(sizeof(PreAllocatedIndices)/sizeof(unsigned short),PreAllocatedIndices),
 	Vertices(sizeof(PreAllocatedVertices)/sizeof(Vector2),PreAllocatedVertices),
 	UVCoordinates(sizeof(PreAllocatedUVCoordinates)/sizeof(Vector2),PreAllocatedUVCoordinates),
@@ -777,7 +778,19 @@ void Render2DClass::Render()
 	}
 	else
 		DX8Wrapper::Set_Shader(Shader);
+	if (ClampTexture && Texture)
+	{
+		// Apply the texture first so its wrap mode cannot overwrite the UI clamp.
+		DX8Wrapper::Apply_Render_State_Changes();
+		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	}
 	DX8Wrapper::Draw_Triangles(0,Indices.Count()/3,0,Vertices.Count());
+	if (ClampTexture && Texture)
+	{
+		// Shared textures retain their addressing mode for subsequent world draws.
+		Texture->Get_Filter().Apply(0);
+	}
 	Debug_Statistics::Record_2D_Draw();
 
 	Renderer::Set_Transform(RenderTransform_View,view);
