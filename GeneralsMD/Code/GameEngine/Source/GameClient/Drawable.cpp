@@ -887,7 +887,8 @@ Bool Drawable::areLightsDisabled() const
 {
 	if (testDrawableStatus(DRAWABLE_STATUS_NO_SHADERS))
 	{
-		return TRUE;
+		// Inert radius markers such as the GPS Scrambler rings have only additive meshes.
+		return !isKindOf(KINDOF_INERT);
 	}
 
 	const Object *obj = getObject();

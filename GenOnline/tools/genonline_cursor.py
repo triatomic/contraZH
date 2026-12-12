@@ -141,9 +141,6 @@ CURSORS = {
     "ResizeVertical": (outline(grid(23, arrow(23, "y"))), (12, 12), CENTRE),
 }
 
-# Mouse.ini already names the unit move order cursor Move, so the shell's move cross has its own block name.
-INI_NAMES = {"Move": "ShellMove"}
-
 
 def build_image(name="Hand"):
     """Return the 32x32 cursor as rows of K/G/S/W/. with its anchor on its hotspot."""
@@ -211,6 +208,11 @@ def build_tga(name="Hand"):
     return header + bytes(body)
 
 
+def ini_name(name):
+    """Retail already owns the MouseCursor name Move for the in match move order."""
+    return "MoveShell" if name == "Move" else name
+
+
 def mouse_ini_text():
     text = (
         "; Generals Online: the shell cursors over clickable controls, text fields, drag handles and splitters.\n"
@@ -221,7 +223,7 @@ def mouse_ini_text():
     for name, (_, _, hotspot) in CURSORS.items():
         text += (
             "\n"
-            f"MouseCursor {INI_NAMES.get(name, name)}\n"
+            f"MouseCursor {ini_name(name)}\n"
             f"  Texture             = GenOnline_Cursor{name}\n"
             f"  Image               = GenOnline_Cursor{name}\n"
             f"  HotSpot             = X:{hotspot[0]} Y:{hotspot[1]}\n"

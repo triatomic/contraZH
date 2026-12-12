@@ -54,6 +54,9 @@ FramePacer::FramePacer()
 	m_enableLogicTimeScale = FALSE;
 	m_isTimeFrozen = FALSE;
 	m_isGameHalted = FALSE;
+#if defined(GENONLINE)
+	m_caughtUpLogicFrames = 0;
+#endif
 }
 
 FramePacer::~FramePacer()
@@ -328,6 +331,16 @@ Bool FramePacer::isFastForwardActive() const
 		return FALSE;
 	}
 	return isFastForwardAvailable();
+}
+
+void FramePacer::setCaughtUpLogicFrames(Int frames)
+{
+	m_caughtUpLogicFrames = frames;
+}
+
+Int FramePacer::getCaughtUpLogicFrames() const
+{
+	return m_caughtUpLogicFrames;
 }
 
 #endif

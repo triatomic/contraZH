@@ -741,7 +741,7 @@ void MetaEventTranslator::onKeyModStateRemoved(GameMessageDisposition &disp, Map
 	for (const MetaMapRec *map = TheMetaMap->getFirstMetaMapRec(); map; map = map->m_next)
 	{
 		// Two modifiers can leave in one event, and each one ends its own mode.
-		if (map->m_key == NONE && map->m_modState != NONE && map->m_transition == UP && (m_lastModState & map->m_modState) == map->m_modState && !(keyModState & map->m_modState))
+		if (map->m_key == NONE && map->m_transition == UP && isModStateReleased(map->m_modState, m_lastModState, keyModState))
 		{
 			TheMessageStream->appendMessage(map->m_meta);
 			disp = DESTROY_MESSAGE;

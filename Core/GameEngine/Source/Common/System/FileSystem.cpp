@@ -541,6 +541,29 @@ Bool FileSystem::getLooseFileInfo(const AsciiString& filename, FileInfo *fileInf
 }
 
 //============================================================================
+// FileSystem::getArchivePath
+//============================================================================
+
+AsciiString FileSystem::getArchivePath(const Char *filename) const
+{
+#if defined(GENONLINE)
+	if (TheLocalFileSystem != nullptr && !isLooseFileExcluded(filename) && !isKnownArchiveOnlyRead(filename, File::READ) && TheLocalFileSystem->doesFileExist(filename))
+#else
+	if (TheLocalFileSystem != nullptr && !isKnownArchiveOnlyRead(filename, File::READ) && TheLocalFileSystem->doesFileExist(filename))
+#endif
+	{
+		return AsciiString::TheEmptyString;
+	}
+
+	if (TheArchiveFileSystem == nullptr)
+	{
+		return AsciiString::TheEmptyString;
+	}
+
+	return TheArchiveFileSystem->getArchivePath(filename);
+}
+
+//============================================================================
 // FileSystem::doesFileExist
 //============================================================================
 

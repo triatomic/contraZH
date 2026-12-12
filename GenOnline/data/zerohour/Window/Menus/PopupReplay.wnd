@@ -102,7 +102,7 @@ WINDOW
                    BOTTOMRIGHT: 676 501,
                    CREATIONRESOLUTION: 800 600;
       NAME = "PopupReplay.wnd:MenuButtonFrame";
-      STATUS = ENABLED;
+      STATUS = HIDDEN+ENABLED;
       STYLE = USER;
       SYSTEMCALLBACK = "PassSelectedButtonsToParentSystem";
       INPUTCALLBACK = "[None]";
@@ -144,8 +144,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 500 454,
-                     BOTTOMRIGHT: 660 486,
+        SCREENRECT = UPPERLEFT: 560 454,
+                     BOTTOMRIGHT: 680 486,
                      CREATIONRESOLUTION: 800 600;
         NAME = "PopupReplay.wnd:ButtonBack";
         STATUS = ENABLED+IMAGE;
@@ -192,8 +192,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 164 454,
-                     BOTTOMRIGHT: 324 486,
+        SCREENRECT = UPPERLEFT: 436 454,
+                     BOTTOMRIGHT: 556 486,
                      CREATIONRESOLUTION: 800 600;
         NAME = "PopupReplay.wnd:ButtonSave";
         STATUS = ENABLED+IMAGE;
@@ -242,8 +242,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = SCROLLLISTBOX;
-      SCREENRECT = UPPERLEFT: 148 88,
-                   BOTTOMRIGHT: 676 408,
+      SCREENRECT = UPPERLEFT: 140 88,
+                   BOTTOMRIGHT: 680 420,
                    CREATIONRESOLUTION: 800 600;
       NAME = "PopupReplay.wnd:ListboxGames";
       STATUS = ENABLED;
@@ -505,8 +505,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = ENTRYFIELD;
-      SCREENRECT = UPPERLEFT: 148 413,
-                   BOTTOMRIGHT: 676 435,
+      SCREENRECT = UPPERLEFT: 140 426,
+                   BOTTOMRIGHT: 680 448,
                    CREATIONRESOLUTION: 800 600;
       NAME = "PopupReplay.wnd:TextEntryReplayName";
       STATUS = ENABLED+IMAGE;

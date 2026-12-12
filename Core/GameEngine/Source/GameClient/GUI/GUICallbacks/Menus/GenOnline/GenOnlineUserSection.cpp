@@ -1739,14 +1739,20 @@ Color GenOnlinePresenceColor(const char *status)
 	return statusColor(status != nullptr ? status : "offline");
 }
 
-void GenOnlineDrawDockIcon(const char *name, Bool lit, Int left, Int top, Int size)
+Color GenOnlineIconOnColor(Bool lit)
 {
+	return lit ? GameMakeColor(255, 150, 140, 255) : GameMakeColor(255, 90, 80, 255);
+}
+
+void GenOnlineDrawDockIcon(const char *name, Bool lit, Int left, Int top, Int size, Bool on)
+{
+	// the white art takes the tint, the accent art of a lit icon would darken under it
 	AsciiString imageName;
-	imageName.format("%s%s", name, lit ? "Hilite" : "Enabled");
+	imageName.format("%s%s", name, lit && !on ? "Hilite" : "Enabled");
 	const Image *image = TheMappedImageCollection->findImageByName(imageName);
 	if (image != nullptr)
 	{
-		TheWindowManager->winDrawImage(image, left, top, left + size, top + size);
+		TheWindowManager->winDrawImage(image, left, top, left + size, top + size, on ? GenOnlineIconOnColor(lit) : 0xFFFFFFFF);
 	}
 }
 

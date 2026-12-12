@@ -333,6 +333,12 @@ static const LookupListRec ModifierNames[] =
 	{ nullptr, 0	}
 };
 
+// A keyless command on a modifier's release fires when all its modifiers were held and none is held now.
+inline Bool isModStateReleased(MappableKeyModState mapModState, MappableKeyModState lastModState, MappableKeyModState modState)
+{
+	return mapModState != NONE && (lastModState & mapModState) == mapModState && !(modState & mapModState);
+}
+
 
 
 // -------------------------------------------------------------------------------

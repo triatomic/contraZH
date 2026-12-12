@@ -32,6 +32,9 @@ list(APPEND GAMEENGINE_SRC
     Include/GameClient/GenOnlineLobbyRoom.h
     Include/GameClient/GenOnlineLobbyDock.h
     Include/GameClient/GenOnlineLobbyDockMenu.h
+    Include/GameClient/GenOnlineLanLobby.h
+    Include/GameClient/GenOnlineListView.h
+    Include/GameClient/GenOnlineStartingCash.h
     Include/GameClient/GenOnlineLobbyFilterMenu.h
     Include/GameNetwork/GenOnline/GenOnlineStatsRequests.h
     Include/GameNetwork/GenOnline/GenOnlineMapSuggestionLimit.h
@@ -97,6 +100,9 @@ list(APPEND GAMEENGINE_SRC
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineUIKit.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLobbyMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLobbyDockMenu.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLanLobby.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineListView.cpp
+    Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineStartingCash.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLobbyFilterMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineLoginMenu.cpp
     Source/GameClient/GUI/GUICallbacks/Menus/GenOnline/GenOnlineUserSection.cpp
@@ -149,6 +155,8 @@ list(APPEND GAMEENGINE_SRC
     Include/GameNetwork/GenOnline/ConnectionRating.h
     Include/GameNetwork/GenOnline/LinkHealth.h
     Include/GameNetwork/GenOnline/MatchKeys.h
+    Include/GameNetwork/GenOnline/GenOnlinePermissionTicket.h
+    Include/GameNetwork/GenOnline/GenOnlinePermissionTicketKeys.h
     Include/GameNetwork/GenOnline/NetworkMesh.h
     Include/GameNetwork/GenOnline/NetBytes.h
     Include/GameNetwork/GenOnline/PacketFeedback.h
@@ -222,6 +230,7 @@ list(APPEND GAMEENGINE_SRC
     Source/GameNetwork/GenOnline/ConnectionRating.cpp
     Source/GameNetwork/GenOnline/LinkHealth.cpp
     Source/GameNetwork/GenOnline/MatchKeys.cpp
+    Source/GameNetwork/GenOnline/GenOnlinePermissionTicket.cpp
     Source/GameNetwork/GenOnline/NetworkMesh.cpp
     Source/GameNetwork/GenOnline/PacketFeedback.cpp
     Source/GameNetwork/GenOnline/GenOnlineInit.cpp
