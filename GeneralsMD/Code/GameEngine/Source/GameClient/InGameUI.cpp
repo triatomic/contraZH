@@ -82,6 +82,7 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/Image.h"
 #include "GameClient/InGameUI.h"
+#include "GameLogic/Module/SpecialPowerUpdateModule.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/Mouse.h"
@@ -2802,6 +2803,7 @@ InGameUI::InGameUI()
 #endif
 
 	// TheSuperHackers @info the default font, size and positions of the various counters were chosen based on GenTools implementation
+	m_activeAbilityTimer = nullptr;
 	m_networkLatencyString = nullptr;
 	m_networkLatencyFont = "Tahoma";
 	m_networkLatencyPointSize = TheGlobalData->m_networkLatencyFontSize;
@@ -4388,6 +4390,8 @@ void InGameUI::freeCustomUiResources()
 #if defined(GENONLINE)
 	GetOnlineGameHooks()->releaseNetworkOverlay();
 #endif
+	TheDisplayStringManager->freeDisplayString(m_activeAbilityTimer);
+	m_activeAbilityTimer = nullptr;
 	TheDisplayStringManager->freeDisplayString(m_networkLatencyString);
 	m_networkLatencyString = nullptr;
 	TheDisplayStringManager->freeDisplayString(m_renderFpsString);
@@ -6724,6 +6728,91 @@ Bool InGameUI::getFacingDragPreview( Coord3D *anchor, Real *angle, Bool *showArr
 //-------------------------------------------------------------------------------------------------
 /** This is called after the WindowManager has drawn the menus. */
 //-------------------------------------------------------------------------------------------------
+static Bool getUnitActivity(Object *object, UnitActivityInfo &activity)
+{
+	activity = UnitActivityInfo();
+	if (!object || object->isEffectivelyDead())
+	{
+		return FALSE;
+	}
+	for (BehaviorModule **module = object->getBehaviorModules(); module && *module; ++module)
+	{
+		const SpecialPowerUpdateInterface *power = (*module)->getSpecialPowerUpdateInterface();
+		if (power && power->getActivityProgress(activity))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+static const Image *getUnitActivityImage(Object *object, const UnitActivityInfo &activity)
+{
+	const CommandSet *set = TheControlBar && object ? TheControlBar->findCommandSet(object->getCommandSetString()) : nullptr;
+	const Image *fallback = object ? object->getTemplate()->getButtonImage() : nullptr;
+	const UnsignedInt variantMask = OPTION_ONE | OPTION_TWO | OPTION_THREE;
+	for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i)
+	{
+		const CommandButton *button = set->getCommandButton(i);
+		if (!button || !button->getButtonImage() || button->getSpecialPowerTemplate() != activity.power)
+		{
+			continue;
+		}
+		if ((button->getOptions() & variantMask) == (activity.commandOptions & variantMask))
+		{
+			return button->getButtonImage();
+		}
+	}
+	return fallback;
+}
+
+void InGameUI::drawActiveAbility()
+{
+	if (!getInputEnabled() || !TheTacticalView || !TheControlBar || !ThePlayerList || !TheGameLogic->isInGame() ||
+		TheGameLogic->isInShellGame() || isQuitMenuVisible() || (TheShell && TheShell->isShellActive()) ||
+		!TheWindowManager || TheWindowManager->hasModalWindow())
+		return;
+	GameWindow *promotions = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("GeneralsExpPoints.wnd:GenExpParent"));
+	if (promotions && !TheWindowManager->isHidden(promotions))
+		return;
+	const DrawableList *selected = getAllSelectedDrawables();
+	Drawable *focus = selected->size() == 1 ? selected->front() : TheControlBar->getSmartSelectionFocusDrawable();
+	Object *object = focus && focus->isSelected() ? focus->getObject() : nullptr;
+	UnitActivityInfo activity;
+	if (!object || object->isContained() || object->getControllingPlayer() != ThePlayerList->getLocalPlayer() ||
+		!getUnitActivity(object, activity))
+		return;
+	Int x = TheDisplay->getWidth() / 2, y = TheTacticalView->getHeight();
+	GameWindow *money = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("ControlBar.wnd:MoneyDisplay"));
+	if (money && !TheWindowManager->isHidden(money))
+	{
+		Int w, h;
+		money->winGetScreenPosition(&x, &y);
+		money->winGetSize(&w, &h);
+		x += w / 2;
+	}
+	const Real scale = max(0.65f, TheDisplay->getHeight() / 1080.0f);
+	const Int width = (Int)(195 * scale), height = max(10, (Int)(18 * scale)), size = max(20, (Int)(38 * scale));
+	const Int left = x - width / 2, top = y - size - 6, barX = left + size / 2, barY = top + (size - height) / 2;
+	TheDisplay->drawFillRect(barX, barY, width, height, 0xFF050505);
+	TheDisplay->drawFillRect(barX + 2, barY + 2, width - 4, height - 4, 0xFF343536);
+	const Int fill = (Int)((width - 4) * activity.remainingFraction());
+	if (fill > 0)
+		TheDisplay->drawFillRect(barX + 2, barY + 2, fill, height - 4, 0xFF999D9E);
+	const Image *icon = getUnitActivityImage(object, activity);
+	if (icon)
+		TheDisplay->drawImage(icon, left, top, left + size, top + size);
+	if (!m_activeAbilityTimer)
+		m_activeAbilityTimer = TheDisplayStringManager->newDisplayString();
+	UnicodeString label;
+	label.format(L"%.1f s", ceilf(activity.remainingFrames * 10.f / LOGICFRAMES_PER_SECOND) / 10.f);
+	m_activeAbilityTimer->setFont(TheFontLibrary->getFont("Arial", max(8, (Int)(11 * scale)), TRUE));
+	m_activeAbilityTimer->setText(label);
+	Int tw, th;
+	m_activeAbilityTimer->getSize(&tw, &th);
+	m_activeAbilityTimer->draw((left + size + barX + width - tw) / 2, barY + (height - th) / 2, 0xFFFFFFFF, 0xFF000000);
+}
+
 #if defined(GENONLINE)
 // GenOnline @bugfix arcticdolphin 11/12/2026 The bottom of the HUD row at the top left, kept so the messages of the next frame start under it.
 static Int s_hudRowBottom = 0;
@@ -6742,6 +6831,8 @@ void InGameUI::postWindowDraw()
 		drawWindowNameOverlay();
 	}
 #endif
+
+	drawActiveAbility();
 
 	Int hudOffsetX = 0;
 	Int hudOffsetY = 0;

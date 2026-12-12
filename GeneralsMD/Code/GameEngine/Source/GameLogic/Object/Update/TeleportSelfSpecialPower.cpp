@@ -466,3 +466,15 @@ void TeleportSelfSpecialPower::loadPostProcess( void )
 		applyRecoverEffects( TheGameLogic->getFrame() );
 	}
 }
+
+Bool TeleportSelfSpecialPower::getActivityProgress(UnitActivityInfo &activity) const
+{
+	const TeleportSelfSpecialPowerModuleData *data = getTeleportSelfSpecialPowerModuleData();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (m_isRecovering && m_recoverUntilFrame > now)
+	{
+		return FALSE;
+	}
+	return m_active && m_teleportFrame > now && activity.set(m_teleportFrame - now,
+		data->m_teleportDelayFrames, "Teleporting", data->m_specialPowerTemplate);
+}

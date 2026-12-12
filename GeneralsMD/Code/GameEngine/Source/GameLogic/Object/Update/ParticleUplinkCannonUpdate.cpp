@@ -1794,3 +1794,11 @@ void ParticleUplinkCannonUpdate::loadPostProcess()
 		}
 	}
 }
+
+Bool ParticleUplinkCannonUpdate::getActivityProgress(UnitActivityInfo &activity) const
+{
+	const ParticleUplinkCannonUpdateModuleData *data = getParticleUplinkCannonUpdateModuleData();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	return m_startAttackFrame > 0 && now >= m_startAttackFrame && m_startDecayFrame > now &&
+		activity.set(m_startDecayFrame - now, data->m_totalFiringFrames, "Firing", data->m_specialPowerTemplate);
+}

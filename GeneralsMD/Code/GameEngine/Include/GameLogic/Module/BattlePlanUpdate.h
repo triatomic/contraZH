@@ -159,6 +159,8 @@ public:
 	BattlePlanUpdate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
+	virtual Bool getActivityProgress(UnitActivityInfo &activity) const override;
+
 	// SpecialPowerUpdateInterface
 	virtual Bool initiateIntentToDoSpecialPower(const SpecialPowerTemplate *specialPowerTemplate, const Object *targetObj, const Coord3D *targetPos, const Waypoint *way, UnsignedInt commandOptions ) override;
 	virtual Bool isSpecialAbility() const override { return false; }
