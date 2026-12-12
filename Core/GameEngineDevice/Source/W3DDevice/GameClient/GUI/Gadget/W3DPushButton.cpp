@@ -57,6 +57,10 @@
 #endif
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/Display.h"
+#ifdef RTS_ZEROHOUR
+#include "Common/Override.h"
+#include "GameClient/ControlBar.h"
+#endif
 // TheSuperHackers @feature for the command bar hotkey overlay
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
@@ -100,8 +104,16 @@ static DisplayString *s_autoQueueString = nullptr;
 // the plate behind a count badge or corner letter over a cameo
 static const Color CAMEO_PLATE_COLOR = GameMakeColor( 0, 0, 0, 160 );
 
+#ifdef RTS_ZEROHOUR
+static DisplayString *s_autoExitString = nullptr;
+#endif
 void W3DGadgetPushButtonFreeDisplayStrings( void )
 {
+#ifdef RTS_ZEROHOUR
+	if (s_autoExitString && TheDisplayStringManager)
+		TheDisplayStringManager->freeDisplayString(s_autoExitString);
+	s_autoExitString = nullptr;
+#endif
 	if( s_countdownString != nullptr && TheDisplayStringManager != nullptr )
 		TheDisplayStringManager->freeDisplayString( s_countdownString );
 	s_countdownString = nullptr;
@@ -121,6 +133,68 @@ void W3DGadgetPushButtonFreeDisplayStrings( void )
 		s_letterStrings[ i ] = nullptr;
 	}
 }
+
+#ifdef RTS_ZEROHOUR
+static void drawTunnelAutoExit(GameWindow *window)
+{
+	if (!TheControlBar || !TheControlBar->isTunnelAutoExitButtonActive(window) || !TheDisplayStringManager)
+	{
+		return;
+	}
+	Int x, y, w, h;
+	window->winGetScreenPosition(&x, &y);
+	window->winGetSize(&w, &h);
+	const Int thickness = __max(2, h * 4 / 93);
+	const Int armX = __max(8, w * 24 / 116);
+	const Int armY = __max(6, h * 18 / 93);
+	const Color accent = GameMakeColor(206, 27, 27, 255);
+	TheDisplay->drawOpenRect(x, y, w, h, 1, 0xFF611212);
+	for (Int row = 0; row < 2; ++row)
+	{
+		for (Int col = 0; col < 2; ++col)
+		{
+			const Int cx = col ? x + w - armX : x;
+			const Int cy = row ? y + h - thickness : y;
+			const Int vx = col ? x + w - thickness : x;
+			const Int vy = row ? y + h - armY : y;
+			TheDisplay->drawFillRect(cx, cy, armX, thickness, accent);
+			TheDisplay->drawFillRect(vx, vy, thickness, armY, accent);
+		}
+	}
+	if (!s_autoExitString)
+	{
+		s_autoExitString = TheDisplayStringManager->newDisplayString();
+		s_autoExitString->setText(UnicodeString(L"AUTO"));
+	}
+	const Int fontSize = __max(7, __min(12, h * 8 / 93));
+	s_autoExitString->setFont(TheFontLibrary->getFont("Arial", fontSize, TRUE));
+	Int tw, th;
+	s_autoExitString->getSize(&tw, &th);
+	const Int pad = __max(3, h * 4 / 93);
+	const Int icon = __max(10, h * 14 / 93);
+	const Int bh = __max(icon, th) + pad * 2;
+	const Int bw = icon + tw + pad * 3;
+	const Int bx = x + w - bw - pad - thickness;
+	const Int by = y + h - bh - pad - thickness;
+	TheDisplay->drawFillRect(bx, by, bw, bh, 0xF0241111);
+	TheDisplay->drawOpenRect(bx, by, bw, bh, 1, accent);
+	const Int ix = bx + pad;
+	const Int iy = by + (bh - icon) / 2;
+	const Int t = __max(1, thickness / 2);
+	const Int top = iy + icon / 4;
+	const Int bottom = iy + icon * 3 / 4;
+	const Int arrow = __max(3, icon / 4);
+	TheDisplay->drawLine(ix, top, ix + icon, top, t, accent);
+	TheDisplay->drawLine(ix + icon, top, ix + icon - arrow, top - arrow, t, accent);
+	TheDisplay->drawLine(ix + icon, top, ix + icon - arrow, top + arrow, t, accent);
+	TheDisplay->drawLine(ix, top, ix, iy + icon / 2, t, accent);
+	TheDisplay->drawLine(ix, bottom, ix + icon, bottom, t, accent);
+	TheDisplay->drawLine(ix, bottom, ix + arrow, bottom - arrow, t, accent);
+	TheDisplay->drawLine(ix, bottom, ix + arrow, bottom + arrow, t, accent);
+	TheDisplay->drawLine(ix + icon, bottom, ix + icon, iy + icon / 2, t, accent);
+	s_autoExitString->draw(ix + icon + pad, by + (bh - th) / 2, 0xFFFFDADA, 0xFF000000);
+}
+#endif
 
 // drawTextPlate ==============================================================
 /** A translucent plate one pixel larger than the text it sits behind. */
@@ -678,6 +752,9 @@ void W3DGadgetPushButtonDraw( GameWindow *window, WinInstanceData *instData )
 		}
 	}
 
+#ifdef RTS_ZEROHOUR
+	drawTunnelAutoExit(window);
+#endif
 }
 
 
@@ -1016,6 +1093,9 @@ void W3DGadgetPushButtonImageDrawOne( GameWindow *window,
 		drawButtonAutoQueue( window );
 		pData->autoQueue = FALSE;
 	}
+#ifdef RTS_ZEROHOUR
+	drawTunnelAutoExit(window);
+#endif
 }
 
 
@@ -1267,4 +1347,7 @@ void W3DGadgetPushButtonImageDrawThree(GameWindow *window, WinInstanceData *inst
 			TheDisplay->drawOpenRect(start.x - 1, start.y - 1, size.x + 2, size.y + 2, 1, pData->colorBorder);
 		}
 	}
+#ifdef RTS_ZEROHOUR
+	drawTunnelAutoExit(window);
+#endif
 }

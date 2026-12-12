@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Toggle automatic tunnel exit from the Evacuate command with Alt
+
+Alt+Evacuate sends the existing synchronized tunnel auto-exit command. Evacuate remains available on an empty tunnel. Red corner brackets and a small AUTO badge indicate that all focused tunnels have auto-exit enabled. Ordinary Evacuate still releases occupants. A dedicated auto-exit button remains available to command sets without Evacuate.
