@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Keep the battlefield accessible after skirmish and multiplayer results
+
+Players can inspect the completed battlefield, use the pause menu and leave when ready. Victory and defeat notifications are passive and a player who exits a finished multiplayer match does not surrender again. Campaign result handling is preserved.

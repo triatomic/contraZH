@@ -5510,7 +5510,8 @@ void GameLogic::quit(Bool toDesktop)
 				return;
 			}
 			
-			if (isInMultiplayerGame() && !isInSkirmishGame() && TheGameInfo && !TheGameInfo->isSandbox())
+			if (isInMultiplayerGame() && !isInSkirmishGame() && TheGameInfo && !TheGameInfo->isSandbox()
+				&& (!TheScriptEngine || !TheScriptEngine->isReviewingMatch()))
 			{
 				GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_SELF_DESTRUCT);
 				msg->appendBooleanArgument(TRUE);
