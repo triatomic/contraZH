@@ -230,6 +230,13 @@ public:
 	UnsignedInt getSpecialObjectMax() const;
 	Object* findSpecialObjectWithProducerID( const Object *target );
 	SpecialPowerType getSpecialPowerType() const;
+	Bool usesGroundPlacementSlots(const SpecialPowerTemplate *power) const
+	{
+		const SpecialAbilityUpdateModuleData *data = getSpecialAbilityUpdateModuleData();
+		return data->m_specialPowerTemplate == power && data->m_specialObjectsPersistent &&
+			!data->m_specialObjectName.isEmpty() && data->m_specialObjectAttachToBoneName.isEmpty() &&
+			data->m_startAbilityRange >= 0.0f && data->m_startAbilityRange <= 10.0f;
+	}
 	Bool isControllingVehicle( ObjectID targetID ) const;
 	Bool isValidLaserLockTarget( const Object *target ) const
 		{ return getSpecialAbilityUpdateModuleData()->isValidLaserLockTarget( getObject(), target ); }
