@@ -851,3 +851,11 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Install the newest supplied Generals Online package before launch
+
+The optional -OnlinePackageSource parameter checks the selected local release directories before starting Contra. It compares three- and four-part package versions numerically, preserves a newer installed package and archives retired packages. An interrupted or inconsistent source stops the launch.
+
+Use the pack from the same release as the executable. The script selects by numeric version, so a change from patch 9 to patch 10 needs no script edit. A partial download or invalid BIGF file table stops the update before replacing a working pack. Other package families are ignored.
+
+Run the offline regression test with `powershell -NoProfile -File scripts/Test-OnlinePackage.ps1`.
