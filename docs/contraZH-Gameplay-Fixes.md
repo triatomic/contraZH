@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep weapons silent after Stop until an explicit attack
+
+Stop cancels active orders and suppresses autonomous attacks and retaliation, including fire by passengers of a stopped carrier. Move and Guard preserve the order. The next explicit attack releases this suppression. The separate Hold Fire stance retains its own setting. The state survives save/load.
