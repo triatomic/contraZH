@@ -1024,6 +1024,8 @@ protected:
 	void updateSpecialPowerShortcut();
 
 	// the following methods are for the smart selection row and the command group box
+	Bool hasRightSelectionGrid() const;
+	GameWindow *createCameoButton(GameWindow *parent, Int index, Bool rightClick, const ICoord2D &buttonSize);
 	GameWindow *createCameoRow( GameWinSystemFunc systemFunc, Int slotCount, Bool rightClick, const ICoord2D &buttonSize, GameWindow **buttons );
 	void styleCameoCountBadges( GameWindow **buttons, Int count );
 	static const Image *getCameoImage( const ThingTemplate *thingTemplate );
@@ -1179,7 +1181,7 @@ protected:
 	GameWindow *m_smartSelectionMoneyWindow;									///< the money display the row must not run into
 	GameWindow *m_smartSelectionPowerWindow;									///< the power bar the row must not run into
 	GameWindow *m_cameoRowBlocker;														///< invisible top level window that keeps clicks on the housing off the world
-	GameWindow *m_smartSelectionButtons[ MAX_SMART_SELECTION_BUTTONS ];
+	std::vector<GameWindow *> m_smartSelectionButtons;
 	ICoord2D m_smartSelectionButtonSize;
 	Int m_smartSelectionActive;																///< cameo whose command set the bar shows, or -1 for the common set
 	std::vector<ObjectID> m_sentFocusGroup;										///< focus group last sent to the logic side, to skip an unchanged resend
