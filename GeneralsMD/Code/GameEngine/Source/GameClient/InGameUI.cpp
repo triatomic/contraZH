@@ -8321,6 +8321,23 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 }
 
 //------------------------------------------------------------------------------
+Bool InGameUI::isQueuedUnitPowerInput(const CommandButton *command) const
+{
+    if (!command || command->getCommandType() != GUI_COMMAND_SPECIAL_POWER || !command->getSpecialPowerTemplate() ||
+        (command->getOptions() & (NEED_N_TARGET_POS | SINGLE_USE_COMMAND)) ||
+        (!isInWaypointMode() && !(TheKeyboard && TheKeyboard->isShift())))
+        return FALSE;
+    for (Drawable *draw : *getAllSelectedDrawables())
+    {
+        Object *obj = draw ? draw->getObject() : nullptr;
+        if (obj && obj->isLocallyControlled() && obj->getAIUpdateInterface() && !obj->isKindOf(KINDOF_IMMOBILE) &&
+            (!TheControlBar || TheControlBar->isSmartSelectionFocused(obj)) &&
+            obj->getSpecialPowerModule(command->getSpecialPowerTemplate()))
+            return TRUE;
+    }
+    return FALSE;
+}
+
 Bool InGameUI::canSelectedObjectsDoSpecialPower( const CommandButton *command, const Object *objectToInteractWith, const Coord3D *position, SelectionRules rule, UnsignedInt commandOptions, Object* ignoreSelObj ) const
 {
 	//Get the special power template.
@@ -8353,6 +8370,7 @@ Bool InGameUI::canSelectedObjectsDoSpecialPower( const CommandButton *command, c
 
 	const DrawableList* selected = (!tmpList.empty()) ? &tmpList : getAllSelectedDrawables();
 
+    const Bool queued = !ignoreSelObj && isQueuedUnitPowerInput(command);
 	// set up counters for rule checking
 	Int count = 0;
 	Int qualify = 0;
@@ -8371,11 +8389,13 @@ Bool InGameUI::canSelectedObjectsDoSpecialPower( const CommandButton *command, c
 			continue;
 		}
 
+        Object *actor = other->getObject();
+        const Bool checkReady = !queued || !actor || actor->isKindOf(KINDOF_IMMOBILE) || !actor->getAIUpdateInterface();
 		count++;
 
 		if( !doAtObject && !doAtPosition )
 		{
-			if( TheActionManager->canDoSpecialPower( other->getObject(), spTemplate, CMD_FROM_PLAYER, commandOptions ) )
+			if( TheActionManager->canDoSpecialPower( other->getObject(), spTemplate, CMD_FROM_PLAYER, commandOptions, checkReady ) )
 			{
 				//This is the no target version
 				if( rule == SELECTION_ANY )
@@ -8387,7 +8407,7 @@ Bool InGameUI::canSelectedObjectsDoSpecialPower( const CommandButton *command, c
 		}
 		else if( doAtObject )
 		{
-			if( TheActionManager->canDoSpecialPowerAtObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, spTemplate, commandOptions ) )
+			if( TheActionManager->canDoSpecialPowerAtObject( other->getObject(), objectToInteractWith, CMD_FROM_PLAYER, spTemplate, commandOptions, checkReady ) )
 			{
 				//This requires a object target
 				if( rule == SELECTION_ANY )
@@ -8399,7 +8419,7 @@ Bool InGameUI::canSelectedObjectsDoSpecialPower( const CommandButton *command, c
 		}
 		else if( doAtPosition )
 		{
-			if( TheActionManager->canDoSpecialPowerAtLocation( other->getObject(), position, CMD_FROM_PLAYER, spTemplate, objectToInteractWith, commandOptions ) )
+			if( TheActionManager->canDoSpecialPowerAtLocation( other->getObject(), position, CMD_FROM_PLAYER, spTemplate, objectToInteractWith, commandOptions, checkReady ) )
 			{
 				//This requires a valid location.
 				if( rule == SELECTION_ANY )

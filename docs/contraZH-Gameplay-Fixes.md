@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep a queued unit ability until its cooldown ends
+
+A mobile unit keeps a waypoint special-power order when its recharge is still running. Once ready, the queue rechecks the target, cost, science and normal action rules. An unavailable target is skipped, a replacement order clears the wait, and save/load retains the pending queue state. Structures keep their usual immediate ability behavior.

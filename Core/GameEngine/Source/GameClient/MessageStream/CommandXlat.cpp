@@ -1477,6 +1477,10 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 
 	Drawable* sourceDraw = ignoreSelObj ? ignoreSelObj->getDrawable() : TheInGameUI->getFirstSelectedDrawable();
 	ObjectID specificSource = ignoreSelObj ? ignoreSelObj->getID() : INVALID_ID;
+    Bool queuePower = !specificSource && TheInGameUI->isInWaypointMode();
+#ifdef RTS_ZEROHOUR
+    queuePower = queuePower || (!specificSource && TheInGameUI->isQueuedUnitPowerInput(command));
+#endif
 
 	if( BitIsSet( command->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET ) )
 	{
@@ -1493,7 +1497,7 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 			msg->appendObjectIDArgument( target->getObject()->getID() );
 			msg->appendIntegerArgument( command->getOptions() );
 			msg->appendObjectIDArgument( specificSource );
-			msg->appendBooleanArgument(specificSource ? false : TheInGameUI->isInWaypointMode());
+			msg->appendBooleanArgument(queuePower);
 
 			// say   something like " I think I'll put some dynamite on that there tank."
 			PickAndPlayInfo info;
@@ -1574,7 +1578,7 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 			msg->appendObjectIDArgument( targetID );
 			msg->appendIntegerArgument( command->getOptions() );
 			msg->appendObjectIDArgument( specificSource );
-			msg->appendBooleanArgument(specificSource ? false : TheInGameUI->isInWaypointMode());
+			msg->appendBooleanArgument(queuePower);
 
 			// say   something like " I think I'll put a timed charge on the ground, here."
 			PickAndPlayInfo info;
@@ -1595,7 +1599,7 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 			msg->appendIntegerArgument( command->getSpecialPowerTemplate()->getID() );
 			msg->appendIntegerArgument( command->getOptions() );
 			msg->appendObjectIDArgument( specificSource );
-			msg->appendBooleanArgument(specificSource ? false : TheInGameUI->isInWaypointMode());
+			msg->appendBooleanArgument(queuePower);
 
 			// say   something like " I think I'll set down my laptop and hack some cash from a bank in the Cayman Islands."
 			PickAndPlayInfo info;

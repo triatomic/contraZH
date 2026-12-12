@@ -51,6 +51,10 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
 #include "GameClient/HotKey.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/GadgetPushButton.h"
+#include "GameClient/InGameUI.h"
+#endif
 #include "GameClient/KeyDefs.h"
 #include "GameClient/MetaEvent.h"
 #include "GameClient/GameWindow.h"
@@ -206,6 +210,27 @@ Bool HotKeyManager::s_quickCastAiming = FALSE;
 
 // TheSuperHackers @feature See HotKey.h.
 //-----------------------------------------------------------------------------
+static Bool canPressRechargingHotkey(GameWindow *window)
+{
+    if (!BitIsSet(window->winGetStatus(), WIN_STATUS_NOT_READY) || !TheGlobalData)
+        return FALSE;
+    if (TheGlobalData->m_castMode != CastMode_Normal)
+        return TRUE;
+#ifdef RTS_ZEROHOUR
+    if (TheInGameUI && TheControlBar && window->winGetInputFunc() == GadgetPushButtonInput &&
+        (TheInGameUI->isInWaypointMode() || (TheKeyboard && TheKeyboard->isShift())))
+    {
+        const void *data = GadgetButtonGetData(window);
+        for (const CommandButton *button = TheControlBar->getCommandButtons(); button; button = button->getNext())
+        {
+            if (data == button)
+                return TheInGameUI->isQueuedUnitPowerInput(button);
+        }
+    }
+#endif
+    return FALSE;
+}
+
 Bool HotKeyManager::isHotKeyClaimed( const AsciiString& keyIn ) const
 {
 	AsciiString key = keyIn;
@@ -231,12 +256,7 @@ Bool HotKeyManager::isHotKeyClaimed( const AsciiString& keyIn ) const
 	// it does claim it.
 	if( !BitIsSet( win->winGetStatus(), WIN_STATUS_ENABLED ) )
 	{
-		const Bool pressableWhileNotReady =
-				BitIsSet( win->winGetStatus(), WIN_STATUS_NOT_READY ) &&
-				TheGlobalData &&
-				TheGlobalData->m_castMode != CastMode_Normal;
-
-		if( !pressableWhileNotReady )
+		if (!canPressRechargingHotkey(win))
 			return FALSE;
 	}
 
@@ -269,16 +289,8 @@ Bool HotKeyManager::executeHotKey( const AsciiString& keyIn )
 		// that are restricted or unaffordable stay rejected, and the order still only does
 		// anything if the logic side accepts it, so this cannot fire something that is genuinely
 		// unavailable -- it just stops the keypress being thrown away before it is even looked at.
-		Bool allowWhileNotReady = FALSE;
-		if( !BitIsSet( win->winGetStatus(), WIN_STATUS_ENABLED ) &&
-				BitIsSet( win->winGetStatus(), WIN_STATUS_NOT_READY ) &&
-				TheGlobalData &&
-				TheGlobalData->m_castMode != CastMode_Normal )
-		{
-			allowWhileNotReady = TRUE;
-		}
 
-		if( BitIsSet( win->winGetStatus(), WIN_STATUS_ENABLED ) || allowWhileNotReady )
+		if( BitIsSet( win->winGetStatus(), WIN_STATUS_ENABLED ) || canPressRechargingHotkey(win) )
  		{
 			// TheSuperHackers @feature Tell the command bar this press came from the keyboard, so
 			// quick cast can fire at the cursor. A mouse click on the cameo leaves the cursor over
