@@ -52,6 +52,16 @@ private:
 	UnsignedInt m_rightMouseDownTimeMs;    ///< timer used for checking double click for type selection
 	Coord3D m_rightMouseDownCameraPos;
 #if RTS_ZEROHOUR
+	Bool m_panRightDown = FALSE;
+	Bool m_panUsedRight = FALSE;
+	Bool m_panUsedLeft = FALSE;
+	Bool m_panActive = FALSE;
+	Bool m_panAttack = FALSE;
+	DrawableList m_panSelection;
+	Coord3D m_panGoal;
+	UnsignedInt m_panLastOrder = 0;
+	void updatePanCommand(const ICoord2D &pixel, Bool begin);
+	Bool canPanCommand(const ICoord2D &pixel) const;
 	Bool m_dragSelectBlocked;	// set while drag-to-face owns the mouse buttons
 #endif
 
