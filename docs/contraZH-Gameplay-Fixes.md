@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Check terrain line of sight from the resting vehicle muzzle
+
+Direct-fire vehicles with projectiles check terrain from the pristine weapon launch height, capped by the collision height. A ridge that blocks the barrel can trigger the existing firing-position search. Infantry, weapons that ignore terrain and vehicles with no launch bone use their existing height.
