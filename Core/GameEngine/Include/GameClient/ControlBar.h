@@ -798,6 +798,10 @@ public:
 	// pick which cameo's command set the bar shows, its type's or its one object's, while the
 	// whole group stays selected; right click drops the cameo's units from the selection and
 	// double click, or Ctrl+Shift click, keeps only them.
+#ifdef RTS_ZEROHOUR
+    void drawProducerCard(GameWindow *window);
+    Bool cancelProducerCardOrder(GameWindow *window, Int x, Int y);
+#endif
 	void processSmartSelectionClick( GameWindow *button, Bool rightClick );
 	void smartSelectionCycle( Int direction );
 	const ThingTemplate *getSmartSelectionFocusTemplate() const;
@@ -1174,6 +1178,19 @@ protected:
 		Int count;
 		ObjectID objectID;	///< the one member when count is 1, else INVALID_ID
 	};
+#ifdef RTS_ZEROHOUR
+    struct CardCancellation
+    {
+        ObjectID producer;
+        ProductionID id;
+        const UpgradeTemplate *upgrade;
+        UnsignedInt frame;
+    };
+    std::vector<CardCancellation> m_cardCancellations;
+    Object *getCardProducer(GameWindow *window) const;
+    Bool isCardOrderCancelled(Object *producer, const ProductionEntry *entry) const;
+    void collectCardOrders(Object *producer, std::vector<const ProductionEntry *> &orders) const;
+#endif
 	std::vector<SmartSelectionGroup> m_smartSelectionGroups;	///< one per type in a mixed selection, one per object otherwise
 	GameWindow *m_smartSelectionParent;												///< top level container for the row, created in code
 	GameWindow *m_smartSelectionMoneyWindow;									///< the money display the row must not run into
