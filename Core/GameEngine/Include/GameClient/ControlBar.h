@@ -1286,6 +1286,15 @@ public:
 	Bool getShowBuildTooltipLayout(){return m_showBuildToolTipLayout;	}
 	void populateBuildTooltipLayout( const CommandButton *commandButton, GameWindow *tooltipWin = nullptr );
 	void repopulateBuildTooltipLayout();
+#ifdef RTS_ZEROHOUR
+	void updateLocalPortraitTooltip();
+	void updateLocalTooltipAt(const ICoord2D &mouse, UnsignedInt now);
+	void showLocalTooltip(GameWindow *window, UnsignedInt now);
+	void drawLocalTooltipAboveHUD();
+	void getCameoObjects(GameWindow *window, std::vector<Object *> &objects) const;
+	Bool resolveLocalTooltip(GameWindow *window, const CommandButton *&command, const ThingTemplate *&thing,
+		const UpgradeTemplate *&upgrade) const;
+#endif
 private:
 
 

@@ -413,6 +413,14 @@ void W3DDisplayString::computeExtents()
 // W3DDisplayString::setWordWrap ===========================================
 /** Set the wordwrap of the m_textRenderer */
 //=============================================================================
+void W3DDisplayString::setLineSpacing( Int spacing )
+{
+	if (m_textRenderer.Set_Line_Spacing(spacing))
+	{
+		notifyTextChanged();
+	}
+}
+
 void W3DDisplayString::setWordWrap( Int wordWrap )
 {
 	// set the Word Wrap
