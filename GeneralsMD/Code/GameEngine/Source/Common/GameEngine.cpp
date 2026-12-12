@@ -581,9 +581,11 @@ void GameEngine::init()
 			}
 		}
 
-		setStartupStage("Mount mod archives");
+#if defined(GENONLINE)
+		setStartupStage("Mount data packs");
 		TheArchiveFileSystem->loadMods();
 
+#endif
 		// doesn't require resets so just create a single instance here.
 		setStartupStage("Game LOD manager and TGA to DDS update");
 		TheGameLODManager = MSGNEW("GameEngineSubsystem") GameLODManager;
