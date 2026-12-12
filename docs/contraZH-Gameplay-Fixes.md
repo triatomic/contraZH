@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Keep support units behind fighting members of the same attack-move group
+
+Ground support units and units unable to hurt the current target hold a rear position near a fighting teammate. The group is identified by its synchronized command node. Supporters resume their original move when combat ends. Fixed-wing aircraft and units with a valid attack are excluded.

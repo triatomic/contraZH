@@ -617,6 +617,11 @@ public:
 #endif
 
 protected:
+	Bool findEscortPosition(Coord3D &position);
+	Bool m_escortHolding = FALSE;
+	Coord3D m_escortPosition = {};
+	UnsignedInt m_nextEscortCheck = 0;
+
 	enum {ATTACK_RETRY_COUNT=5};
 	enum {ATTACK_CLOSE_ENOUGH_CELLS=8};
 	CommandSourceType	m_commandSrc;		// Original command source.  We switch to CMD_FROM_AI when auto-acquiring.
