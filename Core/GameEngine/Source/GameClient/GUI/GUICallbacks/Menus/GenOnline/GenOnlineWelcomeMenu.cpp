@@ -68,6 +68,7 @@
 
 #include "GameNetwork/FirewallHelper.h"
 #include "GameNetwork/GameSpyOverlay.h"
+#include "GameNetwork/GenOnline/GenOnlineForkPolicy.h"
 
 #include "GameNetwork/GameSpy/BuddyDefs.h"
 #include "GameNetwork/GameSpy/BuddyThread.h"
@@ -432,7 +433,7 @@ static void drawArmyCell(GameWindow *window, WinInstanceData *)
 static void enableControls( Bool state )
 {
 	if (buttonQuickMatch)
-		buttonQuickMatch->winEnable(state);
+		buttonQuickMatch->winEnable(state && GENONLINE_FORK_QUICKMATCH);
 	if (buttonLobby)
 		buttonLobby->winEnable(state);
 }

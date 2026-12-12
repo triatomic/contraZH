@@ -159,10 +159,10 @@ static std::string CreateResponseFromOutcome(const GenOnlineRealtime::InvokeOutc
 	return j.dump();
 }
 
-// Sends a lobby change to the hub. A refusal shows in the lobby chat.
-// With bRestoreOnFailure a refusal of the service also puts the lobby it last sent back on screen. A transport failure keeps the local change.
+// Sends a lobby change to the hub. A refusal shows in the lobby chat and puts the lobby the service last sent back on screen,
+// so a refused change does not stay shown. A transport failure keeps the local change.
 template <class R>
-static void InvokeLobbyUpdate(const R& request, bool bRestoreOnFailure = false)
+static void InvokeLobbyUpdate(const R& request, bool bRestoreOnFailure = true)
 {
 	InvokeLobbyHub(request, [bRestoreOnFailure](const GenOnlineRealtime::InvokeOutcome& outcome)
 		{
@@ -369,6 +369,7 @@ static void LobbyEntryFromState(const GenOnlineRealtime::LobbyState& lobby, Lobb
 	lobbyEntry.region = lobby.region;
 
 	lobbyEntry.slot_count = GenOnlineSlotCountForListedSlots(lobby.slots.size());
+	lobbyEntry.twelve_slots = lobby.twelve_slots;
 	members.clear();
 	for (const GenOnlineRealtime::LobbySlot& slot : lobby.slots)
 	{

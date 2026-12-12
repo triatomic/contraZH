@@ -144,8 +144,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 479 196,
-                     BOTTOMRIGHT: 657 237,
+        SCREENRECT = UPPERLEFT: 301 336,
+                     BOTTOMRIGHT: 421 368,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:ButtonHost";
         STATUS = ENABLED+IMAGE;
@@ -192,8 +192,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 479 244,
-                     BOTTOMRIGHT: 657 285,
+        SCREENRECT = UPPERLEFT: 425 336,
+                     BOTTOMRIGHT: 545 368,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:ButtonJoin";
         STATUS = ENABLED+IMAGE;
@@ -240,8 +240,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = PUSHBUTTON;
-        SCREENRECT = UPPERLEFT: 479 329,
-                     BOTTOMRIGHT: 657 370,
+        SCREENRECT = UPPERLEFT: 549 336,
+                     BOTTOMRIGHT: 669 368,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:ButtonBack";
         STATUS = ENABLED+IMAGE;
@@ -288,8 +288,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = STATICTEXT;
-        SCREENRECT = UPPERLEFT: 154 296,
-                     BOTTOMRIGHT: 370 324,
+        SCREENRECT = UPPERLEFT: 142 268,
+                     BOTTOMRIGHT: 442 288,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:StaticRemoteIPDescription";
         STATUS = ENABLED;
@@ -337,8 +337,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = STATICTEXT;
-        SCREENRECT = UPPERLEFT: 154 269,
-                     BOTTOMRIGHT: 386 293,
+        SCREENRECT = UPPERLEFT: 142 238,
+                     BOTTOMRIGHT: 442 260,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:StaticLocalIP";
         STATUS = ENABLED;
@@ -385,8 +385,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = STATICTEXT;
-        SCREENRECT = UPPERLEFT: 154 238,
-                     BOTTOMRIGHT: 370 266,
+        SCREENRECT = UPPERLEFT: 142 216,
+                     BOTTOMRIGHT: 442 236,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:StaticLocalIPDescription";
         STATUS = ENABLED;
@@ -434,8 +434,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = ENTRYFIELD;
-        SCREENRECT = UPPERLEFT: 158 200,
-                     BOTTOMRIGHT: 390 222,
+        SCREENRECT = UPPERLEFT: 142 186,
+                     BOTTOMRIGHT: 442 208,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:EditPlayerName";
         STATUS = ENABLED+IMAGE;
@@ -487,8 +487,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = STATICTEXT;
-        SCREENRECT = UPPERLEFT: 154 172,
-                     BOTTOMRIGHT: 362 200,
+        SCREENRECT = UPPERLEFT: 142 164,
+                     BOTTOMRIGHT: 442 184,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:StaticPlayerNameDescription";
         STATUS = ENABLED;
@@ -536,8 +536,8 @@ WINDOW
       CHILD
       WINDOW
         WINDOWTYPE = USER;
-        SCREENRECT = UPPERLEFT: 130 160,
-                     BOTTOMRIGHT: 681 161,
+        SCREENRECT = UPPERLEFT: 130 152,
+                     BOTTOMRIGHT: 681 153,
                      CREATIONRESOLUTION: 800 600;
         NAME = "NetworkDirectConnect.wnd:Line";
         STATUS = ENABLED;
@@ -585,8 +585,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = COMBOBOX;
-      SCREENRECT = UPPERLEFT: 157 327,
-                   BOTTOMRIGHT: 389 349,
+      SCREENRECT = UPPERLEFT: 142 290,
+                   BOTTOMRIGHT: 442 312,
                    CREATIONRESOLUTION: 800 600;
       NAME = "NetworkDirectConnect.wnd:ComboboxRemoteIP";
       STATUS = ENABLED+IMAGE;
@@ -826,8 +826,8 @@ WINDOW
     CHILD
     WINDOW
       WINDOWTYPE = STATICTEXT;
-      SCREENRECT = UPPERLEFT: 157 119,
-                   BOTTOMRIGHT: 471 161,
+      SCREENRECT = UPPERLEFT: 142 120,
+                   BOTTOMRIGHT: 669 148,
                    CREATIONRESOLUTION: 800 600;
       NAME = "NetworkDirectConnect.wnd:StaticWindowLabel";
       STATUS = ENABLED;

@@ -1269,10 +1269,6 @@ Bool GenOnlineContextMenuPlayer(GameWindow *menu, int64_t *user, UnicodeString *
 		*name = UnicodeString(from_utf8(messageMenuAuthorName.str()).c_str());
 		return TRUE;
 	}
-	if (GenOnlineGameSetupRemoveMenuPlayer(menu, user, name))
-	{
-		return TRUE;
-	}
 	if (menu->winGetSystemFunc() == GenOnlineBuddyOverlayRCMenuSystem)
 	{
 		const GameSpyRCMenuData *data = (const GameSpyRCMenuData *)menu->winGetUserData();

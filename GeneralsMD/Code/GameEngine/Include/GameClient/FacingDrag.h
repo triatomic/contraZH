@@ -60,7 +60,7 @@ FacingDragAction facingDragOnButton( FacingDragState &state, FacingDragButton bu
 /// From the chord until both buttons are up: the selection box and right-button scroll must stay off.
 Bool doesFacingDragOwnButtons( const FacingDragState &state );
 
-/// A drag shorter than this is a plain move.
+/// A drag shorter than this has no facing.
 Bool isFacingDragLongEnough( const ICoord2D &from, const ICoord2D &to, Int minPixels );
 
 /// World angle (radians, as Object orientation) from the chord's point to the dragged point.
@@ -91,6 +91,7 @@ private:
 	Bool m_hotkeyHeld;
 	Bool m_blocking;	///< selection box and right-button scroll are blocked
 	UnsignedInt m_style;	///< FormationStyle from Options.ini, sent with each order
+	Int m_minPixels;	///< Options.ini FacingDragThreshold: a shorter drag has no facing
 	Bool m_swallowClick[2];	///< the meta translator puts a click after each button up
 	Coord3D m_anchorWorld;
 	Bool m_anchorValid;

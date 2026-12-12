@@ -212,6 +212,9 @@ void Keyboard::updateKeys()
 
 		}
 
+		// Each event carries the modifiers held when it happened, so two modifier events in one frame both count.
+		BitSet( m_keys[ index ].state, m_modifiers );
+
 		index++;
 
 	}
@@ -225,19 +228,15 @@ void Keyboard::updateKeys()
 	// check for key repeats
 	checkKeyRepeat();
 
-	if( m_modifiers )
+	// A repeated key sits after the keys read this frame.
+	while( m_keys[ index ].key != KEY_NONE )
 	{
-		index = 0;
-		while( m_keys[ index ].key != KEY_NONE )
-		{
 
-			// set in the modifier data into the already existing up/down state
-			BitSet( m_keys[ index ].state, m_modifiers );
+		// set in the modifier data into the already existing up/down state
+		BitSet( m_keys[ index ].state, m_modifiers );
 
-			// next key
-			index++;
-
-		}
+		// next key
+		index++;
 
 	}
 

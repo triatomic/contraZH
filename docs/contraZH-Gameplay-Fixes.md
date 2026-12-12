@@ -154,14 +154,6 @@ She plays her cash hack completion line after each successful withdrawal.
 
 This changes the simulation and can change older replay playback. ([#252](https://github.com/triatomic/contraZH/issues/252))
 
-## The Demolisher keeps attacking after its first shot
-
-The Demolisher waits out the cooldown before starting its next wind-up. It keeps attacking
-while its order and target remain valid. The Omega Cannon still winds up before every prism
-shot.
-
-This changes the simulation and can change older replay playback. ([#244](https://github.com/triatomic/contraZH/issues/244))
-
 ## Force fire can target allied stealthed objects
 
 Force fire can target stealthed units and buildings owned by an allied player.

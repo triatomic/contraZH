@@ -72,6 +72,7 @@
 #include "GameClient/View.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/Display.h"
+#include "GameClient/GlobalLightingModifier.h"
 #include "GameClient/Water.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/GlobalData.h"
@@ -7179,6 +7180,37 @@ Int W3DShaderManager::setShroudTex(Int stage)
 		return TRUE;
 	}
 	return FALSE;
+}
+
+// W3DShaderManager::setLightingModifierTint ===========================================
+/** Multiplies a texture stage by the map's lighting modifier, for draws that come after the terrain's tint.
+ */
+//=============================================================================
+Bool W3DShaderManager::setLightingModifierTint(Int stage)
+{
+	if (!GlobalLightingModifierManager::get().hasActiveContributors())
+	{
+		return FALSE;
+	}
+
+	RGBColor mul, add;
+	GlobalLightingModifierManager::get().computeCombined(mul, add);
+	const Vector3 tint(WWMath::Clamp(mul.red), WWMath::Clamp(mul.green), WWMath::Clamp(mul.blue));
+
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, DX8Wrapper::Convert_Color(tint, 1.0f));
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG1, D3DTA_CURRENT);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, D3DTOP_MODULATE);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+	return TRUE;
+}
+
+void W3DShaderManager::clearLightingModifierTint(Int stage)
+{
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, D3DTOP_DISABLE);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0xffffffff);
 }
 
 

@@ -129,9 +129,13 @@ static Int getListTextOffsetX( GameWindow *window )
 
 static void drawKitComboFrame( Int x, Int y, Int width, Int height )
 {
-	// GenOnline @tweak arcticdolphin 10/12/2026 An open drop-down list draws no edge, only its field closes with the control edge.
 	// GenOnline @bugfix arcticdolphin 08/11/2026 An open drop-down hides the controls under it, the kit field fill is translucent.
 	TheDisplay->drawFillRect( x, y, width, height, GOUIColor( GOUICOLOR_FIELD_FILL, GameMakeColor( 5, 7, 15, 255 ) ) );
+	// GenOnline @tweak arcticdolphin 11/12/2026 Like the retail list, a faint one pixel edge runs down both sides and along the bottom.
+	const Color edge = GameMakeColor( 90, 96, 120, 255 );
+	TheDisplay->drawFillRect( x, y, 1, height, edge );
+	TheDisplay->drawFillRect( x + width - 1, y, 1, height, edge );
+	TheDisplay->drawFillRect( x, y + height - 1, width, 1, edge );
 }
 
 #endif
@@ -287,12 +291,14 @@ static void drawKitCellText( DisplayString *string, Bool ellipsis, IRegion2D reg
 	}
 
 	const Int cut = x + string->getWidth( fit );
+	// A column too narrow for the dots, such as a hidden one, draws nothing, because the dots are not clipped to it.
+	const Bool dotsFit = cut + dot * 6 <= region.hi.x;
 	region.hi.x = (std::min)( region.hi.x, cut );
 	string->setClipRegion( &region );
 	string->draw( x, y, color, dropColor );
 
 	const Int dotY = y + textHeight * 3 / 4 - dot;
-	if( dotY < region.lo.y || dotY + dot > region.hi.y )
+	if( !dotsFit || dotY < region.lo.y || dotY + dot > region.hi.y )
 	{
 		return;
 	}

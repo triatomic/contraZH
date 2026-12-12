@@ -33,6 +33,9 @@ void GenOnlineDrawKitStripTab(Int x, Int y, Int width, Int height, Bool first, B
 // Draws the lit row art of the lists with its accent bar, full under the mouse and faint for a row that is only chosen.
 void GenOnlineDrawKitRow(Int left, Int top, Int right, Int bottom, Bool underMouse);
 
+// The ready box of a setup row: a thin kit frame with a crown for the host or a tick for a ready player.
+void GenOnlineDrawReadyBox(Int left, Int top, Int box, Bool host, Bool ready);
+
 // Returns white, or the hover colour of the theme for the text and icon of a lit control.
 Color GenOnlineKitTextColor(Bool lit);
 

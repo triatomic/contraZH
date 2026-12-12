@@ -18,6 +18,39 @@ function Read-Packages([string]$Directory) {
     }
 }
 
+# A Dropbox placeholder may already have its final name before the pack is complete.
+# GenOnline/tools/pack_genonline_data.py writes a BIGF header with mixed byte order.
+function Assert-OnlineArchive([string]$Path) {
+    $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($Path))
+    try {
+        $length = $reader.BaseStream.Length
+        if ($length -lt 16 -or [Text.Encoding]::ASCII.GetString($reader.ReadBytes(4)) -ne 'BIGF' -or
+            $reader.ReadUInt32() -ne $length) {
+            throw "Incomplete GenOnline pack: $Path"
+        }
+        $count = [Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
+        $start = [Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
+        if ($count -le 0 -or $start -lt (16 + 10L * $count) -or $start -ge $length) {
+            throw "Invalid GenOnline file table: $Path"
+        }
+        for ($i = 0; $i -lt $count; $i++) {
+            $offset = [Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
+            $size = [Net.IPAddress]::NetworkToHostOrder($reader.ReadInt32())
+            if ($offset -lt $start -or $size -lt 0 -or $offset -gt ($length - $size)) {
+                throw "GenOnline entry outside archive: $Path"
+            }
+            $nameStart = $reader.BaseStream.Position
+            do {
+                if ($reader.BaseStream.Position -ge $start) { throw "Unterminated GenOnline entry: $Path" }
+            } while ($reader.ReadByte() -ne 0)
+            if ($reader.BaseStream.Position -lt $nameStart + 2 -or $reader.BaseStream.Position -gt $start) {
+                throw "Invalid GenOnline entry name: $Path"
+            }
+        }
+        if ($reader.BaseStream.Position -ne $start) { throw "Invalid GenOnline file table length: $Path" }
+    } finally { $reader.Dispose() }
+}
+
 $source = @(foreach ($directory in $SourceDirectory) { Read-Packages $directory })
 if (!$source.Count) { throw 'The selected folders contain no versioned Generals Online package.' }
 $installed = @(Read-Packages $root.FullName)
@@ -32,6 +65,7 @@ function Get-PackageHash([string]$Path) {
     finally { $algorithm.Dispose(); $stream.Dispose() }
 }
 $hash = Get-PackageHash $chosen.File.FullName
+Assert-OnlineArchive $chosen.File.FullName
 foreach ($candidate in $candidates) {
     if ((Get-PackageHash $candidate.File.FullName) -ne $hash) {
         throw "The selected source folders disagree on the contents of version $best."
@@ -52,6 +86,7 @@ if (!(Test-Path -LiteralPath $target -PathType Leaf) -or (Get-PackageHash $targe
         if ((Get-PackageHash $stage) -ne $hash) {
             throw 'The package changed during staging. Run the update again.'
         }
+        Assert-OnlineArchive $stage
         if ([IO.File]::Exists($target)) {
             [IO.File]::Replace($stage, $target, (Get-BackupPath $chosen.File.Name))
         } else {

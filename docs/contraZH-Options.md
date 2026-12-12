@@ -14,7 +14,10 @@ Thomas9393 contributed the Drag to Face feature.
 * `UseFacingDrag = Yes` is the default. Set it to `No`, or untick Drag to Face under Input in Options > Game Options, to turn it off.
 * Hold both mouse buttons with units selected, or rebind **Drag to Face (hold)** in Options > Hotkeys > GENERAL. The second press sets the destination;
   the drag direction sets the facing. Release either button to give the order.
-* A drag under 20 pixels gives a normal move. Dragging farther adds rows.
+* `FacingDragThreshold = 20` - (1 to 60 pixels; any other value keeps 20. A shorter drag with both
+  mouse buttons gives no order, so pressing them together by mistake does nothing. With the hold key
+  it gives a normal move.)
+  Dragging farther adds rows.
 * Ctrl snaps the facing to 45 degree steps. Translucent unit previews show the formation.
 * Rows leave enough room for the largest selected unit, including when units swap rows.
 * `FormationOrder = ToughFront` puts tougher units in front. `Nearest` assigns slots by distance.
@@ -852,3 +855,7 @@ or `IGNORES_SELECT_ALL`.
 ### Install the newest supplied Generals Online package before launch
 
 The optional -OnlinePackageSource parameter checks the selected local release directories before starting Contra. It compares three- and four-part package versions numerically, preserves a newer installed package and archives retired packages. An interrupted or inconsistent source stops the launch.
+
+Use the pack from the same release as the executable. The script selects by numeric version, so a change from patch 9 to patch 10 needs no script edit. A partial download or invalid BIGF file table stops the update before replacing a working pack. Other package families are ignored.
+
+Run the offline regression test with `powershell -NoProfile -File scripts/Test-OnlinePackage.ps1`.

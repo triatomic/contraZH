@@ -3067,6 +3067,11 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 #endif
 	{
 		// disable controls that you can't change the options for in game
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 11/12/2026 Logged in on the menus the LAN adapter and the detail change as offline, only a game locks them.
+		const Bool inMatch = TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL;
+		if (inMatch)
+#endif
 		comboBoxLANIP->winEnable(FALSE);
 
 		if (comboBoxOnlineIP)
