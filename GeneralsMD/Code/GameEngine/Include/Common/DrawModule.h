@@ -180,6 +180,9 @@ class ObjectDrawInterface
 public:
 
 	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.
+#ifdef RTS_ZEROHOUR
+	virtual Bool getRallyFootprint(Coord3D &, Coord2D &, Coord2D &) const { return FALSE; }
+#endif
 	virtual Bool clientOnly_getRenderObjInfo(Coord3D* pos, Real* boundingSphereRadius, Matrix3D* transform) const = 0;
 
 	// (gth) C&C3 adding these accessors to render object properties
