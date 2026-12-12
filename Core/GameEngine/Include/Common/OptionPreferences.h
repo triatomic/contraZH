@@ -61,7 +61,11 @@ enum BuildTimerDisplayMode CPP_11(: Int)
 	BuildTimerDisplayMode_Auto,				///< seconds under a minute, M:SS above it
 
 	BuildTimerDisplayMode_Count,
+#ifdef RTS_ZEROHOUR
+	BuildTimerDisplayMode_Default = BuildTimerDisplayMode_Seconds
+#else
 	BuildTimerDisplayMode_Default = BuildTimerDisplayMode_None
+#endif
 };
 
 // Which orders draw a line from each selected unit to its destination.
