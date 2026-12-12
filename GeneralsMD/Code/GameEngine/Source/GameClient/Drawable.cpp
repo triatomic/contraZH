@@ -887,7 +887,8 @@ Bool Drawable::areLightsDisabled() const
 {
 	if (testDrawableStatus(DRAWABLE_STATUS_NO_SHADERS))
 	{
-		return TRUE;
+		// Inert radius markers such as the GPS Scrambler rings have only additive meshes.
+		return !isKindOf(KINDOF_INERT);
 	}
 
 	const Object *obj = getObject();
@@ -1526,8 +1527,16 @@ void Drawable::updateDrawable(Real timeScale)
 
 	{
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The update runs every render, so each flash frame flashes only once.
+		if (m_flashCount > 0  && (TheGameClient->getFrame() % DRAWABLE_FRAMES_PER_FLASH) == 0 && TheGameClient->getFrame() != m_lastFlashFrame)
+#else
 		if (m_flashCount > 0  && (TheGameClient->getFrame() % DRAWABLE_FRAMES_PER_FLASH) == 0)
+#endif
 		{
+#if defined(GENONLINE)
+			m_lastFlashFrame = TheGameClient->getFrame();
+#endif
 			RGBColor tmp;
 			tmp.setFromInt(m_flashColor);
 			colorFlash(&tmp);
@@ -1712,23 +1721,42 @@ void Drawable::applyPhysicsXform(Matrix3D* mtx)
 {
 	if (m_physicsXform != nullptr)
 	{
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The springs and kicks are authored per base frame, so they advance once per base frame.
+		const UnsignedInt baseFrame = TheGameLogic->getFrame() / LOGICFRAMES_PER_BASEFRAME;
+		if (baseFrame != m_physicsXform->m_baseFrame)
+#else
 		// TheSuperHackers @tweak Advance physics only on WW Sync frames.
 		if (WW3D::Get_Sync_Frame_Time() != 0)
+#endif
 		{
 			m_physicsXform->setPrevTotals();
 			calcPhysicsXform(*m_physicsXform);
 
+#if defined(GENONLINE)
+			if (m_physicsXform->m_baseFrame + 1 != baseFrame)
+#else
 			// New or previously undrawn objects have no result from the previous logic step.
 			if (m_physicsXform->m_syncTime != WW3D::Get_Previous_Sync_Time())
+#endif
 			{
 				m_physicsXform->setPrevTotals();
 			}
+#if defined(GENONLINE)
+			m_physicsXform->m_baseFrame = baseFrame;
+#else
 			m_physicsXform->m_syncTime = WW3D::Get_Sync_Time();
+#endif
 		}
+#if defined(GENONLINE)
+		const UnsignedInt framesIn = min<UnsignedInt>(TheGameLogic->getFrame() - baseFrame * LOGICFRAMES_PER_BASEFRAME, LOGICFRAMES_PER_BASEFRAME - 1);
+		const Real t = (framesIn + (m_drawnValid ? m_drawnProgress : 1.0f)) / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 
 		// TheSuperHackers @tweak bobtista 14/09/2026 Interpolate the rendered transform between
 		// logic frames, so the motion stays smooth when the render rate is above the logic rate.
 		const Real t = m_drawnValid ? m_drawnProgress : 1.0f;
+#endif
 
 		const Real interpPitch = WWMath::Lerp(m_physicsXform->m_prevTotalPitch, m_physicsXform->m_totalPitch, t);
 		const Real interpRoll = WWMath::Lerp(m_physicsXform->m_prevTotalRoll, m_physicsXform->m_totalRoll, t);
@@ -1999,17 +2027,37 @@ void Drawable::calcPhysicsXformHoverOrWings( const Locomotor *locomotor, Physics
 		}
 
 		// cause the chassis to pitch & roll in reaction to current speed
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for velocity per base frame.
+		Real forwardVel = (dir->x * vel->x + dir->y * vel->y) * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real forwardVel = dir->x * vel->x + dir->y * vel->y;
+#endif
 		m_locoInfo->m_pitch += -(FORWARD_VEL_COEFF * forwardVel);
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for velocity per base frame.
+		Real lateralVel = (-dir->y * vel->x + dir->x * vel->y) * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real lateralVel = -dir->y * vel->x + dir->x * vel->y;
+#endif
 		m_locoInfo->m_roll += -(LATERAL_VEL_COEFF * lateralVel);
 
 		// cause the chassis to pitch & roll in reaction to acceleration/deceleration
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real forwardAccel = (dir->x * accel->x + dir->y * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real forwardAccel = dir->x * accel->x + dir->y * accel->y;
+#endif
 		m_locoInfo->m_accelerationPitchRate += -(FORWARD_ACCEL_COEFF * forwardAccel);
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real lateralAccel = (-dir->y * accel->x + dir->x * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real lateralAccel = -dir->y * accel->x + dir->x * accel->y;
+#endif
 		m_locoInfo->m_accelerationRollRate += -(LATERAL_ACCEL_COEFF * lateralAccel);
 	}
 
@@ -2178,7 +2226,12 @@ void Drawable::calcPhysicsXformTreads( const Locomotor *locomotor, PhysicsXformI
 				amount = 1.0f;
 
 			// rough vibrations proportional to speed when we drive over something
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The factor is authored for squared speed per base frame.
+			Real rough = (vel->x*vel->x + vel->y*vel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME * OVERLAP_ROUGH_VIBRATION_FACTOR;
+#else
 			Real rough = (vel->x*vel->x + vel->y*vel->y) * OVERLAP_ROUGH_VIBRATION_FACTOR;
+#endif
 			if (rough > MAX_ROUGH_VIBRATION)
 				rough = MAX_ROUGH_VIBRATION;
 
@@ -2277,10 +2330,20 @@ void Drawable::calcPhysicsXformTreads( const Locomotor *locomotor, PhysicsXformI
 	if (physics->isMotive())
 	{
 		// cause the chassis to pitch & roll in reaction to acceleration/deceleration
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real forwardAccel = (dir->x * accel->x + dir->y * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real forwardAccel = dir->x * accel->x + dir->y * accel->y;
+#endif
 		m_locoInfo->m_accelerationPitchRate += -(FORWARD_ACCEL_COEFF * forwardAccel);
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real lateralAccel = (-dir->y * accel->x + dir->x * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real lateralAccel = -dir->y * accel->x + dir->x * accel->y;
+#endif
 		m_locoInfo->m_accelerationRollRate += -(LATERAL_ACCEL_COEFF * lateralAccel);
 	}
 
@@ -2480,10 +2543,20 @@ void Drawable::calcPhysicsXformWheels( const Locomotor *locomotor, PhysicsXformI
 	if (physics->isMotive())
 	{
 		// cause the chassis to pitch & roll in reaction to acceleration/deceleration
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real forwardAccel = (dir->x * accel->x + dir->y * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real forwardAccel = dir->x * accel->x + dir->y * accel->y;
+#endif
 		m_locoInfo->m_accelerationPitchRate += -(FORWARD_ACCEL_COEFF * forwardAccel);
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real lateralAccel = (-dir->y * accel->x + dir->x * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real lateralAccel = -dir->y * accel->x + dir->x * accel->y;
+#endif
 		m_locoInfo->m_accelerationRollRate += -(LATERAL_ACCEL_COEFF * lateralAccel);
 	}
 
@@ -2791,10 +2864,20 @@ void Drawable::calcPhysicsXformMotorcycle( const Locomotor *locomotor, PhysicsXf
 	if (physics->isMotive())
 	{
 		// cause the chassis to pitch & roll in reaction to acceleration/deceleration
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real forwardAccel = (dir->x * accel->x + dir->y * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real forwardAccel = dir->x * accel->x + dir->y * accel->y;
+#endif
 		m_locoInfo->m_accelerationPitchRate += -(FORWARD_ACCEL_COEFF * forwardAccel);
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 09/12/2026 The factors are authored for acceleration per base frame squared.
+		Real lateralAccel = (-dir->y * accel->x + dir->x * accel->y) * (Real)LOGICFRAMES_PER_BASEFRAME * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 		Real lateralAccel = -dir->y * accel->x + dir->x * accel->y;
+#endif
 		m_locoInfo->m_accelerationRollRate += -(LATERAL_ACCEL_COEFF * lateralAccel);
 	}
 
@@ -3069,7 +3152,12 @@ void Drawable::draw()
 			static_assert(MATERIAL_PASS_OPACITY_FADE_SCALAR > 0.0f && MATERIAL_PASS_OPACITY_FADE_SCALAR < 1.0f, "MATERIAL_PASS_OPACITY_FADE_SCALAR must be between 0 and 1");
 
 			const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 09/12/2026 The fade scalar is authored per base frame.
+			const Real fadeScalar = 1.0f - (1.0f - MATERIAL_PASS_OPACITY_FADE_SCALAR) * timeScale / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 			const Real fadeScalar = 1.0f - (1.0f - MATERIAL_PASS_OPACITY_FADE_SCALAR) * timeScale;
+#endif
 			m_secondMaterialPassOpacity *= fadeScalar;
 		}
 		else
@@ -5866,6 +5954,24 @@ void Drawable::drawNumericalHealth( const IRegion2D *healthBarRegion, Real healt
 }
 
 //-------------------------------------------------------------------------------------------------
+// The house color this client sees on obj. False for neutral and civilian objects, which have none.
+//-------------------------------------------------------------------------------------------------
+static Bool getHealthBarHouseColor( const Object *obj, Color &houseColor )
+{
+	const Player *apparent = rts::getApparentPlayer( obj, ThePlayerList->getLocalPlayer() );
+	const Player *owner = apparent ? apparent : obj->getControllingPlayer();
+
+	if( owner == nullptr || owner == ThePlayerList->getNeutralPlayer() || owner->getSide().compare( "Civilian" ) == 0 )
+	{
+		return FALSE;
+	}
+
+	const Color color = apparent ? apparent->getPlayerColor() : obj->getIndicatorColor();
+	houseColor = rts::getHouseColorForLocalView( color, owner );
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
 void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 {
 	if (!healthBarRegion)
@@ -5925,7 +6031,9 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 		DisabledMaskType mask = obj->getDisabledFlags();
 		mask.clear(MAKE_DISABLED_MASK(DISABLED_HELD));
 
-		if (obj->getStatusBits().test(OBJECT_STATUS_UNDER_CONSTRUCTION) || DISABLEDMASK_ANY_SET(mask))
+		const Bool showsState = obj->getStatusBits().test(OBJECT_STATUS_UNDER_CONSTRUCTION) || DISABLEDMASK_ANY_SET(mask);
+
+		if (showsState)
 		{
 			color = GameMakeColor( 0, healthRatio * 255.0f, 255, 255 );//blue to cyan
 			outlineColor = GameMakeColor( 0, healthRatio * 128.0f, 128, 255 );//dark blue to dark cyan
@@ -5973,6 +6081,16 @@ void Drawable::drawHealthBar(const IRegion2D* healthBarRegion)
 			outlineColor = GameMakeColor( 255.0 * outColor.red, 255.0 * outColor.green, 255.0 * outColor.blue, 255);
 
 
+		}
+
+		// Options.ini HealthBarColor = HouseColor. A construction or disabled bar keeps its blue as the outline.
+		Color houseColor;
+		if( TheGlobalData->m_healthBarColorMode == HealthBarColorMode_HouseColor && getHealthBarHouseColor( obj, houseColor ) )
+		{
+			UnsignedByte red, green, blue, alpha;
+			GameGetColorComponents( houseColor, &red, &green, &blue, &alpha );
+			outlineColor = showsState ? color : GameMakeColor( red / 2, green / 2, blue / 2, 255 );
+			color = GameMakeColor( red, green, blue, 255 );
 		}
 
 

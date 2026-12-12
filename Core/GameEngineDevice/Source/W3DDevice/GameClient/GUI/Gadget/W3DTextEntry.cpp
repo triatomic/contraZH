@@ -58,6 +58,7 @@
 #include "GameClient/Image.h"
 #include "GameClient/Mouse.h"
 #include <algorithm>
+#include <math.h>
 #endif
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/IMEManager.h"
@@ -84,8 +85,15 @@
 
 #if defined(GENONLINE)
 // GenOnline @feature arcticdolphin 01/12/2026 A prefix icon sits before the text at the height of the text.
-static Int drawPrefixImage( const EntryData *e, Int x, Int y, Int fontHeight )
+static Int drawPrefixImage( const EntryData *e, Int x, Int y, Int fontHeight, Color color, Color dropColor )
 {
+	if( e->prefixText != nullptr )
+	{
+		if( e->prefixText->getFont() != e->text->getFont() )
+			e->prefixText->setFont( e->text->getFont() );
+		e->prefixText->draw( x, y, color, dropColor );
+		x += e->prefixText->getWidth() + GameWindowManager::winScaleLayoutSize( 2 );
+	}
 	if( e->prefixImage == nullptr )
 		return x;
 	TheDisplay->drawImage( e->prefixImage, x, y, x + fontHeight, y + fontHeight );
@@ -118,10 +126,10 @@ static void drawClearButton( GameWindow *window )
 	Int left, top, size;
 	GenOnlineTextEntryGetClearRect( window, left, top, size );
 	const MouseIO *mouse = TheMouse->getMouseStatus();
+	const Real thickness = (Real)(std::max)( 1, GameWindowManager::winScaleLayoutSize( 1 ) );
 	const Bool lit = GenOnlineTextEntryIsClearHit( window, mouse->pos.x, mouse->pos.y );
 	const Color color = GenOnlineKitTextColor( lit );
 	const Int pad = size / 4;
-	const Real thickness = (Real)(std::max)( 1, GameWindowManager::winScaleLayoutSize( 1 ) );
 	TheDisplay->drawLine( left + pad, top + pad, left + size - pad, top + size - pad, thickness, color );
 	TheDisplay->drawLine( left + pad, top + size - pad, left + size - pad, top + pad, thickness, color );
 }
@@ -134,7 +142,9 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 															 Color compositeColor, Color compositeDropColor,
 															 Int x, Int y, Int width, Int fontHeight )
 {
+#if !defined(GENONLINE)
 	static Byte drawCnt = 0;
+#endif
 	EntryData *e = (EntryData *)window->winGetUserData();
 //	Int charPos = e->charPos;
 	Int cursorPos;
@@ -229,7 +239,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 #if defined(GENONLINE)
 		// GenOnline @tweak arcticdolphin 08/11/2026 The text margins scale with the screen height.
 		x+= GameWindowManager::winScaleLayoutSize( 2 );
-		x = drawPrefixImage( e, x, y, fontHeight );
+		x = drawPrefixImage( e, x, y, fontHeight, textColor, textDropColor );
 		width -= x - startX;
 		if( clearButton )
 #else
@@ -292,7 +302,7 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 
 #if defined(GENONLINE)
 		x+= GameWindowManager::winScaleLayoutSize( 5 );
-		x = drawPrefixImage( e, x, y, fontHeight );
+		x = drawPrefixImage( e, x, y, fontHeight, textColor, textDropColor );
 		width -= x - startX;
 		if( width < 1 )
 			width = 1;
@@ -345,11 +355,20 @@ static void drawTextEntryText( GameWindow *window, WinInstanceData *instData,
 		e->completionHint->draw( cursorPos, y, GameMakeColor( 128, 128, 128, 255 ), textDropColor );
 	}
 
-#endif
+	// GenOnline @tweak arcticdolphin 10/12/2026 The caret blinks on the 530 ms Windows caret time whatever the frame rate and spans the text line, one layout unit wide.
+	if( hasFocus && ( ( timeGetTime() / 530 ) & 0x1 ) == 0 )
+	{
+		const Int caretWidth = (std::max)( 1, GameWindowManager::winScaleLayoutSize( 1 ) );
+		// The font height counts its leading, so the caret keeps four layout units clear of the field edges and centres in the field.
+		const Int caretHeight = (std::max)( 1, (std::min)( fontHeight, size.y - 2 * GameWindowManager::winScaleLayoutSize( 4 ) ) );
+		TheDisplay->drawFillRect( cursorPos, origin.y + ( size.y - caretHeight ) / 2, caretWidth, caretHeight, textColor );
+	}
+#else
 	if( (window == TheWindowManager->winGetFocus() || (parent && parent == TheWindowManager->winGetFocus())) && ((drawCnt++ >> 3) & 0x1) )
 		TheWindowManager->winFillRect( textColor, WIN_DRAW_LINE_WIDTH,
 																	 cursorPos, origin.y + 3,
 																	 cursorPos + 2, origin.y + size.y - 3 );
+#endif
 	window->winSetCursorPosition( cursorPos + 2 - origin.x, 0 );
 
 #if defined(GENONLINE)
@@ -525,6 +544,8 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	// GenOnline @tweak arcticdolphin 08/11/2026 The edit box of a kit combo lights with its whole field and draws no line before the arrow.
 	GameWindow *combo = window->winGetParent();
 	const Bool kitField = GadgetComboBoxIsKitField( combo ) && GadgetComboBoxGetEditBox( combo ) == window;
+	// The editable flag of the combo decides, because an editable combo keeps the NO_INPUT status of its edit box.
+	const Bool clickOnly = kitField && ( (ComboBoxData *)combo->winGetUserData() )->isEditable == FALSE;
 
 #endif
 	// get the right colors
@@ -559,22 +580,10 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 
 #if defined(GENONLINE)
 		// GenOnline @tweak arcticdolphin 27/11/2026 A kit combo that is only clicked takes the filled ComboFieldHilite art under the mouse like a button, one that is typed in keeps its text colours like a text field.
-		if( kitField && BitIsSet( window->winGetStatus(), WIN_STATUS_NO_INPUT ) == FALSE )
+		if( kitField && !clickOnly )
 		{
 			textColor				= window->winGetEnabledTextColor();
 			textBorder			= window->winGetEnabledTextBorderColor();
-		}
-		else if( kitField )
-		{
-			const Image *fieldLeft = TheMappedImageCollection->findImageByName( "ComboFieldHiliteLeftEnd" );
-			const Image *fieldCenter = TheMappedImageCollection->findImageByName( "ComboFieldHiliteRepeatingCenter" );
-			const Image *fieldSmallCenter = TheMappedImageCollection->findImageByName( "ComboFieldHiliteSmallRepeatingCenter" );
-			if( fieldLeft != nullptr && fieldCenter != nullptr && fieldSmallCenter != nullptr )
-			{
-				leftImage = fieldLeft;
-				centerImage = fieldCenter;
-				smallCenterImage = fieldSmallCenter;
-			}
 		}
 
 #endif
@@ -594,10 +603,9 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	}
 
 #if defined(GENONLINE)
-	// GenOnline @feature arcticdolphin 01/12/2026 A text field that has the typing focus takes the TextEntryFocus art, a white edge over a tinted fill.
-	const Bool comboFocused = combo != nullptr && BitIsSet( combo->winGetStyle(), GWS_COMBO_BOX ) && combo == TheWindowManager->winGetFocus();
-	if( BitIsSet( window->winGetStatus(), WIN_STATUS_ENABLED ) && ( window == TheWindowManager->winGetFocus() || comboFocused )
-			&& ( !kitField || BitIsSet( window->winGetStatus(), WIN_STATUS_NO_INPUT ) == FALSE ) )
+	// GenOnline @tweak arcticdolphin 09/12/2026 A kit drop-down that is only clicked draws its field with the ComboField art of its state.
+	// A kit combo that is typed in keeps the edged TextEntry art of its state, like a text field.
+	if( kitField )
 #else
 	// get image sizes for the ends
 	ICoord2D leftSize, rightSize;
@@ -630,16 +638,25 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 #endif
 	{
 #if defined(GENONLINE)
-		const Image *focusLeft = TheMappedImageCollection->findImageByName( "TextEntryFocusLeftEnd" );
-		const Image *focusRight = TheMappedImageCollection->findImageByName( "TextEntryFocusRightEnd" );
-		const Image *focusCenter = TheMappedImageCollection->findImageByName( "TextEntryFocusRepeatingCenter" );
-		const Image *focusSmallCenter = TheMappedImageCollection->findImageByName( "TextEntryFocusSmallRepeatingCenter" );
-		if( focusLeft != nullptr && focusRight != nullptr && focusCenter != nullptr && focusSmallCenter != nullptr )
+		const char *art = clickOnly ? "ComboField" : "TextEntry";
+		const char *state = BitIsSet( window->winGetStatus(), WIN_STATUS_ENABLED ) == FALSE ? "Disabled"
+			: GadgetComboBoxIsKitFieldLit( combo ) ? "Hilite" : "Enabled";
+		AsciiString name;
+		name.format( "%s%sLeftEnd", art, state );
+		const Image *fieldLeft = TheMappedImageCollection->findImageByName( name );
+		name.format( "%s%sRepeatingCenter", art, state );
+		const Image *fieldCenter = TheMappedImageCollection->findImageByName( name );
+		name.format( "%s%sSmallRepeatingCenter", art, state );
+		const Image *fieldSmallCenter = TheMappedImageCollection->findImageByName( name );
+		name.format( "TextEntry%sRightEnd", state );
+		const Image *fieldRight = clickOnly ? nullptr : TheMappedImageCollection->findImageByName( name );
+		if( fieldLeft != nullptr && fieldCenter != nullptr && fieldSmallCenter != nullptr )
 		{
-			leftImage = focusLeft;
-			rightImage = focusRight;
-			centerImage = focusCenter;
-			smallCenterImage = focusSmallCenter;
+			leftImage = fieldLeft;
+			centerImage = fieldCenter;
+			smallCenterImage = fieldSmallCenter;
+			if( fieldRight != nullptr )
+				rightImage = fieldRight;
 		}
 #else
 
@@ -653,8 +670,10 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	}
 
 #if defined(GENONLINE)
-	if( kitField )
-		rightImage = smallCenterImage != nullptr ? smallCenterImage : centerImage;
+	// GenOnline @feature arcticdolphin 01/12/2026 A text field that has the typing focus takes the TextEntryFocus art, a white edge over a tinted fill.
+	const Bool comboFocused = combo != nullptr && BitIsSet( combo->winGetStyle(), GWS_COMBO_BOX ) && combo == TheWindowManager->winGetFocus();
+	if( BitIsSet( window->winGetStatus(), WIN_STATUS_ENABLED ) && ( window == TheWindowManager->winGetFocus() || comboFocused )
+			&& !clickOnly )
 #else
 	//
 	// how many small repeating pieces will fit in the gap from where the
@@ -665,27 +684,48 @@ void W3DGadgetTextEntryImageDraw( GameWindow *window, WinInstanceData *instData 
 	pieces = centerWidth / smallCenterImage->getImageWidth() + 1;
 	end.y = start.y + size.y;
 	for( i = 0; i < pieces; i++ )
-	{
 #endif
-
+	{
 #if defined(GENONLINE)
-	TheWindowManager->winDrawThreePieceImage( leftImage, centerImage, smallCenterImage, rightImage,
-																						 origin.x + xOffset, origin.y + yOffset, size.x, size.y );
+		const Image *focusLeft = TheMappedImageCollection->findImageByName( "TextEntryFocusLeftEnd" );
+		const Image *focusRight = TheMappedImageCollection->findImageByName( "TextEntryFocusRightEnd" );
+		const Image *focusCenter = TheMappedImageCollection->findImageByName( "TextEntryFocusRepeatingCenter" );
+		const Image *focusSmallCenter = TheMappedImageCollection->findImageByName( "TextEntryFocusSmallRepeatingCenter" );
+		if( focusLeft != nullptr && focusRight != nullptr && focusCenter != nullptr && focusSmallCenter != nullptr )
+		{
+			leftImage = focusLeft;
+			rightImage = focusRight;
+			centerImage = focusCenter;
+			smallCenterImage = focusSmallCenter;
+		}
 #else
+
 		end.x = start.x + smallCenterImage->getImageWidth();
 		TheWindowManager->winDrawImage( smallCenterImage,
 																		start.x, start.y,
 																		end.x, end.y );
 		start.x += smallCenterImage->getImageWidth();
 
+#endif
 	}
 
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 08/12/2026 Without a visible arrow nothing closes the right side, so the field keeps its own right end.
+	GameWindow *kitArrow = kitField ? GadgetComboBoxGetDropDownButton( combo ) : nullptr;
+	if( kitField && ( kitArrow == nullptr || kitArrow->winIsHidden() == FALSE ) )
+		rightImage = smallCenterImage != nullptr ? smallCenterImage : centerImage;
+#else
 	// draw left end
 	start.x = origin.x + xOffset;
 	start.y = origin.y + yOffset;
 	end = leftEnd;
 	TheWindowManager->winDrawImage(leftImage, start.x, start.y, end.x, end.y);
+#endif
 
+#if defined(GENONLINE)
+	TheWindowManager->winDrawThreePieceImage( leftImage, centerImage, smallCenterImage, rightImage,
+																						 origin.x + xOffset, origin.y + yOffset, size.x, size.y );
+#else
 	// draw right end
 	start = rightStart;
 	end.x = start.x + rightSize.x;

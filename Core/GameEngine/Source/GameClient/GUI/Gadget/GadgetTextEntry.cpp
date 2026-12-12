@@ -636,6 +636,8 @@ WindowMsgHandledType GadgetTextEntrySystem( GameWindow *window, UnsignedInt msg,
 #if defined(GENONLINE)
 			TheDisplayStringManager->freeDisplayString( e->completionHint );
 			GenOnlineTextEntryForget( window );
+			if( e->prefixText != nullptr )
+				TheDisplayStringManager->freeDisplayString( e->prefixText );
 #endif
 
 			// delete construct list
@@ -920,5 +922,17 @@ void GadgetTextEntrySetPrefixImage( GameWindow *g, const Image *image )
 
 	EntryData *data = static_cast<EntryData *>( g->winGetUserData() );
 	data->prefixImage = image;
+}
+
+//=============================================================================
+void GadgetTextEntrySetPrefixText( GameWindow *g, const UnicodeString &text )
+{
+	if( g == nullptr )
+		return;
+
+	EntryData *data = static_cast<EntryData *>( g->winGetUserData() );
+	if( data->prefixText == nullptr )
+		data->prefixText = TheDisplayStringManager->newDisplayString();
+	data->prefixText->setText( text );
 }
 #endif

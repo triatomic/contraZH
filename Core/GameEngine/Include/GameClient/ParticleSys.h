@@ -185,6 +185,7 @@ public:
 
 	void draw( Real timeScale ); ///< render update
 	Coord3D computePosition( Real timeScale ) const;
+	Real computeOrbitAngle( Real timeScale ) const;
 
 	void applyForce( const Coord3D *force );		///< add the given acceleration
 
@@ -456,6 +457,7 @@ public:
 	// Only meaningful with IsGroundAligned; a billboarded particle is unaffected either way.
 	Bool m_conformToTerrain;
 	Bool m_isParticleUpTowardsEmitter;					///< if true, align the up direction to be towards the emitter.
+	Real m_orbitRate;														///< degrees a particle circles the emitter's vertical axis each second
 
 	// Auto shades the system as flame when it rides a projectile of a FLAME weapon.
 	enum FlameShaderMode
@@ -795,6 +797,7 @@ public:
 	void setSkipParentXfrm(Bool enable) { m_skipParentXfrm = enable; } ///<disable transforming particle system with parent matrix.
 
 	const Coord3D *getDriftVelocity() { return &m_driftVelocity; }	///< get the drift velocity of the system
+	Real getOrbitRate() const { return m_orbitRate; }
 
 	void attachToDrawable( const Drawable *draw );							///< attach this particle system to a Drawable
 	void attachToObject( const Object *obj );									///< attach this particle system to an Object
@@ -1107,7 +1110,7 @@ public:
 	UnsignedInt getFieldParticleCount()     const { return m_fieldParticleCount; }
 	UnsignedInt getUpdateCount()            const { return m_updateCount; }	///< particle updates run so far, which paces what changes once per update
 #if defined(GENONLINE)
-	UnsignedInt getSkippedBaseFrames()      const { return m_skippedBaseFrames; }
+	UnsignedInt getParticleStepFrame() const { return m_particleBaseFrame - m_skippedBaseFrames; } ///< base frame count of the particle steps actually taken
 #endif
 
 	UnsignedInt getParticleSystemCount() const { return m_particleSystemCount; }
@@ -1150,7 +1153,7 @@ protected:
 	UnsignedInt m_updateCount;
 #if defined(GENONLINE)
 	UnsignedInt m_particleBaseFrame; ///< logic base frame of the last particle step
-	UnsignedInt m_skippedBaseFrames; ///< base frames between the last two particle steps
+	UnsignedInt m_skippedBaseFrames; ///< base frames the logic ran ahead without a particle step
 	Bool m_hasParticleBaseFrame;
 #endif
 

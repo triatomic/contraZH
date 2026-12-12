@@ -96,6 +96,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 	m_damageType = DAMAGE_EXPLOSION;
 	m_deathType = DEATH_EXPLODED;
 	m_killObjectWhenDone = FALSE;
+	m_mapLight = 0.5f;
+	m_mapLightFadeFrames = 5 * LOGICFRAMES_PER_SECOND;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -130,6 +132,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 		{ "DamageType",			DamageTypeFlags::parseSingleBitFromINI,	nullptr,					offsetof( TornadoUpdateModuleData, m_damageType ) },
 		{ "DeathType",			INI::parseIndexList,					TheDeathNames,				offsetof( TornadoUpdateModuleData, m_deathType ) },
 		{ "KillObjectWhenDone",	INI::parseBool,							nullptr,					offsetof( TornadoUpdateModuleData, m_killObjectWhenDone ) },
+		{ "MapLight",			INI::parsePercentToReal,				nullptr,					offsetof( TornadoUpdateModuleData, m_mapLight ) },
+		{ "MapLightFadeTime",	INI::parseDurationUnsignedInt,			nullptr,					offsetof( TornadoUpdateModuleData, m_mapLightFadeFrames ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
@@ -148,6 +152,12 @@ TornadoUpdate::TornadoUpdate( Thing *thing, const ModuleData* moduleData ) : Upd
 	m_rampDownFrames = getTornadoUpdateModuleData()->m_rampDownFrames;
 	m_previousCenter.zero();
 	m_hasPreviousCenter = FALSE;
+	m_lightWeight = 0.0f;
+
+	if( getTornadoUpdateModuleData()->m_mapLight < 1.0f )
+	{
+		GlobalLightingModifierManager::get().registerContributor( this );
+	}
 
 	setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
 }
@@ -155,11 +165,21 @@ TornadoUpdate::TornadoUpdate( Thing *thing, const ModuleData* moduleData ) : Upd
 //-------------------------------------------------------------------------------------------------
 TornadoUpdate::~TornadoUpdate( void )
 {
+	GlobalLightingModifierManager::get().unregisterContributor( this );
+
 	// The engine may already be tearing down, in which case there is nothing left to release.
 	if( TheGameLogic != nullptr )
 	{
 		releaseAll();
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void TornadoUpdate::getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const
+{
+	const Real keep = 1.0f + ( getTornadoUpdateModuleData()->m_mapLight - 1.0f ) * m_lightWeight;
+	outMul.red = outMul.green = outMul.blue = __max( keep, 0.0f );
+	outAdd.red = outAdd.green = outAdd.blue = 0.0f;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -651,6 +671,7 @@ UpdateSleepTime TornadoUpdate::update( void )
 	if( me->isEffectivelyDead() )
 	{
 		releaseAll();
+		m_lightWeight = 0.0f;
 		return UPDATE_SLEEP_FOREVER;
 	}
 
@@ -679,8 +700,18 @@ UpdateSleepTime TornadoUpdate::update( void )
 		{
 			TheGameLogic->destroyObject( me );
 		}
+		m_lightWeight = 0.0f;
 		return UPDATE_SLEEP_FOREVER;
 	}
+
+	// The light must be back when the ramp down ends, since the module stops there.
+	UnsignedInt lightFrames = data->m_mapLightFadeFrames;
+	if( m_rampingDown && m_rampDownFrames < lightFrames )
+	{
+		lightFrames = m_rampDownFrames;
+	}
+	const Real lightStep = 1.0f / (Real)__max( lightFrames, 1u );
+	m_lightWeight = m_rampingDown ? __max( m_lightWeight - lightStep, 0.0f ) : __min( m_lightWeight + lightStep, 1.0f );
 
 	HoldParams p;
 	p.center = *me->getPosition();
@@ -770,7 +801,7 @@ void TornadoUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 2;
+	XferVersion currentVersion = 3;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -816,6 +847,10 @@ void TornadoUpdate::xfer( Xfer *xfer )
 			xfer->xferUnsignedInt( &it->flags );
 			xfer->xferReal( &it->liftHeight );
 		}
+	}
+	if( version >= 3 )
+	{
+		xfer->xferReal( &m_lightWeight );
 	}
 
 }  // end xfer

@@ -127,6 +127,8 @@ static const float WaveBend = 2.8f;  // How strongly the wind waves bend the sea
 static const float DeepColorRate = 0.085f;  // Depth by which the water has mostly turned to the deep colour, where the full depth colour is off [distance Deep Color Depth]
 static const float CrestGlowStart = 0.52f;  // Wave height where the crest glow begins [percent]
 static const float CrestGlowFull = 0.80f;  // Wave height where the crest glow is full [percent]
+static const float MapColorStart = 0.22f;  // Saturation of the map's water tint where it begins to replace the hue of the deep and shallow colours [percent]
+static const float MapColorFull = 0.38f;  // Saturation of the map's water tint where it replaces that hue in full [percent]
 
 // Reflection
 static const float MirrorWobble = 0.38f;  // How much the waves wobble the mirrored reflection
@@ -495,12 +497,18 @@ float4 main(PsIn input) : COLOR
     float3 pattern = lerp(1.0f, water.rgb / max(waterMean.rgb, 0.01f), RichParams.y);
     // The full depth rule runs the colours evenly from the waterline down to the map's deepest water.
     float deep = lerp(1.0f - exp(-depth * DeepColorRate), saturate(depth * WindShape.w), WindShape.z);
-    float3 waterColor = lerp(ShallowColor.rgb, DeepColor.rgb, deep) * pattern;
-    // Light passing through the tall crests shows the shallow colour in them.
-    float crest = smoothstep(CrestGlowStart, CrestGlowFull, waves.z) * calm;
     // Divided by its own brightness the texture's average gives its hue alone; divided by 0.625 a darker texture darkens the water.
     float3 tint = lerp(1.0f, waterMean.rgb / max(lerp(dot(waterMean.rgb, 1.0f / 3.0f), 0.625f, WindShape.y), 0.01f), WaveShading.w);
-    float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + ShallowColor.rgb * (crest * WaveShading.y)) * tint * input.Diffuse.rgb * shade;
+    // A strongly coloured map tint greys the two water colours, since no tint can turn their blue green or red.
+    float3 mapColor = tint * input.Diffuse.rgb;
+    float mapStrongest = max(max(mapColor.r, mapColor.g), max(mapColor.b, 0.001f));
+    float mapCast = smoothstep(MapColorStart, MapColorFull, 1.0f - min(mapColor.r, min(mapColor.g, mapColor.b)) / mapStrongest);
+    float3 shallowColor = lerp(ShallowColor.rgb, max(ShallowColor.r, max(ShallowColor.g, ShallowColor.b)), mapCast);
+    float3 deepColor = lerp(DeepColor.rgb, max(DeepColor.r, max(DeepColor.g, DeepColor.b)), mapCast);
+    float3 waterColor = lerp(shallowColor, deepColor, deep) * pattern;
+    // Light passing through the tall crests shows the shallow colour in them.
+    float crest = smoothstep(CrestGlowStart, CrestGlowFull, waves.z) * calm;
+    float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + shallowColor * (crest * WaveShading.y)) * mapColor * shade;
 #else
     float3 body = water.rgb * input.Diffuse.rgb * shade;
 #endif
@@ -515,6 +523,10 @@ float4 main(PsIn input) : COLOR
     float fresnel = 0.02f + 0.98f * pow(1.0f - facing, 5.0f);
 #endif
     float3 sky = SkyboxColor(reflect(-toEye, normal)) * SkyTint.rgb * reflectLit;
+#if RICH
+    // A strongly coloured map tint colours the reflected sky too, or a blue sky would cover it.
+    sky *= lerp(1.0f, mapColor / mapStrongest, mapCast);
+#endif
 
     // Water off the mirror plane, as on other lakes or sloping rivers, keeps the skybox.
 #if RICH

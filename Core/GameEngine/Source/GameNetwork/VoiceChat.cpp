@@ -19,12 +19,14 @@ VoiceChat *TheVoiceChat = nullptr;
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
 #include "GameClient/DisplayStringManager.h"
+#include "GameClient/Gadget.h"
 #include "GameClient/GadgetComboBox.h"
 #include "GameClient/GameFont.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GlobalLanguage.h"
+#include "GameClient/GUICallbacks.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/MetaEvent.h"
 #include "GameNetwork/GameInfo.h"
@@ -325,13 +327,24 @@ static Bool isBoundKeyDown(Int key)
 	return GetForegroundWindow() == ApplicationHWnd && (GetAsyncKeyState(button) & 0x8000) != 0;
 }
 
+static Bool isTypingText()
+{
+	GameWindow *focus = TheWindowManager != nullptr ? TheWindowManager->winGetFocus() : nullptr;
+	return (focus != nullptr && BitIsSet(focus->winGetStyle(), GWS_ENTRY_FIELD)) || IsInGameChatActive();
+}
+
 // The key of the VOICE_TALK command. Its modifiers must be held, and other modifiers do not block it.
 static Bool isTalkKeyDown()
 {
+	// A talk key pressed while it writes a letter stays with the text field until it is released.
+	static Bool heldForText = FALSE;
+
 	if (TheMetaMap == nullptr || TheKeyboard == nullptr)
 	{
 		return FALSE;
 	}
+	const Bool typing = isTypingText();
+	Bool anyTyped = FALSE;
 	for (const MetaMapRec *rec = TheMetaMap->getFirstMetaMapRec(); rec != nullptr; rec = rec->m_next)
 	{
 		if (rec->m_meta != GameMessage::MSG_META_VOICE_TALK || rec->m_key == MK_NONE)
@@ -354,9 +367,22 @@ static Bool isTalkKeyDown()
 		{
 			continue;
 		}
-		return TRUE;
+		const Bool writesLetter = (rec->m_modState & (CTRL | ALT)) == 0 && TheKeyboard->getPrintableKey((KeyDefType)rec->m_key, 0) != L'\0';
+		if (!writesLetter)
+		{
+			return TRUE;
+		}
+		anyTyped = TRUE;
+		if (typing)
+		{
+			heldForText = TRUE;
+		}
 	}
-	return FALSE;
+	if (!anyTyped)
+	{
+		heldForText = FALSE;
+	}
+	return anyTyped && !heldForText;
 }
 
 // Call with the lock held.
@@ -1431,7 +1457,9 @@ void VoiceChat::update()
 			s.lastRefreshMs = now;
 			refreshPeers(s, now);
 		}
-		s.keyDown = s.peerCount > 0 && isTalkKeyDown();
+		// The key is read with no peers too, so its held-for-text state follows the release.
+		const Bool talkKey = isTalkKeyDown();
+		s.keyDown = s.peerCount > 0 && talkKey;
 		s.openMic = TheGlobalData->m_voiceOpenMic;
 		s.mainTickMs = now;
 		if (s.online)

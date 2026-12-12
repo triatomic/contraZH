@@ -89,6 +89,7 @@ public:
 private:
 	Bool loadShaders();
 	void createNoise();
+	void createGrain();
 	Vector4 setClipConstants(Real width, Real height);
 	void setWorldConstants(Int firstRegister);
 	Bool bindSceneDepth(DWORD shader);
@@ -133,6 +134,7 @@ private:
 	DWORD m_tornadoVertexShader;
 	DWORD m_tornadoPixelShader;
 	IDirect3DTexture8 *m_noise;
+	IDirect3DTexture8 *m_grain;	///< the tornado's film grain, an unrelated value a texel
 	IDirect3DTexture8 *m_sceneCopy;
 	Bool m_loaded;
 	Bool m_disrupting;	///< between beginDisruption and endDisruption, while the scene copy is the disruption's

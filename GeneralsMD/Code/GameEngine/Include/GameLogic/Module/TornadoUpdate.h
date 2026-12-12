@@ -29,6 +29,7 @@
 
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Damage.h"
+#include "GameClient/GlobalLightingModifier.h"
 
 //-------------------------------------------------------------------------------------------------
 class TornadoUpdateModuleData : public UpdateModuleData
@@ -62,12 +63,14 @@ public:
 	DamageType			m_damageType;
 	DeathType			m_deathType;
 	Bool				m_killObjectWhenDone;		///< destroy this object once the effect has faded
+	Real				m_mapLight;					///< part of the map's light kept at full dimming, 1 leaves the light alone
+	UnsignedInt			m_mapLightFadeFrames;		///< time the light takes to dim
 
 	static void buildFieldParse(MultiIniFieldParse& p);
 };
 
 //-------------------------------------------------------------------------------------------------
-class TornadoUpdate : public UpdateModule
+class TornadoUpdate : public UpdateModule, public LightingModifierContributor
 {
 
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( TornadoUpdate, "TornadoUpdate" )
@@ -79,6 +82,7 @@ public:
 	// virtual destructor prototype provided by memory pool declaration
 
 	virtual UpdateSleepTime update( void );
+	virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const;
 
 	/// Start fading out now; safe to call repeatedly and on an already fading tornado.
 	void beginRampDown( void );
@@ -148,6 +152,7 @@ protected:
 	UnsignedInt		m_rampDownFrames;
 	Coord3D			m_previousCenter;
 	Bool				m_hasPreviousCenter;
+	Real				m_lightWeight;				///< how far the map's light has dimmed, 0 to 1
 };
 
 #endif

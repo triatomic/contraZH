@@ -1577,44 +1577,10 @@ void Radar::linkRadarObject( RadarObject *newObj, RadarObject **list )
 // ------------------------------------------------------------------------------------------------
 void Radar::assignObjectColorToRadarObject( RadarObject *radarObj, Object *obj )
 {
-	const Player *player = obj->getControllingPlayer();
-	Player *clientPlayer = rts::getObservedOrLocalPlayer();
-	Bool useIndicatorColor = true;
-
-	if( obj->isKindOf( KINDOF_DISGUISER ) )
-	{
-		//Because we have support for disguised units pretending to be units from another
-		//team, we need to intercept it here and make sure it's rendered appropriately
-		//based on which client is rendering it.
-		StealthUpdate *update = obj->getStealth();
-		if( update )
-		{
-			if( update->isDisguised() )
-			{
-				Player *disguisedPlayer = ThePlayerList->getNthPlayer( update->getDisguisedPlayerIndex() );
-				if( player->getRelationship( clientPlayer->getDefaultTeam() ) != ALLIES && clientPlayer->isPlayerActive() )
-				{
-					//Neutrals and enemies will see this disguised unit as the team it's disguised as.
-					player = disguisedPlayer;
-					if( player )
-						useIndicatorColor = false;
-				}
-				//Otherwise, the color will show up as the team it really belongs to (already set above).
-			}
-		}
-	}
-
-	if( obj->getContain() )
-	{
-		// To handle Stealth garrison, ask containers what color they are drawing with to the local player.
-		// Local is okay because radar display is not synced.
-		player = obj->getContain()->getApparentControllingPlayer( clientPlayer );
-		if( player )
-			useIndicatorColor = false;
-	}
+	const Player *player = rts::getApparentPlayer( obj, rts::getObservedOrLocalPlayer() );
 
 	// TheSuperHackers @feature HouseColorMode recolors the blip the same way it recolors the model.
-	if( useIndicatorColor || (player == nullptr) )
+	if( player == nullptr )
 	{
 		radarObj->setColor( rts::getHouseColorForLocalView( obj->getIndicatorColor(), obj->getControllingPlayer() ) );
 	}

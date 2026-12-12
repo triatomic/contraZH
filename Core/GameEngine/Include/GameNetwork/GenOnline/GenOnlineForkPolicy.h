@@ -10,3 +10,6 @@
 
 // 1 ignores the Options.ini texture filter, anisotropy and anti-aliasing as GenOnline does
 #define GENONLINE_FORK_NO_TEXTURE_FILTER_OPTIONS 0
+
+// 1 enables the Quickmatch button of the welcome screen
+#define GENONLINE_FORK_QUICKMATCH 0

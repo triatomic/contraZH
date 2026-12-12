@@ -379,6 +379,7 @@ void SkirmishMapSelectMenuInit( WindowLayout *layout, void *userData )
 		MapSelectOptions options;
 		options.m_includeSoloUserMaps = TRUE;
 		options.m_showMedals = TRUE;
+		options.m_maxPlayers = TheSkirmishGameInfo->getSlotCount();
 		mapSelectList.init( parent, "SkirmishMapSelectMenu.wnd", options, &mapSelectFilter, TheSkirmishGameInfo->getMap() );
 #else
 		GameWindow *nameEntry = TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:TextEntryPlayerName" ) );

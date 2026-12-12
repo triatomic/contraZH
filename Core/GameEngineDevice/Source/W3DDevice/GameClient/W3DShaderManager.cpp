@@ -72,6 +72,7 @@
 #include "GameClient/View.h"
 #include "GameClient/CommandXlat.h"
 #include "GameClient/Display.h"
+#include "GameClient/GlobalLightingModifier.h"
 #include "GameClient/Water.h"
 #include "GameLogic/GameLogic.h"
 #include "Common/GlobalData.h"
@@ -96,6 +97,19 @@
 #include <map>
 #include <float.h>
 #include <Utility/cmath_adapter.h>
+#if defined(GENONLINE)
+#include "Common/FramePacer.h"
+
+// GenOnline @bugfix arcticdolphin 09/12/2026 Fade lengths count base frames, so the fade advances once per base frame at any render rate.
+static Int takeFadeStep(Real& clock)
+{
+	clock += TheFramePacer->getBaseOverUpdateFpsRatio();
+	if (clock < 1.0f)
+		return 0;
+	clock = min(clock - 1.0f, 1.0f);
+	return 1;
+}
+#endif
 
 
 // Turn this on to turn off pixel shaders. jba[4/3/2003]
@@ -407,7 +421,12 @@ Int ScreenBWFilter::set(FilterModes mode)
 		if (m_fadeDirection > 0)
 		{
 			//turning effect on
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 
 			if (fade<m_fadeFrames)
@@ -425,7 +444,12 @@ Int ScreenBWFilter::set(FilterModes mode)
 		if (m_fadeDirection < 0)
 		{
 			//turning effect off
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 			if (fade<m_fadeFrames)
 			{
@@ -645,7 +669,12 @@ Int ScreenBWFilterDOT3::set(FilterModes mode)
 		if (m_fadeDirection > 0)
 		{
 			//turning effect on
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 
 			if (fade<m_fadeFrames)
@@ -663,7 +692,12 @@ Int ScreenBWFilterDOT3::set(FilterModes mode)
 		if (m_fadeDirection < 0)
 		{
 			//turning effect off
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 			Int fade = m_curFadeFrame;
 			if (fade<m_fadeFrames)
 			{
@@ -754,7 +788,12 @@ Bool ScreenCrossFadeFilter::updateFadeLevel()
 	if (m_fadeDirection > 0)
 	{
 		//turning effect on
+#if defined(GENONLINE)
+		static Real s_fadeClock = 0.0f;
+		m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 		m_curFadeFrame++;
+#endif
 		Int fade = m_curFadeFrame;
 
 		if (fade<m_fadeFrames)
@@ -777,7 +816,12 @@ Bool ScreenCrossFadeFilter::updateFadeLevel()
 		if (fade<m_fadeFrames)
 		{
 			m_curFadeValue = 1.0f - (Real)fade/(Real)m_fadeFrames;
+#if defined(GENONLINE)
+			static Real s_fadeClock = 0.0f;
+			m_curFadeFrame += takeFadeStep(s_fadeClock);
+#else
 			m_curFadeFrame++;
+#endif
 		}
 		else
 		{	m_curFadeValue = 0.0f;
@@ -1077,7 +1121,12 @@ Bool ScreenMotionBlurFilter::postRender(FilterModes mode, Coord2D &scrollDelta,B
 
 
 	m_skipRender = false;
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The zoom steps are authored per base frame.
+	if (!pan && m_lastFrame != TheGameLogic->getFrameLegacy()) {
+#else
 	if (!pan && m_lastFrame != TheGameLogic->getFrame()) {
+#endif
 		if (m_decrement) {
 			m_maxCount-=COUNT_STEP;
 			if (m_maxCount<1) {
@@ -1144,7 +1193,11 @@ Bool ScreenMotionBlurFilter::postRender(FilterModes mode, Coord2D &scrollDelta,B
 
 		}
 	}
+#if defined(GENONLINE)
+	m_lastFrame = TheGameLogic->getFrameLegacy();
+#else
 	m_lastFrame = TheGameLogic->getFrame();
+#endif
 	if (pan){
 		m_skipRender = false;
 	}
@@ -7127,6 +7180,37 @@ Int W3DShaderManager::setShroudTex(Int stage)
 		return TRUE;
 	}
 	return FALSE;
+}
+
+// W3DShaderManager::setLightingModifierTint ===========================================
+/** Multiplies a texture stage by the map's lighting modifier, for draws that come after the terrain's tint.
+ */
+//=============================================================================
+Bool W3DShaderManager::setLightingModifierTint(Int stage)
+{
+	if (!GlobalLightingModifierManager::get().hasActiveContributors())
+	{
+		return FALSE;
+	}
+
+	RGBColor mul, add;
+	GlobalLightingModifierManager::get().computeCombined(mul, add);
+	const Vector3 tint(WWMath::Clamp(mul.red), WWMath::Clamp(mul.green), WWMath::Clamp(mul.blue));
+
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, DX8Wrapper::Convert_Color(tint, 1.0f));
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG1, D3DTA_CURRENT);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, D3DTOP_MODULATE);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAARG1, D3DTA_CURRENT);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+	return TRUE;
+}
+
+void W3DShaderManager::clearLightingModifierTint(Int stage)
+{
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, D3DTOP_DISABLE);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0xffffffff);
 }
 
 

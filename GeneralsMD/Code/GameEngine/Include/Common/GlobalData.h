@@ -143,6 +143,8 @@ public:
 	static void getDefaultResolution( Int &width, Int &height );	///< the primary desktop mode, or 800x600 when it is unreadable or smaller
 	static void parseGameDataDefinition( INI* ini );
 	static double scanExperienceBonus(const char* token);
+	template <typename T, typename V>
+	static void setInAllOverrides( T GlobalData::*field, const V &value );	///< for a player setting, which must outlive the map override it is set under
 	static void reloadEditedIni();		///< picks up render tuning keys from GameData.ini saved while the game runs, in cheat builds
 #if defined(GENONLINE)
 
@@ -228,6 +230,7 @@ public:
 	// Holds a HealthBarDisplayMode; stored as Int so this widely included header does not
 	// have to pull in OptionPreferences.h.
 	Int m_healthBarDisplayMode;
+	Int m_healthBarColorMode;       ///< Options.ini HealthBarColor, a HealthBarColorMode
 	Int m_alliedDecalMode;          ///< Options.ini AlliedDecalMode: how allied power decals are drawn
 	Int m_houseColorMode;           ///< TheSuperHackers @feature Options.ini HouseColorMode, a HouseColorMode
 	// TheSuperHackers @feature Countdown numbers on build queue and cooldown cameos.
@@ -996,6 +999,15 @@ private:
 
 // singleton
 extern GlobalData* TheWritableGlobalData;
+
+template <typename T, typename V>
+void GlobalData::setInAllOverrides( T GlobalData::*field, const V &value )
+{
+	for (GlobalData *data = TheWritableGlobalData; data != nullptr; data = data->m_next)
+	{
+		data->*field = value;
+	}
+}
 
 // use TheGlobalData for all read-only accesses
 #if __cplusplus >= 201703L

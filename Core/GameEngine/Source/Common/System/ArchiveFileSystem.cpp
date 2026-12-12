@@ -965,6 +965,18 @@ ArchiveFile* ArchiveFileSystem::getArchiveFile(const AsciiString& filename, File
 	return range.get()->second;
 }
 
+AsciiString ArchiveFileSystem::getArchivePath(const AsciiString& filename, FileInstance instance) const
+{
+	ArchiveFile* archive = getArchiveFile(filename, instance);
+
+	if (archive == nullptr)
+	{
+		return AsciiString::TheEmptyString;
+	}
+
+	return archive->getName();
+}
+
 #if defined(GENONLINE)
 Bool ArchiveFileSystem::isGenOnlineMenuFile(const AsciiString& filename) const
 {

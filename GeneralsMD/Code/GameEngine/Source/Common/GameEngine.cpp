@@ -1200,6 +1200,7 @@ void GameEngine::update()
 			{
 				const long long aqClientStart = AdaptiveQuality::now();
 				TheGameClient->UPDATE();
+				TheFramePacer->setCaughtUpLogicFrames(0);
 				AdaptiveQuality::get().addOwn(AdaptiveQuality::now() - aqClientStart);
 			}
 			LocalApiLiveCamera();
@@ -1315,6 +1316,7 @@ void GameEngine::update()
 			}
 			AdaptiveQuality::get().addOwn(aqCatchUpStart - aqLogicStart);
 			AdaptiveQuality::get().addCatchUp(AdaptiveQuality::now() - aqCatchUpStart, caughtUp);
+			TheFramePacer->setCaughtUpLogicFrames(caughtUp);
 		}
 		else if (TheNetwork != nullptr && TheNetwork->isStalling())
 		{

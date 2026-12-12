@@ -508,7 +508,7 @@ static void chatFilterInit()
 
 // The Options menu pages. A control is looked up by its window name and every lookup tolerates a missing window, because the layouts of the two games differ.
 
-static const char *const optionTabs[] = { "Gameplay", "Controls", "Display", "Graphics", "Audio", "Interface", "Alerts", "Network" };
+static const char *const optionTabs[] = { "Gameplay", "Controls", "Display", "Graphics", "Audio", "Interface", "Network" };
 static const Int optionTabCount = static_cast<Int>(sizeof(optionTabs) / sizeof(optionTabs[0]));
 
 static GameWindow *optionControl(const std::string &name)
@@ -590,10 +590,9 @@ static const OptionText optionTexts[] =
 	{ "ButtonTabGraphics", L"GRAPHICS", nullptr, nullptr },
 	{ "ButtonTabAudio", L"AUDIO", nullptr, nullptr },
 	{ "ButtonTabInterface", L"INTERFACE", nullptr, nullptr },
-	{ "ButtonTabAlerts", L"ALERTS", nullptr, nullptr },
-	{ "ButtonTabNetwork", L"NETWORK", nullptr, nullptr },
+	{ "ButtonTabNetwork", L"ONLINE", nullptr, nullptr },
 
-	{ "SectionGameplay1", L"Commands", nullptr, nullptr },
+	{ "SectionGameplay1", L"Controls", nullptr, nullptr },
 	{ "SectionGameplay2", L"Observing", nullptr, nullptr },
 	{ "SectionGameplay3", L"Replays", nullptr, nullptr },
 	{ "SectionGameplay4", L"Camera", nullptr, nullptr },
@@ -610,7 +609,6 @@ static const OptionText optionTexts[] =
 	{ "SectionInterface2", L"Chat", nullptr, nullptr },
 	{ "SectionInterface3", L"Friend notifications", nullptr, nullptr },
 	{ "SectionInterface4", L"In game readouts", nullptr, nullptr },
-	{ "SectionInterface5", L"Observer notifications", nullptr, nullptr },
 	{ "SectionNetwork1", L"Generals Online", nullptr, nullptr },
 	{ "SectionNetwork2", L"LAN", nullptr, nullptr },
 
@@ -619,6 +617,8 @@ static const OptionText optionTexts[] =
 	{ "SliderTransitionSpeedLabel", L"Menu animation speed", "SliderTransitionSpeed", L"How fast menu windows slide in and out." },
 	{ "ComboBoxFpsLimitLabel", L"Frame rate limit", "ComboBoxFpsLimit", L"The most frames the game draws per second." },
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
+	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
+	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
 	{ "CheckVSyncLabel", L"VSync", "CheckVSync", L"Waits for the monitor refresh before each frame, which stops screen tearing but can add input delay. Windowed with antialiasing keeps it off." },
 	{ "CheckCursorFullscreenGameLabel", L"Fullscreen, in game", "CheckCursorFullscreenGame", L"Keeps the mouse cursor inside the game window." },
 	{ "CheckCursorFullscreenMenuLabel", L"Fullscreen, in menus", "CheckCursorFullscreenMenu", L"Keeps the mouse cursor inside the game window." },
@@ -627,8 +627,8 @@ static const OptionText optionTexts[] =
 	{ "ComboBoxJpegQualityLabel", L"JPEG quality", "ComboBoxJpegQuality", L"The quality of screenshots saved as JPEG." },
 	{ "SliderMoneyVolumeLabel", L"Money volume", "SliderMoneyVolume", L"The volume of the sound that plays while money is spent or earned." },
 	{ "CheckRightMouseScrollLabel", L"Right mouse scrolling", "CheckRightMouseScroll", L"Scrolls the view with the right mouse button when the alternate mouse mode is on." },
-	{ "CheckEdgeScrollFullscreenLabel", L"Edge scrolling, fullscreen", "CheckEdgeScrollFullscreen", L"Scrolls the view when the cursor touches the screen edge. Needs the cursor kept in the window in game, on the Display page." },
-	{ "CheckEdgeScrollWindowedLabel", L"Edge scrolling, windowed", "CheckEdgeScrollWindowed", L"Scrolls the view when the cursor touches the window edge. Needs the cursor kept in the window in game, on the Display page." },
+	{ "CheckEdgeScrollFullscreenLabel", L"Edge scrolling, fullscreen", "CheckEdgeScrollFullscreen", L"Scrolls the view when the cursor touches the screen edge. Needs the cursor kept in the window in game, further down this page." },
+	{ "CheckEdgeScrollWindowedLabel", L"Edge scrolling, windowed", "CheckEdgeScrollWindowed", L"Scrolls the view when the cursor touches the window edge. Needs the cursor kept in the window in game, further down this page." },
 	{ "SliderCameraRotateLabel", L"Rotation speed", "SliderCameraRotate", L"How fast the keyboard rotates the camera." },
 	{ "SliderCameraPitchLabel", L"Pitch speed", "SliderCameraPitch", L"How fast the keyboard tilts the camera." },
 	{ "SliderCameraZoomLabel", L"Zoom speed", "SliderCameraZoom", L"How fast the keyboard and the mouse wheel zoom the camera." },
@@ -726,14 +726,18 @@ static void optionTextsInit()
 			continue;
 		}
 		const std::string key = std::string("GUI:GenOnline") + entry.window;
-		const UnicodeString text = TheGameText->FETCH_OR_SUBSTITUTE(key.c_str(), entry.text);
-		if (std::string(entry.window).compare(0, 9, "ButtonTab") == 0)
+		// a label without a text here keeps the retail one of the layout
+		if (entry.text != nullptr)
 		{
-			GadgetButtonSetText(window, text);
-		}
-		else
-		{
-			GadgetStaticTextSetText(window, text);
+			const UnicodeString text = TheGameText->FETCH_OR_SUBSTITUTE(key.c_str(), entry.text);
+			if (std::string(entry.window).compare(0, 9, "ButtonTab") == 0)
+			{
+				GadgetButtonSetText(window, text);
+			}
+			else
+			{
+				GadgetStaticTextSetText(window, text);
+			}
 		}
 		if (entry.tooltip != nullptr)
 		{

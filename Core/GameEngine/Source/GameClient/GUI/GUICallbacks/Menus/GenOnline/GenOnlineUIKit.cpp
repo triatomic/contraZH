@@ -10,10 +10,12 @@
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/GadgetPushButton.h"
+#include "GameClient/GadgetStaticText.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/GenOnlineTextEntryEdit.h"
+#include "GameClient/HeaderTemplate.h"
 #include "GameClient/Image.h"
 #include "GameClient/Mouse.h"
 
@@ -58,7 +60,7 @@ void drawEntryHint(GameWindow *window, WinInstanceData *instData)
 	clip.hi.y = y + height;
 	hint->setClipRegion(&clip);
 	const Int textY = y + (height - TheWindowManager->winFontHeight(window->winGetFont())) / 2;
-	hint->draw(x + GameWindowManager::winScaleLayoutSize(7), textY, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)), GameMakeColor(0, 0, 0, 255));
+	hint->draw(x + GameWindowManager::winScaleLayoutSize(7), textY, GOUIColor(GOUICOLOR_DISABLED, GameMakeColor(96, 100, 120, 255)), GameMakeColor(0, 0, 0, 255));
 }
 
 void drawEntry(GameWindow *window, WinInstanceData *instData)
@@ -194,7 +196,7 @@ void GenOnlineDrawKitStripTab(Int x, Int y, Int width, Int height, Bool first, B
 {
 	const Int line = (std::max)(1, GadgetListBoxGetKitScrollLineWidth());
 	const Color frame = GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 55, 168, 255));
-	const Color edge = GOUIColor(GOUICOLOR_LINE_HILITE, GameMakeColor(98, 109, 250, 255));
+	const Color edge = GOUIColor(GOUICOLOR_LINE_HILITE, GameMakeColor(37, 52, 255, 255));
 	if (lit)
 	{
 		TheWindowManager->winFillRect(GameMakeColor(43, 52, 184, 96), 1.0f, x, y, x + width, y + height);
@@ -263,6 +265,27 @@ void GenOnlinePlayKitClick()
 	}
 }
 
+void GenOnlineMakeKitSectionLabel(GameWindow *label)
+{
+	if (label == nullptr)
+	{
+		return;
+	}
+	GameFont *font = TheHeaderTemplateManager->getFontFromTemplate("GOLabelSmall");
+	if (font != nullptr)
+	{
+		label->winSetFont(font);
+	}
+	label->winSetEnabledTextColors(GOUIColor(GOUICOLOR_MUTED, GameMakeColor(154, 163, 199, 255)), GameMakeColor(0, 0, 0, 255));
+	const UnicodeString text = GadgetStaticTextGetText(label);
+	UnicodeString upper;
+	for (Int i = 0; i < text.getLength(); ++i)
+	{
+		upper.concat((WideChar)towupper(text.getCharAt(i)));
+	}
+	GadgetStaticTextSetText(label, upper);
+}
+
 void GenOnlineMakeKitSearchField(GameWindow *entry, const UnicodeString &hint)
 {
 	if (entry == nullptr)
@@ -292,5 +315,26 @@ void GenOnlineSetKitTextEntryArt(GameWindow *entry)
 		entry->winSetEnabledImage(i, kitImage("TextEntryEnabled", pieces[i]));
 		entry->winSetDisabledImage(i, kitImage("TextEntryDisabled", pieces[i]));
 		entry->winSetHiliteImage(i, kitImage("TextEntryHilite", pieces[i]));
+	}
+}
+
+// GenOnline @tweak arcticdolphin 02/12/2026 The accept box is a thin kit frame with the kit tick and crown art, tinted from the theme, and a faint success tint for a ready player.
+void GenOnlineDrawReadyBox(Int left, Int top, Int box, Bool host, Bool ready)
+{
+	if (ready && !host)
+	{
+		UnsignedByte red, green, blue, alpha;
+		GameGetColorComponents(GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(56, 224, 122, 255)), &red, &green, &blue, &alpha);
+		TheWindowManager->winFillRect(GameMakeColor(red, green, blue, 48), 1.0f, left, top, left + box, top + box);
+	}
+	GadgetListBoxDrawKitFrame(GOUIColor(GOUICOLOR_LINE, GameMakeColor(47, 55, 168, 255)), left, top, box, box);
+
+	const char *glyphName = host ? "GOSetupCrown" : ready ? "GOSetupTick" : nullptr;
+	const Image *glyph = glyphName != nullptr ? TheMappedImageCollection->findImageByName(glyphName) : nullptr;
+	if (glyph != nullptr)
+	{
+		const Color tint = host ? GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)) : GOUIColor(GOUICOLOR_SUCCESS, GameMakeColor(56, 224, 122, 255));
+		const Int inset = (std::max)(1, box / 8);
+		TheDisplay->drawImage(glyph, left + inset, top + inset, left + box - inset, top + box - inset, tint);
 	}
 }

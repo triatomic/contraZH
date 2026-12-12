@@ -20,6 +20,7 @@
 
 // For miscellaneous game utility functions.
 
+class Object;
 class Player;
 typedef Int PlayerIndex;
 typedef Int Color;
@@ -40,6 +41,7 @@ void changeObservedPlayer(Player* player); ///< Change observed player during ga
 // any other player wearing it, such as a disguise, is found by the color itself. Client side only:
 // the result must never reach the game logic.
 Color getHouseColorForLocalView(Color color, const Player* owner);
+const Player* getApparentPlayer(const Object* obj, const Player* viewer); ///< The player a disguise or hidden garrison shows `viewer` as obj's owner. Null when obj shows its own color.
 void refreshHouseColors(); ///< Recolor every model and radar blip after HouseColorMode or the viewing player changed.
 void markRelationshipsChanged(); ///< Cheap, safe from the logic: basic house colors repaint on the next client frame.
 void updateHouseColors(); ///< Once per client frame: does the repaint markRelationshipsChanged asked for.

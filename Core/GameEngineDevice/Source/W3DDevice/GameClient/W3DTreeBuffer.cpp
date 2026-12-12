@@ -1675,8 +1675,9 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_TEXCOORDINDEX, 1);
 	// Draw all the trees.
 	DX8Wrapper::Apply_Render_State_Changes();
-	W3DShaderManager::setShroudTex(1);
+	const Int tintStage = W3DShaderManager::setShroudTex(1) ? 2 : 1;
 	DX8Wrapper::Apply_Render_State_Changes();
+	const Bool tinted = W3DShaderManager::setLightingModifierTint(tintStage);
 
 	if (m_dwTreeVertexShader) {
 		D3DMATRIX matProj, matView, matWorld;
@@ -1755,6 +1756,9 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		DX8Wrapper::Draw_Triangles(	0, m_curNumTreeIndices[bNdx]/3, 0,	m_curNumTreeVertices[bNdx]);
 	}
 
+	if (tinted) {
+		W3DShaderManager::clearLightingModifierTint(tintStage);
+	}
 	DX8Wrapper::Set_Vertex_Shader(DX8_FVF_XYZNDUV1);
 	DX8Wrapper::Set_Pixel_Shader(0);
 	DX8Wrapper::Invalidate_Cached_Render_States();	//code above mucks around with W3D states so make sure we reset

@@ -115,6 +115,10 @@ SpecialPowerModule::SpecialPowerModule( Thing *thing, const ModuleData *moduleDa
 
 	// we won't be able to use the power for X number of frames now
 
+#if defined(GENONLINE)
+	const SpecialPowerModuleData *md = (const SpecialPowerModuleData *)moduleData;
+
+#endif
 	// if we're pre-built, start counting down
 	if( !getObject()->getStatusBits().test( OBJECT_STATUS_UNDER_CONSTRUCTION ) )
 	{
@@ -124,7 +128,12 @@ SpecialPowerModule::SpecialPowerModule( Thing *thing, const ModuleData *moduleDa
 		{
 			startPowerRecharge();
 
+#if defined(GENONLINE)
+			// TheSuperHackers @bugfix Stubbjax 29/10/2026 Paused powers become ready when unpaused instead.
+			if (startsReady() && !md->m_startsPaused)
+#else
 			if (startsReady())
+#endif
 				m_availableOnFrame = TheGameLogic->getFrame();
 		}
 	}
@@ -132,7 +141,9 @@ SpecialPowerModule::SpecialPowerModule( Thing *thing, const ModuleData *moduleDa
 	// BUT NO MORE, NOW IT IS HANDLED IN PLAYER
 
 	// Some Special powers need to be activated by an Upgrade, so prevent the timer from going until then
+#if !defined(GENONLINE)
 	const SpecialPowerModuleData *md = (const SpecialPowerModuleData *)moduleData;
+#endif
 	if( md->m_startsPaused )
 		pauseCountdown( TRUE );
 

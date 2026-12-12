@@ -3,6 +3,13 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Clicks on a rebuilding GLA hole target the scaffold
+
+While a GLA hole rebuilds its structure, an order clicked on the hole goes to the scaffold
+around it. Before, the click counted as a ground click, so attack orders became move orders
+and object powers such as timed charges showed the invalid cursor. Clicks on your own or an
+ally's rebuilding hole still count as ground clicks. This changes how orders are issued.
+
 ## Scripted camera moves keep their length at any frame rate
 
 Scripted camera rotate, zoom and pitch moves take as long as the map script sets when
@@ -146,14 +153,6 @@ Black Lotus stops hacking when the target building is destroyed or reduced to a 
 She plays her cash hack completion line after each successful withdrawal.
 
 This changes the simulation and can change older replay playback. ([#252](https://github.com/triatomic/contraZH/issues/252))
-
-## The Demolisher keeps attacking after its first shot
-
-The Demolisher waits out the cooldown before starting its next wind-up. It keeps attacking
-while its order and target remain valid. The Omega Cannon still winds up before every prism
-shot.
-
-This changes the simulation and can change older replay playback. ([#244](https://github.com/triatomic/contraZH/issues/244))
 
 ## Force fire can target allied stealthed objects
 

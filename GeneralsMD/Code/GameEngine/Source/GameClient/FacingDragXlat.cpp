@@ -41,7 +41,8 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/TerrainLogic.h"
 
-static const Int FACING_DRAG_MIN_PIXELS = 20;	///< a shorter drag is a plain move
+static const Int FACING_DRAG_MIN_PIXELS = 20;	///< FacingDragThreshold when Options.ini has none
+static const Int FACING_DRAG_MAX_PIXELS = 60;	///< keeps a one-row drag possible
 
 //-------------------------------------------------------------------------------------------------
 FacingDragAction facingDragOnButton( FacingDragState &state, FacingDragButton button, Bool down, const ICoord2D &pos,
@@ -120,11 +121,18 @@ FacingDragTranslator::FacingDragTranslator() :
 	m_hotkeyHeld(FALSE),
 	m_blocking(FALSE),
 	m_style(0),
+	m_minPixels(FACING_DRAG_MIN_PIXELS),
 	m_anchorValid(FALSE)
 {
 	m_swallowClick[0] = m_swallowClick[1] = FALSE;
 	m_anchorWorld.zero();
 	OptionPreferences prefs;
+	OptionPreferences::const_iterator threshold = prefs.find( "FacingDragThreshold" );
+	const Int pixels = threshold != prefs.end() ? atoi( threshold->second.str() ) : 0;
+	if( pixels > 0 )
+	{
+		m_minPixels = pixels < FACING_DRAG_MAX_PIXELS ? pixels : FACING_DRAG_MAX_PIXELS;
+	}
 	OptionPreferences::const_iterator order = prefs.find( "FormationOrder" );
 	OptionPreferences::const_iterator wheels = prefs.find( "FormationWheels" );
 	OptionPreferences::const_iterator speed = prefs.find( "FormationSpeed" );
@@ -377,10 +385,15 @@ void FacingDragTranslator::giveOrder( const ICoord2D &releasePos )
 		msg->appendIntegerArgument( rows );
 		msg->appendIntegerArgument( (Int)m_style );
 	}
-	else
+	else if( m_hotkeyHeld )
 	{
 		GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_DO_MOVETO );
 		msg->appendLocationArgument( m_anchorWorld );
+	}
+	else
+	{
+		// a short mouse chord is most often two buttons hit by mistake
+		return;
 	}
 	pickAndPlayUnitVoiceResponse( TheInGameUI->getAllSelectedDrawables(), GameMessage::MSG_DO_MOVETO );
 }
@@ -389,7 +402,7 @@ void FacingDragTranslator::giveOrder( const ICoord2D &releasePos )
 // Long enough to be a facing drag: the angle to the cursor, and the rows for its distance on the ground.
 Bool FacingDragTranslator::computeFacing( const ICoord2D &cursor, Int moverCount, Real *angle, Int *rows ) const
 {
-	if( !m_anchorValid || !isFacingDragLongEnough( m_state.anchor, cursor, FACING_DRAG_MIN_PIXELS ) )
+	if( !m_anchorValid || !isFacingDragLongEnough( m_state.anchor, cursor, m_minPixels ) )
 	{
 		return FALSE;
 	}
@@ -407,11 +420,11 @@ Bool FacingDragTranslator::computeFacing( const ICoord2D &cursor, Int moverCount
 }
 
 //-------------------------------------------------------------------------------------------------
-// The movers at the chord; their ghosts come once the drag has a facing (the anchor ring meanwhile).
+// The movers at the chord; their ghosts come once the drag has a facing (the hold key's anchor ring meanwhile).
 void FacingDragTranslator::beginPreview()
 {
 	endPreview();
-	TheInGameUI->setFacingDragPreview( m_anchorValid, &m_anchorWorld, 0.0f, FALSE );
+	TheInGameUI->setFacingDragPreview( m_anchorValid && m_hotkeyHeld, &m_anchorWorld, 0.0f, FALSE );
 
 	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
 	for( DrawableListCIt it = selected->begin(); it != selected->end(); ++it )
@@ -451,7 +464,7 @@ void FacingDragTranslator::updatePreview( const ICoord2D &cursor )
 	Real angle = 0.0f;
 	Int rows = 1;
 	const Bool hasFacing = computeFacing( cursor, (Int)m_ghostObjects.size(), &angle, &rows );
-	TheInGameUI->setFacingDragPreview( m_anchorValid, &m_anchorWorld, angle, hasFacing );
+	TheInGameUI->setFacingDragPreview( m_anchorValid && ( m_hotkeyHeld || hasFacing ), &m_anchorWorld, angle, hasFacing );
 	if( !hasFacing )
 	{
 		destroyGhosts();

@@ -61,6 +61,7 @@
 
 #include "GameClient/Color.h"
 #include "GameClient/Water.h"
+#include "GameClient/GlobalLightingModifier.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
@@ -1095,6 +1096,14 @@ TextureClass *WaterRenderObjClass::getTerrainHeightTexture(Vector4 &mapping, Vec
 	return m_heightTexture;
 }
 
+// The terrain's lighting tint is drawn before the water, so the water scales its own light.
+static RGBColor Get_Lighting_Modifier_Scale()
+{
+	RGBColor mul, add;
+	GlobalLightingModifierManager::get().computeCombined(mul, add);
+	return mul;
+}
+
 // The hex cells' 1 / spacing, weight exponent, shift and twice the tangent of half the widest turn, 170 degrees, as the shaders take them.
 static Vector4 Get_Hex_Params()
 {
@@ -1347,7 +1356,8 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	// The map's whole light colours the glint, sparkles and skybox, since some maps light mostly by ambient and tint a dim sun.
 	const RGBColor &sunDiffuse = TheGlobalData->m_terrainDiffuse[0];
 	const RGBColor &ambient = TheGlobalData->m_terrainAmbient[0];
-	const Vector3 sceneLight(WWMath::Clamp(ambient.red + sunDiffuse.red), WWMath::Clamp(ambient.green + sunDiffuse.green), WWMath::Clamp(ambient.blue + sunDiffuse.blue));
+	const RGBColor lightScale = Get_Lighting_Modifier_Scale();
+	const Vector3 sceneLight(WWMath::Clamp((ambient.red + sunDiffuse.red) * lightScale.red), WWMath::Clamp((ambient.green + sunDiffuse.green) * lightScale.green), WWMath::Clamp((ambient.blue + sunDiffuse.blue) * lightScale.blue));
 	const Real specular = TheWaterTransparency->m_shaderWaterSpecular;
 	const Vector4 sunColor(sceneLight.X * specular, sceneLight.Y * specular, sceneLight.Z * specular, WATER_FOAM_REACH);
 	// The ps_3_0 builds draw rivers always, and standing water unless the swell takes it.
@@ -4048,7 +4058,12 @@ void WaterRenderObjClass::update()
 	reloadEditedIni();
 
 	// TheSuperHackers @tweak The water movement time step is now decoupled from the render update.
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 09/12/2026 The water steps are authored per base frame.
+	Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio() / (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 	Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+#endif
 
 	// Uncapped logic speeds the water up with the fps, so there WaterAnimationFps moves it at most a logic frame per step.
 	const Bool logicUncapped = TheFramePacer->getActualLogicTimeScaleFps() >= RenderFpsPreset::UncappedFpsValue;
@@ -5692,6 +5707,11 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 		}
 	}
 
+	const RGBColor lightScale = Get_Lighting_Modifier_Scale();
+	shadeR *= lightScale.red;
+	shadeG *= lightScale.green;
+	shadeB *= lightScale.blue;
+
 	Int diffuse=REAL_TO_INT(shadeB) | (REAL_TO_INT(shadeG) << 8) | (REAL_TO_INT(shadeR) << 16);
 
 	//Keep diffuse from lighting calculations but substitute custom alpha
@@ -5989,6 +6009,11 @@ Int WaterRenderObjClass::standingWaterDiffuse() const
 			shadeB=255;
 		}
 	}
+
+	const RGBColor lightScale = Get_Lighting_Modifier_Scale();
+	shadeR *= lightScale.red;
+	shadeG *= lightScale.green;
+	shadeB *= lightScale.blue;
 
 	Int diffuse=REAL_TO_INT(shadeB) | (REAL_TO_INT(shadeG) << 8) | (REAL_TO_INT(shadeR) << 16);
 

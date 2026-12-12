@@ -1867,7 +1867,8 @@ static const UIFontSubstituteStruct UIFontSubstitutes[] =
 {
 	{ "Arial", "IBM Plex Sans", FW_NORMAL },
 	{ "Times New Roman", "IBM Plex Sans", FW_NORMAL },
-	{ "Generals", "IBM Plex Sans Cond SmBld", FW_SEMIBOLD },
+	// Retail draws Generals as Arial squeezed to nine tenths, whose stems and width the regular face matches.
+	{ "Generals", "IBM Plex Sans", FW_NORMAL },
 };
 
 static const char * const UIFontBoldFace = "IBM Plex Sans";

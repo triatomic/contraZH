@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Lib/BaseType.h"
+#include "Common/UnicodeString.h"
 #include "GameClient/GameWindowManager.h"
 
 class GameWindow;
@@ -41,7 +42,7 @@ Bool GenOnlineTextEntryGetSelection( GameWindow *window, Int &from, Int &to );
 // Drops the selection, for a field that loses the typing focus or takes text from its owner.
 void GenOnlineTextEntryClearSelection( GameWindow *window );
 
-// Handles a press on the field: puts the caret where it landed, or empties the field from the clear button.
+// Handles a press on the field: puts the caret where it landed, or empties or resets the field from its button.
 void GenOnlineTextEntryMouseDown( GameWindow *window, Int mouseX, Int mouseY );
 
 // Carries the selection to where the mouse was dragged. Returns TRUE when the drag belongs to this field.

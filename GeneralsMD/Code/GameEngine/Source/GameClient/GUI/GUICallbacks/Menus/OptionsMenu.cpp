@@ -217,6 +217,7 @@ static GameWindow *   buttonMainBack              = nullptr;
 static GameWindow *   buttonMainDefaults          = nullptr;
 
 static GameWindow *   comboBoxHealthBars          = nullptr;
+static GameWindow *   comboBoxHealthBarColor      = nullptr;
 static GameWindow *   comboBoxAlliedDecals        = nullptr;
 static GameWindow *   comboBoxHouseColors         = nullptr;
 static GameWindow *   comboBoxInterfaceStyle      = nullptr;
@@ -322,6 +323,8 @@ static const CursorCaptureMode CursorCapturePresets[] =
 };
 static const Int DefaultTimeFontSize = 8;
 static_assert( ARRAY_SIZE(HealthBarModeNames) == HealthBarDisplayMode_Count, "HealthBarModeNames out of date" );
+static const char *const HealthBarColorModeNames[] = { "Default", "HouseColor" };
+static_assert( ARRAY_SIZE(HealthBarColorModeNames) == HealthBarColorMode_Count, "HealthBarColorModeNames out of date" );
 static const char *const AlliedDecalModeNames[] = { "Hidden", "House", "Army" };
 static_assert( ARRAY_SIZE(AlliedDecalModeNames) == AlliedDecalMode_Count, "AlliedDecalModeNames out of date" );
 static const char *const HouseColorModeNames[] = { "Default", "Basic" };
@@ -830,6 +833,7 @@ static void populateGameOptions()
 	}
 
 	setComboPos( comboBoxHealthBars, pref->getHealthBarDisplayMode() );
+	setComboPos( comboBoxHealthBarColor, pref->getHealthBarColorMode() );
 	setComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() );
 	setComboPos( comboBoxHouseColors, pref->getHouseColorMode() );
 	setComboPos( comboBoxInterfaceStyle, TheArchiveFileSystem->getInterfaceStyle() );
@@ -900,6 +904,7 @@ static void setGameOptionsDefaults()
 	}
 
 	setComboPos( comboBoxHealthBars, HealthBarDisplayMode_Default );
+	setComboPos( comboBoxHealthBarColor, HealthBarColorMode_Default );
 	setComboPos( comboBoxAlliedDecals, AlliedDecalMode_Default );
 	setComboPos( comboBoxHouseColors, HouseColorMode_Default );
 	setComboPos( comboBoxBuildTimers, BuildTimerDisplayMode_Default );
@@ -1134,13 +1139,13 @@ static void saveOptions()
 	if( GadgetCheckBoxIsChecked( checkLanguageFilter ) )
 	{
 			//GadgetCheckBoxSetChecked( checkLanguageFilter, true);
-			TheWritableGlobalData->m_languageFilterPref = true;
+			GlobalData::setInAllOverrides( &GlobalData::m_languageFilterPref, true );
 			(*pref)["LanguageFilter"] = "true";
 	}
 	else
 	{
 			//GadgetCheckBoxSetChecked( checkLanguageFilter, false);
-			TheWritableGlobalData->m_languageFilterPref = false;
+			GlobalData::setInAllOverrides( &GlobalData::m_languageFilterPref, false );
 			(*pref)["LanguageFilter"] = "false";
 	}
 #endif
@@ -1160,43 +1165,43 @@ static void saveOptions()
 				prefString.format("%d",val);
 				(*pref)["TextureReduction"] = prefString;
 
-				TheWritableGlobalData->m_textureReductionFactor = val;
+				GlobalData::setInAllOverrides( &GlobalData::m_textureReductionFactor, val );
 				TheGameClient->setTextureLOD(val);
 		}
 
-		TheWritableGlobalData->m_useShadowVolumes = GadgetCheckBoxIsChecked( check3DShadows );
+		GlobalData::setInAllOverrides( &GlobalData::m_useShadowVolumes, GadgetCheckBoxIsChecked( check3DShadows ) );
 		(*pref)["UseShadowVolumes"] = TheWritableGlobalData->m_useShadowVolumes ? "yes" : "no";
 
-		TheWritableGlobalData->m_useShadowDecals = GadgetCheckBoxIsChecked( check2DShadows );
+		GlobalData::setInAllOverrides( &GlobalData::m_useShadowDecals, GadgetCheckBoxIsChecked( check2DShadows ) );
 		(*pref)["UseShadowDecals"] = TheWritableGlobalData->m_useShadowDecals ? "yes" : "no";
 
-		TheWritableGlobalData->m_useCloudMap = GadgetCheckBoxIsChecked( checkCloudShadows );
+		GlobalData::setInAllOverrides( &GlobalData::m_useCloudMap, GadgetCheckBoxIsChecked( checkCloudShadows ) );
 		(*pref)["UseCloudMap"] = TheGlobalData->m_useCloudMap ? "yes" : "no";
 
-		TheWritableGlobalData->m_useLightMap = GadgetCheckBoxIsChecked( checkGroundLighting );
+		GlobalData::setInAllOverrides( &GlobalData::m_useLightMap, GadgetCheckBoxIsChecked( checkGroundLighting ) );
 		(*pref)["UseLightMap"] = TheGlobalData->m_useLightMap ? "yes" : "no";
 
-		TheWritableGlobalData->m_showSoftWaterEdge = GadgetCheckBoxIsChecked( checkSmoothWater );
+		GlobalData::setInAllOverrides( &GlobalData::m_showSoftWaterEdge, GadgetCheckBoxIsChecked( checkSmoothWater ) );
 		(*pref)["ShowSoftWaterEdge"] = TheGlobalData->m_showSoftWaterEdge ? "yes" : "no";
 
-		TheWritableGlobalData->m_useDrawModuleLOD = !GadgetCheckBoxIsChecked( checkExtraAnimations );
-		TheWritableGlobalData->m_useTreeSway = !TheWritableGlobalData->m_useDrawModuleLOD;	//borrow same setting.
+		GlobalData::setInAllOverrides( &GlobalData::m_useDrawModuleLOD, !GadgetCheckBoxIsChecked( checkExtraAnimations ) );
+		GlobalData::setInAllOverrides( &GlobalData::m_useTreeSway, !TheWritableGlobalData->m_useDrawModuleLOD );	//borrow same setting.
 		(*pref)["ExtraAnimations"] = TheGlobalData->m_useDrawModuleLOD ? "no" : "yes";
 
-		TheWritableGlobalData->m_enableDynamicLOD = !GadgetCheckBoxIsChecked( checkNoDynamicLod );
+		GlobalData::setInAllOverrides( &GlobalData::m_enableDynamicLOD, !GadgetCheckBoxIsChecked( checkNoDynamicLod ) );
 		(*pref)["DynamicLOD"] = TheGlobalData->m_enableDynamicLOD ? "yes" : "no";
 
-		TheWritableGlobalData->m_useHeatEffects = GadgetCheckBoxIsChecked( checkHeatEffects );
+		GlobalData::setInAllOverrides( &GlobalData::m_useHeatEffects, GadgetCheckBoxIsChecked( checkHeatEffects ) );
 		(*pref)["HeatEffects"] = TheGlobalData->m_useHeatEffects ? "yes" : "no";
 
 		// Never write this out
 		//TheWritableGlobalData->m_useFpsLimit = !GadgetCheckBoxIsChecked( checkUnlockFps );
 		//(*pref)["FPSLimit"] = TheGlobalData->m_useFpsLimit ? "yes" : "no";
 
-		TheWritableGlobalData->m_enableBehindBuildingMarkers = GadgetCheckBoxIsChecked( checkBuildingOcclusion );
+		GlobalData::setInAllOverrides( &GlobalData::m_enableBehindBuildingMarkers, GadgetCheckBoxIsChecked( checkBuildingOcclusion ) );
 		(*pref)["BuildingOcclusion"] = TheWritableGlobalData->m_enableBehindBuildingMarkers ? "yes" : "no";
 
-		TheWritableGlobalData->m_useTrees = GadgetCheckBoxIsChecked( checkProps);
+		GlobalData::setInAllOverrides( &GlobalData::m_useTrees, GadgetCheckBoxIsChecked( checkProps) );
 		(*pref)["ShowTrees"] = TheWritableGlobalData->m_useTrees ? "yes" : "no";
 
  		//-------------------------------------------------------------------------------------------------
@@ -1209,14 +1214,14 @@ static void saveOptions()
 				prefString.format("%d",val);
 				(*pref)["MaxParticleCount"] = prefString;
 
-				TheWritableGlobalData->m_maxParticleCount = val;
+				GlobalData::setInAllOverrides( &GlobalData::m_maxParticleCount, val );
 		}
 	}
 
 	// Written only once changed, so an untouched Options.ini keeps vsync on in fullscreen and off in a window.
 	if (checkVSync != nullptr && GadgetCheckBoxIsChecked( checkVSync ) != (Bool)WW3D::Is_VSync_On())
 	{
-		TheWritableGlobalData->m_vsync = GadgetCheckBoxIsChecked( checkVSync ) ? 1 : 0;
+		GlobalData::setInAllOverrides( &GlobalData::m_vsync, GadgetCheckBoxIsChecked( checkVSync ) ? 1 : 0 );
 		(*pref)["VSync"] = TheGlobalData->m_vsync ? "yes" : "no";
 		WW3D::Set_VSync_Mode( TheGlobalData->m_vsync );
 	}
@@ -1232,7 +1237,7 @@ static void saveOptions()
 		const Bool levelChanged = TheGameLODManager->setStaticLODLevel((StaticGameLODLevel)index);
 		if (TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL)
 		{
-			TheWritableGlobalData->m_useFpsLimit = fpsLimit;
+			GlobalData::setInAllOverrides( &GlobalData::m_useFpsLimit, fpsLimit );
 		}
 
 		if (levelChanged)
@@ -1261,7 +1266,7 @@ static void saveOptions()
 		if (index>=0 && TheGlobalData)
 		{
 			ip = (UnsignedInt)(uintptr_t)GadgetComboBoxGetItemData(comboBoxLANIP, index);
-			TheWritableGlobalData->m_defaultIP = ip;
+			GlobalData::setInAllOverrides( &GlobalData::m_defaultIP, ip );
 			pref->setLANIPAddress(ip);
 		}
 	}
@@ -1289,7 +1294,7 @@ static void saveOptions()
 		if (portOverride < 0 || portOverride > 65535)
 			portOverride = 0;
 		if (TheGlobalData->m_firewallPortOverride != portOverride)
-		{	TheWritableGlobalData->m_firewallPortOverride = portOverride;
+		{	GlobalData::setInAllOverrides( &GlobalData::m_firewallPortOverride, portOverride );
 		    aStr.format("%d", portOverride);
 			(*pref)["FirewallPortOverride"] = aStr;
 		}
@@ -1314,7 +1319,7 @@ static void saveOptions()
 			mode = (Int)WW3D::Get_MSAA_Mode();
 		}
 
-		TheWritableGlobalData->m_antiAliasLevel = mode;
+		GlobalData::setInAllOverrides( &GlobalData::m_antiAliasLevel, mode );
     AsciiString prefString;
 		prefString.format("%d", mode);
 		(*pref)["AntiAliasing"] = prefString;
@@ -1330,7 +1335,7 @@ static void saveOptions()
 
 		// W3DDisplay only pushes this at init, so a menu change has to reach the renderer here
 		WW3D::Set_Texture_Filter( val );
-		TheWritableGlobalData->m_textureFilteringMode = val;
+		GlobalData::setInAllOverrides( &GlobalData::m_textureFilteringMode, val );
 		AsciiString prefString;
 		prefString = TextureFilterClass::TextureFilterModeString[val];
 		(*pref)["TextureFilter"] = prefString;
@@ -1344,7 +1349,7 @@ static void saveOptions()
 		val = clamp((int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, val, (int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X);
 
 		WW3D::Set_Anisotropy_Level( val );
-		TheWritableGlobalData->m_textureAnisotropyLevel = val;
+		GlobalData::setInAllOverrides( &GlobalData::m_textureAnisotropyLevel, val );
 		AsciiString prefString;
 		prefString.format("%d", val);
 		(*pref)["AnisotropyLevel"] = prefString;
@@ -1353,20 +1358,20 @@ static void saveOptions()
 
 	//-------------------------------------------------------------------------------------------------
 	// mouse mode
-	TheWritableGlobalData->m_useAlternateMouse = GadgetCheckBoxIsChecked(checkAlternateMouse);
+	GlobalData::setInAllOverrides( &GlobalData::m_useAlternateMouse, GadgetCheckBoxIsChecked(checkAlternateMouse) );
 	(*pref)["UseAlternateMouse"] = TheWritableGlobalData->m_useAlternateMouse ? "yes" : "no";
 
 	// TheSuperHackers @todo Add check box ?
 	{
 		Bool useRightMouseScrollWithAlternateMouse = pref->getRightMouseScrollWithAlternateMouseEnabled();
 		(*pref)["UseRightMouseScrollWithAlternateMouse"] = useRightMouseScrollWithAlternateMouse ? "yes" : "no";
-		TheWritableGlobalData->m_useRightMouseScrollWithAlternateMouse = useRightMouseScrollWithAlternateMouse;
+		GlobalData::setInAllOverrides( &GlobalData::m_useRightMouseScrollWithAlternateMouse, useRightMouseScrollWithAlternateMouse );
 	}
 
-	TheWritableGlobalData->m_clientRetaliationModeEnabled = GadgetCheckBoxIsChecked(checkRetaliation);
+	GlobalData::setInAllOverrides( &GlobalData::m_clientRetaliationModeEnabled, GadgetCheckBoxIsChecked(checkRetaliation) );
 	(*pref)["Retaliation"] = TheWritableGlobalData->m_clientRetaliationModeEnabled? "yes" : "no";
 
-	TheWritableGlobalData->m_doubleClickAttackMove = GadgetCheckBoxIsChecked( checkDoubleClickAttackMove );
+	GlobalData::setInAllOverrides( &GlobalData::m_doubleClickAttackMove, GadgetCheckBoxIsChecked( checkDoubleClickAttackMove ) );
 	(*pref)["UseDoubleClickAttackMove"] = TheWritableGlobalData->m_doubleClickAttackMove ? "yes" : "no";
 
 	{
@@ -1403,7 +1408,7 @@ static void saveOptions()
 	{
 		Bool enabled = pref->getPlayerObserverEnabled();
 		(*pref)["PlayerObserverEnabled"] = enabled ? "yes" : "no";
-		TheWritableGlobalData->m_enablePlayerObserver = enabled;
+		GlobalData::setInAllOverrides( &GlobalData::m_enablePlayerObserver, enabled );
 	}
 
 	// TheSuperHackers @todo Add checkbox ?
@@ -1418,7 +1423,7 @@ static void saveOptions()
 	val = GadgetSliderGetPosition(sliderScrollSpeed);
 	if(val > 0)
 	{
-		TheWritableGlobalData->m_keyboardScrollFactor = val/100.0f;
+		GlobalData::setInAllOverrides( &GlobalData::m_keyboardScrollFactor, val/100.0f );
 		DEBUG_LOG(("Scroll Speed val %d, keyboard scroll factor %f", val, TheGlobalData->m_keyboardScrollFactor));
 		AsciiString prefString;
 		prefString.format("%d", val);
@@ -1445,6 +1450,7 @@ static void saveOptions()
 		if (mode != GAME_LAN && mode != GAME_INTERNET)
 		{
 			const Real height = pref->getMaxCameraHeight();
+			// A plain write: the height can be this map's own default, which must not reach other maps.
 			TheWritableGlobalData->m_maxCameraHeight = height;
 			if (TheTacticalView && TheGameLogic->isInGame() && mode != GAME_SHELL)
 			{
@@ -1460,36 +1466,40 @@ static void saveOptions()
 	{
 		Int idx = clamp( 0, getComboPos( comboBoxHealthBars, pref->getHealthBarDisplayMode() ), (Int)HealthBarDisplayMode_Count - 1 );
 		(*pref)["HealthBarDisplayMode"] = HealthBarModeNames[idx];
-		TheWritableGlobalData->m_healthBarDisplayMode = idx;
+		GlobalData::setInAllOverrides( &GlobalData::m_healthBarDisplayMode, idx );
+
+		idx = clamp( 0, getComboPos( comboBoxHealthBarColor, pref->getHealthBarColorMode() ), (Int)HealthBarColorMode_Count - 1 );
+		(*pref)["HealthBarColor"] = HealthBarColorModeNames[idx];
+		GlobalData::setInAllOverrides( &GlobalData::m_healthBarColorMode, idx );
 
 		idx = clamp( 0, getComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() ), (Int)AlliedDecalMode_Count - 1 );
 		(*pref)["AlliedDecalMode"] = AlliedDecalModeNames[idx];
-		TheWritableGlobalData->m_alliedDecalMode = idx;
+		GlobalData::setInAllOverrides( &GlobalData::m_alliedDecalMode, idx );
 
 		// TheSuperHackers @feature A changed HouseColorMode recolors what is already on the map.
 		idx = clamp( 0, getComboPos( comboBoxHouseColors, pref->getHouseColorMode() ), (Int)HouseColorMode_Count - 1 );
 		(*pref)["HouseColorMode"] = HouseColorModeNames[idx];
 		if( TheGlobalData->m_houseColorMode != idx )
 		{
-			TheWritableGlobalData->m_houseColorMode = idx;
+			GlobalData::setInAllOverrides( &GlobalData::m_houseColorMode, idx );
 			rts::refreshHouseColors();
 		}
 
 		idx = clamp( 0, getComboPos( comboBoxBuildTimers, pref->getBuildTimerDisplayMode() ), (Int)BuildTimerDisplayMode_Count - 1 );
 		(*pref)["BuildTimerDisplayMode"] = BuildTimerModeNames[idx];
-		TheWritableGlobalData->m_buildTimerDisplayMode = idx;
+		GlobalData::setInAllOverrides( &GlobalData::m_buildTimerDisplayMode, idx );
 
 		idx = clamp( 0, getComboPos( comboBoxActionLines, pref->getActionLineMode() ), (Int)ActionLineMode_Count - 1 );
 		(*pref)["ActionLines"] = ActionLineModeNames[idx];
-		TheWritableGlobalData->m_actionLineMode = idx;
+		GlobalData::setInAllOverrides( &GlobalData::m_actionLineMode, idx );
 
 		idx = clamp( 0, getComboPos( comboBoxCastMode, pref->getCastMode() ), (Int)CastMode_Count - 1 );
 		(*pref)["CastMode"] = CastModeNames[idx];
-		TheWritableGlobalData->m_castMode = idx;
+		GlobalData::setInAllOverrides( &GlobalData::m_castMode, idx );
 
 		idx = clamp( 0, getComboPos( comboBoxVoiceIndicator, pref->getVoiceIndicatorMode() ), (Int)VoiceIndicatorMode_Count - 1 );
 		(*pref)["VoiceIndicator"] = VoiceIndicatorModeNames[idx];
-		TheWritableGlobalData->m_voiceIndicatorMode = idx;
+		GlobalData::setInAllOverrides( &GlobalData::m_voiceIndicatorMode, idx );
 
 		const Int savedPathTracing = pref->getPathTracingMode();
 		const Bool hadSidePowers = TheGlobalData->m_sidePowers;
@@ -1498,7 +1508,7 @@ static void saveOptions()
 			const BoolOption &option = BoolOptions[i];
 			const Bool on = getCheck( *option.check, (pref->*option.read)() );
 			(*pref)[option.prefKey] = on ? "yes" : "no";
-			TheWritableGlobalData->*option.field = on;
+			GlobalData::setInAllOverrides( option.field, on );
 		}
 		if (TheControlBar && hadSidePowers != TheGlobalData->m_sidePowers)
 		{
@@ -1523,8 +1533,8 @@ static void saveOptions()
 				mode = clamp( 0, getComboPos( comboBoxPathTracing, savedPathTracing ), (Int)ARRAY_SIZE(PathTracingModeNames) - 1 );
 			}
 			(*pref)["PathTracing"] = PathTracingModeNames[mode];
-			TheWritableGlobalData->m_usePathTracing = mode != 0;
-			TheWritableGlobalData->m_pathTracingFast = mode == 2;
+			GlobalData::setInAllOverrides( &GlobalData::m_usePathTracing, mode != 0 );
+			GlobalData::setInAllOverrides( &GlobalData::m_pathTracingFast, mode == 2 );
 		}
 		WW3D::Set_Low_Latency( TheGlobalData->m_lowLatency != FALSE );
 		const Bool veterancyLevel = getCheck( checkVeterancyLevel, pref->getBool( "VeterancyLevel", FALSE ) );
@@ -1537,7 +1547,7 @@ static void saveOptions()
 		// the radar caches this when it is created, so it waits for the next launch
 		const Bool large = getCheck( checkLargeBlips, pref->getRadarBlipSize() == RadarBlipSize_Large );
 		(*pref)["BlipSize"] = large ? "Large" : "Small";
-		TheWritableGlobalData->m_radarBlipSize = large ? RadarBlipSize_Large : RadarBlipSize_Small;
+		GlobalData::setInAllOverrides( &GlobalData::m_radarBlipSize, large ? RadarBlipSize_Large : RadarBlipSize_Small );
 
 		// a hand-written layout stays until the player picks a preset
 		const AsciiString storedLayout = pref->getGridHotkeyLayout();
@@ -1546,7 +1556,7 @@ static void saveOptions()
 		if (comboBoxGridHotkeyLayout && (idx != storedIdx || storedLayout.compareNoCase( GridHotkeyLayouts[storedIdx] ) == 0))
 		{
 			(*pref)["GridHotkeyLayout"] = GridHotkeyLayouts[idx];
-			TheWritableGlobalData->m_gridHotkeyLayout = GridHotkeyLayouts[idx];
+			GlobalData::setInAllOverrides( &GlobalData::m_gridHotkeyLayout, GridHotkeyLayouts[idx] );
 		}
 
 		// The command bar bakes the hotkeys in when it fills, so make it fill again
@@ -1555,26 +1565,26 @@ static void saveOptions()
 			TheControlBar->markUIDirty();
 		}
 
-		TheWritableGlobalData->m_keyboardOverlayColor = saveColorEntries( "KeyboardOverlay", GameMakeColor( 255, 255, 255, 255 ),
-			textEntryKeyboardOverlayRed, textEntryKeyboardOverlayGreen, textEntryKeyboardOverlayBlue, nullptr );
-		TheWritableGlobalData->m_keyboardOverlayBackdropColor = saveColorEntries( "KeyboardOverlayBackdrop", GameMakeColor( 0, 0, 0, 128 ),
-			textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity );
+		GlobalData::setInAllOverrides( &GlobalData::m_keyboardOverlayColor, saveColorEntries( "KeyboardOverlay", GameMakeColor( 255, 255, 255, 255 ),
+			textEntryKeyboardOverlayRed, textEntryKeyboardOverlayGreen, textEntryKeyboardOverlayBlue, nullptr ) );
+		GlobalData::setInAllOverrides( &GlobalData::m_keyboardOverlayBackdropColor, saveColorEntries( "KeyboardOverlayBackdrop", GameMakeColor( 0, 0, 0, 128 ),
+			textEntryKeyboardOverlayBackdropRed, textEntryKeyboardOverlayBackdropGreen, textEntryKeyboardOverlayBackdropBlue, textEntryKeyboardOverlayBackdropOpacity ) );
 
 		const Int percent = getIntControl( controlBloomStrength, 0, 100, bloomPercent( pref->getBloomStrength() ) );
 		AsciiString prefString;
 		prefString.format( "%.2f", percent / 100.0f );
 		(*pref)["BloomStrength"] = prefString;
-		TheWritableGlobalData->m_bloomStrength = percent / 100.0f;
+		GlobalData::setInAllOverrides( &GlobalData::m_bloomStrength, percent / 100.0f );
 
 		const Int threshold = getIntControl( controlBloomThreshold, 0, 100, bloomPercent( pref->getBloomThreshold() ) );
 		prefString.format( "%.2f", threshold / 100.0f );
 		(*pref)["BloomThreshold"] = prefString;
-		TheWritableGlobalData->m_bloomThreshold = threshold / 100.0f;
+		GlobalData::setInAllOverrides( &GlobalData::m_bloomThreshold, threshold / 100.0f );
 
 		const Int size = getIntControl( controlBloomSize, 25, 400, bloomPercent( pref->getBloomSize() ) );
 		prefString.format( "%.2f", size / 100.0f );
 		(*pref)["BloomSize"] = prefString;
-		TheWritableGlobalData->m_bloomSize = size / 100.0f;
+		GlobalData::setInAllOverrides( &GlobalData::m_bloomSize, size / 100.0f );
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1585,7 +1595,7 @@ static void saveOptions()
 		AsciiString prefString;
 		prefString.format( "%d", resolution );
 		(*pref)["ShadowMapResolution"] = prefString;
-		TheWritableGlobalData->m_shadowMapResolution = resolution;
+		GlobalData::setInAllOverrides( &GlobalData::m_shadowMapResolution, resolution );
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1600,7 +1610,7 @@ static void saveOptions()
 			WW3D::Set_Super_Sampling( percent );
 			WW3D::Set_Render_Device( -1, -1, -1, -1, -1, false, true, true );
 			percent = WW3D::Get_Super_Sampling();
-			TheWritableGlobalData->m_antiAliasLevel = (UnsignedInt)WW3D::Get_MSAA_Mode();
+			GlobalData::setInAllOverrides( &GlobalData::m_antiAliasLevel, (UnsignedInt)WW3D::Get_MSAA_Mode() );
 		}
 		if (saved)
 		{
@@ -1608,7 +1618,7 @@ static void saveOptions()
 			prefString.format( "%d", percent );
 			(*pref)["SuperSampling"] = prefString;
 		}
-		TheWritableGlobalData->m_superSampling = percent;
+		GlobalData::setInAllOverrides( &GlobalData::m_superSampling, percent );
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1724,7 +1734,7 @@ static void saveOptions()
  		(*pref)["Gamma"] = prefString;
 
 		if (TheGlobalData->m_displayGamma != gammaval)
-		{	TheWritableGlobalData->m_displayGamma = gammaval;
+		{	GlobalData::setInAllOverrides( &GlobalData::m_displayGamma, gammaval );
 			TheDisplay->setGamma(TheGlobalData->m_displayGamma,0.0f, 1.0f, FALSE);
 		}
  	}
@@ -1759,7 +1769,7 @@ static void saveOptions()
 		AsciiString prefString;
 		prefString.format("%d", val);
 		(*pref)["SystemTimeFontSize"] = prefString;
-		TheWritableGlobalData->m_systemTimeFontSize = val;
+		GlobalData::setInAllOverrides( &GlobalData::m_systemTimeFontSize, val );
 		TheInGameUI->refreshSystemTimeResources();
 	}
 
@@ -1771,7 +1781,7 @@ static void saveOptions()
 		AsciiString prefString;
 		prefString.format("%d", val);
 		(*pref)["GameTimeFontSize"] = prefString;
-		TheWritableGlobalData->m_gameTimeFontSize = val;
+		GlobalData::setInAllOverrides( &GlobalData::m_gameTimeFontSize, val );
 		TheInGameUI->refreshGameTimeResources();
 	}
 
@@ -1804,7 +1814,7 @@ static void saveOptions()
 		AsciiString prefString;
 		prefString = show ? "yes" : "no";
 		(*pref)["ShowMoneyPerMinute"] = prefString;
-		TheWritableGlobalData->m_showMoneyPerMinute = show;
+		GlobalData::setInAllOverrides( &GlobalData::m_showMoneyPerMinute, show );
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1814,7 +1824,7 @@ static void saveOptions()
 		AsciiString prefString;
 		prefString.format("%g", speed);
 		(*pref)["GameWindowTransitionSpeedMultiplier"] = prefString;
-		TheWritableGlobalData->m_gameWindowTransitionSpeedMultiplier = speed;
+		GlobalData::setInAllOverrides( &GlobalData::m_gameWindowTransitionSpeedMultiplier, speed );
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -1824,7 +1834,7 @@ static void saveOptions()
 		AsciiString prefString;
 		prefString.format("%d", quality);
 		(*pref)["JpegQuality"] = prefString;
-		TheWritableGlobalData->m_jpegQuality = quality;
+		GlobalData::setInAllOverrides( &GlobalData::m_jpegQuality, quality );
 	}
 
 #if defined(GENONLINE)
@@ -1880,13 +1890,13 @@ static void saveOptions()
 		if (TheGlobalData->m_xResolution != xres || TheGlobalData->m_yResolution != yres || windowed != TheDisplay->getWindowed() || framed != TheGlobalData->m_windowed)
 		{
 			// the window frame follows m_windowed, so it must change before the mode does
-			TheWritableGlobalData->m_windowed = framed;
+			GlobalData::setInAllOverrides( &GlobalData::m_windowed, framed );
 			if (TheDisplay->setDisplayMode(xres,yres,bitDepth,windowed))
 			{
 				dispChanged = TRUE;
-				TheWritableGlobalData->m_xResolution = xres;
-				TheWritableGlobalData->m_yResolution = yres;
-				TheWritableGlobalData->m_borderlessWindow = borderless;
+				GlobalData::setInAllOverrides( &GlobalData::m_xResolution, xres );
+				GlobalData::setInAllOverrides( &GlobalData::m_yResolution, yres );
+				GlobalData::setInAllOverrides( &GlobalData::m_borderlessWindow, borderless );
 				(*pref)["BorderlessWindow"] = borderless ? "yes" : "no";
 				(*pref)["Windowed"] = framed ? "yes" : "no";
 
@@ -1908,7 +1918,7 @@ static void saveOptions()
 			}
 			else
 			{
-				TheWritableGlobalData->m_windowed = oldDispSettings.framed;
+				GlobalData::setInAllOverrides( &GlobalData::m_windowed, oldDispSettings.framed );
 			}
 		}
 	}
@@ -2228,6 +2238,7 @@ static void initGameOptionsWindows()
 	buttonMainDefaults = findOptionsWindow( "OptionsMenu.wnd:ButtonDefaults" );
 
 	comboBoxHealthBars = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHealthBars" );
+	comboBoxHealthBarColor = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHealthBarColor" );
 	comboBoxAlliedDecals = findOptionsWindow( "OptionsMenu.wnd:ComboBoxAlliedDecals" );
 	comboBoxHouseColors = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHouseColors" );
 	comboBoxInterfaceStyle = findOptionsWindow( "OptionsMenu.wnd:ComboBoxInterfaceStyle" );
@@ -2324,6 +2335,7 @@ static void initGameOptionsWindows()
 	setLabelText( "OptionsMenu.wnd:GameOptionsTitle", "GUI:GameOptions" );
 	setLabelText( "OptionsMenu.wnd:DisplayGroupLabel", "GUI:GameOptionsDisplay" );
 	setLabelText( "OptionsMenu.wnd:HealthBarsLabel", "GUI:HealthBars" );
+	setLabelText( "OptionsMenu.wnd:HealthBarColorLabel", "GUI:HealthBarColor" );
 	setLabelText( "OptionsMenu.wnd:AlliedDecalsLabel", "GUI:AlliedDecals" );
 	setLabelText( "OptionsMenu.wnd:HouseColorsLabel", "GUI:HouseColors" );
 	setLabelText( "OptionsMenu.wnd:InterfaceStyleLabel", "GUI:InterfaceStyle" );
@@ -2395,6 +2407,7 @@ static void initGameOptionsWindows()
 	setCheckText( checkShadowMap, "GUI:ShadowMap", "TOOLTIP:ShadowMap" );
 
 	setTooltip( comboBoxHealthBars, "TOOLTIP:HealthBars" );
+	setTooltip( comboBoxHealthBarColor, "TOOLTIP:HealthBarColor" );
 	setTooltip( comboBoxAlliedDecals, "TOOLTIP:AlliedDecals" );
 	setTooltip( comboBoxHouseColors, "TOOLTIP:HouseColors" );
 	setTooltip( comboBoxInterfaceStyle, "TOOLTIP:InterfaceStyle" );
@@ -2422,6 +2435,7 @@ static void initGameOptionsWindows()
 	setTooltip( textEntryKeyboardOverlayBackdropOpacity, "TOOLTIP:ColorChannel" );
 
 	addComboEntries( comboBoxHealthBars, "GUI:HealthBars", HealthBarDisplayMode_Count );
+	addComboEntries( comboBoxHealthBarColor, "GUI:HealthBarColor", HealthBarColorMode_Count );
 	addComboEntries( comboBoxAlliedDecals, "GUI:AlliedDecals", AlliedDecalMode_Count );
 	addComboEntries( comboBoxHouseColors, "GUI:HouseColors", HouseColorMode_Count );
 	addComboEntries( comboBoxInterfaceStyle, "GUI:InterfaceStyle", InterfaceStyle_Count );
@@ -2937,12 +2951,12 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	if (languageFilter == "true" )
 	{
 		GadgetCheckBoxSetChecked( checkLanguageFilter, true);
-		TheWritableGlobalData->m_languageFilterPref = true;
+		GlobalData::setInAllOverrides( &GlobalData::m_languageFilterPref, true );
 	}
 	else
 	{
 		GadgetCheckBoxSetChecked( checkLanguageFilter, false);
-		TheWritableGlobalData->m_languageFilterPref = false;
+		GlobalData::setInAllOverrides( &GlobalData::m_languageFilterPref, false );
 	}
 #endif
 
@@ -2950,22 +2964,22 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	if (pref->saveCameraInReplays())
 	{
 		GadgetCheckBoxSetChecked( checkSaveCamera, true);
-		TheWritableGlobalData->m_saveCameraInReplay = true;
+		GlobalData::setInAllOverrides( &GlobalData::m_saveCameraInReplay, true );
 	}
 	else
 	{
 		GadgetCheckBoxSetChecked( checkSaveCamera, false);
-		TheWritableGlobalData->m_saveCameraInReplay = false;
+		GlobalData::setInAllOverrides( &GlobalData::m_saveCameraInReplay, false );
 	}
 	if (pref->useCameraInReplays())
 	{
 		GadgetCheckBoxSetChecked( checkUseCamera, true);
-		TheWritableGlobalData->m_useCameraInReplay = true;
+		GlobalData::setInAllOverrides( &GlobalData::m_useCameraInReplay, true );
 	}
 	else
 	{
 		GadgetCheckBoxSetChecked( checkUseCamera, false);
-		TheWritableGlobalData->m_useCameraInReplay = false;
+		GlobalData::setInAllOverrides( &GlobalData::m_useCameraInReplay, false );
 	}
 
 	//set scroll options
@@ -3053,6 +3067,11 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 #endif
 	{
 		// disable controls that you can't change the options for in game
+#if defined(GENONLINE)
+		// GenOnline @tweak arcticdolphin 11/12/2026 Logged in on the menus the LAN adapter and the detail change as offline, only a game locks them.
+		const Bool inMatch = TheGameLogic->isInGame() && TheGameLogic->getGameMode() != GAME_SHELL;
+		if (inMatch)
+#endif
 		comboBoxLANIP->winEnable(FALSE);
 
 		if (comboBoxOnlineIP)
@@ -3478,12 +3497,12 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
       {
         if( GadgetCheckBoxIsChecked( control ) )
         {
-          	TheWritableGlobalData->m_saveCameraInReplay = true;
+          	GlobalData::setInAllOverrides( &GlobalData::m_saveCameraInReplay, true );
           	(*pref)["SaveCameraInReplays"] = "yes";
         }
 				else
         {
-          	TheWritableGlobalData->m_saveCameraInReplay = false;
+          	GlobalData::setInAllOverrides( &GlobalData::m_saveCameraInReplay, false );
           	(*pref)["SaveCameraInReplays"] = "no";
         }
       }
@@ -3491,12 +3510,12 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
       {
         if( GadgetCheckBoxIsChecked( control ) )
         {
-          	TheWritableGlobalData->m_useCameraInReplay = true;
+          	GlobalData::setInAllOverrides( &GlobalData::m_useCameraInReplay, true );
           	(*pref)["UseCameraInReplays"] = "yes";
         }
 				else
         {
-          	TheWritableGlobalData->m_useCameraInReplay = false;
+          	GlobalData::setInAllOverrides( &GlobalData::m_useCameraInReplay, false );
           	(*pref)["UseCameraInReplays"] = "no";
         }
       }
@@ -3506,7 +3525,7 @@ WindowMsgHandledType OptionsMenuSystem( GameWindow *window, UnsignedInt msg,
 				// the next time we log into gamespy/WOL/whatever.
 				char num[16];
 				num[0] = 0;
-				TheWritableGlobalData->m_firewallBehavior = FirewallHelperClass::FIREWALL_TYPE_UNKNOWN;
+				GlobalData::setInAllOverrides( &GlobalData::m_firewallBehavior, FirewallHelperClass::FIREWALL_TYPE_UNKNOWN );
 				itoa(TheGlobalData->m_firewallBehavior, num, 10);
 				AsciiString numstr;
 				numstr = num;

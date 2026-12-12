@@ -293,8 +293,14 @@ void ControlBar::populateObserverList()
 					teamStr = "Team:AI";
 
 				UnicodeString text;
+#if defined(GENONLINE)
+				text.format(TheGameText->fetch("CONTROLBAR:ObsPlayerLabel"), p->getPlayerDisplayName().str(),
+					// GenOnline @feature arcticdolphin 08/12/2026 Retail strings stop at Team:4, so teams 5 and 6 of 12 slot games show the bare number.
+					TheGameText->fetchOrSubstituteFormat(teamStr.str(), L"%d", slot->getTeamNumber() + 1).str());
+#else
 				text.format(TheGameText->fetch("CONTROLBAR:ObsPlayerLabel"), p->getPlayerDisplayName().str(),
 					TheGameText->fetch(teamStr).str());
+#endif
 
 				GadgetStaticTextSetText(staticTextPlayer[currentButton], text );
 

@@ -171,6 +171,9 @@ public:
 
 	virtual UnsignedInt getProductionCount() const = 0;
 	virtual Int getMaxQueueEntries() const = 0;
+#if defined(GENONLINE)
+	virtual UnsignedInt getAvailableProductionSlots() const = 0;
+#endif
 
 	virtual const ProductionEntry *firstProduction() const = 0;
 	virtual const ProductionEntry *nextProduction( const ProductionEntry *p ) const = 0;
@@ -233,6 +236,15 @@ public:
 	virtual UnsignedInt getProductionCount() const override { return m_productionCount; }    ///< return # of things in the production queue
 	virtual Int getMaxQueueEntries() const override { return getProductionUpdateModuleData()->m_maxQueueEntries; }
 
+#if defined(GENONLINE)
+	UnsignedInt getAvailableProductionSlots() const override
+	{
+		const Int maximum = getProductionUpdateModuleData()->m_maxQueueEntries;
+		return maximum > 0 && static_cast<UnsignedInt>(maximum) > m_productionCount
+			? static_cast<UnsignedInt>(maximum) - m_productionCount : 0;
+	}
+
+#endif
 	// walking the production list from outside
 	virtual const ProductionEntry *firstProduction() const override { return m_productionQueue; }
 	virtual const ProductionEntry *nextProduction( const ProductionEntry *p ) const override { return p ? p->m_next : nullptr; }
