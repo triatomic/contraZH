@@ -46,7 +46,9 @@ The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
 `OVERLAY_OMITS` in `pack_genonline_data.py`.
 * It also leaves out GenOnline's wide blue menu border (`ZZ_GenOnline_MainMenuRuler.INI` and its texture), so the menus keep Contra's border.
 * It leaves out GenOnline's player colour file (`ZZ_GenOnline_Colors12.INI`) too. The player colours are
-the 16 of Contra's `multiplayer.ini`, with Contra's own shades, and every game offers all of them.
+the 16 of Contra's `multiplayer.ini`, with Contra's own shades. Skirmish and LAN games offer all of them.
+An online lobby offers the first 12, because the online service rejects the rest. A player left on `???`
+can still draw any of the 16 when the match starts.
 * The welcome screen puts Custom Match first. Its Quickmatch button is disabled in Contra's builds.
 
 GenOnline keeps its settings in `%LOCALAPPDATA%\genonline\settings.client.json`, beside its login,
