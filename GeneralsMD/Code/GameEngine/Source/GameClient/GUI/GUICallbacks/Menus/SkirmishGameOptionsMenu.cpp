@@ -1981,6 +1981,10 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
 				else if ( controlID == buttonStartID )
 				{
 					buttonPushed = TRUE;
+#if defined(GENONLINE)
+					// A click on Start leaves the typing focus in the cash field, so the typed amount applies here
+					handleStartingCashSelection();
+#endif
           SkirmishPreferences prefs;
           prefs.write();
 					startPressed();

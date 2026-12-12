@@ -1191,10 +1191,10 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 #endif
 
 #if defined(GENONLINE)
-	// older parsers skip keys they do not know
-	AsciiString genOnlineOptions;
-	genOnlineOptions.format("AO=%c;", game.getAllowObservers() ? 'Y' : 'N');
-	optionsString.concat(genOnlineOptions);
+	if (!game.getAllowObservers())
+	{
+		optionsString.concat("AO=N;");
+	}
 
 #endif
 	//add player info for each slot

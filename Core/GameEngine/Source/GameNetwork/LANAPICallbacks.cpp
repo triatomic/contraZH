@@ -116,11 +116,6 @@ void LANAPI::RequestPlayerChat( UnicodeString message )
 
 void LANAPI::OnAccept( UnsignedInt playerIP, Bool status )
 {
-#if defined(GENONLINE)
-	// the countdown runs on everyone's accept, so nobody takes it back during it
-	if (AmIHost() && !status && m_gameStartTime != 0)
-		return;
-#endif
 	if( AmIHost() )
 	{
 		Int i = 0;

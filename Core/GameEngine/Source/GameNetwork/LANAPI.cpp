@@ -730,8 +730,10 @@ void LANAPI::MakeHost( Int slot )
 	m_currentGame->setLastHeard(timeGetTime());
 	m_keptOut.clear();
 	// shortcut: sent twice because a client that misses it waits out the old host, make it an acknowledged message if that shows
-	RequestGameOptions(GenerateGameOptionsString(), true);
-	RequestGameOptions(GenerateGameOptionsString(), true);
+	// GenerateGameOptionsString is empty for anyone but the host, which this client no longer is
+	const AsciiString options = GameInfoToAsciiString(m_currentGame);
+	RequestGameOptions(options, true);
+	RequestGameOptions(options, true);
 	m_transport->update();
 	lanApplyRole();
 }

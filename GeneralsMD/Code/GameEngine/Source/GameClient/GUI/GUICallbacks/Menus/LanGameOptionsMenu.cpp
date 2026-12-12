@@ -298,12 +298,19 @@ static void playerTooltip(GameWindow *window,
 }
 
 static void commitLanMaxCameraHeight();
+#if defined(GENONLINE)
+static void handleStartingCashSelection();
+#endif
 
 void StartPressed()
 {
 	LANGameInfo *myGame = TheLAN->GetMyGame();
 
 	commitLanMaxCameraHeight();
+#if defined(GENONLINE)
+	// A click on Start leaves the typing focus in the cash field, so the typed amount applies here
+	handleStartingCashSelection();
+#endif
 
 	Bool isReady = true;
 	Bool allHaveMap = true;
@@ -763,6 +770,10 @@ static void handleStartingCashSelection()
     if (value == 0)
       value = myGame->getStartingCash().countMoney();
     GenOnlineStartingCashShow(comboBoxStartingCash, value);
+    if (value == myGame->getStartingCash().countMoney())
+    {
+      return;
+    }
 #else
     Int selIndex;
     GadgetComboBoxGetSelectedPos(comboBoxStartingCash, &selIndex);
@@ -902,11 +913,17 @@ static void applyMapButton()
 
 static void populatePlayerMenu(Int i, Bool human)
 {
+	// Selecting a row sends the same message as a click, and the row Open removes the player
+	const Bool wasRefreshing = s_isRefreshingControls;
+	s_isRefreshingControls = TRUE;
 	GadgetComboBoxReset(comboBoxPlayer[i]);
 	s_playerMenuHuman[i] = human;
 	LANGameInfo *game = TheLAN->GetMyGame();
 	if (game == nullptr || i == game->getLocalSlotNum())
+	{
+		s_isRefreshingControls = wasRefreshing;
 		return;
+	}
 	static const char *const states[] = { "GUI:Open", "GUI:Closed", "GUI:EasyAI", "GUI:MediumAI", "GUI:HardAI" };
 	for (const char *state : states)
 		GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->fetch(state), white);
@@ -917,6 +934,7 @@ static void populatePlayerMenu(Int i, Bool human)
 		GadgetComboBoxSetItemData(comboBoxPlayer[i], GadgetComboBoxAddEntry(comboBoxPlayer[i], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOSetupMakeHost", L"Make host"), white), (void *)LAN_PLAYER_MENU_MAKE_HOST);
 	}
 	GadgetComboBoxSetSelectedPos(comboBoxPlayer[i], 0);
+	s_isRefreshingControls = wasRefreshing;
 }
 
 // The drop-downs follow who sits in a slot. Outside the handler of a selection, which may be the one of the drop-down that changes.

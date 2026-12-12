@@ -6,7 +6,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 
 | Item | Value |
 |---|---|
-| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.12.3-rc.1`, commit `9b9af26176`, less the commits listed under "Not taken from v2026.12.3-rc.1" |
+| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.12.3`, commit `481526c518`, less the commits listed under the "Not taken from" headings |
 | Source's TheSuperHackers base | `967a361d7b` (2026-11-21) |
 | First import | branch `release/2026.11`, commit `befb25f5f9`, on TheSuperHackers `998f337e67` |
 | Ported on | branch `feat/genonline-port`, from main `96bdf583a6` |
@@ -109,6 +109,7 @@ Adapted to the fork's code:
 - `W3DView::setHeightAboveGround` lifts the camera limit for a defeated player (`0145fe0263`) inside the fork's online match test.
 - `FramePacer` takes the caught-up frame count of `445cd51b3a` and `41b0a34ef7` without the match limit and game speed members around it.
 - The typed starting cash, Limit Armies, Allow Observers, the host's remove, keep out and make host entries, suggest map and the ready boxes of `7e454f1b5f` and `3ad054925a` run in the LAN and skirmish setups beside the fork's rule boxes. Limit Armies and Allow Observers have no control on the mod's layouts.
+- Four bugs of those LAN and skirmish tools are fixed here and still in GenOnline's tag, so a re-sync must keep the fork's lines. `populatePlayerMenu` sets `s_isRefreshingControls`, or the host removes every player who joins. `LANAPI::MakeHost` sends `GameInfoToAsciiString`, because `GenerateGameOptionsString` is empty once the slots are traded. The `AO` key is written only when observers are off, because a parser that does not know a key rejects the whole string. Start applies a typed starting cash.
 - GenOnline's lobby layouts lost the frame around the settings column, which `build/add_genonline_rules_tab_wnd.py` cloned for the Game and Rules pages. The script now carries that frame itself (`FRAME`).
 
 ## Not taken from v2026.12.3-rc.1
