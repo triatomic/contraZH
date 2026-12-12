@@ -1697,6 +1697,39 @@ UpdateSleepTime AIUpdateInterface::update()
 		}
 	}
 
+	if (getLastCommandSource() == CMD_FROM_PLAYER && isAttacking() && !isFireSuppressedByHoldFire())
+	{
+		Object *carrier = getObject();
+		ContainModuleInterface *contain = carrier->getContain();
+		Object *victim = getCurrentVictim();
+		if (contain && contain->isPassengerAllowedToFire() && victim && !victim->isEffectivelyDead() &&
+			carrier->getRelationship(victim) == ENEMIES)
+		{
+			const ContainedItemsList *lists[] = {contain->getContainedItemsList(), contain->getAddOnList()};
+			for (Int slot = 0; slot < 2; ++slot)
+			{
+				if (!lists[slot] || (slot == 1 && lists[0] == lists[1]))
+				{
+					continue;
+				}
+				for (ContainedItemsList::const_iterator it = lists[slot]->begin(); it != lists[slot]->end(); ++it)
+				{
+					Object *passenger = *it;
+					AIUpdateInterface *child = passenger->getAI();
+					if (child && !child->isAiSuspendedByDisable() && !child->isFireSuppressedByHoldFire() &&
+						passenger->getControllingPlayer() == carrier->getControllingPlayer() &&
+						contain->isPassengerAllowedToFire(passenger->getID()) &&
+						(!child->isAttacking() || child->getCurrentVictim() != victim) &&
+						passenger->getAbleToAttackSpecificObject(ATTACK_NEW_TARGET, victim, CMD_FROM_PLAYER) == ATTACKRESULT_POSSIBLE)
+					{
+						child->aiAttackObject(victim, NO_MAX_SHOTS_LIMIT, CMD_FROM_PLAYER, TRUE);
+					}
+				}
+			}
+			subMachineSleep = min(subMachineSleep, UPDATE_SLEEP(LOGICFRAMES_PER_SECOND / 5));
+		}
+	}
+
 	Object *obj = getObject();
 
 	if (! obj->isEffectivelyDead() &&
