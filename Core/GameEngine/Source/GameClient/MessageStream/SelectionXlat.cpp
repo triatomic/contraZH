@@ -1253,6 +1253,33 @@ GameMessageDisposition SelectionTranslator::onRawMouseRightButtonUp(MAYBE_UNUSED
 			}
 			else if (!TheGlobalData->m_useAlternateMouse)
 			{
+#if defined(RTS_ZEROHOUR)
+				Drawable *picked = TheTacticalView->pickDrawable(&anchor, FALSE, PICK_TYPE_SELECTABLE);
+				Object *tunnel = picked ? picked->getObject() : nullptr;
+				Bool entered = FALSE;
+				if (tunnel && tunnel->getContain() && tunnel->getContain()->isTunnelContain())
+				{
+					const DrawableList *selection = TheInGameUI->getAllSelectedDrawables();
+					for (DrawableListCIt it = selection->begin(); it != selection->end(); ++it)
+					{
+						Object *worker = (*it)->getObject();
+						if (worker && worker->isLocallyControlled() && worker->isKindOf(KINDOF_DOZER) &&
+							worker->isKindOf(KINDOF_INFANTRY) && worker->getRelationship(tunnel) == ALLIES &&
+							TheActionManager->canEnterObject(worker, tunnel, CMD_FROM_PLAYER, CHECK_CAPACITY))
+						{
+							GameMessage *enter = TheMessageStream->appendMessage(GameMessage::MSG_WORKER_ENTER_TUNNEL);
+							enter->appendObjectIDArgument(worker->getID());
+							enter->appendObjectIDArgument(tunnel->getID());
+							entered = TRUE;
+						}
+					}
+				}
+				if (entered)
+				{
+					TheInGameUI->setScrolling(FALSE);
+					return DESTROY_MESSAGE;
+				}
+#endif
 				//No GUI command mode, so deselect everyone if we're in regular mouse mode.
 				TheInGameUI->deselectAllDrawables();
 			}
