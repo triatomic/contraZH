@@ -68,6 +68,8 @@ public:
 	Bool isLogicTimeScaleEnabled() const; ///< Check whether the logic time scale setup is enabled.
 #if defined(GENONLINE)
 	Bool isFastForwardActive() const; ///< TRUE while the replay fast forward steps the logic once per drawn frame.
+	void setCaughtUpLogicFrames( Int frames ); ///< Set how many logic frames the catch-up loop ran since the last drawn frame.
+	Int getCaughtUpLogicFrames() const; ///< Get how many logic frames the catch-up loop ran since the last drawn frame.
 #endif
 	Int  getActualLogicTimeScaleFps(LogicTimeQueryFlags flags = 0) const; ///< Get the real logic time scale fps, depending on the max render fps, network state and enabled state.
 	Real getActualLogicTimeScaleRatio(LogicTimeQueryFlags flags = 0) const; ///< Get the real logic time scale ratio, depending on the max render fps, network state and enabled state.
@@ -105,6 +107,10 @@ protected:
 	Bool m_enableLogicTimeScale;
 	Bool m_isTimeFrozen;
 	Bool m_isGameHalted;
+#if defined(GENONLINE)
+
+	Int m_caughtUpLogicFrames; ///< Logic frames the catch-up loop ran since the last drawn frame.
+#endif
 };
 
 extern FramePacer* TheFramePacer;

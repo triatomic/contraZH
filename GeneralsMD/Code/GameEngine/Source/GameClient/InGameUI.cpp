@@ -6724,6 +6724,11 @@ Bool InGameUI::getFacingDragPreview( Coord3D *anchor, Real *angle, Bool *showArr
 //-------------------------------------------------------------------------------------------------
 /** This is called after the WindowManager has drawn the menus. */
 //-------------------------------------------------------------------------------------------------
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 11/12/2026 The bottom of the HUD row at the top left, kept so the messages of the next frame start under it.
+static Int s_hudRowBottom = 0;
+
+#endif
 void InGameUI::postWindowDraw()
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
@@ -6755,6 +6760,15 @@ void InGameUI::postWindowDraw()
 	{
 		drawSystemTime(hudOffsetX, hudOffsetY);
 	}
+#if defined(GENONLINE)
+	s_hudRowBottom = 0;
+	if (hudOffsetX > 0 && m_renderFpsString != nullptr)
+	{
+		Int width, height;
+		m_renderFpsString->getSize(&width, &height);
+		s_hudRowBottom = kHudAnchorY + height;
+	}
+#endif
 
 	if ( (m_gameTimePointSize > 0) && !TheGameLogic->isInShellGame() && TheGameLogic->isInGame() )
 	{
@@ -7004,6 +7018,7 @@ void InGameUI::postDraw()
 		}
 
 #if defined(GENONLINE)
+		y = (std::max)(y, s_hudRowBottom);
 		// GenOnline @feature arcticdolphin 09/12/2026 Staff hovering a chat line see its English text as the cursor tooltip.
 		const MouseIO *mouse = TheMouse->getMouseStatus();
 		UnicodeString hoveredTranslation;

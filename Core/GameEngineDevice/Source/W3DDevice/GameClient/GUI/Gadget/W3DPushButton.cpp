@@ -832,6 +832,16 @@ void W3DGadgetPushButtonImageDrawOne( GameWindow *window,
 			}
 			// GenOnline @tweak arcticdolphin 09/12/2026 A kit drop-down arrow takes the ComboFieldArrow art of its state, which closes the field edge.
 			const Image *kitArrow = TheMappedImageCollection->findImageByName( !enabled ? "ComboFieldArrowDisabled" : lit ? "ComboFieldArrowHilite" : "ComboFieldArrowEnabled" );
+			// GenOnline @tweak arcticdolphin 11/12/2026 The arrow of a combo that is typed in takes the TextEntryArrow art of its field state, so field and arrow read as one text field.
+			if( ( (ComboBoxData *)combo->winGetUserData() )->isEditable )
+			{
+				GameWindow *editBox = GadgetComboBoxGetEditBox( combo );
+				const Bool focused = editBox == TheWindowManager->winGetFocus() || combo == TheWindowManager->winGetFocus();
+				const Image *fieldArrow = TheMappedImageCollection->findImageByName( !enabled ? "TextEntryArrowDisabled"
+					: focused ? "TextEntryArrowFocus" : lit ? "TextEntryArrowHilite" : "TextEntryArrowEnabled" );
+				if( fieldArrow != nullptr )
+					kitArrow = fieldArrow;
+			}
 			if( kitArrow != nullptr )
 				image = kitArrow;
 		}

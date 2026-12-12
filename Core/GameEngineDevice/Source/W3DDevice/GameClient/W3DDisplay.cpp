@@ -2314,7 +2314,20 @@ void W3DDisplay::update()
 			TheTerrainTracksRenderObjClassSystem->update();
 	}
 
+#if defined(GENONLINE)
+	{
+		// GenOnline @bugfix arcticdolphin 11/12/2026 The animation clock moves by the logic frames that ran: one-shot animations keep pace with catch-up,
+		// and a drawn frame without logic adds nothing when the drawing is not faster than the logic, so its time is not counted again.
+		const Real stepMs = TheFramePacer->getLogicTimeStepMilliseconds();
+		const Bool updated = TheGameLogic->hasUpdated();
+		Real animMs = stepMs < MSEC_PER_LOGICFRAME_REAL ? stepMs : (updated ? stepMs : 0.0f);
+		if (updated)
+			animMs += MSEC_PER_LOGICFRAME_REAL * (Real)TheFramePacer->getCaughtUpLogicFrames();
+		WW3D::Update_Logic_Frame_Time(animMs);
+	}
+#else
 	WW3D::Update_Logic_Frame_Time(TheFramePacer->getLogicTimeStepMilliseconds());
+#endif
 
 	// TheSuperHackers @info This binds the WW3D update to the logic update.
 	WW3D::Sync(TheGameLogic->hasUpdated());

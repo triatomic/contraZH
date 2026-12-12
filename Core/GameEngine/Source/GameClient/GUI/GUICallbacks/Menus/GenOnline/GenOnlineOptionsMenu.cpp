@@ -508,7 +508,7 @@ static void chatFilterInit()
 
 // The Options menu pages. A control is looked up by its window name and every lookup tolerates a missing window, because the layouts of the two games differ.
 
-static const char *const optionTabs[] = { "Gameplay", "Controls", "Display", "Graphics", "Interface", "Network" };
+static const char *const optionTabs[] = { "Gameplay", "Controls", "Display", "Graphics", "Audio", "Interface", "Network" };
 static const Int optionTabCount = static_cast<Int>(sizeof(optionTabs) / sizeof(optionTabs[0]));
 
 static GameWindow *optionControl(const std::string &name)
@@ -587,11 +587,12 @@ static const OptionText optionTexts[] =
 	{ "ButtonTabGameplay", L"GAMEPLAY", nullptr, nullptr },
 	{ "ButtonTabControls", L"CONTROLS", nullptr, nullptr },
 	{ "ButtonTabDisplay", L"DISPLAY", nullptr, nullptr },
-	{ "ButtonTabGraphics", L"EFFECTS", nullptr, nullptr },
+	{ "ButtonTabGraphics", L"GRAPHICS", nullptr, nullptr },
+	{ "ButtonTabAudio", L"AUDIO", nullptr, nullptr },
 	{ "ButtonTabInterface", L"INTERFACE", nullptr, nullptr },
 	{ "ButtonTabNetwork", L"ONLINE", nullptr, nullptr },
 
-	{ "SectionGameplay1", L"Commands", nullptr, nullptr },
+	{ "SectionGameplay1", L"Controls", nullptr, nullptr },
 	{ "SectionGameplay2", L"Observing", nullptr, nullptr },
 	{ "SectionGameplay3", L"Replays", nullptr, nullptr },
 	{ "SectionGameplay4", L"Camera", nullptr, nullptr },
@@ -616,6 +617,8 @@ static const OptionText optionTexts[] =
 	{ "SliderTransitionSpeedLabel", L"Menu animation speed", "SliderTransitionSpeed", L"How fast menu windows slide in and out." },
 	{ "ComboBoxFpsLimitLabel", L"Frame rate limit", "ComboBoxFpsLimit", L"The most frames the game draws per second." },
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
+	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
+	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
 	{ "CheckVSyncLabel", L"VSync", "CheckVSync", L"Waits for the monitor refresh before each frame, which stops screen tearing but can add input delay. Windowed with antialiasing keeps it off." },
 	{ "CheckCursorFullscreenGameLabel", L"Fullscreen, in game", "CheckCursorFullscreenGame", L"Keeps the mouse cursor inside the game window." },
 	{ "CheckCursorFullscreenMenuLabel", L"Fullscreen, in menus", "CheckCursorFullscreenMenu", L"Keeps the mouse cursor inside the game window." },
@@ -723,14 +726,18 @@ static void optionTextsInit()
 			continue;
 		}
 		const std::string key = std::string("GUI:GenOnline") + entry.window;
-		const UnicodeString text = TheGameText->FETCH_OR_SUBSTITUTE(key.c_str(), entry.text);
-		if (std::string(entry.window).compare(0, 9, "ButtonTab") == 0)
+		// a label without a text here keeps the retail one of the layout
+		if (entry.text != nullptr)
 		{
-			GadgetButtonSetText(window, text);
-		}
-		else
-		{
-			GadgetStaticTextSetText(window, text);
+			const UnicodeString text = TheGameText->FETCH_OR_SUBSTITUTE(key.c_str(), entry.text);
+			if (std::string(entry.window).compare(0, 9, "ButtonTab") == 0)
+			{
+				GadgetButtonSetText(window, text);
+			}
+			else
+			{
+				GadgetStaticTextSetText(window, text);
+			}
 		}
 		if (entry.tooltip != nullptr)
 		{
