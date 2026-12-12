@@ -851,3 +851,7 @@ or `IGNORES_SELECT_ALL`.
 
 * Hold Ctrl while dragging to select only units tagged `IGNORES_SELECT_ALL` or `NOT_MILITARY`.
 * A normal drag that would select no units falls back to selection without the filter.
+
+### Draw a continuous white rounded outline around selected buildings
+
+Buildings have a continuous white ground contour with rounded corners, four world units of clearance around the footprint, and the renderer’s existing pulse and moving highlights. The selection-circle preference still governs visibility.

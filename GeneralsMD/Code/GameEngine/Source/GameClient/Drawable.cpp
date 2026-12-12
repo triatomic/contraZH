@@ -1278,7 +1278,8 @@ void Drawable::updateSelectionDecal( void )
 
 	for( DrawModule **dm = getDrawModules(); *dm; ++dm )
 	{
-		(*dm)->setSelectionDecal( wanted, radius, GameMakeColor( 0, 255, 0, 255 ), TRUE );
+		const Color tint = obj && obj->isKindOf(KINDOF_STRUCTURE) ? GameMakeColor(255, 255, 255, 255) : GameMakeColor(0, 255, 0, 255);
+		(*dm)->setSelectionDecal( wanted, radius, tint, TRUE );
 		break;	// first draw module only, so rings do not stack
 	}
 }

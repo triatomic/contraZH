@@ -403,6 +403,11 @@ void W3DProjectedShadowManager::applyFootprintShader(const W3DProjectedShadow *s
 	constants[1] = Vector4(slant.X, slant.Y, ringRadius, FOOTPRINT_LINE_HALF_WIDTH);
 	constants[2] = Vector4(cos(turn), sin(turn), 1.0f / innerGlow, 1.0f / FOOTPRINT_OUTER_GLOW);
 	constants[3] = Vector4(FOOTPRINT_GLOW_STRENGTH * (0.85f + 0.15f * sin(pulse)), FOOTPRINT_GAP * shadow->m_footprintShoulder, 0.0f, 0.0f);
+	if (shadow->m_roundedBuilding)
+	{
+		constants[3].Z = 1.0f;
+		constants[3].W = min(4.0f, min(shadow->m_footprintShoulder, shadow->m_footprintHalfWidth));
+	}
 	constants[4] = Vector4(((dotColor >> 16) & 0xff) / 255.0f, ((dotColor >> 8) & 0xff) / 255.0f, (dotColor & 0xff) / 255.0f, dottedRadius);
 	constants[5] = Vector4(dotCount / (2.0f * PI), 2.0f * PI * shadow->m_footprintDottedRadius / dotCount, FOOTPRINT_DOT_RADIUS, 0.0f);
 
@@ -1928,6 +1933,15 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 		decalOffsetX = 0.0f;
 		decalOffsetY = 0.0f;
 	}
+	else if (isFootprint && shadowInfo->m_roundedBuilding)
+	{
+		const Real clearance = 4.0f;
+		footprintShoulder = shadowInfo->m_footprintMajor + clearance;
+		footprintHalfWidth = (shadowInfo->m_footprintIsCircle ? shadowInfo->m_footprintMajor : shadowInfo->m_footprintMinor) + clearance;
+		footprintTip = footprintShoulder;
+		decalSizeX = (footprintShoulder + FOOTPRINT_MARGIN) * 2.0f;
+		decalSizeY = (footprintHalfWidth + FOOTPRINT_MARGIN) * 2.0f;
+	}
 	else if (isFootprint)
 	{
 		// The hexagon points along the longer axis and keeps the whole collision shape inside it.
@@ -1969,6 +1983,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 	{
 		shadow->m_isFootprint = TRUE;
 		shadow->m_footprintRing = shadowInfo->m_footprintIsRing;
+		shadow->m_roundedBuilding = shadowInfo->m_roundedBuilding;
 		shadow->m_footprintSideways = footprintSideways;
 		shadow->m_footprintHalfWidth = footprintHalfWidth;
 		shadow->m_footprintShoulder = footprintShoulder;
@@ -2454,6 +2469,7 @@ W3DProjectedShadow::W3DProjectedShadow()
 	m_replacedByShadowMap = FALSE;
 	m_isFootprint = FALSE;
 	m_footprintRing = FALSE;
+	m_roundedBuilding = FALSE;
 	m_footprintSideways = FALSE;
 	m_footprintHalfWidth = 0.0f;
 	m_footprintShoulder = 0.0f;
