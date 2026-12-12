@@ -164,6 +164,9 @@ public:
 	virtual void drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) override;
 
 	/// draw an image fit within the screen coordinates
+#ifdef RTS_ZEROHOUR
+	virtual void drawImageCircle(const Image *image, Int centerX, Int centerY, Int radius, Color color = 0xFFFFFFFF) override;
+#endif
 	virtual void drawImage( const Image *image, Int startX, Int startY,
 													Int endX, Int endY, Color color = 0xFFFFFFFF, DrawImageMode mode=DRAW_IMAGE_ALPHA) override;
 
