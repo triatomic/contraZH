@@ -840,3 +840,7 @@ queues a supply-site structure after finding a legal position.
 Parallel factory searches use the player's own objects, and the base planner skips safety checks
 for buildings it cannot start. Superweapon limits count structures under construction.
 The weapon cooldown module keeps the first shot when a rider switch activates a weapon.
+
+### Return fire on a visible aircraft during ground attack-move
+
+During autonomous attack-move combat, a human unit with a usable anti-air weapon may return fire on an aircraft that just damaged it. The target must still be visible, hostile and within range. Direct attack orders, Hold Fire and computer-controlled priority lists keep their normal behavior.
