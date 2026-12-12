@@ -139,6 +139,7 @@ class W3DProjectedShadow	: public Shadow
 		Bool	m_replacedByShadowMap;	/// a real shadow, drawn by the shadow map instead while it is active
 		Bool	m_isFootprint;		/// drawn by the footprint pixel shader instead of its texture
 		Bool	m_footprintRing;	/// a ring whose radius is m_footprintTip, instead of a hexagon
+		Bool	m_directionalUnit;
 		Bool	m_footprintSideways;	/// the hexagon's points lie along the object's y axis instead of x
 		Real	m_footprintHalfWidth;	/// half distance between the hexagon's two flat sides
 		Real	m_footprintShoulder;	/// distance along the pointed axis to where the flat sides end
