@@ -76,6 +76,9 @@
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/Shell.h"
 #include "GameClient/ControlBar.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/QueuedTargeting.h"
+#endif
 #include "GameClient/SelectionInfo.h"
 #include "GameClient/SelectionXlat.h"
 #include "GameClient/TerrainVisual.h"
@@ -1477,6 +1480,23 @@ GameMessage::Type CommandTranslator::issueSpecialPowerCommand( const CommandButt
 
 	Drawable* sourceDraw = ignoreSelObj ? ignoreSelObj->getDrawable() : TheInGameUI->getFirstSelectedDrawable();
 	ObjectID specificSource = ignoreSelObj ? ignoreSelObj->getID() : INVALID_ID;
+#ifdef RTS_ZEROHOUR
+    if (!target && !ignoreSelObj && QueuedTargeting::canQueue(command, pos))
+    {
+        if (commandType == DO_COMMAND)
+        {
+            GameMessage *order = TheMessageStream->appendMessage(GameMessage::MSG_DO_SPECIAL_POWER_AT_LOCATION);
+            order->appendIntegerArgument(command->getSpecialPowerTemplate()->getID());
+            order->appendLocationArgument(*pos);
+            order->appendRealArgument(INVALID_ANGLE);
+            order->appendObjectIDArgument(INVALID_ID);
+            order->appendIntegerArgument(command->getOptions());
+            order->appendObjectIDArgument(INVALID_ID);
+            order->appendBooleanArgument(TRUE);
+        }
+        return GameMessage::MSG_DO_SPECIAL_POWER_AT_LOCATION;
+    }
+#endif
 
 	if( BitIsSet( command->getOptions(), COMMAND_OPTION_NEED_OBJECT_TARGET ) )
 	{
@@ -2081,6 +2101,14 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 	GameMessage::Type msgType = GameMessage::MSG_INVALID;
 
 	resolveGuiCommandTarget( command, draw, obj );
+#ifdef RTS_ZEROHOUR
+    const Bool queuedTarget = QueuedTargeting::canQueue(command, pos);
+    if (queuedTarget && obj && obj->getShroudedStatus(ThePlayerList->getLocalPlayer()->getPlayerIndex()) != OBJECTSHROUD_CLEAR)
+    {
+        draw = nullptr;
+        obj = nullptr;
+    }
+#endif
 
 	Bool currentlyValid = FALSE;
 	ObjectID objectID = obj ? obj->getID() : INVALID_ID;
@@ -2124,6 +2152,9 @@ GameMessage::Type CommandTranslator::handleGuiCommand( const CommandButton *comm
 			break;
 	}
 
+#ifdef RTS_ZEROHOUR
+    currentlyValid = currentlyValid || (queuedTarget && !draw);
+#endif
 	if( currentlyValid )
 	{
 		if( type == DO_COMMAND || type == EVALUATE_ONLY )

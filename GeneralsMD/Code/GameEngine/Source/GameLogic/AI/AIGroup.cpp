@@ -3768,6 +3768,25 @@ void AIGroup::groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const C
 			SpecialPowerModuleInterface *mod = object->getSpecialPowerModule( spTemplate );
 			if (mod)
 			{
+                if (isWaypoint && !objectInWay && object->getAIUpdateInterface() && !object->isKindOf(KINDOF_IMMOBILE) &&
+                    ((commandOptions & COMMAND_OPTION_NEED_OBJECT_TARGET) ||
+                     ThePartitionManager->getShroudStatusForPlayer(object->getControllingPlayer()->getPlayerIndex(), location) != CELLSHROUD_CLEAR))
+                {
+                    // Resolve only the command actually configured on this source.
+                    const CommandSet *set = TheControlBar->findCommandSet(object->getCommandSetString());
+                    for (Int slot = 0; set && slot < MAX_COMMANDS_PER_SET; ++slot)
+                    {
+                        const CommandButton *button = set->getCommandButton(slot);
+                        if (button && button->getCommandType() == GUI_COMMAND_SPECIAL_POWER &&
+                            button->getSpecialPowerTemplate() == spTemplate && button->getOptions() == commandOptions &&
+                            !(commandOptions & (NEED_N_TARGET_POS | SINGLE_USE_COMMAND)))
+                        {
+                            TheCommandSequence->queuePowerAtPoint(object, spTemplate, *location, commandOptions);
+                            break;
+                        }
+                    }
+                    continue;
+                }
 				// Validity/range is still checked against the shared click point.
 				if (TheActionManager->canDoSpecialPowerAtLocation(object, location, CMD_FROM_PLAYER, spTemplate, objectInWay, commandOptions))
 				{
