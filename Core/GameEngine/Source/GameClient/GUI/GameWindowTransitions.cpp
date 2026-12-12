@@ -53,6 +53,10 @@
 //-----------------------------------------------------------------------------
 #include "GameLogic/GameLogic.h"
 #include "GameClient/GameWindowTransitions.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/LocalMenuPolicy.h"
+#endif
+
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "Common/FramePacer.h"
@@ -379,6 +383,23 @@ void TransitionGroup::skip ()
 	}
 }
 
+#ifdef RTS_ZEROHOUR
+void TransitionGroup::finishReverse()
+{
+    reverse();
+    // Discrete transition states must run even when no animation is displayed.
+    for (Int frame = (Int)m_currentFrame; frame >= 0; --frame)
+    {
+        for (TransitionWindowList::iterator it = m_transitionWindowList.begin();
+             it != m_transitionWindowList.end(); ++it)
+        {
+            (*it)->update(frame);
+        }
+    }
+    m_currentFrame = 0.0f;
+}
+#endif
+
 void TransitionGroup::draw ()
 {
 	TransitionWindowList::iterator it = m_transitionWindowList.begin();
@@ -493,6 +514,27 @@ void GameWindowTransitionsHandler::draw()
 
 void GameWindowTransitionsHandler::setGroup(AsciiString groupName, Bool immediate )
 {
+#ifdef RTS_ZEROHOUR
+    if (instantLocalGameMenus())
+    {
+        if (m_currentGroup)
+        {
+            m_currentGroup->skip();
+        }
+        if (m_pendingGroup)
+        {
+            m_pendingGroup->skip();
+        }
+        m_pendingGroup = nullptr;
+        m_currentGroup = findGroup(groupName);
+        if (m_currentGroup)
+        {
+            m_currentGroup->init();
+            m_currentGroup->skip();
+        }
+        return;
+    }
+#endif
 	if(groupName.isEmpty() && immediate)
 		m_currentGroup = nullptr;
 	if(immediate && m_currentGroup)
@@ -525,6 +567,25 @@ void GameWindowTransitionsHandler::setGroup(AsciiString groupName, Bool immediat
 void GameWindowTransitionsHandler::reverse( AsciiString groupName )
 {
 	TransitionGroup *g = findGroup(groupName);
+#ifdef RTS_ZEROHOUR
+    if (instantLocalGameMenus() && g)
+    {
+        if (m_currentGroup)
+        {
+            m_currentGroup->skip();
+        }
+        if (m_pendingGroup)
+        {
+            m_pendingGroup->skip();
+        }
+        g->init();
+        g->skip();
+        g->finishReverse();
+        m_currentGroup = m_pendingGroup = nullptr;
+        m_drawGroup = m_secondaryDrawGroup = nullptr;
+        return;
+    }
+#endif
 	if( g == nullptr )
 	{
 		return;
