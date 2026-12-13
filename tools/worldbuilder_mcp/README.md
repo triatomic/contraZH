@@ -90,7 +90,7 @@ The server exposes:
 
 - editor and bridge discovery;
 - discovery and opening of maps from
-  `%USERPROFILE%\Documents\Command and Conquer Generals Data\Maps`;
+  `%USERPROFILE%\Documents\Command and Conquer Generals Zero Hour Data\Maps`;
 - active-map state, revision numbers, and map validation;
 - paginated object and object-template catalogs plus single-object lookup;
 - undoable single and bounded/chunked bulk object placement, updates, and deletion;

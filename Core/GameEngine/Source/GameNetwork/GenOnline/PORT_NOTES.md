@@ -174,6 +174,7 @@ Adapted to the fork's code:
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
 | `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box; `optionPagesLoaded` gates and the Online and LAN tab code (`forkNetwork*`); no `keepPlayerFramesPerSecondLimit` call |
 | `Menus/GenOnline/GenOnlineInGamePanel.cpp` | the Options tooltip names Shift+Insert |
+| `GenOnline/docs/local-api.md`, `Dependencies/ICU/README.md` | say that the Java client library and the ICU tests are not in this repository |
 | `GenOnline/cmake/third-party-notices.cmake` | no d3d8to9 notice |
 | `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
 | `GameClient/MapCacheJson.cpp` | `roundPosition` writes a NaN or infinite coordinate as 0, because nlohmann writes it as `null` and the reader then drops `mapcache.json` and re-parses every user map on each launch |
@@ -194,6 +195,6 @@ Adapted to the fork's code:
 - The lobby rules send chat of type `announcement` from the host's client. GenOnline's own client never sends that type, so the service may refuse it. The host then sees an error line, the other players' Rules tab stays blank, and the rules still apply in the match.
 - Allow INI differences was never run. The service lets only sessions of the same build into a lobby and takes the INI CRC at sign-in, so it may answer `lobby.build_mismatch` whatever the setting says. Whether the service itself acts on `vanilla_teams`, such as refusing a general's army in a slot, is unknown too.
 - Voice chat was never run. Whether a plugin transport or the relay carries channel `0xC7` is unknown.
-- `NETWORK_PROTOCOL_VERSION` is the same in both builds although the ON side disables compressed map transfer.
+- `NETWORK_PROTOCOL_VERSION` differs between the two builds, because it includes `MAX_PACKET_SIZE` (1098 ON, 1094 OFF). LAN players of the two builds cannot share a game.
 - Server probe requests still trigger screenshot uploads, and replays and stats upload after online matches.
 - Per-region notes from the merge: `build/genonline-port/p3/resolve_*.md`, `p4/fixes.md`, `p5/policy.md`, `p5/archives.md`.

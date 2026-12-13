@@ -1,6 +1,6 @@
 # Live stats for readers
 
-The Generals Online client streams live match data to out-of-process readers over a Windows named pipe, and answers their queries. This document is the authoritative protocol reference for **protocol version 2** (a breaking change from version 1: new frame header, a Hello handshake, several readers, requests). The wire schema is `Core/GameEngine/Source/Common/LocalApi.proto`; a Java library (`com.generalsonline:stats-pipe-client`, with a test client and example programs) lives in `Tools/LocalApiClient/`.
+The Generals Online client streams live match data to out-of-process readers over a Windows named pipe, and answers their queries. This document is the authoritative protocol reference for **protocol version 2** (a breaking change from version 1: new frame header, a Hello handshake, several readers, requests). The wire schema is `Core/GameEngine/Source/Common/LocalApi.proto`; a Java library (`com.generalsonline:stats-pipe-client`, with a test client and example programs) is not part of this repository.
 
 ## Transport
 

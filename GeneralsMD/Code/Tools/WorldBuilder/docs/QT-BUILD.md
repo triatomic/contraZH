@@ -74,21 +74,17 @@ which ships next to the D3D8 exe and shares its Qt runtime:
 cmake --preset win32-qt-d3d9 -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
 
 cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
-cmake --build --preset win32-qt-d3d9 --target rts_shaders
 ```
 
 Output: `build/win32-qt-d3d9/GeneralsMD/Release/WorldBuilderZH_Qt_D3D9.exe`
 
-The D3D9 renderer loads its shader blobs at runtime from `shaders\*.pso|*.vso` in the game
-folder. `rts_shaders` compiles them into `build/win32-qt-d3d9/shaders/`; copy that folder into the
-install you run the exe from (a vanilla install has none of them). The tree shader is not part of
-that set: copy `GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/Shaders/Trees.vso`
-alongside too, otherwise the D3D8 blob from `ShadersZH.big` is used and trees draw black.
+The shaders are linked into the exe, `Trees.vso` included, so no shader files ship with it. A file
+of the same name in the game's `shaders\` folder or in a `.big` overrides the linked copy. Direct3D 9
+rejects the D3D8 `Trees.vso` in `ShadersZH.big`, and the linked copy is used instead.
 
-The blobs and the engine share one constant-register layout, so they must come from the same
-source tree as the exe. This repo tracks contraZH's `feat/d3d9-port`, the branch the Contra D3D9
-game build ships with, and the blobs it produces are byte-identical to that install's `shaders/`.
-Blobs from another branch still load, but every shader whose layout moved (lit, bump and seabed
+Loose shader files and the engine share one constant-register layout, so they must come from the
+same source tree as the exe. Files from another branch still load, but every shader
+whose layout moved (lit, bump and seabed
 terrain, lit roads, point lights, water swell) renders wrong while the rest look fine.
 
 Differences from the D3D8 build: no D3DX, so the "Old" label renderer (ID3DXFont) is unavailable
@@ -115,7 +111,6 @@ In the D3D8 exe Bloom and Dynamic Lights are available.
 cmake -S . -B build -G "Visual Studio 17 2022" -A Win32 ^
   -DRTS_BUILD_ZEROHOUR=ON -DRTS_BUILD_GENERALS=OFF ^
   -DRTS_BUILD_ZEROHOUR_TOOLS=ON -DRTS_BUILD_GENERALS_TOOLS=OFF ^
-  -DRTS_BUILD_OPTION_INTERNAL=ON ^
   -DRTS_ENABLE_WORLDBUILDER_QT=ON ^
   -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
 

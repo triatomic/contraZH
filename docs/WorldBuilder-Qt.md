@@ -32,9 +32,9 @@ an `Options_InstanceXX.ini` file.
 | `WorldBuilderZH_Qt.exe` | Direct3D 8 |
 | `WorldBuilderZH_Qt_D3D9.exe` | Direct3D 9, draws the D3D9 effects |
 
-The Direct3D 9 exe loads its shaders from the `shaders\` folder in the game folder, the same one the
-Contra game build uses. Shaders from a different build of the source tree load but draw terrain,
-roads and water wrong.
+The Direct3D 9 exe has its shaders built in and needs no shader files. A file of the same name in the
+game folder's `shaders\` folder overrides the built-in shader. Shaders from a different build of the
+source tree load but draw terrain, roads and water wrong, so delete them if that happens.
 
 ## Interface
 

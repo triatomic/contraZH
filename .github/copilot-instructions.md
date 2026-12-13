@@ -118,7 +118,6 @@ Core/
 ### Development Scripts (`scripts/cpp/`)
 - `fixInludesCase.sh`: Fix include case sensitivity
 - `refactor_*.py`: Code refactoring utilities
-- `remove_trailing_whitespace.py`: Code cleanup
 
 ### Build Tools
 - W3DView: 3D model viewer

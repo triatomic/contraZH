@@ -64,6 +64,7 @@ Commit Message Guidelines
 Format: type(scope): description (Conventional Commits)
 Max length: 72 characters for the first line
 Style: Imperative mood, lowercase description, no trailing period
+Pull requests: start the description of the title and of every commit with a capital letter, which validate-pull-request.yml requires
 The description must be in the imperative, present tense (e.g., "add", "fix" instead of "added", "fixes").
 Output ONLY the raw commit message text. Do not include markdown formatting, code blocks, backticks, introductions, or explanations.
 

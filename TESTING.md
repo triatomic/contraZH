@@ -1,8 +1,8 @@
 # Test Replays
 
-The GeneralsReplays folder contains replays and the required maps that are tested in CI to ensure that the game is retail compatible.
+The GeneralsReplays folder contains replays and the required maps for checking that the game is retail compatible. CI does not run them, so check them by hand.
 
-You can also test with these replays locally:
+To test with these replays:
 - Copy the replays into a subfolder in your `%USERPROFILE%/Documents/Command and Conquer Generals Zero Hour Data/Replays` folder.
 - Copy the maps into `%USERPROFILE%/Documents/Command and Conquer Generals Zero Hour Data/Maps`
 - Start the test with this: (copy into a .bat file next to your executable)
