@@ -109,10 +109,10 @@ float4 Waves[2 * WAVE_COUNT + 3] : register(c35);  // per wave: xy = wave vector
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
 // Sun glint
-static const float GlintRippleStrengthA = 0.35f;  // Strength of the larger of the two ripple layers that carry the sun glint
+static const float GlintRippleStrengthA = 0.175f;  // Strength of the larger of the two ripple layers that carry the sun glint
 static const float GlintRippleSizeA = 2.7f;  // Repeats of the larger layer per tile of the wave texture. Higher makes smaller ripples
 static const float2 GlintRippleDriftA = float2(-0.0334f, -0.0280f);  // Where the larger layer travels and how fast, in tiles per second. The defaults head 20 degrees either side of the wind waves [heading]
-static const float GlintRippleStrengthB = 0.25f;  // Strength of the smaller ripple layer
+static const float GlintRippleStrengthB = 0.125f;  // Strength of the smaller ripple layer
 static const float GlintRippleSizeB = 6.1f;  // Repeats of the smaller layer per tile of the wave texture
 static const float2 GlintRippleDriftB = float2(-0.0048f, -0.0550f);  // Where the smaller layer travels and how fast, in tiles per second [heading]
 static const float GlintHaloStrength = 0.08f;  // Brightness of the wide soft glow around the sun glint
@@ -319,6 +319,13 @@ float2 FineRipples(float2 uv, float2 dx, float2 dy, float time, float4 mean)
     slope += GlintRippleStrengthB * (tex2Dgrad(NormalMap, uv * GlintRippleSizeB + time * GlintRippleDriftB, dx * GlintRippleSizeB, dy * GlintRippleSizeB).rg * 2.0f - 1.0f);
     return slope - (GlintRippleStrengthA + GlintRippleStrengthB) * (mean.rg * 2.0f - 1.0f);
 }
+
+// A highlight that widens and dims as the slope varies more within a pixel, so thin glints fade instead of flickering.
+float Highlight(float facing, float power, float variance)
+{
+    float share = 1.0f / (1.0f + power * variance);
+    return share * pow(saturate(facing), power * share);
+}
 #endif
 
 // A world-space tilt as a screen offset, with the view's right along u and ahead up the screen.
@@ -422,7 +429,11 @@ float4 main(PsIn input) : COLOR
     float3 normal = normalize(float3(tilt, 1.0f));
 #if RICH
     // The fine ripples tilt only the glint and the sparkles, so they never grain the reflections.
-    float3 fineNormal = normalize(float3(tilt + fine, 1.0f));
+    float2 fineTilt = tilt + fine;
+    float3 fineNormal = normalize(float3(fineTilt, 1.0f));
+    float2 fineDx = ddx(fineTilt);
+    float2 fineDy = ddy(fineTilt);
+    float fineVariance = 0.125f * (dot(fineDx, fineDx) + dot(fineDy, fineDy));
 #else
     float3 fineNormal = normal;
 #endif
@@ -546,14 +557,16 @@ float4 main(PsIn input) : COLOR
 
     float3 halfway = normalize(ToSun.xyz + toEye);
     float highlight = dot(fineNormal, halfway);
-    float glint = (pow(saturate(highlight), ToSun.w) + GlintHaloStrength * pow(saturate(highlight), ToSun.w * GlintHaloWidth)) * lit;
 #if RICH
+    float glint = (Highlight(highlight, ToSun.w, fineVariance) + GlintHaloStrength * Highlight(highlight, ToSun.w * GlintHaloWidth, fineVariance)) * lit;
     // A narrow second highlight catches the ripples in small specks, off a sun ahead of the camera so they show from every view.
     // Set just below the view's own height, the sun's mirror falls on ripples tilted slightly towards the camera at any pitch.
     float2 across = -toEye.xy / max(length(toEye.xy), 0.0001f);
     float sunHeight = asin(saturate(toEye.z)) - SparkleSun.w;
     float3 sparkleSun = (SparkleSun.w > 0.0f) ? float3(across * cos(sunHeight), sin(sunHeight)) : SparkleSun.xyz;
-    float3 sparkle = SparkleColor.rgb * pow(saturate(dot(fineNormal, normalize(sparkleSun + toEye))), SparkleColor.w) * lit;
+    float3 sparkle = SparkleColor.rgb * Highlight(dot(fineNormal, normalize(sparkleSun + toEye)), SparkleColor.w, fineVariance) * lit;
+#else
+    float glint = (pow(saturate(highlight), ToSun.w) + GlintHaloStrength * pow(saturate(highlight), ToSun.w * GlintHaloWidth)) * lit;
 #endif
 
     // Land within reach counts as shallow, so walls and jetties rising out of deep water gather foam too.
