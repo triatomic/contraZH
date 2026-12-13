@@ -181,7 +181,11 @@ void Money::xfer( Xfer *xfer )
 
 	if (version <= 1)
 	{
-		setStartingCash(m_money);
+		// this clears the income history, which a running game still needs after a save
+		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			setStartingCash(m_money);
+		}
 	}
 	else
 	{
