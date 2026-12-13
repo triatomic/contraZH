@@ -249,6 +249,48 @@ static Bool Supports_Vertex_Texture(D3DFORMAT format)
 	return supported;
 }
 
+static const GUID TextureMeanGuid = { 0x3c8f6b52, 0x91d4, 0x4e07, { 0xa5, 0x2b, 0x6d, 0x18, 0xf0, 0x47, 0xc9, 0x3e } };
+
+// The average colour of a texture. The texture keeps it, so a reloaded texture is measured again.
+static Vector4 Get_Texture_Mean(IDirect3DTexture8 *texture)
+{
+	Vector4 mean(0.5f, 0.5f, 0.5f, 1.0f);
+	DWORD size = sizeof(mean);
+	if (texture == nullptr || SUCCEEDED(texture->GetPrivateData(TextureMeanGuid, &mean, &size)))
+	{
+		return mean;
+	}
+
+	// The smallest level averages the texture but may still be 4x4 texels, so the copy to one texel averages those.
+	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(texture);
+	IDirect3DSurface8 *smallest = nullptr;
+	IDirect3DSurface8 *texel = nullptr;
+	D3DLOCKED_RECT locked;
+	if (SUCCEEDED(lockable->GetSurfaceLevel(lockable->GetLevelCount() - 1, &smallest)) &&
+		SUCCEEDED(DX8Wrapper::_Get_D3D_Device8()->CreateOffscreenPlainSurface(1, 1, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &texel, nullptr)) &&
+		SUCCEEDED(Load_Surface_From_Surface(texel, nullptr, smallest, nullptr)) &&
+		SUCCEEDED(texel->LockRect(&locked, nullptr, D3DLOCK_READONLY)))
+	{
+		const UnsignedByte *bgra = (const UnsignedByte *)locked.pBits;
+		mean.Set(bgra[2] / 255.0f, bgra[1] / 255.0f, bgra[0] / 255.0f, bgra[3] / 255.0f);
+		texel->UnlockRect();
+	}
+	else
+	{
+		DEBUG_LOG(("Get_Texture_Mean: could not read a water texture, its average stays grey"));
+	}
+	if (texel != nullptr)
+	{
+		texel->Release();
+	}
+	if (smallest != nullptr)
+	{
+		smallest->Release();
+	}
+	texture->SetPrivateData(TextureMeanGuid, &mean, sizeof(mean), 0);
+	return mean;
+}
+
 // Decodes a DXT _hgt.dds for vertex fetch, taking height from DXT5 alpha where it varies and green otherwise.
 static TextureClass *Load_Swell_Texture(const char *name)
 {
@@ -1507,6 +1549,19 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		waves[2 * WATER_WIND_WAVES + 1].Set(0.364f * fieldFrequency, -1.248f * fieldFrequency, 0.76f * fieldFrequency, 0.248f * fieldFrequency);
 		waves[2 * WATER_WIND_WAVES + 2].Set(fieldPhaseA, fieldPhaseB, -fieldPhaseA, 1.7f - fieldPhaseB);
 		DX8Wrapper::Set_Pixel_Shader_Constant(35, waves, 2 * WATER_WIND_WAVES + 3);
+
+		// The averages of the wave, water and foam textures, then of the sky faces summed, since the sky only gives its hue.
+		Vector4 means[4];
+		means[0] = Get_Texture_Mean((stageTextures[0] != nullptr) ? stageTextures[0]->Peek_D3D_Texture() : nullptr);
+		means[1] = Get_Texture_Mean(m_riverTexture->Peek_D3D_Texture());
+		means[2] = Get_Texture_Mean((stageTextures[5] != nullptr) ? stageTextures[5]->Peek_D3D_Texture() : nullptr);
+		means[3].Set(0.0f, 0.0f, 0.0f, 0.0f);
+		for (Int face=0; face<SKYBOX_FACE_COUNT; face++)
+		{
+			TextureClass *texture = peekSkyboxFace(face);
+			means[3] += Get_Texture_Mean((texture != nullptr) ? texture->Peek_D3D_Texture() : m_whiteTexture->Peek_D3D_Texture());
+		}
+		DX8Wrapper::Set_Pixel_Shader_Constant(62, means, 4);
 	}
 	const Vector4 sparkleColor(sceneLight.X * sparkle, sceneLight.Y * sparkle, sceneLight.Z * sparkle, WATER_SPARKLE_POWER);
 	const Bool zoomCompensation = TheWaterTransparency->m_shaderWaterZoomCompensation;

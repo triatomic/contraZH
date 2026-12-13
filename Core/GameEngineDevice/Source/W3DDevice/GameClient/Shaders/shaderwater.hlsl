@@ -105,6 +105,10 @@ float4 WindShape     : register(c34);  // x = wave height in world units, y = 1 
 #define WAVE_COUNT 12
 float4 Waves[2 * WAVE_COUNT + 3] : register(c35);  // per wave: xy = wave vector, z = phase, w = share of the height, then x = fade per world unit a pixel, y = drag, zw = its mix of the slow fields
                                                    // then the slow fields: two rows of two wave vectors each, and a row of their four phases
+float4 WaveMean      : register(c62);  // the averages of the wave, water and foam textures, and the sum of the sky faces' averages
+float4 WaterMean     : register(c63);
+float4 FoamMean      : register(c64);
+float4 SkyMean       : register(c65);
 #endif
 
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
@@ -174,6 +178,10 @@ static const float ShoreFoamLineStrength = 1.5f;  // Strength of the rolling foa
 static const float ShoreContactStrength = 0.9f;  // Strength of the foam held at the waterline
 static const float ShoreContactRate = 0.69f;  // About how deep the foam held at the waterline reaches [distance Shore Contact Depth]
 
+// The rich builds spread their shadow reads themselves. A packed map has no filtered read to spread.
+#if RICH && !PACKED
+#define SHADOW_SINGLE_TAP 1
+#endif
 #include "shadowreceive.hlsli"
 
 struct PsIn
@@ -278,6 +286,12 @@ float4 TextureMean(sampler2D map)
 {
     return tex2Dgrad(map, float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(0.0f, 1.0f));
 }
+
+// The ps_2_a builds have no registers left for the averages, so they read them.
+#if !RICH
+#define WaveMean TextureMean(NormalMap)
+#define FoamMean TextureMean(FoamTexture)
+#endif
 
 float2 WaveSlope(float2 uv)
 {
@@ -389,7 +403,7 @@ float4 main(PsIn input) : COLOR
     float2 waveUV = world.xy * HeightDecode.z;
     float2 waveDx = ddx(waveUV);
     float2 waveDy = ddy(waveUV);
-    float4 waveMean = TextureMean(NormalMap);
+    float4 waveMean = WaveMean;
 #if RIVER
     // River UV gradients jump across uneven triangles, so the flow waves filter in world space.
     float2 riverSlope = tex2Dgrad(NormalMap, input.BaseUV * float2(1.0f, 2.0f), waveDx, waveDy).rg * 2.0f - 1.0f;
@@ -411,9 +425,13 @@ float4 main(PsIn input) : COLOR
     // so their detail never shrinks below a pixel and filters away.
     float waveOctave = max(0.5f * log2(pixelSquared * RichParams.x * RichParams.x), 0.0f);
     float waveZoom = exp2(-floor(waveOctave));
-    float2 fine = lerp(FineRipples(waveUV * waveZoom, waveDx * waveZoom, waveDy * waveZoom, time, waveMean),
-        FineRipples(waveUV * (0.5f * waveZoom), waveDx * (0.5f * waveZoom), waveDy * (0.5f * waveZoom), time, waveMean),
-        frac(waveOctave)) * (HeightDecode.w * calm);
+    float waveFade = frac(waveOctave);
+    float2 fine = FineRipples(waveUV * waveZoom, waveDx * waveZoom, waveDy * waveZoom, time, waveMean);
+    [branch] if (waveFade > 0.0f)
+    {
+        fine = lerp(fine, FineRipples(waveUV * (0.5f * waveZoom), waveDx * (0.5f * waveZoom), waveDy * (0.5f * waveZoom), time, waveMean), waveFade);
+    }
+    fine *= HeightDecode.w * calm;
     // Bending and swaying read the slopes at the size the wave texture gave them.
     float2 ripple = slope * WaveBend;
     float2 tilt = slope;
@@ -479,17 +497,28 @@ float4 main(PsIn input) : COLOR
 
 #if RICH
     // Sunlight scatters through the water, so a shadow in it blurs with depth and sways with the ripples.
-    // Four spots around the point average out; with the softening off they all fall on the point itself.
+    // The spots around the point average out.
     float2 shadowSway = ripple * (ShadowSway * RichParams.w);
     float shadowSpread = min(depth * ShadowBlurRate, ShadowBlurMax) * RichParams.w;
-    const float2 shadowTaps[4] = { float2(-0.7f, -0.7f), float2(0.7f, -0.7f), float2(-0.7f, 0.7f), float2(0.7f, 0.7f) };
+#if PACKED
+#define SHADOW_SPOTS 4
+    const float2 shadowTaps[SHADOW_SPOTS] = { float2(-0.7f, -0.7f), float2(0.7f, -0.7f), float2(-0.7f, 0.7f), float2(0.7f, 0.7f) };
+#else
+    // Each spot is one filtered read, so they always spread at least as wide as the other receivers' 3x3 reads blur.
+    // No two share a row or a column, so an edge crosses them in even steps. Four spots leave a weave in the shadows of trees.
+#define SHADOW_SPOTS 8
+    float texelSpread = 1.17f * ShadowParams.w * ShadowParams.x / max(length(ShadowU.xyz), 0.00001f);
+    shadowSpread = sqrt(shadowSpread * shadowSpread + texelSpread * texelSpread);
+    const float2 shadowTaps[SHADOW_SPOTS] = { float2(-1.069f, -0.458f), float2(-0.764f, 0.458f), float2(-0.458f, -1.069f), float2(-0.153f, 1.069f),
+        float2(0.153f, -0.153f), float2(0.458f, 0.764f), float2(0.764f, -0.764f), float2(1.069f, 0.153f) };
+#endif
     float shadowSum = 0.0f;
-    [unroll] for (int tap=0; tap<4; tap++)
+    [unroll] for (int tap=0; tap<SHADOW_SPOTS; tap++)
     {
         float4 tapPoint = float4(world.xy + shadowTaps[tap] * shadowSpread + shadowSway, world.z, 1.0f);
         shadowSum += ShadowLit(float4(dot(tapPoint, ShadowU), dot(tapPoint, ShadowV), dot(tapPoint, ShadowZ), dot(tapPoint, ShadowW)));
     }
-    float lit = lerp(1.0f, 0.25f * shadowSum, Absorption.w);
+    float lit = lerp(1.0f, shadowSum * (1.0f / SHADOW_SPOTS), Absorption.w);
     // A shadow takes the sun's light away, not the sky's, so the reflections stay as bright as around it.
     float reflectLit = lerp(ShadowedReflection, 1.0f, max(lit, RichParams.z));
 #else
@@ -549,7 +578,7 @@ float4 main(PsIn input) : COLOR
 #if RICH
     // The waves light the water as a matte surface would, relative to flat water.
     float waveLight = clamp(dot(normal, ToSun.xyz) / max(ToSun.z, 0.2f), 0.0f, 2.0f);
-    float4 waterMean = TextureMean(WaterTexture);
+    float4 waterMean = WaterMean;
 #if !RIVER
     float2 baseDx = ddx(input.BaseUV);
     float2 baseDy = ddy(input.BaseUV);
@@ -595,7 +624,7 @@ float4 main(PsIn input) : COLOR
 #if RICH
     // Blue gaps between warm clouds would break the water into blotches, so the sky fades towards its average hue.
     const float3 luma = float3(0.299f, 0.587f, 0.114f);
-    float3 skyHue = (TextureMean(SkyNorth) + TextureMean(SkyEast) + TextureMean(SkySouth) + TextureMean(SkyWest) + TextureMean(SkyTop)).rgb;
+    float3 skyHue = SkyMean.rgb;
     sky = lerp(skyHue * (dot(sky, luma) / max(dot(skyHue, luma), 0.01f)), sky, SkyColorKept);
     // A strong map tint colours the reflected sky too, or a blue sky would cover it. Blue and teal tints leave it alone, or low views would turn into one flat sheet.
     float skyCast = smoothstep(MapColorStart, MapColorFull, max(mapStrongest - mapColor.b, mapColor.r - mapColor.g) / mapStrongest);
@@ -664,10 +693,21 @@ float4 main(PsIn input) : COLOR
 #else
     float2 foamShift = slope * FoamSway + time * FoamDrift;
 #endif
-    float4 foamMean = TextureMean(FoamTexture);
-    float foam = saturate(HexSample(FoamTexture, cells, world.xy * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
-    float foamCoarse = saturate(HexSample(FoamTexture, cells, world.xy * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
-    foam = lerp(foam, foamCoarse, frac(octave));
+    float4 foamMean = FoamMean;
+    float foam = 0.0f;
+#if RICH
+    // Open water shows no foam between the whitecaps, so nothing is read there. The pattern lifts a crest by at most 0.12.
+    bool foamy = foamMask > 0.0f || (waves.z > WhitecapStart - 0.12f && depth > WhitecapMinDepth);
+#if !RIVER
+    foamy = foamy || (ShoreFoam.x > 0.0f && depth * min(ShoreFoam.y * 0.3f, ShoreContactRate) < 1.1f);
+#endif
+    [branch] if (foamy)
+#endif
+    {
+        foam = saturate(HexSample(FoamTexture, cells, world.xy * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
+        float foamCoarse = saturate(HexSample(FoamTexture, cells, world.xy * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
+        foam = lerp(foam, foamCoarse, frac(octave));
+    }
 #if RICH
     // Whitecaps break on the highest crests, away from the shore.
     float caps = smoothstep(WhitecapStart, WhitecapFull, waves.z + 0.2f * (foam - 0.4f)) * saturate((depth - WhitecapMinDepth) / WhitecapDepthRange) * calm * WaveShading.z * (0.5f + 0.6f * foam);
