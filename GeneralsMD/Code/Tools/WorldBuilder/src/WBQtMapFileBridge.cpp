@@ -17,7 +17,6 @@
 #include "Common/File.h"
 #include "Common/FileSystem.h"
 #include "Common/MapReaderWriterInfo.h"
-#include "WWLib/TARGA.H"	// TGA2_SIGNATURE / TGA2Footer for the generated fallback preview
 #include "qt/panels/WBQtMapFileBridge.h"
 #include "qt/WBQtMessageBox.h"
 #include <vector>
@@ -535,15 +534,6 @@ namespace
 		*b += (tb - *b) * t;
 	}
 
-	void qtWriteTgaFooter(unsigned char *dst)
-	{
-		TGA2Footer footer;
-		memset(&footer, 0, sizeof(footer));	// no extension / developer areas
-		memcpy(footer.Signature, TGA2_SIGNATURE, sizeof(footer.Signature));
-		footer.RsvdChar = '.';
-		memcpy(dst, &footer, sizeof(footer));
-	}
-
 	// Render the fallback from mapFile (owned, may be null) into caller-owned TGA bytes
 	// (18-byte header + 24-bit BGR, bottom-up like the real previews). Returns the byte
 	// count, 0 on any failure.
@@ -572,10 +562,7 @@ namespace
 			return 0;	// unreadable/corrupt map: just no preview
 		}
 		enum { PREV_W = 128, PREV_H = 128 };	// == MAP_PREVIEW_WIDTH/HEIGHT
-		// Header + pixels + the TGA v2 footer: TGA has no leading magic, so Qt's qtga
-		// plugin validates files by the TRUEVISION-XFILE footer -- without it
-		// QImage::fromData rejects the bytes even with the explicit format hint.
-		const int tgaSize = 18 + PREV_W * PREV_H * 3 + sizeof(TGA2Footer);
+		const int tgaSize = 18 + PREV_W * PREV_H * 3;
 		if (buf == NULL || cap < tgaSize)
 		{
 			return 0;
@@ -662,16 +649,14 @@ namespace
 				*px++ = (unsigned char)REAL_TO_INT(r * 255.0f);
 			}
 		}
-		qtWriteTgaFooter(px);
 		return tgaSize;
 	}
 
-	// Qt's qtga plugin reads only uncompressed TGAs with the TGA2 footer, but some maps
-	// ship RLE (type 10) or footerless previews. Rewrites buf[0..n) in place into that
-	// form; returns the new byte count, 0 if the file is malformed or outgrows cap.
-	int qtMakeTgaQtReadable(unsigned char *buf, int n, int cap)
+	// The dialog reads only uncompressed TGAs, but some maps ship RLE (type 10) previews.
+	// Expands buf[0..n) in place; returns the new byte count, 0 if the file is malformed
+	// or outgrows cap.
+	int qtExpandRleTga(unsigned char *buf, int n, int cap)
 	{
-		const int footerSize = sizeof(TGA2Footer);
 		if (buf == NULL || n < 18)
 		{
 			return 0;
@@ -685,7 +670,7 @@ namespace
 			int cmBytes = buf[1] ? (buf[5] | (buf[6] << 8)) * ((buf[7] + 7) / 8) : 0;
 			int s = 18 + buf[0] + cmBytes;
 			int need = w * h * ps;
-			if (ps <= 0 || need <= 0 || 18 + need + footerSize > cap)
+			if (ps <= 0 || need <= 0 || 18 + need > cap)
 			{
 				return 0;
 			}
@@ -733,16 +718,7 @@ namespace
 			buf[2] = 2;
 			n = 18 + need;
 		}
-		else if (n >= footerSize && memcmp(buf + n - footerSize + 8, TGA2_SIGNATURE, 16) == 0)
-		{
-			return n;
-		}
-		if (n + footerSize > cap)
-		{
-			return 0;
-		}
-		qtWriteTgaFooter(buf + n);
-		return n + footerSize;
+		return n;
 	}
 }
 
@@ -770,7 +746,7 @@ int OpenMap::qtItemPreviewData(int i, unsigned char *buf, int cap)
 			int got = (int)::fread(buf, 1, cap, fp);
 			Bool complete = (::feof(fp) != 0);	// a cap-sized read that didn't hit EOF = truncated
 			::fclose(fp);
-			int ready = complete ? qtMakeTgaQtReadable(buf, got, cap) : 0;
+			int ready = complete ? qtExpandRleTga(buf, got, cap) : 0;
 			if (ready > 0)
 			{
 				return ready;
@@ -822,7 +798,7 @@ int OpenMap::qtItemPreviewData(int i, unsigned char *buf, int cap)
 			}
 			pf->close();
 		}
-		int ready = qtMakeTgaQtReadable(buf, got, cap);
+		int ready = qtExpandRleTga(buf, got, cap);
 		if (ready > 0)
 		{
 			return ready;

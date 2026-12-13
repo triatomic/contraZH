@@ -136,8 +136,7 @@ void WBQtOpenMapDialog::onSelectionChanged()
 void WBQtOpenMapDialog::updatePreview()
 {
 	// One bridge call for every mode (disk or packed) -- the bridge owns the storage
-	// knowledge, like the other panels' _RenderPreview bridges. TGA has no magic
-	// header, so the format is passed to the (deployed) qtga plugin explicitly.
+	// knowledge, like the other panels' _RenderPreview bridges.
 	if (m_previewBuf.isEmpty())
 	{
 		m_previewBuf.resize(1024 * 1024);	// previews are ~100KB; one-time buffer
@@ -146,8 +145,8 @@ void WBQtOpenMapDialog::updatePreview()
 		reinterpret_cast<unsigned char *>(m_previewBuf.data()), m_previewBuf.size());
 	if (n > 0)
 	{
-		QImage img = QImage::fromData(
-			reinterpret_cast<const uchar *>(m_previewBuf.constData()), n, "TGA");
+		QImage img = WBQtPreviewImage::fromTga(
+			reinterpret_cast<const unsigned char *>(m_previewBuf.constData()), n);
 		if (!img.isNull())
 		{
 			m_preview->setPixmap(WBQtPreviewImage::toLabelPixmap(img, m_preview->size()));
