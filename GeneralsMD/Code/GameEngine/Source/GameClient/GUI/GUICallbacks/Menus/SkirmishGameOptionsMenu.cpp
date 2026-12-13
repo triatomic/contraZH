@@ -400,7 +400,7 @@ Bool SkirmishPreferences::write()
 	tmp.format("%d", TheSkirmishGameInfo->getConstSlot(0)->getPlayerTemplate());
 	(*this)["PlayerTemplate"] = tmp;
 
-	(*this)["Map"] = TheSkirmishGameInfo->getMap();
+	(*this)["Map"] = AsciiStringToQuotedPrintable(TheSkirmishGameInfo->getMap());
 
 	(*this)["UserName"] = UnicodeStringToQuotedPrintable(TheSkirmishGameInfo->getConstSlot(0)->getName());
 
@@ -564,6 +564,7 @@ static void startPressed()
 	{
 		buttonPushed = FALSE;
 		MessageBoxOk(TheGameText->fetch("GUI:ErrorStartingGame"), TheGameText->fetch("GUI:CantFindMap"), nullptr);
+		return;
 	}
 	MapMetaData mmd = it->second;
 	if(playerCount > mmd.m_numPlayers)
