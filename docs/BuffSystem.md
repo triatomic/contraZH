@@ -24,7 +24,7 @@ Each BuffTemplate has
 
 ## Modifiers
 
-### ValueModifer
+### ValueModifier
 Scalars to various unit stats. These can be applied multiple times if stack size > 1
 
 - MovementSpeedScalar = 1.0  ; increase/decrease a units movement speed

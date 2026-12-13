@@ -75,8 +75,8 @@ This means the listed death types will be excluded from any Death module that us
 
 Added two extra veterancy levels above HEROIC (see [New Enum Definitions](https://github.com/Andreas-W/GeneralsGameCode_Modding/wiki/New-Enum-Definitions#veterancy-levels)). Health bonuses for the new levels are defined here:
 
-* `HealthBonus_Four = 0%` - (Health bonus (percent) at veterancy level `LEVEL_FOUR`.)
-* `HealthBonus_Five = 0%` - (Health bonus (percent) at veterancy level `LEVEL_FIVE`.)
+* `HealthBonus_Four = 100%` - (Maximum health at veterancy level `LEVEL_FOUR`, as a percentage of the base health. 100% gives no bonus.)
+* `HealthBonus_Five = 100%` - (Maximum health at veterancy level `LEVEL_FIVE`, as a percentage of the base health. 100% gives no bonus.)
 
 Notes:
 * These extend the existing `HealthBonus_Veteran` / `HealthBonus_Elite` / `HealthBonus_Heroic` parameters.

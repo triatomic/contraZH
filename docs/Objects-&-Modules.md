@@ -71,7 +71,7 @@ New paramters for Turret or AltTurret entries
 * `MinTurretAngle = 0` - Minimum angle the turret is allowed to turn
 * `MaxTurretAngle = 0` - Maximum angle the turret is allowed to turn
 Notes:
-- for backwards facing configurations, MaxTurretAngle can be > MinTurretAngle; Currently this is not working 100% reliably
+- for backwards facing configurations, MaxTurretAngle can be < MinTurretAngle; Currently this is not working 100% reliably
 - Remove the angle limit lines to use unlimited angle. A value of 0 will use 0 as limit.
 - If the turret cannot turn to the front (e.g. side mounted gun on a helicopter), the unit will attempt to turn to the turret's firing arc
   - this feature only works for locomotors that can turn in place (minTurnSpeed = 0)
@@ -166,12 +166,12 @@ Lifetime is tracked in the module itself. You do not need to add a lifetimeupdat
 - The module can be used to apply a damage increase to enemy units (i.e. lower their armor)
 
 
-## CostModiferUpgrade
+## CostModifierUpgrade
 
 New Parameters added. Example:
 
 ```
-Behavior = CostModiferUpgrade ModuleTag_123
+Behavior = CostModifierUpgrade ModuleTag_123
   TriggeredBy = Upgrade_CostReduction  ; entry from upgrade.ini
   EffectKindOf = VEHICLE  ; Units with this KindOf will be affected
   Percentage = -20%  ; amount that cost will be reduced
@@ -189,9 +189,9 @@ End
 - Bonus stacking is additive, not multiplicative
 
 
-## ProductionTimeModiferUpgrade (New)
+## ProductionTimeModifierUpgrade (New)
 
-This works just like CostModiferUpgrade (Oil Refinery) to apply a global production time reduction for the given KindOf
+This works just like CostModifierUpgrade (Oil Refinery) to apply a global production time reduction for the given KindOf
 example:
 
 ```
@@ -234,7 +234,7 @@ Added parameters to specify grid animation. Currently only a 1xn grid is allowed
 * `TextureGridTotalColumns = 1` - (total number of columns in the texture)
 * `TextureGridColumns = 1` - (actual number of columns used for the animation)
 * `UseHouseColorOuter = No` - (apply house color to the laser's outer color)
-* `UseHouseColorOuter = No` - (apply house color to the laser's inner color)
+* `UseHouseColorInner = No` - (apply house color to the laser's inner color)
 
 Note: Usually both TextureGridColumns and TextureGridTotalColumns  numbers would be the same. But having separate numbers allows to use an odd number of frames and still keep proper DDS texture sizes. E.g. you have a texture width of 512, with 8 frames of 64. But you only want 7 frames, so you can set TextureGridTotalColumns=8 and TextureGridColumns=7.
 
@@ -487,7 +487,7 @@ Parameters:
 * `BuildTimeModifierPercentage = 0` - Percentage amount that the unit's build time is modified
 * `UnitTemplateName = <Name of an Object>` - The unit to apply this bonus to. (multiple lines are allowed)
 * `IsOneShotUpgrade = No` - (If Yes, the bonus is applied once and is not tracked/removed - matches the old, pre-stacking behavior. If No (default), the bonus is now correctly removed if the upgrade module is deleted, and transferred to the new owner if the object is captured.)
-* `BonusStacksWith = NO_STACKING` - (Controls stacking when the same unit type receives this bonus from multiple sources. Options: `NO_STACKING` (default; a second source does not add further bonus), `SAME_TYPE` (stacks with bonuses from any source, including the same upgrade/object type), `OTHER_TYPE` (stacks only with bonuses coming from a different source object type).)
+* `BonusStacksWith = DIFFERENT_VALUE` - (Controls stacking when the same unit type receives this bonus from multiple sources. Options: `DIFFERENT_VALUE` (default; a second source with the same value adds nothing, one with a different value does), `SAME_TYPE` (stacks with bonuses from any source, including the same upgrade/object type), `OTHER_TYPE` (stacks only with bonuses coming from a different source object type).)
 
 **Example**
 ```
@@ -675,7 +675,7 @@ Removing the trigger upgrade switches the detector off again. `InitiallyDisabled
 
 Added Parameters:
 * `AffectsTargets` = [ALLIES/ENEMIES/NEUTRALS]  ; Allows applying a bonus to enemies
-* `AffectsAirborne` = Yes  ; allow/disallow the bonus be applied to currently airborne units
+* `AffectAirborne` = Yes  ; allow/disallow the bonus be applied to currently airborne units
 * `TintStatusType` = [TINT_STATUS type]  ; which color tint to apply
 * `BonusConditionType` = [WeaponBonus type]  ; The WeaponBonus condition flag that is granted to affected units (default = the module's own bonus). Lets you pick which WeaponBonus the module applies.
 
@@ -1224,7 +1224,7 @@ End
 
 Added parameters to control turning before an ability is used:
 * `RequiresMoveToTurn = No` - (If Yes, the unit must use its movement/locomotor to turn towards the target before the ability can fire, instead of snapping its facing.)
-* `FacingAngleTolerance = 0` - (Allowed facing angle error (in degrees) towards the target before the ability is considered "facing" the target.)
+* `FacingAngleTolerance = 5.7` - (Allowed facing angle error (in degrees) towards the target before the ability is considered "facing" the target.)
 
 ## JumpjetContain (New)
 
@@ -1312,11 +1312,11 @@ Draw = W3DDecalDraw ModuleTag_Decal
   SizeY = 1.0       ; world-space size in Y
   FadeInTime = 0    ; ms to fade in
   FadeOutTime = 0   ; ms to fade out (use with LifetimeUpdate)
-  RenderAboveWater = DEFAULT   ; DEFAULT, ABOVE or BELOW - see note below
+  RenderAboveWater = No        ; Yes draws the decal above the water surface
 End
 ```
 
-* `RenderAboveWater = DEFAULT` - (Per-decal override of whether this decal draws above or below the water surface. `DEFAULT` follows the global [`RadiusDecalsAboveWater`](https://github.com/Andreas-W/GeneralsGameCode_Modding/wiki/GameData#radius-decals-above-water) GameData flag; `ABOVE`/`BELOW` force it regardless of the global setting.)
+* `RenderAboveWater = No` - (If Yes, the decal draws above the water surface. If No (default), it draws below, like a shadow.)
 
 Note: `Style = SHADOW_DECAL` is **not** supported here (it's a real object-shadow type, not a standalone FX decal, and will crash/get coerced to `SHADOW_ALPHA_DECAL`). Only `SHADOW_ALPHA_DECAL` and `SHADOW_ADDITIVE_DECAL` are valid.
 
@@ -1406,7 +1406,7 @@ These parameters are available on both On-Kill modules below:
 
 * `KilledKindOf = <KindOf list>` - (Only trigger when the killed victim matches these KindOfs.)
 * `ForbiddenKilledKindOf = <KindOf list>` - (Do not trigger if the victim matches any of these KindOfs.)
-* `RequiresAllKindOfs = No` - (If Yes, the victim must match all `KilledKindOf` entries instead of any.)
+* `RequiresAllKindOfs = Yes` - (If Yes, the victim must match all `KilledKindOf` entries. If No, any one of them is enough.)
 * `RequiredKilledStatus = <ObjectStatus list>` - (Victim must have these status flags.)
 * `ForbiddenKilledStatus = <ObjectStatus list>` - (Victim must not have these status flags.)
 * `KilledRelationship = <ALLIES | ENEMIES | NEUTRALS>` - (Only count kills of victims with this relationship to the killer.)
@@ -1496,7 +1496,7 @@ Note: many fields have a matching `...Frames` internal name; all `Delay`/`Durati
 Special power update module implementing a Chronosphere-style teleport superweapon: teleports units from a source area to a target area after a delay. (PR #100)
 
 ```
-Behavior = ChronoSphereUpdate ModuleTag_Chrono
+Behavior = ChronoSphereUpdateModule ModuleTag_Chrono
   SpecialPowerTemplate = <SpecialPower entry>
   Radius = 0.0                 ; radius of the source/target area
   RequiredKindOf = <KindOf list>     ; only these units are teleported

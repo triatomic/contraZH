@@ -5,7 +5,7 @@ A new top-level INI block, `MapData ... End`, for per-map settings. Unlike `Game
 ```
 MapData
   HeightMapScale = 1.0
-  EnableShips = Yes
+  EnableShips = No
 
   TerrainHeightAmbientLightStart = -1
   TerrainHeightAmbientLightHeight1 = -1
@@ -19,7 +19,7 @@ End
 ## Fields
 
 * `HeightMapScale = 1.0` - (Vertical scale factor applied to the map's heightmap.)
-* `EnableShips = Yes` - (Whether naval/ship units are permitted to be used on this map.)
+* `EnableShips = No` - (Answer to the script condition "Skirmish/ Ships are enabled.", so scripts can tell maps with ships apart. The key itself does not allow or block naval units.)
 
 ## Water Depth Terrain Lighting
 

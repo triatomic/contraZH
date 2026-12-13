@@ -12,7 +12,7 @@ With this set, the in-game chat window can be opened (Enter key) in singleplayer
 
 ## Usage
 
-Open the chat window and type the command name (the first word of the message is matched against the defined command names). If it matches a `ChatCommand` block, the command is executed for the local player and the message is not sent as chat.
+Open the chat window and type `/` and the command name, such as `/money` (the first word after the slash is matched against the defined command names). A message without the slash is sent as chat. If it matches a `ChatCommand` block, the command is executed for the local player and the message is not sent as chat.
 
 ## ChatCommands.ini
 

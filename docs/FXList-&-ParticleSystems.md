@@ -41,7 +41,7 @@ Added a new FX nugget that spawns a ground decal at the FX location. The decal i
 * `DecalName = <ObjectTemplate>` - (Name of the object template to spawn for the decal. Default = `GenericDecal`. Can be listed **multiple times** - one is picked at random each time the nugget fires.)
 * `Lifetime = <ms>` - (Lifetime of the decal in milliseconds)
 * `Offset = X:0 Y:0 Z:0` - (Offset of the decal relative to the FX location)
-* `Scale = 1.0` - (Scale applied to the decal. Accepts a [GameClientRandomVariable](https://github.com/Andreas-W/GeneralsGameCode_Modding/wiki/FXList-&-ParticleSystems) range, e.g. `Scale = Min:0.8 Max:1.2`, to randomize the size per spawn.)
+* `Scale = 1.0 1.0` - (Scale applied to the decal, as the lowest and highest value of a random range. Both numbers are required. `Scale = 0.8 1.2` randomizes the size per spawn. A distribution name may follow; the default is `UNIFORM`.)
 * `Angle = 0.0` - (Fixed rotation angle of the decal)
 * `RandomAngle = No` - (If Yes, use a random rotation angle instead of `Angle`)
 * `OrientToObject = No` - (If Yes, orient the decal to the parent object's facing)
@@ -54,7 +54,7 @@ FXList FX_ScorchDecal
     DecalName = ScorchDecalSmall
     DecalName = ScorchDecalSmall2   ; picked at random alongside the one above
     Lifetime = 20000
-    Scale = Min:0.8 Max:1.2
+    Scale = 0.8 1.2
     RandomAngle = Yes
     Probability = 0.5
   End

@@ -156,7 +156,7 @@ Added new WeaponBonus types for the following conditions:
 * `DEMORALIZED_ONE`, `DEMORALIZED_TWO`, `DEMORALIZED_THREE` - generic "demoralized" penalty tiers
 * `TARGET_PAINT_ONE`, `TARGET_PAINT_TWO`, `TARGET_PAINT_THREE` - bonus applied to a target that has been "painted" (e.g. by a target designator)
 * `CRYO_ONE`, `CRYO_TWO`, `CRYO_THREE` - generic "cryo/slow" penalty tiers (used e.g. by the Cryo Bomb buff example in [BuffSystem](https://github.com/Andreas-W/GeneralsGameCode_Modding/wiki/BuffSystem))
-* `VETERANCY_FOUR`, `VETERANCY_FIVE` - bonus tiers matching the new `LEVEL_FOUR`/`LEVEL_FIVE` veterancy ranks
+* `LEVEL_FOUR`, `LEVEL_FIVE` - bonus tiers matching the new `LEVEL_FOUR`/`LEVEL_FIVE` veterancy ranks
 * `BATTLEPLAN_BOMBARDMENT_TWO`, `BATTLEPLAN_HOLDTHELINE_TWO`, `BATTLEPLAN_SEARCHANDDESTROY_TWO` - second-tier battle plan bonuses
 * `EXTRA1` ... `EXTRA8` - free-to-use slots reserved for mods
 

@@ -68,7 +68,7 @@ End
 
 Added CommandButton parameters to let a special power be aimed at **multiple target points** in one activation (used together with the [MultiLocationSpecialPowerUpdate](https://github.com/Andreas-W/GeneralsGameCode_Modding/wiki/Objects-&-Modules#multilocationspecialpowerupdate-new) module). The player places an anchor and then several target points.
 
-* `NumberOfTargets = 1` - (How many target points the player must place for this power.)
+* `NumberOfTargets = 2` - (How many target points the player must place for this power.)
 * `TargetRadius = 0.0` - (Radius cursor shown at each target point.)
 * `TargetDecalRadius = 0.0` - (Radius of the decal drawn at each placed target point.)
 * `TargetRadiusMode = <mode>` - (How the target radius is interpreted/displayed.)
