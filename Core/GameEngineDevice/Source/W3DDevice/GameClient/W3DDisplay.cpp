@@ -1052,6 +1052,9 @@ void W3DDisplay::init()
 
 		// create a 2D renderer helper
 		m_2DRender = NEW Render2DClass;
+#if RTS_ZEROHOUR
+		m_2DRender->Enable_Texture_Clamp(true);
+#endif
 		DEBUG_ASSERTCRASH( m_2DRender, ("Cannot create Render2DClass") );
 
 		WW3DErrorType renderDeviceError;
