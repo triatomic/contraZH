@@ -248,7 +248,7 @@ Use the same CRC settings on all multiplayer clients to avoid mismatches.
 | `-VerifyClientCRC` | `DEBUG_CRC` | Check that client updates do not change the game-logic CRC. |
 | `-ClientDeepCRC` | `DEBUG_CRC` | Write detailed CRC data before and after client updates to `clientPre.crc` and `clientPost.crc`. |
 | `-LogObjectCRCs` | `DEBUG_CRC` | Log object and weapon CRCs. |
-| `-NetCRCInterval <frames>` | `DEBUG_CRC` | Set frames between multiplayer CRC checks. Has no effect with `RETAIL_COMPATIBLE_NETWORKING` enabled. |
+| `-NetCRCInterval <frames>` | `DEBUG_CRC` | Set frames between multiplayer CRC checks. The default is `100`, or `1` in debug builds of the online build. A LAN host's value applies to every player. In an online lobby every player must set the same value, or the match reports a false desync. Has no effect with `RETAIL_COMPATIBLE_NETWORKING` enabled. |
 | `-ReplayCRCInterval <frames>` | `DEBUG_CRC` | Set frames between CRC entries written to single-player replays. |
 | `-setDebugLevel <name>` | `DEBUG_LOGGING` | Enable the named debug-level bit. The only defined name is `NET`, which must be uppercase. |
 | `-clearDebugLevel <name>` | `DEBUG_LOGGING` | Disable the named debug-level bit. The only defined name is `NET`, which must be uppercase. |

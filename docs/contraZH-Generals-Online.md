@@ -79,6 +79,12 @@ The online build uses the CPU's float math with denormals flushed to zero, like 
 * Every player in a match needs the same exe on Windows.
 * GenOnline's own client uses GameMath. A match against it, or against another operating system, needs `-DRTS_GENERALS_ONLINE_DETERMINISTIC_MATH=ON`.
 
+### Desync checks
+
+Players compare a checksum of the game state every 100 logic frames, as GenOnline's release client does.
+Previously, the online build did so on every frame. To track down a desync, every player can start the
+game with `-NetCRCInterval 1`. Players with different values get a false desync.
+
 ### Online match settings
 
 During an online match the frame rate limit, adaptive quality and camera heights come from the
