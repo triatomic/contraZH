@@ -260,9 +260,10 @@ float4 HexSampleTurned(sampler2D map, HexCells cells, float2 uv, float2 drift, f
     return mean + sum * cells.norm;
 }
 
+// A mip bias on a constant texcoord can read the top mip, so explicit gradients pick the last one.
 float4 TextureMean(sampler2D map)
 {
-    return tex2Dbias(map, float4(0.0f, 0.0f, 0.0f, 20.0f));
+    return tex2Dgrad(map, float2(0.0f, 0.0f), float2(1.0f, 0.0f), float2(0.0f, 1.0f));
 }
 
 float2 WaveSlope(float2 uv)

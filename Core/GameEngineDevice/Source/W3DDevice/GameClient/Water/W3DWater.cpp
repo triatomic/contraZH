@@ -437,6 +437,7 @@ static TextureClass *Load_Swell_Texture(const char *name)
 		levelHeight = nextHeight;
 	}
 	delete [] heights;
+	DX8Wrapper::_Upload_Lockable_Texture(texture->Peek_D3D_Texture());
 	return texture;
 }
 #endif
@@ -870,6 +871,7 @@ void WaterRenderObjClass::createNormalTexture()
 
 	delete [] texels;
 	delete [] caustics;
+	DX8Wrapper::_Upload_Lockable_Texture(m_normalTexture->Peek_D3D_Texture());
 
 	m_normalTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	m_normalTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
@@ -1001,6 +1003,7 @@ void WaterRenderObjClass::createFoamTexture()
 	}
 
 	delete [] texels;
+	DX8Wrapper::_Upload_Lockable_Texture(m_foamTexture->Peek_D3D_Texture());
 
 	m_foamTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	m_foamTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
