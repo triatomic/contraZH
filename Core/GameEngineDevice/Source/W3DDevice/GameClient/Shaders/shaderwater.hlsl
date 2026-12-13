@@ -597,8 +597,9 @@ float4 main(PsIn input) : COLOR
     const float3 luma = float3(0.299f, 0.587f, 0.114f);
     float3 skyHue = (TextureMean(SkyNorth) + TextureMean(SkyEast) + TextureMean(SkySouth) + TextureMean(SkyWest) + TextureMean(SkyTop)).rgb;
     sky = lerp(skyHue * (dot(sky, luma) / max(dot(skyHue, luma), 0.01f)), sky, SkyColorKept);
-    // A strongly coloured map tint colours the reflected sky too, or a blue sky would cover it.
-    sky *= lerp(1.0f, mapColor / mapStrongest, mapCast);
+    // A strong map tint colours the reflected sky too, or a blue sky would cover it. Blue and teal tints leave it alone, or low views would turn into one flat sheet.
+    float skyCast = smoothstep(MapColorStart, MapColorFull, max(mapStrongest - mapColor.b, mapColor.r - mapColor.g) / mapStrongest);
+    sky *= lerp(1.0f, mapColor / mapStrongest, skyCast);
 #endif
     sky *= SkyTint.rgb * reflectLit;
 

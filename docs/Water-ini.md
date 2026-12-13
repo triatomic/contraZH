@@ -4,7 +4,8 @@ The water colour and texture still come from `StandingWaterColor`, `StandingWate
 time of day `DiffuseColor`. On shader model 3 cards `ShaderWaterShallowColor` and
 `ShaderWaterDeepColor` give the water's colour, and the texture adds only its pattern. A strongly coloured tint, such as a
 map's green `StandingWaterColor` or a lava texture under `ShaderWaterTextureTint`, replaces the hue of
-those two colours and of the reflected sky, so the map's water keeps its own colour. Tuned in the `WaterTransparency` block of `Water.ini`, and
+those two colours and of the reflected sky, so the map's water keeps its own colour. A blue or teal tint replaces
+only the two colours, and the sky reflects in its own hue. Tuned in the `WaterTransparency` block of `Water.ini`, and
 per map in `map.ini`. WorldBuilder Qt edits a map's keys live under File > Map.ini > Water tuning.
 
 Cheat builds reload `Data\INI\Water.ini` about half a second after it is saved, so the water can be
