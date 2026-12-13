@@ -1289,7 +1289,9 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 	}
 
-	bindSkyboxFaces();
+	// The ps_3_0 builds draw rivers always, and standing water unless the swell takes it.
+	const Bool rich = m_shaderWaterRichActive || (!river && m_shaderWaterSwellActive);
+	bindSkyboxFaces(rich);
 
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
@@ -1363,8 +1365,6 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Vector3 sceneLight(WWMath::Clamp((ambient.red + sunDiffuse.red) * lightScale.red), WWMath::Clamp((ambient.green + sunDiffuse.green) * lightScale.green), WWMath::Clamp((ambient.blue + sunDiffuse.blue) * lightScale.blue));
 	const Real specular = TheWaterTransparency->m_shaderWaterSpecular;
 	const Vector4 sunColor(sceneLight.X * specular, sceneLight.Y * specular, sceneLight.Z * specular, WATER_FOAM_REACH);
-	// The ps_3_0 builds draw rivers always, and standing water unless the swell takes it.
-	const Bool rich = m_shaderWaterRichActive || (!river && m_shaderWaterSwellActive);
 	// Their gentler Fresnel curve reflects more at the same strength, so the strength comes down to match.
 	const Vector4 skyTint(sceneLight.X, sceneLight.Y, sceneLight.Z, TheWaterTransparency->m_shaderWaterReflection * (rich ? 0.733f : 1.0f));
 
@@ -1708,7 +1708,7 @@ TextureClass *WaterRenderObjClass::peekSkyboxFace(Int face)
 }
 
 // The skybox faces sit past the fixed-function stages, on samplers only a pixel shader reads.
-void WaterRenderObjClass::bindSkyboxFaces()
+void WaterRenderObjClass::bindSkyboxFaces(Bool mipmapped)
 {
 #if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
@@ -1725,7 +1725,7 @@ void WaterRenderObjClass::bindSkyboxFaces()
 		device->SetSamplerState(sampler, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
 		device->SetSamplerState(sampler, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
 		device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-		device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+		device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, mipmapped ? D3DTEXF_LINEAR : D3DTEXF_NONE);
 	}
 #endif
 }

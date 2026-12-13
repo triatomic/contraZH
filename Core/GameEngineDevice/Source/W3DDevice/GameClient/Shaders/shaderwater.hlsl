@@ -131,6 +131,8 @@ static const float MapColorStart = 0.22f;  // Saturation of the map's water tint
 static const float MapColorFull = 0.38f;  // Saturation of the map's water tint where it replaces that hue in full [percent]
 
 // Reflection
+static const float SkyBlur = 0.0625f;  // How much of the sky blurs together in the water, as a share of one side of the skybox. Higher is softer [percent]
+static const float SkyColorKept = 0.4f;  // How much of the sky's colour the water reflects. At 0 the sky reflects in grey [percent]
 static const float MirrorWobble = 0.38f;  // How much the waves wobble the mirrored reflection
 static const float MaxReflection = 0.8f;  // The most the surface reflects. The rest always shows the water colour [percent]
 static const float ShadowedReflection = 0.6f;  // Brightness of reflections inside a shadow [percent]
@@ -348,6 +350,9 @@ float SwellHeight(float2 world)
 }
 #endif
 
+#if RICH
+#define SKY_BLUR SkyBlur
+#endif
 #include "skybox.hlsli"
 
 float4 main(PsIn input) : COLOR
@@ -534,11 +539,14 @@ float4 main(PsIn input) : COLOR
 #else
     float fresnel = 0.02f + 0.98f * pow(1.0f - facing, 5.0f);
 #endif
-    float3 sky = SkyboxColor(reflect(-toEye, normal)) * SkyTint.rgb * reflectLit;
+    float3 sky = SkyboxColor(reflect(-toEye, normal));
 #if RICH
+    // Blue gaps between warm clouds would break the water into blotches, so it reflects a paler sky.
+    sky = lerp(dot(sky, float3(0.299f, 0.587f, 0.114f)), sky, SkyColorKept);
     // A strongly coloured map tint colours the reflected sky too, or a blue sky would cover it.
     sky *= lerp(1.0f, mapColor / mapStrongest, mapCast);
 #endif
+    sky *= SkyTint.rgb * reflectLit;
 
     // Water off the mirror plane, as on other lakes or sloping rivers, keeps the skybox.
 #if RICH

@@ -155,7 +155,7 @@ public:
 	/// Widens lo and hi, 0 to 1 across the view with v down, to take in a world point. False where it lies behind the camera.
 	static Bool widenReadRect(CameraClass *camera, const Vector3 &point, Vector2 &lo, Vector2 &hi);
 	TextureClass *peekSkyboxFace(Int face);	///< north, east, south, west or top, or null without a skybox
-	void bindSkyboxFaces();	///< binds the faces to the samplers from 8 on, white where there is no skybox
+	void bindSkyboxFaces(Bool mipmapped);	///< binds the faces to the samplers from 8 on, white where there is no skybox, with a mip filter for a blurred read
 
 protected:
 	DX8IndexBufferClass			*m_indexBuffer;	///<indices defining quad
