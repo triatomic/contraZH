@@ -155,12 +155,31 @@ void XferSave::close()
 
 	}
 
-	// close the file
-	fclose( m_fileFP );
+	closeFile();
+
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Bool XferSave::closeFile()
+{
+
+	if( m_fileFP == nullptr )
+	{
+		return FALSE;
+	}
+
+	Bool ok = ferror( m_fileFP ) == 0;
+	if( fclose( m_fileFP ) != 0 )
+	{
+		ok = FALSE;
+	}
 	m_fileFP = nullptr;
 
 	// erase the filename
 	m_identifier.clear();
+
+	return ok;
 
 }
 

@@ -581,12 +581,16 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	// save description as current description in the game state
 	m_gameInfo.description = desc;
 
+	// write to a temp file and swap it in, so a failed save leaves the old one intact
+	AsciiString tempFilepath = filepath;
+	tempFilepath.concat( ".tmp" );
+
 	// open the save file
 	XferSave xferSave;
 	try {
-		xferSave.open( filepath );
+		xferSave.open( tempFilepath );
 	} catch(...) {
-		DEBUG_LOG(( "Error opening file '%s'", filepath.str() ));
+		DEBUG_LOG(( "Error opening file '%s'", tempFilepath.str() ));
 		return SaveResult( SC_UNABLE_TO_OPEN_FILE, filename );
 	}
 
@@ -617,12 +621,23 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 
 		// close the file and get out of here
 		xferSave.close();
+		remove( tempFilepath.str() );
 		return SaveResult( SC_ERROR, filename );
 
 	}
 
 	// close the file
-	xferSave.close();
+	Bool saved = xferSave.closeFile();
+	if( saved && !MoveFileExA( tempFilepath.str(), filepath.str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH ) )
+	{
+		saved = FALSE;
+	}
+	if( !saved )
+	{
+		DEBUG_LOG(( "Error writing file '%s'", filepath.str() ));
+		remove( tempFilepath.str() );
+		return SaveResult( SC_ERROR, filename );
+	}
 
 	return SaveResult( SC_OK, filename );
 

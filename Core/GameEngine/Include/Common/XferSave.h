@@ -52,6 +52,7 @@ public:
 	// Xfer methods
 	virtual void open( AsciiString identifier ) override;		///< open file for writing
 	virtual void close() override;											///< close file
+	Bool closeFile();																			///< close file, FALSE when some data did not reach the disk
 	virtual Int beginBlock() override;									///< write placeholder block size
 	virtual void endBlock() override;									///< backup to last begin block and write size
 	virtual void skip( Int dataSize ) override;							///< skipping during a write is a no-op
