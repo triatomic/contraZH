@@ -29,7 +29,8 @@ old flat water.)
 only the skybox in the water. The mirror draws the scene a second time at half resolution. Needs
 `CheckWaterReflections` in `OptionsMenu.wnd` for the menu control.)
 * `ShorelineFoam = Yes` - (`Shoreline foam` in the options menu. Lines of foam roll in to the
-shore one after another, out of step along it, and a thin line of foam holds at the waterline.
+shore one after another, out of step along it, and a thin, torn line of foam washes in and out at
+the waterline.
 It follows `ShaderWaterFoamStrength`, `ShaderWaterShoreFoamDepth` and
 `ShaderWaterShoreFoamSurge` shape it, and `ShaderWaterFoamDepth = 0` turns it off.
 Shader model 3 lakes and seas only, not rivers. Needs `CheckShorelineFoam` in `OptionsMenu.wnd` for

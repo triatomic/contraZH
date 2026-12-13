@@ -177,6 +177,13 @@ static const float ShoreFoamTail = 2.5f;  // Higher gives each rolling foam line
 static const float ShoreFoamLineStrength = 1.5f;  // Strength of the rolling foam lines
 static const float ShoreContactStrength = 0.9f;  // Strength of the foam held at the waterline
 static const float ShoreContactRate = 0.69f;  // About how deep the foam held at the waterline reaches [distance Shore Contact Depth]
+static const float ShoreWashSpeed = 0.9f;  // How fast the foam at the waterline washes in and out. At 0.9 each wash takes about 7 seconds
+static const float ShoreWashLow = 0.35f;  // Share of its reach the waterline foam keeps when the wash is out [percent]
+static const float ShoreLaceSizeA = 3.1f;  // Repeats of the smaller lace pattern per tile of the foam texture
+static const float ShoreLaceSizeB = 1.9f;  // Repeats of the larger lace pattern per tile of the foam texture
+static const float ShoreLaceDensity = 0.9f;  // How much of the shore foam the lace fills
+static const float ShoreLaceFray = 0.3f;  // How far the thin edges of the shore foam break into shreds
+static const float ShoreFoamBrightness = 0.85f;  // Brightness of the shore foam where it is thickest [percent]
 
 // The rich builds spread their shadow reads themselves. A packed map has no filtered read to spread.
 #if RICH && !PACKED
@@ -698,9 +705,6 @@ float4 main(PsIn input) : COLOR
 #if RICH
     // Open water shows no foam between the whitecaps, so nothing is read there. The pattern lifts a crest by at most 0.12.
     bool foamy = foamMask > 0.0f || (waves.z > WhitecapStart - 0.12f && depth > WhitecapMinDepth);
-#if !RIVER
-    foamy = foamy || (ShoreFoam.x > 0.0f && depth * min(ShoreFoam.y * 0.3f, ShoreContactRate) < 1.1f);
-#endif
     [branch] if (foamy)
 #endif
     {
@@ -714,7 +718,7 @@ float4 main(PsIn input) : COLOR
 #endif
 #if RICH && !RIVER
     // Foam lines roll in to the shore, out of step along it, each with a sharp front and a tail thinning out behind.
-    // A thin line of foam holds at the waterline.
+    // A thin line of foam holds at the waterline and washes in and out. Two sizes of the foam pattern tear both into lace.
     float shoreFoam = 0.0f;
     [branch] if (ShoreFoam.x > 0.0f)
     {
@@ -725,8 +729,19 @@ float4 main(PsIn input) : COLOR
         // A flat seabed has no shore to roll in to, so the lines need the bed to rise across the foam's reach.
         float2 rise = float2(ground.x - ground.y, ground.z - ground.w);
         band *= saturate((dot(rise, rise) - 0.8f) * 0.12f);
-        float contact = saturate(1.1f - depth * ShoreContactRate);
-        shoreFoam = saturate((ShoreFoamLineStrength * band + ShoreContactStrength * contact) * (0.45f + 0.9f * foam) - 0.18f) * ShoreFoam.x;
+        float wash = 0.5f + 0.5f * sin(time * ShoreWashSpeed + dot(world.xy, float2(0.045f, 0.031f)) + 2.0f * sin(dot(world.xy, float2(-0.019f, 0.037f))));
+        float contact = saturate(1.1f - depth * ShoreContactRate / lerp(ShoreWashLow, 1.0f, wash));
+        float amount = saturate(ShoreFoamLineStrength * band + ShoreContactStrength * contact);
+        [branch] if (amount > 0.0f)
+        {
+            float2 laceUV = world.xy * ShadowParams.z;
+            float2 laceDx = worldDx * ShadowParams.z;
+            float2 laceDy = worldDy * ShadowParams.z;
+            float2 laceTurned = float2(0.8f * laceUV.x + 0.6f * laceUV.y, 0.8f * laceUV.y - 0.6f * laceUV.x);
+            float lace = tex2Dgrad(FoamTexture, laceUV * ShoreLaceSizeA + foamShift, laceDx * ShoreLaceSizeA, laceDy * ShoreLaceSizeA).r
+                + tex2Dgrad(FoamTexture, laceTurned * ShoreLaceSizeB - foamShift, laceDx * ShoreLaceSizeB, laceDy * ShoreLaceSizeB).r;
+            shoreFoam = amount * saturate(ShoreLaceDensity * lace - ShoreLaceFray * (1.0f - amount)) * ShoreFoamBrightness * ShoreFoam.x;
+        }
     }
 #endif
     foam *= foamMask * Planar.w;
