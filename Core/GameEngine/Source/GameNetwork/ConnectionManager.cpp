@@ -28,6 +28,7 @@
 #include "Compression.h"
 #include "WWLib/strtok_r.h"
 #include "Common/AudioEventRTS.h"
+#include "Common/crc.h"
 #include "Common/CRCDebug.h"
 #include "Common/Debug.h"
 #include "Common/file.h"
@@ -2058,6 +2059,54 @@ void ConnectionManager::processChat(NetChatCommandMsg *msg)
 	}
 }
 
+static Int getMapTransferHostSlot()
+{
+#if defined(GENONLINE)
+	// an online lobby that changed hosts can have the new one in any slot
+	if (TheLAN == nullptr && TheGenOnlineGame != nullptr)
+	{
+		const GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+		return lobby != nullptr ? TheGenOnlineGame->getSlotOfUser(lobby->GetCurrentLobby().owner) : -1;
+	}
+#endif
+	return 0;
+}
+
+// Copies the player's version of a file to <name>.<checksum>.bak before a transfer replaces it, so each version is kept once.
+static Bool backUpTransferTarget(const AsciiString& filePath, const UnsignedByte *newData, Int newLen)
+{
+	if (!TheLocalFileSystem->doesFileExist(filePath.str()))
+	{
+		return TRUE;
+	}
+
+	File *oldFile = TheLocalFileSystem->openFile(filePath.str(), File::READ | File::BINARY);
+	if (oldFile == nullptr)
+	{
+		return FALSE;
+	}
+
+	const Int oldLen = oldFile->size();
+	char *oldData = oldFile->readEntireAndClose();
+	if (oldData == nullptr)
+	{
+		return FALSE;
+	}
+
+	const Bool same = oldLen == newLen && memcmp(oldData, newData, oldLen) == 0;
+	CRC crc;
+	crc.computeCRC(oldData, oldLen);
+	delete[] oldData;
+	if (same)
+	{
+		return TRUE;
+	}
+
+	AsciiString backupPath;
+	backupPath.format("%s.%08X.bak", filePath.str(), crc.get());
+	return TheLocalFileSystem->doesFileExist(backupPath.str()) || CopyFileA(filePath.str(), backupPath.str(), TRUE);
+}
+
 void ConnectionManager::processFile(NetFileCommandMsg *msg)
 {
 #ifdef DEBUG_LOGGING
@@ -2071,6 +2120,12 @@ void ConnectionManager::processFile(NetFileCommandMsg *msg)
 #endif
 	DEBUG_LOG(("%ls", log.str()));
 #endif
+
+	if ((Int)msg->getPlayerID() != getMapTransferHostSlot())
+	{
+		DEBUG_LOG(("Ignoring file '%s' from player %d, who is not the host", msg->getPortableFilename().str(), msg->getPlayerID()));
+		return;
+	}
 
 	AsciiString realFileName = msg->getRealFilename();
 	if (realFileName.isEmpty())
@@ -2129,6 +2184,19 @@ void ConnectionManager::processFile(NetFileCommandMsg *msg)
 	if (!hasValidTransferFileContent(realFileName, buf, len))
 	{
 		DEBUG_LOG(("File '%s' failed content validation. Transfer aborted.", realFileName.str()));
+#if COMPRESS_FILE_TRANSFERS
+		if (deleteBuf)
+		{
+			delete[] buf;
+			buf = nullptr;
+		}
+#endif // COMPRESS_FILE_TRANSFERS
+		return;
+	}
+
+	if (!backUpTransferTarget(realFileName, buf, len))
+	{
+		DEBUG_LOG(("Could not back up '%s'. Transfer aborted.", realFileName.str()));
 #if COMPRESS_FILE_TRANSFERS
 		if (deleteBuf)
 		{
