@@ -360,6 +360,34 @@ while clearing the partially loaded match.
 
 This only changes cleanup; simulation and replay playback are unaffected.
 
+## Saving keeps the old save until the new one is complete
+
+A save is written to a `.tmp` file in the `Save` folder and replaces the old save once it is
+complete. Previously, the old save was emptied first, so a full disk or a crash while saving lost
+both. The game also reports an error now when the end of a save does not reach the disk.
+
+Loading a save unpacks its map only to a `.map` file, so it can no longer overwrite another save.
+
+The offline build keeps the income per minute figure after a save. Previously, it dropped to zero.
+
+The save format, the simulation and replay playback are unaffected.
+
+## Damaged replays no longer crash the game
+
+Very long text in a replay header no longer crashes the replay menu. A checksum interval of zero
+from a replay, a saved skirmish or a LAN host falls back to the default. Previously, the offline build
+crashed when such a match started.
+
+Valid replays play back as before.
+
+## Skirmish menu handles every map path
+
+The skirmish menu remembers the last map when its path contains an underscore. Previously, it
+went back to the default map.
+
+Pressing Start with a map that is no longer in the map list shows the error and stays in the menu.
+Previously, the game could crash after the message.
+
 ## Guard mode holds its ground
 
 * A guarding unit that gets hit finishes its return or its current attack instead of chasing the
@@ -453,6 +481,11 @@ Builds of the same code share a version, so a cheats build can join a normal bui
 can join a D3D9 build. A Generals Online build has its own version, because its packet size differs.
 
 ## Map transfer
+
+Players accept map files only from the host. When a received file differs from the one a player has,
+the game first copies the player's file in the same folder to a name such as
+`map.ini.1A2B3C4D.bak`. Renaming that copy to `map.ini` brings the old version back. Each version is
+kept once. Previously, the transfer overwrote the player's file.
 
 A host whose map cannot be transferred is told when pressing Start, before anyone enters the
 transfer screen. The lobby chat names the file and the cause, such as a `.map` over 5 MB. Previously
