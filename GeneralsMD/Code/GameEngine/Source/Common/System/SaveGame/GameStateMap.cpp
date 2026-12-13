@@ -380,6 +380,13 @@ void GameStateMap::xfer( Xfer *xfer )
 			throw SC_INVALID_DATA;
 		}
 
+		// the map is unpacked over this file, which must never be one of the player's saves
+		if (!saveGameInfo->saveGameMapName.endsWithNoCase(".map"))
+		{
+			DEBUG_CRASH(("GameState::xfer - The map filename read from the file '%s' is not a map", saveGameInfo->saveGameMapName.str()));
+			throw SC_INVALID_DATA;
+		}
+
 		// set this map as the map to load in the global data
 		TheWritableGlobalData->m_mapName = saveGameInfo->saveGameMapName;
 
