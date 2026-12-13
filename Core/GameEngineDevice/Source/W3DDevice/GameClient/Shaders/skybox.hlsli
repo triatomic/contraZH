@@ -15,7 +15,7 @@ sampler2D SkyTop   : register(s12);
 #endif
 
 // The skybox is a box around the camera with five faces, no bottom, laid out as new_skybox.w3d
-// maps them. Every face is sampled and the one the ray leaves through is kept.
+// maps them.
 float3 SkyboxColor(float3 dir)
 {
     dir.z = max(dir.z, 0.02f);

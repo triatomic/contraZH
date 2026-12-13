@@ -21,7 +21,8 @@ close. `TWWater01_foam.dds` beside a water texture overrides it for that texture
 tropical maps, `twwater01ice.tga` on winter maps and `twlava.tga` for lava. To change such a map's
 water, replace that texture; its `_nrm.dds` and `_hgt.dds` follow its name.
 * The sky in the reflection is the map's skybox (`SkyboxTexture*` in `WaterTransparency`), dimmed by
-the map's lighting.
+the map's lighting. Shader model 3 water blurs it and evens out its colours. The blur reads the
+faces' mipmaps, so a DDS face without mipmaps stays sharp.
 * One water height is mirrored at a time, that of the flat water under the middle of the view. Water
 at other heights and sloping rivers show the skybox alone, as does a camera looking nearly level.
 * Particles, decals and shadows are left out of the reflection, and only objects near the view are
