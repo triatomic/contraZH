@@ -13,11 +13,24 @@ The launcher also works with builds without cheats.
 
 Choose the executable and arguments, then enter variable names and values in the table.
 Tick `Use` for each override and press `Launch Contra`. Unchecked rows are ignored.
-The table lists all 29 environment variables found in the engine sources, with value meanings.
+The table lists 29 environment variables the engine reads, with value meanings.
 All rows start unchecked. Values show inherited settings when present, otherwise an example override.
 Most rendering controls require D3D9. `WB_PARALLEL` applies only to WorldBuilder.
 For example, checking `CONTRA_INTERPOLATION = 0` disables movement interpolation.
 Overrides apply only to the launched game. Other environment variables are inherited.
+
+The engine reads eight more `CONTRA_` variables that are not in the table. Type them into its empty last row.
+
+| Variable | Effect |
+|---|---|
+| `CONTRA_DEFERREDLIGHTS` | 0 gives every light its own passes; 1 draws the small ones together. |
+| `CONTRA_DEPTHUNSORTED` | 0 sorts blended casters in the shadow depth pass; 1 draws them unsorted. |
+| `CONTRA_FLUIDSHADER` | 0 uses plain fluid particles; 1 allows fluid shading. |
+| `CONTRA_LOG_FLUSH` | Any value writes every log line at once, so a crash loses none. |
+| `CONTRA_SCREENSHADOW` | 0 draws shadows object by object; 1 uses one full-screen pass. |
+| `CONTRA_SKINPASSRUNS` | 0 sets up the passes of skinned meshes mesh by mesh; 1 sets up each pass once. |
+| `CONTRA_SMUDGESHADER` | 0 uses the original heat smudges; 1 allows shaded ones. |
+| `CONTRA_TORNADOSHADER` | 0 draws tornado models plain; 1 allows tornado shading. |
 
 The default executable is `C:\Games\contra\contraprerelease\generalszh_c.exe`.
 `Launch-Contra.ps1 -ExePath '<path>'` opens the GUI with a different executable selected.
@@ -309,7 +322,7 @@ keep overriding the shaders of every later build.
 
 A shader offers a number as a slider by declaring it as a named constant with its description in a
 comment. A comment line right above a run of such constants names their group. Fifteen shaders
-declare 125 numbers this way, 39 of them in the water shader. The other shaders hold no numbers that
+declare numbers this way, the water shader the most. The other shaders hold no numbers that
 shape their look.
 
 ```

@@ -1,5 +1,7 @@
 # Maps & Game Setup
 
+The `build/*.py` scripts named on this page are kept locally and are not in the repository.
+
 ## Chat input
 
 * In-game chat uses Unicode keyboard input, so fonts such as Windows Arial can display Cyrillic.

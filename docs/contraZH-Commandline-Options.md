@@ -51,6 +51,7 @@ These options are registered without a debug-build requirement.
 | `-fullVersion <0\|1>` | Hide or show the full version string. The handler reads the value but only marks the option itself as consumed. |
 | `-mod <path>` | Load a mod directory or BIG file. Relative paths are resolved under the game's user-data directory; absolute paths are used directly. |
 | `-live` | Check loose files before archives on every read, allowing loose overrides added while the game runs to take effect. |
+| `-userDataLeaf <name>` | Use `Documents\<name>` as the user-data folder instead of the one the registry names. A name that is not one plain folder name is ignored. |
 | `-log` | Write `DebugLogFile.txt` and `d3d9render.txt` from the game exe in release builds without cheats, which write no log without it. Cheat builds, debug builds and the tools always log. Add it when reproducing a problem to report, since a normal run leaves no log to send. The log is written in blocks, so a crash the game cannot catch may lose its last lines; set the environment variable `CONTRA_LOG_FLUSH` to write every line at once. |
 | `-useCwd` | Use the working directory supplied when the process was launched. |
 | `-setCwd <directory>` | Set an explicit working directory. The last successful `-setCwd` or `-useCwd` selection wins; otherwise the executable directory is used. |
@@ -66,6 +67,7 @@ These options are registered without a debug-build requirement.
 | `-loadsave <file>` | Load a save game at startup; disable the shellmap and intro/sizzle videos. |
 | `-loadreplay <file>` | Play a replay at startup; disable the shellmap and intro/sizzle videos. |
 | `-replay <pattern>` | Queue replay simulation. Include `.rep`; paths are relative to the replay directory and can include subdirectories and wildcards. Repeat the option to queue more patterns. Disables the shellmap and intro/sizzle videos and permits another game instance to run. |
+| `-ignoreReplaySyncErrors` | Keep playing a replay after its first CRC mismatch and only report the mismatch. Passed on to the `-jobs` processes. |
 | `-jobs <n>` | Run queued replay simulations in separate processes, with up to `n` concurrent processes. Positive integers are accepted; `-1` selects sequential simulation in one process, which is also the default. Zero and values below `-1` exit with an error. |
 
 ## AI matches
@@ -89,7 +91,22 @@ the match has been created. See [AI Matches](Game-MCP-and-AI-Matches.md#ai-match
 generalszh.exe -headless -aiMatch "Tournament Desert" -aiPlayers FactionChina:hard,FactionGLA:hard -aiMatchMinutes 10
 ```
 
-`-seed` can fix the random seed, but is registered only in `RTS_DEBUG` builds.
+`-seed <n>` fixes the random seed of an AI match or a [Game MCP](#game-mcp-bridge) skirmish, so it can be repeated.
+A negative number keeps the default of a new seed every run.
+
+## Pathfinding tests
+
+These options do not require a debug build. `-pathFix` changes the routes units take, so every player,
+and the playback of a replay, must use the same set. The others only measure.
+
+| Option | Effect |
+|---|---|
+| `-pathFix <change>` | Switch a pathfinding change. `default` turns on the standard set, `none` turns every change off, `<name>` turns one on and `-<name>` turns one off. An unknown name prints the known ones and exits. The names are described in `PathTuning.h`. |
+| `-pathProfile <file>` | Write pathfinding counters to `<file>.frames.csv`, `<file>.json` and `<file>.summary.csv`. |
+| `-pathProfileNoTime` | Write 0 in every time column of `-pathProfile`, so two runs of one build give identical files. |
+| `-pathTraceUnit <id> <from> <to>` | Write the pathfinding state of one unit, by object ID, for each logic frame in the range. The rows go to `<file>.trace.csv` beside the `-pathProfile` output, or to `pathtrace.csv` without it. |
+| `-pathScenario <file>` | Run a skirmish from a scenario file, which spawns units and gives orders at set frames or conditions. `PathScenario.cpp` describes the file format. |
+| `-pathBench <file>` | Search paths for the start and goal pairs in the file, compare each with an exact search and write `<file>.bench.csv`. Nothing moves. |
 
 ## Game MCP bridge
 
@@ -110,12 +127,15 @@ sandbox without opponents. Difficulty names are the same as for AI matches.
 
 ## Generals Online
 
-Requires `RTS_BUILD_GENERALS_ONLINE=ON`, which defines `GENERALS_ONLINE`.
+Requires `RTS_BUILD_GENERALS_ONLINE=ON`, which defines `GENONLINE`.
 
 | Option | Effect |
 |---|---|
 | `-exportStats` | Export game statistics as JSON alongside the replay. |
 | `-statsUrl <url>` | Set the URL for posting compressed game statistics. |
+| `-onlineProvider <name>` | Select the online service by name. Generals Online is the default. |
+| `-settings <json>` | Override keys of `settings.client.json` for this run, as a JSON object or the path of a JSON file. Repeat the option to apply more. The overridden keys are not saved. |
+| `-botRunner <playlist id>` | Run a headless client that queues for quick match on this playlist. It signs in with the refresh token in the file named by the `GENONLINE_BOT_TOKEN_FILE` environment variable. |
 
 ## Cheat-build options
 
@@ -181,7 +201,6 @@ their handlers can set a mode even when its supporting tools are unavailable.
 |---|---|
 | `-map <path>` | Set the map name only when this option has exactly one argument left, so place it last. Expands `Maps\Name.map` to `Maps\Name\Name.map`. |
 | `-file <path>` | Set the initial map file, expanding the same short map-path form as `-map`. |
-| `-seed <n>` | Set a fixed random seed. |
 | `-noViewLimit` | Disable camera constraints. |
 | `-cameraDebug` | Enable camera debugging. |
 | `-stateMachineDebug` | Enable state-machine debugging. |

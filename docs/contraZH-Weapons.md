@@ -95,7 +95,7 @@ reload would only cut the round timer short.
 whatever the rate of fire, and tops back up in about `ClipReloadDelay` plus `ClipReloadTime` of quiet.
 - While the clip is empty and waiting for its first round the weapon reports no ammo, so the reload animation and
 the command button clock run for that one round. A partly filled clip shows its real count on the ammo pips.
-- `WeaponClipShared` is not supported with `GRADUAL`: a shared clip is decremented from another weapon slot, which
+- `ShareWeaponClip` is not supported with `GRADUAL`: a shared clip is decremented from another weapon slot, which
 has no firing object to scale the round with.
 - `WeaponReloadSharedAcrossSets` carries the round timer only when both weapon sets use `GRADUAL`; mixing it with a
 non-gradual weapon drops the timer, and it restarts on the next shot.

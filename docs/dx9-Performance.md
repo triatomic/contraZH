@@ -30,8 +30,8 @@ scene takes another 0.5 GB. If the card cannot make the target, supersampling tu
 it, and a `SuperSampling` value typed into the file never turns 16K on.
 * `CONTRA_SSAA=15360` starts a run in 16K.
 * The combo's fourth entry reads its label from `GUI:SuperSampling3` in `Generals.str`.
-* The combo needs a layout with the `ComboBoxSuperSampling` row, which `build/add_ssaa_wnd.py` adds
-to a loose `OptionsMenu.wnd`.
+* The combo needs a layout with the `ComboBoxSuperSampling` row, which `build/add_ssaa_wnd.py`, a
+local script that is not in the repository, adds to a loose `OptionsMenu.wnd`.
 
 # Hardware instancing
 

@@ -4,8 +4,8 @@ Read at startup. Most can also be changed in game under Options > `Game Options`
 Accept. `NewRadar` and `BlipSize` need a restart.
 
 The menu's drop-down lists share the Resolution list's look and show every entry without a scrollbar.
-`build/fix_option_combos_wnd.py` restyles them in `OptionsMenu.wnd` and orders them so each open list
-draws over the rows below it; rerun it after adding a drop-down.
+`build/fix_option_combos_wnd.py`, a local script that is not in the repository, restyles them in
+`OptionsMenu.wnd` and orders them so each open list draws over the rows below it. Rerun it after adding a drop-down.
 
 ## Drag to Face
 
@@ -14,7 +14,7 @@ Thomas9393 contributed the Drag to Face feature.
 * `UseFacingDrag = Yes` is the default. Set it to `No`, or untick Drag to Face under Input in Options > Game Options, to turn it off.
 * Hold both mouse buttons with units selected, or rebind **Drag to Face (hold)** in Options > Hotkeys > GENERAL. The second press sets the destination;
   the drag direction sets the facing. Release either button to give the order.
-* `FacingDragThreshold = 20` - (1 to 60 pixels; any other value keeps 20. A shorter drag with both
+* `FacingDragThreshold = 20` - (1 to 60 pixels. A higher value counts as 60; zero, a negative number or text keeps 20. A shorter drag with both
   mouse buttons gives no order, so pressing them together by mistake does nothing. With the hold key
   it gives a normal move.)
   Dragging farther adds rows.
@@ -601,7 +601,7 @@ ignores the key.)
 
 Menu controls need `CheckBloom`, `TextEntryBloomStrength` and `CheckBloomDebug` in `OptionsMenu.wnd`;
 `build/move_bloom_to_shaders_wnd.py` moves them onto the Graphics page and `build/bloom_row_wnd.py`
-puts the strength box beside the checkbox.
+puts the strength box beside the checkbox. Both are local scripts that are not in the repository.
 `python scripts/add_bloom_controls.py <game-folder>` adds the threshold and size rows and their
 labels to the loose menu and string files, keeping copies under the game folder's sibling
 `_bak_to_delete` directory.

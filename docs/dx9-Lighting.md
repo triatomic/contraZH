@@ -12,7 +12,7 @@ on Accept without a restart. Larger gives sharper edges and uses more video memo
 The map stretches to the shape of the ground in view, so every size spends its texels on what the
 camera sees.
 Needs `ButtonShaders` and `WinShaders` in `OptionsMenu.wnd`, which `build/add_shaders_wnd.py` adds;
-`build/move_shader_checks_wnd.py` moves the shader checkboxes onto that page.)
+`build/move_shader_checks_wnd.py` moves the shader checkboxes onto that page. Both are local scripts that are not in the repository.)
 
 `3D Shadows` and `2D Shadows` still pick the casters: 3D for volume-shadow objects (vehicles,
 buildings, trees), 2D for decal-shadow objects (mostly infantry). Both off means no shadows.

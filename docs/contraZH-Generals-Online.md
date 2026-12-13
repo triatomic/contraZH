@@ -7,8 +7,9 @@ Sign-in, lobbies, chat, friends and stats run over the GenOnline service
 GameNetworkingSockets.
 
 * Off by default; a normal build compiles all of it out.
-* `-DRTS_BUILD_GENERALS_ONLINE=ON` builds it. It needs vcpkg; `build/genonline-port/configure_on.bat`
-  configures the tree. Online opens GenOnline's sign-in and menus. LAN and skirmish keep working.
+* `-DRTS_BUILD_GENERALS_ONLINE=ON` builds it. It needs vcpkg. Configure the `win32` preset with vcpkg's toolchain
+  file, `-DVCPKG_TARGET_TRIPLET=x86-windows-static-md` and the repository's `triplets` folder as
+  `VCPKG_OVERLAY_TRIPLETS`. Online opens GenOnline's sign-in and menus. LAN and skirmish keep working.
 * The exe keeps Contra's names, `generalszh.exe` and `generalszh_c.exe` with cheats.
 
 Notes:
@@ -132,7 +133,11 @@ key changes go back to the defaults.
 ### Replay analytics
 
 `-headless -replay <file> -exportStats` writes a gzipped JSON match summary next to the replay, and
-`-statsUrl <url>` posts it. Only works in headless replay simulation.
+`-statsUrl <url>` posts it.
+
+Matches you play are recorded too when the game starts with `-exportStats`, or when
+`settings.client.json` sets `"stats": { "export": true }`. The summary lands next to the match's replay
+when recording stops.
 
 ### Lobby rules
 
@@ -156,7 +161,7 @@ chat commands still work:
 [Military Auto Queue](contraZH-Maps-and-Setup.md#military-auto-queue).
 
 The tab is in the data pack's `GenOnlineGameOptionsMenu.wnd` and `GenOnlineGameOptionsMenu12.wnd` (the 12 slot lobby), written by
-`build/add_genonline_rules_tab_wnd.py`.
+`build/add_genonline_rules_tab_wnd.py`, a local script that is not in the repository.
 
 Note: GenOnline's own client never sends a lobby announcement, so the service may refuse it. The host then sees an error line and the other players' Rules tab stays blank, but the rules still apply in the match.
 
@@ -191,8 +196,9 @@ Options > Network gets a **Generals Online** group in the online build:
 GenOnline's own Options pages (Gameplay, Controls, Display and the rest) are not used. Contra keeps its tabbed Options screen.
 
 Server and proxy cannot change while signed in or in a match. The group is the `PanelOnline` window
-of the tabbed `OptionsMenu.wnd`, written by `build/make_tabbed_options.py`. It is hidden in the
-layout and the online build shows it, so the offline build's Network page is unchanged.
+of the tabbed `OptionsMenu.wnd`, written by `build/make_tabbed_options.py`, a local
+script that is not in the repository. The window is hidden in the layout
+and the online build shows it, so the offline build's Network page is unchanged.
 
 ### Voice chat
 

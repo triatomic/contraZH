@@ -15,9 +15,6 @@ it the swell uses the built-in waves.)
 from red, bright where foam is dense; a tiling DXT with mipmaps. One pattern covers 150 world units up
 close. `TWWater01_foam.dds` beside a water texture overrides it for that texture alone.)
 
-`scripts/water_maps.py` builds the normal and swell textures from any image (needs Python with numpy
-and Pillow).
-
 # Notes
 
 * Many maps pick their own `StandingWaterTexture` in `map.ini`, such as `twwater01trop.tga` on

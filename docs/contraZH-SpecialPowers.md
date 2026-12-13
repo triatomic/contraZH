@@ -369,9 +369,9 @@ SpecialPower SuperweaponComancheReinforcement
 End
 ```
 
-`build/side_power_enums.py --ini` rewrites the game's SpecialPower.ini this way and stages the
-result in `build/side-powers`. A power keeps its enum when a template outside the menus shares
-it, or when it is the one menu power the enum is named after.
+`build/side_power_enums.py --ini`, a local script that is not in the repository, rewrites the game's
+SpecialPower.ini this way and stages the result in `build/side-powers`. A power keeps its
+enum when a template outside the menus shares it, or when it is the one menu power the enum is named after.
 
 | Template | Enum | BehaviorEnum |
 | --- | --- | --- |
