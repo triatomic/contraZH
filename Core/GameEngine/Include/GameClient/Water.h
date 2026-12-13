@@ -103,6 +103,7 @@ class WaterTransparencySetting : public Overridable
 		Real m_shaderWaterShoreFoamSurge;	///< share of the shoreline foam band the surge pulls back
 		Real m_shaderWaterClarity;		///< scales TransparentWaterDepth, higher sees deeper
 		Real m_shaderWaterOpacity;		///< opacity of deep water, 0 takes TransparentWaterMinOpacity
+		Real m_shaderWaterMurk;			///< how much silt blurs and covers the seabed, 0 turns it off
 		RGBColor m_shaderWaterDeepColor;	///< colour of deep water, negative takes the lagoon's
 		RGBColor m_shaderWaterShallowColor;	///< colour of shallow water and of the glow in the crests, negative takes the lagoon's
 		Real m_shaderWaterCaustics;		///< brightness of the caustics on the seabed, 0 turns them off
@@ -163,6 +164,7 @@ class WaterTransparencySetting : public Overridable
 			m_shaderWaterShoreFoamSurge = 0.4f;
 			m_shaderWaterClarity = 0.7f;
 			m_shaderWaterOpacity = 0.95f;
+			m_shaderWaterMurk = 0.5f;
 			m_shaderWaterDeepColor.red = -1.0f;
 			m_shaderWaterDeepColor.green = -1.0f;
 			m_shaderWaterDeepColor.blue = -1.0f;

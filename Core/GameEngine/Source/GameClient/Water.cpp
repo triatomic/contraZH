@@ -97,6 +97,7 @@ const FieldParse WaterTransparencySetting::m_waterTransparencySettingFieldParseT
 	{ "ShaderWaterShoreFoamSurge",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterShoreFoamSurge ) },
 	{ "ShaderWaterClarity",					INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterClarity ) },
 	{ "ShaderWaterOpacity",					INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterOpacity ) },
+	{ "ShaderWaterMurk",						INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterMurk ) },
 	{ "ShaderWaterDeepColor",				INI::parseRGBColor,			nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterDeepColor ) },
 	{ "ShaderWaterShallowColor",		INI::parseRGBColor,			nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterShallowColor ) },
 	{ "ShaderWaterCaustics",				INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterCaustics ) },

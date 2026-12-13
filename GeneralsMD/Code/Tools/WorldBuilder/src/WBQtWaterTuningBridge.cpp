@@ -54,6 +54,8 @@ namespace
 			"Deep water opacity. 1 hides the seabed. 0 uses TransparentWaterMinOpacity."),
 		WATER_REAL("ShaderWaterClarity", m_shaderWaterClarity, 0.1f, 10.0f, 0.1f, 0,
 			"Scales TransparentWaterDepth. Higher sees deeper into the shallows."),
+		WATER_REAL("ShaderWaterMurk", m_shaderWaterMurk, 0.0f, 3.0f, 0.05f, 0,
+			"How much silt blurs and covers the seabed as the water deepens, on shader model 3 cards. 0 turns it off."),
 		WATER_COLOR("ShaderWaterDeepColor", m_shaderWaterDeepColor, 0,
 			"Colour of deep water on shader model 3 cards. Unticked leaves the key out, so Water.ini decides."),
 		WATER_COLOR("ShaderWaterShallowColor", m_shaderWaterShallowColor, 0,

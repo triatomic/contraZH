@@ -19,6 +19,12 @@ These set the look of most maps. The rest are under [Advanced keys](Water-Key-Re
 
 * `ShaderWaterOpacity = 0.95` - (Opacity of deep water. 1 hides the seabed.)
 * `ShaderWaterClarity = 0.7` - (How deep the seabed shows. Higher sees deeper.)
+* `ShaderWaterMurk = 0.5` - (How much silt hangs in the water. It blurs the seabed, so a reef softens
+into shapes, and covers it in patches that drift slowly. Both grow with the length of the view
+through the water, so the shallows stay clear and a low camera sees less. They follow
+`TransparentWaterDepth` and `ShaderWaterClarity`, so clearer water needs more murk for the same look.
+1 hides the detail of a reef, 0 leaves the seabed sharp. Rivers get the patches without the blur.
+Shader model 3 only.)
 * `ShaderWaterDeepColor` - (Colour of deep water, as `R:0-255 G:0-255 B:0-255`. Unset is a deep
 blue, `R:7 G:62 B:107`. The map's light and `DiffuseColor` still tint it. Shader model 3 only.)
 * `ShaderWaterShallowColor` - (Colour of shallow water, which fades into the deep colour with

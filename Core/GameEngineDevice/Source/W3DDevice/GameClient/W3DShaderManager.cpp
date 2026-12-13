@@ -6667,7 +6667,7 @@ IDirect3DTexture8 *W3DShaderManager::getRenderTexture()
 	return m_renderTexture;
 }
 
-Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *area)
+Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *area, Bool mipmapped)
 {
 #if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
@@ -6683,13 +6683,15 @@ Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *ar
 	{
 		D3DSURFACE_DESC copyDesc;
 		copy->GetLevelDesc(0, &copyDesc);
-		if (copyDesc.Width != targetDesc.Width || copyDesc.Height != targetDesc.Height || copyDesc.Format != targetDesc.Format)
+		const Bool copyMipmapped = (copyDesc.Usage & D3DUSAGE_AUTOGENMIPMAP) != 0;
+		if (copyDesc.Width != targetDesc.Width || copyDesc.Height != targetDesc.Height || copyDesc.Format != targetDesc.Format || copyMipmapped != mipmapped)
 		{
 			SAFE_RELEASE(copy);
 		}
 	}
+	const DWORD usage = mipmapped ? (D3DUSAGE_RENDERTARGET | D3DUSAGE_AUTOGENMIPMAP) : D3DUSAGE_RENDERTARGET;
 	if (copy == nullptr &&
-		FAILED(device->CreateTexture(targetDesc.Width, targetDesc.Height, 1, D3DUSAGE_RENDERTARGET, targetDesc.Format, D3DPOOL_DEFAULT, &copy, nullptr)))
+		FAILED(device->CreateTexture(targetDesc.Width, targetDesc.Height, mipmapped ? 0 : 1, usage, targetDesc.Format, D3DPOOL_DEFAULT, &copy, nullptr)))
 	{
 		copy = nullptr;
 		target->Release();
@@ -6714,6 +6716,7 @@ Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *ar
 #else
 	(void)copy;
 	(void)area;
+	(void)mipmapped;
 	return FALSE;
 #endif
 }

@@ -1202,7 +1202,9 @@ void WaterRenderObjClass::grabRefraction()
 		return;
 	}
 
-	if (W3DShaderManager::copyRenderTarget(m_refractionTexture))
+	// The murk blurs the seabed from the copy's lower mip levels.
+	const Bool murky = (m_shaderWaterRichActive || m_shaderWaterSwellActive) && TheWaterTransparency->m_shaderWaterMurk > 0.0f;
+	if (W3DShaderManager::copyRenderTarget(m_refractionTexture, nullptr, murky))
 	{
 		m_refractionFrame = WW3D::Get_Frame_Count();
 	}
@@ -1258,7 +1260,9 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		findFoamTexture()
 	};
 	const Bool repeat[6] = { TRUE, FALSE, FALSE, FALSE, FALSE, TRUE };
-	const Bool mipmapped[6] = { TRUE, FALSE, FALSE, FALSE, FALSE, TRUE };
+	// The ps_3_0 builds draw rivers always, and standing water unless the swell takes it. Their murk reads the scene copy's mip levels.
+	const Bool rich = m_shaderWaterRichActive || (!river && m_shaderWaterSwellActive);
+	const Bool mipmapped[6] = { TRUE, FALSE, FALSE, rich, FALSE, TRUE };
 	for (Int i=0; i<6; i++)
 	{
 		const Int stage = i + 2;
@@ -1289,8 +1293,6 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 	}
 
-	// The ps_3_0 builds draw rivers always, and standing water unless the swell takes it.
-	const Bool rich = m_shaderWaterRichActive || (!river && m_shaderWaterSwellActive);
 	bindSkyboxFaces(rich);
 
 	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
@@ -1524,9 +1526,9 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		WWMath::Clamp(TheWaterTransparency->m_shaderWaterShoreFoamSurge, 0.0f, 0.9f) * 0.275f, 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(32, &shoreFoamParams, 1);
 
-	// What enclosed water keeps of the open water's waves and swell. Openness is 1 everywhere with the measure off.
+	// What enclosed water keeps of the open water's waves and swell, and the murk. Openness is 1 everywhere with the measure off.
 	const Real calm = WWMath::Clamp(TheWaterTransparency->m_shaderWaterEnclosedCalm);
-	const Vector4 enclosed(1.0f - 0.6f * calm, 0.0f, 1.0f - 0.8f * calm, 0.0f);
+	const Vector4 enclosed(1.0f - 0.6f * calm, max(TheWaterTransparency->m_shaderWaterMurk, 0.0f), 1.0f - 0.8f * calm, 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(30, &enclosed, 1);
 
 	// Standing water reads the scene's depth on stage 1 where the edge texture would be, and the white texture passes every test.

@@ -11,8 +11,9 @@ its own heading, length and speed, so the surface never repeats and changes shap
 water runs from a turquoise shallow colour to a deep blue with depth, caustics play on the seabed in
 the shallows, the tall crests glow, and foam lines roll in to the shore. `ShaderWaterSparkle` adds
 small sun sparkles beside the broad glint, `ShaderWaterTextureTint` shifts the colour to the hue of
-the map's water texture, and `ShaderWaterTexturePattern` brings the texture's pattern back. Shader
-model 2.0a cards keep the water texture and two wave layers.
+the map's water texture, and `ShaderWaterTexturePattern` brings the texture's pattern back.
+`ShaderWaterMurk` sets how much silt softens the seabed and drifts over it. Shader model 2.0a cards
+keep the water texture and two wave layers.
 
 ## Pages
 

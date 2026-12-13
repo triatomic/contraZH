@@ -32,6 +32,7 @@
 // Caustics play on the seabed, the crests glow and break
 // into whitecaps, foam lines roll in to the shore, and two fine ripple layers give the sun its sparkles.
 // The vertex shader's openness calms the waves, swell and sparkles of enclosed water.
+// Silt blurs the seabed and covers it in drifting patches, by the length of the view through the water.
 
 #define DEPTH_TEST (!RIVER && (RICH || !PACKED))
 #define HEX_TURN (DEPTH_TEST && RICH)
@@ -93,7 +94,7 @@ float4 WaveShading   : register(c27);  // x = how much the waves light the water
 float4 SparkleColor  : register(c28);  // sun colour times sparkle strength, w = specular power
 float4 RichParams    : register(c29);  // x = 1 / world units a pixel at which the fine ripples keep their size, 0 keeps it always, y = how much of the texture's pattern shows,
                                        // z = 1 where shadows leave the reflections alone, w = 1 where shadows soften with depth and sway with the ripples
-float4 Enclosed      : register(c30);  // kept in enclosed water: x = wave strength, z = swell
+float4 Enclosed      : register(c30);  // kept in enclosed water: x = wave strength, z = swell, and y = murk, 0 when off
 float4 SparkleSun    : register(c31);  // a sun ahead of the camera at the map sun's height, w = how far below the view to set it instead, 0 keeps the map's
 #if !RIVER
 float4 ShoreFoam     : register(c32);  // x = strength, 0 when off, y = 1 / depth the foam lines start at, z = cycles a second they roll in
@@ -149,6 +150,16 @@ static const float CausticFadeOut = 0.11f;  // Depth over which the caustics fad
 static const float ShadowSway = 1.5f;  // How far the waves sway a shadow lying in the water
 static const float ShadowBlurRate = 0.25f;  // World units a shadow in the water blurs per unit of depth
 static const float ShadowBlurMax = 4.0f;  // The widest that blur gets, in world units
+
+// Murk
+static const float MurkBlurRate = 0.3f;  // How fast the silt blurs the seabed as the water deepens
+static const float MurkBlurMax = 10.0f;  // The widest that blur gets, in world units
+static const float MurkHaze = 0.04f;  // How fast the silt covers the seabed as the water deepens
+static const float MurkPatches = 1.5f;  // How much the silt gathers in patches. At 0 it lies evenly
+static const float MurkPatchSizeA = 900.0f;  // World units one repeat of the first patch layer covers
+static const float MurkPatchSizeB = 520.0f;  // World units one repeat of the second patch layer covers
+static const float2 MurkPatchDriftA = float2(0.0021f, 0.0013f);  // Where the first patch layer travels and how fast, in repeats per second [heading]
+static const float2 MurkPatchDriftB = float2(-0.0017f, -0.0026f);  // Where the second patch layer travels and how fast, in repeats per second [heading]
 
 // Foam
 static const float FoamSway = 0.04f;  // How far the waves push the foam pattern
@@ -450,8 +461,14 @@ float4 main(PsIn input) : COLOR
     // Clip-space w grows along the view, so its world gradient points the camera ahead however it turns.
     float2 ahead = ScreenW.xy * rsqrt(max(dot(ScreenW.xy, ScreenW.xy), 1.0f / 255.0f));
     float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate);
+#if RICH
+    // The scene copy has mip levels for the murk, and these two read the full one.
+    float3 straight = tex2Dlod(SceneTexture, float4(screen, 0.0f, 0.0f)).rgb;
+    float3 bent = tex2Dlod(SceneTexture, float4(screen + bend, 0.0f, 0.0f)).rgb;
+#else
     float3 straight = tex2D(SceneTexture, screen).rgb;
     float3 bent = tex2D(SceneTexture, screen + bend).rgb;
+#endif
     float3 delta = bent - straight;
     float bendable = saturate((0.15f - dot(delta, delta)) * 20.0f);
 #if DEPTH_TEST
@@ -484,9 +501,41 @@ float4 main(PsIn input) : COLOR
     float3 toEye = normalize(Camera.xyz - world);
 
 #if RICH
+    // The length of the view through the water, longer than its depth at a slant.
+    float path = depth / max(toEye.z, 0.2f);
+    float murk = path * WaterParams.x * Enclosed.y;
+    float murkCover = 1.0f;
+    [branch] if (murk > 0.0f)
+    {
+#if DEPTH_TEST
+        // Spots on the water around the point average out, bent as far as the seabed was. One where something stands above the water is left out.
+        const float2 murkTaps[8] = { float2(0.955f, 0.296f), float2(0.242f, 0.460f), float2(-0.296f, 0.955f), float2(-0.460f, 0.242f),
+            float2(-0.955f, -0.296f), float2(-0.242f, -0.460f), float2(0.296f, -0.955f), float2(0.460f, -0.242f) };
+        float murkSpread = min(murk * MurkBlurRate, MurkBlurMax);
+        // Each reads a mip level half as wide as the blur. Sharper reads would overlap the seabed's detail into a weave.
+        float murkMip = max(0.5f * log2(0.25f * murkSpread * murkSpread / pixelSquared), 0.0f);
+        float2 murkBend = bend * bendable;
+        float4 murkSum = float4(tex2Dlod(SceneTexture, float4(screen + murkBend, 0.0f, murkMip)).rgb, 1.0f);
+        [unroll] for (int spot=0; spot<8; spot++)
+        {
+            float4 spotPoint = float4(world.xy + murkTaps[spot] * murkSpread, world.z, 1.0f);
+            float spotInvW = 1.0f / dot(spotPoint, ScreenW);
+            float4 spotScreen = float4(float2(dot(spotPoint, ScreenU), dot(spotPoint, ScreenV)) * spotInvW + murkBend, 0.0f, murkMip);
+            float below = step(DepthMapping.x + DepthMapping.y * spotInvW, tex2Dlod(SceneDepth, float4(spotScreen.xy, 0.0f, 0.0f)).r);
+            murkSum += float4(tex2Dlod(SceneTexture, spotScreen).rgb, 1.0f) * below;
+        }
+        scene = murkSum.rgb / murkSum.a;
+#endif
+        // The patches follow the height of the wave texture's smoother waves, stretched wide.
+        float silt = tex2Dlod(NormalMap, float4(world.xy * (1.0f / MurkPatchSizeA) + time * MurkPatchDriftA, 0.0f, 0.0f)).a
+            + tex2Dlod(NormalMap, float4(float2(0.8f * world.x + 0.6f * world.y, 0.8f * world.y - 0.6f * world.x) * (1.0f / MurkPatchSizeB) + time * MurkPatchDriftB, 0.0f, 0.0f)).a;
+        float haze = murk * MurkHaze * clamp(1.0f + (silt - 2.0f * waveMean.a) * MurkPatches, 0.25f, 2.0f);
+        murkCover = exp(-haze * sqrt(haze));
+    }
+
     // Caustics lie on the seabed under the point the view enters the water, in two layers drifting apart.
     // Each reads about the map's mean, so they brighten and darken alike and filter away zoomed out.
-    float2 bed = world.xy - toEye.xy * (depth / max(toEye.z, 0.2f)) + ripple * CausticSway;
+    float2 bed = world.xy - toEye.xy * path + ripple * CausticSway;
     float caustic = 0.5f * (tex2D(NormalMap, bed * (1.0f / CausticSizeA) + time * CausticDriftA).b
         + tex2D(NormalMap, float2(0.8f * bed.x - 0.6f * bed.y, 0.6f * bed.x + 0.8f * bed.y) * (1.0f / CausticSizeB) + time * CausticDriftB).b);
     scene *= 1.0f + (caustic - waveMean.b) * DeepColor.w * saturate(depth * CausticFadeIn) * exp(-depth * CausticFadeOut) * lit;
@@ -530,6 +579,9 @@ float4 main(PsIn input) : COLOR
     float3 body = water.rgb * input.Diffuse.rgb * shade;
 #endif
     float3 transmission = exp(-depth * WaterParams.x * Absorption.rgb);
+#if RICH
+    transmission *= murkCover;
+#endif
     float3 opacity = WaterParams.y * (1.0f - transmission);
 
     float facing = saturate(dot(normal, toEye));

@@ -18,6 +18,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `StandingWaterColor` | RGB | `R:200 G:200 B:160` | `0` - `255` each **(hard)** | White tints lakes and rivers by the map's light times the `WaterSet` `DiffuseColor`. Black draws them unlit. Any other colour is used as the tint. |
 | `ShaderWaterOpacity` | number | `0.95` | `0` - `1` | Opacity of deep water. `0` uses `TransparentWaterMinOpacity`. Above `1` over-brightens. |
 | `ShaderWaterClarity` | number | `0.7` | `0.1` - `10` | Scales `TransparentWaterDepth` for how deep the seabed shows. |
+| `ShaderWaterMurk` | number | `0.5` | `0` **(hard)** - `3` | How much silt blurs the seabed and covers it in drifting patches as the water deepens. `1` hides the detail of a reef, `0` turns it off. Shader model 3 only. |
 | `ShaderWaterDeepColor` | RGB | unset | `0` - `255` each **(hard)** | Colour of deep water. Unset is `R:7 G:62 B:107`. Shader model 3 only. |
 | `ShaderWaterShallowColor` | RGB | unset | `0` - `255` each **(hard)** | Colour of shallow water and of the glow in the crests. Unset is `R:30 G:199 B:192`. Shader model 3 only. |
 | `ShaderWaterFullDepthColor` | Yes/No | `Yes` | - | `Yes` runs the shallow colour into the deep colour evenly from the waterline down to the depth of the map's deepest flat water. `No` reaches the deep colour by about `25` units of depth. Shader model 3 only. |
