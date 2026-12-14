@@ -208,8 +208,8 @@ bool Check_Mesh_Name(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::st
 		name += ".";
 	}
 	name += value.MeshName;
-	if (_stricmp(name.c_str(), mesh.meshName.c_str()) != 0) {
-		errorMessage = "Mesh order mismatch: expected '" + mesh.meshName + "', found '" + name + "'.";
+	if (!Same_Name(name, mesh.loadedName)) {
+		errorMessage = "Mesh order mismatch: expected '" + mesh.loadedName + "', found '" + name + "'.";
 		return false;
 	}
 	return true;
@@ -411,6 +411,13 @@ bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string 
 	if (!Check_Mesh_Name(mesh_node, mesh, errorMessage)) {
 		return false;
 	}
+	if (mesh.meshName != mesh.loadedName) {
+		Patch_Struct<W3dMeshHeader3Struct>(*FindChild(mesh_node, W3D_CHUNK_MESH_HEADER3), [&](W3dMeshHeader3Struct &value) {
+			const size_t start = (value.ContainerName[0] != '\0') ? Short_Name_Start(mesh.meshName) : 0;
+			memset(value.MeshName, 0, sizeof(value.MeshName));
+			strncpy(value.MeshName, mesh.meshName.c_str() + start, sizeof(value.MeshName) - 1);
+		});
+	}
 
 	// Prelit meshes keep several material variants in wrapper chunks; editing
 	// only one variant would desync them, so they are read-only in v1.
@@ -484,14 +491,21 @@ bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string 
 	return true;
 }
 
-// Takes the deleted meshes out of every HLod, so the object stops asking for them.
-bool Remove_Mesh_References(std::vector<ChunkNode> &roots, const std::vector<std::string> &deleted,
-	std::string &errorMessage)
+// Drops the deleted meshes from every HLod and gives the renamed ones their new name there.
+bool Update_Mesh_References(std::vector<ChunkNode> &roots, const MaterialDocument &document, std::string &errorMessage)
 {
+	bool changed = false;
+	for (const MeshMaterialData &mesh : document.meshes) {
+		changed = changed || mesh.deleted || mesh.meshName != mesh.loadedName;
+	}
+	if (!changed) {
+		return true;
+	}
+
 	for (ChunkNode &root : roots) {
 		if (root.id == W3D_CHUNK_HMODEL || root.id == W3D_CHUNK_COLLECTION
 				|| (root.id == W3D_CHUNK_HLOD && root.children.empty())) {
-			errorMessage = "The file lists its meshes in a form this editor cannot rewrite, so no mesh can be deleted from it.";
+			errorMessage = "The file lists its meshes in a form this editor cannot rewrite, so no mesh in it can be deleted or renamed.";
 			return false;
 		}
 		if (root.id != W3D_CHUNK_HLOD) {
@@ -506,14 +520,23 @@ bool Remove_Mesh_References(std::vector<ChunkNode> &roots, const std::vector<std
 
 			uint32 removed = 0;
 			for (size_t i = 0; i < array.children.size(); ) {
-				const ChunkNode &entry = array.children[i];
+				ChunkNode &entry = array.children[i];
 				bool matches = false;
 				if (entry.id == W3D_CHUNK_HLOD_SUB_OBJECT && entry.data.size() >= sizeof(W3dHLodSubObjectStruct)) {
 					W3dHLodSubObjectStruct value;
 					memcpy(&value, entry.data.data(), sizeof(value));
 					value.Name[sizeof(value.Name) - 1] = '\0';
-					for (const std::string &name : deleted) {
-						matches = matches || _stricmp(name.c_str(), value.Name) == 0;
+					for (const MeshMaterialData &mesh : document.meshes) {
+						if (!Same_Name(mesh.loadedName, value.Name)) {
+							continue;
+						}
+						matches = mesh.deleted;
+						if (!mesh.deleted && mesh.meshName != mesh.loadedName) {
+							memset(value.Name, 0, sizeof(value.Name));
+							strncpy(value.Name, mesh.meshName.c_str(), sizeof(value.Name) - 1);
+							memcpy(entry.data.data(), &value, sizeof(value));
+						}
+						break;
 					}
 				}
 				if (matches) {
@@ -541,7 +564,8 @@ bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &docum
 {
 	bool stale = on_disk.meshes.size() != document.meshes.size();
 	for (size_t i = 0; !stale && i < document.meshes.size(); i++) {
-		stale = on_disk.meshes[i].loadedLayout != document.meshes[i].loadedLayout;
+		stale = on_disk.meshes[i].loadedLayout != document.meshes[i].loadedLayout
+			|| !Same_Name(on_disk.meshes[i].loadedName, document.meshes[i].loadedName);
 	}
 	if (stale) {
 		errorMessage = "The file changed on disk after it was loaded. Revert to load it again.";
@@ -552,7 +576,6 @@ bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &docum
 		return false;
 	}
 
-	std::vector<std::string> deleted;
 	size_t mesh_index = 0;
 	for (size_t i = 0; i < roots.size(); ) {
 		if (roots[i].id != W3D_CHUNK_MESH) {
@@ -569,7 +592,6 @@ bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &docum
 			if (!Check_Mesh_Name(roots[i], mesh, errorMessage)) {
 				return false;
 			}
-			deleted.push_back(mesh.meshName);
 			roots.erase(roots.begin() + i);
 		} else {
 			if (!Apply_Mesh(roots[i], mesh, errorMessage)) {
@@ -585,7 +607,7 @@ bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &docum
 		return false;
 	}
 
-	return deleted.empty() || Remove_Mesh_References(roots, deleted, errorMessage);
+	return Update_Mesh_References(roots, document, errorMessage);
 }
 
 //////////////////////////////////////////////////////////////////////////////

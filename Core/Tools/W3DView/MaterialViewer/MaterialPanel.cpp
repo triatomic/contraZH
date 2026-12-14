@@ -2318,6 +2318,7 @@ public:
 		  m_RedoButton(nullptr),
 		  m_SaveButton(nullptr),
 		  m_RevertButton(nullptr),
+		  m_RenameButton(nullptr),
 		  m_DeleteButton(nullptr),
 		  m_Scroll(nullptr),
 		  m_StatusLabel(nullptr),
@@ -2395,6 +2396,10 @@ public:
 		m_RevertButton->setVisible(false);
 		m_RevertButton->setEnabled(false);
 
+		m_RenameButton = new QPushButton(QStringLiteral("Rename Mesh"));
+		m_RenameButton->setVisible(false);
+		m_RenameButton->setEnabled(false);
+
 		m_DeleteButton = new QPushButton(QStringLiteral("Delete Mesh"));
 		m_DeleteButton->setVisible(false);
 		m_DeleteButton->setEnabled(false);
@@ -2403,6 +2408,7 @@ public:
 		edit_row->setContentsMargins(0, 0, 0, 0);
 		edit_row->addWidget(m_UndoButton);
 		edit_row->addWidget(m_RedoButton);
+		edit_row->addWidget(m_RenameButton);
 		edit_row->addWidget(m_DeleteButton);
 		edit_row->addStretch(1);
 		edit_row->addWidget(m_SaveButton);
@@ -2479,6 +2485,11 @@ public:
 			[this]() { Do_Save(); });
 		QObject::connect(m_RevertButton, &QPushButton::clicked,
 			[this]() { Do_Revert(); });
+		QObject::connect(m_RenameButton, &QPushButton::clicked, [this]() {
+			if (m_Selection.size() == 1) {
+				Ask_New_Name(m_Selection.front(), this);
+			}
+		});
 		QObject::connect(m_DeleteButton, &QPushButton::clicked,
 			[this]() { Delete_Meshes(m_Selection); });
 
@@ -2489,9 +2500,11 @@ public:
 	{
 		// The selection follows the mesh names, because a save that deleted meshes renumbers the rest
 		std::vector<std::string> names;
+		std::vector<std::string> old_names;
 		for (int index : m_Selection) {
 			if (index >= 0 && index < (int)m_Document.meshes.size()) {
 				names.push_back(m_Document.meshes[index].meshName);
+				old_names.push_back(m_Document.meshes[index].loadedName);
 			}
 		}
 
@@ -2502,12 +2515,20 @@ public:
 		Set_Dirty(false);
 
 		m_Selection.clear();
-		for (const std::string &name : names) {
+		for (size_t n = 0; n < names.size(); n++) {
+			int found = -1;
 			for (size_t i = 0; i < m_Document.meshes.size(); i++) {
-				if (m_Document.meshes[i].meshName == name) {
-					m_Selection.push_back((int)i);
+				if (m_Document.meshes[i].meshName == names[n]) {
+					found = (int)i;
 					break;
 				}
+				// A revert brings a renamed mesh back under its old name
+				if (found < 0 && m_Document.meshes[i].meshName == old_names[n]) {
+					found = (int)i;
+				}
+			}
+			if (found >= 0) {
+				m_Selection.push_back(found);
 			}
 		}
 
@@ -2679,7 +2700,7 @@ private:
 
 	// Modal mesh picker: full mesh list with a filter box. Double-click or
 	// Enter accepts; the filter keeps a visible row selected so Enter always
-	// picks the top match. Ctrl, Shift and Ctrl+A select several; Del removes them.
+	// picks the top match. Ctrl, Shift and Ctrl+A select several; Del removes them, F2 renames one.
 	void Pick_Mesh()
 	{
 		if (m_Document.meshes.empty()) {
@@ -2726,7 +2747,14 @@ private:
 		// Deleting takes every highlighted row, the struck out ones too
 		const int DELETE_CHOSEN = QDialog::Accepted + 1;
 		std::vector<int> doomed;
+		QPushButton *rename_button = nullptr;
 		if (m_EditMode && m_Document.meshListEditable) {
+			rename_button = buttons->addButton(QStringLiteral("Rename"), QDialogButtonBox::ActionRole);
+			rename_button->setAutoDefault(false);
+			QShortcut *rename_key = new QShortcut(QKeySequence(Qt::Key_F2), list);
+			rename_key->setContext(Qt::WidgetShortcut);
+			QObject::connect(rename_key, &QShortcut::activated, rename_button, &QPushButton::click);
+
 			QPushButton *delete_button = buttons->addButton(QStringLiteral("Delete"), QDialogButtonBox::DestructiveRole);
 			delete_button->setToolTip(QStringLiteral("Remove the highlighted meshes from the model (Del)"));
 			QObject::connect(delete_button, &QPushButton::clicked, [&dialog, &doomed, list, DELETE_CHOSEN]() {
@@ -2746,12 +2774,19 @@ private:
 		// clicks, filtering), show the meshes in the viewport immediately.
 		// The panel page is NOT rebuilt — that happens only on accept
 		// (Show_Selection); a cancel restores the previous meshes below.
-		auto refresh = [this, list, summary, &picked]() {
+		auto refresh = [this, list, summary, rename_button, &picked]() {
 			std::vector<int> wanted;
 			for (int i = 0; i < list->count(); i++) {
 				if (list->item(i)->isSelected() && !list->item(i)->isHidden()) {
 					wanted.push_back(i);
 				}
+			}
+
+			if (rename_button != nullptr) {
+				const char *blocker = (wanted.size() == 1) ? Rename_Blocker(m_Document, wanted.front())
+					: "Highlight one mesh to rename it.";
+				rename_button->setEnabled(blocker == nullptr);
+				rename_button->setToolTip(QString::fromLatin1(blocker != nullptr ? blocker : "Rename the highlighted mesh (F2)"));
 			}
 
 			// The mesh picked first keeps leading while a Ctrl or Shift click adds to it
@@ -2785,7 +2820,7 @@ private:
 				summary->setText(QStringLiteral("%1 selected.").arg(selection.size()));
 			} else if (m_EditMode && m_Document.meshListEditable) {
 				summary->setText(QStringLiteral("Ctrl or Shift click selects several meshes to edit together. "
-					"Delete removes the highlighted meshes."));
+					"Delete removes the highlighted meshes, and Rename renames one."));
 			} else {
 				summary->setText(QStringLiteral("Ctrl or Shift click selects several meshes to edit together."));
 			}
@@ -2796,6 +2831,17 @@ private:
 			}
 		};
 		refresh();
+
+		if (rename_button != nullptr) {
+			QObject::connect(rename_button, &QPushButton::clicked, [this, &dialog, list, &picked]() {
+				const QList<QListWidgetItem *> rows = list->selectedItems();
+				if (rows.size() == 1 && Ask_New_Name(list->row(rows.front()), &dialog)) {
+					rows.front()->setText(QString::fromStdString(m_Document.meshes[list->row(rows.front())].meshName));
+					Notify_Selection(picked);	// the rename pointed the preview at the page's meshes
+				}
+				list->setFocus();
+			});
+		}
 
 		QObject::connect(filter, &QLineEdit::textChanged, [this, list, refresh](const QString &text) {
 			int first_visible = -1;
@@ -3166,6 +3212,72 @@ private:
 	}
 
 	// Marks the meshes deleted as one undo step. The next save takes them out of the file.
+	// Returns true when the mesh took a new name. One undo step.
+	bool Ask_New_Name(int index, QWidget *parent)
+	{
+		if (!m_EditMode || Rename_Blocker(m_Document, index) != nullptr) {
+			return false;
+		}
+		const std::string full_name = m_Document.meshes[index].meshName;
+		const QString old_name = QString::fromStdString(full_name.substr(Short_Name_Start(full_name)));
+
+		QDialog dialog(parent);
+		dialog.setWindowTitle(QStringLiteral("Rename Mesh"));
+		QVBoxLayout *layout = new QVBoxLayout(&dialog);
+		QLineEdit *edit = new QLineEdit(old_name);
+		edit->setMaxLength(MAX_MESH_NAME);
+		edit->selectAll();
+		layout->addWidget(edit);
+		QLabel *note = new QLabel;
+		note->setWordWrap(true);
+		note->setMinimumWidth(320);
+		note->setMinimumHeight(note->fontMetrics().lineSpacing() * 2);
+		note->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+		layout->addWidget(note);
+		QDialogButtonBox *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+		layout->addWidget(buttons);
+
+		// The exporter writes every name in capitals
+		auto typed = [edit]() { return edit->text().trimmed().toUpper().toStdString(); };
+		auto check = [this, index, note, buttons, typed, old_name]() {
+			const std::string name = typed();
+			const char *problem = New_Name_Problem(m_Document, index, name);
+			note->setText(QString::fromLatin1(problem != nullptr ? problem
+				: "The bone keeps its name. INI entries that name this mesh need the new one."));
+			buttons->button(QDialogButtonBox::Ok)->setEnabled(problem == nullptr && name != old_name.toStdString());
+		};
+		check();
+		QObject::connect(edit, &QLineEdit::textChanged, check);
+		QObject::connect(buttons, &QDialogButtonBox::accepted, [&dialog]() { dialog.accept(); });
+		QObject::connect(buttons, &QDialogButtonBox::rejected, [&dialog]() { dialog.reject(); });
+		Apply_Dark_Title_Bar((HWND)dialog.winId());
+		if (dialog.exec() != QDialog::Accepted) {
+			return false;
+		}
+
+		std::vector<MeshMaterialData> before(1, Make_Snapshot(m_Document.meshes[index]));
+		if (!Rename_Mesh(m_Document, index, typed())) {
+			return false;
+		}
+		std::vector<MeshMaterialData> after(1, Make_Snapshot(m_Document.meshes[index]));
+		Follow_Shown_Name(full_name, after.front().meshName);
+		m_UndoStack.push(new MeshEditCommand(this, std::vector<int>(1, index),
+			QStringLiteral("Rename mesh"), before, after, false));
+		Set_Dirty(true);
+
+		Notify_Live_Preview();
+		Show_Selection(m_Selection);
+		return true;
+	}
+
+	// Keeps the page on its pass and tab while the shown mesh changes its name.
+	void Follow_Shown_Name(const std::string &from, const std::string &to)
+	{
+		if (m_ShownMesh == from) {
+			m_ShownMesh = to;
+		}
+	}
+
 	void Delete_Meshes(const std::vector<int> &wanted)
 	{
 		std::vector<int> meshes;
@@ -3249,11 +3361,12 @@ private:
 			for (TextureData &texture : restored.textures) {
 				Restore_Texture_Preview(texture);
 			}
+			Follow_Shown_Name(m_Document.meshes[meshes[i]].meshName, restored.meshName);
 			m_Document.meshes[meshes[i]] = restored;
 		}
 
+		Notify_Live_Preview();	// first, so the host knows of a new name before the selection uses it
 		Show_Selection(meshes);	// also refreshes m_EditBaseline
-		Notify_Live_Preview();	// undo/redo also updates the live preview
 	}
 
 	void Set_Dirty(bool dirty)
@@ -3290,6 +3403,12 @@ private:
 		m_RedoButton->setVisible(m_EditMode);
 		m_SaveButton->setVisible(m_EditMode);
 		m_RevertButton->setVisible(m_EditMode);
+		const char *rename_blocker = (m_Selection.size() == 1) ? Rename_Blocker(m_Document, m_Selection.front())
+			: "Select one mesh to rename it.";
+		m_RenameButton->setVisible(m_EditMode);
+		m_RenameButton->setEnabled(m_EditMode && rename_blocker == nullptr);
+		m_RenameButton->setToolTip(QString::fromLatin1(rename_blocker != nullptr ? rename_blocker
+			: "Give the selected mesh a new name. Save writes the change to the file."));
 		m_DeleteButton->setVisible(m_EditMode);
 		m_DeleteButton->setEnabled(m_EditMode && m_Document.meshListEditable && Live_Mesh_Count(m_Document) > 1);
 		m_DeleteButton->setToolTip(m_Document.meshListEditable
@@ -3308,6 +3427,7 @@ private:
 	QPushButton		*m_RedoButton;
 	QPushButton		*m_SaveButton;
 	QPushButton		*m_RevertButton;
+	QPushButton		*m_RenameButton;
 	QPushButton		*m_DeleteButton;
 	QScrollArea		*m_Scroll;
 	QLabel			*m_StatusLabel;

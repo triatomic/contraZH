@@ -121,6 +121,17 @@ namespace
 		return ::_stricmp(Bare_Mesh_Name(a), Bare_Mesh_Name(b)) == 0;
 	}
 
+	std::vector<std::string> Live_Mesh_Names(const W3dMaterialViewer::MaterialDocument &document)
+	{
+		std::vector<std::string> names;
+		for (const W3dMaterialViewer::MeshMaterialData &mesh : document.meshes) {
+			if (!mesh.deleted) {
+				names.push_back(mesh.meshName);
+			}
+		}
+		return names;
+	}
+
 	// Decodes a small BGRA thumbnail for the texture using the engine's own
 	// loader (_Create_DX8_Surface resolves through the file factory and falls
 	// back from .tga to .dds), so the Qt panel never parses image formats.
@@ -1838,7 +1849,12 @@ CMaterialViewerFrame::OnPanelMeshesSelected(const char *const *meshNames, int co
 		return;
 	}
 	Active().selectedMeshes.assign(meshNames, meshNames + count);
-	if (!Active().showFullObject) {
+	// A pending structural change loads the new assets, which the selection may already name
+	const std::string signature = m_LivePreviewPending
+		? W3dMaterialViewer::Structure_Signature(Active().livePreviewDoc) : Active().previewSignature;
+	if (signature != Active().previewSignature && signature != Active().previewFailedSignature) {
+		// OnTimer ends with UpdatePreviewModel
+	} else if (!Active().showFullObject) {
 		UpdatePreviewModel();
 	} else if (m_Preview != nullptr) {
 		// Full-object view: the displayed object is unchanged, only the
@@ -2042,11 +2058,12 @@ CMaterialViewerFrame::BatchPropagate(const W3dMaterialViewer::MaterialDocument &
 			// and edited share order and structure (same file), so index e maps
 			// to the same mesh in both.
 			for (size_t e = 0; e < edited.meshes.size(); e++) {
-				if (!Mesh_Names_Match(targetMesh.meshName, edited.meshes[e].meshName)) {
-					continue;
-				}
 				if (e >= baseline.meshes.size()) {
 					break;	// no baseline twin (unusual); nothing to diff against
+				}
+				// The other files still use the name from before a rename
+				if (!Mesh_Names_Match(targetMesh.meshName, baseline.meshes[e].meshName)) {
+					continue;
 				}
 				// Only apply if the target mesh is structurally compatible with the
 				// edited one, so the changed-field indices line up 1:1.
@@ -2165,14 +2182,9 @@ CMaterialViewerFrame::ReloadAssetsForPreview()
 		m_Preview->UnloadModel();
 	}
 
+	RemovePreviewPrototypes();
 	WW3DAssetManager *assets = WW3DAssetManager::Get_Instance();
 	if (assets != nullptr) {
-		for (const W3dMaterialViewer::MeshMaterialData &mesh : tab.document.meshes) {
-			assets->Remove_Prototype(mesh.meshName.c_str());
-		}
-		if (!tab.document.topLevelName.empty()) {
-			assets->Remove_Prototype(tab.document.topLevelName.c_str());
-		}
 		assets->Release_Unused_Textures();
 	}
 
@@ -2181,9 +2193,30 @@ CMaterialViewerFrame::ReloadAssetsForPreview()
 		doc->LoadAssetsFromFile(tab.sourceFilePath.c_str());
 	}
 	tab.previewSignature = W3dMaterialViewer::Structure_Signature(tab.document);
+	tab.previewMeshNames = Live_Mesh_Names(tab.document);
 	tab.previewFailedSignature.clear();
 
 	UpdatePreviewModel();
+}
+
+// A preview of renamed meshes loads names the document on disk does not have, so both sets go.
+void
+CMaterialViewerFrame::RemovePreviewPrototypes()
+{
+	MaterialViewerTab &tab = Active();
+	WW3DAssetManager *assets = WW3DAssetManager::Get_Instance();
+	if (assets == nullptr) {
+		return;
+	}
+	for (const W3dMaterialViewer::MeshMaterialData &mesh : tab.document.meshes) {
+		assets->Remove_Prototype(mesh.meshName.c_str());
+	}
+	for (const std::string &name : tab.previewMeshNames) {
+		assets->Remove_Prototype(name.c_str());
+	}
+	if (!tab.document.topLevelName.empty()) {
+		assets->Remove_Prototype(tab.document.topLevelName.c_str());
+	}
 }
 
 // Loads the model as a save would write it, for edits that cannot be stamped on a loaded model.
@@ -2206,16 +2239,12 @@ CMaterialViewerFrame::LoadEditedAssetsForPreview()
 	if (m_Preview != nullptr) {
 		m_Preview->UnloadModel();
 	}
-	for (const W3dMaterialViewer::MeshMaterialData &mesh : tab.document.meshes) {
-		assets->Remove_Prototype(mesh.meshName.c_str());
-	}
-	if (!tab.document.topLevelName.empty()) {
-		assets->Remove_Prototype(tab.document.topLevelName.c_str());
-	}
+	RemovePreviewPrototypes();
 
 	RAMFileClass file(&bytes[0], (int)bytes.size());
 	assets->Load_3D_Assets(file);
 	tab.previewSignature = W3dMaterialViewer::Structure_Signature(tab.livePreviewDoc);
+	tab.previewMeshNames = Live_Mesh_Names(tab.livePreviewDoc);
 
 	UpdatePreviewModel();
 	return true;

@@ -39,20 +39,26 @@ be selected.
 **Batch Select** carries the whole selection to the other open files, and **Batch Edit** saves the
 changes of every selected mesh to them.
 
-## Deleting meshes, passes and texture stages
+## Renaming and deleting meshes, passes and texture stages
 
 In Edit mode the Material Viewer can change what a model holds, and **Save** rewrites the file to match.
 
 | Control | Effect |
 |---|---|
-| **Delete Mesh** next to Redo | Removes the selected meshes from the model. |
+| **Rename Mesh** next to Redo | Gives the selected mesh a new name. |
+| **Rename** in the mesh list, or the F2 key there | Renames the highlighted mesh and leaves the list open for the next one. |
+| **Delete Mesh** next to it | Removes the selected meshes from the model. |
 | **Delete** in the mesh list, or the Del key there | Removes every highlighted mesh, the struck out ones too. |
 | **Current Pass Count** | Adds passes at the end, up to 4, or removes the last ones, down to 1. |
 | **Enabled** on a texture stage | Adds or removes that stage of the pass. |
 
+* A new name has at most 15 characters and no dot, and no other object in the model may have it. The editor writes it in capitals, as the exporter does.
+* A rename changes the mesh and its entry in the object's mesh list. The bone under the mesh keeps its old name, so INI entries that name a bone still work.
+* The game finds some meshes by name. `HideSubObject` and `ShowSubObject` need the new name, and a mesh whose name starts with `HOUSECOLOR` takes the player's colour.
+* A mesh that is the whole model keeps its name, because the game finds it by the file name.
 * A deleted mesh also leaves the object's mesh list, so the game stops asking for it. Its bone stays in the skeleton.
 * A model keeps at least one mesh.
-* Models from the Generals exporter list their meshes in an HLod. A file that lists them in an HModel or a Collection chunk, two older formats, has **Delete Mesh** greyed out.
+* Models from the Generals exporter list their meshes in an HLod. A file that lists them in an HModel or a Collection chunk, two older formats, has **Rename Mesh** and **Delete Mesh** greyed out.
 * A new pass gets its own vertex material and shader with the exporter's defaults, which draw the mesh white and opaque until they are edited.
 * A stage that is switched on borrows the texture name and the texture coordinates of another stage of the mesh. A mesh with no texture coordinates cannot take one.
 * Stage 1 needs stage 0, so stage 0 can only be switched off after stage 1.
@@ -62,7 +68,7 @@ In Edit mode the Material Viewer can change what a model holds, and **Save** rew
 * The preview shows each of these changes before the save, and Undo takes them back.
 * **Save** refuses when another program rewrote the file with different passes, stages or meshes after it was loaded. **Revert** loads the new file.
 * The mouse wheel changes the pass count only after a click in its box.
-* A save that deleted a mesh, a pass or a stage clears the undo history. **File > Backup File Before Change** keeps the first version of the file as `.bak`.
+* A save that renamed a mesh, or added or removed a mesh, a pass or a stage, clears the undo history. **File > Backup File Before Change** keeps the first version of the file as `.bak`.
 * Batch Edit does not carry these changes to the other open files.
 * Prelit meshes stay read-only, because each one holds several material sets and the page shows one of them.
 

@@ -354,6 +354,7 @@ void Parse_Mesh(ChunkLoadClass &cload, MaterialDocument &document)
 	}
 
 	mesh.hasTexCoords = !uv_sets.empty();
+	mesh.loadedName = mesh.meshName;
 	mesh.loadedLayout = Mesh_Layout(mesh);
 	document.meshes.push_back(mesh);
 }
@@ -366,6 +367,18 @@ void Parse_HLod(ChunkLoadClass &cload, MaterialDocument &document)
 			if (cload.Read(&header, sizeof(header)) == sizeof(header)) {
 				header.Name[W3D_NAME_LEN - 1] = '\0';
 				document.topLevelName = header.Name;
+			}
+		} else if (cload.Cur_Chunk_ID() == W3D_CHUNK_HLOD_LOD_ARRAY
+				|| cload.Cur_Chunk_ID() == W3D_CHUNK_HLOD_AGGREGATE_ARRAY
+				|| cload.Cur_Chunk_ID() == W3D_CHUNK_HLOD_PROXY_ARRAY) {
+			while (cload.Open_Chunk()) {
+				W3dHLodSubObjectStruct entry;
+				if (cload.Cur_Chunk_ID() == W3D_CHUNK_HLOD_SUB_OBJECT
+						&& cload.Read(&entry, sizeof(entry)) == sizeof(entry)) {
+					entry.Name[sizeof(entry.Name) - 1] = '\0';
+					document.subObjectNames.push_back(entry.Name);
+				}
+				cload.Close_Chunk();
 			}
 		}
 		cload.Close_Chunk();

@@ -45,6 +45,7 @@ struct MaterialViewerTab
 	W3dMaterialViewer::MaterialDocument	document;			// parsed material chunks
 	W3dMaterialViewer::MaterialDocument	livePreviewDoc;		// latest in-flight edits (active tab only)
 	std::string							previewSignature;	// meshes, passes and stages of the loaded assets
+	std::vector<std::string>			previewMeshNames;	// meshes of the loaded assets, under the names they were loaded with
 	std::string							previewFailedSignature;	// the edit the preview could not build, so it is not retried
 	bool								dirty = false;
 
@@ -239,6 +240,7 @@ private:
 	// Reloads this file's assets so the preview reflects freshly saved bytes.
 	void ReloadAssetsForPreview();
 	bool LoadEditedAssetsForPreview();
+	void RemovePreviewPrototypes();
 
 	// Save / Discard / Cancel prompt used before the document is replaced;
 	// returns false only when the user cancels.

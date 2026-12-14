@@ -17,13 +17,14 @@
 */
 
 // TheSuperHackers @feature W3DView material viewer.
-// Deletes meshes and adds or removes passes and texture stages in a document.
+// Deletes and renames meshes, and adds or removes passes and texture stages in a document.
 
 #pragma once
 
 #include "W3dMaterialData.h"
 
 #include <algorithm>
+#include <string.h>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,9 @@ namespace W3dMaterialViewer
 const int MAX_MESH_PASSES = 4;
 const int MAX_PASS_STAGES = 2;
 
+// W3D_NAME_LEN less its terminator
+const int MAX_MESH_NAME = 15;
+
 inline int Live_Mesh_Count(const MaterialDocument &document)
 {
 	int count = 0;
@@ -43,6 +47,87 @@ inline int Live_Mesh_Count(const MaterialDocument &document)
 		}
 	}
 	return count;
+}
+
+inline bool Same_Name(const std::string &a, const std::string &b)
+{
+	return _stricmp(a.c_str(), b.c_str()) == 0;
+}
+
+// Where the mesh's own name starts in "Container.Mesh".
+inline size_t Short_Name_Start(const std::string &full_name)
+{
+	const size_t dot = full_name.find('.');
+	return (dot == std::string::npos) ? 0 : dot + 1;
+}
+
+// Why the mesh cannot take any new name, or null.
+inline const char *Rename_Blocker(const MaterialDocument &document, int index)
+{
+	if (index < 0 || index >= (int)document.meshes.size() || document.meshes[index].deleted) {
+		return "Select a mesh to rename it.";
+	}
+	if (!document.meshListEditable) {
+		return "This file lists its meshes in an old format the editor cannot rewrite, so none can be renamed.";
+	}
+	const std::string &loaded = document.meshes[index].loadedName;
+	if (Same_Name(loaded, document.topLevelName)) {
+		return "This mesh is the whole model, and the game finds it by the file name, so it keeps its name.";
+	}
+	for (size_t i = 0; i < document.meshes.size(); i++) {
+		if ((int)i != index && Same_Name(document.meshes[i].loadedName, loaded)) {
+			return "Another mesh in the file has the same name, so the model's mesh list cannot tell them apart.";
+		}
+	}
+	return nullptr;
+}
+
+// Why `short_name` does not suit the mesh, or null.
+inline const char *New_Name_Problem(const MaterialDocument &document, int index, const std::string &short_name)
+{
+	if (short_name.empty()) {
+		return "Enter a name.";
+	}
+	if ((int)short_name.size() > MAX_MESH_NAME) {
+		return "A mesh name holds at most 15 characters.";
+	}
+	for (char c : short_name) {
+		if (c < ' ' || c > '~' || c == '.') {
+			return "Use plain letters, digits and signs, without a dot.";
+		}
+	}
+
+	const std::string &current = document.meshes[index].meshName;
+	const std::string wanted = current.substr(0, Short_Name_Start(current)) + short_name;
+	for (size_t i = 0; i < document.meshes.size(); i++) {
+		if ((int)i != index && !document.meshes[i].deleted && Same_Name(document.meshes[i].meshName, wanted)) {
+			return "Another mesh already has this name.";
+		}
+	}
+	for (const std::string &entry : document.subObjectNames) {
+		bool is_mesh = false;
+		for (const MeshMaterialData &mesh : document.meshes) {
+			is_mesh = is_mesh || Same_Name(mesh.loadedName, entry);
+		}
+		if (!is_mesh && Same_Name(entry, wanted)) {
+			return "Another object in the model already has this name.";
+		}
+	}
+	return nullptr;
+}
+
+inline bool Rename_Mesh(MaterialDocument &document, int index, const std::string &short_name)
+{
+	if (Rename_Blocker(document, index) != nullptr || New_Name_Problem(document, index, short_name) != nullptr) {
+		return false;
+	}
+	std::string &name = document.meshes[index].meshName;
+	const std::string wanted = name.substr(0, Short_Name_Start(name)) + short_name;
+	if (name == wanted) {
+		return false;
+	}
+	name = wanted;
+	return true;
 }
 
 // Two documents with one signature differ only in values the preview can stamp on a loaded model.

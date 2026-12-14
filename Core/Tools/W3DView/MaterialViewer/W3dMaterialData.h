@@ -116,6 +116,7 @@ struct MeshMaterialData
 	bool		prelit = false;			// material chunks came from a W3D_CHUNK_PRELIT_* wrapper
 	bool		hasTexCoords = false;	// some stage holds texture coordinates a new stage can borrow
 	bool		deleted = false;		// the next save drops the mesh from the file
+	std::string	loadedName;				// meshName as the file held it
 	std::string	loadedLayout;			// Mesh_Layout of the mesh as the file held it
 	int			passCount = 0;
 	std::vector<VertexMaterialData>	vertexMaterials;
@@ -132,6 +133,7 @@ struct MaterialDocument
 	std::string	resolvedDiskPath;
 	std::string	topLevelName;			// HLod name if present, else first mesh's name
 	bool		meshListEditable = true;	// false for an HModel or a Collection, which the writer cannot rewrite
+	std::vector<std::string>	subObjectNames;	// every entry of the HLod, boxes and other non-mesh objects included
 	std::vector<MeshMaterialData>	meshes;
 };
 

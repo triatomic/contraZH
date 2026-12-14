@@ -20,7 +20,7 @@
 // Writes an edited MaterialDocument back into its .w3d file. Only the material
 // payloads the editor exposes are patched (see W3dChunkTree for the
 // structure-preserving rewrite); everything else is copied byte-identically.
-// A restructured mesh has its chunks rebuilt, and a deleted mesh leaves the file and its HLod.
+// A restructured mesh has its chunks rebuilt. A deleted or renamed mesh changes in its HLod too.
 //
 // Save pipeline: round-trip identity gate -> apply edits -> write <file>.tmp
 // -> re-parse the tmp and verify it matches the edited document -> create
