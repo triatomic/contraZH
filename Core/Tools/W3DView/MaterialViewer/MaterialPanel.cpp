@@ -26,7 +26,9 @@
 // Q_OBJECT); the one interactive control connects through a lambda.
 
 #include "MaterialPanel.h"
+#include "W3dMaterialDelta.h"
 
+#include <algorithm>
 #include <cctype>
 #include <utility>
 #include <vector>
@@ -35,6 +37,7 @@
 #include <QtCore/QEvent>
 #include <QtCore/QFileInfo>
 #include <QtCore/QMap>
+#include <QtCore/QPointer>
 #include <QtCore/QPointF>
 #include <QtCore/QSize>
 #include <QtCore/QTimer>
@@ -94,8 +97,8 @@ namespace W3dMaterialViewer
 namespace
 {
 
-// Notifies the host (MFC frame) when the mesh combo selection changes.
-void (*g_MeshSelectedCallback)(const char *) = nullptr;
+// Notifies the host (MFC frame) when the mesh selection changes.
+void (*g_MeshesSelectedCallback)(const char *const *, int) = nullptr;
 
 // Edit-mode host callbacks (see MaterialPanel.h).
 bool (*g_EditGateCallback)() = nullptr;
@@ -106,7 +109,7 @@ void (*g_ResolveTextureCallback)(TextureData &) = nullptr;
 void (*g_LivePreviewCallback)(const MaterialDocument &) = nullptr;
 
 // Sticky Raw/Table choice for the mapper-args editor, so the mode survives a
-// page rebuild (e.g. undo/redo, which re-runs Show_Mesh). false = Raw.
+// page rebuild (e.g. undo/redo, which re-runs Show_Selection). false = Raw.
 bool g_ArgsTableMode = false;
 
 // File tab bar host callbacks (see MaterialPanel.h). Fired only for USER
@@ -1590,7 +1593,7 @@ QWidget *Build_Stage_Mapping_Group(const EditCtx &ctx, VertexMaterialData &mater
 	// Wire the Pretty button (Raw is its exclusive twin). Selecting Pretty
 	// rebuilds the grid from the latest text and shows it; Raw shows the text.
 	// The choice is remembered globally so it survives a page rebuild (undo/redo
-	// re-runs Show_Mesh, which recreates this editor).
+	// re-runs Show_Selection, which recreates this editor).
 	QObject::connect(pretty_toggle, &QPushButton::toggled,
 		[args_stack, rebuild_pretty](bool on) {
 			g_ArgsTableMode = on;
@@ -2176,34 +2179,48 @@ QWidget *Build_Textures_Tab(const EditCtx &ctx, MeshMaterialData &mesh, const Pa
 //	Undo/redo
 //////////////////////////////////////////////////////////////////////////////
 //
-// Every edit mutates one field of one mesh in the panel's document copy. Rather
+// Every edit mutates one field of the selected meshes in the panel's document copy. Rather
 // than a bespoke command per field type (colors, floats, bitfields, strings,
 // coupled blend presets, ...), each edit is captured as a whole-mesh before/after
 // snapshot. MeshMaterialData is a small plain-copyable struct, so this is cheap
 // and handles coupled edits (blend preset writing src+dest+alphaTest, the
 // static-sort toggle rewriting sortLevel, texture-info side effects) atomically.
 
-// Implemented by the panel; lets a command write a snapshot back and refresh UI.
+// Implemented by the panel; lets a command write its snapshots back and refresh UI.
 class MeshSnapshotHost
 {
 public:
 	virtual ~MeshSnapshotHost() {}
-	virtual void Apply_Mesh_Snapshot(int meshIndex, const MeshMaterialData &snapshot) = 0;
+	virtual void Apply_Mesh_Snapshots(const std::vector<int> &meshes,
+		const std::vector<MeshMaterialData> &snapshots) = 0;
 };
+
+// Snapshots drop the thumbnails, which would cost megabytes per step on a large selection.
+MeshMaterialData Make_Snapshot(const MeshMaterialData &mesh)
+{
+	MeshMaterialData snapshot = mesh;
+	for (TextureData &texture : snapshot.textures) {
+		texture.resolvedPath.clear();
+		texture.previewWidth = texture.previewHeight = 0;
+		std::vector<uint8_t>().swap(texture.previewPixels);
+	}
+	return snapshot;
+}
 
 class MeshEditCommand : public QUndoCommand
 {
 public:
-	MeshEditCommand(MeshSnapshotHost *host, int meshIndex, const QString &label,
-			const MeshMaterialData &before, const MeshMaterialData &after, bool mergeable)
-		: m_Host(host), m_MeshIndex(meshIndex),
+	MeshEditCommand(MeshSnapshotHost *host, const std::vector<int> &meshes, const QString &label,
+			const std::vector<MeshMaterialData> &before, const std::vector<MeshMaterialData> &after,
+			bool mergeable)
+		: m_Host(host), m_Meshes(meshes),
 		  m_Before(before), m_After(after), m_Mergeable(mergeable),
 		  m_Pushed(false)
 	{
 		setText(label);
 	}
 
-	void undo() override { m_Host->Apply_Mesh_Snapshot(m_MeshIndex, m_Before); }
+	void undo() override { m_Host->Apply_Mesh_Snapshots(m_Meshes, m_Before); }
 
 	void redo() override
 	{
@@ -2216,10 +2233,10 @@ public:
 			m_Pushed = true;
 			return;
 		}
-		m_Host->Apply_Mesh_Snapshot(m_MeshIndex, m_After);
+		m_Host->Apply_Mesh_Snapshots(m_Meshes, m_After);
 	}
 
-	// Merge consecutive edits to the same field of the same mesh (e.g. typing
+	// Merge consecutive edits to the same field of the same meshes (e.g. typing
 	// into the texture-name / mapper-args box, or dragging a spin box) into one
 	// undo step. `id()` != -1 enables Qt's automatic merge attempt.
 	int id() const override { return m_Mergeable ? 0x4D455348 /*'MESH'*/ : -1; }
@@ -2227,7 +2244,7 @@ public:
 	bool mergeWith(const QUndoCommand *other) override
 	{
 		const MeshEditCommand *cmd = static_cast<const MeshEditCommand *>(other);
-		if (cmd->m_MeshIndex != m_MeshIndex || text() != cmd->text()) {
+		if (cmd->m_Meshes != m_Meshes || text() != cmd->text()) {
 			return false;
 		}
 		m_After = cmd->m_After;	// keep the original "before", extend the "after"
@@ -2236,9 +2253,9 @@ public:
 
 private:
 	MeshSnapshotHost	*m_Host;
-	int					m_MeshIndex;
-	MeshMaterialData	m_Before;
-	MeshMaterialData	m_After;
+	std::vector<int>	m_Meshes;
+	std::vector<MeshMaterialData>	m_Before;
+	std::vector<MeshMaterialData>	m_After;
 	bool				m_Mergeable;
 	bool				m_Pushed;	// false until the initial push-redo is skipped
 };
@@ -2263,7 +2280,6 @@ public:
 		  m_HelpFilter(nullptr),
 		  m_UndoAction(nullptr),
 		  m_RedoAction(nullptr),
-		  m_CurrentIndex(-1),
 		  m_EditMode(false),
 		  m_Dirty(false),
 		  m_Building(false)
@@ -2275,7 +2291,7 @@ public:
 		mesh_row->addWidget(new QLabel(QStringLiteral("Mesh:")));
 		m_MeshButton = new QPushButton(QStringLiteral("(no file loaded)"));
 		m_MeshButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-		m_MeshButton->setToolTip(QStringLiteral("Choose a mesh (filterable list)"));
+		m_MeshButton->setToolTip(QStringLiteral("Choose one or more meshes (filterable list)"));
 		mesh_row->addWidget(m_MeshButton, 1);
 
 		// Segmented View | Edit gate: two glued, mutually exclusive buttons.
@@ -2351,6 +2367,9 @@ public:
 			[this](bool can) { m_UndoButton->setEnabled(m_EditMode && can); });
 		QObject::connect(&m_UndoStack, &QUndoStack::canRedoChanged,
 			[this](bool can) { m_RedoButton->setEnabled(m_EditMode && can); });
+		// The stack moves its clean mark only after a command's undo() or redo() returns
+		QObject::connect(&m_UndoStack, &QUndoStack::cleanChanged,
+			[this](bool clean) { Set_Dirty(!clean); });
 
 		// Keyboard shortcuts: Ctrl+Z = undo, Ctrl+Shift+Z (and Ctrl+Y) = redo.
 		// Connect straight to the stack rather than createUndo/RedoAction so we
@@ -2422,12 +2441,12 @@ public:
 		Set_Dirty(false);
 
 		if (m_Document.meshes.empty()) {
-			m_CurrentIndex = -1;
+			m_Selection.clear();
 			m_MeshButton->setText(QStringLiteral("(no meshes)"));
 			Show_Empty();
 		} else {
-			Show_Mesh(m_CurrentIndex >= 0 && m_CurrentIndex < (int)m_Document.meshes.size()
-				? m_CurrentIndex : 0);
+			Show_Selection(!m_Selection.empty() && m_Selection.front() < (int)m_Document.meshes.size()
+				? m_Selection : std::vector<int>(1, 0));
 		}
 	}
 
@@ -2451,7 +2470,21 @@ public:
 	void Menu_Redo() { if (Can_Redo()) m_UndoStack.redo(); }
 	void Menu_Revert() { if (m_EditMode && m_Dirty) Do_Revert(); }
 
-	void Select_Mesh(const char *mesh_name)
+	void Select_Meshes(const char *const *mesh_names, int count)
+	{
+		std::vector<int> selection;
+		for (int i = 0; i < count; i++) {
+			int index = Find_Mesh(mesh_names[i]);
+			if (index >= 0) {
+				selection.push_back(index);
+			}
+		}
+		if (!selection.empty()) {
+			Show_Selection(selection);
+		}
+	}
+
+	int Find_Mesh(const char *mesh_name) const
 	{
 		QString wanted = QString::fromLatin1(mesh_name);
 
@@ -2459,8 +2492,7 @@ public:
 		for (size_t i = 0; i < m_Document.meshes.size(); i++) {
 			if (QString::fromStdString(m_Document.meshes[i].meshName)
 					.compare(wanted, Qt::CaseInsensitive) == 0) {
-				Show_Mesh((int)i);
-				return;
+				return (int)i;
 			}
 		}
 
@@ -2476,10 +2508,10 @@ public:
 			int d = name.lastIndexOf(QLatin1Char('.'));
 			QString sub = (d >= 0) ? name.mid(d + 1) : name;
 			if (sub.compare(wantedSub, Qt::CaseInsensitive) == 0) {
-				Show_Mesh((int)i);
-				return;
+				return (int)i;
 			}
 		}
+		return -1;
 	}
 
 	void Apply_Theme(const PanelTheme &theme)
@@ -2546,17 +2578,49 @@ private:
 		m_Scroll->setWidget(empty);
 	}
 
+	// The part of `wanted` that can be edited together. The first mesh leads, and
+	// the others stay only when they share its layout.
+	std::vector<int> Compatible_Selection(const std::vector<int> &wanted) const
+	{
+		std::vector<int> selection;
+		for (int index : wanted) {
+			if (index < 0 || index >= (int)m_Document.meshes.size()
+					|| std::find(selection.begin(), selection.end(), index) != selection.end()) {
+				continue;
+			}
+			if (selection.empty() || Mesh_Layouts_Match(m_Document.meshes[selection.front()],
+					m_Document.meshes[index])) {
+				selection.push_back(index);
+			}
+		}
+		return selection;
+	}
+
+	void Notify_Selection(const std::vector<int> &selection)
+	{
+		if (g_MeshesSelectedCallback == nullptr || selection.empty()) {
+			return;
+		}
+		std::vector<const char *> names;
+		for (int index : selection) {
+			names.push_back(m_Document.meshes[index].meshName.c_str());
+		}
+		g_MeshesSelectedCallback(&names[0], (int)names.size());
+	}
+
 	// Modal mesh picker: full mesh list with a filter box. Double-click or
 	// Enter accepts; the filter keeps a visible row selected so Enter always
-	// picks the top match.
+	// picks the top match. Ctrl, Shift and Ctrl+A select several meshes.
 	void Pick_Mesh()
 	{
 		if (m_Document.meshes.empty()) {
 			return;
 		}
 
+		std::vector<int> picked = m_Selection;
+
 		QDialog dialog(this);
-		dialog.setWindowTitle(QStringLiteral("Select Mesh"));
+		dialog.setWindowTitle(QStringLiteral("Select Meshes"));
 		dialog.resize(420, 480);
 
 		QVBoxLayout *layout = new QVBoxLayout(&dialog);
@@ -2567,22 +2631,81 @@ private:
 		layout->addWidget(filter);
 
 		QListWidget *list = new QListWidget;
-		for (size_t i = 0; i < m_Document.meshes.size(); i++) {
-			QListWidgetItem *item =
-				new QListWidgetItem(QString::fromStdString(m_Document.meshes[i].meshName));
-			item->setData(Qt::UserRole, (int)i);
-			list->addItem(item);
+		list->setSelectionMode(QAbstractItemView::ExtendedSelection);
+		for (const MeshMaterialData &mesh : m_Document.meshes) {
+			list->addItem(QString::fromStdString(mesh.meshName));
 		}
-		if (m_CurrentIndex >= 0 && m_CurrentIndex < list->count()) {
-			list->setCurrentRow(m_CurrentIndex);
+		if (!m_Selection.empty()) {
+			list->setCurrentRow(m_Selection.front(), QItemSelectionModel::ClearAndSelect);
+			for (int index : m_Selection) {
+				list->item(index)->setSelected(true);
+			}
 		}
 		layout->addWidget(list, 1);
+
+		QLabel *summary = new QLabel;
+		summary->setWordWrap(true);
+		summary->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+		summary->setMinimumHeight(summary->fontMetrics().lineSpacing() * 3);
+		layout->addWidget(summary);
 
 		QDialogButtonBox *buttons =
 			new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
 		layout->addWidget(buttons);
 
-		QObject::connect(filter, &QLineEdit::textChanged, [list](const QString &text) {
+		// Live preview: while the user changes the list selection (arrow keys,
+		// clicks, filtering), show the meshes in the viewport immediately.
+		// The panel page is NOT rebuilt — that happens only on accept
+		// (Show_Selection); a cancel restores the previous meshes below.
+		auto refresh = [this, list, summary, &picked]() {
+			std::vector<int> wanted;
+			for (int i = 0; i < list->count(); i++) {
+				if (list->item(i)->isSelected() && !list->item(i)->isHidden()) {
+					wanted.push_back(i);
+				}
+			}
+
+			// The mesh picked first keeps leading while a Ctrl or Shift click adds to it
+			std::vector<int>::iterator lead = picked.empty() ? wanted.end()
+				: std::find(wanted.begin(), wanted.end(), picked.front());
+			if (lead == wanted.end()) {
+				lead = std::find(wanted.begin(), wanted.end(), list->currentRow());
+			}
+			if (lead != wanted.end()) {
+				std::rotate(wanted.begin(), lead, lead + 1);
+			}
+			std::vector<int> selection = Compatible_Selection(wanted);
+
+			for (int i = 0; i < list->count(); i++) {
+				bool left_out = std::find(wanted.begin(), wanted.end(), i) != wanted.end()
+					&& std::find(selection.begin(), selection.end(), i) == selection.end();
+				QFont font = list->item(i)->font();
+				if (font.strikeOut() != left_out) {
+					font.setStrikeOut(left_out);
+					list->item(i)->setFont(font);
+				}
+			}
+
+			int left_out = (int)(wanted.size() - selection.size());
+			if (left_out > 0) {
+				summary->setText(QStringLiteral("%1 selected. %2 struck out, because an edit to %3 "
+					"needs the same passes, materials and textures, and no prelit material.")
+					.arg(selection.size()).arg(left_out)
+					.arg(QString::fromStdString(m_Document.meshes[selection.front()].meshName)));
+			} else if (selection.size() > 1) {
+				summary->setText(QStringLiteral("%1 selected.").arg(selection.size()));
+			} else {
+				summary->setText(QStringLiteral("Ctrl or Shift click selects several meshes to edit together."));
+			}
+
+			if (selection != picked) {
+				picked = selection;
+				Notify_Selection(picked);
+			}
+		};
+		refresh();
+
+		QObject::connect(filter, &QLineEdit::textChanged, [list, refresh](const QString &text) {
 			int first_visible = -1;
 			for (int i = 0; i < list->count(); i++) {
 				QListWidgetItem *item = list->item(i);
@@ -2594,8 +2717,9 @@ private:
 			}
 			QListWidgetItem *current = list->currentItem();
 			if ((current == nullptr || current->isHidden()) && first_visible >= 0) {
-				list->setCurrentRow(first_visible);
+				list->setCurrentRow(first_visible, QItemSelectionModel::ClearAndSelect);
 			}
+			refresh();
 		});
 		QObject::connect(list, &QListWidget::itemDoubleClicked,
 			[&dialog](QListWidgetItem *) { dialog.accept(); });
@@ -2603,49 +2727,66 @@ private:
 		QObject::connect(buttons, &QDialogButtonBox::accepted, [&dialog]() { dialog.accept(); });
 		QObject::connect(buttons, &QDialogButtonBox::rejected, [&dialog]() { dialog.reject(); });
 
-		// Live preview: while the user scrolls the list (arrow keys, clicks,
-		// filtering), show the highlighted mesh in the viewport immediately.
-		// The panel page is NOT rebuilt — that happens only on accept
-		// (Show_Mesh); a cancel restores the previous mesh below.
-		QObject::connect(list, &QListWidget::currentItemChanged,
-			[](QListWidgetItem *current, QListWidgetItem *) {
-				if (current != nullptr && g_MeshSelectedCallback != nullptr) {
-					QByteArray name = current->text().toLatin1();
-					g_MeshSelectedCallback(name.constData());
-				}
-			});
+		QObject::connect(list, &QListWidget::itemSelectionChanged, refresh);
 
 		// Focus the list (not the filter) so arrow keys walk the meshes — and
 		// the live viewport preview — the moment the dialog opens.
 		list->setFocus();
 		Apply_Dark_Title_Bar((HWND)dialog.winId());
 
-		bool accepted = (dialog.exec() == QDialog::Accepted);
-		QListWidgetItem *item = accepted ? list->currentItem() : nullptr;
-		if (item != nullptr && !item->isHidden()) {
-			Show_Mesh(item->data(Qt::UserRole).toInt());
-		} else if (g_MeshSelectedCallback != nullptr
-				&& m_CurrentIndex >= 0 && m_CurrentIndex < (int)m_Document.meshes.size()) {
+		if (dialog.exec() == QDialog::Accepted && !picked.empty()) {
+			Show_Selection(picked);
+		} else {
 			// Cancelled (or accepted with no usable row): the panel still shows
-			// the old mesh, so point the live preview back at it.
-			g_MeshSelectedCallback(m_Document.meshes[m_CurrentIndex].meshName.c_str());
+			// the old meshes, so point the live preview back at them.
+			Notify_Selection(m_Selection);
 		}
 	}
 
-	void Show_Mesh(int index)
+	// Says which meshes an edit reaches, and where they do not hold the values on the page.
+	QString Describe_Selection() const
 	{
-		if (index < 0 || index >= (int)m_Document.meshes.size()) {
+		const MeshMaterialData &lead = m_Document.meshes[m_Selection.front()];
+		std::vector<std::string> differences;
+		for (size_t i = 1; i < m_Selection.size(); i++) {
+			const MeshMaterialData &other = m_Document.meshes[m_Selection[i]];
+			MeshMaterialData scratch = other;
+			Apply_Selection_Deltas(other, lead, scratch, &differences);
+		}
+
+		QString text = QStringLiteral("%1 meshes selected. The page shows %2.")
+			.arg(m_Selection.size()).arg(QString::fromStdString(lead.meshName));
+		if (m_EditMode) {
+			text += QStringLiteral(" Each setting you change is set on all of them.");
+		}
+		if (!differences.empty()) {
+			QStringList names;
+			for (const std::string &difference : differences) {
+				names << QString::fromStdString(difference);
+			}
+			text += QStringLiteral(" They differ in ") + names.join(QStringLiteral(", ")) + QStringLiteral(".");
+		}
+		return text;
+	}
+
+	// Rebuilds the page for the first mesh of the selection; the rest take its edits.
+	void Show_Selection(const std::vector<int> &wanted)
+	{
+		std::vector<int> selection = Compatible_Selection(wanted);
+		if (selection.empty()) {
 			Show_Empty();
 			return;
 		}
 
-		MeshMaterialData &mesh = m_Document.meshes[index];
-		m_CurrentIndex = index;
-		m_MeshButton->setText(QString::fromStdString(mesh.meshName));
-
-		if (g_MeshSelectedCallback != nullptr) {
-			g_MeshSelectedCallback(mesh.meshName.c_str());
+		m_Selection = selection;
+		MeshMaterialData &mesh = m_Document.meshes[m_Selection.front()];
+		QString caption = QString::fromStdString(mesh.meshName);
+		if (m_Selection.size() > 1) {
+			caption += QStringLiteral(" + %1 more").arg(m_Selection.size() - 1);
 		}
+		m_MeshButton->setText(caption);
+
+		Notify_Selection(m_Selection);
 
 		// Suppress dirty marking while the page is under construction: some
 		// controls (e.g. combos whose value is set as the initial index)
@@ -2655,7 +2796,7 @@ private:
 
 		// Baseline snapshot for undo: each committed edit is a diff against this,
 		// and it is refreshed to the post-edit state after every push.
-		m_EditBaseline = mesh;
+		m_EditBaseline = Make_Snapshot(mesh);
 
 		// Prelit meshes keep several material variants; editing one would desync
 		// them, so they stay read-only even in edit mode (v1).
@@ -2667,7 +2808,7 @@ private:
 		// Deferred rebuild: the paste button that asks for it lives on the page
 		// being torn down, so never rebuild inside its clicked() handler.
 		ctx.refreshPage = [this]() {
-			QTimer::singleShot(0, this, [this]() { Show_Mesh(m_CurrentIndex); });
+			QTimer::singleShot(0, this, [this]() { Show_Selection(m_Selection); });
 		};
 
 		MeshMaterialData *mesh_ptr = &mesh;
@@ -2676,6 +2817,12 @@ private:
 		QWidget *content = new QWidget;
 		QVBoxLayout *layout = new QVBoxLayout(content);
 		layout->setContentsMargins(4, 4, 4, 4);
+
+		if (m_Selection.size() > 1) {
+			m_SelectionNote = new QLabel(Describe_Selection());
+			m_SelectionNote->setWordWrap(true);
+			layout->addWidget(m_SelectionNote);
+		}
 
 		// --- Material Surface Type rollup ---
 		QGroupBox *surface_group = new QGroupBox(QStringLiteral("Material Surface Type"));
@@ -2797,8 +2944,8 @@ private:
 		}
 
 		Update_Edit_Buttons();
-		if (m_CurrentIndex >= 0) {
-			Show_Mesh(m_CurrentIndex);
+		if (!m_Selection.empty()) {
+			Show_Selection(m_Selection);
 		}
 	}
 
@@ -2823,20 +2970,31 @@ private:
 	}
 
 	// Push one undoable edit: diff the live mesh against the baseline snapshot,
-	// record a before/after command, then advance the baseline. `mergeable`
-	// coalesces consecutive same-field edits (text typing) into one step.
+	// copy the difference to the other selected meshes, record a before/after
+	// command, then advance the baseline. `mergeable` coalesces consecutive
+	// same-field edits (text typing) into one step.
 	void Commit_Edit(bool mergeable)
 	{
 		// Signals fired while a page is being (re)built are not user edits.
-		if (m_Building || m_CurrentIndex < 0
-				|| m_CurrentIndex >= (int)m_Document.meshes.size()) {
+		if (m_Building || m_Selection.empty()) {
 			return;
 		}
 
-		const MeshMaterialData &live = m_Document.meshes[m_CurrentIndex];
-		m_UndoStack.push(new MeshEditCommand(this, m_CurrentIndex,
-			QStringLiteral("Edit material"), m_EditBaseline, live, mergeable));
-		m_EditBaseline = live;	// next edit diffs against this state
+		const MeshMaterialData &live = m_Document.meshes[m_Selection.front()];
+		std::vector<MeshMaterialData> before(1, m_EditBaseline);
+		std::vector<MeshMaterialData> after(1, Make_Snapshot(live));
+		for (size_t i = 1; i < m_Selection.size(); i++) {
+			MeshMaterialData &other = m_Document.meshes[m_Selection[i]];
+			before.push_back(Make_Snapshot(other));
+			Apply_Selection_Deltas(m_EditBaseline, live, other, nullptr);
+			after.push_back(Make_Snapshot(other));
+		}
+		m_EditBaseline = after.front();	// next edit diffs against this state
+		m_UndoStack.push(new MeshEditCommand(this, m_Selection,
+			QStringLiteral("Edit material"), before, after, mergeable));
+		if (m_SelectionNote != nullptr) {
+			m_SelectionNote->setText(Describe_Selection());
+		}
 		Set_Dirty(true);
 		Notify_Live_Preview();
 	}
@@ -2850,30 +3008,44 @@ private:
 		}
 	}
 
-	// MeshSnapshotHost: restore a mesh to `snapshot` (undo/redo) and refresh.
-	void Apply_Mesh_Snapshot(int meshIndex, const MeshMaterialData &snapshot) override
+	// Gives a texture from a snapshot its thumbnail back, decoding it only when no mesh holds it.
+	void Restore_Texture_Preview(TextureData &texture) const
 	{
-		if (meshIndex < 0 || meshIndex >= (int)m_Document.meshes.size()) {
+		if (texture.name.empty()) {
 			return;
 		}
-		m_Document.meshes[meshIndex] = snapshot;
-
-		// Re-resolve texture previews (names may have changed) before redisplay.
-		if (g_ResolveTextureCallback != nullptr) {
-			for (TextureData &tex : m_Document.meshes[meshIndex].textures) {
-				tex.resolvedPath.clear();
-				tex.previewWidth = tex.previewHeight = 0;
-				tex.previewPixels.clear();
-				if (!tex.name.empty()) {
-					g_ResolveTextureCallback(tex);
+		for (const MeshMaterialData &mesh : m_Document.meshes) {
+			for (const TextureData &loaded : mesh.textures) {
+				if (loaded.name == texture.name && !loaded.resolvedPath.empty()) {
+					texture.resolvedPath = loaded.resolvedPath;
+					texture.previewWidth = loaded.previewWidth;
+					texture.previewHeight = loaded.previewHeight;
+					texture.previewPixels = loaded.previewPixels;
+					return;
 				}
 			}
 		}
+		if (g_ResolveTextureCallback != nullptr) {
+			g_ResolveTextureCallback(texture);
+		}
+	}
 
-		// Rebuild the page (also refreshes m_EditBaseline for this mesh) and
-		// reflect the resulting clean/dirty state.
-		Show_Mesh(meshIndex);
-		Set_Dirty(!m_UndoStack.isClean());
+	// MeshSnapshotHost: restore the meshes to `snapshots` (undo/redo) and refresh.
+	void Apply_Mesh_Snapshots(const std::vector<int> &meshes,
+		const std::vector<MeshMaterialData> &snapshots) override
+	{
+		for (size_t i = 0; i < meshes.size(); i++) {
+			if (meshes[i] < 0 || meshes[i] >= (int)m_Document.meshes.size()) {
+				continue;
+			}
+			MeshMaterialData restored = snapshots[i];
+			for (TextureData &texture : restored.textures) {
+				Restore_Texture_Preview(texture);
+			}
+			m_Document.meshes[meshes[i]] = restored;
+		}
+
+		Show_Selection(meshes);	// also refreshes m_EditBaseline
 		Notify_Live_Preview();	// undo/redo also updates the live preview
 	}
 
@@ -2932,10 +3104,11 @@ private:
 	MaterialDocument m_Document;
 	QUndoStack		m_UndoStack;
 	MeshMaterialData m_EditBaseline;	// pre-edit state of the shown mesh (for undo diffs)
-	int				m_CurrentIndex;
+	std::vector<int> m_Selection;	// the first mesh fills the page, and edits go to all of them
+	QPointer<QLabel> m_SelectionNote;	// on the page, only while several meshes are selected
 	bool			m_EditMode;
 	bool			m_Dirty;
-	bool			m_Building;	// true while Show_Mesh builds a page
+	bool			m_Building;	// true while Show_Selection builds a page
 };
 
 //////////////////////////////////////////////////////////////////////////////
@@ -3533,16 +3706,16 @@ void SetPanelDocument(const MaterialDocument &document)
 	}
 }
 
-void SelectPanelMesh(const char *meshName)
+void SelectPanelMeshes(const char *const *meshNames, int count)
 {
 	if (g_Panel != nullptr) {
-		g_Panel->Select_Mesh(meshName);
+		g_Panel->Select_Meshes(meshNames, count);
 	}
 }
 
-void SetPanelMeshSelectedCallback(void (*callback)(const char *meshName))
+void SetPanelMeshesSelectedCallback(void (*callback)(const char *const *meshNames, int count))
 {
-	g_MeshSelectedCallback = callback;
+	g_MeshesSelectedCallback = callback;
 }
 
 void SetPanelEditGateCallback(bool (*callback)())

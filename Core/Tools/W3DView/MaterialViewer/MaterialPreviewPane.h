@@ -67,8 +67,8 @@ public:
 
 	// Creates a render object by name from the shared asset manager and frames
 	// the camera on it. Returns false if the asset does not exist, or is a skinned
-	// mesh on its own.
-	bool LoadModel(const char *name);
+	// mesh on its own. `meshes` strips the object down to those meshes, in place.
+	bool LoadModel(const char *name, const std::vector<std::string> *meshes = nullptr);
 
 	// Removes the current render object and releases its ref (so the asset
 	// manager can drop the prototype before a reload).
@@ -85,10 +85,10 @@ public:
 	// thread, outside the main view's Begin_Render/End_Render bracket.
 	void Render();
 
-	// Outlines the named sub-object's bounding box in the preview, so the mesh
-	// being edited stays visible while the whole object is displayed (View >
-	// Show Full Object). Null/empty clears the outline.
-	void Set_Highlight_Mesh(const char *name);
+	// Outlines the named sub-objects' bounding boxes in the preview, so the meshes
+	// being edited stay visible while the whole object is displayed (View >
+	// Show Full Object). An empty list clears the outlines.
+	void Set_Highlight_Meshes(const std::vector<std::string> &names);
 
 	// View > Tint Selected Mesh: highlight the selected sub-object by tinting
 	// its actual triangles with the selection colour instead of drawing the
@@ -192,9 +192,10 @@ private:
 	void Position_Light_At_Cursor(CPoint point);
 	void Adjust_Light_Distance(int deltaY);
 
-	// Draws the highlighted sub-object's bounding box as a wireframe overlay.
+	// Draws each highlighted sub-object's bounding box as a wireframe overlay.
 	// Must run inside the Begin_Render/End_Render bracket, after the scene.
 	void Render_Highlight_Outline();
+	void Render_Highlight_Box(RenderObjClass *sub);
 
 	// Tint-mode highlight: re-draws the sub-mesh's triangles as a translucent
 	// selection-coloured overlay at equal depth. Returns false when the
@@ -240,8 +241,8 @@ private:
 	// when this changes, so a post-save reload of the same model keeps the view.
 	std::string			m_LoadedName;
 
-	// Sub-object to outline in the full-object view; empty = no outline.
-	std::string			m_HighlightMeshName;
+	// Sub-objects to outline in the full-object view; empty = no outline.
+	std::vector<std::string>	m_HighlightMeshNames;
 
 	// View > Tint Selected Mesh (see Set_Tint_Highlight).
 	bool				m_TintHighlight;

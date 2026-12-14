@@ -19,6 +19,26 @@ text, ignoring case.
 The filter changes the tree only. The model in the viewport stays as it is, and Show Only This Mesh
 still hides every other mesh, including the ones the filter left without a row.
 
+## Editing several meshes at once
+
+The mesh button at the top of the Material Viewer opens the mesh list, where more than one mesh can
+be selected.
+
+| Input | Effect |
+|---|---|
+| Ctrl click | Adds or removes one mesh. |
+| Shift click | Selects the range of meshes up to the click. |
+| Ctrl+A in the list | Selects every mesh the filter box leaves visible. |
+
+* The page shows the values of the mesh picked first. A line above it names that mesh and lists the settings the selected meshes differ in.
+* In Edit mode, a changed setting is set on every selected mesh. The settings that were not changed stay as they are on each mesh, and one undo takes the change back on all of them.
+* The preview shows the selected meshes together, in their places on the model. With **View > Show Full Object** on, it highlights each of them.
+* Meshes can be selected together when they have the same passes, vertex materials, shaders and texture slots, used in the same order. The list strikes out the others, and an edit does not reach them.
+* A mesh with prelit material is always selected alone.
+
+**Batch Select** carries the whole selection to the other open files, and **Batch Edit** saves the
+changes of every selected mesh to them.
+
 ## MCP server
 
 The assistant reads a model's meshes and materials, opens a model in the viewer, lists its

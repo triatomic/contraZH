@@ -23,6 +23,7 @@
 #include "MaterialPanel.h"
 #include "MaterialPreviewPane.h"
 #include "W3dChunkTree.h"
+#include "W3dMaterialDelta.h"
 #include "W3dMaterialParser.h"
 #include "W3dMaterialWriter.h"
 #include "../GraphicView.h"
@@ -116,135 +117,6 @@ namespace
 	bool Mesh_Names_Match(const std::string &a, const std::string &b)
 	{
 		return ::_stricmp(Bare_Mesh_Name(a), Bare_Mesh_Name(b)) == 0;
-	}
-
-	// The material writer patches structs IN PLACE (fixed-size arrays); it never
-	// adds or removes textures / shaders / vertex materials / passes. So a batch
-	// copy is only safe when the two meshes have the SAME structure — identical
-	// counts of passes, vertex materials, shaders, and textures. Copying across a
-	// structural mismatch would write values the file can't represent, and the
-	// writer's post-write validation would (correctly) reject the whole file.
-	// State variants of the same model normally match; genuinely different meshes
-	// that merely share a sub-name do not, and are skipped rather than corrupted.
-	bool Mesh_Structures_Compatible(const W3dMaterialViewer::MeshMaterialData &a,
-		const W3dMaterialViewer::MeshMaterialData &b)
-	{
-		return a.prelit == b.prelit
-			&& !a.prelit	// prelit meshes are read-only in the writer
-			&& a.passCount == b.passCount
-			&& a.vertexMaterials.size() == b.vertexMaterials.size()
-			&& a.shaders.size() == b.shaders.size()
-			&& a.textures.size() == b.textures.size()
-			&& a.passes.size() == b.passes.size();
-	}
-
-	// Records a changed field name into `changes` (deduped, since the same edit
-	// is diffed once per target file). Null skips reporting.
-	void Note_Change(std::vector<std::string> *changes, const char *field)
-	{
-		if (changes == nullptr) {
-			return;
-		}
-		for (const std::string &existing : *changes) {
-			if (existing == field) {
-				return;
-			}
-		}
-		changes->push_back(field);
-	}
-
-	// Applies ONLY the shader fields that differ between `base` and `edited` onto
-	// `dst`. A field the user left alone stays whatever the target file has, so a
-	// mesh in another state file keeps its own unrelated shader settings. Records
-	// each changed field's friendly name into `changes`. Returns true if any
-	// field was changed.
-	bool Apply_Shader_Deltas(const W3dMaterialViewer::ShaderData &base,
-		const W3dMaterialViewer::ShaderData &edited, W3dMaterialViewer::ShaderData &dst,
-		std::vector<std::string> *changes)
-	{
-		bool changed = false;
-		#define DELTA(field, label) if (edited.field != base.field) \
-			{ dst.field = edited.field; changed = true; Note_Change(changes, label); }
-		DELTA(depthCompare, "Depth Compare") DELTA(depthMask, "Depth Mask")
-		DELTA(destBlend, "Dest Blend") DELTA(priGradient, "Primary Gradient")
-		DELTA(secGradient, "Secondary Gradient") DELTA(srcBlend, "Src Blend")
-		DELTA(texturing, "Texturing") DELTA(detailColorFunc, "Detail Color Func")
-		DELTA(detailAlphaFunc, "Detail Alpha Func") DELTA(alphaTest, "Alpha Test")
-		DELTA(postDetailColorFunc, "Post-Detail Color Func")
-		DELTA(postDetailAlphaFunc, "Post-Detail Alpha Func")
-		#undef DELTA
-		return changed;
-	}
-
-	// Applies only the vertex-material fields the user changed (colours, opacity,
-	// shininess, attributes/mapping, mapper args). The material name is never
-	// touched.
-	bool Apply_VertexMaterial_Deltas(const W3dMaterialViewer::VertexMaterialData &base,
-		const W3dMaterialViewer::VertexMaterialData &edited, W3dMaterialViewer::VertexMaterialData &dst,
-		std::vector<std::string> *changes)
-	{
-		bool changed = false;
-		#define DELTA(field, label) if (edited.field != base.field) \
-			{ dst.field = edited.field; changed = true; Note_Change(changes, label); }
-		DELTA(attributes, "Mapping / Attributes") DELTA(shininess, "Shininess")
-		DELTA(opacity, "Opacity") DELTA(translucency, "Translucency")
-		DELTA(mapperArgs0, "Mapper Args (stage 0)") DELTA(mapperArgs1, "Mapper Args (stage 1)")
-		#undef DELTA
-		#define DELTA_RGB(field, label) if (::memcmp(edited.field, base.field, sizeof(edited.field)) != 0) \
-			{ ::memcpy(dst.field, edited.field, sizeof(dst.field)); changed = true; Note_Change(changes, label); }
-		DELTA_RGB(ambient, "Ambient Color") DELTA_RGB(diffuse, "Diffuse Color")
-		DELTA_RGB(specular, "Specular Color") DELTA_RGB(emissive, "Emissive Color")
-		#undef DELTA_RGB
-		return changed;
-	}
-
-	// Applies only the texture SETTINGS the user changed (attributes incl. clamp
-	// bits, anim type, frame count/rate). The texture *name* (which file the mesh
-	// points at) is never touched, so each state variant keeps its own textures.
-	bool Apply_Texture_Deltas(const W3dMaterialViewer::TextureData &base,
-		const W3dMaterialViewer::TextureData &edited, W3dMaterialViewer::TextureData &dst,
-		std::vector<std::string> *changes)
-	{
-		bool changed = false;
-		#define DELTA(field, label) if (edited.field != base.field) \
-			{ dst.field = edited.field; changed = true; Note_Change(changes, label); }
-		DELTA(attributes, "Texture Settings (clamp / hint / LOD)") DELTA(animType, "Anim Type")
-		DELTA(frameCount, "Frame Count") DELTA(frameRate, "Frame Rate")
-		#undef DELTA
-		// Ensure a texture-info chunk exists to hold any changed settings.
-		if (changed && edited.hasInfo) {
-			dst.hasInfo = true;
-		}
-		return changed;
-	}
-
-	// Applies the user's edits (baseline vs edited) onto one structurally-matching
-	// target mesh, field by field, leaving unchanged fields as the target had
-	// them, and records the changed field names in `changes`. Returns true if
-	// anything was applied. Requires all three meshes to be structurally
-	// compatible (same pass/material/shader/texture counts) — the baseline and
-	// edited always are (same file); the target is checked by the caller via
-	// Mesh_Structures_Compatible.
-	bool Apply_Mesh_Deltas(const W3dMaterialViewer::MeshMaterialData &base,
-		const W3dMaterialViewer::MeshMaterialData &edited,
-		W3dMaterialViewer::MeshMaterialData &dst,
-		std::vector<std::string> *changes)
-	{
-		bool changed = false;
-		for (size_t i = 0; i < edited.shaders.size() && i < base.shaders.size()
-				&& i < dst.shaders.size(); i++) {
-			changed |= Apply_Shader_Deltas(base.shaders[i], edited.shaders[i], dst.shaders[i], changes);
-		}
-		for (size_t i = 0; i < edited.vertexMaterials.size() && i < base.vertexMaterials.size()
-				&& i < dst.vertexMaterials.size(); i++) {
-			changed |= Apply_VertexMaterial_Deltas(base.vertexMaterials[i],
-				edited.vertexMaterials[i], dst.vertexMaterials[i], changes);
-		}
-		for (size_t i = 0; i < edited.textures.size() && i < base.textures.size()
-				&& i < dst.textures.size(); i++) {
-			changed |= Apply_Texture_Deltas(base.textures[i], edited.textures[i], dst.textures[i], changes);
-		}
-		return changed;
 	}
 
 	// Decodes a small BGRA thumbnail for the texture using the engine's own
@@ -718,9 +590,9 @@ CMaterialViewerFrame::ShowViewerForAsset(const char *objName, const char *source
 			frame->ActivateTab(existing);
 		}
 		if (meshName != nullptr && meshName[0] != '\0') {
-			frame->Active().currentMeshName = meshName;
+			frame->Active().selectedMeshes.assign(1, meshName);
 #ifdef W3DVIEW_HAS_QT
-			W3dMaterialViewer::SelectPanelMesh(meshName);
+			W3dMaterialViewer::SelectPanelMeshes(&meshName, 1);
 #endif
 			frame->UpdatePreviewModel();
 		}
@@ -735,11 +607,11 @@ CMaterialViewerFrame::ShowViewerForAsset(const char *objName, const char *source
 	tab.topLevelName = (parsed && !tab.document.topLevelName.empty())
 		? tab.document.topLevelName : objName;
 	if (meshName != nullptr && meshName[0] != '\0') {
-		tab.currentMeshName = meshName;
+		tab.selectedMeshes.assign(1, meshName);
 	} else if (parsed && !tab.document.meshes.empty()) {
-		tab.currentMeshName = tab.document.meshes.front().meshName;
+		tab.selectedMeshes.assign(1, tab.document.meshes.front().meshName);
 	} else {
-		tab.currentMeshName = objName;
+		tab.selectedMeshes.assign(1, objName);
 	}
 
 	if (!frame->PromptSaveIfDirty()) {
@@ -924,7 +796,7 @@ CMaterialViewerFrame::OnCreate(LPCREATESTRUCT create_struct)
 		::ShowWindow(m_AnimBarWnd, SW_HIDE);	// shown when animations exist
 	}
 
-	W3dMaterialViewer::SetPanelMeshSelectedCallback(&CMaterialViewerFrame::PanelMeshSelectedThunk);
+	W3dMaterialViewer::SetPanelMeshesSelectedCallback(&CMaterialViewerFrame::PanelMeshesSelectedThunk);
 	W3dMaterialViewer::SetPanelEditGateCallback(&CMaterialViewerFrame::EditGateThunk);
 	W3dMaterialViewer::SetPanelSaveCallback(&CMaterialViewerFrame::SaveThunk);
 	W3dMaterialViewer::SetPanelRevertCallback(&CMaterialViewerFrame::RevertThunk);
@@ -1300,9 +1172,9 @@ CMaterialViewerFrame::OpenFileInTab(const char *path, const char *meshName)
 			ActivateTab(existing);
 		}
 		if (meshName != nullptr && meshName[0] != '\0') {
-			Active().currentMeshName = meshName;
+			Active().selectedMeshes.assign(1, meshName);
 #ifdef W3DVIEW_HAS_QT
-			W3dMaterialViewer::SelectPanelMesh(meshName);
+			W3dMaterialViewer::SelectPanelMeshes(&meshName, 1);
 #endif
 			UpdatePreviewModel();
 		}
@@ -1326,10 +1198,10 @@ CMaterialViewerFrame::OpenFileInTab(const char *path, const char *meshName)
 	Fill_Texture_Previews(tab.document);
 	tab.topLevelName = tab.document.topLevelName;
 	if (meshName != nullptr && meshName[0] != '\0') {
-		tab.currentMeshName = meshName;
+		tab.selectedMeshes.assign(1, meshName);
 	} else {
-		tab.currentMeshName = tab.document.meshes.empty() ? tab.document.topLevelName
-			: tab.document.meshes.front().meshName;
+		tab.selectedMeshes.assign(1, tab.document.meshes.empty() ? tab.document.topLevelName
+			: tab.document.meshes.front().meshName);
 	}
 
 	AppendTabAndActivate(tab);
@@ -1371,14 +1243,18 @@ CMaterialViewerFrame::ActivateTab(int index)
 #ifdef W3DVIEW_HAS_QT
 	if (m_PanelWnd != nullptr) {
 		// SetPanelDocument internally re-shows a mesh, which fires the
-		// mesh-selected callback (OnPanelMeshSelected) and would overwrite this
-		// tab's remembered currentMeshName with the panel's default index before
-		// we restore it. Suppress that feedback while we set the document and
-		// re-select the remembered mesh.
+		// mesh-selected callback (OnPanelMeshesSelected) and would overwrite this
+		// tab's remembered selection with the panel's default index before we
+		// restore it. Suppress that feedback while we set the document and
+		// re-select the remembered meshes.
 		m_RestoringSelection = true;
 		W3dMaterialViewer::SetPanelDocument(tab.document);
-		if (!tab.currentMeshName.empty()) {
-			W3dMaterialViewer::SelectPanelMesh(tab.currentMeshName.c_str());
+		if (!tab.selectedMeshes.empty()) {
+			std::vector<const char *> names;
+			for (const std::string &name : tab.selectedMeshes) {
+				names.push_back(name.c_str());
+			}
+			W3dMaterialViewer::SelectPanelMeshes(&names[0], (int)names.size());
 		}
 		m_RestoringSelection = false;
 	}
@@ -1632,15 +1508,15 @@ CMaterialViewerFrame::OnUpdateBatchEdit(CCmdUI *cmd_ui)
 }
 
 // Edit > Batch Select toggle. When on, picking a mesh in the panel syncs the
-// same-sub-named mesh selection into every other tab (see OnPanelMeshSelected).
+// same-sub-named mesh selection into every other tab (see OnPanelMeshesSelected).
 void
 CMaterialViewerFrame::OnBatchSelect()
 {
 	m_BatchSelect = !m_BatchSelect;
 	// Apply immediately to the current selection so turning it on lines the tabs
 	// up right away rather than waiting for the next mesh click.
-	if (m_BatchSelect && !Active().currentMeshName.empty()) {
-		SyncSelectedMeshAcrossTabs(Active().currentMeshName.c_str());
+	if (m_BatchSelect) {
+		SyncSelectedMeshesAcrossTabs();
 	}
 }
 
@@ -1651,26 +1527,30 @@ CMaterialViewerFrame::OnUpdateBatchSelect(CCmdUI *cmd_ui)
 	cmd_ui->SetCheck(m_BatchSelect ? 1 : 0);
 }
 
-// Sets every OTHER tab's remembered mesh selection to the mesh whose sub-object
-// name (part after the last '.') matches `meshName`, so switching tabs stays on
-// the same sub-object. Tabs without a matching mesh keep their own selection.
-// Only the remembered name is changed here; ActivateTab re-selects it in the
+// Sets every OTHER tab's remembered mesh selection to the meshes whose sub-object
+// names (part after the last '.') match the active tab's, so switching tabs stays
+// on the same sub-objects. Tabs without a matching mesh keep their own selection.
+// Only the remembered names are changed here; ActivateTab re-selects them in the
 // panel when that tab is next shown.
 void
-CMaterialViewerFrame::SyncSelectedMeshAcrossTabs(const char *meshName)
+CMaterialViewerFrame::SyncSelectedMeshesAcrossTabs()
 {
-	if (meshName == nullptr || meshName[0] == '\0') {
-		return;
-	}
+	const std::vector<std::string> selected = Active().selectedMeshes;
 	for (int i = 0; i < (int)m_Tabs.size(); i++) {
 		if (i == m_ActiveTab) {
 			continue;
 		}
-		for (const W3dMaterialViewer::MeshMaterialData &mesh : m_Tabs[i].document.meshes) {
-			if (Mesh_Names_Match(mesh.meshName, meshName)) {
-				m_Tabs[i].currentMeshName = mesh.meshName;
-				break;	// first sub-name match wins
+		std::vector<std::string> matches;
+		for (const std::string &name : selected) {
+			for (const W3dMaterialViewer::MeshMaterialData &mesh : m_Tabs[i].document.meshes) {
+				if (Mesh_Names_Match(mesh.meshName, name)) {
+					matches.push_back(mesh.meshName);
+					break;	// first sub-name match wins
+				}
 			}
+		}
+		if (!matches.empty()) {
+			m_Tabs[i].selectedMeshes = matches;
 		}
 	}
 }
@@ -1856,7 +1736,7 @@ void CMaterialViewerFrame::AnimSeekThunk(int frame)
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//	Preview model selection: the pane shows the mesh selected in the material
+//	Preview model selection: the pane shows the meshes selected in the material
 //	panel unless the View > Show Full Object toggle is on.
 //
 void
@@ -1868,13 +1748,18 @@ CMaterialViewerFrame::UpdatePreviewModel()
 
 	MaterialViewerTab &tab = Active();
 
+	const std::string page_mesh = tab.selectedMeshes.empty() ? std::string() : tab.selectedMeshes.front();
 	bool full = (tab.showFullObject && !tab.topLevelName.empty());
-	const std::string &name = full ? tab.topLevelName : tab.currentMeshName;
+	const std::string &name = full ? tab.topLevelName : page_mesh;
 
-	if (!name.empty() && m_Preview->LoadModel(name.c_str()) == false) {
+	// Several meshes only sit in their places on the object, so load it and keep just them.
+	const bool group = !full && tab.selectedMeshes.size() > 1 && !tab.topLevelName.empty()
+		&& m_Preview->LoadModel(tab.topLevelName.c_str(), &tab.selectedMeshes);
+
+	if (!group && !name.empty() && m_Preview->LoadModel(name.c_str()) == false) {
 		// Fall back to the other candidate before giving up silently. A skinned
 		// mesh lands here, because the pane only draws it on its full object.
-		const std::string &other = full ? tab.currentMeshName : tab.topLevelName;
+		const std::string &other = full ? page_mesh : tab.topLevelName;
 		if (!other.empty() && m_Preview->LoadModel(other.c_str())) {
 			full = !full;
 		}
@@ -1889,10 +1774,9 @@ CMaterialViewerFrame::UpdatePreviewModel()
 		m_Preview->ApplyLiveMaterials(tab.livePreviewDoc);
 	}
 
-	// In the full-object view, outline the selected mesh so the user can see
-	// which part of the object the panel is editing.
-	m_Preview->Set_Highlight_Mesh((full && !tab.currentMeshName.empty())
-		? tab.currentMeshName.c_str() : nullptr);
+	// In the full-object view, outline the selected meshes so the user can see
+	// which parts of the object the panel is editing.
+	m_Preview->Set_Highlight_Meshes(full ? tab.selectedMeshes : std::vector<std::string>());
 
 	// The model (and so the ground plane's default height/range) may have changed.
 	SyncGroundSlider();
@@ -1939,38 +1823,38 @@ CMaterialViewerFrame::OnUpdateTintSelection(CCmdUI *cmd_ui)
 }
 
 void
-CMaterialViewerFrame::OnPanelMeshSelected(const char *meshName)
+CMaterialViewerFrame::OnPanelMeshesSelected(const char *const *meshNames, int count)
 {
-	if (meshName == nullptr || meshName[0] == '\0') {
+	if (meshNames == nullptr || count <= 0) {
 		return;
 	}
 	// Ignore the callback that fires while ActivateTab programmatically sets the
-	// document/selection — otherwise it would overwrite the tab's remembered mesh
+	// document/selection — otherwise it would overwrite the tab's remembered meshes
 	// (and re-run the cross-tab sync) with the panel's default index.
 	if (m_RestoringSelection) {
 		return;
 	}
-	Active().currentMeshName = meshName;
+	Active().selectedMeshes.assign(meshNames, meshNames + count);
 	if (!Active().showFullObject) {
 		UpdatePreviewModel();
 	} else if (m_Preview != nullptr) {
 		// Full-object view: the displayed object is unchanged, only the
-		// selection outline moves to the newly selected mesh.
-		m_Preview->Set_Highlight_Mesh(meshName);
+		// selection outline moves to the newly selected meshes.
+		m_Preview->Set_Highlight_Meshes(Active().selectedMeshes);
 	}
 
 	// Batch Select: mirror this selection (by sub-object name) into the other
 	// tabs so switching tabs stays on the same sub-object.
 	if (m_BatchSelect) {
-		SyncSelectedMeshAcrossTabs(meshName);
+		SyncSelectedMeshesAcrossTabs();
 	}
 }
 
 void
-CMaterialViewerFrame::PanelMeshSelectedThunk(const char *meshName)
+CMaterialViewerFrame::PanelMeshesSelectedThunk(const char *const *meshNames, int count)
 {
 	if (_TheInstance != nullptr) {
-		_TheInstance->OnPanelMeshSelected(meshName);
+		_TheInstance->OnPanelMeshesSelected(meshNames, count);
 	}
 }
 

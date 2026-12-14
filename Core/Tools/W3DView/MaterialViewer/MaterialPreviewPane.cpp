@@ -265,6 +265,52 @@ CMaterialPreviewPane::Create_Swap_Chain()
 namespace
 {
 
+// Mesh names in the document are "Container.MeshName"; a render object's mesh
+// reports either that full name or just the trailing "MeshName". Match on the
+// part after the last '.', case-insensitively, so both forms line up.
+const char *Bare_Mesh_Name(const char *name)
+{
+	if (name == nullptr) {
+		return "";
+	}
+	const char *dot = strrchr(name, '.');
+	return (dot != nullptr) ? dot + 1 : name;
+}
+
+bool Mesh_Names_Match(const char *a, const char *b)
+{
+	return _stricmp(Bare_Mesh_Name(a), Bare_Mesh_Name(b)) == 0;
+}
+
+bool Is_Mesh_Named(const RenderObjClass *obj, const std::vector<std::string> &names)
+{
+	for (size_t i = 0; i < names.size(); i++) {
+		if (Mesh_Names_Match(obj->Get_Name(), names[i].c_str())) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// Strips an object down to the named meshes. Returns false when it has none of them.
+bool Keep_Only_Meshes(RenderObjClass *obj, const std::vector<std::string> &names)
+{
+	bool kept = false;
+	for (int i = obj->Get_Num_Sub_Objects() - 1; i >= 0; i--) {
+		RenderObjClass *child = obj->Get_Sub_Object(i);
+		if (child == nullptr) {
+			continue;
+		}
+		if (Is_Mesh_Named(child, names)) {
+			kept = true;
+		} else {
+			obj->Remove_Sub_Object(child);
+		}
+		child->Release_Ref();	// Get_Sub_Object adds a ref
+	}
+	return kept;
+}
+
 // Recursively give every MeshClass under a render object a private copy of its
 // MeshModelClass (which is shared with the cached prototype by default), so the
 // live preview can mutate materials without affecting the shared asset.
@@ -586,7 +632,7 @@ DWORD Lamp_Pool_Color(const MaterialPreviewLamp &lamp, float height, float dista
 } // anonymous namespace
 
 bool
-CMaterialPreviewPane::LoadModel(const char *name)
+CMaterialPreviewPane::LoadModel(const char *name, const std::vector<std::string> *meshes)
 {
 	m_LampTexels.clear();
 	if (m_RenderObj != nullptr) {
@@ -609,6 +655,17 @@ CMaterialPreviewPane::LoadModel(const char *name)
 		}
 	}
 
+	std::string loaded_name = name;
+	if (meshes != nullptr) {
+		if (!Keep_Only_Meshes(render_obj, *meshes)) {
+			render_obj->Release_Ref();
+			return false;
+		}
+		for (size_t i = 0; i < meshes->size(); i++) {
+			loaded_name += '\n' + (*meshes)[i];
+		}
+	}
+
 	render_obj->Set_Transform(Matrix3D(1));
 	m_Scene->Add_Render_Object(render_obj);
 	m_RenderObj = render_obj;
@@ -623,7 +680,7 @@ CMaterialPreviewPane::LoadModel(const char *name)
 	// Only re-frame the camera when a *different* object is loaded. Reloading
 	// the same model (e.g. the post-save asset refresh after a material edit)
 	// keeps the user's current orbit and zoom so the view doesn't jump.
-	bool same_model = (m_LoadedName == name);
+	bool same_model = (m_LoadedName == loaded_name);
 	SphereClass sphere = render_obj->Get_Bounding_Sphere();
 	if (!same_model) {
 		Reset_Camera_To_Sphere(sphere);
@@ -633,7 +690,7 @@ CMaterialPreviewPane::LoadModel(const char *name)
 	} else {
 		m_ViewedSphere = sphere;
 	}
-	m_LoadedName = name;
+	m_LoadedName = loaded_name;
 	return true;
 }
 
@@ -715,23 +772,6 @@ CMaterialPreviewPane::UnloadModel()
 
 namespace
 {
-
-// Mesh names in the document are "Container.MeshName"; a render object's mesh
-// reports either that full name or just the trailing "MeshName". Match on the
-// part after the last '.', case-insensitively, so both forms line up.
-const char *Bare_Mesh_Name(const char *name)
-{
-	if (name == nullptr) {
-		return "";
-	}
-	const char *dot = strrchr(name, '.');
-	return (dot != nullptr) ? dot + 1 : name;
-}
-
-bool Mesh_Names_Match(const char *a, const char *b)
-{
-	return _stricmp(Bare_Mesh_Name(a), Bare_Mesh_Name(b)) == 0;
-}
 
 // Live-preview the U/V clamp (texture-address) bits. Clamp is a property of the
 // TextureClass filter, which is set once at load from the W3DTEXTURE_CLAMP_U/V
@@ -968,55 +1008,45 @@ CMaterialPreviewPane::Reset_Camera_To_Sphere(const SphereClass &sphere)
 }
 
 void
-CMaterialPreviewPane::Set_Highlight_Mesh(const char *name)
+CMaterialPreviewPane::Set_Highlight_Meshes(const std::vector<std::string> &names)
 {
-	m_HighlightMeshName = (name != nullptr) ? name : "";
+	m_HighlightMeshNames = names;
 }
 
-// Draws the highlighted sub-object's bounding box as a magenta wireframe
+void
+CMaterialPreviewPane::Render_Highlight_Outline()
+{
+	if (m_HighlightMeshNames.empty() || m_RenderObj == nullptr) {
+		return;
+	}
+
+	int count = m_RenderObj->Get_Num_Sub_Objects();
+	for (int i = 0; i < count; i++) {
+		RenderObjClass *sub = m_RenderObj->Get_Sub_Object(i);
+		if (sub == nullptr) {
+			continue;
+		}
+		if (Is_Mesh_Named(sub, m_HighlightMeshNames)) {
+			// Tint mode: paint the mesh's own triangles with the selection colour
+			// instead of the box; falls through to the box when tinting isn't possible.
+			if (!m_TintHighlight || !Render_Highlight_Tint(sub)) {
+				Render_Highlight_Box(sub);
+			}
+		}
+		sub->Release_Ref();
+	}
+}
+
+// Draws a highlighted sub-object's bounding box as a magenta wireframe
 // (matching the main viewport's sub-object selection colour), always on top.
 // Same overlay recipe as the main view's bone/selection overlays: runs inside
 // the render bracket after the scene, so view/projection are already set.
 void
-CMaterialPreviewPane::Render_Highlight_Outline()
+CMaterialPreviewPane::Render_Highlight_Box(RenderObjClass *sub)
 {
-	if (m_HighlightMeshName.empty() || m_RenderObj == nullptr) {
-		return;
-	}
-
-	// Find the sub-object: full "Container.Mesh" name first, then short name.
-	RenderObjClass *sub = nullptr;
-	int count = m_RenderObj->Get_Num_Sub_Objects();
-	for (int i = 0; i < count && sub == nullptr; i++) {
-		RenderObjClass *candidate = m_RenderObj->Get_Sub_Object(i);
-		if (candidate == nullptr) {
-			continue;
-		}
-		const char *full = candidate->Get_Name();
-		const char *dot = ::strchr(full, '.');
-		const char *short_name = (dot != nullptr) ? dot + 1 : full;
-		if (::_stricmp(full, m_HighlightMeshName.c_str()) == 0
-				|| ::_stricmp(short_name, m_HighlightMeshName.c_str()) == 0) {
-			sub = candidate;
-		} else {
-			candidate->Release_Ref();
-		}
-	}
-	if (sub == nullptr) {
-		return;
-	}
-
-	// Tint mode: paint the mesh's own triangles with the selection colour
-	// instead of the box; falls through to the box when tinting isn't possible.
-	if (m_TintHighlight && Render_Highlight_Tint(sub)) {
-		sub->Release_Ref();
-		return;
-	}
-
 	AABoxClass box;
 	sub->Get_Obj_Space_Bounding_Box(box);
 	Matrix3D tm = sub->Get_Transform();
-	sub->Release_Ref();
 
 	Vector3 corners[8];
 	for (int i = 0; i < 8; i++) {

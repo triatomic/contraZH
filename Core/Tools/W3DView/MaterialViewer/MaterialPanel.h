@@ -57,8 +57,9 @@ void ResizePanel(int width, int height);
 
 void SetPanelDocument(const MaterialDocument &document);
 
-// Selects the given mesh ("Container.Mesh") in the panel's mesh combo, if present.
-void SelectPanelMesh(const char *meshName);
+// Selects the given meshes ("Container.Mesh") in the panel, if present. The first
+// one fills the page; the others take the same edits.
+void SelectPanelMeshes(const char *const *meshNames, int count);
 
 //////////////////////////////////////////////////////////////////////////////
 //	Edit mode
@@ -126,9 +127,9 @@ void RequestPanelUndo();
 void RequestPanelRedo();
 void RequestPanelRevert();
 
-// Invoked (synchronously, on the UI thread) whenever the panel's mesh combo
-// selection changes; receives the mesh name. Pass null to clear.
-void SetPanelMeshSelectedCallback(void (*callback)(const char *meshName));
+// Invoked (synchronously, on the UI thread) whenever the panel's mesh selection
+// changes; receives the mesh names, the one on the page first. Pass null to clear.
+void SetPanelMeshesSelectedCallback(void (*callback)(const char *const *meshNames, int count));
 
 //////////////////////////////////////////////////////////////////////////////
 //	File tab bar

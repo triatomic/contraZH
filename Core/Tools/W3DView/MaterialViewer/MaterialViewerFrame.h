@@ -47,7 +47,7 @@ struct MaterialViewerTab
 	bool								dirty = false;
 
 	std::string							topLevelName;		// HLod / top render obj
-	std::string							currentMeshName;	// mesh shown in the preview
+	std::vector<std::string>			selectedMeshes;		// the first one fills the panel page
 	bool								showFullObject = false;
 
 	// Saved orbit camera so switching back to this tab restores its exact view.
@@ -176,12 +176,12 @@ private:
 	// height range. The thunk is handed to the Qt bridge.
 	void OnGroundSliderChanged(int pos);
 	static void GroundSliderChangedThunk(int pos);
-	void OnPanelMeshSelected(const char *meshName);
-	static void PanelMeshSelectedThunk(const char *meshName);
+	void OnPanelMeshesSelected(const char *const *meshNames, int count);
+	static void PanelMeshesSelectedThunk(const char *const *meshNames, int count);
 
-	// Batch Select: copy the given mesh selection (matched by sub-object name,
-	// container ignored) into every other tab's remembered selection.
-	void SyncSelectedMeshAcrossTabs(const char *meshName);
+	// Batch Select: copy the active tab's mesh selection (matched by sub-object
+	// name, container ignored) into every other tab's remembered selection.
+	void SyncSelectedMeshesAcrossTabs();
 
 	//----- Animation bar -------------------------------------------------------
 
