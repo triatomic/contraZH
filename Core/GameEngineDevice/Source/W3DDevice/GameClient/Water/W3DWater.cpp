@@ -725,8 +725,9 @@ static void Make_Tiling_Waves(UnsignedInt seed, Int count, Real lowest, Real hig
 			const Real turn = ((Real)(seed >> 8) / 16777216.0f - 0.5f) * spread;
 			seed = seed * 1664525 + 1013904223;
 			const Real heading = 0.6f + turn + (((seed >> 8) & 1) ? PI : 0.0f);
-			kx = REAL_TO_INT(frequency * cosf(heading));
-			ky = REAL_TO_INT(frequency * sinf(heading));
+			// Truncating would put many waves on the axes, where they stack into straight lines across the sea.
+			kx = REAL_TO_INT(floorf(frequency * cosf(heading) + 0.5f));
+			ky = REAL_TO_INT(floorf(frequency * sinf(heading) + 0.5f));
 		}
 		while (kx == 0 && ky == 0);
 
