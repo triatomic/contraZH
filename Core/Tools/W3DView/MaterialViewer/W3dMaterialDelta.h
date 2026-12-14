@@ -31,10 +31,7 @@
 namespace W3dMaterialViewer
 {
 
-// A copy pairs the passes, vertex materials, shaders and textures of two meshes by
-// index, so it needs identical counts of each. State variants of the same model
-// normally match; genuinely different meshes that merely share a sub-name do not,
-// and are skipped.
+// A copy pairs passes, vertex materials, shaders and textures by index, so both meshes need the same counts.
 inline bool Mesh_Structures_Compatible(const MeshMaterialData &a,
 	const MeshMaterialData &b)
 {

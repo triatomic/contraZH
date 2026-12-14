@@ -51,13 +51,17 @@ In Edit mode the Material Viewer can change what a model holds, and **Save** rew
 | **Enabled** on a texture stage | Adds or removes that stage of the pass. |
 
 * A deleted mesh also leaves the object's mesh list, so the game stops asking for it. Its bone stays in the skeleton.
-* A model keeps at least one mesh. A file with an old hierarchy model or a collection keeps all of its meshes.
+* A model keeps at least one mesh.
+* Models from the Generals exporter list their meshes in an HLod. A file that lists them in an HModel or a Collection chunk, two older formats, has **Delete Mesh** greyed out.
 * A new pass gets its own vertex material and shader with the exporter's defaults, which draw the mesh white and opaque until they are edited.
 * A stage that is switched on borrows the texture name and the texture coordinates of another stage of the mesh. A mesh with no texture coordinates cannot take one.
 * Stage 1 needs stage 0, so stage 0 can only be switched off after stage 1.
+* Texture coordinates are stored inside a stage. The last stage or pass that holds a mesh's coordinates cannot be removed, since a save would lose them.
 * A removed pass or stage takes its vertex material, shader and texture with it when nothing else uses them.
 * With several meshes selected, the pass count and the stage switches apply to all of them.
 * The preview shows each of these changes before the save, and Undo takes them back.
+* **Save** refuses when another program rewrote the file with different passes, stages or meshes after it was loaded. **Revert** loads the new file.
+* The mouse wheel changes the pass count only after a click in its box.
 * A save that deleted a mesh, a pass or a stage clears the undo history. **File > Backup File Before Change** keeps the first version of the file as `.bak`.
 * Batch Edit does not carry these changes to the other open files.
 * Prelit meshes stay read-only, because each one holds several material sets and the page shows one of them.

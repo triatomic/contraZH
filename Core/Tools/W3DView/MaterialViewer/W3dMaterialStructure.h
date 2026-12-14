@@ -17,8 +17,7 @@
 */
 
 // TheSuperHackers @feature W3DView material viewer.
-// Edits that change what a model holds: deleted meshes, added and removed passes,
-// and texture stages switched on and off. The writer rebuilds the chunks to match.
+// Deletes meshes and adds or removes passes and texture stages in a document.
 
 #pragma once
 
@@ -46,19 +45,7 @@ inline int Live_Mesh_Count(const MaterialDocument &document)
 	return count;
 }
 
-inline void Remove_Deleted_Meshes(MaterialDocument &document)
-{
-	std::vector<MeshMaterialData> kept;
-	for (MeshMaterialData &mesh : document.meshes) {
-		if (!mesh.deleted) {
-			kept.push_back(mesh);
-		}
-	}
-	document.meshes.swap(kept);
-}
-
-// Names the meshes, passes and texture stages a document holds. Two documents with
-// one signature differ only in values the preview can stamp on a loaded model.
+// Two documents with one signature differ only in values the preview can stamp on a loaded model.
 inline std::string Structure_Signature(const MaterialDocument &document)
 {
 	std::string signature;
@@ -78,13 +65,41 @@ inline std::string Structure_Signature(const MaterialDocument &document)
 	return signature;
 }
 
+// The pass, stage and table layout of one mesh, which the writer rebuilds when it changes.
+inline std::string Mesh_Layout(const MeshMaterialData &mesh)
+{
+	std::string layout = std::to_string(mesh.vertexMaterials.size()) + '/' + std::to_string(mesh.shaders.size())
+		+ '/' + std::to_string(mesh.textures.size());
+	for (const PassData &pass : mesh.passes) {
+		layout += ';' + std::to_string(pass.stageTextureIndex[0]) + ',' + std::to_string(pass.stageTextureIndex[1]);
+	}
+	return layout;
+}
+
+// True when no stage but the given one holds texture coordinates. A negative stage means the whole pass.
+inline bool Holds_Only_Texcoords(const MeshMaterialData &mesh, int pass_index, int stage)
+{
+	bool holds = false;
+	for (size_t i = 0; i < mesh.passes.size(); i++) {
+		for (int s = 0; s < MAX_PASS_STAGES; s++) {
+			if (mesh.passes[i].stageUvSet[s] < 0) {
+				continue;
+			}
+			if ((int)i != pass_index || (stage >= 0 && s != stage)) {
+				return false;
+			}
+			holds = true;
+		}
+	}
+	return holds;
+}
+
 inline bool Id_In_Use(const std::vector<int> &ids, int first, int id)
 {
 	return first == id || std::find(ids.begin(), ids.end(), id) != ids.end();
 }
 
-// Drops the entries at the end of each table that no pass uses. Entries in the
-// middle stay, because removing one would renumber the ids stored per vertex.
+// Drops unused entries at the end of each table. One in the middle stays, since removing it renumbers stored ids.
 inline void Trim_Unused_Tables(MeshMaterialData &mesh)
 {
 	for (;;) {
@@ -121,9 +136,11 @@ inline bool Can_Add_Pass(const MeshMaterialData &mesh)
 	return !mesh.prelit && !mesh.passes.empty() && (int)mesh.passes.size() < MAX_MESH_PASSES;
 }
 
+// The last pass stays while it holds the only texture coordinates, which a save could not bring back.
 inline bool Can_Remove_Pass(const MeshMaterialData &mesh)
 {
-	return !mesh.prelit && mesh.passes.size() > 1;
+	return !mesh.prelit && mesh.passes.size() > 1
+		&& !Holds_Only_Texcoords(mesh, (int)mesh.passes.size() - 1, -1);
 }
 
 // The new pass gets a vertex material and a shader of its own, with the exporter's defaults.
@@ -166,8 +183,7 @@ inline bool Remove_Last_Pass(MeshMaterialData &mesh)
 	return true;
 }
 
-// Why the stage cannot be switched, or null when it can. The file stores stages in
-// order, so stage 1 needs stage 0.
+// Why the stage cannot be switched, or null. The file stores stages in order, so stage 1 needs stage 0.
 inline const char *Stage_Switch_Blocker(const MeshMaterialData &mesh, int pass_index, int stage)
 {
 	if (mesh.prelit || pass_index < 0 || pass_index >= (int)mesh.passes.size()
@@ -181,6 +197,9 @@ inline const char *Stage_Switch_Blocker(const MeshMaterialData &mesh, int pass_i
 		}
 		if (pass.stageTextureIds[stage].size() > 1) {
 			return "This stage holds a texture per face, which the editor leaves alone.";
+		}
+		if (Holds_Only_Texcoords(mesh, pass_index, stage)) {
+			return "This stage holds the only texture coordinates of the mesh, and switching it off would lose them.";
 		}
 		return nullptr;
 	}

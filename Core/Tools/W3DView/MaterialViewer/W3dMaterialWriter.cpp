@@ -155,7 +155,7 @@ void Apply_Texture(ChunkNode &node, const TextureData &texture)
 	}
 
 	ChunkNode *info = FindChild(node, W3D_CHUNK_TEXTURE_INFO);
-	if (info != nullptr && !texture.hasInfo) {
+	if (info != nullptr && !texture.hasInfo && info->data.size() >= sizeof(W3dTextureInfoStruct)) {
 		// Only a slot that was given to a new texture gets here
 		node.children.erase(node.children.begin() + (info - &node.children[0]));
 	} else if (info != nullptr) {
@@ -190,8 +190,7 @@ void Apply_Wrapped_List(ChunkNode &parent, uint32_t entry_id, const std::vector<
 	}
 }
 
-// The document and the file list meshes in the same order; the name check
-// guards against ever writing into the wrong mesh.
+// The name check guards against writing into the wrong mesh when the orders differ.
 bool Check_Mesh_Name(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string &errorMessage)
 {
 	ChunkNode *header = FindChild(mesh_node, W3D_CHUNK_MESH_HEADER3);
@@ -219,24 +218,6 @@ bool Check_Mesh_Name(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::st
 //////////////////////////////////////////////////////////////////////////////
 //	Structure: passes, texture stages and the tables they index
 //////////////////////////////////////////////////////////////////////////////
-
-bool Mesh_Structure_Edited(const MeshMaterialData &on_disk, const MeshMaterialData &mesh)
-{
-	if (on_disk.passes.size() != mesh.passes.size()
-			|| on_disk.vertexMaterials.size() != mesh.vertexMaterials.size()
-			|| on_disk.shaders.size() != mesh.shaders.size()
-			|| on_disk.textures.size() != mesh.textures.size()) {
-		return true;
-	}
-	for (size_t i = 0; i < mesh.passes.size(); i++) {
-		for (int stage = 0; stage < MAX_PASS_STAGES; stage++) {
-			if (on_disk.passes[i].stageTextureIndex[stage] != mesh.passes[i].stageTextureIndex[stage]) {
-				return true;
-			}
-		}
-	}
-	return false;
-}
 
 // Finds a table chunk, or adds it ahead of the passes that index it.
 ChunkNode *Ensure_Table(ChunkNode &mesh_node, uint32_t id, bool wrapper)
@@ -375,11 +356,6 @@ bool Sync_Mesh_Structure(ChunkNode &mesh_node, const MeshMaterialData &mesh, std
 		}
 
 		std::vector<size_t> stages = Find_Children(mesh_node.children[passes[i]], W3D_CHUNK_TEXTURE_STAGE);
-		while (stages.size() > wanted) {
-			ChunkNode &pass_node = mesh_node.children[passes[i]];
-			pass_node.children.erase(pass_node.children.begin() + stages.back());
-			stages.pop_back();
-		}
 		while (stages.size() < wanted) {
 			const ChunkNode *texcoords = Find_Texcoords(mesh_node, passes[i]);
 			if (texcoords == nullptr) {
@@ -392,6 +368,22 @@ bool Sync_Mesh_Structure(ChunkNode &mesh_node, const MeshMaterialData &mesh, std
 			ChunkNode &pass_node = mesh_node.children[passes[i]];
 			pass_node.children.push_back(node);
 			stages.push_back(pass_node.children.size() - 1);
+		}
+	}
+
+	// Stages go only after every new one has borrowed its texture coordinates
+	for (size_t i = 0; i < passes.size(); i++) {
+		const PassData &pass = mesh.passes[i];
+		size_t wanted = 0;
+		while (wanted < MAX_PASS_STAGES && pass.stageTextureIndex[wanted] >= 0) {
+			wanted++;
+		}
+
+		std::vector<size_t> stages = Find_Children(mesh_node.children[passes[i]], W3D_CHUNK_TEXTURE_STAGE);
+		while (stages.size() > wanted) {
+			ChunkNode &pass_node = mesh_node.children[passes[i]];
+			pass_node.children.erase(pass_node.children.begin() + stages.back());
+			stages.pop_back();
 		}
 
 		// A stage that stays keeps its chunk, so point a lone texture id at the table slot it has now
@@ -414,8 +406,7 @@ bool Sync_Mesh_Structure(ChunkNode &mesh_node, const MeshMaterialData &mesh, std
 	return true;
 }
 
-bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, const MeshMaterialData &on_disk,
-	std::string &errorMessage)
+bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string &errorMessage)
 {
 	if (!Check_Mesh_Name(mesh_node, mesh, errorMessage)) {
 		return false;
@@ -427,7 +418,7 @@ bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, const MeshMa
 		return true;
 	}
 
-	if (Mesh_Structure_Edited(on_disk, mesh) && !Sync_Mesh_Structure(mesh_node, mesh, errorMessage)) {
+	if (Mesh_Layout(mesh) != mesh.loadedLayout && !Sync_Mesh_Structure(mesh_node, mesh, errorMessage)) {
 		return false;
 	}
 
@@ -544,12 +535,16 @@ bool Remove_Mesh_References(std::vector<ChunkNode> &roots, const std::vector<std
 	return true;
 }
 
-// `on_disk` is the file as it parses now, which tells a rebuilt mesh from a patched one.
+// `on_disk` is the file as it parses now. A layout the document did not load means another program rewrote the file.
 bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &document,
 	const MaterialDocument &on_disk, std::string &errorMessage)
 {
-	if (on_disk.meshes.size() != document.meshes.size()) {
-		errorMessage = "The file no longer holds the meshes of the loaded document.";
+	bool stale = on_disk.meshes.size() != document.meshes.size();
+	for (size_t i = 0; !stale && i < document.meshes.size(); i++) {
+		stale = on_disk.meshes[i].loadedLayout != document.meshes[i].loadedLayout;
+	}
+	if (stale) {
+		errorMessage = "The file changed on disk after it was loaded. Revert to load it again.";
 		return false;
 	}
 	if (Live_Mesh_Count(document) == 0) {
@@ -577,7 +572,7 @@ bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &docum
 			deleted.push_back(mesh.meshName);
 			roots.erase(roots.begin() + i);
 		} else {
-			if (!Apply_Mesh(roots[i], mesh, on_disk.meshes[mesh_index], errorMessage)) {
+			if (!Apply_Mesh(roots[i], mesh, errorMessage)) {
 				return false;
 			}
 			i++;

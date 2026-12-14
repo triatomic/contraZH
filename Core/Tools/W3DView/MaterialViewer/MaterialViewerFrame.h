@@ -45,6 +45,7 @@ struct MaterialViewerTab
 	W3dMaterialViewer::MaterialDocument	document;			// parsed material chunks
 	W3dMaterialViewer::MaterialDocument	livePreviewDoc;		// latest in-flight edits (active tab only)
 	std::string							previewSignature;	// meshes, passes and stages of the loaded assets
+	std::string							previewFailedSignature;	// the edit the preview could not build, so it is not retried
 	bool								dirty = false;
 
 	std::string							topLevelName;		// HLod / top render obj

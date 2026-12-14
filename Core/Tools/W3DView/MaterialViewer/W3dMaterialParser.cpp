@@ -18,6 +18,7 @@
 
 #include "../StdAfx.h"
 #include "W3dMaterialParser.h"
+#include "W3dMaterialStructure.h"
 
 #include "WWLib/chunkio.h"
 #include "WWLib/ffactory.h"
@@ -353,6 +354,7 @@ void Parse_Mesh(ChunkLoadClass &cload, MaterialDocument &document)
 	}
 
 	mesh.hasTexCoords = !uv_sets.empty();
+	mesh.loadedLayout = Mesh_Layout(mesh);
 	document.meshes.push_back(mesh);
 }
 
@@ -387,6 +389,11 @@ bool Parse_File(FileClass &file, MaterialDocument &document)
 
 			case W3D_CHUNK_HLOD:
 				Parse_HLod(cload, document);
+				break;
+
+			case W3D_CHUNK_HMODEL:
+			case W3D_CHUNK_COLLECTION:
+				document.meshListEditable = false;
 				break;
 		}
 		cload.Close_Chunk();

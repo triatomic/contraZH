@@ -1960,9 +1960,7 @@ CMaterialViewerFrame::SaveDocument(const W3dMaterialViewer::MaterialDocument &do
 		::MessageBox(m_hWnd, message, "W3D Material Viewer", MB_ICONINFORMATION | MB_OK);
 	}
 
-	// The file lost meshes, passes or stages that the undo history still names, so
-	// start over from what it holds now. This replaces the panel's document, which
-	// `document` refers to.
+	// The undo history names what the file lost, so reload. `document` is the panel's own and dies here.
 	if (restructured) {
 		RevertDocument();
 	}
@@ -2183,12 +2181,12 @@ CMaterialViewerFrame::ReloadAssetsForPreview()
 		doc->LoadAssetsFromFile(tab.sourceFilePath.c_str());
 	}
 	tab.previewSignature = W3dMaterialViewer::Structure_Signature(tab.document);
+	tab.previewFailedSignature.clear();
 
 	UpdatePreviewModel();
 }
 
-// Loads the model as a save would write it. A deleted mesh, a new pass or a switched
-// texture stage cannot be stamped on a loaded model, so the preview shows them this way.
+// Loads the model as a save would write it, for edits that cannot be stamped on a loaded model.
 bool
 CMaterialViewerFrame::LoadEditedAssetsForPreview()
 {
@@ -2198,6 +2196,10 @@ CMaterialViewerFrame::LoadEditedAssetsForPreview()
 	std::vector<uint8_t> bytes;
 	std::string error;
 	if (assets == nullptr || !W3dMaterialViewer::BuildEditedFile(tab.livePreviewDoc, bytes, error) || bytes.empty()) {
+		tab.previewFailedSignature = W3dMaterialViewer::Structure_Signature(tab.livePreviewDoc);
+		CString message;
+		message.Format("The preview cannot show this change, and a save would fail the same way:\n\n%s", error.c_str());
+		::MessageBox(m_hWnd, message, "W3D Material Viewer", MB_ICONEXCLAMATION | MB_OK);
 		return false;
 	}
 
@@ -2308,7 +2310,8 @@ CMaterialViewerFrame::OnTimer(UINT_PTR event_id)
 		if (m_LivePreviewPending && m_Preview != nullptr) {
 			m_LivePreviewPending = false;
 			MaterialViewerTab &tab = Active();
-			if (W3dMaterialViewer::Structure_Signature(tab.livePreviewDoc) == tab.previewSignature
+			const std::string signature = W3dMaterialViewer::Structure_Signature(tab.livePreviewDoc);
+			if (signature == tab.previewSignature || signature == tab.previewFailedSignature
 					|| !LoadEditedAssetsForPreview()) {
 				m_Preview->ApplyLiveMaterials(tab.livePreviewDoc);
 			}

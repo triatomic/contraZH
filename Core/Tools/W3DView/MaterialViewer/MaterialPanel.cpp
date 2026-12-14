@@ -683,6 +683,23 @@ int Derive_Blend_Mode(int src, int dest, int alpha_test)
 // is interactive (Edit mode) and reports edits through the callback, which
 // writes the new value into the in-memory document and marks it dirty.
 
+// Leaves the wheel to the page while the control has no focus, so scrolling past it changes nothing.
+class WheelGuard : public QObject
+{
+public:
+	explicit WheelGuard(QWidget *parent) : QObject(parent) {}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Wheel && !static_cast<QWidget *>(watched)->hasFocus()) {
+			event->ignore();
+			return true;
+		}
+		return QObject::eventFilter(watched, event);
+	}
+};
+
 // Blocks interaction while keeping the normal (non-grayed) look.
 void Make_Read_Only(QWidget *widget)
 {
@@ -2379,7 +2396,6 @@ public:
 		m_RevertButton->setEnabled(false);
 
 		m_DeleteButton = new QPushButton(QStringLiteral("Delete Mesh"));
-		m_DeleteButton->setToolTip(QStringLiteral("Remove the selected meshes from the model. Save writes the change to the file."));
 		m_DeleteButton->setVisible(false);
 		m_DeleteButton->setEnabled(false);
 
@@ -2663,8 +2679,7 @@ private:
 
 	// Modal mesh picker: full mesh list with a filter box. Double-click or
 	// Enter accepts; the filter keeps a visible row selected so Enter always
-	// picks the top match. Ctrl, Shift and Ctrl+A select several meshes, and
-	// Delete removes the highlighted ones while editing.
+	// picks the top match. Ctrl, Shift and Ctrl+A select several; Del removes them.
 	void Pick_Mesh()
 	{
 		if (m_Document.meshes.empty()) {
@@ -2711,7 +2726,7 @@ private:
 		// Deleting takes every highlighted row, the struck out ones too
 		const int DELETE_CHOSEN = QDialog::Accepted + 1;
 		std::vector<int> doomed;
-		if (m_EditMode) {
+		if (m_EditMode && m_Document.meshListEditable) {
 			QPushButton *delete_button = buttons->addButton(QStringLiteral("Delete"), QDialogButtonBox::DestructiveRole);
 			delete_button->setToolTip(QStringLiteral("Remove the highlighted meshes from the model (Del)"));
 			QObject::connect(delete_button, &QPushButton::clicked, [&dialog, &doomed, list, DELETE_CHOSEN]() {
@@ -2768,7 +2783,7 @@ private:
 					.arg(QString::fromStdString(m_Document.meshes[selection.front()].meshName)));
 			} else if (selection.size() > 1) {
 				summary->setText(QStringLiteral("%1 selected.").arg(selection.size()));
-			} else if (m_EditMode) {
+			} else if (m_EditMode && m_Document.meshListEditable) {
 				summary->setText(QStringLiteral("Ctrl or Shift click selects several meshes to edit together. "
 					"Delete removes the highlighted meshes."));
 			} else {
@@ -2955,8 +2970,9 @@ private:
 		QFormLayout *pass_form = new QFormLayout(pass_group);
 		// A new pass gets a default vertex material and shader, and a removed one is the last
 		const bool can_resize = ctx.edit && (Can_Add_Pass(mesh) || Can_Remove_Pass(mesh));
+		const int fewest = !can_resize ? 0 : (Can_Remove_Pass(mesh) ? 1 : (int)mesh.passes.size());
 		StructureFn structure = ctx.structure;
-		QSpinBox *pass_count_spin = Make_Int_Spin((int)mesh.passes.size(), can_resize ? 1 : 0, MAX_MESH_PASSES,
+		QSpinBox *pass_count_spin = Make_Int_Spin((int)mesh.passes.size(), fewest, MAX_MESH_PASSES,
 			can_resize ? std::function<void(int)>([structure](int wanted) {
 				structure([wanted](MeshMaterialData &target) {
 					bool changed = false;
@@ -2969,6 +2985,8 @@ private:
 					return changed;
 				});
 			}) : std::function<void(int)>());
+		pass_count_spin->setFocusPolicy(Qt::StrongFocus);
+		pass_count_spin->installEventFilter(new WheelGuard(pass_count_spin));
 		Set_Help(pass_count_spin, QString::fromLatin1(Help::PASS_COUNT));
 		pass_form->addRow(QStringLiteral("Current Pass Count:"), pass_count_spin);
 		layout->addWidget(pass_group);
@@ -3118,8 +3136,7 @@ private:
 		Notify_Live_Preview();
 	}
 
-	// One undo step for a change to the passes or stages of every selected mesh. The
-	// control that asked sits on the page, so the page is rebuilt after it returns.
+	// One undo step on every selected mesh. The page rebuilds once the control that asked has returned.
 	void Commit_Structure(const std::function<bool(MeshMaterialData &)> &change)
 	{
 		if (m_Building || m_Selection.empty()) {
@@ -3158,7 +3175,7 @@ private:
 				meshes.push_back(index);
 			}
 		}
-		if (!m_EditMode || meshes.empty()) {
+		if (!m_EditMode || !m_Document.meshListEditable || meshes.empty()) {
 			return;
 		}
 
@@ -3274,7 +3291,10 @@ private:
 		m_SaveButton->setVisible(m_EditMode);
 		m_RevertButton->setVisible(m_EditMode);
 		m_DeleteButton->setVisible(m_EditMode);
-		m_DeleteButton->setEnabled(m_EditMode && Live_Mesh_Count(m_Document) > 1);
+		m_DeleteButton->setEnabled(m_EditMode && m_Document.meshListEditable && Live_Mesh_Count(m_Document) > 1);
+		m_DeleteButton->setToolTip(m_Document.meshListEditable
+			? QStringLiteral("Remove the selected meshes from the model. Save writes the change to the file.")
+			: QStringLiteral("This file lists its meshes in an old format the editor cannot rewrite, so none can be deleted."));
 		m_UndoButton->setEnabled(m_EditMode && m_UndoStack.canUndo());
 		m_RedoButton->setEnabled(m_EditMode && m_UndoStack.canRedo());
 		m_SaveButton->setEnabled(m_EditMode && m_Dirty);

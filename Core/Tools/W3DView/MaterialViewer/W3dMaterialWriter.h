@@ -20,8 +20,7 @@
 // Writes an edited MaterialDocument back into its .w3d file. Only the material
 // payloads the editor exposes are patched (see W3dChunkTree for the
 // structure-preserving rewrite); everything else is copied byte-identically.
-// A mesh whose passes or texture stages changed gets those chunks rebuilt, and a
-// deleted mesh leaves the file together with its entries in the HLod.
+// A restructured mesh has its chunks rebuilt, and a deleted mesh leaves the file and its HLod.
 //
 // Save pipeline: round-trip identity gate -> apply edits -> write <file>.tmp
 // -> re-parse the tmp and verify it matches the edited document -> create
@@ -39,8 +38,7 @@
 namespace W3dMaterialViewer
 {
 
-// The bytes of document.resolvedDiskPath with the edits applied. The file on
-// disk is only read, so the preview can load the result without a save.
+// The bytes of the file with the edits applied. The file itself is only read.
 bool BuildEditedFile(const MaterialDocument &document, std::vector<uint8_t> &edited, std::string &errorMessage);
 
 // Saves the edited document to document.resolvedDiskPath. Returns false and
