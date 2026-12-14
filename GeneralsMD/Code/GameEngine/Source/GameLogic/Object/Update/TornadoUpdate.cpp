@@ -50,7 +50,11 @@ static const Real TORNADO_STEADY_FRACTION = 0.25f;
 static const Real TORNADO_HOVER_DAMPING = 0.35f;
 
 // Frames spent easing into the ceiling, so victims settle instead of slamming into it.
+#if defined(GENONLINE)
+static const Real TORNADO_APPROACH_FRAMES = 12.0f * (Real)LOGICFRAMES_PER_BASEFRAME;
+#else
 static const Real TORNADO_APPROACH_FRAMES = 12.0f;
+#endif
 
 // How far a victim is lifted clear of the ground when it is first grabbed.
 static const Real TORNADO_LIFTOFF_HEIGHT = 2.0f;
@@ -66,6 +70,17 @@ static UnsignedInt tornadoVictimHash( ObjectID victim, ObjectID tornado, Unsigne
 	seed *= 2246822519U;
 	seed ^= seed >> 13;
 	return seed;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The tornado's speeds are authored per frame at 30 logic frames a second. */
+//-------------------------------------------------------------------------------------------------
+static void parseTornadoSpeed( INI *ini, void *instance, void *store, const void *userData )
+{
+	INI::parseReal( ini, instance, store, userData );
+#if defined(GENONLINE)
+	*(Real *)store /= (Real)LOGICFRAMES_PER_BASEFRAME;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -109,15 +124,15 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 	{
 		{ "Radius",				INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_radius ) },
 		{ "RingRadius",			INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_ringRadius ) },
-		{ "PullForce",			INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_pullForce ) },
-		{ "LiftForce",			INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_liftForce ) },
-		{ "SpinForce",			INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_spinForce ) },
+		{ "PullForce",			parseTornadoSpeed,						nullptr,					offsetof( TornadoUpdateModuleData, m_pullForce ) },
+		{ "LiftForce",			parseTornadoSpeed,						nullptr,					offsetof( TornadoUpdateModuleData, m_liftForce ) },
+		{ "SpinForce",			parseTornadoSpeed,						nullptr,					offsetof( TornadoUpdateModuleData, m_spinForce ) },
 		{ "YawRate",			INI::parseAngularVelocityReal,			nullptr,					offsetof( TornadoUpdateModuleData, m_yawRate ) },
 		{ "MinLiftHeight",		INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_minLiftHeight ) },
 		{ "MaxLiftHeight",		INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_maxLiftHeight ) },
-		{ "MaxVictimSpeed",		INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_maxVictimSpeed ) },
+		{ "MaxVictimSpeed",		parseTornadoSpeed,						nullptr,					offsetof( TornadoUpdateModuleData, m_maxVictimSpeed ) },
 		{ "MassReference",		INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_massReference ) },
-		{ "ReleaseSpeed",		INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_releaseSpeed ) },
+		{ "ReleaseSpeed",		parseTornadoSpeed,						nullptr,					offsetof( TornadoUpdateModuleData, m_releaseSpeed ) },
 		{ "RequiredKindOf",		KindOfMaskType::parseFromINI,			nullptr,					offsetof( TornadoUpdateModuleData, m_requiredKindOf ) },
 		{ "ForbiddenKindOf",	KindOfMaskType::parseFromINI,			nullptr,					offsetof( TornadoUpdateModuleData, m_forbiddenKindOf ) },
 		{ "AffectsTargets",		INI::parseBitString32,					TheWeaponAffectsMaskNames,	offsetof( TornadoUpdateModuleData, m_targetsMask ) },
@@ -512,9 +527,15 @@ void TornadoUpdate::holdVictim( Object *obj, const HoldParams &p, Real liftHeigh
 		}
 	}
 
+#if defined(GENONLINE)
+	const Real damping = 1.0f - ConvertBaseFrameFactorToFrameFactor( 1.0f - TORNADO_HOVER_DAMPING );
+#else
+	const Real damping = TORNADO_HOVER_DAMPING;
+#endif
+
 	// Gravity support keeps victims aloft until their scheduled release.
 	const Coord3D *vel = physics->getVelocity();
-	Real lift = -TheGlobalData->m_gravity * mass + ( wantedRise - vel->z ) * mass * TORNADO_HOVER_DAMPING;
+	Real lift = -TheGlobalData->m_gravity * mass + ( wantedRise - vel->z ) * mass * damping;
 	if( lift < 0.0f )
 	{
 		lift = 0.0f;
@@ -539,8 +560,8 @@ void TornadoUpdate::holdVictim( Object *obj, const HoldParams &p, Real liftHeigh
 	Coord3D force;
 	Real orbitSpeed = ( vel->y - p.velocity.y ) * radial.x - ( vel->x - p.velocity.x ) * radial.y;
 	Real centripetal = sqr( orbitSpeed ) / __max( distance, p.ring );
-	force.x = ( ( wantedVel.x + p.velocity.x - vel->x ) * TORNADO_HOVER_DAMPING + centripetal * radial.x ) * mass;
-	force.y = ( ( wantedVel.y + p.velocity.y - vel->y ) * TORNADO_HOVER_DAMPING + centripetal * radial.y ) * mass;
+	force.x = ( ( wantedVel.x + p.velocity.x - vel->x ) * damping + centripetal * radial.x ) * mass;
+	force.y = ( ( wantedVel.y + p.velocity.y - vel->y ) * damping + centripetal * radial.y ) * mass;
 	force.z = lift;
 
 	// Not applyMotiveForce: an AI holding position scrubs the velocity of motive units every tick.
