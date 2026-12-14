@@ -230,6 +230,7 @@ Shaders panels. The tab logic is adapted from the tabbed menu by simonx645.
   as `no` before the checkbox existed. It needs the cursor captured in game, so it does nothing with
   **Cursor capture** on None.
 * **Audio > Money volume** sets `MoneyTransactionVolume`, 0-100.
+* `PlayAudioInBackground = no` - `yes` keeps the sound on while another window has the focus. It has no control in the menu.
 * **Interface > System clock size** and **Game timer size** are sliders that set `SystemTimeFontSize`
   and `GameTimeFontSize`, 0-30. 0 hides the clock or the timer. A larger value set in `Options.ini`
   is kept until the slider is moved.
