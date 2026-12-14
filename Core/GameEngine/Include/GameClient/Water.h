@@ -134,7 +134,7 @@ class WaterTransparencySetting : public Overridable
 	public:
 		WaterTransparencySetting()
 		{
-			m_transparentWaterDepth = 3.0f;
+			m_transparentWaterDepth = 1.0f;
 			m_minWaterOpacity = 1.0f;
 			m_standingWaterColor.red = 200.0f / 255.0f;
 			m_standingWaterColor.green = 200.0f / 255.0f;
@@ -151,36 +151,36 @@ class WaterTransparencySetting : public Overridable
 			m_skyboxTextureW = "TSMorningW.tga";
 			m_skyboxTextureT = "TSMorningT.tga";
 
-			m_shaderWaterReflection = 3.0f;
+			m_shaderWaterReflection = 1.0f;
 			m_shaderWaterSpecular = 1.0f;
 			m_shaderWaterSpecularSpread = 0.1f;
 			m_shaderWaterVirtualSun = TRUE;
 			m_shaderWaterRefraction = 0.015f;
 			m_shaderWaterWaveScale = 450.0f;
-			m_shaderWaterWaveStrength = 2.0f;
-			m_shaderWaterFoamDepth = 6.0f;
+			m_shaderWaterWaveStrength = 0.95f;
+			m_shaderWaterFoamDepth = 2.0f;
 			m_shaderWaterFoamStrength = 0.15f;
 			m_shaderWaterShoreFoamDepth = 3.0f;
 			m_shaderWaterShoreFoamSurge = 0.4f;
 			m_shaderWaterClarity = 0.7f;
 			m_shaderWaterOpacity = 0.95f;
-			m_shaderWaterMurk = 0.5f;
+			m_shaderWaterMurk = 0.05f;
 			m_shaderWaterDeepColor.red = -1.0f;
 			m_shaderWaterDeepColor.green = -1.0f;
 			m_shaderWaterDeepColor.blue = -1.0f;
 			m_shaderWaterShallowColor.red = -1.0f;
 			m_shaderWaterShallowColor.green = -1.0f;
 			m_shaderWaterShallowColor.blue = -1.0f;
-			m_shaderWaterCaustics = 1.0f;
+			m_shaderWaterCaustics = 0.8f;
 			m_shaderWaterCrestGlow = 0.35f;
 			m_shaderWaterWhitecaps = 0.9f;
-			m_shaderWaterWaveShading = 0.1f;
-			m_shaderWaterSparkle = 0.6f;
+			m_shaderWaterWaveShading = 1.15f;
+			m_shaderWaterSparkle = 0.3f;
 			m_shaderWaterTexturePattern = 0.24f;
 			m_shaderWaterTextureTint = 0.46f;
 			m_shaderWaterTextureTintBrightness = TRUE;
 			m_shaderWaterFullDepthColor = TRUE;
-			m_shaderWaterAutoMeasure = TRUE;
+			m_shaderWaterAutoMeasure = FALSE;
 			m_shaderWaterOpenReach = 371.0f;
 			m_shaderWaterEnclosedCalm = 0.8f;
 			m_shaderWaterZoomCompensation = FALSE;

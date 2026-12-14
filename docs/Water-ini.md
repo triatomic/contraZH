@@ -20,7 +20,7 @@ These set the look of most maps. The rest are under [Advanced keys](Water-Key-Re
 
 * `ShaderWaterOpacity = 0.95` - (Opacity of deep water. 1 hides the seabed.)
 * `ShaderWaterClarity = 0.7` - (How deep the seabed shows. Higher sees deeper.)
-* `ShaderWaterMurk = 0.5` - (How much silt hangs in the water. It blurs the seabed, so a reef softens
+* `ShaderWaterMurk = 0.05` - (How much silt hangs in the water. It blurs the seabed, so a reef softens
 into shapes, and covers it in patches that drift slowly. Both grow with the length of the view
 through the water, so the shallows stay clear and a low camera sees less. They follow
 `TransparentWaterDepth` and `ShaderWaterClarity`, so clearer water needs more murk for the same look.
@@ -36,27 +36,27 @@ the waterline down to the depth of the map's deepest flat water, so deep channel
 in the water's colour on every map. A shallower lake on the same map stays lighter, and rivers take
 the same depth. No reaches the deep colour by about 25 units of depth, and so does a map with
 rivers only. Shader model 3 only.)
-* `ShaderWaterCaustics = 1.0` - (Brightness of the light patterns on the seabed in the shallows. 0
+* `ShaderWaterCaustics = 0.8` - (Brightness of the light patterns on the seabed in the shallows. 0
 turns them off. They fade out by about 30 units of depth and in shadow. Shader model 3 only.)
 * `ShaderWaterWaveScale = 450` - (Sets the size of the waves. On shader model 3 cards the longest
 wind wave is 0.56 times this, 252 world units by default, and the fine ripples repeat over it.
 Larger waves roll slower. The wind waves grow taller with their length, so their steepness stays
 with `ShaderWaterWaveStrength`.)
-* `ShaderWaterWaveStrength = 2.0` - (Steepness of the waves. Drives glint, sparkles, reflection and
+* `ShaderWaterWaveStrength = 0.95` - (Steepness of the waves. Drives glint, sparkles, reflection and
 bending. On shader model 3 cards the wind waves stand this steep at any `ShaderWaterWaveScale`.)
 * `ShaderWaterSpecular = 1.0` - (Brightness of the broad sun glint. 0 turns it off.)
-* `ShaderWaterSparkle = 0.6` - (Brightness of the small sun specks, times the map's light, sun and
+* `ShaderWaterSparkle = 0.3` - (Brightness of the small sun specks, times the map's light, sun and
 ambient together. 0 turns them off. The specks are a narrow highlight off the ripples, from a sun
 ahead of the camera, so they show from every view. More of them show as `ShaderWaterWaveStrength`
 rises. Shader model 3 only.)
-* `ShaderWaterReflection = 3.0` - (Scales the sky reflection. 0 turns it off.)
+* `ShaderWaterReflection = 1.0` - (Scales the sky reflection. 0 turns it off.)
 * `ShaderWaterSwellHeight = 0.0` - (Height of the vertex waves that lift lakes and seas, in world
 units. 0 turns them off. Needs a shader model 3 card.)
 * `ShaderWaterFoamStrength = 0.15` - (Brightness of the foam. 1 is full white web, 0 turns foam off.)
-* `ShaderWaterAutoMeasure = Yes` - (Calms water by its distance from shore, so ponds, harbours and
+* `ShaderWaterAutoMeasure = No` - (Yes calms water by its distance from shore, so ponds, harbours and
 rivers are calmer than open sea. See [Open water](#open-water).)
 * `ShaderWaterEnclosedCalm = 0.8` - (How much calmer enclosed water is, 0 to 1. At 1 it keeps 40% of
-the wave strength and 20% of the swell.)
+the wave strength and 20% of the swell. Needs `ShaderWaterAutoMeasure = Yes`.)
 * `ShaderWaterZoomCompensation = No` - (Keeps the fine ripples and sun specks as they look up close
 at any zoom and camera pitch. Zoomed out, the fine ripples double in size each time a pixel covers
 twice the ground, so their detail never filters away, and the specks glint off a sun just below the
@@ -70,7 +70,7 @@ few pixels. Shader model 3 only.)
 
 ![Depth, colour and foam](images/water-depth.svg)
 
-* `TransparentWaterDepth = 3.0` - (Depth over which the seabed fades out, and over which the
+* `TransparentWaterDepth = 1.0` - (Depth over which the seabed fades out, and over which the
 reflection, glint and foam fade in from the shoreline, so the water meets the ground without a
 line. 0 gives a hard shore edge. `ShaderWaterClarity` scales it. Same key as the old water.)
 * `TransparentWaterMinOpacity = 1.0` - (Opacity of deep water for the old water, and for shader
@@ -87,7 +87,7 @@ dark water texture darkens the water and a light one lightens it. A texture of a
 passing through them. 0 turns it off. Shader model 3 only.)
 * `ShaderWaterWhitecaps = 0.9` - (Foam on the highest crests of water more than 6 units deep. 0 turns
 it off, 1 suits a rough sea. Shader model 3 only.)
-* `ShaderWaterFoamDepth = 6` - (Depth where shore foam fades out. 0 turns foam off, crest foam
+* `ShaderWaterFoamDepth = 2` - (Depth where shore foam fades out. 0 turns foam off, crest foam
 included. Pier walls, jetties and cliffs rising out of deep water gather foam within 15 world units.)
 * `ShaderWaterShoreFoamDepth = 3.0` - (Sets where the shoreline foam lines start. They fade in from
 about 3.7 times this depth and a new line follows every 2 times this depth. Gentle shores show them
@@ -109,7 +109,7 @@ A wider glint catches more view angles and turns from a sharp sparkle into a bro
 height, so the glint shows from every view. The glint then turns with the camera and no longer
 matches the direction of shadows and lighting. Only the glint moves.)
 * `ShaderWaterRefraction = 0.015` - (How far the waves bend the seabed, as a fraction of the screen.)
-* `ShaderWaterWaveShading = 0.1` - (How much the waves light and shade the water's own colour, so
+* `ShaderWaterWaveShading = 1.15` - (How much the waves light and shade the water's own colour, so
 they show from straight above where the reflection is weak. The long waves carry most of it, so it
 stays soft at high values. 0 leaves the colour flat. Shader model 3 only.)
 
