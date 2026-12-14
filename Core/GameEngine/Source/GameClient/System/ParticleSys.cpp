@@ -61,7 +61,6 @@
 
 #include <Utility/algorithm_adapter.h>
 
-
 //------------------------------------------------------------------------------ Performance Timers
 //#include "Common/PerfMetrics.h"
 //#include "Common/PerfTimer.h"
@@ -71,6 +70,16 @@
 
 // the singleton
 ParticleSystemManager *TheParticleSystemManager = nullptr;
+
+static const LookupListRec GroundAlignmentLookup[] =
+{
+	{ "Billboard",	ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD },
+	{ "Flat",				ParticleSystemInfo::PARTICLE_ALIGNMENT_XYPLANAR },
+	{ "Conforming",	ParticleSystemInfo::PARTICLE_ALIGNMENT_CONFORMING },
+	{ "No",					ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD }, // TheSuperHackers @info Legacy value
+	{ "Yes",				ParticleSystemInfo::PARTICLE_ALIGNMENT_XYPLANAR }, // TheSuperHackers @info Legacy value
+	{ nullptr, 0 }
+};
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -3448,7 +3457,8 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "VolCylinderLength",			INI::parseReal,																nullptr,		offsetof( ParticleSystemTemplate, m_emissionVolume.cylinder.length ) },
 
 	{ "IsHollow",								INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmissionVolumeHollow ) },
-	{ "IsGroundAligned",				INI::parseIndexList,		GroundAlignmentTypeNames,		offsetof( ParticleSystemTemplate, m_particleAlignment ) },
+	{ "GroundAlignment",				INI::parseLookupList,		GroundAlignmentLookup,			offsetof( ParticleSystemTemplate, m_particleAlignment ) },
+	{ "IsGroundAligned",				INI::parseLookupList,		GroundAlignmentLookup,			offsetof( ParticleSystemTemplate, m_particleAlignment ) }, // TheSuperHackers @info Legacy name
 	{ "ConformToTerrain",					INI::parseBool,																			nullptr,		offsetof( ParticleSystemTemplate, m_conformToTerrain ) },
 	{ "IsEmitAboveGroundOnly",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmitAboveGroundOnly) },
 	{ "IsParticleUpTowardsEmitter",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isParticleUpTowardsEmitter) },

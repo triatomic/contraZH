@@ -618,8 +618,8 @@ static_assert(ARRAY_SIZE(ParticlePriorityNames) == NUM_PARTICLE_PRIORITIES + 1, 
 
 static const char *const GroundAlignmentTypeNames[] =
 {
-	"No",
-	"Yes",
+	"Billboard",
+	"Flat",
 	"Conforming",
 	nullptr
 };
