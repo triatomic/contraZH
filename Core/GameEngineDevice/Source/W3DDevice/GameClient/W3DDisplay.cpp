@@ -2904,7 +2904,12 @@ void W3DDisplay::createLightPulse( const Coord3D *pos, const RGBColor *color,
 	theDynamicLight->Set_Diffuse( Vector3( color->red, color->green, color->blue) );
 	theDynamicLight->Set_Position(Vector3(pos->x, pos->y, pos->z));
 	theDynamicLight->Set_Far_Attenuation_Range(innerRadius, innerRadius + attenuationWidth);
+#if defined(GENONLINE)
+	// The light counts drawn frames, so a pulse given in logic frames would glow longer at a higher logic rate.
+	theDynamicLight->setFrameFade(ConvertFramesToBaseFrames(increaseFrameTime), ConvertFramesToBaseFrames(decayFrameTime));
+#else
 	theDynamicLight->setFrameFade(increaseFrameTime, decayFrameTime);
+#endif
 	theDynamicLight->setDecayRange();
 	theDynamicLight->setDecayColor();
 	//theDynamicLight->setDonut(donut);
