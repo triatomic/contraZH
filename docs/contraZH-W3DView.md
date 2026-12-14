@@ -39,6 +39,29 @@ be selected.
 **Batch Select** carries the whole selection to the other open files, and **Batch Edit** saves the
 changes of every selected mesh to them.
 
+## Deleting meshes, passes and texture stages
+
+In Edit mode the Material Viewer can change what a model holds, and **Save** rewrites the file to match.
+
+| Control | Effect |
+|---|---|
+| **Delete Mesh** next to Redo | Removes the selected meshes from the model. |
+| **Delete** in the mesh list, or the Del key there | Removes every highlighted mesh, the struck out ones too. |
+| **Current Pass Count** | Adds passes at the end, up to 4, or removes the last ones, down to 1. |
+| **Enabled** on a texture stage | Adds or removes that stage of the pass. |
+
+* A deleted mesh also leaves the object's mesh list, so the game stops asking for it. Its bone stays in the skeleton.
+* A model keeps at least one mesh. A file with an old hierarchy model or a collection keeps all of its meshes.
+* A new pass gets its own vertex material and shader with the exporter's defaults, which draw the mesh white and opaque until they are edited.
+* A stage that is switched on borrows the texture name and the texture coordinates of another stage of the mesh. A mesh with no texture coordinates cannot take one.
+* Stage 1 needs stage 0, so stage 0 can only be switched off after stage 1.
+* A removed pass or stage takes its vertex material, shader and texture with it when nothing else uses them.
+* With several meshes selected, the pass count and the stage switches apply to all of them.
+* The preview shows each of these changes before the save, and Undo takes them back.
+* A save that deleted a mesh, a pass or a stage clears the undo history. **File > Backup File Before Change** keeps the first version of the file as `.bak`.
+* Batch Edit does not carry these changes to the other open files.
+* Prelit meshes stay read-only, because each one holds several material sets and the page shows one of them.
+
 ## MCP server
 
 The assistant reads a model's meshes and materials, opens a model in the viewer, lists its

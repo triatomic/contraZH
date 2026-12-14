@@ -108,6 +108,7 @@ set(W3DVIEW_SRC
     "MaterialViewer/W3dChunkTree.h"
     "MaterialViewer/W3dMaterialData.h"
     "MaterialViewer/W3dMaterialDelta.h"
+    "MaterialViewer/W3dMaterialStructure.h"
     "MaterialViewer/W3dMaterialParser.cpp"
     "MaterialViewer/W3dMaterialParser.h"
     "MaterialViewer/W3dMaterialWriter.cpp"
@@ -232,6 +233,7 @@ if(Qt5_FOUND)
         MaterialViewer/MaterialPanel.h
         MaterialViewer/W3dMaterialData.h
         MaterialViewer/W3dMaterialDelta.h
+        MaterialViewer/W3dMaterialStructure.h
     )
     target_link_libraries(core_w3dview_qtpanel PUBLIC Qt5::Widgets)
     target_compile_definitions(core_w3dview_qtpanel PUBLIC W3DVIEW_HAS_QT)

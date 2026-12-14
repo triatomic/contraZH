@@ -27,6 +27,7 @@
 
 #include "MaterialPanel.h"
 #include "W3dMaterialDelta.h"
+#include "W3dMaterialStructure.h"
 
 #include <algorithm>
 #include <cctype>
@@ -73,6 +74,7 @@
 #include <QtWidgets/QPlainTextEdit>
 #include <QtWidgets/QPushButton>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QShortcut>
 #include <QtWidgets/QSlider>
 #include <QtWidgets/QSpinBox>
 #include <QtWidgets/QStackedWidget>
@@ -1182,6 +1184,9 @@ int Parse_UV_Channel(const std::string &args)
 // resizes the document vectors, so the raw pointers stay valid for the
 // lifetime of the built page.
 
+// Runs a change to the passes or texture stages on each selected mesh.
+using StructureFn = std::function<void(const std::function<bool(MeshMaterialData &)> &)>;
+
 struct EditCtx
 {
 	bool				edit = false;
@@ -1189,6 +1194,7 @@ struct EditCtx
 	ChangeFn			markDirty;			// commit one undoable edit (discrete controls)
 	ChangeFn			markTyping;			// commit a coalescing edit (text boxes)
 	ChangeFn			refreshPage;		// rebuild the page (deferred) after a multi-field paste
+	StructureFn			structure;			// change the passes or stages of every selected mesh
 };
 
 QWidget *Build_Stage_Mapping_Group(const EditCtx &ctx, VertexMaterialData &material, int stage)
@@ -1984,9 +1990,22 @@ QWidget *Build_Texture_Stage_Group(const EditCtx &ctx, MeshMaterialData &mesh, c
 	int texture_index = pass.stageTextureIndex[stage];
 	bool present = (texture_index >= 0 && texture_index < (int)mesh.textures.size());
 
-	// Enabling/disabling a stage is structural (v1 leaves it read-only).
-	QCheckBox *enabled_check = Make_Check("Enabled", present);
-	Set_Help(enabled_check, QString::fromLatin1(Help::TEX_ENABLED));
+	// The switch adds or removes the stage in the file, so it stays shut where the file cannot hold the result
+	const int pass_index = (int)(&pass - &mesh.passes[0]);
+	const char *blocker = Stage_Switch_Blocker(mesh, pass_index, stage);
+	const bool can_switch = ctx.edit && ctx.structure && blocker == nullptr;
+	StructureFn structure = ctx.structure;
+	QCheckBox *enabled_check = Make_Check("Enabled", present,
+		can_switch ? std::function<void(bool)>([structure, pass_index, stage](bool on) {
+			structure([pass_index, stage, on](MeshMaterialData &target) {
+				return Set_Stage_Enabled(target, pass_index, stage, on);
+			});
+		}) : std::function<void(bool)>());
+	QString enabled_help = QString::fromLatin1(Help::TEX_ENABLED);
+	if (ctx.edit && blocker != nullptr) {
+		enabled_help += QLatin1Char(' ') + QString::fromLatin1(blocker);
+	}
+	Set_Help(enabled_check, enabled_help);
 	layout->addWidget(enabled_check);
 
 	static TextureData DEFAULT_TEXTURE;
@@ -2158,7 +2177,14 @@ QWidget *Build_Texture_Stage_Group(const EditCtx &ctx, MeshMaterialData &mesh, c
 	form->addRow(QStringLiteral("Pass Hint:"), hint_combo);
 	layout->addLayout(form);
 
-	if (!present) {
+	if (!present && can_switch) {
+		// The switch stays live so the stage can be turned on
+		for (QWidget *child : group->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+			if (child != enabled_check) {
+				child->setEnabled(false);
+			}
+		}
+	} else if (!present) {
 		// Match the Max plugin: gray the whole group when the stage is unused.
 		group->setEnabled(false);
 	}
@@ -2275,11 +2301,14 @@ public:
 		  m_RedoButton(nullptr),
 		  m_SaveButton(nullptr),
 		  m_RevertButton(nullptr),
+		  m_DeleteButton(nullptr),
 		  m_Scroll(nullptr),
 		  m_StatusLabel(nullptr),
 		  m_HelpFilter(nullptr),
 		  m_UndoAction(nullptr),
 		  m_RedoAction(nullptr),
+		  m_ShownPass(0),
+		  m_ShownSubTab(0),
 		  m_EditMode(false),
 		  m_Dirty(false),
 		  m_Building(false)
@@ -2349,10 +2378,16 @@ public:
 		m_RevertButton->setVisible(false);
 		m_RevertButton->setEnabled(false);
 
+		m_DeleteButton = new QPushButton(QStringLiteral("Delete Mesh"));
+		m_DeleteButton->setToolTip(QStringLiteral("Remove the selected meshes from the model. Save writes the change to the file."));
+		m_DeleteButton->setVisible(false);
+		m_DeleteButton->setEnabled(false);
+
 		QHBoxLayout *edit_row = new QHBoxLayout;
 		edit_row->setContentsMargins(0, 0, 0, 0);
 		edit_row->addWidget(m_UndoButton);
 		edit_row->addWidget(m_RedoButton);
+		edit_row->addWidget(m_DeleteButton);
 		edit_row->addStretch(1);
 		edit_row->addWidget(m_SaveButton);
 		edit_row->addWidget(m_RevertButton);
@@ -2428,25 +2463,43 @@ public:
 			[this]() { Do_Save(); });
 		QObject::connect(m_RevertButton, &QPushButton::clicked,
 			[this]() { Do_Revert(); });
+		QObject::connect(m_DeleteButton, &QPushButton::clicked,
+			[this]() { Delete_Meshes(m_Selection); });
 
 		Show_Empty();
 	}
 
 	void Set_Document(const MaterialDocument &document)
 	{
+		// The selection follows the mesh names, because a save that deleted meshes renumbers the rest
+		std::vector<std::string> names;
+		for (int index : m_Selection) {
+			if (index >= 0 && index < (int)m_Document.meshes.size()) {
+				names.push_back(m_Document.meshes[index].meshName);
+			}
+		}
+
 		m_Document = document;
 		// A freshly (re)loaded document starts with no edit history.
 		m_UndoStack.clear();
 		m_UndoStack.setClean();
 		Set_Dirty(false);
 
+		m_Selection.clear();
+		for (const std::string &name : names) {
+			for (size_t i = 0; i < m_Document.meshes.size(); i++) {
+				if (m_Document.meshes[i].meshName == name) {
+					m_Selection.push_back((int)i);
+					break;
+				}
+			}
+		}
+
 		if (m_Document.meshes.empty()) {
-			m_Selection.clear();
 			m_MeshButton->setText(QStringLiteral("(no meshes)"));
 			Show_Empty();
 		} else {
-			Show_Selection(!m_Selection.empty() && m_Selection.front() < (int)m_Document.meshes.size()
-				? m_Selection : std::vector<int>(1, 0));
+			Show_Selection(m_Selection);
 		}
 	}
 
@@ -2584,7 +2637,7 @@ private:
 	{
 		std::vector<int> selection;
 		for (int index : wanted) {
-			if (index < 0 || index >= (int)m_Document.meshes.size()
+			if (index < 0 || index >= (int)m_Document.meshes.size() || m_Document.meshes[index].deleted
 					|| std::find(selection.begin(), selection.end(), index) != selection.end()) {
 				continue;
 			}
@@ -2610,7 +2663,8 @@ private:
 
 	// Modal mesh picker: full mesh list with a filter box. Double-click or
 	// Enter accepts; the filter keeps a visible row selected so Enter always
-	// picks the top match. Ctrl, Shift and Ctrl+A select several meshes.
+	// picks the top match. Ctrl, Shift and Ctrl+A select several meshes, and
+	// Delete removes the highlighted ones while editing.
 	void Pick_Mesh()
 	{
 		if (m_Document.meshes.empty()) {
@@ -2634,6 +2688,7 @@ private:
 		list->setSelectionMode(QAbstractItemView::ExtendedSelection);
 		for (const MeshMaterialData &mesh : m_Document.meshes) {
 			list->addItem(QString::fromStdString(mesh.meshName));
+			list->item(list->count() - 1)->setHidden(mesh.deleted);
 		}
 		if (!m_Selection.empty()) {
 			list->setCurrentRow(m_Selection.front(), QItemSelectionModel::ClearAndSelect);
@@ -2652,6 +2707,25 @@ private:
 		QDialogButtonBox *buttons =
 			new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
 		layout->addWidget(buttons);
+
+		// Deleting takes every highlighted row, the struck out ones too
+		const int DELETE_CHOSEN = QDialog::Accepted + 1;
+		std::vector<int> doomed;
+		if (m_EditMode) {
+			QPushButton *delete_button = buttons->addButton(QStringLiteral("Delete"), QDialogButtonBox::DestructiveRole);
+			delete_button->setToolTip(QStringLiteral("Remove the highlighted meshes from the model (Del)"));
+			QObject::connect(delete_button, &QPushButton::clicked, [&dialog, &doomed, list, DELETE_CHOSEN]() {
+				for (int i = 0; i < list->count(); i++) {
+					if (list->item(i)->isSelected() && !list->item(i)->isHidden()) {
+						doomed.push_back(i);
+					}
+				}
+				dialog.done(DELETE_CHOSEN);
+			});
+			QShortcut *delete_key = new QShortcut(QKeySequence(Qt::Key_Delete), list);
+			delete_key->setContext(Qt::WidgetShortcut);
+			QObject::connect(delete_key, &QShortcut::activated, delete_button, &QPushButton::click);
+		}
 
 		// Live preview: while the user changes the list selection (arrow keys,
 		// clicks, filtering), show the meshes in the viewport immediately.
@@ -2694,6 +2768,9 @@ private:
 					.arg(QString::fromStdString(m_Document.meshes[selection.front()].meshName)));
 			} else if (selection.size() > 1) {
 				summary->setText(QStringLiteral("%1 selected.").arg(selection.size()));
+			} else if (m_EditMode) {
+				summary->setText(QStringLiteral("Ctrl or Shift click selects several meshes to edit together. "
+					"Delete removes the highlighted meshes."));
 			} else {
 				summary->setText(QStringLiteral("Ctrl or Shift click selects several meshes to edit together."));
 			}
@@ -2705,11 +2782,11 @@ private:
 		};
 		refresh();
 
-		QObject::connect(filter, &QLineEdit::textChanged, [list, refresh](const QString &text) {
+		QObject::connect(filter, &QLineEdit::textChanged, [this, list, refresh](const QString &text) {
 			int first_visible = -1;
 			for (int i = 0; i < list->count(); i++) {
 				QListWidgetItem *item = list->item(i);
-				bool match = item->text().contains(text, Qt::CaseInsensitive);
+				bool match = !m_Document.meshes[i].deleted && item->text().contains(text, Qt::CaseInsensitive);
 				item->setHidden(!match);
 				if (match && first_visible < 0) {
 					first_visible = i;
@@ -2734,7 +2811,11 @@ private:
 		list->setFocus();
 		Apply_Dark_Title_Bar((HWND)dialog.winId());
 
-		if (dialog.exec() == QDialog::Accepted && !picked.empty()) {
+		const int choice = dialog.exec();
+		if (choice == DELETE_CHOSEN) {
+			Notify_Selection(m_Selection);
+			Delete_Meshes(doomed);
+		} else if (choice == QDialog::Accepted && !picked.empty()) {
 			Show_Selection(picked);
 		} else {
 			// Cancelled (or accepted with no usable row): the panel still shows
@@ -2772,13 +2853,24 @@ private:
 	// Rebuilds the page for the first mesh of the selection; the rest take its edits.
 	void Show_Selection(const std::vector<int> &wanted)
 	{
+		// With the wanted meshes gone, the page moves to the mesh after them, or else to the one before
 		std::vector<int> selection = Compatible_Selection(wanted);
+		const int count = (int)m_Document.meshes.size();
+		const int start = wanted.empty() ? 0 : *std::min_element(wanted.begin(), wanted.end());
+		for (int i = 0; selection.empty() && i < count; i++) {
+			selection = Compatible_Selection(std::vector<int>(1, (start + i < count) ? start + i : count - 1 - i));
+		}
 		if (selection.empty()) {
 			Show_Empty();
 			return;
 		}
 
 		m_Selection = selection;
+		if (m_ShownMesh != m_Document.meshes[m_Selection.front()].meshName) {
+			m_ShownMesh = m_Document.meshes[m_Selection.front()].meshName;
+			m_ShownPass = 0;
+			m_ShownSubTab = 0;
+		}
 		MeshMaterialData &mesh = m_Document.meshes[m_Selection.front()];
 		QString caption = QString::fromStdString(mesh.meshName);
 		if (m_Selection.size() > 1) {
@@ -2809,6 +2901,9 @@ private:
 		// being torn down, so never rebuild inside its clicked() handler.
 		ctx.refreshPage = [this]() {
 			QTimer::singleShot(0, this, [this]() { Show_Selection(m_Selection); });
+		};
+		ctx.structure = [this](const std::function<bool(MeshMaterialData &)> &change) {
+			Commit_Structure(change);
 		};
 
 		MeshMaterialData *mesh_ptr = &mesh;
@@ -2858,8 +2953,22 @@ private:
 		// --- Material Pass Count rollup, with a live pass selector ---
 		QGroupBox *pass_group = new QGroupBox(QStringLiteral("Material Pass Count"));
 		QFormLayout *pass_form = new QFormLayout(pass_group);
-		// Pass count is structural — read-only in v1 even while editing.
-		QSpinBox *pass_count_spin = Make_Int_Spin((int)mesh.passes.size(), 0, 4);
+		// A new pass gets a default vertex material and shader, and a removed one is the last
+		const bool can_resize = ctx.edit && (Can_Add_Pass(mesh) || Can_Remove_Pass(mesh));
+		StructureFn structure = ctx.structure;
+		QSpinBox *pass_count_spin = Make_Int_Spin((int)mesh.passes.size(), can_resize ? 1 : 0, MAX_MESH_PASSES,
+			can_resize ? std::function<void(int)>([structure](int wanted) {
+				structure([wanted](MeshMaterialData &target) {
+					bool changed = false;
+					while ((int)target.passes.size() < wanted && Add_Pass(target)) {
+						changed = true;
+					}
+					while ((int)target.passes.size() > wanted && Remove_Last_Pass(target)) {
+						changed = true;
+					}
+					return changed;
+				});
+			}) : std::function<void(int)>());
 		Set_Help(pass_count_spin, QString::fromLatin1(Help::PASS_COUNT));
 		pass_form->addRow(QStringLiteral("Current Pass Count:"), pass_count_spin);
 		layout->addWidget(pass_group);
@@ -2876,8 +2985,11 @@ private:
 			QTabWidget *pass_tabs = new QTabWidget;
 			for (size_t i = 0; i < mesh.passes.size(); i++) {
 				pass_combo->addItem(QStringLiteral("Pass %1").arg(i + 1));
-				pass_tabs->addTab(Build_Pass_Content(ctx, mesh, (int)i),
-					QStringLiteral("Pass %1").arg(i + 1));
+				QTabWidget *sub_tabs = Build_Pass_Content(ctx, mesh, (int)i);
+				sub_tabs->setCurrentIndex(m_ShownSubTab);
+				QObject::connect(sub_tabs, &QTabWidget::currentChanged,
+					[this](int sub_tab) { m_ShownSubTab = sub_tab; });
+				pass_tabs->addTab(sub_tabs, QStringLiteral("Pass %1").arg(i + 1));
 			}
 			pass_form->addRow(QStringLiteral("Show Pass:"), pass_combo);
 			layout->addWidget(pass_tabs);
@@ -2886,16 +2998,23 @@ private:
 				[pass_tabs](int pass_index) { pass_tabs->setCurrentIndex(pass_index); });
 			QObject::connect(pass_tabs, &QTabWidget::currentChanged,
 				[pass_combo](int pass_index) { pass_combo->setCurrentIndex(pass_index); });
+
+			// A rebuilt page comes back on the pass and tab it showed
+			m_ShownPass = (std::min)(m_ShownPass, (int)mesh.passes.size() - 1);
+			pass_tabs->setCurrentIndex(m_ShownPass);
+			QObject::connect(pass_tabs, &QTabWidget::currentChanged,
+				[this](int pass_index) { m_ShownPass = pass_index; });
 		}
 
 		layout->addStretch(1);
 		m_Scroll->setWidget(content);
 
 		m_Building = false;
+		Update_Edit_Buttons();
 	}
 
 	// One "Pass N" tab: the Vertex Material / Shader / Textures tab widget.
-	static QWidget *Build_Pass_Content(const EditCtx &ctx, MeshMaterialData &mesh, int pass_index)
+	static QTabWidget *Build_Pass_Content(const EditCtx &ctx, MeshMaterialData &mesh, int pass_index)
 	{
 		const PassData &pass = mesh.passes[pass_index];
 		QTabWidget *tabs = new QTabWidget;
@@ -2999,6 +3118,77 @@ private:
 		Notify_Live_Preview();
 	}
 
+	// One undo step for a change to the passes or stages of every selected mesh. The
+	// control that asked sits on the page, so the page is rebuilt after it returns.
+	void Commit_Structure(const std::function<bool(MeshMaterialData &)> &change)
+	{
+		if (m_Building || m_Selection.empty()) {
+			return;
+		}
+
+		std::vector<MeshMaterialData> before;
+		std::vector<MeshMaterialData> after;
+		bool changed = false;
+		for (int index : m_Selection) {
+			MeshMaterialData &mesh = m_Document.meshes[index];
+			before.push_back(Make_Snapshot(mesh));
+			changed = change(mesh) || changed;
+			after.push_back(Make_Snapshot(mesh));
+		}
+
+		if (changed) {
+			if (after.front().passes.size() > before.front().passes.size()) {
+				m_ShownPass = (int)after.front().passes.size() - 1;
+			}
+			m_UndoStack.push(new MeshEditCommand(this, m_Selection,
+				QStringLiteral("Edit material"), before, after, false));
+			Set_Dirty(true);
+			Notify_Live_Preview();
+		}
+		QTimer::singleShot(0, this, [this]() { Show_Selection(m_Selection); });
+	}
+
+	// Marks the meshes deleted as one undo step. The next save takes them out of the file.
+	void Delete_Meshes(const std::vector<int> &wanted)
+	{
+		std::vector<int> meshes;
+		for (int index : wanted) {
+			if (index >= 0 && index < (int)m_Document.meshes.size() && !m_Document.meshes[index].deleted
+					&& std::find(meshes.begin(), meshes.end(), index) == meshes.end()) {
+				meshes.push_back(index);
+			}
+		}
+		if (!m_EditMode || meshes.empty()) {
+			return;
+		}
+
+		if ((int)meshes.size() >= Live_Mesh_Count(m_Document)) {
+			QMessageBox box(this);
+			box.setWindowTitle(QStringLiteral("W3D Material Viewer"));
+			box.setText(QStringLiteral("A model needs at least one mesh, so these cannot all be deleted."));
+			box.setStandardButtons(QMessageBox::Ok);
+			box.setIcon(QMessageBox::Information);
+			Apply_Dark_Title_Bar((HWND)box.winId());
+			box.exec();
+			return;
+		}
+
+		std::vector<MeshMaterialData> before;
+		std::vector<MeshMaterialData> after;
+		for (int index : meshes) {
+			MeshMaterialData &mesh = m_Document.meshes[index];
+			before.push_back(Make_Snapshot(mesh));
+			mesh.deleted = true;
+			after.push_back(Make_Snapshot(mesh));
+		}
+		m_UndoStack.push(new MeshEditCommand(this, meshes,
+			QStringLiteral("Delete meshes"), before, after, false));
+		Set_Dirty(true);
+
+		Show_Selection(meshes);
+		Notify_Live_Preview();
+	}
+
 	// Push the current document to the host's live 3D preview (debounced there).
 	// Independent of Save; the file is not written.
 	void Notify_Live_Preview()
@@ -3083,6 +3273,8 @@ private:
 		m_RedoButton->setVisible(m_EditMode);
 		m_SaveButton->setVisible(m_EditMode);
 		m_RevertButton->setVisible(m_EditMode);
+		m_DeleteButton->setVisible(m_EditMode);
+		m_DeleteButton->setEnabled(m_EditMode && Live_Mesh_Count(m_Document) > 1);
 		m_UndoButton->setEnabled(m_EditMode && m_UndoStack.canUndo());
 		m_RedoButton->setEnabled(m_EditMode && m_UndoStack.canRedo());
 		m_SaveButton->setEnabled(m_EditMode && m_Dirty);
@@ -3096,6 +3288,7 @@ private:
 	QPushButton		*m_RedoButton;
 	QPushButton		*m_SaveButton;
 	QPushButton		*m_RevertButton;
+	QPushButton		*m_DeleteButton;
 	QScrollArea		*m_Scroll;
 	QLabel			*m_StatusLabel;
 	HelpEventFilter	*m_HelpFilter;
@@ -3106,6 +3299,9 @@ private:
 	MeshMaterialData m_EditBaseline;	// pre-edit state of the shown mesh (for undo diffs)
 	std::vector<int> m_Selection;	// the first mesh fills the page, and edits go to all of them
 	QPointer<QLabel> m_SelectionNote;	// on the page, only while several meshes are selected
+	std::string		m_ShownMesh;	// the mesh whose pass and tab the two below belong to
+	int				m_ShownPass;
+	int				m_ShownSubTab;
 	bool			m_EditMode;
 	bool			m_Dirty;
 	bool			m_Building;	// true while Show_Selection builds a page

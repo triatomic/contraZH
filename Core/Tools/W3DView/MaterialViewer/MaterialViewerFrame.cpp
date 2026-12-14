@@ -25,6 +25,7 @@
 #include "W3dChunkTree.h"
 #include "W3dMaterialDelta.h"
 #include "W3dMaterialParser.h"
+#include "W3dMaterialStructure.h"
 #include "W3dMaterialWriter.h"
 #include "../GraphicView.h"
 #include "../resource.h"
@@ -35,6 +36,7 @@
 #include "WW3D2/assetmgr.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WWLib/ffactory.h"
+#include "WWLib/ramfile.h"
 #include "WW3D2/hanim.h"
 #include "WW3D2/htree.h"
 #include "WW3D2/rendobj.h"
@@ -1267,6 +1269,7 @@ CMaterialViewerFrame::ActivateTab(int index)
 	if (!tab.sourceFilePath.empty()) {
 		ReloadAssetsForPreview();
 	} else {
+		tab.previewSignature = W3dMaterialViewer::Structure_Signature(tab.document);
 		UpdatePreviewModel();
 	}
 
@@ -1922,6 +1925,8 @@ CMaterialViewerFrame::SaveDocument(const W3dMaterialViewer::MaterialDocument &do
 	if (wantBatch) {
 		baseline = Active().document;
 	}
+	const bool restructured = W3dMaterialViewer::Structure_Signature(document)
+		!= W3dMaterialViewer::Structure_Signature(Active().document);
 
 	std::string error;
 	if (!W3dMaterialViewer::SaveMaterialDocument(document, error)) {
@@ -1953,6 +1958,13 @@ CMaterialViewerFrame::SaveDocument(const W3dMaterialViewer::MaterialDocument &do
 			message += m_BatchReport;
 		}
 		::MessageBox(m_hWnd, message, "W3D Material Viewer", MB_ICONINFORMATION | MB_OK);
+	}
+
+	// The file lost meshes, passes or stages that the undo history still names, so
+	// start over from what it holds now. This replaces the panel's document, which
+	// `document` refers to.
+	if (restructured) {
+		RevertDocument();
 	}
 	return true;
 }
@@ -2127,7 +2139,12 @@ CMaterialViewerFrame::RevertDocument()
 	// The live preview still carries the reverted (edited) materials. Rebuild the
 	// render object from the untouched prototype so it returns to the original
 	// look; the tab is now clean so UpdatePreviewModel won't re-stamp any edits.
-	UpdatePreviewModel();
+	// Assets loaded from edited bytes are replaced by the file's own.
+	if (tab.previewSignature != W3dMaterialViewer::Structure_Signature(tab.document)) {
+		ReloadAssetsForPreview();
+	} else {
+		UpdatePreviewModel();
+	}
 
 	UpdateTitle();
 }
@@ -2165,8 +2182,41 @@ CMaterialViewerFrame::ReloadAssetsForPreview()
 	if (doc != nullptr) {
 		doc->LoadAssetsFromFile(tab.sourceFilePath.c_str());
 	}
+	tab.previewSignature = W3dMaterialViewer::Structure_Signature(tab.document);
 
 	UpdatePreviewModel();
+}
+
+// Loads the model as a save would write it. A deleted mesh, a new pass or a switched
+// texture stage cannot be stamped on a loaded model, so the preview shows them this way.
+bool
+CMaterialViewerFrame::LoadEditedAssetsForPreview()
+{
+	MaterialViewerTab &tab = Active();
+	WW3DAssetManager *assets = WW3DAssetManager::Get_Instance();
+
+	std::vector<uint8_t> bytes;
+	std::string error;
+	if (assets == nullptr || !W3dMaterialViewer::BuildEditedFile(tab.livePreviewDoc, bytes, error) || bytes.empty()) {
+		return false;
+	}
+
+	if (m_Preview != nullptr) {
+		m_Preview->UnloadModel();
+	}
+	for (const W3dMaterialViewer::MeshMaterialData &mesh : tab.document.meshes) {
+		assets->Remove_Prototype(mesh.meshName.c_str());
+	}
+	if (!tab.document.topLevelName.empty()) {
+		assets->Remove_Prototype(tab.document.topLevelName.c_str());
+	}
+
+	RAMFileClass file(&bytes[0], (int)bytes.size());
+	assets->Load_3D_Assets(file);
+	tab.previewSignature = W3dMaterialViewer::Structure_Signature(tab.livePreviewDoc);
+
+	UpdatePreviewModel();
+	return true;
 }
 
 bool
@@ -2257,7 +2307,11 @@ CMaterialViewerFrame::OnTimer(UINT_PTR event_id)
 		KillTimer(LIVE_PREVIEW_TIMER);
 		if (m_LivePreviewPending && m_Preview != nullptr) {
 			m_LivePreviewPending = false;
-			m_Preview->ApplyLiveMaterials(Active().livePreviewDoc);
+			MaterialViewerTab &tab = Active();
+			if (W3dMaterialViewer::Structure_Signature(tab.livePreviewDoc) == tab.previewSignature
+					|| !LoadEditedAssetsForPreview()) {
+				m_Preview->ApplyLiveMaterials(tab.livePreviewDoc);
+			}
 		}
 		return;
 	}

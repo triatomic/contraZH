@@ -44,6 +44,7 @@ struct MaterialViewerTab
 	std::string							sourceFilePath;		// disk path (title / reload); may be empty
 	W3dMaterialViewer::MaterialDocument	document;			// parsed material chunks
 	W3dMaterialViewer::MaterialDocument	livePreviewDoc;		// latest in-flight edits (active tab only)
+	std::string							previewSignature;	// meshes, passes and stages of the loaded assets
 	bool								dirty = false;
 
 	std::string							topLevelName;		// HLod / top render obj
@@ -236,6 +237,7 @@ private:
 
 	// Reloads this file's assets so the preview reflects freshly saved bytes.
 	void ReloadAssetsForPreview();
+	bool LoadEditedAssetsForPreview();
 
 	// Save / Discard / Cancel prompt used before the document is replaced;
 	// returns false only when the user cancels.

@@ -21,6 +21,7 @@
 
 #include "W3dChunkTree.h"
 #include "W3dMaterialParser.h"
+#include "W3dMaterialStructure.h"
 
 #include "WW3D2/w3d_file.h"
 
@@ -61,6 +62,46 @@ void Set_String_Payload(ChunkNode &node, const std::string &text)
 	node.children.clear();
 	node.data.assign(text.begin(), text.end());
 	node.data.push_back('\0');
+}
+
+ChunkNode Make_Data_Chunk(uint32_t id, const void *data, size_t size)
+{
+	ChunkNode node;
+	node.id = id;
+	if (size > 0) {
+		node.data.assign((const uint8_t *)data, (const uint8_t *)data + size);
+	}
+	return node;
+}
+
+ChunkNode Make_Wrapper_Chunk(uint32_t id)
+{
+	ChunkNode node;
+	node.id = id;
+	node.hasSubChunks = true;
+	return node;
+}
+
+ChunkNode Make_Id_Chunk(uint32_t id, int value)
+{
+	const uint32_t stored = (uint32_t)value;
+	return Make_Data_Chunk(id, &stored, sizeof(stored));
+}
+
+ChunkNode Make_String_Chunk(uint32_t id, const std::string &text)
+{
+	return Make_Data_Chunk(id, text.c_str(), text.size() + 1);
+}
+
+std::vector<size_t> Find_Children(const ChunkNode &parent, uint32_t id)
+{
+	std::vector<size_t> found;
+	for (size_t i = 0; i < parent.children.size(); i++) {
+		if (parent.children[i].id == id) {
+			found.push_back(i);
+		}
+	}
+	return found;
 }
 
 void Apply_Texture_Info(W3dTextureInfoStruct &info, const TextureData &texture)
@@ -114,7 +155,10 @@ void Apply_Texture(ChunkNode &node, const TextureData &texture)
 	}
 
 	ChunkNode *info = FindChild(node, W3D_CHUNK_TEXTURE_INFO);
-	if (info != nullptr) {
+	if (info != nullptr && !texture.hasInfo) {
+		// Only a slot that was given to a new texture gets here
+		node.children.erase(node.children.begin() + (info - &node.children[0]));
+	} else if (info != nullptr) {
 		Patch_Struct<W3dTextureInfoStruct>(*info, [&](W3dTextureInfoStruct &value) {
 			Apply_Texture_Info(value, texture);
 		});
@@ -146,7 +190,9 @@ void Apply_Wrapped_List(ChunkNode &parent, uint32_t entry_id, const std::vector<
 	}
 }
 
-bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string &errorMessage)
+// The document and the file list meshes in the same order; the name check
+// guards against ever writing into the wrong mesh.
+bool Check_Mesh_Name(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string &errorMessage)
 {
 	ChunkNode *header = FindChild(mesh_node, W3D_CHUNK_MESH_HEADER3);
 	if (header == nullptr || header->data.size() < sizeof(W3dMeshHeader3Struct)) {
@@ -154,22 +200,225 @@ bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string 
 		return false;
 	}
 
-	// The document and the file list meshes in the same order; the name check
-	// guards against ever writing into the wrong mesh.
-	{
-		W3dMeshHeader3Struct value;
-		memcpy(&value, header->data.data(), sizeof(value));
-		value.MeshName[W3D_NAME_LEN - 1] = '\0';
-		value.ContainerName[W3D_NAME_LEN - 1] = '\0';
-		std::string name = value.ContainerName;
-		if (!name.empty()) {
-			name += ".";
+	W3dMeshHeader3Struct value;
+	memcpy(&value, header->data.data(), sizeof(value));
+	value.MeshName[W3D_NAME_LEN - 1] = '\0';
+	value.ContainerName[W3D_NAME_LEN - 1] = '\0';
+	std::string name = value.ContainerName;
+	if (!name.empty()) {
+		name += ".";
+	}
+	name += value.MeshName;
+	if (_stricmp(name.c_str(), mesh.meshName.c_str()) != 0) {
+		errorMessage = "Mesh order mismatch: expected '" + mesh.meshName + "', found '" + name + "'.";
+		return false;
+	}
+	return true;
+}
+
+//////////////////////////////////////////////////////////////////////////////
+//	Structure: passes, texture stages and the tables they index
+//////////////////////////////////////////////////////////////////////////////
+
+bool Mesh_Structure_Edited(const MeshMaterialData &on_disk, const MeshMaterialData &mesh)
+{
+	if (on_disk.passes.size() != mesh.passes.size()
+			|| on_disk.vertexMaterials.size() != mesh.vertexMaterials.size()
+			|| on_disk.shaders.size() != mesh.shaders.size()
+			|| on_disk.textures.size() != mesh.textures.size()) {
+		return true;
+	}
+	for (size_t i = 0; i < mesh.passes.size(); i++) {
+		for (int stage = 0; stage < MAX_PASS_STAGES; stage++) {
+			if (on_disk.passes[i].stageTextureIndex[stage] != mesh.passes[i].stageTextureIndex[stage]) {
+				return true;
+			}
 		}
-		name += value.MeshName;
-		if (_stricmp(name.c_str(), mesh.meshName.c_str()) != 0) {
-			errorMessage = "Mesh order mismatch: expected '" + mesh.meshName + "', found '" + name + "'.";
+	}
+	return false;
+}
+
+// Finds a table chunk, or adds it ahead of the passes that index it.
+ChunkNode *Ensure_Table(ChunkNode &mesh_node, uint32_t id, bool wrapper)
+{
+	ChunkNode *table = FindChild(mesh_node, id);
+	if (table != nullptr) {
+		return table;
+	}
+	const std::vector<size_t> passes = Find_Children(mesh_node, W3D_CHUNK_MATERIAL_PASS);
+	if (passes.empty()) {
+		return nullptr;
+	}
+	mesh_node.children.insert(mesh_node.children.begin() + passes.front(),
+		wrapper ? Make_Wrapper_Chunk(id) : Make_Data_Chunk(id, nullptr, 0));
+	return &mesh_node.children[passes.front()];
+}
+
+// Gives `table` exactly `count` entries, cutting from the end or adding there.
+template<typename MakeFn>
+void Resize_Entries(ChunkNode &table, uint32_t entry_id, size_t count, MakeFn make)
+{
+	std::vector<size_t> entries = Find_Children(table, entry_id);
+	while (entries.size() > count) {
+		table.children.erase(table.children.begin() + entries.back());
+		entries.pop_back();
+	}
+	while (entries.size() < count) {
+		table.children.push_back(make(entries.size()));
+		entries.push_back(table.children.size() - 1);
+	}
+}
+
+// Texture coordinates for a new stage: the pass's own when it has some, else the first in the mesh.
+const ChunkNode *Find_Texcoords(const ChunkNode &mesh_node, size_t preferred_pass)
+{
+	std::vector<size_t> passes = Find_Children(mesh_node, W3D_CHUNK_MATERIAL_PASS);
+	passes.insert(passes.begin(), preferred_pass);
+	for (size_t pass : passes) {
+		for (const ChunkNode &stage : mesh_node.children[pass].children) {
+			if (stage.id != W3D_CHUNK_TEXTURE_STAGE) {
+				continue;
+			}
+			for (const ChunkNode &chunk : stage.children) {
+				if (chunk.id == W3D_CHUNK_STAGE_TEXCOORDS && !chunk.data.empty()) {
+					return &chunk;
+				}
+			}
+		}
+	}
+	return nullptr;
+}
+
+bool Sync_Mesh_Structure(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string &errorMessage)
+{
+	const std::string where = "Mesh '" + mesh.meshName + "'";
+
+	ChunkNode *info = FindChild(mesh_node, W3D_CHUNK_MATERIAL_INFO);
+	if (info == nullptr || info->data.size() < sizeof(W3dMaterialInfoStruct)
+			|| Find_Children(mesh_node, W3D_CHUNK_MATERIAL_PASS).empty()) {
+		errorMessage = where + " has no material passes to build on.";
+		return false;
+	}
+
+	ChunkNode *shaders = Ensure_Table(mesh_node, W3D_CHUNK_SHADERS, false);
+	if (!shaders->children.empty()) {
+		errorMessage = where + " has a shader table this editor cannot rebuild.";
+		return false;
+	}
+	const size_t old_shaders = shaders->data.size() / sizeof(W3dShaderStruct);
+	shaders->data.resize(mesh.shaders.size() * sizeof(W3dShaderStruct));
+	for (size_t i = old_shaders; i < mesh.shaders.size(); i++) {
+		W3dShaderStruct value;
+		memset(&value, 0, sizeof(value));
+		W3d_Shader_Reset(&value);
+		memcpy(shaders->data.data() + i * sizeof(value), &value, sizeof(value));
+	}
+
+	ChunkNode *materials = Ensure_Table(mesh_node, W3D_CHUNK_VERTEX_MATERIALS, true);
+	if (!materials->data.empty()) {
+		errorMessage = where + " has a vertex material table this editor cannot rebuild.";
+		return false;
+	}
+	Resize_Entries(*materials, W3D_CHUNK_VERTEX_MATERIAL, mesh.vertexMaterials.size(), [&](size_t index) {
+		W3dVertexMaterialStruct value;
+		memset(&value, 0, sizeof(value));
+		ChunkNode node = Make_Wrapper_Chunk(W3D_CHUNK_VERTEX_MATERIAL);
+		node.children.push_back(Make_String_Chunk(W3D_CHUNK_VERTEX_MATERIAL_NAME, mesh.vertexMaterials[index].name));
+		node.children.push_back(Make_Data_Chunk(W3D_CHUNK_VERTEX_MATERIAL_INFO, &value, sizeof(value)));
+		return node;
+	});
+
+	if (mesh.textures.empty()) {
+		// The exporter leaves the table out when a mesh has no textures
+		const std::vector<size_t> tables = Find_Children(mesh_node, W3D_CHUNK_TEXTURES);
+		if (!tables.empty()) {
+			mesh_node.children.erase(mesh_node.children.begin() + tables.front());
+		}
+	} else {
+		ChunkNode *textures = Ensure_Table(mesh_node, W3D_CHUNK_TEXTURES, true);
+		if (!textures->data.empty()) {
+			errorMessage = where + " has a texture table this editor cannot rebuild.";
 			return false;
 		}
+		Resize_Entries(*textures, W3D_CHUNK_TEXTURE, mesh.textures.size(), [&](size_t index) {
+			ChunkNode node = Make_Wrapper_Chunk(W3D_CHUNK_TEXTURE);
+			node.children.push_back(Make_String_Chunk(W3D_CHUNK_TEXTURE_NAME, mesh.textures[index].name));
+			return node;
+		});
+	}
+
+	std::vector<size_t> passes = Find_Children(mesh_node, W3D_CHUNK_MATERIAL_PASS);
+	while (passes.size() > mesh.passes.size()) {
+		mesh_node.children.erase(mesh_node.children.begin() + passes.back());
+		passes.pop_back();
+	}
+	while (passes.size() < mesh.passes.size()) {
+		const PassData &pass = mesh.passes[passes.size()];
+		ChunkNode node = Make_Wrapper_Chunk(W3D_CHUNK_MATERIAL_PASS);
+		node.children.push_back(Make_Id_Chunk(W3D_CHUNK_VERTEX_MATERIAL_IDS, pass.vertexMaterialIndex));
+		node.children.push_back(Make_Id_Chunk(W3D_CHUNK_SHADER_IDS, pass.shaderIndex));
+		const size_t position = passes.back() + 1;
+		mesh_node.children.insert(mesh_node.children.begin() + position, node);
+		passes.push_back(position);
+	}
+
+	for (size_t i = 0; i < passes.size(); i++) {
+		const PassData &pass = mesh.passes[i];
+		if (!mesh_node.children[passes[i]].data.empty()
+				|| (pass.stageTextureIndex[0] < 0 && pass.stageTextureIndex[1] >= 0)) {
+			errorMessage = where + " has a pass this editor cannot rebuild.";
+			return false;
+		}
+		size_t wanted = 0;
+		while (wanted < MAX_PASS_STAGES && pass.stageTextureIndex[wanted] >= 0) {
+			wanted++;
+		}
+
+		std::vector<size_t> stages = Find_Children(mesh_node.children[passes[i]], W3D_CHUNK_TEXTURE_STAGE);
+		while (stages.size() > wanted) {
+			ChunkNode &pass_node = mesh_node.children[passes[i]];
+			pass_node.children.erase(pass_node.children.begin() + stages.back());
+			stages.pop_back();
+		}
+		while (stages.size() < wanted) {
+			const ChunkNode *texcoords = Find_Texcoords(mesh_node, passes[i]);
+			if (texcoords == nullptr) {
+				errorMessage = where + " has no texture coordinates for a new texture stage.";
+				return false;
+			}
+			ChunkNode node = Make_Wrapper_Chunk(W3D_CHUNK_TEXTURE_STAGE);
+			node.children.push_back(Make_Id_Chunk(W3D_CHUNK_TEXTURE_IDS, pass.stageTextureIndex[stages.size()]));
+			node.children.push_back(*texcoords);
+			ChunkNode &pass_node = mesh_node.children[passes[i]];
+			pass_node.children.push_back(node);
+			stages.push_back(pass_node.children.size() - 1);
+		}
+
+		// A stage that stays keeps its chunk, so point a lone texture id at the table slot it has now
+		for (size_t stage = 0; stage < wanted; stage++) {
+			ChunkNode &stage_node = mesh_node.children[passes[i]].children[stages[stage]];
+			ChunkNode *ids = FindChild(stage_node, W3D_CHUNK_TEXTURE_IDS);
+			if (ids != nullptr && ids->data.size() == sizeof(uint32_t)) {
+				*ids = Make_Id_Chunk(W3D_CHUNK_TEXTURE_IDS, pass.stageTextureIndex[stage]);
+			}
+		}
+	}
+
+	info = FindChild(mesh_node, W3D_CHUNK_MATERIAL_INFO);
+	Patch_Struct<W3dMaterialInfoStruct>(*info, [&](W3dMaterialInfoStruct &value) {
+		value.PassCount = (uint32)mesh.passes.size();
+		value.VertexMaterialCount = (uint32)mesh.vertexMaterials.size();
+		value.ShaderCount = (uint32)mesh.shaders.size();
+		value.TextureCount = (uint32)mesh.textures.size();
+	});
+	return true;
+}
+
+bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, const MeshMaterialData &on_disk,
+	std::string &errorMessage)
+{
+	if (!Check_Mesh_Name(mesh_node, mesh, errorMessage)) {
+		return false;
 	}
 
 	// Prelit meshes keep several material variants in wrapper chunks; editing
@@ -178,6 +427,11 @@ bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string 
 		return true;
 	}
 
+	if (Mesh_Structure_Edited(on_disk, mesh) && !Sync_Mesh_Structure(mesh_node, mesh, errorMessage)) {
+		return false;
+	}
+
+	ChunkNode *header = FindChild(mesh_node, W3D_CHUNK_MESH_HEADER3);
 	Patch_Struct<W3dMeshHeader3Struct>(*header, [&](W3dMeshHeader3Struct &value) {
 		value.SortLevel = mesh.sortLevel;
 	});
@@ -239,19 +493,94 @@ bool Apply_Mesh(ChunkNode &mesh_node, const MeshMaterialData &mesh, std::string 
 	return true;
 }
 
-bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &document, std::string &errorMessage)
+// Takes the deleted meshes out of every HLod, so the object stops asking for them.
+bool Remove_Mesh_References(std::vector<ChunkNode> &roots, const std::vector<std::string> &deleted,
+	std::string &errorMessage)
 {
+	for (ChunkNode &root : roots) {
+		if (root.id == W3D_CHUNK_HMODEL || root.id == W3D_CHUNK_COLLECTION
+				|| (root.id == W3D_CHUNK_HLOD && root.children.empty())) {
+			errorMessage = "The file lists its meshes in a form this editor cannot rewrite, so no mesh can be deleted from it.";
+			return false;
+		}
+		if (root.id != W3D_CHUNK_HLOD) {
+			continue;
+		}
+
+		for (ChunkNode &array : root.children) {
+			if (array.id != W3D_CHUNK_HLOD_LOD_ARRAY && array.id != W3D_CHUNK_HLOD_AGGREGATE_ARRAY
+					&& array.id != W3D_CHUNK_HLOD_PROXY_ARRAY) {
+				continue;
+			}
+
+			uint32 removed = 0;
+			for (size_t i = 0; i < array.children.size(); ) {
+				const ChunkNode &entry = array.children[i];
+				bool matches = false;
+				if (entry.id == W3D_CHUNK_HLOD_SUB_OBJECT && entry.data.size() >= sizeof(W3dHLodSubObjectStruct)) {
+					W3dHLodSubObjectStruct value;
+					memcpy(&value, entry.data.data(), sizeof(value));
+					value.Name[sizeof(value.Name) - 1] = '\0';
+					for (const std::string &name : deleted) {
+						matches = matches || _stricmp(name.c_str(), value.Name) == 0;
+					}
+				}
+				if (matches) {
+					array.children.erase(array.children.begin() + i);
+					removed++;
+				} else {
+					i++;
+				}
+			}
+
+			ChunkNode *header = FindChild(array, W3D_CHUNK_HLOD_SUB_OBJECT_ARRAY_HEADER);
+			if (removed > 0 && header != nullptr) {
+				Patch_Struct<W3dHLodArrayHeaderStruct>(*header, [&](W3dHLodArrayHeaderStruct &value) {
+					value.ModelCount = (value.ModelCount > removed) ? value.ModelCount - removed : 0;
+				});
+			}
+		}
+	}
+	return true;
+}
+
+// `on_disk` is the file as it parses now, which tells a rebuilt mesh from a patched one.
+bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &document,
+	const MaterialDocument &on_disk, std::string &errorMessage)
+{
+	if (on_disk.meshes.size() != document.meshes.size()) {
+		errorMessage = "The file no longer holds the meshes of the loaded document.";
+		return false;
+	}
+	if (Live_Mesh_Count(document) == 0) {
+		errorMessage = "A model needs at least one mesh.";
+		return false;
+	}
+
+	std::vector<std::string> deleted;
 	size_t mesh_index = 0;
-	for (ChunkNode &node : roots) {
-		if (node.id != W3D_CHUNK_MESH) {
+	for (size_t i = 0; i < roots.size(); ) {
+		if (roots[i].id != W3D_CHUNK_MESH) {
+			i++;
 			continue;
 		}
 		if (mesh_index >= document.meshes.size()) {
 			errorMessage = "The file contains more meshes than the loaded document.";
 			return false;
 		}
-		if (!Apply_Mesh(node, document.meshes[mesh_index], errorMessage)) {
-			return false;
+
+		const MeshMaterialData &mesh = document.meshes[mesh_index];
+		if (mesh.deleted) {
+			if (!Check_Mesh_Name(roots[i], mesh, errorMessage)) {
+				return false;
+			}
+			deleted.push_back(mesh.meshName);
+			roots.erase(roots.begin() + i);
+		} else {
+			if (!Apply_Mesh(roots[i], mesh, on_disk.meshes[mesh_index], errorMessage)) {
+				return false;
+			}
+			i++;
 		}
 		mesh_index++;
 	}
@@ -261,7 +590,7 @@ bool Apply_Document(std::vector<ChunkNode> &roots, const MaterialDocument &docum
 		return false;
 	}
 
-	return true;
+	return deleted.empty() || Remove_Mesh_References(roots, deleted, errorMessage);
 }
 
 //////////////////////////////////////////////////////////////////////////////
@@ -315,15 +644,19 @@ bool Documents_Match(const MaterialDocument &edited, const MaterialDocument &rep
 {
 	auto note = [&](const std::string &why) { if (mismatch != nullptr) *mismatch = why; };
 
-	if (edited.meshes.size() != reparsed.meshes.size()) {
-		note("mesh count " + std::to_string(edited.meshes.size()) + " vs reparsed "
+	if ((size_t)Live_Mesh_Count(edited) != reparsed.meshes.size()) {
+		note("mesh count " + std::to_string(Live_Mesh_Count(edited)) + " vs reparsed "
 			+ std::to_string(reparsed.meshes.size()));
 		return false;
 	}
 
-	for (size_t m = 0; m < edited.meshes.size(); m++) {
-		const MeshMaterialData &a = edited.meshes[m];
+	size_t m = 0;
+	for (const MeshMaterialData &a : edited.meshes) {
+		if (a.deleted) {
+			continue;
+		}
 		const MeshMaterialData &b = reparsed.meshes[m];
+		m++;
 
 		if (a.prelit) {
 			// Untouched by the writer; nothing to verify.
@@ -345,6 +678,19 @@ bool Documents_Match(const MaterialDocument &edited, const MaterialDocument &rep
 				a.textures.size(), b.textures.size());
 			note(buf);
 			return false;
+		}
+		if (a.passes.size() != b.passes.size()) {
+			note("mesh '" + a.meshName + "' pass count differs");
+			return false;
+		}
+		for (size_t i = 0; i < a.passes.size(); i++) {
+			if (a.passes[i].vertexMaterialIndex != b.passes[i].vertexMaterialIndex
+					|| a.passes[i].shaderIndex != b.passes[i].shaderIndex
+					|| a.passes[i].stageTextureIndex[0] != b.passes[i].stageTextureIndex[0]
+					|| a.passes[i].stageTextureIndex[1] != b.passes[i].stageTextureIndex[1]) {
+				note("mesh '" + a.meshName + "' pass " + std::to_string(i) + " differs");
+				return false;
+			}
 		}
 		for (size_t i = 0; i < a.vertexMaterials.size(); i++) {
 			if (!Materials_Match(a.vertexMaterials[i], b.vertexMaterials[i])) {
@@ -386,7 +732,7 @@ bool Write_File_Bytes(const char *path, const std::vector<uint8_t> &bytes)
 
 } // namespace
 
-bool SaveMaterialDocument(const MaterialDocument &document, std::string &errorMessage)
+bool BuildEditedFile(const MaterialDocument &document, std::vector<uint8_t> &edited, std::string &errorMessage)
 {
 	const std::string &path = document.resolvedDiskPath;
 	if (path.empty()) {
@@ -415,12 +761,26 @@ bool SaveMaterialDocument(const MaterialDocument &document, std::string &errorMe
 		}
 	}
 
-	if (!Apply_Document(roots, document, errorMessage)) {
+	MaterialDocument on_disk;
+	if (!ParseMaterialDocument(path.c_str(), on_disk)) {
+		errorMessage = "The file could not be read.";
+		return false;
+	}
+	if (!Apply_Document(roots, document, on_disk, errorMessage)) {
 		return false;
 	}
 
-	std::vector<uint8_t> edited;
 	WriteChunkTree(roots, edited);
+	return true;
+}
+
+bool SaveMaterialDocument(const MaterialDocument &document, std::string &errorMessage)
+{
+	const std::string &path = document.resolvedDiskPath;
+	std::vector<uint8_t> edited;
+	if (!BuildEditedFile(document, edited, errorMessage)) {
+		return false;
+	}
 
 	// Stage to a temp file next to the original, then verify the temp parses
 	// back to exactly the edited document before the original is replaced.

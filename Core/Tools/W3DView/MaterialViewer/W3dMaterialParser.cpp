@@ -352,6 +352,7 @@ void Parse_Mesh(ChunkLoadClass &cload, MaterialDocument &document)
 		cload.Close_Chunk();
 	}
 
+	mesh.hasTexCoords = !uv_sets.empty();
 	document.meshes.push_back(mesh);
 }
 

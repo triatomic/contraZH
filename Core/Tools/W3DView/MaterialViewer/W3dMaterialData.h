@@ -114,6 +114,8 @@ struct MeshMaterialData
 	uint32_t	surfaceType = 13;		// SURFACE_TYPE_DEFAULT, from the first triangle
 	int32_t		sortLevel = 0;
 	bool		prelit = false;			// material chunks came from a W3D_CHUNK_PRELIT_* wrapper
+	bool		hasTexCoords = false;	// some stage holds texture coordinates a new stage can borrow
+	bool		deleted = false;		// the next save drops the mesh from the file
 	int			passCount = 0;
 	std::vector<VertexMaterialData>	vertexMaterials;
 	std::vector<ShaderData>			shaders;

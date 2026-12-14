@@ -31,14 +31,10 @@
 namespace W3dMaterialViewer
 {
 
-// The material writer patches structs IN PLACE (fixed-size arrays); it never
-// adds or removes textures / shaders / vertex materials / passes. So a batch
-// copy is only safe when the two meshes have the SAME structure — identical
-// counts of passes, vertex materials, shaders, and textures. Copying across a
-// structural mismatch would write values the file can't represent, and the
-// writer's post-write validation would (correctly) reject the whole file.
-// State variants of the same model normally match; genuinely different meshes
-// that merely share a sub-name do not, and are skipped rather than corrupted.
+// A copy pairs the passes, vertex materials, shaders and textures of two meshes by
+// index, so it needs identical counts of each. State variants of the same model
+// normally match; genuinely different meshes that merely share a sub-name do not,
+// and are skipped.
 inline bool Mesh_Structures_Compatible(const MeshMaterialData &a,
 	const MeshMaterialData &b)
 {
