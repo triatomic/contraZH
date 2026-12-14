@@ -613,6 +613,10 @@ WBQtWaterTuningPanel::WBQtWaterTuningPanel(QWidget *owner)
 	m_ui->setupUi(this);
 	WBQtWindowPos_Track(this, "WaterTuning");
 
+	// Room for a key's name, two lines of help and its facts, so the card keeps its height.
+	m_ui->helpLabel->setText("<b>1</b><br>2<br>3<br>4");
+	m_ui->helpLabel->setFixedHeight(m_ui->helpLabel->sizeHint().height());
+
 	buildRows();
 	applyStyle();
 	arrange();
@@ -855,10 +859,11 @@ void WBQtWaterTuningPanel::addRow(int section, int r)
 			line->addWidget(row.swatch, 1);
 			row.unfold = new QToolButton(row.host);
 			row.unfold->setObjectName(row.key + "Unfold");
-			row.unfold->setFixedSize(46, 21);
 			row.unfold->setToolTip(tr("Red, green and blue sliders"));
 			row.unfold->setProperty("row", r);
 			row.unfold->setText(QString("RGB ") + QChar(0x25BE));
+			row.unfold->setFixedSize(row.unfold->fontMetrics().horizontalAdvance(row.unfold->text()) + 14,
+				row.unfold->fontMetrics().height() + 5);
 			connect(row.unfold, SIGNAL(clicked()), this, SLOT(onUnfoldClicked()));
 			line->addWidget(row.unfold);
 
@@ -1421,19 +1426,7 @@ void WBQtWaterTuningPanel::changeRow(int r, const State &state, bool undoable)
 	updateWaterAvailability();
 	showCounts();
 
-	// A row back at what map.ini holds has nothing to save.
-	if (row.now == row.saved)
-	{
-		m_pending.remove(row.key);
-	}
-	else
-	{
-		m_pending[row.key] = row.now.inFile ? formatValue(row, row.now) : QString();
-	}
-	if (m_pending.isEmpty())
-	{
-		setStatus(QDir::toNativeSeparators(m_path));
-	}
+	m_pending[row.key] = row.now.inFile ? formatValue(row, row.now) : QString();
 	onSaveWhileChangingToggled(m_ui->saveWhileChangingCheck->isChecked());
 }
 
@@ -1528,8 +1521,7 @@ void WBQtWaterTuningPanel::reseed()
 	{
 		Row &row = m_rows[r];
 		loadBase(row);
-		row.saved = readState(row, readValue(bodies.value(row.block), row.key));
-		row.now = m_pending.contains(row.key) ? readState(row, m_pending.value(row.key)) : row.saved;
+		row.now = readState(row, m_pending.contains(row.key) ? m_pending.value(row.key) : readValue(bodies.value(row.block), row.key));
 		if (!(row.now == row.settled))
 		{
 			forgetHistory(r);
@@ -1602,6 +1594,7 @@ bool WBQtWaterTuningPanel::flush(bool manual)
 	{
 		m_pending.clear();
 		m_ui->saveButton->setEnabled(false);
+		setStatus(QDir::toNativeSeparators(m_path));
 		return true;
 	}
 
@@ -1613,13 +1606,6 @@ bool WBQtWaterTuningPanel::flush(bool manual)
 	file.write(text.toLatin1());
 	file.close();
 
-	for (int r = 0; r < m_rows.size(); ++r)
-	{
-		if (m_pending.contains(m_rows[r].key))
-		{
-			m_rows[r].saved = m_rows[r].now;
-		}
-	}
 	m_pending.clear();
 	m_ui->saveButton->setEnabled(false);
 	WBQtWaterTuning_NoteSaved();
@@ -1665,10 +1651,14 @@ bool WBQtWaterTuningPanel::eventFilter(QObject *watched, QEvent *event)
 		event->ignore();
 		return true;
 	}
-	// Ctrl+Z in a box undoes the value, not the typing.
+	// Ctrl+Z undoes the last change, once the box has no typing of its own to undo.
 	if (!row && event->type() == QEvent::ShortcutOverride && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Undo))
 	{
-		return true;
+		const QLineEdit *edit = watched->findChild<QLineEdit *>();
+		if (edit == NULL || !edit->isUndoAvailable())
+		{
+			return true;
+		}
 	}
 	return QWidget::eventFilter(watched, event);
 }

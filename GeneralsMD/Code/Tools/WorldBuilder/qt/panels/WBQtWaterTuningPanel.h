@@ -107,7 +107,6 @@ private:
 
 		State now;
 		State base;				// the Water.ini, GameData.ini or Weather.ini value
-		State saved;			// what map.ini holds
 		State settled;			// the value before the changes that are still running together
 		QVector<State> past;	// undo steps, newest last
 		bool bursting;
