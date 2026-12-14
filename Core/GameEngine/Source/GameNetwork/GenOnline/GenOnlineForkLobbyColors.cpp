@@ -33,6 +33,8 @@ static GenOnlineLobbyInterface *colorLobby()
 	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	if (lobby == nullptr || !lobby->IsInLobby())
 	{
+		// Rejoining the same lobby starts with no colours.
+		s_colorsLobbyID = -1;
 		return nullptr;
 	}
 
@@ -93,7 +95,7 @@ static void sendColors(GenOnlineLobbyInterface *lobby)
 	{
 		if (it->second.m_State == EConnectionState::CONNECTED_DIRECT && it->second.CanSend())
 		{
-			it->second.SendFramed(frame, length, k_nSteamNetworkingSend_UnreliableNoNagle);
+			it->second.SendFramed(frame, length, k_nSteamNetworkingSend_ReliableNoNagle);
 		}
 	}
 }
