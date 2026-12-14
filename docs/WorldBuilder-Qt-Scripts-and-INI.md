@@ -108,20 +108,28 @@ know are underlined, and right-click offers the closest matches.)
 * Reload map.ini and Check map.ini - (Apply or check the file without reopening the map. The report
 lists every block that failed to parse; only those blocks are dropped.)
 * Auto-reload map.ini on change - (Reloads when the file is saved outside WorldBuilder.)
-* Water tuning - (Groups the map's water into Appearance, Waves, Light & foam, and Behaviour.
-Sliders, numeric fields and a colour picker update the 3D view. Tooltips show the exact
-`WaterTransparency` keys from [Water](Water.md). Advanced settings stay hidden until enabled.
-Changes preview live. Click Save to write them to `map.ini`, or enable Save while changing
-for automatic saves on every tab. Manual changes stay pending when the window closes and are
-discarded when switching maps. Water keys use the `WaterTransparency` block; reset removes a key,
-so the map follows `Water.ini` again. Offers to create `map.ini` when the map has none.
-`AdditiveBlending` switches between the old additive water and shader water. Shader controls are
-disabled while additive blending is on or Is water is off.)
-* Water tuning > Terrain and sky - (The second tab tunes the `TerrainGlint`, `GroundNoise`,
-`TerrainHeightBlend` and `SkyCloud` keys of [Direct3D 9 Features](dx9feat.md)
-the same way. A changed key is saved to the `GameData` block of `map.ini`, which the game reads per
-map; the reset button returns the map to `GameData.ini`. An effect that is off under Level Of Detail >
-FX Shaders shows no change.)
+* Water tuning - (Lists the map's water keys like the Render Tuner's Water page, with a slider and a
+number for each, in the sections Colour, Waves, Light, Foam, and Other. Changes show in the 3D view
+at once. A ring marks a key `map.ini` leaves out, an amber dot one that differs from `Water.ini`,
+and the tick under a slider the `Water.ini` value. Point at a key to read what it does. Presets sets
+the Lagoon, Deep sea, or Lake look. Advanced keys, or the link under a section, shows the rest.
+The keys are explained in [Water](Water.md).)
+* Water tuning > Undo and reset - (The curved arrow on a row takes back its last change, and Ctrl+Z
+the last change on any tab. The round arrow removes the key from `map.ini`, so the map follows
+`Water.ini` again.)
+* Water tuning > Filter - (Shows the keys of every tab whose name or help holds the words you type.
+Ctrl+F goes to it.)
+* Water tuning > Save - (Click Save to write the changes to `map.ini`, or tick Save while changing to
+save by itself on every tab. Unsaved changes stay when the window closes and are dropped when you
+switch maps. Water keys go to the `WaterTransparency` block. WorldBuilder offers to create
+`map.ini` when the map has none.)
+* Water tuning > Old water - (`AdditiveBlending` switches between the old additive water and shader
+water. The `ShaderWater` keys are off while `AdditiveBlending` is Yes or `IsWater` is No.)
+* Water tuning > Glint, Ground, Blend, Sky, and Colour grade - (Tune the `TerrainGlint`,
+`GroundNoise`, `TerrainHeightBlend`, `SkyCloud`, and `ColorLut` keys of
+[Direct3D 9 Features](dx9feat.md) the same way. A changed key is saved to the `GameData` block of
+`map.ini`, which the game reads per map; reset returns the map to `GameData.ini`. An effect that is
+off under Level Of Detail > FX Shaders shows no change.)
 
 * Water tuning > Fog - (Enables distance fog for the map and previews it in the 3D view.
 Choose Sun, Desert, Futuristic, DarkHorse, Apocalyptic, or Custom. Set the custom colour, start

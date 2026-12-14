@@ -7,7 +7,7 @@
     <x>0</x>
     <y>0</y>
     <width>640</width>
-    <height>760</height>
+    <height>860</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -15,71 +15,79 @@
   </property>
   <layout class="QVBoxLayout" name="rootLayout">
    <item>
-    <widget class="QTabWidget" name="tabs">
-     <property name="currentIndex">
-      <number>0</number>
+    <layout class="QHBoxLayout" name="filterLayout">
+     <item>
+      <widget class="QLabel" name="filterLabel">
+       <property name="text">
+        <string>Filter</string>
+       </property>
+       <property name="buddy">
+        <cstring>filterEdit</cstring>
+       </property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QLineEdit" name="filterEdit">
+       <property name="placeholderText">
+        <string>Part of a key name or of its help, such as foam or silt (Ctrl+F)</string>
+       </property>
+       <property name="clearButtonEnabled">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QTabWidget" name="tabs"/>
+   </item>
+   <item>
+    <widget class="QFrame" name="card">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
      </property>
-     <widget class="QWidget" name="waterPage">
-      <attribute name="title">
-       <string>Water</string>
-      </attribute>
-      <layout class="QVBoxLayout" name="waterLayout">
-       <item>
-        <widget class="QLabel" name="waterNotice">
-         <property name="wordWrap">
-          <bool>true</bool>
-         </property>
-        </widget>
-       </item>
-       <item>
-        <widget class="QScrollArea" name="scroll">
-         <property name="frameShape">
-          <enum>QFrame::NoFrame</enum>
-         </property>
-         <property name="widgetResizable">
-          <bool>true</bool>
-         </property>
-         <widget class="QWidget" name="rowsHost">
-          <layout class="QGridLayout" name="rowsGrid" columnstretch="0,1,0,0"/>
-         </widget>
-        </widget>
-       </item>
-       <item>
-        <layout class="QHBoxLayout" name="optionsLayout" stretch="0,1">
-         <item>
-          <widget class="QCheckBox" name="advancedCheck">
-           <property name="toolTip">
-            <string>Show every water key, not only the main ones</string>
-           </property>
-           <property name="text">
-            <string>Advanced settings</string>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QLabel" name="inheritanceLabel">
-           <property name="alignment">
-            <set>Qt::AlignRight|Qt::AlignVCenter</set>
-           </property>
-           <property name="text">
-            <string>Bold values override inherited settings.</string>
-           </property>
-           <property name="toolTip">
-            <string>Changes apply live. Save writes them to map.ini. Reset removes the map override.</string>
-           </property>
-           <property name="wordWrap">
-            <bool>true</bool>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-      </layout>
-     </widget>
+     <property name="minimumSize">
+      <size><width>0</width><height>84</height></size>
+     </property>
+     <property name="maximumSize">
+      <size><width>16777215</width><height>84</height></size>
+     </property>
+     <layout class="QVBoxLayout" name="cardLayout">
+      <property name="leftMargin"><number>10</number></property>
+      <property name="topMargin"><number>6</number></property>
+      <property name="rightMargin"><number>10</number></property>
+      <property name="bottomMargin"><number>6</number></property>
+      <item>
+       <widget class="QLabel" name="helpLabel">
+        <property name="textFormat">
+         <enum>Qt::RichText</enum>
+        </property>
+        <property name="alignment">
+         <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignTop</set>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
+       </widget>
+      </item>
+     </layout>
     </widget>
    </item>
    <item>
     <layout class="QHBoxLayout" name="saveLayout">
+     <item>
+      <widget class="QPushButton" name="saveButton">
+       <property name="enabled">
+        <bool>false</bool>
+       </property>
+       <property name="text">
+        <string>Save</string>
+       </property>
+      </widget>
+     </item>
      <item>
       <widget class="QCheckBox" name="saveWhileChangingCheck">
        <property name="text">
@@ -99,16 +107,6 @@
         <size><width>40</width><height>20</height></size>
        </property>
       </spacer>
-     </item>
-     <item>
-      <widget class="QPushButton" name="saveButton">
-       <property name="enabled">
-        <bool>false</bool>
-       </property>
-       <property name="text">
-        <string>Save</string>
-       </property>
-      </widget>
      </item>
     </layout>
    </item>
