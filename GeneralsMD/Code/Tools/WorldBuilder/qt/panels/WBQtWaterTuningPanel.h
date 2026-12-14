@@ -49,6 +49,7 @@ public:
 
 protected:
 	virtual void hideEvent(QHideEvent *event);
+	virtual bool eventFilter(QObject *watched, QEvent *event);
 
 private slots:
 	void onSpinChanged(double value);

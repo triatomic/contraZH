@@ -565,6 +565,8 @@ void WBQtWaterTuningPanel::buildRows()
 				grid->addWidget(row.combo, gridRow, COL_SLIDER, 1, COL_SPIN - COL_SLIDER + 1);
 				connect(row.combo, SIGNAL(activated(int)), this, SLOT(onChoiceChosen(int)));
 				row.label->setBuddy(row.combo);
+				row.combo->setFocusPolicy(Qt::StrongFocus);
+				row.combo->installEventFilter(this);
 				row.widgets << row.combo;
 			}
 			else
@@ -588,6 +590,8 @@ void WBQtWaterTuningPanel::buildRows()
 				connect(row.combo, SIGNAL(activated(int)), this, SLOT(onTextChosen()));
 				connect(row.combo->lineEdit(), SIGNAL(editingFinished()), this, SLOT(onTextChosen()));
 				row.label->setBuddy(row.combo);
+				row.combo->setFocusPolicy(Qt::StrongFocus);
+				row.combo->installEventFilter(this);
 				row.widgets << row.combo;
 			}
 		}
@@ -696,7 +700,19 @@ void WBQtWaterTuningPanel::showRow(int r)
 		}
 		case WBQT_WATER_TEXT:
 		{
-			row.combo->setEditText(formatValue(row));
+			// The value is the selected entry, so the list and the arrow keys start from it.
+			const QString text = formatValue(row);
+			const int item = row.combo->findText(text, Qt::MatchFixedString);
+			if (item < 0)
+			{
+				row.combo->addItem(text);
+				row.combo->setCurrentIndex(row.combo->count() - 1);
+			}
+			else
+			{
+				row.combo->setItemText(item, text);
+				row.combo->setCurrentIndex(item);
+			}
 			break;
 		}
 	}
@@ -916,6 +932,21 @@ void WBQtWaterTuningPanel::hideEvent(QHideEvent *event)
 	QWidget::hideEvent(event);
 }
 
+// The wheel scrolls the tab unless the combo box under it has focus.
+bool WBQtWaterTuningPanel::eventFilter(QObject *watched, QEvent *event)
+{
+	if (event->type() == QEvent::Wheel)
+	{
+		const QComboBox *combo = qobject_cast<QComboBox *>(watched);
+		if (combo != NULL && !combo->hasFocus())
+		{
+			event->ignore();
+			return true;
+		}
+	}
+	return QWidget::eventFilter(watched, event);
+}
+
 void WBQtWaterTuningPanel::onSpinChanged(double value)
 {
 	if (m_updating)
@@ -1041,7 +1072,8 @@ void WBQtWaterTuningPanel::onTextChosen()
 	const int r = sender()->property("row").toInt();
 	Row &row = m_rows[r];
 	const QString text = firstWord(row.combo->currentText());
-	if (text.isEmpty() || (row.inFile && text == row.text))
+	// Leaving the box unchanged sets nothing, but picking the default from the list does.
+	if (text.isEmpty() || (text == formatValue(row) && (row.inFile || sender() != row.combo)))
 	{
 		return;
 	}
