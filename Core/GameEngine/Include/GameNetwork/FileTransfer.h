@@ -35,7 +35,7 @@ class GameInfo;
 // Convenience functions
 AsciiString GetBasePathFromPath( AsciiString path );
 AsciiString GetBaseFileFromFile( AsciiString fname );
-AsciiString GetPreviewFromMap( AsciiString path );
+AsciiString GetPreviewFromMap( const AsciiString &mapPath );
 AsciiString GetINIFromMap( const AsciiString &path );
 AsciiString GetStrFileFromMap( const AsciiString &path );
 AsciiString GetSoloINIFromMap( const AsciiString &path );

@@ -178,8 +178,9 @@ static AsciiString GetFileInMapDirectory( const AsciiString &mapPath, const Asci
 	return path;
 }
 
-AsciiString GetPreviewFromMap( AsciiString path )
+AsciiString GetPreviewFromMap( const AsciiString &mapPath )
 {
+	AsciiString path = mapPath;
 	FileSystem::removeExtension(path);
 	path.concat(".tga");
 	return path;
@@ -230,7 +231,7 @@ static Int getMapTransferMask(const GameInfo *game)
 struct MapSideFile
 {
 	Int contentsBit;
-	AsciiString (*getPath)(AsciiString mapPath);
+	AsciiString (*getPath)(const AsciiString &mapPath);
 	Bool changesGameData;	///< A player without this file runs a different simulation than the host.
 };
 
