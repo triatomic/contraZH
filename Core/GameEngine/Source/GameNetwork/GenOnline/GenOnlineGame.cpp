@@ -17,6 +17,7 @@
 #include "Common/GlobalData.h"
 #include "GameClient/View.h"
 #include "../GenOnlineDefines.h"
+#include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
 #include "GameNetwork/GenOnline/GenOnlineForkMatchSettings.h"
 
 int FRAME_GROUPING_CAP = 32;
@@ -191,7 +192,7 @@ void GenOnlineGame::UpdateSlotsFromCurrentLobby()
 			// NOTE: Internally generals uses 'local ip' to detect which user is local... we dont have an IP, so just use player index for ip
 			slot->setState((SlotState)pLobbyMember.m_SlotState, UnicodeString(from_utf8(pLobbyMember.display_name).c_str()), pLobbyMember.m_SlotIndex);
 
-			slot->setColor(GenOnlineSlotValueOrUnset(pLobbyMember.color, TheMultiplayerSettings->getNumColors()));
+			slot->setColor(ForkLobbyColorOf(pLobbyMember));
 			slot->setTeamNumber(GenOnlineSlotValueOrUnset(pLobbyMember.team, getSlotCount() / 2));
 			slot->setStartPos(GenOnlineSlotValueOrUnset(pLobbyMember.startpos, getSlotCount()));
 			slot->setPlayerTemplate(playerTemplate);

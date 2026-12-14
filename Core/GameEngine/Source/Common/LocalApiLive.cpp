@@ -67,6 +67,7 @@
 #include "GameClient/MapUtil.h"
 #include "GameNetwork/NetworkDefs.h"	// MAX_SLOTS
 #include "GameNetwork/GenOnline/GenOnlineInclude.h"	// NetworkLog, to_utf8, from_utf8
+#include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
 #include "GameNetwork/GenOnline/GenOnlineAuth.h"
@@ -3402,6 +3403,23 @@ namespace
 			startSlots.push_back(i);
 		}
 
+		// populateRandomOnlineSideAndColor: the colours the service cannot hold wait out the draw.
+		const Bool holdColors = ForkLobbyColorsApply(game);
+		Int colors[MAX_SLOTS];
+		Int heldColors[MAX_SLOTS];
+		if (holdColors)
+		{
+			for (Int i = 0; i < MAX_SLOTS; ++i)
+			{
+				colors[i] = slots[i].color;
+			}
+			ForkLobbyColorsHold(colors, heldColors);
+			for (Int i = 0; i < MAX_SLOTS; ++i)
+			{
+				slots[i].color = colors[i];
+			}
+		}
+
 		const UnsignedInt seed = (UnsignedInt)game->getSeed();
 		RandomSeedState state;
 		SeedRandomState(seed, state);
@@ -3460,6 +3478,19 @@ namespace
 					}
 				}
 				slots[i].color = colorIdx;
+			}
+		}
+
+		if (holdColors)
+		{
+			for (Int i = 0; i < MAX_SLOTS; ++i)
+			{
+				colors[i] = slots[i].color;
+			}
+			ForkLobbyColorsRestore(colors, heldColors);
+			for (Int i = 0; i < MAX_SLOTS; ++i)
+			{
+				slots[i].color = colors[i];
 			}
 		}
 		out.valid = TRUE;

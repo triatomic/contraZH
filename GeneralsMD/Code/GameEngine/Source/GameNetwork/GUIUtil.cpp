@@ -47,14 +47,6 @@
 #include "Common/PlayerTemplate.h"
 #include "GameNetwork/LANAPICallbacks.h" // for acceptTrueColor, etc
 #include "GameClient/ChallengeGenerals.h"
-#if defined(GENONLINE)
-#include "GameNetwork/GenOnline/GenOnlineGame.h"
-
-extern GenOnlineGame* TheGenOnlineGame;
-
-// The online service accepts only this many colours.
-static const Int ONLINE_SERVICE_COLOR_COUNT = 12;
-#endif
 
 
 // -----------------------------------------------------------------------------
@@ -208,10 +200,6 @@ void PopulateColorComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myG
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 28/11/2026 The colours past the retail eight belong to 12 slot games, where every player can pick any of them.
 	Int numColors = GenOnlineIsWideSlotCount(GenOnlineOfferedSlotCount(myGame)) ? TheMultiplayerSettings->getNumColors() : GenOnlineColorCount(myGame);
-	if (myGame == TheGenOnlineGame && numColors > ONLINE_SERVICE_COLOR_COUNT)
-	{
-		numColors = ONLINE_SERVICE_COLOR_COUNT;
-	}
 #else
 	Int numColors = TheMultiplayerSettings->getNumColors();
 #endif

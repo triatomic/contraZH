@@ -91,6 +91,7 @@
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
 #include "GameNetwork/GenOnline/GenOnlineOpenWindows.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
+#include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyRules.h"
 #include "GameNetwork/VoiceChat.h"
 #include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
@@ -874,7 +875,7 @@ static void handleColorSelection(int index)
 		{
 			if (pLobbyInterface != nullptr)
 			{
-				pLobbyInterface->UpdateCurrentLobby_MyColor(color);
+				pLobbyInterface->UpdateCurrentLobby_MyColor(ForkLobbyColorPick(index, color));
 			}
 			s_pendingColor.pending = TRUE;
 			s_pendingColor.value = color;
@@ -883,7 +884,7 @@ static void handleColorSelection(int index)
 		{
 			if (pLobbyInterface != nullptr)
 			{
-				pLobbyInterface->UpdateCurrentLobby_AIColor(index, color);
+				pLobbyInterface->UpdateCurrentLobby_AIColor(index, ForkLobbyColorPick(index, color));
 			}
 		}
 	}
@@ -3790,6 +3791,7 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 	WOLRefreshConnectionIndicators();
 	updateCameraHeightFocus();
 	updateStartingCashFocus();
+	ForkLobbyColorsUpdate();
 
 	// The map selector shows every row again when it closes, so the extra rows are checked each frame.
 	GenOnlineLobbyInterface* pLobbyForRows = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();

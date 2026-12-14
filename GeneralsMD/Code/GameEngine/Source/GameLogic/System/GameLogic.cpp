@@ -142,6 +142,7 @@ struct QuitGameException {};
 #include "../GenOnlineDefines.h"
 #include "Common/LocalApiLive.h"
 #include "Common/MatchEvents.h"
+#include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyRules.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 
@@ -1115,6 +1116,35 @@ static void populateRandomSideAndColor( GameInfo *game )
 	}
 }
 
+#if defined(GENONLINE)
+static void populateRandomOnlineSideAndColor( GameInfo *game )
+{
+	Int colors[MAX_SLOTS];
+	Int held[MAX_SLOTS];
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		colors[i] = game->getSlot(i)->getColor();
+	}
+	ForkLobbyColorsHold(colors, held);
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		game->getSlot(i)->setColor(colors[i]);
+	}
+
+	populateRandomSideAndColor(game);
+
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		colors[i] = game->getSlot(i)->getColor();
+	}
+	ForkLobbyColorsRestore(colors, held);
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		game->getSlot(i)->setColor(colors[i]);
+	}
+}
+#endif
+
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static const WaypointMap s_emptyWaypoints = WaypointMap();
@@ -1839,7 +1869,14 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// Read-only: the state of the logic generator going into the resolution, for the lobby prediction check of the exporter.
 	const UnsignedInt randomCrcBeforeResolve = GetGameLogicRandomSeedCRC();
 
-	populateRandomSideAndColor(game);
+	if (ForkLobbyColorsApply(game))
+	{
+		populateRandomOnlineSideAndColor(game);
+	}
+	else
+	{
+		populateRandomSideAndColor(game);
+	}
 	populateRandomStartPosition(game);
 
 	// The resolved sides, colors and start positions are in the slots now, the exporter only reads them.
