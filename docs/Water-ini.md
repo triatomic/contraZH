@@ -110,8 +110,8 @@ height, so the glint shows from every view. The glint then turns with the camera
 matches the direction of shadows and lighting. Only the glint moves.)
 * `ShaderWaterRefraction = 0.015` - (How far the waves bend the seabed, as a fraction of the screen.)
 * `ShaderWaterWaveShading = 0.1` - (How much the waves light and shade the water's own colour, so
-they show from straight above where the reflection is weak. 0 leaves the colour flat. Shader model 3
-only.)
+they show from straight above where the reflection is weak. The long waves carry most of it, so it
+stays soft at high values. 0 leaves the colour flat. Shader model 3 only.)
 
 On shader model 3 cards twelve wind waves are summed for every pixel. Each is 1.27 times shorter
 and 0.73 times the height of the one before, heads within 63 degrees of the wind, and travels at its

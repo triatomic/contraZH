@@ -130,6 +130,8 @@ static const float WaveBend = 2.8f;  // How strongly the wind waves bend the sea
 
 // Colour
 static const float DeepColorRate = 0.085f;  // Depth by which the water has mostly turned to the deep colour, where the full depth colour is off [distance Deep Color Depth]
+static const float LightWaveFalloff = 0.75f;  // Share of its light on the water colour each wave keeps from the next longer one. At 100 the short waves draw a weave of hard lines [percent]
+static const float LightWaveGain = 1.3f;  // Strength of that light, which makes up for what the short waves lose
 static const float CrestGlowStart = 0.52f;  // Wave height where the crest glow begins [percent]
 static const float CrestGlowFull = 0.80f;  // Wave height where the crest glow is full [percent]
 static const float MapColorStart = 0.22f;  // Saturation of the map's water tint where it begins to replace the hue of the deep and shallow colours [percent]
@@ -316,7 +318,8 @@ float2 HexWaveSlope(HexCells cells, float2 uv, float2 dx, float2 dy, float4 mean
 // A wave shorter than a few pixels fades to its mean height, so nothing shimmers zoomed out.
 // Two slow fields, a few of the longest wave's lengths across, shift each wave along its heading by its own mix
 // of them, so the crests bend and the waves' crossings never line up in rows.
-float3 WindWaves(float2 at, float pixel)
+// The broad slope leans on the long waves, for the light inside the water.
+float3 WindWaves(float2 at, float pixel, out float2 broad)
 {
     float4 fieldA = Waves[2 * WAVE_COUNT];
     float4 fieldB = Waves[2 * WAVE_COUNT + 1];
@@ -328,6 +331,8 @@ float3 WindWaves(float2 at, float pixel)
     float2 gradB = fieldCos.z * fieldB.xy + fieldCos.w * fieldB.zw;
     float2 slope = 0.0f;
     float height = 0.0f;
+    float share = LightWaveGain;
+    broad = 0.0f;
     [unroll] for (int i=0; i<WAVE_COUNT; i++)
     {
         float4 wave = Waves[2 * i];
@@ -340,7 +345,10 @@ float3 WindWaves(float2 at, float pixel)
         float push = crest * c * fade;
         height += wave.w * lerp(0.466f, crest, fade);
         // The shift turns the crests, and the slope turns with them.
-        slope += (wave.xy + rates.z * gradA + rates.w * gradB) * (push * wave.w);
+        float2 rise = (wave.xy + rates.z * gradA + rates.w * gradB) * (push * wave.w);
+        slope += rise;
+        broad += rise * share;
+        share *= LightWaveFalloff;
         at -= wave.xy * (push * rates.y);
     }
     return float3(slope, height);
@@ -421,7 +429,8 @@ float4 main(PsIn input) : COLOR
     float2 groundDx = ddx(world.xy);
     float2 groundDy = ddy(world.xy);
     float pixelSquared = max(dot(groundDx, groundDx), dot(groundDy, groundDy));
-    float3 waves = WindWaves(world.xy, sqrt(pixelSquared));
+    float2 broad;
+    float3 waves = WindWaves(world.xy, sqrt(pixelSquared), broad);
     // Waves calm towards the shore.
     float calm = waveGain * lerp(ShoreCalm, 1.0f, smoothstep(0.5f, ShoreCalmDepth, depth));
     float2 slope = -waves.xy * (WindShape.x * calm);
@@ -584,7 +593,10 @@ float4 main(PsIn input) : COLOR
 #endif
 #if RICH
     // The waves light the water as a matte surface would, relative to flat water.
-    float waveLight = clamp(dot(normal, ToSun.xyz) / max(ToSun.z, 0.2f), 0.0f, 2.0f);
+    float3 broadNormal = normalize(float3(tilt + (waves.xy - broad) * (WindShape.x * calm), 1.0f));
+    float relief = WaveShading.x * (clamp(dot(broadNormal, ToSun.xyz) / max(ToSun.z, 0.2f), 0.0f, 2.0f) - 1.0f);
+    // Strong shading levels off, so no slope turns black.
+    float waveLight = 1.0f + relief / (1.0f + abs(relief));
     float4 waterMean = WaterMean;
 #if !RIVER
     float2 baseDx = ddx(input.BaseUV);
@@ -610,7 +622,7 @@ float4 main(PsIn input) : COLOR
     float3 waterColor = lerp(shallowColor, deepColor, deep) * pattern;
     // Light passing through the tall crests shows the shallow colour in them.
     float crest = smoothstep(CrestGlowStart, CrestGlowFull, waves.z) * calm;
-    float3 body = (waterColor * lerp(1.0f, waveLight, WaveShading.x) + shallowColor * (crest * WaveShading.y)) * mapColor * shade;
+    float3 body = (waterColor * waveLight + shallowColor * (crest * WaveShading.y)) * mapColor * shade;
 #else
     float3 body = water.rgb * input.Diffuse.rgb * shade;
 #endif
