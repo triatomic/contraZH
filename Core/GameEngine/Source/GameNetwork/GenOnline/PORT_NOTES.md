@@ -175,7 +175,7 @@ Adapted to the fork's code:
 | `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box; `optionPagesLoaded` gates and the Online and LAN tab code (`forkNetwork*`); no `keepPlayerFramesPerSecondLimit` call |
 | `Menus/GenOnline/GenOnlineInGamePanel.cpp` | the Options tooltip names Shift+Insert |
 | `GenOnline/docs/local-api.md`, `Dependencies/ICU/README.md` | say that the Java client library and the ICU tests are not in this repository |
-| `GenOnline/cmake/third-party-notices.cmake` | no d3d8to9 notice |
+| `GenOnline/cmake/third-party-notices.cmake` | no d3d8to9 notice, no MD5 notice since `WWLib/md5.cpp` is gone |
 | `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
 | `GameClient/MapCacheJson.cpp` | `roundPosition` writes a NaN or infinite coordinate as 0, because nlohmann writes it as `null` and the reader then drops `mapcache.json` and re-parses every user map on each launch |
 
