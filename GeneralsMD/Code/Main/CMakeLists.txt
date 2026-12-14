@@ -3,14 +3,26 @@ if(RTS_BUILD_GENERALS_ONLINE)
     include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/zerohour-main.cmake)
 endif()
 
+# RTS.RC is compiled only with MSVC, see below. Other compilers get the generated FileInfo.rc on its own.
+if(MSVC)
+    set(rts_rc_file RC_FILE RTS.RC)
+endif()
+
 # Use a binary name that doesn't conflict with original game.
 # TheSuperHackers @feature A cheats enabled build gets a _c suffix, so a build that can grant
 # money and reveal the map is never mistaken for a normal one sitting in the same folder.
 if(RTS_DEBUG_CHEATS)
-    set_target_properties(z_generals PROPERTIES OUTPUT_NAME "generalszh_c${RTS_BUILD_OUTPUT_SUFFIX}")
+    set(rts_output_name generalszh_c)
 else()
-    set_target_properties(z_generals PROPERTIES OUTPUT_NAME "generalszh${RTS_BUILD_OUTPUT_SUFFIX}")
+    set(rts_output_name generalszh)
 endif()
+set_target_file_info(z_generals
+    OUTPUT_NAME ${rts_output_name}
+    OUTPUT_SUFFIX
+    DESCRIPTION "Game App"
+    ${rts_rc_file}
+    VERSION_HEADERS
+)
 if(RTS_BUILD_GENERALS_ONLINE)
     # GenOnline renames the exe in a deferred call, so the fork's name is put back by one deferred after it.
     get_target_property(_zh_output_name z_generals OUTPUT_NAME)
@@ -35,26 +47,6 @@ target_link_libraries(z_generals PRIVATE
     zi_always
 )
 
-# TODO Originally referred to build host and user, replace with git info perhaps?
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/GeneratedVersion.h
-"#pragma once
-
-#define VERSION_LOCALBUILDNUM 0
-#define VERSION_BUILDUSER \"\"
-#define VERSION_BUILDLOC \"\"
-"
-)
-
-# Based on original binary values for these variables.
-file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/BuildVersion.h
-"#pragma once
-
-#define VERSION_MAJOR 1
-#define VERSION_MINOR 4
-#define VERSION_BUILDNUM 601
-"
-)
-
 if(MSVC)
     target_link_options(z_generals PRIVATE "/NODEFAULTLIB:libci.lib")
 
@@ -67,7 +59,6 @@ endif()
 
 target_include_directories(z_generals PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
-    ${CMAKE_CURRENT_BINARY_DIR}
 )
 
 target_sources(z_generals PRIVATE
@@ -75,7 +66,7 @@ target_sources(z_generals PRIVATE
     WinMain.h
 )
 
-# RC files optional for MinGW builds
+# RTS.RC is optional for MinGW builds
 # Icon: LoadIcon() handles missing resource gracefully (uses default system icon)
 # Manifest: DPI awareness metadata (nice to have but not essential)
 if(MSVC)

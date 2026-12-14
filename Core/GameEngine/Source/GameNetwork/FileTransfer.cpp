@@ -30,10 +30,13 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
+#include "Common/FileSystem.h"
 #include "GameClient/LoadScreen.h"
 #include "GameClient/Shell.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameNetwork/networkutil.h"
+
+#include <Utility/algorithm_adapter.h>
 
 //-------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------
@@ -87,7 +90,7 @@ static Bool doFileTransfer( AsciiString filename, MapTransferLoadScreen *ls, Int
 				if (TheGameInfo->getConstSlot(i)->isHuman() && !TheGameInfo->getConstSlot(i)->hasMap())
 				{
 					Int slotTransferPercent = TheNetwork->getFileTransferProgress(i, filename);
-					fileTransferPercent = min(fileTransferPercent, slotTransferPercent);
+					fileTransferPercent = std::min(slotTransferPercent, fileTransferPercent);
 					progressSum += slotTransferPercent;
 
 					if (slotTransferPercent == 0)
@@ -146,79 +149,46 @@ static Bool doFileTransfer( AsciiString filename, MapTransferLoadScreen *ls, Int
 //-------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------
 
-AsciiString GetBasePathFromPath( AsciiString path )
+static AsciiString GetFileInMapDirectory( const AsciiString &mapPath, const AsciiString &filename )
 {
-	const char *s = getLastPathSeparator(path.str());
-	if (s)
-	{
-		return AsciiString(path.str(), s - path.str());
-	}
-	return AsciiString::TheEmptyString;
+	const char *file = getFileName(mapPath.str());
+	AsciiString path;
+	path.set(mapPath.str(), file - mapPath.str());
+	path.concat(filename);
+	return path;
 }
 
-AsciiString GetBaseFileFromFile( AsciiString fname )
+AsciiString GetPreviewFromMap( const AsciiString &mapPath )
 {
-	const char *s = getExtension(fname.str());
-	if (s)
-	{
-		return AsciiString(fname.str(), s - fname.str());
-	}
-	return AsciiString::TheEmptyString;
+	AsciiString path = mapPath;
+	FileSystem::removeExtension(path);
+	path.concat(".tga");
+	return path;
 }
 
-AsciiString GetPreviewFromMap( AsciiString path )
+AsciiString GetINIFromMap( const AsciiString &path )
 {
-	AsciiString fname = GetBaseFileFromFile(getFileName(path.str()));
-	AsciiString base = GetBasePathFromPath(path);
-
-	AsciiString out;
-	out.format("%s\\%s.tga", base.str(), fname.str());
-	return out;
+	return GetFileInMapDirectory(path, "map.ini");
 }
 
-AsciiString GetINIFromMap( AsciiString path )
+AsciiString GetStrFileFromMap( const AsciiString &path )
 {
-	AsciiString base = GetBasePathFromPath(path);
-
-	AsciiString out;
-	out.format("%s\\map.ini", base.str());
-	return out;
+	return GetFileInMapDirectory(path, "map.str");
 }
 
-AsciiString GetStrFileFromMap( AsciiString path )
+AsciiString GetSoloINIFromMap( const AsciiString &path )
 {
-	AsciiString base = GetBasePathFromPath(path);
-
-	AsciiString out;
-	out.format("%s\\map.str", base.str());
-	return out;
+	return GetFileInMapDirectory(path, "solo.ini");
 }
 
-AsciiString GetSoloINIFromMap( AsciiString path )
+AsciiString GetAssetUsageFromMap( const AsciiString &path )
 {
-	AsciiString base = GetBasePathFromPath(path);
-
-	AsciiString out;
-	out.format("%s\\solo.ini", base.str());
-	return out;
+	return GetFileInMapDirectory(path, "assetusage.txt");
 }
 
-AsciiString GetAssetUsageFromMap( AsciiString path )
+AsciiString GetReadmeFromMap( const AsciiString &path )
 {
-	AsciiString base = GetBasePathFromPath(path);
-
-	AsciiString out;
-	out.format("%s\\assetusage.txt", base.str());
-	return out;
-}
-
-AsciiString GetReadmeFromMap( AsciiString path )
-{
-	AsciiString base = GetBasePathFromPath(path);
-
-	AsciiString out;
-	out.format("%s\\readme.txt", base.str());
-	return out;
+	return GetFileInMapDirectory(path, "readme.txt");
 }
 
 //-------------------------------------------------------------------------------------
@@ -241,7 +211,7 @@ static Int getMapTransferMask(const GameInfo *game)
 struct MapSideFile
 {
 	Int contentsBit;
-	AsciiString (*getPath)(AsciiString mapPath);
+	AsciiString (*getPath)(const AsciiString &mapPath);
 	Bool changesGameData;	///< A player without this file runs a different simulation than the host.
 };
 

@@ -1,5 +1,5 @@
 /*
-**	Command & Conquer Generals(tm)
+**	Command & Conquer Generals Zero Hour(tm)
 **	Copyright 2025 Electronic Arts Inc.
 **
 **	This program is free software: you can redistribute it and/or modify
@@ -63,9 +63,12 @@
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
+
+#include <Utility/algorithm_adapter.h>
 
 static const Real TEE_WIDTH_ADJUSTMENT = 1.03f;
 
@@ -119,6 +122,8 @@ static Int xpSign(const Vector2 &v1, const Vector2 &v2) {
 	return 0;
 }
 
+static Bool s_dynamic = false;
+
 //-----------------------------------------------------------------------------
 //         Private Class
 //-----------------------------------------------------------------------------
@@ -157,8 +162,8 @@ RoadType::~RoadType()
 void RoadType::applyTexture()
 {
  	W3DShaderManager::setTexture(0,m_roadTexture);
-	DX8Wrapper::Set_Index_Buffer(m_indexRoad,0);
-	DX8Wrapper::Set_Vertex_Buffer(m_vertexRoad);
+	Renderer::Set_Index_Buffer(m_indexRoad,0);
+	Renderer::Set_Vertex_Buffer(m_vertexRoad);
 }
 
 
@@ -173,14 +178,14 @@ void RoadType::loadTexture(AsciiString path, Int ID)
 	WW3DAssetManager *pMgr = W3DAssetManager::Get_Instance();
 
 	m_roadTexture = pMgr->Get_Texture(path.str(), MIP_LEVELS_3);
+	//Hack to disable texture reduction
+	//m_roadTexture = pMgr->Get_Texture(path.str(), MIP_LEVELS_3, WW3D_FORMAT_UNKNOWN,true,TextureBaseClass::TEX_REGULAR, false);
 
 	m_roadTexture->Get_Filter().Set_Mip_Mapping( TextureFilterClass::FILTER_TYPE_BEST );
 
 	m_roadTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	m_roadTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 
-	m_vertexRoad=NEW_REF(DX8VertexBufferClass,(DX8_FVF_XYZDUV1,TheGlobalData->m_maxRoadVertex+4,DX8VertexBufferClass::USAGE_DYNAMIC));
-	m_indexRoad=NEW_REF(DX8IndexBufferClass,(TheGlobalData->m_maxRoadIndex+4, DX8IndexBufferClass::USAGE_DYNAMIC));
 	m_numRoadVertices=0;
 	m_numRoadIndices=0;
 
@@ -188,6 +193,23 @@ void RoadType::loadTexture(AsciiString path, Int ID)
 	m_texturePath = path;
 #endif
 	m_uniqueID = ID;
+}
+
+//=============================================================================
+// RoadType allocateBuffers
+//=============================================================================
+/** Creates the vertex and index buffers the first time a map uses this road type. */
+//=============================================================================
+void RoadType::allocateBuffers()
+{
+	if (m_vertexRoad == nullptr)
+	{
+		m_vertexRoad=NEW_REF(DX8VertexBufferClass,(DX8_FVF_XYZDUV1,TheGlobalData->m_maxRoadVertex+4, (s_dynamic?DX8VertexBufferClass::USAGE_DYNAMIC:DX8VertexBufferClass::USAGE_DEFAULT)));
+	}
+	if (m_indexRoad == nullptr)
+	{
+		m_indexRoad=NEW_REF(DX8IndexBufferClass,(TheGlobalData->m_maxRoadIndex+4, (s_dynamic?DX8IndexBufferClass::USAGE_DYNAMIC:DX8IndexBufferClass::USAGE_DEFAULT)));
+	}
 }
 
 #ifdef LOAD_TEST_ASSETS
@@ -214,12 +236,19 @@ void RoadType::loadTestTexture()
 //=============================================================================
 /** Nulls index & vertex data. */
 //=============================================================================
-RoadSegment::RoadSegment()
+RoadSegment::RoadSegment() :
+m_curveRadius(0.0f),
+m_type(SEGMENT),
+m_scale(1.0f),
+m_widthInTexture(1.0f),
+m_uniqueID(0),
+m_visible(false),
+m_numVertex(0),
+m_vb(nullptr),
+m_numIndex(0),
+m_ib(nullptr),
+m_bounds(Vector3(0.0f, 0.0f, 0.0f), 1.0f)
 {
-	m_numVertex = 0;
-	m_vb = nullptr;
-	m_numIndex = 0;
-	m_ib = nullptr;
 }
 
 //=============================================================================
@@ -330,11 +359,12 @@ Int RoadSegment::GetIndices(UnsignedShort *destination_ib, Int numToCopy, Int of
 void RoadSegment::updateSegLighting()
 {
 	Int i;
+	Int borderSizeInLine=TheTerrainRenderObject->getMap()->getBorderSizeInline();
 	for (i=0; i<m_numVertex; i++) {
 		Int x = m_vb[i].x/MAP_XY_FACTOR+0.5;
 		Int y = m_vb[i].y/MAP_XY_FACTOR+0.5;
-		x += TheTerrainRenderObject->getMap()->getBorderSize();
-		y += TheTerrainRenderObject->getMap()->getBorderSize();
+		x += borderSizeInLine;
+		y += borderSizeInLine;
 		m_vb[i].diffuse = (255<<24)|TheTerrainRenderObject->getStaticDiffuse(x, y);
 	}
 }
@@ -782,25 +812,9 @@ void W3DRoadBuffer::loadLit4PtSection(RoadSegment *pRoad, UnsignedShort *ib, Ver
 	if (pRoad->m_uniqueID != m_curUniqueID) {
 		return;
 	}
-	// Throw out segs out of view.
-	if (pRoad->m_pt1.loc.X + pRoad->m_scale/2 < this->m_minX &&
-		pRoad->m_pt2.loc.X + pRoad->m_scale/2 < this->m_minX) {
+	if (!pRoad->m_visible) {
 		return;
 	}
-	if (pRoad->m_pt1.loc.X - pRoad->m_scale/2 > this->m_maxX &&
-		pRoad->m_pt2.loc.X - pRoad->m_scale/2 > this->m_maxX) {
-		return;
-	}
-	// Throw out segs out of view.
-	if (pRoad->m_pt1.loc.Y + pRoad->m_scale/2 < this->m_minY &&
-		pRoad->m_pt2.loc.Y + pRoad->m_scale/2 < this->m_minY) {
-		return;
-	}
-	if (pRoad->m_pt1.loc.Y - pRoad->m_scale/2 > this->m_maxY &&
-		pRoad->m_pt2.loc.Y - pRoad->m_scale/2 > this->m_maxY) {
-		return;
-	}
-
 	Int numLights = 0;
 	const Int maxLights = 8;
 	LightClass *lights[maxLights];
@@ -1237,12 +1251,22 @@ void W3DRoadBuffer::loadRoadsInVertexAndIndexBuffers()
 	UnsignedShort *ib;
 	// Lock the buffers.
 	if (m_roadTypes[m_curRoadType].getIB() == nullptr) {
-		this->m_roadTypes[m_curRoadType].setNumVertices(0);
-		this->m_roadTypes[m_curRoadType].setNumIndices(0);
-		return;
+		Bool used = false;
+		for (Int i=0; i<m_numRoads; i++) {
+			if (m_roads[i].m_uniqueID == m_curUniqueID) {
+				used = true;
+				break;
+			}
+		}
+		if (!used) {
+			this->m_roadTypes[m_curRoadType].setNumVertices(0);
+			this->m_roadTypes[m_curRoadType].setNumIndices(0);
+			return;
+		}
+		m_roadTypes[m_curRoadType].allocateBuffers();
 	}
-	DX8IndexBufferClass::WriteLockClass lockIdxBuffer(m_roadTypes[m_curRoadType].getIB());
-	DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_roadTypes[m_curRoadType].getVB());
+	DX8IndexBufferClass::WriteLockClass lockIdxBuffer(m_roadTypes[m_curRoadType].getIB(), s_dynamic?D3DLOCK_DISCARD:0);
+	DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_roadTypes[m_curRoadType].getVB(), s_dynamic?D3DLOCK_DISCARD:0);
 	vb=(VertexFormatXYZDUV1*)lockVtxBuffer.Get_Vertex_Array();
 	ib = lockIdxBuffer.Get_Index_Array();
 	// Add to the index buffer & vertex buffer.
@@ -1263,6 +1287,49 @@ void W3DRoadBuffer::loadRoadsInVertexAndIndexBuffers()
 }
 
 //=============================================================================
+// W3DRoadBuffer::visibilityChanged
+//=============================================================================
+/** Returns true if any road segment's visibility changed. */
+//=============================================================================
+Bool W3DRoadBuffer::visibilityChanged(const IRegion2D &bounds)
+{
+	if ( !m_initialized) {
+		return false;
+	}
+	Bool visChanged = false;
+	Int curRoad;
+	// Do road segments.
+	for (curRoad=0; curRoad<m_numRoads; curRoad++) {
+		Bool curVis = m_roads[curRoad].m_visible;
+		Bool newVis = true;
+		Real halfScale = m_roads[curRoad].m_scale/2;
+		// Throw out segs out of view.
+		if (m_roads[curRoad].m_pt1.loc.X + halfScale < bounds.lo.x &&
+			m_roads[curRoad].m_pt2.loc.X + halfScale < bounds.lo.x) {
+			newVis = false;
+		}
+		if (m_roads[curRoad].m_pt1.loc.X - halfScale > bounds.hi.x &&
+			m_roads[curRoad].m_pt2.loc.X - halfScale > bounds.hi.x) {
+			newVis = false;
+		}
+		// Throw out segs out of view.
+		if (m_roads[curRoad].m_pt1.loc.Y + halfScale < bounds.lo.y &&
+			m_roads[curRoad].m_pt2.loc.Y + halfScale < bounds.lo.y) {
+			newVis = false;
+		}
+		if (m_roads[curRoad].m_pt1.loc.Y - halfScale > bounds.hi.y &&
+			m_roads[curRoad].m_pt2.loc.Y - halfScale > bounds.hi.y) {
+			newVis = false;
+		}
+		if (newVis != curVis) {
+			visChanged = true;
+		}
+		m_roads[curRoad].m_visible = newVis;
+	}
+	return visChanged;
+}
+
+//=============================================================================
 // W3DRoadBuffer::loadLitRoadsInVertexAndIndexBuffers
 //=============================================================================
 /** Loads the roads into the vertex buffer for drawing. */
@@ -1277,6 +1344,11 @@ void W3DRoadBuffer::loadLitRoadsInVertexAndIndexBuffers(RefRenderObjListIterator
 	VertexFormatXYZDUV1 *vb;
 	UnsignedShort *ib;
 	// Lock the buffers.
+	if (m_roadTypes[m_curRoadType].getIB() == nullptr) {
+		this->m_roadTypes[m_curRoadType].setNumVertices(0);
+		this->m_roadTypes[m_curRoadType].setNumIndices(0);
+		return;
+	}
 	DX8IndexBufferClass::WriteLockClass lockIdxBuffer(m_roadTypes[m_curRoadType].getIB());
 	DX8VertexBufferClass::WriteLockClass lockVtxBuffer(m_roadTypes[m_curRoadType].getVB());
 	vb=(VertexFormatXYZDUV1*)lockVtxBuffer.Get_Vertex_Array();
@@ -1309,22 +1381,7 @@ void W3DRoadBuffer::loadRoadSegment(UnsignedShort *ib, VertexFormatXYZDUV1 *vb, 
 	if (pRoad->m_uniqueID != m_curUniqueID) {
 		return;
 	}
-	// Throw out segs out of view.
-	if (pRoad->m_pt1.loc.X + pRoad->m_scale/2 < this->m_minX &&
-		pRoad->m_pt2.loc.X + pRoad->m_scale/2 < this->m_minX) {
-		return;
-	}
-	if (pRoad->m_pt1.loc.X - pRoad->m_scale/2 > this->m_maxX &&
-		pRoad->m_pt2.loc.X - pRoad->m_scale/2 > this->m_maxX) {
-		return;
-	}
-	// Throw out segs out of view.
-	if (pRoad->m_pt1.loc.Y + pRoad->m_scale/2 < this->m_minY &&
-		pRoad->m_pt2.loc.Y + pRoad->m_scale/2 < this->m_minY) {
-		return;
-	}
-	if (pRoad->m_pt1.loc.Y - pRoad->m_scale/2 > this->m_maxY &&
-		pRoad->m_pt2.loc.Y - pRoad->m_scale/2 > this->m_maxY) {
+	if (!pRoad->m_visible) {
 		return;
 	}
 	Int curVertex = m_curNumRoadVertices;
@@ -1482,7 +1539,16 @@ static Bool warnSegments = true;
 //=============================================================================
 void W3DRoadBuffer::addMapObject(RoadSegment *pRoad, Bool updateTheCounts)
 {
+#if defined(GENONLINE)
+#if defined(GENONLINE)
+	if (m_roads == nullptr)
+	{
+		allocateRoadBuffers();
+	}
+#endif
+#else
 
+#endif
 	RoadSegment cur = *pRoad;
 	Vector2 loc1, loc2;
 	loc1 = cur.m_pt1.loc;
@@ -2016,9 +2082,9 @@ Bool W3DRoadBuffer::insertY(Vector2 loc, Int index1, Real scale)
 	const Real cos30 = 0.866f;
 	const Real cos45 = 0.707f;
 
-	if (dot12 < (-cos30)) return false; // Too close to a straigh line, do a straight side tee.
-	if (dot13 < (-cos30)) return false; // Too close to a straigh line, do a straight side tee.
-	if (dot32 < (-cos30)) return false; // Too close to a straigh line, to a straight side tee.
+	if (dot12 < (-cos30)) return false; // Too close to a straight line, do a straight side tee.
+	if (dot13 < (-cos30)) return false; // Too close to a straight line, do a straight side tee.
+	if (dot32 < (-cos30)) return false; // Too close to a straight line, to a straight side tee.
 
 
 
@@ -2755,8 +2821,10 @@ void W3DRoadBuffer::insertCrossTypeJoins()
 
 
 		Real nu; // not used.
+		// A near-parallel join line meets the road edge far away and would stretch the join across the map.
+		const Real maxJoinDist = 2.0f * m_roads[i].m_scale * m_roads[i].m_widthInTexture;
 		Vector2 top = m_roads[i].m_pt1.top;
-		if (joinLine.Find_Intersection(roadLine, &pInt1, &nu, &pInt2, &nu) ) {
+		if (joinLine.Find_Intersection(roadLine, &pInt1, &nu, &pInt2, &nu) && Vector3::Distance(pInt1, vLoc1) < maxJoinDist) {
 			if (isPt1) {
 				m_roads[i].m_pt1.top.Set(pInt1.X, pInt1.Y);
 				top = m_roads[i].m_pt1.top;
@@ -2771,7 +2839,7 @@ void W3DRoadBuffer::insertCrossTypeJoins()
 		v2.Set(p2.X, p2.Y, 0);
 		roadLine.Set(v1,v2);
 		Vector2 bottom = m_roads[i].m_pt1.bottom;
-		if (joinLine.Find_Intersection(roadLine, &pInt1, &nu, &pInt2, &nu) ) {
+		if (joinLine.Find_Intersection(roadLine, &pInt1, &nu, &pInt2, &nu) && Vector3::Distance(pInt1, vLoc1) < maxJoinDist) {
 			if (isPt1) {
 				m_roads[i].m_pt1.bottom.Set(pInt1.X, pInt1.Y);
 				bottom = m_roads[i].m_pt1.bottom;
@@ -2840,7 +2908,7 @@ void W3DRoadBuffer::miter(Int ndx1, Int ndx2)
 //=============================================================================
 // W3DRoadBuffer::insertCurveSegmentAt
 //=============================================================================
-/** Insertes curves at the corner of 2 segments. */
+/** Inserts curves at the corner of 2 segments. */
 //=============================================================================
 void W3DRoadBuffer::insertCurveSegmentAt(Int ndx1, Int ndx2)
 {
@@ -3046,6 +3114,7 @@ W3DRoadBuffer::W3DRoadBuffer()	:
 	m_roads(nullptr),
 	m_numRoads(0),
 	m_initialized(false),
+	m_relitBuffers(false),
 	m_map(nullptr),
 #ifdef LOAD_TEST_ASSETS
 	m_maxUID(0),
@@ -3089,7 +3158,10 @@ void W3DRoadBuffer::allocateRoadBuffers()
 	m_maxRoadSegments = TheGlobalData->m_maxRoadSegments;
 	m_maxRoadVertex = TheGlobalData->m_maxRoadVertex;
 	m_maxRoadIndex = TheGlobalData->m_maxRoadIndex;
-	m_maxRoadTypes = TheGlobalData->m_maxRoadTypes;
+	// TheSuperHackers @bugfix Jaredl-Dev 27/11/2026 Ensure m_maxRoadTypes fits all roads defined in Roads.ini.
+	m_maxRoadTypes = std::max(TheTerrainRoads->roadCount(), TheGlobalData->m_maxRoadTypes);
+
+	TerrainRoadType *road;
 
 #ifdef LOAD_TEST_ASSETS
 	m_maxRoadTypes+=4;
@@ -3101,7 +3173,6 @@ void W3DRoadBuffer::allocateRoadBuffers()
 	m_roadTypes = MSGNEW("RoadBuffer") RoadType[m_maxRoadTypes];
 
 	// load roads from INI
-	TerrainRoadType *road;
 	i = 0;
 	for( road = TheTerrainRoads->firstRoad(); road; road = TheTerrainRoads->nextRoad( road ) )
 	{
@@ -3148,6 +3219,8 @@ void W3DRoadBuffer::clearAllRoads()
 	if (m_roadTypes)
 	for (i=0; i<m_maxRoadTypes; i++) {
 		m_roadTypes[i].setStacking(0); // Reset stacking orders
+		m_roadTypes[i].setNumVertices(0);
+		m_roadTypes[i].setNumIndices(0);
 	}
 }
 //=============================================================================
@@ -3193,11 +3266,43 @@ void W3DRoadBuffer::loadRoads()
 //=============================================================================
 void W3DRoadBuffer::updateLighting()
 {
+	/*
+	CRASH FIX: Kris Morness
+	When the player alt-tabs out of the game, m_roads is freed up, but when the other player
+	places a structure in this area, the terrain gets flattened and calls this code, and BOOM!
+
+	Submitted By:   	Lee, Pei
+	Date Submitted: 	08/21/03 18:47:25
+	Found:
+	When playing a 2 player game both as USA-based armies, if one of the players uses Satellite Spy to reveal an area not yet reveal by either player then Alt-Tab's out, and then the enemy send a dozer over to build some structure in the previously revealed area, then the game will crash to desktop for the player who Alt-Tab'd.
+
+	Steps to reproduce:
+	- Play a 2 player network game with both player being USA.
+		(Not sure if this will happen if the players are of different USA-based armies)
+	- Have the victim reveal an area that is not yet reveal to either player.
+	- Wait until the area has been shrouded again. (Not sure if required)
+	- Have the victim Alt-Tab.
+	- Have the remaining player then send a dozer to build a Cold Fusion Reactor in the area
+		previously revealed by the other player's Spy Satellite.  (Not sure if it has to be Cold Fusion
+		Reactor.)
+
+	Result:
+	As soon as the fence is set up, the player who Alt-tab'd would get Zero Hour crashing to desktop with Serious Error occurred.
+	*/
+	if( !m_roads )
+	{
+		return;
+	}
 	Int curRoad;
 	// Do road segments.
 	for (curRoad=0; curRoad<m_numRoads; curRoad++) {
 		m_roads[curRoad].updateSegLighting();
 	}
+	m_updateBuffers = true;
+	// The new lighting only lives in our own copy of the vertices so far. Nothing moved in or out of
+	// view, so the visibility test below would decide there was no work to do and the roads would
+	// keep drawing with the colors already in the vertex buffer.
+	m_relitBuffers = true;
 }
 
 //=============================================================================
@@ -3210,6 +3315,43 @@ void W3DRoadBuffer::updateCenter()
 	m_updateBuffers = true;
 }
 
+// A road type draws its visible segments at once, so it takes the ground lights reaching any of them, most important first.
+static void Pick_Road_Lights(RoadSegment *roads, Int numRoads, Int uniqueID, std::vector<Int> &lights)
+{
+	static std::vector<Bool> reached;
+	const Int count = W3DShaderManager::getPixelLightCount();
+	lights.clear();
+	reached.assign(count, FALSE);
+	for (Int road = 0; road < numRoads && count > 0; road++)
+	{
+		if (roads[road].m_uniqueID != uniqueID || !roads[road].m_visible)
+		{
+			continue;
+		}
+		const SphereClass &bounds = roads[road].getBounds();
+		static std::vector<Int> nearby;
+		W3DShaderManager::gatherPixelLights(bounds.Center.X - bounds.Radius, bounds.Center.Y - bounds.Radius,
+			bounds.Center.X + bounds.Radius, bounds.Center.Y + bounds.Radius, nearby);
+		for (size_t candidate = 0; candidate < nearby.size(); candidate++)
+		{
+			const Int index = nearby[candidate];
+			const W3DShaderManager::PixelLight &light = W3DShaderManager::getPixelLight(index);
+			const Real reach = light.outerRadius + bounds.Radius;
+			if (!reached[index] && !light.objectsOnly && (light.position - bounds.Center).Length2() < reach * reach)
+			{
+				reached[index] = TRUE;
+			}
+		}
+	}
+	for (Int index = 0; index < count; index++)
+	{
+		if (reached[index])
+		{
+			lights.push_back(index);
+		}
+	}
+}
+
 //=============================================================================
 // W3DRoadBuffer::drawRoads
 //=============================================================================
@@ -3218,10 +3360,21 @@ void W3DRoadBuffer::updateCenter()
 void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, TextureClass *noiseTexture, Bool wireframe,
 															Int minX, Int maxX, Int minY, Int maxY, RefRenderObjListIterator *pDynamicLightsIterator)
 {
-	m_minX = minX*MAP_XY_FACTOR;
-	m_maxX = maxX*MAP_XY_FACTOR;
-	m_minY = minY*MAP_XY_FACTOR;
-	m_maxY = maxY*MAP_XY_FACTOR;
+	IRegion2D bounds;
+	bounds.lo.x = minX*MAP_XY_FACTOR;
+	bounds.hi.x = maxX*MAP_XY_FACTOR;
+	bounds.lo.y = minY*MAP_XY_FACTOR;
+	bounds.hi.y = maxY*MAP_XY_FACTOR;
+
+#define NO_TEST_CULL 1
+#ifdef TEST_CULL
+	bounds.lo.x += 32*MAP_XY_FACTOR;
+	bounds.hi.x -= 32*MAP_XY_FACTOR;
+#endif
+#define noLOG_STATS
+#ifdef LOG_STATS
+	Int polys = 0;
+#endif
 
 	Int i;
 
@@ -3233,8 +3386,8 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	}
 	Int stacking;
 	W3DShaderManager::ShaderTypes st=W3DShaderManager::ST_ROAD_BASE; //set default shader
-	if (cloudTexture)
-	{	st=W3DShaderManager::ST_ROAD_BASE_NOISE1;
+	if (cloudTexture) {
+		st=W3DShaderManager::ST_ROAD_BASE_NOISE1;
 		if (noiseTexture)
 			st=W3DShaderManager::ST_ROAD_BASE_NOISE12;
 	}
@@ -3249,6 +3402,16 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	W3DShaderManager::setTexture(1,cloudTexture);	//cloud
 	W3DShaderManager::setTexture(2,noiseTexture);	//noise/lightmap
 
+
+	Bool loadBuffers = false;
+	if (m_updateBuffers) {
+		if (visibilityChanged(bounds) || m_relitBuffers) {
+			loadBuffers = true;
+		}
+	}
+	m_updateBuffers = false;
+	m_relitBuffers = false;
+
 	for (stacking=0; stacking <= maxStacking; stacking++) {
 		for (i=0; i<m_maxRoadTypes; i++) {
 			if (stacking != m_roadTypes[i].getStacking()) {
@@ -3256,35 +3419,45 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 			}
 			m_curUniqueID = m_roadTypes[i].getUniqueID();
 			m_curRoadType = i;
-			loadRoadsInVertexAndIndexBuffers();
+			if (loadBuffers) loadRoadsInVertexAndIndexBuffers();
 			if (m_roadTypes[i].getNumIndices() == 0) continue;
 			if (wireframe) {
 				m_roadTypes[i].applyTexture();
-				DX8Wrapper::Set_Texture(0,nullptr);
-				DX8Wrapper::Set_Shader(detailShader); // shows clipping.
+				Renderer::Set_Texture(0,nullptr);
 			} else {
 				m_roadTypes[i].applyTexture();
 			}
 	#ifdef RTS_DEBUG
 			//DX8Wrapper::Set_Shader(detailShader); // shows clipping.
 	#endif
+			static std::vector<Int> lights;
+			Pick_Road_Lights(m_roads, m_numRoads, m_curUniqueID, lights);
 			for (Int pass=0; pass < devicePasses; pass++)
 			{
 				if (!wireframe)
 		 			W3DShaderManager::setShader(st, pass);
+				W3DShaderManager::setDrawPixelLights(lights.empty() ? nullptr : &lights[0], (Int)lights.size());
 				//Draw all this road type.
-				DX8Wrapper::Draw_Triangles(	0, m_roadTypes[i].getNumIndices()/3, 0,	m_roadTypes[i].getNumVertices());
+				Renderer::Draw_Triangles(	0, m_roadTypes[i].getNumIndices()/3, 0,	m_roadTypes[i].getNumVertices());
+#ifdef LOG_STATS
+				polys += m_roadTypes[i].getNumIndices()/3;
+#endif
 			}
 
 			if (!wireframe)	//shader was applied at least once?
  				W3DShaderManager::resetShader(st);
 		}
 	}
+#ifdef LOG_STATS
+	if (loadBuffers) {
+		DEBUG_LOG(("Road poly count %d", polys));
+	}
+#endif
 
 #if 0
 	// Need to use a separate set of index & vertex buffers for this.  jba.
-	DX8Wrapper::Set_Index_Buffer(nullptr,0);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr,0);
+	Renderer::Set_Vertex_Buffer(nullptr);
 	if (pDynamicLightsIterator) {
 		for (i=0; i<m_maxRoadTypes; i++) {
 			m_curRoadType = i;
@@ -3293,16 +3466,16 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 			loadLitRoadsInVertexAndIndexBuffers(pDynamicLightsIterator);
 			if (this->m_curNumRoadIndices == 0) continue;
 			if (wireframe) {
-					DX8Wrapper::Set_Texture(0,nullptr);
+					Renderer::Set_Texture(0,nullptr);
 			} else {
 				m_roadTypes[i].applyTexture();
 				if (cloudTexture) {
-					DX8Wrapper::Set_Texture(1,cloudTexture);
+					Renderer::Set_Texture(1,cloudTexture);
 				}
 			}
-			DX8Wrapper::Set_Shader(detailAlphaShader);
+			Renderer::Set_Shader(detailAlphaShader);
 			//Draw all the roads.
-			DX8Wrapper::Draw_Triangles(	0, m_curNumRoadIndices/3, 0,	m_curNumRoadVertices);
+			Renderer::Draw_Triangles(	0, m_curNumRoadIndices/3, 0,	m_curNumRoadVertices);
 		}
 	}
 #endif

@@ -838,7 +838,7 @@ void DisconnectManager::sendKeepAlive(ConnectionManager *conMgr) {
 #if defined(GENONLINE)
 		conMgr->sendLocalCommandDirect(msg, AllSlotsMask() ^ (1 << msg->getPlayerID()));
 #else
-		conMgr->sendLocalCommandDirect(msg, 0xff ^ (1 << msg->getPlayerID()));
+		conMgr->sendLocalCommandDirect(msg, ALL_SLOTS ^ (1 << msg->getPlayerID()));
 #endif
 		msg->detach();
 
@@ -1030,7 +1030,7 @@ void DisconnectManager::sendVoteCommand(Int slot, ConnectionManager *conMgr) {
 #if defined(GENONLINE)
 	conMgr->sendLocalCommandDirect(msg, AllSlotsMask() & ~(1 << conMgr->getLocalPlayerID()));
 #else
-	conMgr->sendLocalCommandDirect(msg, 0xff & ~(1 << conMgr->getLocalPlayerID()));
+	conMgr->sendLocalCommandDirect(msg, ALL_SLOTS & ~(1 << conMgr->getLocalPlayerID()));
 #endif
 
 	msg->detach();

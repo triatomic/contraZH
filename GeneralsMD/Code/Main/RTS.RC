@@ -1,3 +1,8 @@
+// GenOnline builds compile their own version resource.
+#if !defined(GENONLINE)
+#include "FileInfo.rc"
+#endif
+
 //Microsoft Developer Studio generated resource script.
 //
 #include "resource.h"

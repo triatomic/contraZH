@@ -94,7 +94,7 @@ public:
 	void sendLocalCommand(NetCommandMsg *msg, SlotMaskType relay = AllSlotsMask());		///< Send command to the players specified in the relay, goes through packet router.
 	void sendLocalCommandDirect(NetCommandMsg *msg, SlotMaskType relay);		///< Send command directly to the players specified, doesn't go through packet router.
 #else
-	void sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay = 0xff);		///< Send command to the players specified in the relay, goes through packet router.
+	void sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay = ALL_SLOTS);		///< Send command to the players specified in the relay, goes through packet router.
 	void sendLocalCommandDirect(NetCommandMsg *msg, UnsignedByte relay);		///< Send command directly to the players specified, doesn't go through packet router.
 #endif
 	void sendLocalGameMessage(GameMessage *msg, UnsignedInt frame);

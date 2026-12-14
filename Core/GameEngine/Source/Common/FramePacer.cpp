@@ -32,6 +32,8 @@
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/NetworkInterface.h"
 
+#include <Utility/algorithm_adapter.h>
+
 #include "WW3D2/ww3d.h"
 
 
@@ -93,7 +95,7 @@ void FramePacer::update()
 		}
 		else
 		{
-			m_logicFramePhase = min(1.0f, m_logicFramePhase + timeScale);
+			m_logicFramePhase = std::min(m_logicFramePhase + timeScale, 1.0f);
 		}
 	}
 }
@@ -354,7 +356,7 @@ Real FramePacer::getActualLogicTimeScaleOverFpsRatio(LogicTimeQueryFlags flags) 
 	}
 #endif
 	// Clamps ratio to min 1, because the logic frame rate is currently capped by the render frame rate.
-	return min(1.0f, (Real)getActualLogicTimeScaleFps(flags) / getUpdateFps());
+	return std::min((Real)getActualLogicTimeScaleFps(flags) / getUpdateFps(), 1.0f);
 }
 
 Real FramePacer::getLogicTimeStepSeconds(LogicTimeQueryFlags flags) const

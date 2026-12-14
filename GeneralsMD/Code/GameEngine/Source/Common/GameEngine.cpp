@@ -133,6 +133,8 @@
 
 #include "Common/version.h"
 
+#include <Utility/algorithm_adapter.h>
+
 #if defined(GENONLINE)
 #include "../GenOnlineDefines.h"
 
@@ -894,11 +896,7 @@ void GameEngine::init()
 		//
 		if (TheMapCache && TheGlobalData->m_shellMapOn)
 		{
-			AsciiString lowerName = TheGlobalData->m_shellMapName;
-			lowerName.toLower();
-
-			MapCache::const_iterator it = TheMapCache->find(lowerName);
-			if (it == TheMapCache->end())
+			if (TheMapCache->findMap(TheGlobalData->m_shellMapName) == nullptr)
 			{
 				TheWritableGlobalData->m_shellMapOn = FALSE;
 			}
@@ -1072,10 +1070,10 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 		// one drawn frame credits up to the catch-up frames of the quality level and the catch-up loop spends the rest
 		// the bound only holds a backlog the loop could not spend and never applies at 1
 		const Real maxCredit = targetFrameTime * catchUpFrames;
-		m_logicTimeAccumulator = min(m_logicTimeAccumulator + min(TheFramePacer->getUpdateTime(), maxCredit), maxCredit + targetFrameTime);
+		m_logicTimeAccumulator = std::min(maxCredit + targetFrameTime, m_logicTimeAccumulator + std::min(maxCredit, TheFramePacer->getUpdateTime()));
 		m_logicDecoupled = TRUE;
 #else
-		m_logicTimeAccumulator += min(TheFramePacer->getUpdateTime(), targetFrameTime);
+		m_logicTimeAccumulator += std::min(targetFrameTime, TheFramePacer->getUpdateTime());
 #endif
 
 		Bool step = false;

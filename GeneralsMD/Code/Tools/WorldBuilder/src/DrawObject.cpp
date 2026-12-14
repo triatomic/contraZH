@@ -3580,13 +3580,13 @@ if (_skip_drawobject_render) {
 		m_lineRenderer->Enable_Texturing(FALSE);
 	}
 
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
-	DX8Wrapper::Set_Material(m_vertexMaterialClass);
-	DX8Wrapper::Set_Shader(m_shaderClass);
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Material(m_vertexMaterialClass);
+	Renderer::Set_Shader(m_shaderClass);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Index_Buffer(m_indexBuffer,0);
+	Renderer::Apply_Render_State_Changes();
 	Int count=0;
 	Int i;
 	bool linesToRender = false;
@@ -3596,7 +3596,7 @@ if (_skip_drawobject_render) {
 		curHighlight = 0;
 	}
 	m_waterDrawObject->update();
-	DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile1);
+	Renderer::Set_Vertex_Buffer(m_vertexBufferTile1);
   if (m_drawObjects || m_drawWaypoints || m_drawBoundingBoxes || m_drawSightRanges || m_drawWeaponRanges || m_drawSoundRanges || m_drawTestArtHighlight || m_drawObjectsSelected || m_playingSoundFeedback) {
 		//Apply the shader and material
 
@@ -3765,13 +3765,13 @@ if (_skip_drawobject_render) {
 					rememberLastSettingVB1 = setting;
 					updateVB(m_vertexBufferTile1, settingColor, doArrow, doDiamond);
 				}
-				DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile1);
+				Renderer::Set_Vertex_Buffer(m_vertexBufferTile1);
 			} else {
 				if (setting != rememberLastSettingVB2) {
 					rememberLastSettingVB2 = setting;
 					updateVB(m_vertexBufferTile2, settingColor, doArrow, doDiamond);
 				}
-				DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile2);
+				Renderer::Set_Vertex_Buffer(m_vertexBufferTile2);
 			}
 			
 
@@ -3790,9 +3790,9 @@ if (_skip_drawobject_render) {
 
 			Renderer::Set_Transform(RenderTransform_World,tm);
 			if (isTree) {
-				DX8Wrapper::Draw_Triangles(	NUM_TRI*3,polyCount, 0,	(m_numTriangles*3));
+				Renderer::Draw_Triangles(	NUM_TRI*3,polyCount, 0,	(m_numTriangles*3));
 			} else {
-				DX8Wrapper::Draw_Triangles(	0,polyCount, 0,	(m_numTriangles*3));
+				Renderer::Draw_Triangles(	0,polyCount, 0,	(m_numTriangles*3));
 			}
 
 			count++;
@@ -3806,11 +3806,11 @@ if (_skip_drawobject_render) {
 	}
 #else
 	if (m_drawPolygonAreas) {
- 		DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferWater);
+ 		Renderer::Set_Vertex_Buffer(m_vertexBufferWater);
 		Int selected;
 		for (selected = 0; selected < 2; selected++) {
 			for (PolygonTrigger *pTrig=PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext()) {
-				DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
+				Renderer::Set_Index_Buffer(m_indexBuffer,0);
 				if (!pTrig->getShouldRender()) continue;
 				Bool polySelected = PolygonTool::isSelected(pTrig);
 				if (polySelected && !selected) continue;
@@ -3836,10 +3836,10 @@ if (_skip_drawobject_render) {
 					}
 					if (count&1) {
 						updateVB(m_vertexBufferTile1, color, ARROW, DIAMOND);
-						DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile1);
+						Renderer::Set_Vertex_Buffer(m_vertexBufferTile1);
 					} else {
 						updateVB(m_vertexBufferTile2, color, ARROW, DIAMOND);
-						DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile2);
+						Renderer::Set_Vertex_Buffer(m_vertexBufferTile2);
 					}
 					count++;
 
@@ -3852,20 +3852,20 @@ if (_skip_drawobject_render) {
 						polyCount -= NUM_ARROW_TRI+NUM_SELECT_TRI;
 					}
 
-					DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
+					Renderer::Set_Index_Buffer(m_indexBuffer,0);
 					Renderer::Set_Transform(RenderTransform_World,tm);
-					DX8Wrapper::Draw_Triangles(	0,polyCount, 0,	(m_numTriangles*3));
+					Renderer::Draw_Triangles(	0,polyCount, 0,	(m_numTriangles*3));
 				}
 				Renderer::Set_Transform(RenderTransform_World,Transform);
-				DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile1);
+				Renderer::Set_Vertex_Buffer(m_vertexBufferTile1);
 				updatePolygonVB(pTrig, polySelected, polySelected && PolygonTool::isSelectedOpen());
- 				DX8Wrapper::Set_Vertex_Buffer(m_vertexFeedback);
+ 				Renderer::Set_Vertex_Buffer(m_vertexFeedback);
 				if (m_feedbackIndexCount>0) {
-					DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
-					DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
+					Renderer::Set_Index_Buffer(m_indexFeedback,0);
+					Renderer::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 				}
 			}
-			DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
+			Renderer::Set_Index_Buffer(m_indexBuffer,0);
 		}
 	}
 #endif
@@ -3889,10 +3889,10 @@ if (_skip_drawobject_render) {
 			const Int GREEN = 0x00FF00; // GREEN in BGR.
 			if (count&1) {
 				updateVB(m_vertexBufferTile1, GREEN, true, false, false);
-				DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile1);
+				Renderer::Set_Vertex_Buffer(m_vertexBufferTile1);
 			} else {
 				updateVB(m_vertexBufferTile2, GREEN, true, false, false);
-				DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferTile2);
+				Renderer::Set_Vertex_Buffer(m_vertexBufferTile2);
 			}
 			count++;
 // ok to here.
@@ -3907,26 +3907,26 @@ if (_skip_drawobject_render) {
 
 #if 1
 			Renderer::Set_Transform(RenderTransform_World,tmXX);
-			DX8Wrapper::Draw_Triangles(	0,polyCountA, 0,	(m_numTriangles*3));
+			Renderer::Draw_Triangles(	0,polyCountA, 0,	(m_numTriangles*3));
 #endif
 
 		}
 	}
 
-	DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
- 	DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferWater);
+	Renderer::Set_Index_Buffer(m_indexBuffer,0);
+ 	Renderer::Set_Vertex_Buffer(m_vertexBufferWater);
 	Renderer::Set_Transform(RenderTransform_World,Transform);
 
 	if (m_drawWaypoints) {
 		WBPerfScope perfWaypoints("waypoints");
 		updateWaypointVB(rinfo);
 		if (m_feedbackIndexCount>0) {
- 			DX8Wrapper::Set_Vertex_Buffer(m_vertexFeedback);
-			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
-			DX8Wrapper::Set_Shader(m_shaderClass);
-			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
-			DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
- 			DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferWater);
+ 			Renderer::Set_Vertex_Buffer(m_vertexFeedback);
+			Renderer::Set_Index_Buffer(m_indexFeedback,0);
+			Renderer::Set_Shader(m_shaderClass);
+			Renderer::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
+			Renderer::Set_Index_Buffer(m_indexBuffer,0);
+ 			Renderer::Set_Vertex_Buffer(m_vertexBufferWater);
 		}
 	}
 
@@ -3942,7 +3942,7 @@ if (_skip_drawobject_render) {
 			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
 			DX8Wrapper::Set_Shader(m_shaderClass);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE,D3DFILL_SOLID);	// we want a solid ramp
+			Renderer::Set_Fill_Mode(RenderFillMode_Solid);	// we want a solid ramp
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);				// disable lighting
 			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 		}
@@ -3968,7 +3968,7 @@ if (_skip_drawobject_render) {
 			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
 			DX8Wrapper::Set_Shader(m_shaderClass);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE,D3DFILL_SOLID);
+			Renderer::Set_Fill_Mode(RenderFillMode_Solid);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);
 			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 
@@ -3992,7 +3992,7 @@ if (_skip_drawobject_render) {
 			DX8Wrapper::Set_Index_Buffer(m_indexFeedback, 0);
 			DX8Wrapper::Set_Shader(m_shaderClass);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE, D3DFILL_SOLID);
+			Renderer::Set_Fill_Mode(RenderFillMode_Solid);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);
 			DX8Wrapper::Draw_Triangles(0, m_feedbackIndexCount / 3, 0, m_feedbackVertexCount);
 
@@ -4008,7 +4008,7 @@ if (_skip_drawobject_render) {
  			DX8Wrapper::Set_Vertex_Buffer(m_vertexFeedback);
 			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
 			DX8Wrapper::Set_Shader(SC_OPAQUE_Z);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE,D3DFILL_WIREFRAME);	// we want a solid ramp
+			Renderer::Set_Fill_Mode(RenderFillMode_Wireframe);	// we want a solid ramp
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);				// disable lighting
 			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 		}
@@ -4029,7 +4029,7 @@ if (_skip_drawobject_render) {
 			// though its verts already sit at water height.
 			DX8Wrapper::Set_Shader(SC_OPAQUE);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE, D3DFILL_SOLID); // or D3DFILL_WIREFRAME if you prefer
+			Renderer::Set_Fill_Mode(RenderFillMode_Solid); // or D3DFILL_WIREFRAME if you prefer
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);
 			DX8Wrapper::Draw_Triangles(0, m_feedbackIndexCount / 3, 0, m_feedbackVertexCount);
 		}
@@ -4042,25 +4042,25 @@ if (_skip_drawobject_render) {
 			DX8Wrapper::Set_Vertex_Buffer(m_vertexFeedback);
 			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
 			DX8Wrapper::Set_Shader(SC_OPAQUE_Z);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE,D3DFILL_WIREFRAME);
+			Renderer::Set_Fill_Mode(RenderFillMode_Wireframe);
 			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 		}
 	} else if (m_meshFeedback) {
 		updateMeshVB();
 		if (m_feedbackIndexCount>0) {
- 			DX8Wrapper::Set_Vertex_Buffer(m_vertexFeedback);
-			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
-			DX8Wrapper::Set_Shader(SC_OPAQUE_Z);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE,D3DFILL_WIREFRAME);
-			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
+ 			Renderer::Set_Vertex_Buffer(m_vertexFeedback);
+			Renderer::Set_Index_Buffer(m_indexFeedback,0);
+			Renderer::Set_Shader(SC_OPAQUE_Z);
+			Renderer::Set_Fill_Mode(RenderFillMode_Wireframe);
+			Renderer::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 		}
 	} else if (m_toolWantsFeedback && !m_disableFeedback) {
 		updateFeedbackVB();
 		if (m_feedbackIndexCount>0) {
- 			DX8Wrapper::Set_Vertex_Buffer(m_vertexFeedback);
-			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
-			DX8Wrapper::Set_Shader(ShaderClass::_PresetAlpha2DShader);
-			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
+ 			Renderer::Set_Vertex_Buffer(m_vertexFeedback);
+			Renderer::Set_Index_Buffer(m_indexFeedback,0);
+			Renderer::Set_Shader(ShaderClass::_PresetAlpha2DShader);
+			Renderer::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 		}
 	}
 #endif
@@ -4209,7 +4209,7 @@ if (_skip_drawobject_render) {
 		}
 
 		if (overlayTex != NULL) {
-			DX8Wrapper::Set_Texture(0, overlayTex);
+			Renderer::Set_Texture(0, overlayTex);
 
 			// Flush the shader/texture changes to the device FIRST, then override the
 			// stage-0 state below. _PresetAlpha2DShader uses GRADIENT_DISABLE, which
@@ -4219,7 +4219,7 @@ if (_skip_drawobject_render) {
 			// ARG2=DIFFUSE); since the PNG is loaded as A8R8G8B8 (texAlpha=255), the
 			// blend source alpha becomes exactly our opacity byte. Done after the
 			// flush so the shader's own apply doesn't clobber these.
-			DX8Wrapper::Apply_Render_State_Changes();
+			Renderer::Apply_Render_State_Changes();
 
 			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
 			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
@@ -4233,8 +4233,8 @@ if (_skip_drawobject_render) {
 			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, texFilter);
 			DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, texFilter);
 
-			DX8Wrapper::Draw_Triangles(0, idxCount / 3, 0, vtxCount);
-			DX8Wrapper::Set_Texture(0, NULL);
+			Renderer::Draw_Triangles(0, idxCount / 3, 0, vtxCount);
+			Renderer::Set_Texture(0, NULL);
 
 			// Restore stage-0 alpha to a benign pass-through and the engine-default
 			// LINEAR filtering so nothing drawn afterwards inherits our overrides.
@@ -4246,25 +4246,25 @@ if (_skip_drawobject_render) {
 	}
 #endif
 
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);	//release reference to vertex buffer
-	DX8Wrapper::Set_Index_Buffer(nullptr,0);	//release reference to vertex buffer
+	Renderer::Set_Vertex_Buffer(nullptr);	//release reference to vertex buffer
+	Renderer::Set_Index_Buffer(nullptr,0);	//release reference to vertex buffer
 
 
 	if (m_ambientSoundFeedback) {
 		updateAmbientSoundVB();
 		if (m_feedbackIndexCount>0) {
- 			DX8Wrapper::Set_Vertex_Buffer(m_vertexFeedback);
-			DX8Wrapper::Set_Index_Buffer(m_indexFeedback,0);
-			DX8Wrapper::Set_Shader(m_shaderClass);
+ 			Renderer::Set_Vertex_Buffer(m_vertexFeedback);
+			Renderer::Set_Index_Buffer(m_indexFeedback,0);
+			Renderer::Set_Shader(m_shaderClass);
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FILLMODE,D3DFILL_SOLID);	// we want a solid ramp
+			Renderer::Set_Fill_Mode(RenderFillMode_Solid);	// we want a solid ramp
 			DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);				// disable lighting
-			DX8Wrapper::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
+			Renderer::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
 		}
 	}
 
-  DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
- 	DX8Wrapper::Set_Vertex_Buffer(m_vertexBufferWater);
+  Renderer::Set_Index_Buffer(m_indexBuffer,0);
+ 	Renderer::Set_Vertex_Buffer(m_vertexBufferWater);
 
 	if (m_waterDrawObject && m_showWater) {
 		m_waterDrawObject->renderWater();

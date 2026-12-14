@@ -26,6 +26,8 @@
 #include "GameLogic/PathProfile.h"
 #include "GameLogic/Module/BodyModule.h"
 
+#include <Utility/algorithm_adapter.h>
+
 /**
  * Constructor
  */

@@ -119,9 +119,6 @@ function(_rts_notices_manifest out_var)
     _rts_notices_add(manifest ID stb_vendored NAME "stb_image_write and stb_image_resize" LICENSE "MIT OR Unlicense"
         URL "https://github.com/nothings/stb" FILE "${vendor}/Vendor/stb_image/stb_image_write.h"
         BEGIN "This software is available under 2 licenses" END "*/")
-    _rts_notices_add(manifest ID rsa_md5 NAME "RSA Data Security, Inc. MD5 Message-Digest Algorithm" LICENSE "RSA-MD"
-        URL "https://www.ietf.org/rfc/rfc1321.txt" FILE "${CMAKE_SOURCE_DIR}/Core/Libraries/Source/WWVegas/WWLib/md5.cpp"
-        BEGIN "Copyright (C) 1991-2, RSA Data Security" END " */")
     _rts_notices_add(manifest ID discord_rpc NAME "Discord RPC, shipped as discord-rpc.dll" LICENSE "MIT"
         URL "https://github.com/discord/discord-rpc"
         FILE "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameNetwork/GenOnline/Vendor/DiscordRPC/LICENSE.txt")

@@ -48,6 +48,8 @@
 
 #include "Utility/endian_compat.h"
 
+#include <vector>
+
 #if defined(GENONLINE)
 #include <cstdio>
 #endif
@@ -96,6 +98,22 @@ void BIGFileSystem::init() {
 
 	loadArchiveFilesFromDirectory("", "*.big");
 
+#if !defined(GENONLINE)
+	// TheSuperHackers @feature CryoTheRenegade 17/10/2026 Load the -dataDir folders in the listed order.
+	// Files in the working directory take priority over those in any -dataDir folder, and earlier folders take priority over later ones.
+	if (TheGlobalData != nullptr)
+	{
+		const std::vector<AsciiString>& dataDirs = TheGlobalData->m_dataDirs;
+		for (std::vector<AsciiString>::const_iterator it = dataDirs.begin(); it != dataDirs.end(); ++it)
+		{
+			if (!loadArchiveFilesFromDirectory(*it, "*.big"))
+			{
+				DEBUG_LOG(("Data dir '%s' has no .big files. Skipping it.", it->str()));
+			}
+		}
+	}
+
+#endif
 #if RTS_ZEROHOUR
     // load original Generals assets
 #if defined(GENONLINE)
@@ -379,6 +397,19 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 		const Int priority = overwrite ? getNextModPriority() : getGameFolderArchivePriority((*it), dir.isNotEmpty(), zeroHour);
 		if (priority == ARCHIVE_PRIORITY_EXCLUDED) {
 			++excludedCount;
+			it++;
+			continue;
+		}
+
+#else
+		// An archive that is already loaded is not opened again, which would replace and leak the loaded one.
+		// An overwrite still puts its files ahead of the files of the other archives.
+		ArchiveFileMap::iterator loaded = m_archiveFileMap.find(*it);
+		if (loaded != m_archiveFileMap.end()) {
+			if (overwrite) {
+				mountArchiveFile(*it, loaded->second, TRUE);
+				actuallyAdded = TRUE;
+			}
 			it++;
 			continue;
 		}

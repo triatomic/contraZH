@@ -589,7 +589,7 @@ void Pathfinder::reset()
 	s_forceCleanCells = false;
 #endif
 
-#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_CRC
+#if RTS_ZEROHOUR && RETAIL_COMPATIBLE_PATHFINDING
 	m_classifyFenceZeroInit = false;
 #endif
 }
@@ -728,7 +728,7 @@ void Pathfinder::classifyFence( Object *obj, Bool insert )
 	cellBounds.lo.x = REAL_TO_INT_FLOOR((pos->x + 0.5f)/PATHFIND_CELL_SIZE_F);
 	cellBounds.lo.y = REAL_TO_INT_FLOOR((pos->y + 0.5f)/PATHFIND_CELL_SIZE_F);
 	// TheSuperHackers @fix Mauller 16/06/2025 Fixes uninitialized variables.
-#if RETAIL_COMPATIBLE_CRC
+#if RETAIL_COMPATIBLE_PATHFINDING
 	//CRCDEBUG_LOG(("Pathfinder::classifyFence - (%d,%d)", cellBounds.hi.x, cellBounds.hi.y));
 
 	// For retail the values on the stack are often either 0 or larger than the map size.
@@ -2996,7 +2996,7 @@ void Pathfinder::doDebugIcons() {
 				color.red = color.green = color.blue = 0;
 				Bool empty = true;
 
-				const PathfindCell *cell = TheAI->pathfinder()->getCell( LAYER_GROUND, i, j );
+				const PathfindCell *cell = getCell( LAYER_GROUND, i, j );
 				if (cell)
 				{
 					switch (cell->getType())
@@ -3184,7 +3184,7 @@ Path *Pathfinder::getAircraftPathImpl( const Object *obj, const Coord3D *to )
 	}
 	thePath->markOptimized();
 	if (TheGlobalData->m_debugAI==AI_DEBUG_PATHS) {
-		TheAI->pathfinder()->setDebugPath(thePath);
+		setDebugPath(thePath);
 	}
 
 	return thePath;
@@ -3423,7 +3423,6 @@ bool Pathfinder::checkCellOutsideExtents(ICoord2D& cell) {
 
 struct ExamineCellsStruct
 {
-	Pathfinder					*thePathfinder;
 	const LocomotorSet	*theLoco;
 	Bool								centerInCell;
 	Bool								isHuman;
@@ -3436,16 +3435,12 @@ struct ExamineCellsStruct
 /*static*/ Int Pathfinder::examineCellsCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData)
 {
 	ExamineCellsStruct* d = (ExamineCellsStruct*)userData;
-#if defined(GENONLINE)
-	DEBUG_ASSERTCRASH(!d->thePathfinder->m_isTunneling, ("Line-of-sight expansion must not run while tunneling."));
-#else
-	if (d->thePathfinder->m_isTunneling) return 1; // abort.
-#endif
+	DEBUG_ASSERTCRASH(!pathfinder->m_isTunneling, ("Line-of-sight expansion must not run while tunneling."));
 	if (from && to) {
-			if (!d->thePathfinder->validMovementPosition( d->isCrusher, d->theLoco->getValidSurfaces(), d->theLoco->getRequiredWaterLevel(), d->obj->getRequiredBridgeHeight(), to, from )) {
+			if (!pathfinder->validMovementPosition( d->isCrusher, d->theLoco->getValidSurfaces(), d->theLoco->getRequiredWaterLevel(), d->obj->getRequiredBridgeHeight(), to, from )) {
 				return 1;
 			}
-			if ( (to->getLayer() == LAYER_GROUND) && !d->thePathfinder->m_zoneManager.isPassable(to_x, to_y) ) {
+			if ( (to->getLayer() == LAYER_GROUND) && !pathfinder->m_zoneManager.isPassable(to_x, to_y) ) {
 				return 1;
 			}
 
@@ -3457,19 +3452,19 @@ struct ExamineCellsStruct
 				// search, which prices them
 				Int hard;
 				if (d->obj && d->radius > 0 && to->getLayer() == LAYER_GROUND &&
-					d->thePathfinder->ringShortage(to_x, to_y, d->theLoco->getValidSurfaces(), d->radius, &hard) > 0) {
+					pathfinder->ringShortage(to_x, to_y, d->theLoco->getValidSurfaces(), d->radius, &hard) > 0) {
 					return 1; // abort.
 				}
 			}
-			else if (d->thePathfinder->getClearanceShortage(to, d->theLoco->getValidSurfaces(), d->radius) > 0) {
+			else if (pathfinder->getClearanceShortage(to, d->theLoco->getValidSurfaces(), d->radius) > 0) {
 				return 1; // abort.
 			}
 			if (d->isHuman) {
 				// check if new cell is in logical map.	(computer can move off logical map)
-				if (to_x < d->thePathfinder->m_logicalExtent.lo.x) return 1; // abort
-				if (to_y < d->thePathfinder->m_logicalExtent.lo.y) return 1; // abort
-				if (to_x > d->thePathfinder->m_logicalExtent.hi.x) return 1; // abort
-				if (to_y > d->thePathfinder->m_logicalExtent.hi.y) return 1; // abort
+				if (to_x < pathfinder->m_logicalExtent.lo.x) return 1; // abort
+				if (to_y < pathfinder->m_logicalExtent.lo.y) return 1; // abort
+				if (to_x > pathfinder->m_logicalExtent.hi.x) return 1; // abort
+				if (to_y > pathfinder->m_logicalExtent.hi.y) return 1; // abort
 			}
 			TCheckMovementInfo info;
 			info.cell.x = to_x;
@@ -3479,7 +3474,7 @@ struct ExamineCellsStruct
 			info.radius = d->radius;
 			info.considerTransient = false;
 			info.acceptableSurfaces = d->theLoco->getValidSurfaces();
-			if (!d->thePathfinder->checkForMovement(d->obj, info)) {
+			if (!pathfinder->checkForMovement(d->obj, info)) {
 				return 1; //abort.
 			}
 
@@ -3491,9 +3486,6 @@ struct ExamineCellsStruct
 				return 1; //abort.
 			}
 
-#if !defined(GENONLINE)
-			UnsignedInt newCostSoFar = from->getCostSoFar() + 0.5f*COST_ORTHOGONAL;
-#endif
 			if (to->getType() == PathfindCell::CELL_CLIFF ) {
 				return 1;
 			}
@@ -3511,14 +3503,8 @@ struct ExamineCellsStruct
  				return 1;
 			}
 			to->setBlockedByAlly(false);
-#if !defined(GENONLINE)
-			Int costRemaining = 0;
-			costRemaining = to->costToGoal( d->goalCell );
-#endif
 
-#if defined(GENONLINE)
 			UnsignedInt newCostSoFar = from->getCostSoFar() + 0.5f*COST_ORTHOGONAL;
-#endif
 			// check if this neighbor cell is already on the open (waiting to be tried)
 			// or closed (already tried) lists
 			if ( to->hasInfo() && (to->getOpen() || to->getClosed()) )
@@ -3539,21 +3525,19 @@ struct ExamineCellsStruct
 			to->setCostSoFar(newCostSoFar);
 			// keep track of path we're building - point back to cell we moved here from
 			to->setParentCell(from) ;
-#if defined(GENONLINE)
 			const UnsignedInt costRemaining = to->costToGoal(d->goalCell);
-#endif
 			to->setTotalCost(to->getCostSoFar() + costRemaining) ;
 
 			// if to was on closed list, remove it from the list
 			if (to->getClosed())
-				to->removeFromClosedList( d->thePathfinder->m_closedList );
+				to->removeFromClosedList( pathfinder->m_closedList );
 
 			// if the to was already on the open list, remove it so it can be re-inserted in order
 			if (to->getOpen())
-				to->removeFromOpenList( d->thePathfinder->m_openList );
+				to->removeFromOpenList( pathfinder->m_openList );
 
 			// insert to in open list such that open list is sorted, smallest total path cost first
-			to->putOnSortedOpenList( d->thePathfinder->m_openList );
+			to->putOnSortedOpenList( pathfinder->m_openList );
 	}
 
 	return 0;	// keep going
@@ -3581,7 +3565,6 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 #endif
 		if (probeGoal) {
 			ExamineCellsStruct info;
-			info.thePathfinder = this;
 			info.theLoco = &locomotorSet;
 			info.centerInCell = centerInCell;
 			info.radius = radius;
@@ -3630,12 +3613,8 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 		Coord3D fromPos;
 		fromPos.x = parentCell->getXIndex() * PATHFIND_CELL_SIZE_F ;
 		fromPos.y = parentCell->getYIndex() * PATHFIND_CELL_SIZE_F ;
-#if defined(GENONLINE)
 		// TheSuperHackers @performance Mauller 21/11/2026 Sample the parent height only when needed for downhill or cliff checks, and reuse it.
 		Bool fromHeightValid = false;
-#else
-		fromPos.z = TheTerrainLogic->getGroundHeight(fromPos.x , fromPos.y);
-#endif
 
 		for( int i=0; i<numNeighbors; i++ )
 		{
@@ -3644,7 +3623,6 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 				break;
 			}
 			neighborFlags[i] = false;
-#if defined(GENONLINE)
 
 			// TheSuperHackers @performance Mauller/Caball009 21/11/2026 Reject blocked diagonal steps before looking up the neighboring cell.
 			if (i>=firstDiagonal) {
@@ -3654,7 +3632,6 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 				}
 			}
 
-#endif
 			// determine neighbor cell to try
 			newCellCoord.x = parentCell->getXIndex() + delta[i].x;
 			newCellCoord.y = parentCell->getYIndex() + delta[i].y;
@@ -3666,13 +3643,6 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			if (!newCell)
 				continue;
 
-#if !defined(GENONLINE)
-			Bool notZonePassable = false;
-			if ((newCell->getLayer()==LAYER_GROUND) && !m_zoneManager.isPassable(newCellCoord.x, newCellCoord.y)) {
-				notZonePassable = true;
-			}
-
-#endif
 			// check if new cell is in logical map.	(computer can move off logical map)
 			if (isHuman && checkCellOutsideExtents(newCellCoord))
 				continue;
@@ -3682,24 +3652,13 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			if ( newCell->hasInfo() && (newCell->getOpen() || newCell->getClosed()) )
 				continue;
 
-#if !defined(GENONLINE)
-			if (i>=firstDiagonal) {
-				// make sure one of the adjacent sides is open.
-				if (!neighborFlags[adjacent[i-4]] && !neighborFlags[adjacent[i-3]]) {
-					continue;
-				}
-			}
-
-#endif
 			// do the gravity check here
 			if ( locomotorSet.isDownhillOnly() )
 			{
-#if defined(GENONLINE)
 				if (!fromHeightValid) {
 					fromPos.z = TheTerrainLogic->getGroundHeight(fromPos.x, fromPos.y);
 					fromHeightValid = true;
 				}
-#endif
 				Coord3D toPos;
 				toPos.x = newCellCoord.x * PATHFIND_CELL_SIZE_F ;
 				toPos.y = newCellCoord.y * PATHFIND_CELL_SIZE_F ;
@@ -3808,12 +3767,10 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			}
 
 			if (newCell->getType() == PathfindCell::CELL_CLIFF && !newCell->getPinched() ) {
-#if defined(GENONLINE)
 				if (!fromHeightValid) {
 					fromPos.z = TheTerrainLogic->getGroundHeight(fromPos.x, fromPos.y);
 					fromHeightValid = true;
 				}
-#endif
 				Coord3D toPos;
 				toPos.x = newCellCoord.x * PATHFIND_CELL_SIZE_F ;
 				toPos.y = newCellCoord.y * PATHFIND_CELL_SIZE_F ;
@@ -3860,12 +3817,8 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 				}
 			}
 
-#if defined(GENONLINE)
 			// TheSuperHackers @performance Mauller 21/11/2026 Defer the corridor lookup until the neighbor reaches path-cost calculation.
 			if (newCell->getLayer() == LAYER_GROUND && !m_zoneManager.isPassable(newCellCoord.x, newCellCoord.y)) {
-#else
-			if (notZonePassable) {
-#endif
 				newCostSoFar += 100*COST_ORTHOGONAL;
 			}
 
@@ -4534,7 +4487,6 @@ Path *Pathfinder::buildHierarchicalPath( const Coord3D *fromPos, PathfindCell *g
 
 struct MADStruct
 {
-	Pathfinder					*thePathfinder;
 	Object							*obj;
 	ObjectID						ignoreID;
 };
@@ -4579,7 +4531,6 @@ void Pathfinder::moveAlliesAwayFromDestination(Object *obj,const Coord3D& destin
 	MADStruct info;
 	info.obj = obj;
 	info.ignoreID = obj->getAI()->getIgnoredObstacleID();
-	info.thePathfinder = this;
 	PathfindLayerEnum layer = obj->getLayer();
 	if (layer==LAYER_GROUND) {
 		layer = TheTerrainLogic->getLayerForDestination(&destination);
@@ -4591,7 +4542,6 @@ void Pathfinder::moveAlliesAwayFromDestination(Object *obj,const Coord3D& destin
 
 struct GroundCellsStruct
 {
-	Pathfinder					*thePathfinder;
 	Bool								centerInCell;
 	Int									pathDiameter;
 	PathfindCell				*goalCell;
@@ -4610,7 +4560,7 @@ struct GroundCellsStruct
 				}
 			}
 			// See how wide the cell is.
-			Int clearDiameter = d->thePathfinder->clearCellForDiameter(d->crusher, to_x, to_y, to->getLayer(), d->pathDiameter);
+			Int clearDiameter = pathfinder->clearCellForDiameter(d->crusher, to_x, to_y, to->getLayer(), d->pathDiameter);
 			if (clearDiameter != d->pathDiameter) {
 				return 1;
 			}
@@ -4637,7 +4587,7 @@ struct GroundCellsStruct
 			to->setTotalCost(to->getCostSoFar() + costRemaining) ;
 
 			// insert to in open list such that open list is sorted, smallest total path cost first
-			to->putOnSortedOpenList( d->thePathfinder->m_openList );
+			to->putOnSortedOpenList( pathfinder->m_openList );
 	}
 
 	return 0;	// keep going
@@ -4838,7 +4788,6 @@ Path *Pathfinder::findGroundPathImpl( const Coord3D *from,
 		checkChangeLayers(parentCell, true);
 
 		GroundCellsStruct info;
-		info.thePathfinder = this;
 		info.centerInCell = centerInCell;
 		info.pathDiameter = pathDiameter;
 		info.goalCell = goalCell;
@@ -5513,14 +5462,12 @@ Path *Pathfinder::internal_findHierarchicalPathImpl( Bool isHuman, const Locomot
 	PathfindLayerEnum layer = TheTerrainLogic->getLayerForDestination(from);
 	PathfindCell *parentCell = getClippedCell( layer,&clipFrom );
 	if (!parentCell) {
-#if defined(GENONLINE)
 #if RETAIL_COMPATIBLE_PATHFINDING
 		if (s_useFixedPathfinding)
 #endif
 		{
 			goalCell->releaseInfo();
 		}
-#endif
 		return nullptr;
 	}
 
@@ -6779,7 +6726,7 @@ struct TightenPathStruct
 	Coord3D pos = d->orgDestPos;
 #endif
 
-	if (!TheAI->pathfinder()->checkForAdjust(d->obj, *d->locomotorSet, true, to_x, to_y, to->getLayer(), d->radius, d->center, &pos, nullptr))
+	if (!pathfinder->checkForAdjust(d->obj, *d->locomotorSet, true, to_x, to_y, to->getLayer(), d->radius, d->center, &pos, nullptr))
 	{
 		return 0; // failure
 	}
@@ -6995,15 +6942,9 @@ Int Pathfinder::checkPathCost(Object *obj, const LocomotorSet& locomotorSet, con
 					cleanOpenAndClosedLists();
 					parentCell->releaseInfo();
 					goalCell->releaseInfo();
-#if defined(GENONLINE)
 					return MAX_COST;
-#endif
 				}
-#if defined(GENONLINE)
 #if RETAIL_COMPATIBLE_PATHFINDING
- 				return cellCount;
-#endif
-#else
  				return cellCount;
 #endif
 			}
@@ -8192,6 +8133,7 @@ struct LinePassableStruct
 	Bool blocked;
 	Bool allowPinched;
 	Int requiredWaterDepth; //Added for ships to not be able to get too close to coast
+	Bool isCrusher;
 };
 
 /*static*/ Int Pathfinder::linePassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData)
@@ -8199,7 +8141,6 @@ struct LinePassableStruct
 	const LinePassableStruct* d = (const LinePassableStruct*)userData;
 
 	Short requiredBridgeHeight = d->obj ? d->obj->getRequiredBridgeHeight() : 0;
-	Bool isCrusher = d->obj ? d->obj->getCrusherLevel() > 0 : false;
 	TCheckMovementInfo info;
 	info.cell.x = to_x;
 	info.cell.y = to_y;
@@ -8228,7 +8169,7 @@ struct LinePassableStruct
 		}
 	}
 
-	if (pathfinder->validMovementPosition( isCrusher, d->acceptableSurfaces, d->requiredWaterDepth, requiredBridgeHeight, to, from ) == false)
+	if (pathfinder->validMovementPosition( d->isCrusher, d->acceptableSurfaces, d->requiredWaterDepth, requiredBridgeHeight, to, from ) == false)
 	{
 		return 1;	// bail out
 	}
@@ -8304,6 +8245,7 @@ Bool Pathfinder::isLinePassable( const Object *obj, LocomotorSurfaceTypeMask acc
 	info.blocked = blocked;
 	info.allowPinched = allowPinched;
 	info.requiredWaterDepth = requiredWaterDepth;
+	info.isCrusher = obj ? obj->getCrusherLevel() > 0 : false;
 
 	Int ret = iterateCellsAlongLine(startWorld, endWorld, layer, linePassableCallback, (void*)&info);
 	return ret == 0;
@@ -9220,19 +9162,7 @@ Path *Pathfinder::patchPathImpl( const Object *obj, const LocomotorSet& locomoto
 
 	}
 	if (startNode == originalPath->getLastNode()) {
-#if defined(GENONLINE)
 		cleanOpenAndClosedLists();
-#else
-#if RETAIL_COMPATIBLE_PATHFINDING
-		if (!s_useFixedPathfinding) {
-			cleanOpenAndClosedLists();
-		}
-		else
-#endif
-		{
-			parentCell->releaseInfo();
-		}
-#endif
 		return nullptr; // no open nodes.
 	}
 	PathfindCell *candidateGoal;
@@ -9244,11 +9174,7 @@ Path *Pathfinder::patchPathImpl( const Object *obj, const LocomotorSet& locomoto
 		if (s_useFixedPathfinding)
 #endif
 		{
-#if defined(GENONLINE)
 			cleanOpenAndClosedLists();
-#else
-			parentCell->releaseInfo();
-#endif
 		}
 		return nullptr;
 	}
@@ -9483,7 +9409,6 @@ Path *Pathfinder::findAttackPathImpl( const Object *obj, const LocomotorSet& loc
 
 	// determine goal cell
 	PathfindCell *goalCell = getCell( LAYER_GROUND, victimCellNdx.x, victimCellNdx.y );
-#if defined(GENONLINE)
 	if (!goalCell || !goalCell->allocateInfo(victimCellNdx)) {
 #if RETAIL_COMPATIBLE_PATHFINDING
 		if (s_useFixedPathfinding)
@@ -9491,12 +9416,6 @@ Path *Pathfinder::findAttackPathImpl( const Object *obj, const LocomotorSet& loc
 		{
 			parentCell->releaseInfo();
 		}
-#else
-	if (!goalCell)
-		return nullptr;
-
- 	if (!goalCell->allocateInfo(victimCellNdx)) {
-#endif
 		return nullptr;
 	}
 

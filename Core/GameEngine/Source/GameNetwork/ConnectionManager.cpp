@@ -60,6 +60,8 @@
 #include "GameClient/InGameUI.h"
 #include "WWLib/TARGA.h"
 
+#include <Utility/algorithm_adapter.h>
+
 #if defined(GENONLINE)
 #include "../GenOnlineTransport.h"
 #include "../NetworkMesh.h"
@@ -1701,7 +1703,7 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 			relay = relay & (AllSlotsMask() ^ (1 << m_localSlot));
 #else
 			UnsignedByte relay = ref->getRelay();
-			relay = relay & (0xff ^ (1 << m_localSlot));
+			relay = relay & (ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 			ref->setRelay(relay);
 			return FALSE;
@@ -1716,7 +1718,7 @@ Bool ConnectionManager::processNetCommand(NetCommandRef *ref) {
 			relay = relay & (AllSlotsMask() ^ (1 << m_localSlot));
 #else
 			UnsignedByte relay = ref->getRelay();
-			relay = relay & (0xff ^ (1 << m_localSlot));
+			relay = relay & (ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 			ref->setRelay(relay);
 			return FALSE;
@@ -1829,7 +1831,7 @@ void ConnectionManager::processWrapper(NetCommandRef *ref)
 #if defined(GENONLINE)
 			Int progressMask = AllSlotsMask() ^ (1 << m_localSlot);
 #else
-			Int progressMask = 0xff ^ (1 << m_localSlot);
+			Int progressMask = ALL_SLOTS ^ (1 << m_localSlot);
 #endif
 			NetFileProgressCommandMsg *msg = newInstance(NetFileProgressCommandMsg);
 			msg->setPlayerID(m_localSlot);
@@ -2231,7 +2233,7 @@ void ConnectionManager::processFile(NetFileCommandMsg *msg)
 #if defined(GENONLINE)
 	Int progressMask = AllSlotsMask() ^ (1 << m_localSlot);
 #else
-	Int progressMask = 0xff ^ (1 << m_localSlot);
+	Int progressMask = ALL_SLOTS ^ (1 << m_localSlot);
 #endif
 	NetFileProgressCommandMsg *progressMsg = newInstance(NetFileProgressCommandMsg);
 	progressMsg->setPlayerID(m_localSlot);
@@ -2284,7 +2286,7 @@ void ConnectionManager::processFileProgress(NetFileProgressCommandMsg *msg)
 	}
 	const UnsignedShort fileID = msg->getFileID();
 	const Int oldProgress = s_fileProgressMap[playerID][fileID];
-	s_fileProgressMap[playerID][fileID] = max(oldProgress, msg->getProgress());
+	s_fileProgressMap[playerID][fileID] = std::max(msg->getProgress(), oldProgress);
 }
 
 void ConnectionManager::processProgress( NetProgressCommandMsg *msg )
@@ -3192,7 +3194,7 @@ void ConnectionManager::updateRunAhead(Int oldRunAhead, Int frameRate, Bool didS
 			msg->setRunAhead(newRunAhead);
 			msg->setFrameRate(minFps);
 			//DEBUG_LOG(("ConnectionManager::updateRunAhead - new run ahead = %d, new frame rate = %d, execution frame %d", newRunAhead, minFps, msg->getExecutionFrame()));
-			sendLocalCommand(msg, 0xff ^ (1 << minFpsPlayer)); // Send the packet to everyone but the lowest FPS player.
+			sendLocalCommand(msg, ALL_SLOTS ^ (1 << minFpsPlayer)); // Send the packet to everyone but the lowest FPS player.
 
 			NetRunAheadCommandMsg *msg2 = newInstance(NetRunAheadCommandMsg);
 			msg2->setPlayerID(m_localSlot);
@@ -3761,7 +3763,7 @@ void ConnectionManager::processFrameTick(UnsignedInt frame) {
 	sendLocalCommand(msg, AllSlotsMask() & ~(1 << m_localSlot));
 	m_lastFrameInfoSent = frame;
 #else
-	sendLocalCommand(msg, 0xff & ~(1 << m_localSlot));
+	sendLocalCommand(msg, ALL_SLOTS & ~(1 << m_localSlot));
 #endif
 
 	msg->detach();
@@ -3825,7 +3827,7 @@ void ConnectionManager::sendLocalGameMessage(GameMessage *msg, UnsignedInt frame
 #if defined(GENONLINE)
 void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, SlotMaskType relay /* = AllSlotsMask() by default*/) {
 #else
-void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay /* = 0xff by default*/) {
+void ConnectionManager::sendLocalCommand(NetCommandMsg *msg, UnsignedByte relay /* = ALL_SLOTS by default*/) {
 #endif
 	if (CommandRequiresDirectSend(msg) || (m_packetRouterSlot < 0) || (m_packetRouterSlot >= MAX_SLOTS) || (m_connections[m_packetRouterSlot] == nullptr)) {
 		sendLocalCommandDirect(msg, relay);
@@ -4233,7 +4235,7 @@ void ConnectionManager::quitGame() {
 #if defined(GENONLINE)
 	sendLocalCommandDirect(disconnectMsg, AllSlotsMask() ^ (1 << m_localSlot));
 #else
-	sendLocalCommandDirect(disconnectMsg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommandDirect(disconnectMsg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 
 	//DEBUG_LOG(("ConnectionManager::disconnectLocalPlayer - about to flush connections"));
@@ -4577,7 +4579,7 @@ void ConnectionManager::sendChat(UnicodeString text, Int playerMask, UnsignedInt
 	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
 	signLocalChat(msg);
 #else
-	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommand(msg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 	processChat(msg);
 
@@ -4603,7 +4605,7 @@ void ConnectionManager::sendDisconnectChat(UnicodeString text) {
 #if defined(GENONLINE)
 	sendLocalCommandDirect(msg, AllSlotsMask() ^ (1 << m_localSlot));
 #else
-	sendLocalCommandDirect(msg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommandDirect(msg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 	processDisconnectChat(msg);
 
@@ -4642,7 +4644,7 @@ UnsignedShort ConnectionManager::sendFileAnnounce(AsciiString path, UnsignedByte
 #if defined(GENONLINE)
 	Int announceMask = AllSlotsMask() ^ (1 << m_localSlot);
 #else
-	Int announceMask = 0xff ^ (1 << m_localSlot);
+	Int announceMask = ALL_SLOTS ^ (1 << m_localSlot);
 #endif
 	NetFileAnnounceCommandMsg *announceMsg = newInstance(NetFileAnnounceCommandMsg);
 	announceMsg->setPlayerID(m_localSlot);
@@ -4802,7 +4804,7 @@ void ConnectionManager::updateLoadProgress( Int progress )
 #if defined(GENONLINE)
 	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
 #else
-	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommand(msg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 
 	msg->detach();
@@ -4819,7 +4821,7 @@ void ConnectionManager::loadProgressComplete()
 #if defined(GENONLINE)
 	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
 #else
-	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommand(msg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 
 	msg->detach();
@@ -4836,7 +4838,7 @@ void ConnectionManager::sendTimeOutGameStart()
 #if defined(GENONLINE)
 	sendLocalCommand(msg, AllSlotsMask() ^ (1 << m_localSlot));
 #else
-	sendLocalCommand(msg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommand(msg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 
 	msg->detach();
@@ -4923,7 +4925,7 @@ void ConnectionManager::notifyOthersOfCurrentFrame(Int frame) {
 #if defined(GENONLINE)
 	sendLocalCommandDirect(msg, AllSlotsMask() ^ (1 << m_localSlot));
 #else
-	sendLocalCommandDirect(msg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommandDirect(msg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 	NetCommandRef *ref = NEW_NETCOMMANDREF(msg);
 	ref->setRelay(1 << m_localSlot);
@@ -4950,7 +4952,7 @@ void ConnectionManager::notifyOthersOfNewFrame(UnsignedInt frame) {
 #if defined(GENONLINE)
 	sendLocalCommandDirect(msg, AllSlotsMask() ^ (1 << m_localSlot));
 #else
-	sendLocalCommandDirect(msg, 0xff ^ (1 << m_localSlot));
+	sendLocalCommandDirect(msg, ALL_SLOTS ^ (1 << m_localSlot));
 #endif
 	NetCommandRef *ref = NEW_NETCOMMANDREF(msg);
 	ref->setRelay(1 << m_localSlot);

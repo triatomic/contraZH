@@ -56,6 +56,8 @@
 
 #include "Common/file.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 #define K_OBSOLETE_HEIGHT_MAP_VERSION 8
 

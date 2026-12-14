@@ -49,6 +49,7 @@
 #include "GameLogic/Module/SupplyCenterDockUpdate.h"
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
+#include <Utility/erase_adapter.h>
 
 static const Real SUPPLY_SOURCE_CLOSE_DIST = 20 * PATHFIND_CELL_SIZE_F;
 static const UnsignedInt SUPPLY_SOURCE_STALL_FRAMES = 30 * LOGICFRAMES_PER_SECOND;
@@ -422,18 +423,7 @@ void ResourceGatheringManager::removeSupplyCenter( Object *oldCenter )
 	if( oldCenter == nullptr )
 		return;
 
-	ObjectID targetID = oldCenter->getID();
-
-	objectIDListIterator iterator = m_supplyCenters.begin();
-	while( iterator != m_supplyCenters.end() )
-	{
-		if( targetID == *iterator )
-		{
-			iterator = m_supplyCenters.erase( iterator );
-		}
-		else
-			iterator++;
-	}
+	std::erase( m_supplyCenters, oldCenter->getID() );
 }
 
 void ResourceGatheringManager::addSupplyWarehouse( Object *newWarehouse )
@@ -449,18 +439,7 @@ void ResourceGatheringManager::removeSupplyWarehouse( Object *oldWarehouse )
 	if( oldWarehouse == nullptr )
 		return;
 
-	ObjectID targetID = oldWarehouse->getID();
-
-	objectIDListIterator iterator = m_supplyWarehouses.begin();
-	while( iterator != m_supplyWarehouses.end() )
-	{
-		if( targetID == *iterator )
-		{
-			iterator = m_supplyWarehouses.erase( iterator );
-		}
-		else
-			iterator++;
-	}
+	std::erase( m_supplyWarehouses, oldWarehouse->getID() );
 }
 
 static Real computeRelativeCost( Object *queryObject, Object *destObject, Real *pureDistanceSquared )

@@ -34,8 +34,8 @@
 #include "Common/GameMcp.h"
 #include "GameLogic/AIMatch.h"
 #include "GameLogic/PathScenario.h"
-#if defined(GENONLINE)
 #include "ICU/IcuLoader.h"
+#if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineBotRunner.h"
 #endif
 
@@ -98,13 +98,11 @@ Int GameMain()
 	delete TheGameEngine;
 	TheGameEngine = nullptr;
 
-#if defined(GENONLINE)
 #if defined(RTS_ICU_DYNAMIC)
 	// Unload icu.dll only after the engine and its threads that convert strings have shut down.
 	IcuLoader::unload();
 #endif
 
-#endif
 	return exitcode;
 }
 

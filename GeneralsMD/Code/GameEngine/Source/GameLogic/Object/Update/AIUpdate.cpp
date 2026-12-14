@@ -77,6 +77,8 @@
 #include "GameLogic/Weapon.h"
 #include "Common/Radar.h"									// For TheRadar
 
+#include <Utility/algorithm_adapter.h>
+
 #include "GameLogic/FacingMove.h"
 #include "GameLogic/LineFormation.h"
 
@@ -539,7 +541,7 @@ void AIUpdateInterface::setGoalPositionClipped(const Coord3D* in, CommandSourceT
 			if (getObject()->isKindOf(KINDOF_AIRCRAFT) && getObject()->isSignificantlyAboveTerrain() && m_curLocomotor != nullptr)
 			{
 				// aircraft must stay further away from the map edges, to prevent getting "lost"
-				fudge = max(fudge, m_curLocomotor->getPreferredHeight());
+				fudge = std::max(m_curLocomotor->getPreferredHeight(), fudge);
 			}
 			Region3D mapRegion;
 			TheTerrainLogic->getExtent( &mapRegion );

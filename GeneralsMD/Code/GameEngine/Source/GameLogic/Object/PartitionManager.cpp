@@ -89,6 +89,8 @@
 #include "Common/MapObject.h"
 #endif
 
+#include <Utility/algorithm_adapter.h>
+
 #ifdef DUMP_PERF_STATS
 	long s_countInClosestObjects = 0;
 	long s_countInClosestObjectsThisFrame = 0;
@@ -482,8 +484,8 @@ static Bool xy_collideTest_Rect_Circle(const CollideInfo *a, const CollideInfo *
 		{
 			vecDiff_2D(&b->position, &a->position, &cinfo->normal);
 			cinfo->normal.normalize();
-			cinfo->loc.x = (max(circ_l, rect_l) + min(circ_r, rect_r)) * 0.5f;
-			cinfo->loc.y = (max(circ_t, rect_t) + min(circ_b, rect_b)) * 0.5f;
+			cinfo->loc.x = (std::max(rect_l, circ_l) + std::min(rect_r, circ_r)) * 0.5f;
+			cinfo->loc.y = (std::max(rect_t, circ_t) + std::min(rect_b, circ_b)) * 0.5f;
 			cinfo->loc.z = (a->position.z + b->position.z) * 0.5f;
 		}
 		return true;
@@ -1045,7 +1047,7 @@ CellOutwardIterator::CellOutwardIterator(PartitionManager *mgr, Int x, Int y)
 	m_cellCenterX = x;
 	m_cellCenterY = y;
 	m_cellRadius = 0;
-	m_maxRadius = max(max(x, mgr->getCellCountX() - x), max(y, mgr->getCellCountY() - y));
+	m_maxRadius = std::max(std::max(mgr->getCellCountY() - y, y), std::max(mgr->getCellCountX() - x, x));
 	m_delta[0] = m_delta[1] = 0;
 	m_inc = -1;
 	m_cnt = 0;
@@ -1086,7 +1088,7 @@ try_again:
 			m_axis = 0;
 			m_inc = -m_inc;
 			m_cnt += 1;
-			m_cellRadius = max(IABS(m_delta[0]), IABS(m_delta[1]));
+			m_cellRadius = std::max(IABS(m_delta[1]), IABS(m_delta[0]));
 		}
 
 		m_iter = m_cnt;
@@ -1248,7 +1250,7 @@ void PartitionCell::addLooker(Int playerIndex)
 {
 	CellShroudStatus oldShroud = getShroudStatusForPlayer( playerIndex );
 	// The decreasing Algorithm: A 1 will go straight to -1, otherwise it just gets decremented
-	m_shroudLevel[playerIndex].m_currentShroud = min( m_shroudLevel[playerIndex].m_currentShroud - 1, -1 );
+	m_shroudLevel[playerIndex].m_currentShroud = std::min( -1, m_shroudLevel[playerIndex].m_currentShroud - 1 );
 
 	CellShroudStatus newShroud = getShroudStatusForPlayer( playerIndex );
 
@@ -1280,7 +1282,7 @@ void PartitionCell::removeLooker(Int playerIndex)
 	CellShroudStatus oldShroud = getShroudStatusForPlayer( playerIndex );
 	// the increasing Algorithm: a -1 goes up to min(1,activeLevel), otherwise it just gets incremented
 	if( m_shroudLevel[playerIndex].m_currentShroud == -1 )
-		m_shroudLevel[playerIndex].m_currentShroud = min( m_shroudLevel[playerIndex].m_activeShroudLevel, (Short)1 );
+		m_shroudLevel[playerIndex].m_currentShroud = std::min( (Short)1, m_shroudLevel[playerIndex].m_activeShroudLevel );
 	else
 	{
 		DEBUG_ASSERTCRASH( m_shroudLevel[playerIndex].m_currentShroud < 0, ("Someone is RemoveLooker-ing on a cell that is not looked at.  This will make a permanent shroud blob.") );
@@ -1730,7 +1732,7 @@ void PartitionData::addSubPixToCoverage(PartitionCell *cell)
 		// see if we already have a coi for this cell.
 		CellAndObjectIntersection *coi = m_coiArray;
 		CellAndObjectIntersection *coiToUse = nullptr;
-		for (Int i = __min(m_coiInUseCount,m_coiArrayCount); i; --i, ++coi)
+		for (Int i = std::min(m_coiArrayCount, m_coiInUseCount); i; --i, ++coi)
 		{
 			if (coi->getCell() == cell)
 			{
@@ -3347,7 +3349,7 @@ Object *PartitionManager::getClosestObjects(
 	if (maxDist < HUGE_DIST)
 	{
 		// don't go outwards any farther than necessary.
-		maxRadius = min(m_maxGcoRadius, worldToCellDist(maxDist));
+		maxRadius = std::min(worldToCellDist(maxDist), m_maxGcoRadius);
 	}
 #if defined(INTENSE_DEBUG)
 	/*

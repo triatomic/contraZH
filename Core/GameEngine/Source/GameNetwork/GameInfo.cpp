@@ -45,11 +45,9 @@
 #include "GameNetwork/LANAPI.h"						// for testing packet size
 #include "GameNetwork/LANAPICallbacks.h"	// for testing packet size
 #include "WWLib/strtok_r.h"
-#if defined(GENONLINE)
 #include "ICU/utf8.h"
+#if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
-#else
-#include "WWLib/utf8.h"
 #endif
 
 
@@ -485,13 +483,10 @@ Int GameInfo::getMaxPlayers() const
 	if (!TheMapCache)
 		return -1;
 
-	AsciiString lowerMap = m_mapName;
-	lowerMap.toLower();
-	MapCache::iterator it = TheMapCache->find(lowerMap);
-	if (it == TheMapCache->end())
+	const MapMetaData *mapData = TheMapCache->findMap(m_mapName);
+	if (mapData == nullptr)
 		return -1;
-	MapMetaData data = it->second;
-	return data.m_numPlayers;
+	return mapData->m_numPlayers;
 }
 
 void GameInfo::enterGame()
@@ -730,11 +725,9 @@ void GameInfo::setMapCRC( UnsignedInt mapCRC )
 	if (m_inGame && getLocalSlotNum() >= 0)
 	{
 		//TheMapCache->updateCache();
-		AsciiString lowerMap = m_mapName;
-		lowerMap.toLower();
 		//DEBUG_LOG(("GameInfo::setMapCRC - looking for map file \"%s\" in the map cache", lowerMap.str()));
-		std::map<AsciiString, MapMetaData>::iterator it = TheMapCache->find(lowerMap);
-		if (it == TheMapCache->end())
+		const MapMetaData *mapData = TheMapCache->findMap(m_mapName);
+		if (mapData == nullptr)
 		{
 			/*
 			DEBUG_LOG(("GameInfo::setMapCRC - could not find map file."));
@@ -747,9 +740,9 @@ void GameInfo::setMapCRC( UnsignedInt mapCRC )
 			*/
 			getSlot(getLocalSlotNum())->setMapAvailability(false);
 		}
-		else if (m_mapCRC != it->second.m_CRC)
+		else if (m_mapCRC != mapData->m_CRC)
 		{
-			DEBUG_LOG(("GameInfo::setMapCRC - map CRC's do not match (%X/%X).", m_mapCRC, it->second.m_CRC));
+			DEBUG_LOG(("GameInfo::setMapCRC - map CRC's do not match (%X/%X).", m_mapCRC, mapData->m_CRC));
 			getSlot(getLocalSlotNum())->setMapAvailability(false);
 		}
 		else
@@ -770,15 +763,13 @@ void GameInfo::setMapSize( UnsignedInt mapSize )
 	if (m_inGame && getLocalSlotNum() >= 0)
 	{
 		//TheMapCache->updateCache();
-		AsciiString lowerMap = m_mapName;
-		lowerMap.toLower();
-		std::map<AsciiString, MapMetaData>::iterator it = TheMapCache->find(lowerMap);
-		if (it == TheMapCache->end())
+		const MapMetaData *mapData = TheMapCache->findMap(m_mapName);
+		if (mapData == nullptr)
 		{
 			DEBUG_LOG(("GameInfo::setMapSize - could not find map file."));
 			getSlot(getLocalSlotNum())->setMapAvailability(false);
 		}
-		else if (m_mapCRC != it->second.m_CRC)
+		else if (m_mapCRC != mapData->m_CRC)
 		{
 			DEBUG_LOG(("GameInfo::setMapSize - map CRC's do not match."));
 			getSlot(getLocalSlotNum())->setMapAvailability(false);

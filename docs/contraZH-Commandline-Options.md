@@ -50,6 +50,7 @@ These options are registered without a debug-build requirement.
 | `-noShellAnim` | Disable menu window animations. |
 | `-fullVersion <0\|1>` | Hide or show the full version string. The handler reads the value but only marks the option itself as consumed. |
 | `-mod <path>` | Load a mod directory or BIG file. Relative paths are resolved under the game's user-data directory; absolute paths are used directly. |
+| `-dataDir <folder>` | Also load the `.big` files of this folder, after those of the game folder, whose files win. Repeat the option for more folders; earlier ones win over later ones. Relative paths start from the working directory. Not in Generals Online builds. |
 | `-live` | Check loose files before archives on every read, allowing loose overrides added while the game runs to take effect. |
 | `-userDataLeaf <name>` | Use `Documents\<name>` as the user-data folder instead of the one the registry names. A name that is not one plain folder name is ignored. |
 | `-log` | Write `DebugLogFile.txt` and `d3d9render.txt` from the game exe in release builds without cheats, which write no log without it. Cheat builds, debug builds and the tools always log. Add it when reproducing a problem to report, since a normal run leaves no log to send. The log is written in blocks, so a crash the game cannot catch may lose its last lines; set the environment variable `CONTRA_LOG_FLUSH` to write every line at once. |
