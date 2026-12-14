@@ -149,26 +149,6 @@ static Bool doFileTransfer( AsciiString filename, MapTransferLoadScreen *ls, Int
 //-------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------
 
-AsciiString GetBasePathFromPath( AsciiString path )
-{
-	const char *s = getLastPathSeparator(path.str());
-	if (s)
-	{
-		return AsciiString(path.str(), s - path.str());
-	}
-	return AsciiString::TheEmptyString;
-}
-
-AsciiString GetBaseFileFromFile( AsciiString fname )
-{
-	const char *s = getExtension(fname.str());
-	if (s)
-	{
-		return AsciiString(fname.str(), s - fname.str());
-	}
-	return AsciiString::TheEmptyString;
-}
-
 static AsciiString GetFileInMapDirectory( const AsciiString &mapPath, const AsciiString &filename )
 {
 	const char *file = getFileName(mapPath.str());

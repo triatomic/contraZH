@@ -52,6 +52,19 @@ int countProcessesRunning(const std::vector<WorkerProcess>& processes)
 	}
 	return numProcessesRunning;
 }
+
+// Paths come from the ANSI command line and file search, so UnicodeString::translate would misread them as UTF-8.
+UnicodeString ansiPathToWide(const AsciiString& path)
+{
+	UnicodeString wide;
+	const int size = MultiByteToWideChar(CP_ACP, 0, path.str(), -1, nullptr, 0);
+	if (size > 1)
+	{
+		MultiByteToWideChar(CP_ACP, 0, path.str(), -1, wide.getBufferForRead(size - 1), size);
+	}
+
+	return wide;
+}
 } // namespace
 
 int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString> &filenames)
@@ -159,8 +172,7 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 	const std::vector<AsciiString>& dataDirs = TheGlobalData->m_dataDirs;
 	for (std::vector<AsciiString>::const_iterator it = dataDirs.begin(); it != dataDirs.end(); ++it)
 	{
-		UnicodeString dataDir;
-		dataDir.translate(*it);
+		const UnicodeString dataDir = ansiPathToWide(*it);
 		dataDirArgs.concat(L" -dataDir \"");
 		dataDirArgs.concat(dataDir);
 		// The folder ends with a separator. Backslashes before the closing quote must be doubled, or they escape it.
@@ -204,8 +216,7 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 		// Add new processes when we are below the limit and there are replays left
 		while (numProcessesRunning < maxProcesses && filenamePositionStarted < filenames.size())
 		{
-			UnicodeString filenameWide;
-			filenameWide.translate(filenames[filenamePositionStarted]);
+			const UnicodeString filenameWide = ansiPathToWide(filenames[filenamePositionStarted]);
 			UnicodeString command;
 			// Pass -useCwd, so that the worker keeps the working directory that it inherits from this process.
 #if defined(GENONLINE)

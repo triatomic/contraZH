@@ -3161,17 +3161,7 @@ void W3DRoadBuffer::allocateRoadBuffers()
 	// TheSuperHackers @bugfix Jaredl-Dev 27/11/2026 Ensure m_maxRoadTypes fits all roads defined in Roads.ini.
 	m_maxRoadTypes = std::max(TheTerrainRoads->roadCount(), TheGlobalData->m_maxRoadTypes);
 
-	// MaxRoadTypes is a floor; a road past it would load no texture and never draw
 	TerrainRoadType *road;
-	Int roadCount = 0;
-	for( road = TheTerrainRoads->firstRoad(); road; road = TheTerrainRoads->nextRoad( road ) )
-	{
-		roadCount++;
-	}
-	if( m_maxRoadTypes < roadCount )
-	{
-		m_maxRoadTypes = roadCount;
-	}
 
 #ifdef LOAD_TEST_ASSETS
 	m_maxRoadTypes+=4;
