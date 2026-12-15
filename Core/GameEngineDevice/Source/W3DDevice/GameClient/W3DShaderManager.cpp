@@ -6640,7 +6640,7 @@ Vector4 W3DShaderManager::getClipToTargetMapping(Real width, Real height)
 		(viewport.X + 0.5f * viewport.Width + 0.5f) / width, (viewport.Y + 0.5f * viewport.Height + 0.5f) / height);
 }
 
-void W3DShaderManager::drawClipQuad(const Vector4 &clipToTarget)
+void W3DShaderManager::drawClipQuad(const Vector4 &clipToTarget, DWORD vertexShader)
 {
 	static const Real cornerX[4] = { -1.0f, 1.0f, -1.0f, 1.0f };
 	static const Real cornerY[4] = { 1.0f, 1.0f, -1.0f, -1.0f };
@@ -6679,7 +6679,21 @@ void W3DShaderManager::drawClipQuad(const Vector4 &clipToTarget)
 
 	DX8Wrapper::Set_Vertex_Buffer(vbAccess);
 	DX8Wrapper::Set_Index_Buffer(ibAccess, 0);
+#if defined(BUILD_WITH_D3D9)
+	if (vertexShader != 0)
+	{
+		// Applying the buffers unbinds any vertex shader, so it goes in after them.
+		DX8Wrapper::Apply_Render_State_Changes();
+		DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(vertexShader));
+	}
+#endif
 	DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
+#if defined(BUILD_WITH_D3D9)
+	if (vertexShader != 0)
+	{
+		DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(nullptr);
+	}
+#endif
 }
 
 enum GraphicsVenderID CPP_11(: Int)

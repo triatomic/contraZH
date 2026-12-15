@@ -102,6 +102,7 @@
 #include "W3DDevice/GameClient/W3DDisruption.h"
 #include "W3DDevice/GameClient/W3DStorm.h"
 #include "W3DDevice/GameClient/W3DColorLut.h"
+#include "W3DDevice/GameClient/W3DSmaa.h"
 #include "W3DDevice/GameClient/W3DDistanceFog.h"
 #include "W3DDevice/GameClient/W3DHeadlight.h"
 #include "W3DDevice/GameClient/W3DPlanarMirror.h"
@@ -486,6 +487,11 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 	if (TheW3DColorLut)
 	{
 		TheW3DColorLut->ReleaseResources();
+	}
+
+	if (TheW3DSmaa)
+	{
+		TheW3DSmaa->ReleaseResources();
 	}
 
 	if (TheW3DHeadlights)

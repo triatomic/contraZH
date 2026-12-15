@@ -240,7 +240,8 @@ public:
 	/// Target pixels per screen pixel, above 1 while the scene renders larger than the screen for supersampling.
 	static Real getScreenToTargetScale();
 	/// Draws a quad over the viewport through identity transforms, its uv mapped from clip space by clipToTarget.
-	static void drawClipQuad(const Vector4 &clipToTarget);
+	/// A shader model 3 pixel shader needs a vertexShader beside it, which takes the clip position and uv in place of the transforms.
+	static void drawClipQuad(const Vector4 &clipToTarget, DWORD vertexShader = 0);
 	/// Binds the terrain's cloud map to stage and gives the mapping from camera space onto it, where objects take cloud shadows.
 	static Bool bindCloudMap(Int stage, D3DMATRIX &cameraToCloud);
 	static Bool isRenderingToTexture() {return m_renderingToTexture; }

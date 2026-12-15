@@ -638,6 +638,10 @@ window, as before. Also `Vertical sync` in the advanced display options, applied
 Detail in the options menu, applied on Accept without a restart; a sample count the card lacks falls
 back to off. Needs `AntiAliasingLabel` in `OptionsMenu.wnd` and `ComboBoxAntiAliasing` not hidden
 for the menu control. Ambient occlusion is off while it is on.)
+* `SMAA = No` - (Yes smooths edges with [SMAA](dx9-Performance.md#smaa), a filter over the finished
+scene. Also the `SMAA` entry of `Anti-aliasing`, applied on Accept without a restart. Ambient occlusion
+and soft particles keep working. Ignored while `AntiAliasing` or `SuperSampling` is on. Direct3D 9
+build only.)
 
 ### Low latency mode
 

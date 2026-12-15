@@ -669,6 +669,7 @@ public:
 																			 smaller area within the rectangle to order the gather. */
 
 	UnsignedInt m_antiAliasLevel;          ///< value of selected antialias level in the game options
+	Bool m_smaa;                           ///< Options.ini SMAA: smooths the finished 3D scene's edges, see W3DSmaa
 	Int m_superSampling;                   ///< Options.ini SuperSampling: the world's render size as a percent of the screen's, 100 to 200; 16K lives here for one run and is never saved
 #if defined(GENONLINE)
 

@@ -81,6 +81,11 @@ WW3D::MultiSampleModeEnum OptionPreferences::getAntiAliasing() const
 	return level;
 }
 
+Bool OptionPreferences::getSmaaEnabled() const
+{
+	return getBool("SMAA", FALSE);
+}
+
 Int OptionPreferences::getSuperSampling() const
 {
 	const Int percent = getInt("SuperSampling", 100);

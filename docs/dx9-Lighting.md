@@ -242,10 +242,10 @@ ignores the key. Notes:
 
 Creases, corners, and the ground where units and buildings stand fall into soft shade, so objects sit
 on the terrain instead of floating over it. Needs the Direct3D 9 build, shader model 2.0a and
-anti-aliasing off.
+MSAA off. [SMAA](dx9-Performance.md#smaa) and supersampling work with it.
 
 * `AmbientOcclusion = No` - (Yes turns the shade on. Also `Ambient occlusion` on the Graphics
-page, greyed out while anti-aliasing is on. Needs `CheckAmbientOcclusion` in `OptionsMenu.wnd` for
+page, greyed out while MSAA is on. Needs `CheckAmbientOcclusion` in `OptionsMenu.wnd` for
 the menu control.)
 
 Tuned in the mod's `GameData.ini`:
@@ -261,7 +261,7 @@ builds only: a release build hides the checkbox and ignores the key.
 
 Notes:
 * The shade reads the scene's depth, which a multisampled depth buffer hides, so it is off whenever
-anti-aliasing is on.
+MSAA is on.
 * It falls on the terrain, units, buildings and trees. Water, decals, particles and translucent models
 draw over it unshaded.
 * It darkens the whole colour, lit or not, including glow masks and highlights.

@@ -13,7 +13,7 @@ Tuned in the mod's `GameData.ini`:
 fade. 0 turns the fade off.)
 
 Notes:
-* With anti-aliasing off, sprites fade against everything already drawn. With it on, they fade
+* With MSAA off, sprites fade against everything already drawn. With it on, they fade
 against the ground only, since a multisampled depth buffer cannot be read.
 * Ground-aligned and alpha-tested sprites keep their edges.
 * Launch with `CONTRA_SOFTPARTICLES=2` to fade against the ground only, or `0` to turn the fade off.
@@ -559,7 +559,7 @@ Needs the Direct3D 9 build, a shader model 2.0a card and the `Shaders` option on
 
 What changed against the original smudges:
 * The game copies only the part of the screen the heat particles cover, where the original copied
-the whole screen for a single particle. With anti-aliasing on it still copies the whole screen.
+the whole screen for a single particle. With MSAA on it still copies the whole screen.
 * Heat particles draw in batches with the other particles. The game no longer rebuilds a smudge
 list every particle update.
 

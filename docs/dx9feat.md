@@ -20,7 +20,7 @@ the error until the next save.
 * [Terrain](dx9-Terrain.md) - ground noise, height blending and stochastic tiling
 * [Effect Shaders](dx9-Effect-Shaders.md) - soft particles, flame, electric, laser, cryo, disruption, tornado, heat smudges and shockwaves
 * [Weather, Sky & Reflections](dx9-Environment.md) - storms, headlights, planar mirrors, sky, colour grading and water
-* [Performance](dx9-Performance.md) - supersampling, instancing, GPU skinning and presentation
+* [Performance](dx9-Performance.md) - supersampling, SMAA, instancing, GPU skinning and presentation
 
 ## Shader implementation
 

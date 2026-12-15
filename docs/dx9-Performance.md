@@ -33,6 +33,23 @@ it, and a `SuperSampling` value typed into the file never turns 16K on.
 * The combo needs a layout with the `ComboBoxSuperSampling` row, which `build/add_ssaa_wnd.py`, a
 local script that is not in the repository, adds to a loose `OptionsMenu.wnd`.
 
+# SMAA
+
+`SMAA` in the `Anti-aliasing` list smooths jagged edges with Enhanced Subpixel Morphological
+Antialiasing ([SMAA 1x](https://github.com/iryoku/smaa), High preset). It finds edges by colour in the
+finished 3D scene, works out the shape of each one and blends the pixels along it. The scene's depth
+stays readable, so ambient occlusion, soft particles and every other depth-reading effect keep working.
+
+Notes:
+* It runs before health bars, icons, captions and the interface draw, so those stay sharp.
+* It also smooths alpha-tested edges such as fences and trees, which MSAA leaves jagged. It cannot
+recover detail thinner than a pixel, which supersampling can.
+* The GPU cost on an RTX 4070 is about 0.13 ms at 1920x1080, 0.22 ms at 2560x1440 and 0.6 ms at 4K.
+* MSAA and supersampling take its place while either is on.
+* `Options.ini` stores it as `SMAA = yes`.
+* The list entry reads its label from `GUI:AntiAliasing4` in `Generals.str` and shows `SMAA` without it.
+* Needs the Direct3D 9 build and shader model 3. On older cards the entry does nothing.
+
 # Hardware instancing
 
 Copies of the same vehicle, structure or prop draw together in one call per mesh piece, in the

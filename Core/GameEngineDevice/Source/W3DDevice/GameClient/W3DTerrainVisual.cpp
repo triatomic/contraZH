@@ -66,6 +66,7 @@
 #include "W3DDevice/GameClient/W3DDisruption.h"
 #include "W3DDevice/GameClient/W3DStorm.h"
 #include "W3DDevice/GameClient/W3DColorLut.h"
+#include "W3DDevice/GameClient/W3DSmaa.h"
 #include "W3DDevice/GameClient/W3DDistanceFog.h"
 #include "W3DDevice/GameClient/W3DHeadlight.h"
 #include "W3DDevice/GameClient/W3DPlanarMirror.h"
@@ -236,6 +237,9 @@ W3DTerrainVisual::~W3DTerrainVisual()
 	delete TheW3DColorLut;
 	TheW3DColorLut = nullptr;
 
+	delete TheW3DSmaa;
+	TheW3DSmaa = nullptr;
+
 	delete TheW3DHeadlights;
 	TheW3DHeadlights = nullptr;
 
@@ -312,6 +316,8 @@ void W3DTerrainVisual::init()
 		clock.mark("storms");
 		TheW3DColorLut = NEW W3DColorLut;
 		clock.mark("colour LUT");
+		TheW3DSmaa = NEW W3DSmaa;
+		clock.mark("SMAA");
 		TheW3DDistanceFog = NEW W3DDistanceFog;
 		clock.mark("distance fog");
 		TheW3DHeadlights = NEW W3DHeadlightManager;

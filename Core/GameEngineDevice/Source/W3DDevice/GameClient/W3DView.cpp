@@ -96,6 +96,7 @@
 #include "W3DDevice/GameClient/W3DScene.h"
 #include "W3DDevice/GameClient/W3DView.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
+#include "W3DDevice/GameClient/W3DSmaa.h"
 #include "W3DDevice/GameClient/Module/W3DModelDraw.h"
 #include "W3DDevice/GameClient/W3DCustomScene.h"
 
@@ -2306,6 +2307,12 @@ void W3DView::draw()
 		W3DDisplay::m_3DScene->doRender( m_3DCamera );
 		Coord2D deltaScroll;
 		W3DShaderManager::filterPostRender(m_viewFilter, m_viewFilterMode, deltaScroll, doExtraRender);
+	}
+
+	// Only the 3D scene is smoothed. The health bars, icons and captions drawn below stay sharp.
+	if (TheW3DSmaa != nullptr)
+	{
+		TheW3DSmaa->render(*m_3DCamera);
 	}
 
 	if( TheGlobalData->m_debugAI )

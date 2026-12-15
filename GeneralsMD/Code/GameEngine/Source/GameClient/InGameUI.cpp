@@ -1501,6 +1501,7 @@ const ShaderDebugOption ShaderDebugOptions[] =
 	{ L"Dynamic lights", &GlobalData::m_useDynamicLights },
 	{ L"Pixel lights", &GlobalData::m_usePixelLights },
 	{ L"Ambient occlusion", &GlobalData::m_useAmbientOcclusion },
+	{ L"SMAA", &GlobalData::m_smaa },
 	{ L"Height blend", &GlobalData::m_useHeightBlend },
 	{ L"HQ sky clouds", &GlobalData::m_useHQSky },
 	{ L"Planar mirrors", &GlobalData::m_planarMirrorShader }

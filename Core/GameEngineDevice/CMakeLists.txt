@@ -78,6 +78,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/W3DStorm.h
     Include/W3DDevice/GameClient/W3DDistanceFog.h
     Include/W3DDevice/GameClient/W3DColorLut.h
+    Include/W3DDevice/GameClient/W3DSmaa.h
     Include/W3DDevice/GameClient/W3DHeadlight.h
     Include/W3DDevice/GameClient/W3DPlanarMirror.h
     Include/W3DDevice/GameClient/W3DLaserGlow.h
@@ -201,6 +202,7 @@ set(GAMEENGINEDEVICE_SRC
     Source/W3DDevice/GameClient/W3DStorm.cpp
     Source/W3DDevice/GameClient/W3DDistanceFog.cpp
     Source/W3DDevice/GameClient/W3DColorLut.cpp
+    Source/W3DDevice/GameClient/W3DSmaa.cpp
     Source/W3DDevice/GameClient/W3DHeadlight.cpp
     Source/W3DDevice/GameClient/W3DPlanarMirror.cpp
     Source/W3DDevice/GameClient/W3DLaserGlow.cpp

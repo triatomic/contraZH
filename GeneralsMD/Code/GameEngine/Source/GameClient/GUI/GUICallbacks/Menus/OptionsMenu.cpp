@@ -820,9 +820,10 @@ static void updateGameOptionsEnables()
 		GadgetComboBoxGetSelectedPos( comboBoxAntiAliasing, &antiAliasing );
 	}
 	const Bool superSampling = comboBoxSuperSampling && getComboPos( comboBoxSuperSampling, 0 ) > 0;
+	const Bool readableDepth = antiAliasing <= 0 || antiAliasing == OptionPreferences::AntiAliasingMode_SMAA || superSampling;
 	enableWindow( comboBoxAntiAliasing, !superSampling );
-	enableWindow( checkAmbientOcclusion, antiAliasing <= 0 || superSampling );
-	enableWindow( checkAmbientOcclusionDebug, (antiAliasing <= 0 || superSampling) && getCheck( checkAmbientOcclusion, TRUE ) );
+	enableWindow( checkAmbientOcclusion, readableDepth );
+	enableWindow( checkAmbientOcclusionDebug, readableDepth && getCheck( checkAmbientOcclusion, TRUE ) );
 }
 
 static void populateGameOptions()
@@ -1308,8 +1309,9 @@ static void saveOptions()
 		Int mode = WW3D::MULTISAMPLE_MODE_NONE;
 
 		// TheSuperHackers @info We are converting comboBox entry position to MultiSampleModeEnum values
-		index = clamp((int)OptionPreferences::AntiAliasingMode_OFF, index, (int)OptionPreferences::AntiAliasingMode_MSAA_8X);
-		mode = (index > 0) ? 1 << index : 0;
+		index = clamp((int)OptionPreferences::AntiAliasingMode_OFF, index, (int)OptionPreferences::AntiAliasingMode_SMAA);
+		const Bool smaa = index == OptionPreferences::AntiAliasingMode_SMAA;
+		mode = (index > 0 && !smaa) ? 1 << index : 0;
 
 		// The device is rebuilt with the new sample count, which falls back where the card lacks it
 		if (mode != (Int)WW3D::Get_MSAA_Mode())
@@ -1323,6 +1325,8 @@ static void saveOptions()
     AsciiString prefString;
 		prefString.format("%d", mode);
 		(*pref)["AntiAliasing"] = prefString;
+		GlobalData::setInAllOverrides( &GlobalData::m_smaa, smaa );
+		(*pref)["SMAA"] = smaa ? "yes" : "no";
   }
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
@@ -2831,7 +2835,10 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 
 	// populate anti aliasing modes
 	AsciiString selectedAliasingMode = (*pref)["AntiAliasing"];
-	addComboEntries( comboBoxAntiAliasing, "GUI:AntiAliasing", OptionPreferences::AntiAliasingMode_Count );
+	addComboEntries( comboBoxAntiAliasing, "GUI:AntiAliasing", OptionPreferences::AntiAliasingMode_SMAA );
+#if defined(BUILD_WITH_D3D9)
+	GadgetComboBoxAddEntry( comboBoxAntiAliasing, TheGameText->FETCH_OR_SUBSTITUTE( "GUI:AntiAliasing4", L"SMAA" ), GameMakeColor( 255, 255, 255, 255 ) );
+#endif
 	setLabelText( "OptionsMenu.wnd:AntiAliasingLabel", "GUI:AntiAliasing" );
 	setTooltip( comboBoxAntiAliasing, "TOOLTIP:AntiAliasing" );
 	Int val = atoi(selectedAliasingMode.str());
@@ -2853,6 +2860,12 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	{
 		TheWritableGlobalData->m_antiAliasLevel = pos = 0;
 	}
+#if defined(BUILD_WITH_D3D9)
+	if (pos == OptionPreferences::AntiAliasingMode_OFF && pref->getSmaaEnabled())
+	{
+		pos = OptionPreferences::AntiAliasingMode_SMAA;
+	}
+#endif
 	GadgetComboBoxSetSelectedPos(comboBoxAntiAliasing, pos);
 
 	// get resolution from saved preferences file

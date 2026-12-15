@@ -1601,6 +1601,7 @@ GlobalData::GlobalData()
 	m_standardPublicBones.clear();
 
 	m_antiAliasLevel = WW3D::MultiSampleModeEnum::MULTISAMPLE_MODE_NONE;
+	m_smaa = FALSE;
 	m_superSampling = 100;
 #if defined(GENONLINE)
 
@@ -2260,6 +2261,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 
 #endif
 	TheWritableGlobalData->m_antiAliasLevel = optionPref.getAntiAliasing();
+	TheWritableGlobalData->m_smaa = optionPref.getSmaaEnabled();
 	TheWritableGlobalData->m_superSampling = optionPref.getSuperSampling();
 #if defined(GENONLINE)
 

@@ -156,12 +156,17 @@ public:
 		AntiAliasingMode_MSAA_2X,
 		AntiAliasingMode_MSAA_4X,
 		AntiAliasingMode_MSAA_8X,
+#if RTS_ZEROHOUR
+		AntiAliasingMode_SMAA,
+#endif
 		AntiAliasingMode_Count
 	};
 
 	Bool loadFromIniFile();
 
 	WW3D::MultiSampleModeEnum getAntiAliasing() const;
+	// Options.ini: SMAA = Yes smooths the finished scene's edges, while AntiAliasing and SuperSampling are off
+	Bool getSmaaEnabled() const;
 	// Options.ini: SuperSampling = 150 or 200 renders the world that percent of the screen's size each way, 100 for off
 	Int getSuperSampling() const;
 	TextureFilterClass::TextureFilterMode getTextureFilterMode() const;

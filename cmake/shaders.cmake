@@ -391,6 +391,17 @@ rts_add_shader("${RTS_SHADER_DIR}/planarmirror.hlsl"   ps_2_a main planarmirrorr
 rts_add_shader("${RTS_SHADER_DIR}/planarmirror.hlsl"   ps_2_a main planarmirrorglass.pso        REFRACT=1 GLASS=1)
 rts_add_shader("${RTS_SHADER_DIR}/tornado.hlsl"        vs_2_0 mainVS tornado.vso)
 rts_add_shader("${RTS_SHADER_DIR}/tornado.hlsl"        ps_2_0 mainPS tornado.pso)
+# SMAA searches along edges in loops, which need shader model 3.
+set(RTS_SMAA_PASS 0)
+foreach(name smaaedges smaaweights smaablend)
+    rts_add_shader("${RTS_SHADER_DIR}/smaa.hlsl"       vs_3_0 mainVS ${name}.vso                  PASS=${RTS_SMAA_PASS})
+    rts_add_shader("${RTS_SHADER_DIR}/smaa.hlsl"       ps_3_0 mainPS ${name}.pso                  PASS=${RTS_SMAA_PASS})
+    # The library is a dependency of these alone, so changing it leaves the other shaders built.
+    foreach(output ${name}.vso ${name}.pso)
+        add_custom_command(OUTPUT "${RTS_SHADER_OUTPUT_DIR}/${output}" DEPENDS "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/SMAA/SMAA.hlsl" APPEND)
+    endforeach()
+    math(EXPR RTS_SMAA_PASS "${RTS_SMAA_PASS} + 1")
+endforeach()
 
 # The tree and classic water shaders are checked in already assembled, so they embed as they are.
 set(RTS_PREBUILT_SHADER_DIR "${CMAKE_SOURCE_DIR}/GeneralsMD/Code/GameEngineDevice/Source/W3DDevice/GameClient/Shaders")
