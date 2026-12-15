@@ -88,7 +88,6 @@ static void drawFramerateBar();
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/W3DPlanarMirror.h"
 #include "W3DDevice/GameClient/W3DColorLut.h"
-#include "W3DDevice/GameClient/W3DDistanceFog.h"
 #include "W3DDevice/GameClient/W3DVideoBuffer.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShadowMap.h"
@@ -2650,10 +2649,6 @@ AGAIN:
 				// draw all views of the world
 				drawViews();
 
-				if (TheW3DDistanceFog != nullptr)
-				{
-					TheW3DDistanceFog->render(*primaryW3DView->get3DCamera());
-				}
 				// A scene of a fixed width is what a screenshot saves, so it takes the colour grade at its own size
 				const Bool gradeScene = DX8Wrapper::Get_Super_Sample_Width() != 0;
 				if (gradeScene && TheW3DColorLut != nullptr)
