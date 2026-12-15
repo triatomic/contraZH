@@ -172,7 +172,8 @@ Adapted to the fork's code:
 | `GenOnlineGame.cpp` | `UpdateSlotsFromCurrentLobby` takes a slot's team from `ForkLobbyTeamOf`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | both team updates send what `ForkLobbyTeamPick` returns, the team lists offer Random, both start requests wait for `ForkLobbyTeamsHoldStart`, the menu update calls `ForkLobbyTeamsUpdate`, and the launch calls `ForkLobbyTeamsApply`; the include |
 | `Common/LocalApiLive.cpp` | `predictLobby` draws the random teams, and gives no start positions for an online lobby that has some |
-| `Common/LocalApiLobby.cpp`, `GenOnline/docs/local-api.md` | `changeTeam` takes -2 for Random |
+| `Common/LocalApiLobby.cpp`, `Common/LocalApi.proto`, `GenOnline/docs/local-api.md` | `changeTeam` takes -2 for Random, and the team fields document it |
+| `GenOnlineLobbyInterface.{h,cpp}` | `UpdateCurrentLobby_AITeams` sets the drawn teams of all AI slots in one `UpdateSlots` request |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
@@ -190,6 +191,7 @@ Adapted to the fork's code:
 ## Open
 
 - Never run. Sign-in, lobby and match against the live service are untested.
+- Random teams: if the log says "The drawn team kept the ready state", the service keeps it and `restoreReady`, `s_readyTeam` and `READY_WAIT_MS` in `GenOnlineForkLobbyTeams.cpp` can go.
 - The client signs in as `genonline_zerohour`, version `2026.12.3`, with the fork's exe CRC and Contra's INI CRC. Whether the service admits it is unknown.
 - The service can require anti-cheat per lobby; the built-in one is a stub that reports identifier 0.
 - The data pack replaces the mod's shell menus with GenOnline's, except the four in `OVERLAY_OMITS` of `pack_genonline_data.py` (main, options, skirmish and LAN options), which the Contra pack leaves to the mod's BIGs. A mod menu that gains fork controls later joins that list.

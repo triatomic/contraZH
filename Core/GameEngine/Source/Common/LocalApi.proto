@@ -448,7 +448,7 @@ message MatchPlayer
 	string name = 3;
 	string side = 4;			// raw faction name
 	uint32 color = 5;			// packed 0xAARRGGBB, 0 when the colour is still Random (in a lobby)
-	int32 team = 6;				// lobby alliance team, -1 when unknown
+	int32 team = 6;				// lobby alliance team, -1 when unknown, -2 when still Random (in a lobby)
 	bool is_human = 7;
 	bool is_observer = 8;
 	bool is_color_random = 9;	// left on Random in the lobby
@@ -1194,7 +1194,7 @@ message LobbyControlQuery
 		LobbyKick kick = 11;				// host only: remove the human in the slot
 		string faction = 12;				// a side as in LobbyState (e.g. "America"), "Random" or "Observer" (where the lobby offers it)
 		uint32 color = 13;					// packed 0xAARRGGBB as in LobbyState, 0 = Random, a colour another slot holds is refused
-		int32 team = 14;					// 0-based team, -1 = none
+		int32 team = 14;					// 0-based team, -1 = none, -2 = Random
 		int32 start_position = 15;			// 0-based start position of the map, -1 = clear, the screen's own rules for who may place whom
 		// -- lobby-wide
 		string map_name = 16;				// host only: a multiplayer map as in LobbyState.map_name (or the game's own path of it)

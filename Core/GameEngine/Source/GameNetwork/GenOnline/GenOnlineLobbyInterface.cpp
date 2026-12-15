@@ -536,6 +536,25 @@ void GenOnlineLobbyInterface::UpdateCurrentLobby_AITeam(int slot, int team)
 	InvokeLobbyUpdate(SingleSlotUpdate(update));
 }
 
+void GenOnlineLobbyInterface::UpdateCurrentLobby_AITeams(const int (&teams)[MAX_SLOTS])
+{
+	GenOnlineRealtime::UpdateSlotsRequest request;
+	for (int i = 0; i < MAX_SLOTS; ++i)
+	{
+		if (teams[i] >= 0)
+		{
+			GenOnlineRealtime::SlotUpdate update;
+			update.index = i;
+			update.team = HubTeam(teams[i]);
+			request.slots.push_back(update);
+		}
+	}
+	if (!request.slots.empty())
+	{
+		InvokeLobbyUpdate(request);
+	}
+}
+
 void GenOnlineLobbyInterface::UpdateCurrentLobby_AIStartPos(int slot, int startpos)
 {
 	GenOnlineRealtime::SlotUpdate update;

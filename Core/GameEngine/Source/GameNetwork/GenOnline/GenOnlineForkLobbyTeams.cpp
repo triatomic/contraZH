@@ -31,12 +31,6 @@ static UnsignedInt s_startHeldTime = 0;
 // The drawn team of a local player who was ready, or -1
 static Int s_readyTeam = -1;
 
-static int64_t localUserID()
-{
-	GenOnlineAuthInterface *auth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
-	return auth != nullptr ? auth->GetUserID() : -1;
-}
-
 // The lobby the choices belong to, with those of an earlier lobby cleared; null outside a lobby
 static GenOnlineLobbyInterface *teamLobby()
 {
@@ -100,7 +94,7 @@ static void sendChoices(GenOnlineLobbyInterface *lobby)
 	size_t length = 3;
 	frame[0] = GENONLINE_FORK_TEAM_CHANNEL;
 	frame[1] = FRAME_CHOICES;
-	frame[2] = s_randomPlayers.find(localUserID()) != s_randomPlayers.end() ? 1 : 0;
+	frame[2] = s_randomPlayers.find(ForkLobbyLocalUserID()) != s_randomPlayers.end() ? 1 : 0;
 	if (lobby->IsHost())
 	{
 		for (Int i = 0; i < MAX_SLOTS; ++i)
@@ -123,6 +117,8 @@ static void sendDraw(GenOnlineLobbyInterface *lobby)
 	}
 	ForkLobbySendToPeers(frame, sizeof(frame));
 
+	Int aiTeams[MAX_SLOTS];
+	std::fill(aiTeams, aiTeams + MAX_SLOTS, -1);
 	const std::vector<LobbyMemberEntry> &members = lobby->GetCurrentLobby().members;
 	for (size_t i = 0; i < members.size(); ++i)
 	{
@@ -134,13 +130,14 @@ static void sendDraw(GenOnlineLobbyInterface *lobby)
 
 		if (isAI(member))
 		{
-			lobby->UpdateCurrentLobby_AITeam(member.m_SlotIndex, s_draw[member.m_SlotIndex]);
+			aiTeams[member.m_SlotIndex] = s_draw[member.m_SlotIndex];
 		}
-		else if (member.user_id == localUserID())
+		else if (member.user_id == ForkLobbyLocalUserID())
 		{
 			lobby->UpdateCurrentLobby_MyTeam(s_draw[member.m_SlotIndex]);
 		}
 	}
+	lobby->UpdateCurrentLobby_AITeams(aiTeams);
 }
 
 // Returns FALSE when no playing slot is on Random.
@@ -228,6 +225,9 @@ Bool ForkLobbyTeamsHoldStart()
 
 	s_startHeld = TRUE;
 	s_startHeldTime = timeGetTime();
+
+	// A repeat right after this draw could change a team on the service during the countdown, which cancels the start.
+	s_lastSendTime = s_startHeldTime;
 	sendDraw(lobby);
 	return TRUE;
 }
@@ -263,7 +263,7 @@ static void restoreReady(GenOnlineLobbyInterface *lobby)
 		return;
 	}
 
-	const int64_t userID = localUserID();
+	const int64_t userID = ForkLobbyLocalUserID();
 	const std::vector<LobbyMemberEntry> &members = lobby->GetCurrentLobby().members;
 	for (size_t i = 0; i < members.size(); ++i)
 	{
@@ -274,6 +274,7 @@ static void restoreReady(GenOnlineLobbyInterface *lobby)
 		}
 
 		s_readyTeam = -1;
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[LOBBY] The drawn team %s the ready state", member.m_bIsReady ? "kept" : "cleared");
 		std::shared_ptr<WebSocket> socket = GenOnlineServicesManager::GetWebSocket();
 		if (!member.m_bIsReady && socket != nullptr)
 		{
@@ -366,7 +367,7 @@ void ForkLobbyTeamsApply(GameInfo *game)
 
 static void takeDrawnTeam(GenOnlineLobbyInterface *lobby, const UnsignedByte *draw)
 {
-	const int64_t userID = localUserID();
+	const int64_t userID = ForkLobbyLocalUserID();
 	const LobbyEntry &entry = lobby->GetCurrentLobby();
 	for (size_t i = 0; i < entry.members.size(); ++i)
 	{

@@ -21,7 +21,7 @@ static Int s_aiColors[MAX_SLOTS];
 static int64_t s_colorsLobbyID = -1;
 static UnsignedInt s_lastSendTime = 0;
 
-static int64_t localUserID()
+int64_t ForkLobbyLocalUserID()
 {
 	GenOnlineAuthInterface *auth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 	return auth != nullptr ? auth->GetUserID() : -1;
@@ -93,7 +93,7 @@ static void sendColors(GenOnlineLobbyInterface *lobby)
 	uint8_t frame[2 + MAX_SLOTS];
 	size_t length = 2;
 	frame[0] = GENONLINE_FORK_COLOR_CHANNEL;
-	frame[1] = colorToByte(playerColor(localUserID()));
+	frame[1] = colorToByte(playerColor(ForkLobbyLocalUserID()));
 	if (lobby->IsHost())
 	{
 		for (Int i = 0; i < MAX_SLOTS; ++i)

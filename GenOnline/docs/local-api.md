@@ -825,7 +825,7 @@ One lobby slot's static data: everything that does not change during the match.
 | 3 | `name` | string |  |
 | 4 | `side` | string | raw faction name |
 | 5 | `color` | uint32 | packed 0xAARRGGBB; 0 when the colour is still Random (in a lobby) |
-| 6 | `team` | int32 | lobby alliance team; -1 when unknown |
+| 6 | `team` | int32 | lobby alliance team; -1 when unknown, -2 when still Random (in a lobby) |
 | 7 | `is_human` | bool |  |
 | 8 | `is_observer` | bool |  |
 | 9 | `is_color_random` | bool | left on Random in the lobby |
@@ -1581,7 +1581,7 @@ The Accept button (a client) or the Start button (the host), if the screen has i
 | 11 | `kick` | LobbyKick | one of `action`. host only: remove the human in the slot |
 | 12 | `faction` | string | one of `action`. a side as in LobbyState (e.g. "America"), "Random" or "Observer" (where the lobby offers it) |
 | 13 | `color` | uint32 | one of `action`. packed 0xAARRGGBB as in LobbyState, 0 = Random; a colour another slot holds is refused |
-| 14 | `team` | int32 | one of `action`. 0-based team, -1 = none |
+| 14 | `team` | int32 | one of `action`. 0-based team, -1 = none, -2 = Random |
 | 15 | `start_position` | int32 | one of `action`. 0-based start position of the map, -1 = clear; the screen's own rules for who may place whom |
 | 16 | `map_name` | string | one of `action`. host only: a multiplayer map as in LobbyState.map_name (or the game's own path of it) |
 | 17 | `starting_cash` | uint32 | one of `action`. host only: one of the amounts the screen offers |

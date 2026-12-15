@@ -308,6 +308,8 @@ public:
 	void UpdateCurrentLobby_AIColor(int slot, int color);
 	void UpdateCurrentLobby_AISide(int slot, int side, int updatedStartPos);
 	void UpdateCurrentLobby_AITeam(int slot, int team);
+	// One team per slot in a single request, -1 keeps that slot's team.
+	void UpdateCurrentLobby_AITeams(const int (&teams)[MAX_SLOTS]);
 	void UpdateCurrentLobby_AIStartPos(int slot, int startpos);
 
 	void UpdateCurrentLobbyMaxCameraHeight(uint16_t maxCameraHeight);
