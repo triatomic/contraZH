@@ -42,10 +42,10 @@ turns them off. They fade out by about 30 units of depth and in shadow. Shader m
 wind wave is 0.56 times this, 252 world units by default, and the fine ripples repeat over it.
 Larger waves roll slower. The wind waves grow taller with their length, so their steepness stays
 with `ShaderWaterWaveStrength`.)
-* `ShaderWaterWaveStrength = 0.95` - (Steepness of the waves. Drives glint, sparkles, reflection and
+* `ShaderWaterWaveStrength = 0.95` - (Steepness of the waves. Drives glint, reflection and
 bending. On shader model 3 cards the wind waves stand this steep at any `ShaderWaterWaveScale`.)
 * `ShaderWaterSpecular = 1.0` - (Brightness of the broad sun glint. 0 turns it off.)
-* `ShaderWaterSparkle = 0.3` - (Brightness of the small sun specks, times the map's light, sun and
+* `ShaderWaterSparkle = 1.0` - (Brightness of the small sun specks, times the map's light, sun and
 ambient together. 0 turns them off. They light the steep ripples that lean away from the camera, so
 they cover all the water in every view, and about the same number show at any
 `ShaderWaterWaveStrength`. Shader model 3 only.)

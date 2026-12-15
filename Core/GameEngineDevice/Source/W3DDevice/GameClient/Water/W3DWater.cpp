@@ -1558,8 +1558,7 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		DX8Wrapper::Set_Pixel_Shader_Constant(62, means, 4);
 	}
 	const Vector4 sparkleColor(sceneLight.X * sparkle, sceneLight.Y * sparkle, sceneLight.Z * sparkle, WATER_SPARKLE_POWER);
-	const Bool zoomCompensation = TheWaterTransparency->m_shaderWaterZoomCompensation;
-	const Vector4 richParams(zoomCompensation ? 1.0f / WATER_ZOOM_REFERENCE : 0.0f, WWMath::Clamp(TheWaterTransparency->m_shaderWaterTexturePattern),
+	const Vector4 richParams(TheWaterTransparency->m_shaderWaterZoomCompensation ? 1.0f / WATER_ZOOM_REFERENCE : 0.0f, WWMath::Clamp(TheWaterTransparency->m_shaderWaterTexturePattern),
 		TheWaterTransparency->m_shaderWaterClearReflections ? 1.0f : 0.0f, TheWaterTransparency->m_shaderWaterSoftShadows ? 1.0f : 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(26, &richDeep, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(27, &waveShading, 1);

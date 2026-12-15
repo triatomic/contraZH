@@ -175,7 +175,7 @@ class WaterTransparencySetting : public Overridable
 			m_shaderWaterCrestGlow = 0.35f;
 			m_shaderWaterWhitecaps = 0.9f;
 			m_shaderWaterWaveShading = 1.15f;
-			m_shaderWaterSparkle = 0.3f;
+			m_shaderWaterSparkle = 1.0f;
 			m_shaderWaterTexturePattern = 0.24f;
 			m_shaderWaterTextureTint = 0.46f;
 			m_shaderWaterTextureTintBrightness = TRUE;

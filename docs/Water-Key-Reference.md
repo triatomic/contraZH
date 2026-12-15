@@ -26,7 +26,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterWaveScale` | number | `450` | `1` **(hard)** - `2000` | Size of the waves. The longest wind wave is `0.56` times this, and the wind waves keep their steepness. Below `50` the ripples shimmer, above `2000` they are too broad to see. |
 | `ShaderWaterWaveStrength` | number | `0.95` | `0` - `2` | Wave steepness. On shader model 3 cards the wind waves' height is this times `0.0184` times `ShaderWaterWaveScale`. `0` is flat. On shader model 2 cards the waves turn harsh above `1`. |
 | `ShaderWaterSpecular` | number | `1.0` | `0` - `5` | `0` turns the sun glint off. Above `5` the glint washes out to white. |
-| `ShaderWaterSparkle` | number | `0.3` | `0` **(hard)** - `10` | Brightness of the small sun sparkles. `0` turns them off. Shader model 3 only. |
+| `ShaderWaterSparkle` | number | `1.0` | `0` **(hard)** - `10` | Brightness of the small sun sparkles. `0` turns them off. Shader model 3 only. |
 | `ShaderWaterReflection` | number | `1.0` | `0` - `10` | `0` turns the sky reflection off. Reflection is capped at 80% **(hard)**, so higher values only spread that cap to steeper views. |
 | `ShaderWaterSwellHeight` | number | `0.0` | `0` - `10` | Height of the vertex waves in world units. `0` turns them off. Waves shrink in water shallower than twice this. Above `10` they cut into hulls. |
 | `ShaderWaterFoamStrength` | number | `0.15` | `0` **(hard)** - `2` | Brightness of the foam. `0` turns it off. |

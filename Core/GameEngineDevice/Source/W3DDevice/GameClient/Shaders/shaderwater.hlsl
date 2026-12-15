@@ -434,6 +434,8 @@ float4 main(PsIn input) : COLOR
     // Waves calm towards the shore.
     float calm = waveGain * lerp(ShoreCalm, 1.0f, smoothstep(0.5f, ShoreCalmDepth, depth));
     float2 slope = -waves.xy * (WindShape.x * calm);
+    // The flow's waves do not calm towards the shore, so the sparkles leave them out.
+    float2 windSlope = slope;
 #if RIVER
     slope += 0.4f * HeightDecode.w * waveGain * (riverSlope - (waveMean.rg * 2.0f - 1.0f));
 #endif
@@ -674,7 +676,7 @@ float4 main(PsIn input) : COLOR
     // It reads the waves at full strength, so calm and rough water sparkle alike.
     float fullWaves = 1.0f / max(HeightDecode.w * calm, 0.01f);
     float2 across = -toEye.xy / max(length(toEye.xy), 0.0001f);
-    float3 sparkleNormal = normalize(float3((slope + fine) * fullWaves, 1.0f));
+    float3 sparkleNormal = normalize(float3((windSlope + fine) * fullWaves, 1.0f));
     float3 sparkleFacing = normalize(float3(across * SparkleSteepness, 1.0f));
     float3 sparkle = SparkleColor.rgb * Highlight(dot(sparkleNormal, sparkleFacing), SparkleColor.w, fineVariance * fullWaves * fullWaves) * lit;
 #else
