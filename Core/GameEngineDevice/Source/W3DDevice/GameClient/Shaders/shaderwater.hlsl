@@ -126,7 +126,7 @@ static const float SparkleSteepness = 0.185f;  // How steep a ripple must be to 
 // Waves
 static const float ShoreCalm = 0.3f;  // Share of the wave height left at the waterline [percent]
 static const float ShoreCalmDepth = 16.0f;  // Depth in world units where the waves reach their full height
-static const float WaveSway = 2.3f;  // How far the seabed's image, sparkles, foam and water pattern ride to and fro on the waves. At 0 they stay still
+static const float WaveSway = 2.3f;  // How far the seabed's image, sparkles, foam and water pattern ride to and fro on the waves. At 0 they only rise and sink
 static const float WaveSwayFalloff = 0.5f;  // Share of its sway each wave keeps from the next longer one. Near 100 the short waves fold the seabed's image over itself [percent]
 static const float WaveLift = 1.0f;  // How far they rise and sink with the waves
 static const float WaveSwayDepth = 5.0f;  // Depth in world units where they ride the waves in full
@@ -446,8 +446,8 @@ float4 main(PsIn input) : COLOR
     // Waves calm towards the shore.
     float calm = waveGain * lerp(ShoreCalm, 1.0f, smoothstep(0.5f, ShoreCalmDepth, depth));
     float2 slope = -waves.xy * (WindShape.x * calm);
-    // What floats on the water rides the waves, and a raised surface shows up the screen. The root keeps the sway as fast at every ShaderWaterWaveScale as at 450.
-    float2 carried = (sway * (WaveSway * sqrt(450.0f * HeightDecode.z) * HeightDecode.w) + toEye.xy * ((waves.z - 0.466f) * WindShape.x * WaveLift / max(toEye.z, 0.2f))) * (waveGain * saturate(depth / WaveSwayDepth));
+    // What floats on the water rides the waves, and a raised surface shows up the screen. The root keeps the sway as fast at every ShaderWaterWaveScale as at 450, and the limit keeps small, steep waves from folding the seabed's image over itself.
+    float2 carried = (sway * (WaveSway * min(sqrt(450.0f * HeightDecode.z) * HeightDecode.w, 2.8f)) + toEye.xy * ((waves.z - 0.466f) * WindShape.x * WaveLift / max(toEye.z, 0.2f))) * (waveGain * saturate(depth / WaveSwayDepth));
     float2 rest = world.xy + carried;
     waveUV = rest * HeightDecode.z;
     // The flow's waves do not calm towards the shore, so the sparkles leave them out.
@@ -470,6 +470,7 @@ float4 main(PsIn input) : COLOR
     float2 ripple = slope * WaveBend;
     float2 tilt = slope;
 #else
+    float2 rest = world.xy;
     float2 slope = HexWaveSlope(cells, waveUV + time * float2(0.031f, 0.017f), waveDx, waveDy, waveMean);
     // The fine, fast layer repeats too small and moves too quickly to show, so it skips the hex cells.
     slope += WaveSlope(waveUV * 2.7f + time * float2(-0.023f, 0.037f));
@@ -506,8 +507,6 @@ float4 main(PsIn input) : COLOR
     float3 fineNormal = normal;
 #endif
 
-    // A bent sample far from the straight one likely landed on something standing in or
-    // over the water, which must not smear into it, so the straight sample is kept there.
     float invW = 1.0f / dot(worldPoint, ScreenW);
     float2 screen = float2(dot(worldPoint, ScreenU), dot(worldPoint, ScreenV)) * invW;
     // Clip-space w grows along the view, so its world gradient points the camera ahead however it turns.
@@ -525,19 +524,21 @@ float4 main(PsIn input) : COLOR
     float3 straight = tex2D(SceneTexture, screen).rgb;
     float3 bent = tex2D(SceneTexture, screen + bend).rgb;
 #endif
-#if RICH
-    // The seabed's own grain would fail this test speck by speck, so it compares the blurred scene.
-    float3 delta = tex2Dlod(SceneTexture, float4(screen + bend, 0.0f, 3.0f)).rgb - tex2Dlod(SceneTexture, float4(screen, 0.0f, 3.0f)).rgb;
+#if RICH && DEPTH_TEST
+    // Anything nearer than the swayed surface stands above the water, so the bent sample must not pull it in.
+    float bendable = step(DepthMapping.x + DepthMapping.y * swayedInvW, tex2D(SceneDepth, screen + bend).r);
+#elif RICH
+    // A colour test would speckle the swaying seabed.
+    float bendable = 1.0f;
 #else
+    // A bent sample far from the straight one likely landed on something standing in or
+    // over the water, which must not smear into it, so the straight sample is kept there.
     float3 delta = bent - straight;
-#endif
     float bendable = saturate((0.15f - dot(delta, delta)) * 20.0f);
-#if DEPTH_TEST && RICH
-    // The scene's depth tells what stands above the water where the bent sample lands, so the colours only decide without it.
-    bendable = (DepthMapping.x > 0.0f) ? step(DepthMapping.x + DepthMapping.y * swayedInvW, tex2D(SceneDepth, screen + bend).r) : bendable;
-#elif DEPTH_TEST
+#if DEPTH_TEST
     // Anything nearer than the water surface stands above it, so the bent sample must not pull it in.
     bendable *= step(DepthMapping.x + DepthMapping.y * invW, tex2D(SceneDepth, screen + bend).r);
+#endif
 #endif
     float3 scene = lerp(straight, bent, bendable);
 
@@ -745,18 +746,13 @@ float4 main(PsIn input) : COLOR
     float4 foamMean = FoamMean;
     float foam = 0.0f;
 #if RICH
-    float2 foamAt = rest;
-#else
-    float2 foamAt = world.xy;
-#endif
-#if RICH
     // Open water shows no foam between the whitecaps, so nothing is read there. The pattern lifts a crest by at most 0.12.
     bool foamy = foamMask > 0.0f || (waves.z > WhitecapStart - 0.12f && depth > WhitecapMinDepth);
     [branch] if (foamy)
 #endif
     {
-        foam = saturate(HexSample(FoamTexture, cells, foamAt * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
-        float foamCoarse = saturate(HexSample(FoamTexture, cells, foamAt * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
+        foam = saturate(HexSample(FoamTexture, cells, rest * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
+        float foamCoarse = saturate(HexSample(FoamTexture, cells, rest * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
         foam = lerp(foam, foamCoarse, frac(octave));
     }
 #if RICH

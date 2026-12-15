@@ -43,7 +43,9 @@ wind wave is 0.56 times this, 252 world units by default, and the fine ripples r
 Larger waves roll slower. The wind waves grow taller with their length, so their steepness stays
 with `ShaderWaterWaveStrength`.)
 * `ShaderWaterWaveStrength = 0.95` - (Steepness of the waves. Drives glint, reflection and
-bending. On shader model 3 cards the wind waves stand this steep at any `ShaderWaterWaveScale`.)
+bending. On shader model 3 cards the wind waves stand this steep at any `ShaderWaterWaveScale`, and
+the seabed's image, the open-water foam, the fine ripples and the water pattern sway with them.
+Lower values sway less, and 0 holds them still.)
 * `ShaderWaterSpecular = 1.0` - (Brightness of the broad sun glint. 0 turns it off.)
 * `ShaderWaterSparkle = 1.0` - (Brightness of the small sun specks, times the map's light, sun and
 ambient together. 0 turns them off. They light the steep ripples that lean away from the camera, so
