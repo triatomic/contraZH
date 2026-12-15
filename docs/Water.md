@@ -23,7 +23,7 @@ keep the water texture and two wave layers.
 
 # Options.ini
 
-* `ShowSoftWaterEdge = Yes` - (`Smooth water` in the options menu. On picks shader water, off the
+* `ShowSoftWaterEdge = Yes` - (`New Water` in the options menu. On picks shader water, off the
 old flat water.)
 * `WaterReflections = Yes` - (`Water reflections` in the options menu, applied on Accept. No keeps
 only the skybox in the water. The mirror draws the scene a second time at half resolution. Needs

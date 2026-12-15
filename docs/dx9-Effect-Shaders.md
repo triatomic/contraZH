@@ -29,7 +29,7 @@ See [Fluid shading](contraZH-ParticleSystems.md#fluid-shading) for the tuning ke
 
 Flame weapon fire flickers, licks and breaks up at its edges, and glows white-hot where it is
 brightest. The air behind it shimmers. Blue, green and other coloured flames keep their colour.
-Needs the Direct3D 9 build and a shader model 2 card; the shimmer also needs `Heat Effects` on.
+Needs the Direct3D 9 build and a shader model 2 card; the shimmer also needs the `Shaders` option on.
 
 * `FlameShaders = Yes` - (No draws flames as plain sprites. Options.ini only, no menu control.)
 
@@ -349,7 +349,7 @@ brightest and not at all where it is black. Three movements add up, each with it
 * Bands across the screen jump sideways in fits.
 
 Red bends further than green and blue less, which fringes every bent edge with colour. Needs the
-Direct3D 9 build, a shader model 2 card and `Heat Effects` on.
+Direct3D 9 build, a shader model 2 card and the `Shaders` option on.
 
 Picked per entry in a `W3DModelDraw` module, a `W3DLaserDraw` module or a `ParticleSystem`:
 
@@ -445,7 +445,7 @@ has no texture to mask the disruption.
 * The bend follows the mask at the size the sprite draws, so `CryoParticleScale` and
 `ElectricParticleScale` scale it too. On a model it fades with the object's opacity.
 * An `FXList` disc lies flat and ignores depth, like a shockwave. At most 32 show at once.
-* With `Heat Effects` off or on the Direct3D 8 build, `Yes` and `Only` both draw the plain art, so
+* With the `Shaders` option off or on the Direct3D 8 build, `Yes` and `Only` both draw the plain art, so
 the effect never vanishes.
 * Launch with `CONTRA_DISRUPTSHADER=0` to turn disruption off.
 
@@ -555,7 +555,7 @@ towards a spot that jumps on every particle update, strongest at the particle's 
 edges. The area is slightly blurred, and a particle that reaches past the edge of the view loses its
 shift along that axis.
 
-Needs the Direct3D 9 build, a shader model 2.0a card and `Heat Effects` on. It has no INI keys.
+Needs the Direct3D 9 build, a shader model 2.0a card and the `Shaders` option on. It has no INI keys.
 
 What changed against the original smudges:
 * The game copies only the part of the screen the heat particles cover, where the original copied
@@ -571,7 +571,7 @@ Notes:
 # Shockwave (FXList.ini)
 
 An expanding ring on the ground that bends everything behind it, like the air a big blast pushes
-out. Needs the Direct3D 9 build, a shader model 2 card and `Heat Effects` on.
+out. Needs the Direct3D 9 build, a shader model 2 card and the `Shaders` option on.
 
 * `Radius` - (How far the ring travels, in world units.)
 * `Width` - (How far the band reaches on each side of the ring's line, in world units. The band is

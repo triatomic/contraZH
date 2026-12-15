@@ -126,7 +126,7 @@ End
 * The Direct3D 8 build ignores every shader in these pages.
 * `FlameShaders`, `ElectricShaders`, `LaserShaders` and `CryoShaders` in `Options.ini` default to Yes.
 No turns that shader off everywhere.
-* Flame haze, heat smudges, shockwaves and disruption need `Heat Effects` on. Bloom needs `Bloom = Yes`.
+* Flame haze, heat smudges, shockwaves and disruption need the `Shaders` option on. Bloom needs `Bloom = Yes`.
 * The system's `Type` and `Shader` must allow the shader, as in the table above.
 * `ParticleSystem.ini` changes and the texture lists apply on the next launch. `GameData.ini` tuning
 reloads in cheat builds.
