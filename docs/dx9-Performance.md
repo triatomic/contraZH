@@ -44,7 +44,8 @@ Notes:
 * It runs before health bars, icons, captions and the interface draw, so those stay sharp.
 * It also smooths alpha-tested edges such as fences and trees, which MSAA leaves jagged. It cannot
 recover detail thinner than a pixel, which supersampling can.
-* The GPU cost on an RTX 4070 is about 0.13 ms at 1920x1080, 0.22 ms at 2560x1440 and 0.6 ms at 4K.
+* The GPU cost on an RTX 4070 is about 0.13 ms at 1920x1080, 0.2 to 0.3 ms at 2560x1440 and 0.6 ms at
+4K. A picture with more edges costs more.
 * MSAA and supersampling take its place while either is on.
 * `Options.ini` stores it as `SMAA = yes`.
 * The list entry reads its label from `GUI:AntiAliasing4` in `Generals.str` and shows `SMAA` without it.
