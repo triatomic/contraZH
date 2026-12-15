@@ -79,7 +79,7 @@ namespace
 		WATER_BOOL("ShaderWaterAutoMeasure", m_shaderWaterAutoMeasure, 0,
 			"Calms water by its distance from shore, so ponds, harbours and rivers are calmer than open sea."),
 		WATER_REAL("ShaderWaterEnclosedCalm", m_shaderWaterEnclosedCalm, 0.0f, 1.0f, 0.01f, 0,
-			"How much calmer enclosed water is than open water, 0 to 1: smaller waves, less swell and fewer sparkles."),
+			"How much calmer enclosed water is than open water, 0 to 1: smaller waves and less swell."),
 		WATER_BOOL("ShaderWaterZoomCompensation", m_shaderWaterZoomCompensation, 0,
 			"Keeps the ripples and sun specks as they look up close at any zoom and camera pitch."),
 

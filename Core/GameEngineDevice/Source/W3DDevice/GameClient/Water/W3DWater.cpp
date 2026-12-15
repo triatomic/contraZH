@@ -201,7 +201,6 @@ static ShaderClass shaderWaterShader(SC_SHADER_WATER);
 #define WATER_PLANAR_FADE 4.0f			// height difference over which other water fades from the mirror to the skybox
 #define WATER_SPARKLE_POWER 600.0f		// specular power of the sparkles
 #define WATER_ZOOM_REFERENCE 0.3f		// world units a pixel covers at the zoom where the waves keep their ShaderWaterWaveScale size
-#define WATER_SPARKLE_DIP 12.0f			// degrees below the view's height the zoom compensated sparkle sun sits
 #define WATER_WIND_WAVES 12				// waves the ps_3_0 water sums per pixel, WAVE_COUNT in shaderwater.hlsl
 #define WATER_WIND_HEADING 60.0f		// degrees from the world's x axis the wind waves travel towards
 #define WATER_WIND_SPREAD 1.1f			// radians the waves' headings spread either side of the wind
@@ -1390,17 +1389,11 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	toSun.Normalize();
 
 	// The virtual sun keeps the real one's height but sits ahead of the camera, where clip-space w grows.
-	// The sparkles always glint off it, and the broad glint does with ShaderWaterVirtualSun.
-	Vector3 aheadSun = toSun;
 	const Real forwardLength = sqrtf(clip.m[0][3] * clip.m[0][3] + clip.m[1][3] * clip.m[1][3]);
-	if (forwardLength > 0.001f)
+	if (TheWaterTransparency->m_shaderWaterVirtualSun && forwardLength > 0.001f)
 	{
 		const Real sunCos = sqrtf(max(1.0f - toSun.Z * toSun.Z, 0.0f));
-		aheadSun.Set(clip.m[0][3] / forwardLength * sunCos, clip.m[1][3] / forwardLength * sunCos, toSun.Z);
-	}
-	if (TheWaterTransparency->m_shaderWaterVirtualSun)
-	{
-		toSun = aheadSun;
+		toSun.Set(clip.m[0][3] / forwardLength * sunCos, clip.m[1][3] / forwardLength * sunCos, toSun.Z);
 	}
 	const Vector4 sunDirection(toSun.X, toSun.Y, toSun.Z, 256.0f / max(TheWaterTransparency->m_shaderWaterSpecularSpread, 0.1f));
 	// The map's whole light colours the glint, sparkles and skybox, since some maps light mostly by ambient and tint a dim sun.
@@ -1568,12 +1561,10 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	const Bool zoomCompensation = TheWaterTransparency->m_shaderWaterZoomCompensation;
 	const Vector4 richParams(zoomCompensation ? 1.0f / WATER_ZOOM_REFERENCE : 0.0f, WWMath::Clamp(TheWaterTransparency->m_shaderWaterTexturePattern),
 		TheWaterTransparency->m_shaderWaterClearReflections ? 1.0f : 0.0f, TheWaterTransparency->m_shaderWaterSoftShadows ? 1.0f : 0.0f);
-	const Vector4 sparkleSun(aheadSun.X, aheadSun.Y, aheadSun.Z, zoomCompensation ? DEG_TO_RADF(WATER_SPARKLE_DIP) : 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(26, &richDeep, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(27, &waveShading, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(28, &sparkleColor, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(29, &richParams, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(31, &sparkleSun, 1);
 
 	// The shoreline foam lines follow the foam's strength, and a foam depth of 0 turns them off with the rest.
 	// The surge key sets how often a line rolls in, 0.11 times a second at its default.

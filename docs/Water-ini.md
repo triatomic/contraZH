@@ -46,9 +46,9 @@ with `ShaderWaterWaveStrength`.)
 bending. On shader model 3 cards the wind waves stand this steep at any `ShaderWaterWaveScale`.)
 * `ShaderWaterSpecular = 1.0` - (Brightness of the broad sun glint. 0 turns it off.)
 * `ShaderWaterSparkle = 0.3` - (Brightness of the small sun specks, times the map's light, sun and
-ambient together. 0 turns them off. The specks are a narrow highlight off the ripples, from a sun
-ahead of the camera, so they show from every view. More of them show as `ShaderWaterWaveStrength`
-rises. Shader model 3 only.)
+ambient together. 0 turns them off. They light the steep ripples that lean away from the camera, so
+they cover all the water in every view, and about the same number show at any
+`ShaderWaterWaveStrength`. Shader model 3 only.)
 * `ShaderWaterReflection = 1.0` - (Scales the sky reflection. 0 turns it off.)
 * `ShaderWaterSwellHeight = 0.0` - (Height of the vertex waves that lift lakes and seas, in world
 units. 0 turns them off. Needs a shader model 3 card.)
@@ -58,11 +58,10 @@ rivers are calmer than open sea. See [Open water](#open-water).)
 * `ShaderWaterEnclosedCalm = 0.8` - (How much calmer enclosed water is, 0 to 1. At 1 it keeps 40% of
 the wave strength and 20% of the swell. Needs `ShaderWaterAutoMeasure = Yes`.)
 * `ShaderWaterZoomCompensation = No` - (Keeps the fine ripples and sun specks as they look up close
-at any zoom and camera pitch. Zoomed out, the fine ripples double in size each time a pixel covers
-twice the ground, so their detail never filters away, and the specks glint off a sun just below the
-view's own height. No keeps the fine ripples at one size and the specks off the map sun's height.
-The wind waves keep their true size either way, and the shortest fade out as they shrink below a
-few pixels. Shader model 3 only.)
+at any zoom. Zoomed out, the fine ripples double in size each time a pixel covers twice the ground,
+so their detail never filters away. No keeps the fine ripples at one size, so the specks shrink with
+them. The wind waves keep their true size either way, and the shortest fade out as they shrink below
+a few pixels. Shader model 3 only.)
 
 ## Advanced keys
 

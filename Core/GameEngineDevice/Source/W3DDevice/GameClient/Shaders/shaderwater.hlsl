@@ -95,7 +95,6 @@ float4 SparkleColor  : register(c28);  // sun colour times sparkle strength, w =
 float4 RichParams    : register(c29);  // x = 1 / world units a pixel at which the fine ripples keep their size, 0 keeps it always, y = how much of the texture's pattern shows,
                                        // z = 1 where shadows leave the reflections alone, w = 1 where shadows soften with depth and sway with the ripples
 float4 Enclosed      : register(c30);  // kept in enclosed water: x = wave strength, z = swell, and y = murk, 0 when off
-float4 SparkleSun    : register(c31);  // a sun ahead of the camera at the map sun's height, w = how far below the view to set it instead, 0 keeps the map's
 #if !RIVER
 float4 ShoreFoam     : register(c32);  // x = strength, 0 when off, y = 1 / depth the foam lines start at, z = cycles a second they roll in
 #endif
@@ -122,6 +121,7 @@ static const float GlintRippleSizeB = 6.1f;  // Repeats of the smaller layer per
 static const float2 GlintRippleDriftB = float2(-0.0048f, -0.0550f);  // Where the smaller layer travels and how fast, in tiles per second [heading]
 static const float GlintHaloStrength = 0.08f;  // Brightness of the wide soft glow around the sun glint
 static const float GlintHaloWidth = 0.06f;  // Sharpness of that glow as a share of the glint's. Lower spreads it wider
+static const float SparkleSteepness = 0.185f;  // How steep a ripple must be to sparkle, against the other ripples around it. Higher leaves fewer sparkles
 
 // Waves
 static const float ShoreCalm = 0.3f;  // Share of the wave height left at the waterline [percent]
@@ -670,12 +670,13 @@ float4 main(PsIn input) : COLOR
     float highlight = dot(fineNormal, halfway);
 #if RICH
     float glint = (Highlight(highlight, ToSun.w, fineVariance) + GlintHaloStrength * Highlight(highlight, ToSun.w * GlintHaloWidth, fineVariance)) * lit;
-    // A narrow second highlight catches the ripples in small specks, off a sun ahead of the camera so they show from every view.
-    // Set just below the view's own height, the sun's mirror falls on ripples tilted slightly towards the camera at any pitch.
+    // A narrow second highlight sparkles on the ripples that lean away from the camera at one slope, so the specks cover the water in every view.
+    // It reads the waves at full strength, so calm and rough water sparkle alike.
+    float fullWaves = 1.0f / max(HeightDecode.w * calm, 0.01f);
     float2 across = -toEye.xy / max(length(toEye.xy), 0.0001f);
-    float sunHeight = asin(saturate(toEye.z)) - SparkleSun.w;
-    float3 sparkleSun = (SparkleSun.w > 0.0f) ? float3(across * cos(sunHeight), sin(sunHeight)) : SparkleSun.xyz;
-    float3 sparkle = SparkleColor.rgb * Highlight(dot(fineNormal, normalize(sparkleSun + toEye)), SparkleColor.w, fineVariance) * lit;
+    float3 sparkleNormal = normalize(float3((slope + fine) * fullWaves, 1.0f));
+    float3 sparkleFacing = normalize(float3(across * SparkleSteepness, 1.0f));
+    float3 sparkle = SparkleColor.rgb * Highlight(dot(sparkleNormal, sparkleFacing), SparkleColor.w, fineVariance * fullWaves * fullWaves) * lit;
 #else
     float glint = (pow(saturate(highlight), ToSun.w) + GlintHaloStrength * pow(saturate(highlight), ToSun.w * GlintHaloWidth)) * lit;
 #endif
