@@ -359,7 +359,30 @@
        </widget>
       </item>
       <item row="0" column="1">
-       <widget class="QLineEdit" name="xyPos"/>
+       <layout class="QHBoxLayout" name="xyPosRow">
+        <property name="spacing">
+         <number>2</number>
+        </property>
+        <item>
+         <widget class="QLineEdit" name="xyPos"/>
+        </item>
+        <item>
+         <widget class="QToolButton" name="copyPosBtn">
+          <property name="toolTip">
+           <string>Copy the X, Y position to the clipboard</string>
+          </property>
+          <property name="autoRaise">
+           <bool>true</bool>
+          </property>
+          <property name="maximumSize">
+           <size>
+            <width>22</width>
+            <height>22</height>
+           </size>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
       <item row="0" column="2">
        <widget class="QLabel" name="zLabel">

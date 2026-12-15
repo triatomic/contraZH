@@ -25,6 +25,7 @@ class QLineEdit;
 class QListWidget;
 class QPushButton;
 class QTimer;
+class QToolButton;
 class WBQtScrubSpinBox;
 
 namespace Ui { class WBQtObjectPropsPanel; }	// generated from WBQtObjectPropsPanel.ui
@@ -67,6 +68,7 @@ private slots:
 	void onWeatherChanged(int index);
 	void onTimeChanged(int index);
 	void onPositionChanged();
+	void onCopyPosition();
 	void onZChanged();
 	void onAngleChanged();
 	void onScaleChanged();
@@ -122,6 +124,7 @@ private:
 	// (the drag-to-change affordance mirroring the MFC WBPopupSlider button beside those edits).
 	QGroupBox       *m_visualBox;
 	QLineEdit       *m_xyPos;		// "x, y"
+	QToolButton     *m_copyPosBtn;
 	WBQtScrubSpinBox *m_zOffset;	// range -100..100 (matches IDC_HEIGHT_POPUP)
 	QComboBox       *m_weather;
 	WBQtScrubSpinBox *m_angle;		// range 0..360 (matches IDC_ANGLE_POPUP)

@@ -2,13 +2,18 @@
 #include "WBQtWaypointPanel.h"
 #include "ui_WBQtWaypointPanel.h"
 #include "WBQtComboStyle.h"
+#include "WBQtCopyIcon.h"
 #include "WBQtWaypointBridge.h"
 
+#include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QGroupBox>
+#include <QIcon>
 #include <QLineEdit>
+#include <QToolButton>
 
 WBQtWaypointPanel *WBQtWaypointPanel::s_instance = NULL;
 
@@ -29,6 +34,7 @@ WBQtWaypointPanel::WBQtWaypointPanel(QWidget *owner)
 	m_locationBox = m_ui->locationBox;
 	m_locX = m_ui->locX;
 	m_locY = m_ui->locY;
+	m_ui->copyLocBtn->setIcon(WBQt_MakeCopyIcon(palette().color(QPalette::WindowText)));
 	m_labelsBox = m_ui->labelsBox;
 	m_label1 = m_ui->label1;
 	m_label2 = m_ui->label2;
@@ -46,6 +52,7 @@ WBQtWaypointPanel::WBQtWaypointPanel(QWidget *owner)
 	connect(m_name->lineEdit(), SIGNAL(editingFinished()), this, SLOT(onNameChanged()));
 	connect(m_locX, SIGNAL(valueChanged(double)), this, SLOT(onLocationXChanged(double)));
 	connect(m_locY, SIGNAL(valueChanged(double)), this, SLOT(onLocationYChanged(double)));
+	connect(m_ui->copyLocBtn, SIGNAL(clicked()), this, SLOT(onCopyLocation()));
 	connect(m_label1, SIGNAL(editingFinished()), this, SLOT(onLabel1Changed()));
 	connect(m_label2, SIGNAL(editingFinished()), this, SLOT(onLabel2Changed()));
 	connect(m_label3, SIGNAL(editingFinished()), this, SLOT(onLabel3Changed()));
@@ -175,6 +182,12 @@ void WBQtWaypointPanel::onLocationYChanged(double v)
 		return;
 	}
 	WBQtWaypoint_SetLocationY(v);
+}
+
+void WBQtWaypointPanel::onCopyLocation()
+{
+	// Same "x, y" form as the XY Pos field of Object Properties.
+	QApplication::clipboard()->setText(QString::number(m_locX->value(), 'f', 2) + ", " + QString::number(m_locY->value(), 'f', 2));
 }
 
 void WBQtWaypointPanel::applyLabel(int labelIndex, QLineEdit *edit)

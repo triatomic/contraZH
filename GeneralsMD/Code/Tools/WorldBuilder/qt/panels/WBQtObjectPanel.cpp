@@ -2,6 +2,7 @@
 #include "WBQtObjectPanel.h"
 #include "ui_WBQtObjectPanel.h"
 #include "WBQtComboStyle.h"
+#include "WBQtCopyIcon.h"
 #include "WBQtPanelBridge.h"
 #include "WBQtPreviewImage.h"
 #include "WBQtTreeStyle.h"
@@ -18,8 +19,6 @@
 #include <QLineEdit>
 #include <QList>
 #include <QPair>
-#include <QPainter>
-#include <QPixmap>
 #include <QSpinBox>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -45,31 +44,6 @@ static const QColor kMapIniOverrideColor(220, 140, 40);
 // light theme's white tree AND the dark theme's near-black, like the orange above.
 static const QColor kMapIniInventedColor(60, 170, 90);
 
-// Draw the little "copy" glyph (two offset outlined rectangles) for the name-copy button.
-// Painted rather than shipped as an asset because the Qt side carries no icon resources at all,
-// and QStyle has no standard copy icon that renders consistently across styles. Stroked in the
-// supplied text colour so it follows whichever theme is active.
-static QIcon makeCopyIcon(const QColor &ink)
-{
-	const int px = 16;
-	QPixmap pm(px, px);
-	pm.fill(Qt::transparent);
-
-	QPainter p(&pm);
-	p.setRenderHint(QPainter::Antialiasing, true);
-	QPen pen(ink);
-	pen.setWidthF(1.2);
-	p.setPen(pen);
-	p.setBrush(Qt::NoBrush);
-	// back sheet (up-right), then the front sheet overlapping it (down-left). Kept inside
-	// 1.5..14.5 so the 1.2px stroke can't clip against the pixmap edge.
-	p.drawRect(QRectF(5.5, 1.5, 8.0, 8.0));
-	p.drawRect(QRectF(2.5, 6.5, 8.0, 8.0));
-	p.end();
-
-	return QIcon(pm);
-}
-
 WBQtObjectPanel::WBQtObjectPanel(QWidget *owner)
 	: QWidget(owner, Qt::Tool),
 	  m_ui(new Ui::WBQtObjectPanel),
@@ -86,7 +60,7 @@ WBQtObjectPanel::WBQtObjectPanel(QWidget *owner)
 	m_preview = m_ui->preview;
 
 	// Palette text colour, so the glyph tracks the active theme.
-	m_copyNameBtn->setIcon(makeCopyIcon(palette().color(QPalette::WindowText)));
+	m_copyNameBtn->setIcon(WBQt_MakeCopyIcon(palette().color(QPalette::WindowText)));
 	m_copyNameBtn->setEnabled(false);	// nothing selected yet
 	m_team = m_ui->team;
 	m_height = m_ui->height;

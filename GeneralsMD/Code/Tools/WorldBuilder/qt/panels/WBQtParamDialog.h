@@ -76,6 +76,14 @@ public:
 
 	void accept();
 
+protected:
+	// Ctrl+V of a whole coordinate fills every field; other text pastes into the focused one.
+	virtual bool eventFilter(QObject *watched, QEvent *event);
+
+private slots:
+	void onPaste();
+	void onClipboardChanged();
+
 private:
 	Ui::WBQtCoordDialog *m_ui;	// owns the static widget tree (WBQtCoordDialog.ui)
 

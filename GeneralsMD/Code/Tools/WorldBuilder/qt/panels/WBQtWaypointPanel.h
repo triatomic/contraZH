@@ -42,6 +42,7 @@ private slots:
 	void onNameChanged();
 	void onLocationXChanged(double v);
 	void onLocationYChanged(double v);
+	void onCopyLocation();
 	void onLabel1Changed();
 	void onLabel2Changed();
 	void onLabel3Changed();

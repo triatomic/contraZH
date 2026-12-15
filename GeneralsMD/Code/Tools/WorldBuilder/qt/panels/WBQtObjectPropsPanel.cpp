@@ -2,6 +2,7 @@
 #include "WBQtObjectPropsPanel.h"
 #include "ui_WBQtObjectPropsPanel.h"
 #include "WBQtComboStyle.h"
+#include "WBQtCopyIcon.h"
 #include "WBQtObjectPropsBridge.h"
 #include "WBQtScrubSpinBox.h"
 #include "WBQtShortcuts.h"	// WBQtShortcuts_PostCommand -- post the delete command
@@ -9,16 +10,19 @@
 #include <QCheckBox>
 #include <QApplication>
 #include <QAbstractSpinBox>
+#include <QClipboard>
 #include <QEvent>
 #include <QComboBox>
 #include <QKeyEvent>
 #include <QGroupBox>
+#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPalette>
 #include <QPushButton>
 #include <QTimer>
+#include <QToolButton>
 
 // Header colour for an object whose template the loaded map.ini invented. Must match the Object
 // Options tree's green for the same state (WBQtObjectPanel.cpp) -- one meaning, one colour.
@@ -61,6 +65,8 @@ WBQtObjectPropsPanel::WBQtObjectPropsPanel(QWidget *owner)
 	m_shroud = m_ui->shroud;
 	m_visualBox = m_ui->visualBox;
 	m_xyPos = m_ui->xyPos;
+	m_copyPosBtn = m_ui->copyPosBtn;
+	m_copyPosBtn->setIcon(WBQt_MakeCopyIcon(palette().color(QPalette::WindowText)));
 	m_zOffset = m_ui->zOffset;
 	m_weather = m_ui->weather;
 	m_angle = m_ui->angle;
@@ -138,6 +144,7 @@ WBQtObjectPropsPanel::WBQtObjectPropsPanel(QWidget *owner)
 	connect(m_weather, SIGNAL(currentIndexChanged(int)), this, SLOT(onWeatherChanged(int)));
 	connect(m_time, SIGNAL(currentIndexChanged(int)), this, SLOT(onTimeChanged(int)));
 	connect(m_xyPos, SIGNAL(editingFinished()), this, SLOT(onPositionChanged()));
+	connect(m_copyPosBtn, SIGNAL(clicked()), this, SLOT(onCopyPosition()));
 	connect(m_zOffset, SIGNAL(valueChanged(double)), this, SLOT(onZChanged()));
 	connect(m_angle, SIGNAL(valueChanged(double)), this, SLOT(onAngleChanged()));
 	// Batch a whole scrub drag into one undoable (== the MFC pop-slider behavior).
@@ -427,6 +434,7 @@ void WBQtObjectPropsPanel::pushRefresh()
 	// Weather/Time apply to the whole selection; XY/Z/Angle are single-object (like the MFC edits).
 	m_visualBox->setEnabled(selCount > 0);
 	m_xyPos->setEnabled(single);
+	m_copyPosBtn->setEnabled(single);
 	m_zOffset->setEnabled(single);
 	m_angle->setEnabled(single);
 
@@ -786,6 +794,11 @@ void WBQtObjectPropsPanel::onPositionChanged()
 		return;
 	}
 	WBQtObjectProps_SetPosition(m_xyPos->text().toLatin1().constData());
+}
+
+void WBQtObjectPropsPanel::onCopyPosition()
+{
+	QApplication::clipboard()->setText(m_xyPos->text());
 }
 
 void WBQtObjectPropsPanel::onZChanged()

@@ -18,6 +18,7 @@ QWidget *WBQt_DialogParent(void);
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QColorDialog>
 #include <QGroupBox>
 #include <QHash>
@@ -29,6 +30,7 @@ QWidget *WBQt_DialogParent(void);
 #include <QMessageBox>
 #include <QPushButton>
 #include <QShortcut>
+#include <QStringList>
 #include <QTreeWidget>
 
 #include <qt_windows.h>
@@ -391,6 +393,29 @@ void WBQtParamDialog::accept()
 
 // ===================== WBQtCoordDialog =====================
 
+// Reads "x, y" or "x, y, z", with or without brackets. Returns how many numbers it read, else 0.
+static int readClipboardCoord(double values[3])
+{
+	QString text = QApplication::clipboard()->text();
+	text.remove('(');
+	text.remove(')');
+	const QStringList parts = text.split(',');
+	if (parts.size() != 2 && parts.size() != 3)
+	{
+		return 0;
+	}
+	for (int i = 0; i < parts.size(); i++)
+	{
+		bool ok = false;
+		values[i] = parts[i].toDouble(&ok);
+		if (!ok)
+		{
+			return 0;
+		}
+	}
+	return parts.size();
+}
+
 WBQtCoordDialog::WBQtCoordDialog(void *parameter, QWidget *parent)
 	: QDialog(parent),
 	m_ui(new Ui::WBQtCoordDialog),
@@ -411,9 +436,15 @@ WBQtCoordDialog::WBQtCoordDialog(void *parameter, QWidget *parent)
 	m_editX->setText(QString::number(x, 'f', 2));
 	m_editY->setText(QString::number(y, 'f', 2));
 	m_editZ->setText(QString::number(z, 'f', 2));
+	m_editX->installEventFilter(this);
+	m_editY->installEventFilter(this);
+	m_editZ->installEventFilter(this);
 
+	connect(m_ui->pasteButton, SIGNAL(clicked()), this, SLOT(onPaste()));
+	connect(QApplication::clipboard(), SIGNAL(dataChanged()), this, SLOT(onClipboardChanged()));
 	connect(m_ui->okButton, SIGNAL(clicked()), this, SLOT(accept()));
 	connect(m_ui->cancelButton, SIGNAL(clicked()), this, SLOT(reject()));
+	onClipboardChanged();
 
 	resize(260, 180);
 }
@@ -421,6 +452,41 @@ WBQtCoordDialog::WBQtCoordDialog(void *parameter, QWidget *parent)
 WBQtCoordDialog::~WBQtCoordDialog()
 {
 	delete m_ui;
+}
+
+bool WBQtCoordDialog::eventFilter(QObject *watched, QEvent *event)
+{
+	if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Paste))
+	{
+		double values[3];
+		if (readClipboardCoord(values) > 0)
+		{
+			onPaste();
+			return true;
+		}
+	}
+	return QDialog::eventFilter(watched, event);
+}
+
+void WBQtCoordDialog::onPaste()
+{
+	double values[3];
+	const int count = readClipboardCoord(values);
+	if (count >= 2)
+	{
+		m_editX->setText(QString::number(values[0], 'f', 2));
+		m_editY->setText(QString::number(values[1], 'f', 2));
+	}
+	if (count == 3)
+	{
+		m_editZ->setText(QString::number(values[2], 'f', 2));
+	}
+}
+
+void WBQtCoordDialog::onClipboardChanged()
+{
+	double values[3];
+	m_ui->pasteButton->setEnabled(readClipboardCoord(values) > 0);
 }
 
 void WBQtCoordDialog::accept()

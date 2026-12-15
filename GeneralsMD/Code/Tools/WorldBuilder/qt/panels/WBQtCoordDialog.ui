@@ -60,6 +60,19 @@
    <item>
     <layout class="QHBoxLayout" name="buttonsRow">
      <item>
+      <widget class="QPushButton" name="pasteButton">
+       <property name="toolTip">
+        <string>Fill the fields from a copied position (Ctrl+V)</string>
+       </property>
+       <property name="text">
+        <string>Paste</string>
+       </property>
+       <property name="autoDefault">
+        <bool>false</bool>
+       </property>
+      </widget>
+     </item>
+     <item>
       <spacer name="buttonsSpacer">
        <property name="orientation">
         <enum>Qt::Horizontal</enum>

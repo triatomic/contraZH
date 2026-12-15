@@ -7,6 +7,8 @@ finds the next match and Shift+Enter the previous one.
 * Show chips narrow the tree to warnings, active or inactive, and difficulty.
 * F2 renames, Ctrl+D duplicates and Delete deletes, after a confirmation that can be turned off.
 * Ctrl+C and Ctrl+V copy conditions and actions between scripts.
+* A coordinate parameter takes a position copied from Object Properties or Waypoint Options. Paste,
+or Ctrl+V in any of its fields, fills X and Y and keeps Z. Text with three numbers fills Z too.
 * The detail pane links to the scripts a script calls and is called by. Clicking a unit or waypoint
 selects it in the 3D view and centres the camera on it.
 * Ctrl+H opens find and replace for parameter values across all scripts, or only the selected one.

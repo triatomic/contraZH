@@ -7,7 +7,8 @@ through it.
 spacing. Leaves tinted green are objects the map's `map.ini` adds; orange ones are stock objects
 it redefines.)
 * Object Properties - (A Listen button plays the object's attached sound. Scale sets the object's
-visual size on top of the template `Scale`, for the whole selection.)
+visual size on top of the template `Scale`, for the whole selection. The button beside XY Pos copies
+the position.)
 * Selecting objects skips thumbnail rendering while the Object Options browser is hidden.
 * Selecting objects updates the placement template without searching the hidden legacy tree.
 * Placing an object whose template has `InstanceScaleFuzziness` gives it a random scale in that range.
@@ -22,5 +23,5 @@ player's buildings while the tool is open.)
 * The Object tool keeps its picked object and owning team through a camera pan. Its Owning team
 list is sorted by name.
 * Waypoint Options - (The Flank, Center and BackDoor boxes are editable and work as a scratch
-clipboard. They reset when WorldBuilder restarts.)
+clipboard. They reset when WorldBuilder restarts. The button beside X and Y copies the position.)
 
