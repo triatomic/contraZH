@@ -235,6 +235,9 @@ public:
 	/// Copies the bound render target into copy, resolving multisampling and recreating copy when the target changes shape.
 	/// An area copies those target pixels alone, and leaves the rest of copy as it was. A mipmapped copy rebuilds its lower levels each time.
 	static Bool copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *area = nullptr, Bool mipmapped = FALSE);
+	/// Keeps count render targets of one size in textures and surfaces, recreating them when the size changes. A failure frees them all.
+	static Bool acquireTargets(Int count, UnsignedInt width, UnsignedInt height, IDirect3DTexture8 **textures, IDirect3DSurface8 **surfaces);
+	static void releaseTargets(Int count, IDirect3DTexture8 **textures, IDirect3DSurface8 **surfaces);
 	/// Scale in xy and offset in zw from clip space to the texel centres of a width by height copy of the render target.
 	static Vector4 getClipToTargetMapping(Real width, Real height);
 	/// Target pixels per screen pixel, above 1 while the scene renders larger than the screen for supersampling.

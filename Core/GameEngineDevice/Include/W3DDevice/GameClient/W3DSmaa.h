@@ -46,7 +46,6 @@ private:
 	};
 
 	Bool loadResources();
-	Bool acquireTargets(UnsignedInt width, UnsignedInt height);
 	void releaseTargets();
 
 	IDirect3DTexture8 *m_sceneCopy;

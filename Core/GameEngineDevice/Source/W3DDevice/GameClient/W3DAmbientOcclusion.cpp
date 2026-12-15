@@ -105,19 +105,7 @@ void W3DAmbientOcclusion::ReleaseResources()
 
 void W3DAmbientOcclusion::releaseTargets()
 {
-	for (Int i = 0; i < TARGET_COUNT; i++)
-	{
-		if (m_targetSurface[i] != nullptr)
-		{
-			m_targetSurface[i]->Release();
-			m_targetSurface[i] = nullptr;
-		}
-		if (m_target[i] != nullptr)
-		{
-			m_target[i]->Release();
-			m_target[i] = nullptr;
-		}
-	}
+	W3DShaderManager::releaseTargets(TARGET_COUNT, m_target, m_targetSurface);
 }
 
 // Loaded on first use, once the device can say whether it runs them.
@@ -141,38 +129,6 @@ Bool W3DAmbientOcclusion::loadShaders()
 	}
 	return m_occlusionShader != 0 && m_blurShader != 0;
 #else
-	return FALSE;
-#endif
-}
-
-Bool W3DAmbientOcclusion::acquireTargets(UnsignedInt width, UnsignedInt height)
-{
-#if defined(BUILD_WITH_D3D9)
-	if (m_target[0] != nullptr)
-	{
-		D3DSURFACE_DESC desc;
-		m_target[0]->GetLevelDesc(0, &desc);
-		if (desc.Width == width && desc.Height == height)
-		{
-			return TRUE;
-		}
-		releaseTargets();
-	}
-
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	for (Int i = 0; i < TARGET_COUNT; i++)
-	{
-		if (FAILED(device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_target[i], nullptr)) ||
-			FAILED(m_target[i]->GetSurfaceLevel(0, &m_targetSurface[i])))
-		{
-			releaseTargets();
-			return FALSE;
-		}
-	}
-	return TRUE;
-#else
-	(void)width;
-	(void)height;
 	return FALSE;
 #endif
 }
@@ -213,7 +169,7 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	const UnsignedInt occlusionWidth = max((UnsignedInt)(depthDesc.Width / scale + 0.5f), 1u);
 	const UnsignedInt occlusionHeight = max((UnsignedInt)(depthDesc.Height / scale + 0.5f), 1u);
 	if (targetDesc.Width != depthDesc.Width || targetDesc.Height != depthDesc.Height ||
-		targetDesc.MultiSampleType != D3DMULTISAMPLE_NONE || !acquireTargets(occlusionWidth, occlusionHeight))
+		targetDesc.MultiSampleType != D3DMULTISAMPLE_NONE || !W3DShaderManager::acquireTargets(TARGET_COUNT, occlusionWidth, occlusionHeight, m_target, m_targetSurface))
 	{
 		sceneTarget->Release();
 		sceneDepth->Release();

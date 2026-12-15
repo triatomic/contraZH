@@ -6623,6 +6623,50 @@ Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *ar
 #endif
 }
 
+Bool W3DShaderManager::acquireTargets(Int count, UnsignedInt width, UnsignedInt height, IDirect3DTexture8 **textures, IDirect3DSurface8 **surfaces)
+{
+#if defined(BUILD_WITH_D3D9)
+	if (textures[0] != nullptr)
+	{
+		D3DSURFACE_DESC desc;
+		textures[0]->GetLevelDesc(0, &desc);
+		if (desc.Width == width && desc.Height == height)
+		{
+			return TRUE;
+		}
+		releaseTargets(count, textures, surfaces);
+	}
+
+	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+	for (Int i = 0; i < count; i++)
+	{
+		if (FAILED(device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &textures[i], nullptr)) ||
+			FAILED(textures[i]->GetSurfaceLevel(0, &surfaces[i])))
+		{
+			releaseTargets(count, textures, surfaces);
+			return FALSE;
+		}
+	}
+	return TRUE;
+#else
+	(void)count;
+	(void)width;
+	(void)height;
+	(void)textures;
+	(void)surfaces;
+	return FALSE;
+#endif
+}
+
+void W3DShaderManager::releaseTargets(Int count, IDirect3DTexture8 **textures, IDirect3DSurface8 **surfaces)
+{
+	for (Int i = 0; i < count; i++)
+	{
+		SAFE_RELEASE(surfaces[i]);
+		SAFE_RELEASE(textures[i]);
+	}
+}
+
 Real W3DShaderManager::getScreenToTargetScale()
 {
 	int targetWidth, targetHeight, deviceWidth, deviceHeight, bits;

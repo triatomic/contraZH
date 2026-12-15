@@ -111,11 +111,7 @@ void W3DSmaa::ReleaseResources()
 void W3DSmaa::releaseTargets()
 {
 	SAFE_RELEASE(m_sceneCopy);
-	for (Int i = 0; i < PASS_BLEND; i++)
-	{
-		SAFE_RELEASE(m_targetSurface[i]);
-		SAFE_RELEASE(m_target[i]);
-	}
+	W3DShaderManager::releaseTargets(PASS_BLEND, m_target, m_targetSurface);
 }
 
 // Loaded on first use, once the device can say whether it runs the shaders.
@@ -167,38 +163,6 @@ Bool W3DSmaa::loadResources()
 #endif
 }
 
-Bool W3DSmaa::acquireTargets(UnsignedInt width, UnsignedInt height)
-{
-#if defined(BUILD_WITH_D3D9)
-	if (m_target[0] != nullptr)
-	{
-		D3DSURFACE_DESC desc;
-		m_target[0]->GetLevelDesc(0, &desc);
-		if (desc.Width == width && desc.Height == height)
-		{
-			return TRUE;
-		}
-		releaseTargets();
-	}
-
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	for (Int i = 0; i < PASS_BLEND; i++)
-	{
-		if (FAILED(device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_target[i], nullptr)) ||
-			FAILED(m_target[i]->GetSurfaceLevel(0, &m_targetSurface[i])))
-		{
-			releaseTargets();
-			return FALSE;
-		}
-	}
-	return TRUE;
-#else
-	(void)width;
-	(void)height;
-	return FALSE;
-#endif
-}
-
 void W3DSmaa::render(CameraClass &camera)
 {
 #if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
@@ -217,7 +181,7 @@ void W3DSmaa::render(CameraClass &camera)
 	}
 	D3DSURFACE_DESC sceneDesc;
 	sceneTarget->GetDesc(&sceneDesc);
-	if (!acquireTargets(sceneDesc.Width, sceneDesc.Height) || !W3DShaderManager::copyRenderTarget(m_sceneCopy))
+	if (!W3DShaderManager::acquireTargets(PASS_BLEND, sceneDesc.Width, sceneDesc.Height, m_target, m_targetSurface) || !W3DShaderManager::copyRenderTarget(m_sceneCopy))
 	{
 		sceneTarget->Release();
 		return;

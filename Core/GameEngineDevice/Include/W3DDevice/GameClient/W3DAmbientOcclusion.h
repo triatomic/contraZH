@@ -40,7 +40,6 @@ private:
 	enum { TARGET_OCCLUSION, TARGET_BLUR, TARGET_COUNT };
 
 	Bool loadShaders();
-	Bool acquireTargets(UnsignedInt width, UnsignedInt height);
 	void releaseTargets();
 
 	IDirect3DTexture8 *m_target[TARGET_COUNT];
