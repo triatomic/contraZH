@@ -398,7 +398,7 @@ foreach(name smaaedges smaaweights smaablend)
     rts_add_shader("${RTS_SHADER_DIR}/smaa.hlsl"       ps_3_0 mainPS ${name}.pso                  PASS=${RTS_SMAA_PASS})
     # The library is a dependency of these alone, so changing it leaves the other shaders built.
     foreach(output ${name}.vso ${name}.pso)
-        add_custom_command(OUTPUT "${RTS_SHADER_OUTPUT_DIR}/${output}" DEPENDS "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/SMAA/SMAA.hlsl" APPEND)
+        add_custom_command(OUTPUT "${RTS_SHADER_OUTPUT_DIR}/${output}" DEPENDS "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/smaalib.hlsli" APPEND)
     endforeach()
     math(EXPR RTS_SMAA_PASS "${RTS_SMAA_PASS} + 1")
 endforeach()

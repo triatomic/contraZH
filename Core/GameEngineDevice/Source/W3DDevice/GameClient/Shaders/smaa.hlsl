@@ -1,4 +1,4 @@
-// SMAA 1x over the finished 3D scene, around the authors' SMAA.hlsl (github.com/iryoku/smaa, commit 71c806a838).
+// SMAA 1x over the finished 3D scene. The authors' SMAA.hlsl (github.com/iryoku/smaa, commit 71c806a838) is smaalib.hlsli, re-encoded as UTF-8.
 // PASS picks the step: 0 finds the edges, 1 turns them into blend weights, 2 blends the scene along them.
 
 #define SMAA_HLSL_3
@@ -7,7 +7,7 @@
 float4 TargetSize : register(c0);   // xy = one texel, zw = the scene's size in texels; set for both shaders
 #define SMAA_RT_METRICS TargetSize
 
-#include "SMAA/SMAA.hlsl"
+#include "smaalib.hlsli"
 
 #if PASS == 0
 
