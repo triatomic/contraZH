@@ -115,10 +115,10 @@ float4 SkyMean       : register(c65);
 // Sun glint
 static const float GlintRippleStrengthA = 0.175f;  // Strength of the larger of the two ripple layers that carry the sun glint
 static const float GlintRippleSizeA = 2.7f;  // Repeats of the larger layer per tile of the wave texture. Higher makes smaller ripples
-static const float2 GlintRippleDriftA = float2(-0.0334f, -0.0280f);  // Where the larger layer travels and how fast, in tiles per second. The defaults head 20 degrees either side of the wind waves [heading]
+static const float2 GlintRippleDriftA = float2(-0.0334f, -0.0280f);  // Where the larger layer travels and how fast, in tiles per second. The default heads 20 degrees off the wind waves [heading]
 static const float GlintRippleStrengthB = 0.125f;  // Strength of the smaller ripple layer
 static const float GlintRippleSizeB = 6.1f;  // Repeats of the smaller layer per tile of the wave texture
-static const float2 GlintRippleDriftB = float2(-0.0048f, -0.0550f);  // Where the smaller layer travels and how fast, in tiles per second [heading]
+static const float2 GlintRippleDriftB = float2(0.0048f, 0.0550f);  // Where the smaller layer travels and how fast, in tiles per second. Against the larger layer, the glints twinkle in place. Along with it, they slide [heading]
 static const float GlintHaloStrength = 0.08f;  // Brightness of the wide soft glow around the sun glint
 static const float GlintHaloWidth = 0.06f;  // Sharpness of that glow as a share of the glint's. Lower spreads it wider
 static const float SparkleSteepness = 0.185f;  // How steep a ripple must be to sparkle, against the other ripples around it. Higher leaves fewer sparkles
@@ -126,6 +126,9 @@ static const float SparkleSteepness = 0.185f;  // How steep a ripple must be to 
 // Waves
 static const float ShoreCalm = 0.3f;  // Share of the wave height left at the waterline [percent]
 static const float ShoreCalmDepth = 16.0f;  // Depth in world units where the waves reach their full height
+static const float WaveSway = 2.0f;  // How far the seabed's image, sparkles, foam and water pattern ride to and fro on the waves. At 0 they stay still
+static const float WaveLift = 1.0f;  // How far they rise and sink with the waves
+static const float WaveSwayDepth = 5.0f;  // Depth in world units where they ride the waves in full
 static const float WaveBend = 2.8f;  // How strongly the wind waves bend the seabed's image, sway shadows and push foam
 
 // Colour
@@ -319,7 +322,8 @@ float2 HexWaveSlope(HexCells cells, float2 uv, float2 dx, float2 dy, float4 mean
 // Two slow fields, a few of the longest wave's lengths across, shift each wave along its heading by its own mix
 // of them, so the crests bend and the waves' crossings never line up in rows.
 // The broad slope leans on the long waves, for the light inside the water.
-float3 WindWaves(float2 at, float pixel, out float2 broad)
+// The drags add up to the point of the still surface that the waves have carried here.
+float3 WindWaves(inout float2 at, float pixel, out float2 broad)
 {
     float4 fieldA = Waves[2 * WAVE_COUNT];
     float4 fieldB = Waves[2 * WAVE_COUNT + 1];
@@ -414,6 +418,7 @@ float4 main(PsIn input) : COLOR
     float2 heightBytes = tex2D(HeightTexture, mapUV).rg;
     float depth = max(world.z - dot(heightBytes, HeightDecode.xy), 0.0f);
 
+    float3 toEye = normalize(Camera.xyz - world);
     HexCells cells = FindHexCells(world.xy);
     float2 waveUV = world.xy * HeightDecode.z;
     float2 waveDx = ddx(waveUV);
@@ -430,10 +435,15 @@ float4 main(PsIn input) : COLOR
     float2 groundDy = ddy(world.xy);
     float pixelSquared = max(dot(groundDx, groundDx), dot(groundDy, groundDy));
     float2 broad;
-    float3 waves = WindWaves(world.xy, sqrt(pixelSquared), broad);
+    float2 rest = world.xy;
+    float3 waves = WindWaves(rest, sqrt(pixelSquared), broad);
     // Waves calm towards the shore.
     float calm = waveGain * lerp(ShoreCalm, 1.0f, smoothstep(0.5f, ShoreCalmDepth, depth));
     float2 slope = -waves.xy * (WindShape.x * calm);
+    // What floats on the water rides the waves, and a raised surface shows up the screen. The root keeps the sway as fast at every ShaderWaterWaveScale as at 450.
+    float2 carried = ((rest - world.xy) * (WaveSway * sqrt(450.0f * HeightDecode.z) * HeightDecode.w) + toEye.xy * ((waves.z - 0.466f) * WindShape.x * WaveLift / max(toEye.z, 0.2f))) * (waveGain * saturate(depth / WaveSwayDepth));
+    rest = world.xy + carried;
+    waveUV = rest * HeightDecode.z;
     // The flow's waves do not calm towards the shore, so the sparkles leave them out.
     float2 windSlope = slope;
 #if RIVER
@@ -496,12 +506,15 @@ float4 main(PsIn input) : COLOR
     float2 screen = float2(dot(worldPoint, ScreenU), dot(worldPoint, ScreenV)) * invW;
     // Clip-space w grows along the view, so its world gradient points the camera ahead however it turns.
     float2 ahead = ScreenW.xy * rsqrt(max(dot(ScreenW.xy, ScreenW.xy), 1.0f / 255.0f));
-    float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate);
 #if RICH
+    // The seabed's image sways with the surface it is seen through.
+    float4 swayed = float4(rest, world.z, 1.0f);
+    float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate) + float2(dot(swayed, ScreenU), dot(swayed, ScreenV)) / dot(swayed, ScreenW) - screen;
     // The scene copy has mip levels for the murk, and these two read the full one.
     float3 straight = tex2Dlod(SceneTexture, float4(screen, 0.0f, 0.0f)).rgb;
     float3 bent = tex2Dlod(SceneTexture, float4(screen + bend, 0.0f, 0.0f)).rgb;
 #else
+    float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate);
     float3 straight = tex2D(SceneTexture, screen).rgb;
     float3 bent = tex2D(SceneTexture, screen + bend).rgb;
 #endif
@@ -545,7 +558,6 @@ float4 main(PsIn input) : COLOR
     float reflectLit = lerp(ShadowedReflection, 1.0f, lit);
 #endif
     float3 shade = lerp(ShadowColor.rgb, float3(1.0f, 1.0f, 1.0f), lit);
-    float3 toEye = normalize(Camera.xyz - world);
 
 #if RICH
     // The length of the view through the water, longer than its depth at a slant.
@@ -606,7 +618,7 @@ float4 main(PsIn input) : COLOR
     float4 water = waterMean;
     [branch] if (RichParams.y > 0.0f)
     {
-        water = saturate(HexSampleTurned(WaterTexture, cells, input.BaseUV, 0.0f, baseDx, baseDy, waterMean));
+        water = saturate(HexSampleTurned(WaterTexture, cells, input.BaseUV + carried * (1.0f / 150.0f), 0.0f, baseDx, baseDy, waterMean));
     }
 #endif
     // The pattern rides on the water colour as its ratio to the texture's average, so the average alone gives the plain colour.
@@ -718,13 +730,18 @@ float4 main(PsIn input) : COLOR
     float4 foamMean = FoamMean;
     float foam = 0.0f;
 #if RICH
+    float2 foamAt = rest;
+#else
+    float2 foamAt = world.xy;
+#endif
+#if RICH
     // Open water shows no foam between the whitecaps, so nothing is read there. The pattern lifts a crest by at most 0.12.
     bool foamy = foamMask > 0.0f || (waves.z > WhitecapStart - 0.12f && depth > WhitecapMinDepth);
     [branch] if (foamy)
 #endif
     {
-        foam = saturate(HexSample(FoamTexture, cells, world.xy * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
-        float foamCoarse = saturate(HexSample(FoamTexture, cells, world.xy * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
+        foam = saturate(HexSample(FoamTexture, cells, foamAt * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
+        float foamCoarse = saturate(HexSample(FoamTexture, cells, foamAt * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
         foam = lerp(foam, foamCoarse, frac(octave));
     }
 #if RICH
