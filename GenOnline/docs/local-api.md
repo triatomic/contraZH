@@ -303,7 +303,7 @@ A reader can change the game setup lobby the local user sits in. The game does n
 | `kick` (`close_slot`) | host | the same dropdown on a human's slot: Open or Closed removes the player (LAN: the leave message; online: the lobby service's kick and slot state) |
 | `faction` (a side, `"Random"`, `"Observer"`) | own slot, or AI slot as host | the slot's faction dropdown. `"Observer"` only where the lobby allows observers |
 | `color` (packed ARGB, 0 = Random) | own slot, or AI slot as host | the slot's color dropdown |
-| `team` (-1 none, 0..3) | own slot, or AI slot as host | the slot's team dropdown |
+| `team` (-2 random, drawn at the match start; not in skirmish; -1 none, 0..3) | own slot, or AI slot as host | the slot's team dropdown |
 | `start_position` (-1 clear, 0..) | own slot, or AI slot as host | the handler behind the start position buttons on the map preview; the button must be selectable. A position another slot holds is refused |
 | `map_name` | host | the map selector's OK path, without the selector. A multiplayer map of the map cache, by the form `LobbyState.map_name` has (or the game's own path); the start positions and accepted flags start over |
 | `starting_cash` | host | the starting cash dropdown; one of the amounts it lists (the `BAD_REQUEST` message lists them) |

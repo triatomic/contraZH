@@ -366,9 +366,9 @@ namespace
 	Status changeTeam(const Target& target, Int slot, Int team, std::string& message)
 	{
 		const StatsLobbyScreen& screen = target.screen;
-		if (team < -1 || team >= MAX_SLOTS / 2)
+		if (team < SLOT_TEAM_RANDOM || team >= MAX_SLOTS / 2)
 		{
-			return badRequest(message, "team must be -1 to 3");
+			return badRequest(message, "team must be -2 to 3");
 		}
 		GameSlot* gameSlot = screen.game->getSlot(slot);
 		GameWindow* combo = screen.comboTeam[slot];

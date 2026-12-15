@@ -3495,6 +3495,25 @@ namespace
 		}
 		out.valid = TRUE;
 
+		// populateRandomTeam
+		Int teams[MAX_SLOTS];
+		Bool playing[MAX_SLOTS];
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+		{
+			// The host draws the teams of an online match when it starts.
+			if (holdColors && slots[i].occupied && slots[i].team == SLOT_TEAM_RANDOM)
+			{
+				return TRUE;
+			}
+			teams[i] = slots[i].team;
+			playing[i] = slots[i].occupied && slots[i].tmpl != PLAYERTEMPLATE_OBSERVER;
+		}
+		AssignRandomTeams(teams, playing, seed);
+		for (Int i = 0; i < MAX_SLOTS; ++i)
+		{
+			slots[i].team = teams[i];
+		}
+
 		const MapMetaData* md = TheMapCache->findMap(game->getMap());
 		if (md == NULL)
 		{

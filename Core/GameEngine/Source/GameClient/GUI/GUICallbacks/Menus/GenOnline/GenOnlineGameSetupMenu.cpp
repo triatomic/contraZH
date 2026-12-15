@@ -93,6 +93,7 @@
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyRules.h"
+#include "GameNetwork/GenOnline/GenOnlineForkLobbyTeams.h"
 #include "GameNetwork/VoiceChat.h"
 #include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
 #include "GameNetwork/GenOnline/LinkHealth.h"
@@ -1021,11 +1022,11 @@ static void handleTeamSelection(int index)
 		// GenOnline: Only a local change goes to the lobby, remote players arrive from the service.
 		if (index == myGame->getLocalSlotNum())
 		{
-			pLobbyInterface->UpdateCurrentLobby_MyTeam(team);
+			pLobbyInterface->UpdateCurrentLobby_MyTeam(ForkLobbyTeamPick(index, team));
 		}
 		else if (slot->getState() == SLOT_EASY_AI || slot->getState() == SLOT_MED_AI || slot->getState() == SLOT_BRUTAL_AI)
 		{
-			pLobbyInterface->UpdateCurrentLobby_AITeam(index, team);
+			pLobbyInterface->UpdateCurrentLobby_AITeam(index, ForkLobbyTeamPick(index, team));
 		}
 	}
 }
@@ -1214,6 +1215,7 @@ static void StartMatchWhenRosterMatches(Int refreshesDone)
 	GameSpyCloseOverlay(GSOVERLAY_PLAYERINFO);
 
 	*TheGenOnlineGame = *myGame;
+	ForkLobbyTeamsApply(TheGenOnlineGame);
 	TheGenOnlineGame->startGame(0);
 }
 
@@ -1603,7 +1605,10 @@ static void StartPressed()
 		if (pWS != nullptr)
 		{
 			TheGenOnlineGame->SetStartPhase(EStartPhase::StartRequested);
-			pWS->SendData_StartGame();
+			if (!ForkLobbyTeamsHoldStart())
+			{
+				pWS->SendData_StartGame();
+			}
 		}
 	}
 	else if (allHaveMap)
@@ -1612,7 +1617,7 @@ static void StartPressed()
 		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, TheGameText->fetch("GUI:NotifiedStartIntent"), GameSpyColor[GSCOLOR_DEFAULT], -1, -1);
 
 		std::shared_ptr<WebSocket> pWS = GenOnlineServicesManager::GetWebSocket();
-		if (pWS != nullptr)
+		if (pWS != nullptr && !ForkLobbyTeamsHoldStart())
 		{
 			pWS->SendData_HostStartIntent();
 		}
@@ -2896,7 +2901,7 @@ void GenOnlineInitGameGadgets()
 		comboBoxTeam[i] = TheWindowManager->winGetWindowFromId( parentWOLGameSetup, comboBoxTeamID[i] );
 		DEBUG_ASSERTCRASH(comboBoxTeam[i], ("Could not find the comboBoxTeam[%d]",i ));
 
-		PopulateTeamComboBox(i, comboBoxTeam, theGameInfo);
+		PopulateTeamComboBox(i, comboBoxTeam, theGameInfo, FALSE, TRUE);
 
 		tmpString.format("GameSpyGameOptionsMenu.wnd:ButtonAccept%d", i);
 		buttonAcceptID[i] = TheNameKeyGenerator->nameToKey( tmpString );
@@ -3792,6 +3797,10 @@ void GenOnlineGameSetupMenuUpdate( WindowLayout * layout, void *userData)
 	updateCameraHeightFocus();
 	updateStartingCashFocus();
 	ForkLobbyColorsUpdate();
+	if (ForkLobbyTeamsUpdate())
+	{
+		GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, UnicodeString(L"The random teams could not be set. Press Start again."), GOUIColor(GOUICOLOR_NOTICE, GameMakeColor(255, 194, 15, 255)), -1, -1);
+	}
 
 	// The map selector shows every row again when it closes, so the extra rows are checked each frame.
 	GenOnlineLobbyInterface* pLobbyForRows = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();

@@ -397,7 +397,7 @@ UnsignedInt GetTeamUiColor(Int teamNumber)
 }
 
 #endif
-void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver)
+void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGame, Bool isObserver, Bool allowRandom)
 {
 #if defined(GENONLINE)
 	// GenOnline @bugfix arcticdolphin 11/12/2026 A game that keeps to the retail eight slots offers the retail four teams.
@@ -417,6 +417,12 @@ void PopulateTeamComboBox(Int comboBox, GameWindow *comboArray[], GameInfo *myGa
 	{
 		GadgetComboBoxSetSelectedPos(comboArray[comboBox], 0);
 		return;
+	}
+
+	if (allowRandom)
+	{
+		newIndex = GadgetComboBoxAddEntry(comboArray[comboBox], TheGameText->fetch("GUI:Random"), def->getColor());
+		GadgetComboBoxSetItemData(comboArray[comboBox], newIndex, (void *)SLOT_TEAM_RANDOM);
 	}
 
 	for (Int c=0; c<numTeams; ++c)

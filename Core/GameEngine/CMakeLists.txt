@@ -1229,12 +1229,14 @@ if(RTS_BUILD_GENERALS_ONLINE)
         Include/GameNetwork/GenOnline/GenOnlineForkIniCheck.h
         Include/GameNetwork/GenOnline/GenOnlineForkLobbyColors.h
         Include/GameNetwork/GenOnline/GenOnlineForkLobbyRules.h
+        Include/GameNetwork/GenOnline/GenOnlineForkLobbyTeams.h
         Include/GameNetwork/GenOnline/GenOnlineForkMatchSettings.h
         Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h
         Include/GameNetwork/GenOnline/GenOnlineForkVoice.h
         Source/GameNetwork/GenOnline/GenOnlineForkIniCheck.cpp
         Source/GameNetwork/GenOnline/GenOnlineForkLobbyColors.cpp
         Source/GameNetwork/GenOnline/GenOnlineForkLobbyRules.cpp
+        Source/GameNetwork/GenOnline/GenOnlineForkLobbyTeams.cpp
         Source/GameNetwork/GenOnline/GenOnlineForkMatchSettings.cpp
         Source/GameNetwork/GenOnline/GenOnlineForkVoice.cpp
     )

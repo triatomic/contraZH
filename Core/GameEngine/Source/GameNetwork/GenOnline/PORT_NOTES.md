@@ -86,6 +86,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - `ArchiveFileSystem::loadIntoDirectoryTree` logs each archived file only with `ENABLE_FILESYSTEM_LOGGING`, as the OFF build does. GenOnline logs them always, which wrote 44,600 lines and 7 MB to `DebugLogFile.txt` at every launch.
 - `MAX_SLOTS` is 12 on the `GENONLINE` side. LAN and skirmish stay at 8 slots, so the mod's 8 row layouts fit. v2026.12.3 hosts 12 slot skirmish and LAN games for an account with the `lobby.twelve_slots` permission; `GenOnlineHostSlotCount` returns 8 here, so a re-sync must keep that body.
 - Player colours are the mod's `multiplayer.ini` list, and every game offers all of them (user, 2026-12-11). `GenOnlineColorCount` returns the whole list, where GenOnline keeps an 8 slot game to the first eight. The Contra pack leaves out `ZZ_GenOnline_Colors12.INI`, which recolours eight retail colours by tooltip name and adds colours for 12 slot games (White, Grey, Teal and Brown in v2026.12.1; Magenta, Teal, Brown and Mint in rc.1). Contra's 16 colours cover 12 slots. The service answers `invalid_argument` to a colour index past 11 (seen 2026-12-12), so `GenOnlineForkLobbyColors.{h,cpp}` carries the last four. The service keeps such a slot on random, and the players share the colour over the mesh as channel `0xC8`: every client sends its own pick at once and repeats it once a second, and the host adds the AI players'. At match start `populateRandomOnlineSideAndColor` in `GameLogic.cpp` draws as if those slots were random and swaps the shared colours in afterwards, so a client that missed one shows another colour and stays in sync. A replay of an online match does the same, and `predictLobby` in `LocalApiLive.cpp` mirrors it.
+- Random teams (`GenOnlineForkLobbyTeams.{h,cpp}`) work the same way over channel `0xC9`, but every client must play the same teams, so the service's roster decides them. A slot on Random has no team on the service. On Start the host draws the teams with `AssignRandomTeams` and sends them to the players; each client sets its own team and the host sets the AI players'. The host sends `StartGame` once the roster shows every drawn team, because a change during the countdown cancels it. A changed roster or 10 seconds end the start. A client whose ready state the service drops with the team change sends ready again. `StartMatchWhenRosterMatches` then takes every team from the roster, so a missed frame cannot desync the match.
 
 ## Picked from main after v2026.12.3-rc.1
 
@@ -168,12 +169,16 @@ Adapted to the fork's code:
 | `GenOnlineGame.cpp` | `UpdateSlotsFromCurrentLobby` takes a slot's colour from `ForkLobbyColorOf`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | both colour updates send what `ForkLobbyColorPick` returns, and the menu update calls `ForkLobbyColorsUpdate`; the include |
 | `Common/LocalApiLive.cpp` | `predictLobby` holds the shared colours out of the random draw; the include |
+| `GenOnlineGame.cpp` | `UpdateSlotsFromCurrentLobby` takes a slot's team from `ForkLobbyTeamOf`; the include |
+| `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | both team updates send what `ForkLobbyTeamPick` returns, the team lists offer Random, both start requests wait for `ForkLobbyTeamsHoldStart`, the menu update calls `ForkLobbyTeamsUpdate`, and the launch calls `ForkLobbyTeamsApply`; the include |
+| `Common/LocalApiLive.cpp` | `predictLobby` draws the random teams, and gives no start positions for an online lobby that has some |
+| `Common/LocalApiLobby.cpp`, `GenOnline/docs/local-api.md` | `changeTeam` takes -2 for Random |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
 | `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game; `GenOnlineHostSlotCount` returns 8 |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser); with `GENONLINE_FORK_QUICKMATCH` 0 the Quickmatch button stays disabled |
-| `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; channel `0xC8` goes to `ForkLobbyColorsReceive`; the includes |
+| `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; channel `0xC8` goes to `ForkLobbyColorsReceive` and `0xC9` to `ForkLobbyTeamsReceive`; the includes |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
 | `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box; `optionPagesLoaded` gates and the Online and LAN tab code (`forkNetwork*`); no `keepPlayerFramesPerSecondLimit` call |
 | `Menus/GenOnline/GenOnlineInGamePanel.cpp` | the Options tooltip names Shift+Insert |

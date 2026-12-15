@@ -19,6 +19,9 @@ Int ForkLobbyColorOf(const LobbyMemberEntry &member);
 // Repeats the local picks every second, which covers newcomers and lost packets. Runs every lobby menu update.
 void ForkLobbyColorsUpdate();
 
+// Sends a fork frame, channel byte first, to every connected lobby player.
+void ForkLobbySendToPeers(const uint8_t *frame, size_t length);
+
 // A frame of the colour channel arrived from the user.
 void ForkLobbyColorsReceive(int64_t userID, const UnsignedByte *data, Int len);
 

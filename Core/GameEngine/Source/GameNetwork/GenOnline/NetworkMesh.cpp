@@ -1,5 +1,6 @@
 #include "GameNetwork/GenOnline/NetworkMesh.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
+#include "GameNetwork/GenOnline/GenOnlineForkLobbyTeams.h"
 #include "GameNetwork/GenOnline/GenOnlineForkVoice.h"
 #include "GameNetwork/GenOnline/GenOnlineInclude.h"
 #include "GameNetwork/GenOnline/NetBytes.h"
@@ -2648,6 +2649,12 @@ bool PlayerConnection::DispatchControlFrame(ENetworkChannel channel, const uint8
 	if (channel == static_cast<ENetworkChannel>(GENONLINE_FORK_COLOR_CHANNEL))
 	{
 		ForkLobbyColorsReceive(m_userID, payload, static_cast<Int>(len));
+		return true;
+	}
+
+	if (channel == static_cast<ENetworkChannel>(GENONLINE_FORK_TEAM_CHANNEL))
+	{
+		ForkLobbyTeamsReceive(m_userID, payload, static_cast<Int>(len));
 		return true;
 	}
 

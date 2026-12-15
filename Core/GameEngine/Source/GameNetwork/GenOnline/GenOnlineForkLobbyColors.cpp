@@ -67,16 +67,28 @@ static Int byteToColor(UnsignedByte value)
 	return value >= ONLINE_SERVICE_COLOR_COUNT && value < TheMultiplayerSettings->getNumColors() ? value : -1;
 }
 
-// Byte 0 is the sender's own colour. The host adds one byte per slot for the AI players.
-static void sendColors(GenOnlineLobbyInterface *lobby)
+void ForkLobbySendToPeers(const uint8_t *frame, size_t length)
 {
-	s_lastSendTime = timeGetTime();
-
 	NetworkMesh *mesh = GenOnlineServicesManager::GetNetworkMesh();
 	if (mesh == nullptr)
 	{
 		return;
 	}
+
+	std::map<int64_t, PlayerConnection> &connections = mesh->GetAllConnections();
+	for (std::map<int64_t, PlayerConnection>::iterator it = connections.begin(); it != connections.end(); ++it)
+	{
+		if (it->second.m_State == EConnectionState::CONNECTED_DIRECT && it->second.CanSend())
+		{
+			it->second.SendFramed(frame, length, k_nSteamNetworkingSend_ReliableNoNagle);
+		}
+	}
+}
+
+// Byte 0 is the sender's own colour. The host adds one byte per slot for the AI players.
+static void sendColors(GenOnlineLobbyInterface *lobby)
+{
+	s_lastSendTime = timeGetTime();
 
 	uint8_t frame[2 + MAX_SLOTS];
 	size_t length = 2;
@@ -89,15 +101,7 @@ static void sendColors(GenOnlineLobbyInterface *lobby)
 			frame[length++] = colorToByte(s_aiColors[i]);
 		}
 	}
-
-	std::map<int64_t, PlayerConnection> &connections = mesh->GetAllConnections();
-	for (std::map<int64_t, PlayerConnection>::iterator it = connections.begin(); it != connections.end(); ++it)
-	{
-		if (it->second.m_State == EConnectionState::CONNECTED_DIRECT && it->second.CanSend())
-		{
-			it->second.SendFramed(frame, length, k_nSteamNetworkingSend_ReliableNoNagle);
-		}
-	}
+	ForkLobbySendToPeers(frame, length);
 }
 
 Int ForkLobbyColorPick(Int slot, Int color)

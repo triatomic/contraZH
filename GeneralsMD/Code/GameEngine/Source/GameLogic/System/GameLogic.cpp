@@ -977,15 +977,30 @@ static void checkForDuplicateColors( GameInfo *game )
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
-static UnsignedInt mixRandomSeed( UnsignedInt seed, Int slot )
+static void populateRandomTeam( GameInfo *game )
 {
-	UnsignedInt h = seed ^ (UnsignedInt)(slot * 0x9E3779B9);
-	h ^= h >> 16;
-	h *= 0x85EBCA6B;
-	h ^= h >> 13;
-	h *= 0xC2B2AE35;
-	h ^= h >> 16;
-	return h;
+	if (!game)
+	{
+		return;
+	}
+
+	Int teams[MAX_SLOTS];
+	Bool playing[MAX_SLOTS];
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = game->getConstSlot(i);
+		teams[i] = slot ? slot->getTeamNumber() : -1;
+		playing[i] = slot && slot->isOccupied() && slot->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER;
+	}
+	AssignRandomTeams(teams, playing, GetGameLogicRandomSeed());
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		GameSlot *slot = game->getSlot(i);
+		if (slot)
+		{
+			slot->setTeamNumber(teams[i]);
+		}
+	}
 }
 
 static void populateRandomSideAndColor( GameInfo *game )
@@ -1063,7 +1078,7 @@ static void populateRandomSideAndColor( GameInfo *game )
 			Int idxIdx = GameLogicRandomValue(0, 1000);
 			if (!sideSlots.empty())
 			{
-				idxIdx += mixRandomSeed(GetGameLogicRandomSeed(), i) % 1000;
+				idxIdx += MixRandomSeed(GetGameLogicRandomSeed(), i) % 1000;
 			}
 			idxIdx %= pool.size();
 			playerTemplateIdx = pool[idxIdx];
@@ -1877,12 +1892,14 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	{
 		populateRandomSideAndColor(game);
 	}
+	populateRandomTeam(game);
 	populateRandomStartPosition(game);
 
 	// The resolved sides, colors and start positions are in the slots now, the exporter only reads them.
 	LocalApiLiveMatchLoading(game, randomCrcBeforeResolve, loadingSaveGame);
 #else
 	populateRandomSideAndColor( TheGameInfo );
+	populateRandomTeam( TheGameInfo );
 	populateRandomStartPosition( TheGameInfo );
 #endif
 

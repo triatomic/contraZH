@@ -200,6 +200,73 @@ UnicodeString GetRandomPlayerTemplateDisplayName( Int playerTemplate )
 	return TheGameText->FETCH_OR_SUBSTITUTE(label.str(), substitute.str());
 }
 
+UnsignedInt MixRandomSeed( UnsignedInt seed, Int slot )
+{
+	UnsignedInt h = seed ^ (UnsignedInt)(slot * 0x9E3779B9);
+	h ^= h >> 16;
+	h *= 0x85EBCA6B;
+	h ^= h >> 13;
+	h *= 0xC2B2AE35;
+	h ^= h >> 16;
+	return h;
+}
+
+void AssignRandomTeams( Int teams[MAX_SLOTS], const Bool playing[MAX_SLOTS], UnsignedInt seed )
+{
+	Int members[MAX_SLOTS] = { 0 };
+	std::vector< std::pair<UnsignedInt, Int> > randomSlots;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		if (teams[i] == SLOT_TEAM_RANDOM)
+		{
+			teams[i] = -1;
+			if (playing[i])
+			{
+				// Offset past the slots, because the random sides use the plain slot numbers
+				randomSlots.push_back(std::make_pair(MixRandomSeed(seed, i + MAX_SLOTS), i));
+			}
+		}
+		else if (playing[i] && teams[i] >= 0 && teams[i] < MAX_SLOTS)
+		{
+			++members[teams[i]];
+		}
+	}
+
+	std::vector<Int> usedTeams;
+	for (Int t = 0; t < MAX_SLOTS; ++t)
+	{
+		if (members[t] > 0)
+		{
+			usedTeams.push_back(t);
+		}
+	}
+	for (Int t = 0; t < MAX_SLOTS && usedTeams.size() < 2; ++t)
+	{
+		if (members[t] == 0)
+		{
+			usedTeams.push_back(t);
+		}
+	}
+
+	std::sort(randomSlots.begin(), randomSlots.end());
+	for (size_t r = 0; r < randomSlots.size(); ++r)
+	{
+		// A random first team settles ties
+		const size_t first = randomSlots[r].first % usedTeams.size();
+		Int smallest = usedTeams[first];
+		for (size_t t = 1; t < usedTeams.size(); ++t)
+		{
+			const Int team = usedTeams[(first + t) % usedTeams.size()];
+			if (members[team] < members[smallest])
+			{
+				smallest = team;
+			}
+		}
+		teams[randomSlots[r].second] = smallest;
+		++members[smallest];
+	}
+}
+
 UnicodeString GameSlot::getApparentPlayerTemplateDisplayName() const
 {
 	if (TheMultiplayerSettings && TheMultiplayerSettings->showRandomPlayerTemplate() &&
@@ -1677,7 +1744,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 								break;
 							}
 							Int team = atoi(slotValue.str());
-							if (team < -1 || team >= MAX_SLOTS/2)
+							if (team < SLOT_TEAM_RANDOM || team >= MAX_SLOTS/2)
 							{
 								optionsOk = false;
 								DEBUG_LOG(("ParseAsciiStringToGameInfo - team number is invalid, quitting"));
@@ -1821,7 +1888,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 								break;
 							}
 							Int team = atoi(slotValue.str());
-							if (team < -1 || team >= MAX_SLOTS/2)
+							if (team < SLOT_TEAM_RANDOM || team >= MAX_SLOTS/2)
 							{
 								optionsOk = false;
 								DEBUG_LOG(("ParseAsciiStringToGameInfo - team number is invalid, quitting"));

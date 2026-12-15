@@ -18,6 +18,7 @@
 #include "GameClient/View.h"
 #include "../GenOnlineDefines.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
+#include "GameNetwork/GenOnline/GenOnlineForkLobbyTeams.h"
 #include "GameNetwork/GenOnline/GenOnlineForkMatchSettings.h"
 
 int FRAME_GROUPING_CAP = 32;
@@ -193,7 +194,7 @@ void GenOnlineGame::UpdateSlotsFromCurrentLobby()
 			slot->setState((SlotState)pLobbyMember.m_SlotState, UnicodeString(from_utf8(pLobbyMember.display_name).c_str()), pLobbyMember.m_SlotIndex);
 
 			slot->setColor(ForkLobbyColorOf(pLobbyMember));
-			slot->setTeamNumber(GenOnlineSlotValueOrUnset(pLobbyMember.team, getSlotCount() / 2));
+			slot->setTeamNumber(ForkLobbyTeamOf(pLobbyMember, getSlotCount() / 2));
 			slot->setStartPos(GenOnlineSlotValueOrUnset(pLobbyMember.startpos, getSlotCount()));
 			slot->setPlayerTemplate(playerTemplate);
 

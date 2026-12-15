@@ -1261,7 +1261,7 @@ void InitLanGameGadgets()
 		comboBoxTeamID[i] = TheNameKeyGenerator->nameToKey( tmpString );
 		comboBoxTeam[i] = TheWindowManager->winGetWindowFromId( parentLanGameOptions, comboBoxTeamID[i] );
 		DEBUG_ASSERTCRASH(comboBoxTeam[i], ("Could not find the comboBoxTeam[%d]",i ));
-		PopulateTeamComboBox(i, comboBoxTeam, TheLAN->GetMyGame());
+		PopulateTeamComboBox(i, comboBoxTeam, TheLAN->GetMyGame(), FALSE, TRUE);
 
 		tmpString.clear();
 		tmpString.format("LanGameOptionsMenu.wnd:ButtonAccept%d", i);

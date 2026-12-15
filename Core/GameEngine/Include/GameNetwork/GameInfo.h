@@ -52,12 +52,22 @@ enum
 	PLAYERTEMPLATE_MIN = PLAYERTEMPLATE_RANDOM_SIDE_FIRST - PLAYERTEMPLATE_MAX_RANDOM_SIDES + 1
 };
 
+enum
+{
+	SLOT_TEAM_RANDOM = -2	// a team drawn at the match start
+};
+
 Int GetRandomBaseSideCount();
 AsciiString GetRandomBaseSide( Int n );
 Bool IsRandomBaseSidePlayerTemplate( Int playerTemplate );
 Bool IsRandomPlayerTemplate( Int playerTemplate );
 Bool IsValidSlotPlayerTemplate( Int playerTemplate );
 UnicodeString GetRandomPlayerTemplateDisplayName( Int playerTemplate );
+
+UnsignedInt MixRandomSeed( UnsignedInt seed, Int slot );
+
+/// Replaces each SLOT_TEAM_RANDOM so the teams come out as even as they can, two teams unless the other slots chose more
+void AssignRandomTeams( Int teams[MAX_SLOTS], const Bool playing[MAX_SLOTS], UnsignedInt seed );
 
 /**
   * GameSlot class - maintains information about the contents of a
@@ -144,7 +154,7 @@ protected:
 	Int m_color;																			///< color, or -1 for random
 	Int m_startPos;																		///< start position, or -1 for random
 	Int m_playerTemplate;															///< PlayerTemplate
-	Int m_teamNumber;																	///< alliance, -1 for none
+	Int m_teamNumber;																	///< alliance, -1 for none, SLOT_TEAM_RANDOM until the match start
 	Int m_origColor;																			///< color, or -1 for random
 	Int m_origStartPos;																		///< start position, or -1 for random
 	Int m_origPlayerTemplate;															///< PlayerTemplate

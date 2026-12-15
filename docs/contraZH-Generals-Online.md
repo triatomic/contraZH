@@ -171,6 +171,20 @@ The tab is in the data pack's `GenOnlineGameOptionsMenu.wnd` and `GenOnlineGameO
 
 Note: GenOnline's own client never sends a lobby announcement, so the service may refuse it. The host then sees an error line and the other players' Rules tab stays blank, but the rules still apply in the match.
 
+### Random teams
+
+The Team list offers **Random**, and the match start splits those players into even teams. See
+[Random teams](contraZH-Maps-and-Setup.md#random-teams).
+
+* The service has no random team. It shows such a player without a team, and the players' clients share the
+choice with each other directly.
+* When the host presses Start, the host's client draws the teams and each player's client sets its own team on the
+service. The countdown begins once the service has them all, usually a moment later.
+* If a player leaves or changes something in that moment, the start stops with a chat line and the host
+presses Start again.
+
+Note: untested against the live service.
+
 ### Allow INI differences
 
 The Create Game popup gets an **Allow INI differences** box. A lobby refuses a player whose INI

@@ -264,6 +264,27 @@ back to `Random <BaseSide>`.
 * Limit Armies still applies; an entry disappears when none of its generals are allowed.
 * All LAN/online players need this build, and so do replays using these entries.
 
+### Random teams
+
+* The Team list of the LAN and Generals Online lobbies gets a **Random** entry after the empty one, for human
+and AI slots. The match start gives those players a team, so 4 players on Random play 2v2, 6 play 3v3,
+8 play 4v4 and 12 play 6v6 (12 slots exist online only).
+* Who plays with whom is drawn anew for each match. Teammates start next to each other, as with
+chosen teams.
+
+| Lobby | Result |
+|---|---|
+| Nobody chose a team | two even teams; an odd player joins either one |
+| Some chose one or two teams | the Random players fill the smaller team first |
+| Some chose three or more teams | the Random players even out those teams |
+
+Notes:
+* A player with the empty entry stays without a team and does not count.
+* The lobby keeps showing Random. The loading screen shows the drawn teams.
+* The label is `GUI:Random`, which retail already has.
+* All LAN/online players need this build, and so do replays of LAN matches that used it.
+* See [Generals Online](contraZH-Generals-Online.md#random-teams) for how the online lobby draws.
+
 ### Rules tab
 
 * The Skirmish, LAN and Generals Online lobbies get **Game** and **Rules** tab buttons in the title
