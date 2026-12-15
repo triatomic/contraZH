@@ -34,6 +34,7 @@
 #include "Common/Debug.h"
 #include "Common/ThingTemplate.h"
 #include "mapobjectprops.h"
+#include "WaypointOptions.h"
 #include "ObjectOptions.h"
 #include "BuildList.h"
 #include "ScriptDialog.h"
@@ -683,6 +684,8 @@ void ModifyObjectUndoable::Redo()
 		p3View->resetRenderObjects();
 		p3View->invalObjectInView(nullptr);
 	}
+	MapObjectProps::update();
+	WaypointOptions::update();
 }
 
 //
@@ -701,6 +704,8 @@ void ModifyObjectUndoable::Undo()
 		p3View->resetRenderObjects();
 		p3View->invalObjectInView(nullptr);
 	}
+	MapObjectProps::update();
+	WaypointOptions::update();
 }
 
 /*************************************************************************

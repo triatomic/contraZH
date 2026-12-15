@@ -2,7 +2,6 @@
 #include "WBQtWaypointPanel.h"
 #include "ui_WBQtWaypointPanel.h"
 #include "WBQtComboStyle.h"
-#include "WBQtCopyIcon.h"
 #include "WBQtWaypointBridge.h"
 
 #include <QApplication>
@@ -11,7 +10,6 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QGroupBox>
-#include <QIcon>
 #include <QLineEdit>
 #include <QToolButton>
 
@@ -34,7 +32,6 @@ WBQtWaypointPanel::WBQtWaypointPanel(QWidget *owner)
 	m_locationBox = m_ui->locationBox;
 	m_locX = m_ui->locX;
 	m_locY = m_ui->locY;
-	m_ui->copyLocBtn->setIcon(WBQt_MakeCopyIcon(palette().color(QPalette::WindowText)));
 	m_labelsBox = m_ui->labelsBox;
 	m_label1 = m_ui->label1;
 	m_label2 = m_ui->label2;

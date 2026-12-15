@@ -389,8 +389,6 @@ if(RTS_ENABLE_WORLDBUILDER_QT)
         "qt/WBQtTheme.h"
         "qt/WBQtComboStyle.cpp"
         "qt/WBQtComboStyle.h"
-        "qt/WBQtCopyIcon.cpp"
-        "qt/WBQtCopyIcon.h"
         "qt/WBQtTreeStyle.cpp"
         "qt/WBQtTreeStyle.h"
         "qt/WBQtNameMatch.h"

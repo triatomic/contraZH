@@ -2,7 +2,6 @@
 #include "WBQtObjectPropsPanel.h"
 #include "ui_WBQtObjectPropsPanel.h"
 #include "WBQtComboStyle.h"
-#include "WBQtCopyIcon.h"
 #include "WBQtObjectPropsBridge.h"
 #include "WBQtScrubSpinBox.h"
 #include "WBQtShortcuts.h"	// WBQtShortcuts_PostCommand -- post the delete command
@@ -15,7 +14,6 @@
 #include <QComboBox>
 #include <QKeyEvent>
 #include <QGroupBox>
-#include <QIcon>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -66,7 +64,6 @@ WBQtObjectPropsPanel::WBQtObjectPropsPanel(QWidget *owner)
 	m_visualBox = m_ui->visualBox;
 	m_xyPos = m_ui->xyPos;
 	m_copyPosBtn = m_ui->copyPosBtn;
-	m_copyPosBtn->setIcon(WBQt_MakeCopyIcon(palette().color(QPalette::WindowText)));
 	m_zOffset = m_ui->zOffset;
 	m_weather = m_ui->weather;
 	m_angle = m_ui->angle;

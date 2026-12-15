@@ -404,6 +404,11 @@ static int readClipboardCoord(double values[3])
 	{
 		return 0;
 	}
+	// "1234,56" is one number with a decimal comma.
+	if (parts.size() == 2 && !parts[1].startsWith(' '))
+	{
+		return 0;
+	}
 	for (int i = 0; i < parts.size(); i++)
 	{
 		bool ok = false;
@@ -456,14 +461,11 @@ WBQtCoordDialog::~WBQtCoordDialog()
 
 bool WBQtCoordDialog::eventFilter(QObject *watched, QEvent *event)
 {
-	if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Paste))
+	if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Paste)
+		&& m_ui->pasteButton->isEnabled())
 	{
-		double values[3];
-		if (readClipboardCoord(values) > 0)
-		{
-			onPaste();
-			return true;
-		}
+		onPaste();
+		return true;
 	}
 	return QDialog::eventFilter(watched, event);
 }

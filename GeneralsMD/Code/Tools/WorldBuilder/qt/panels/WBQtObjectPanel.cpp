@@ -2,7 +2,6 @@
 #include "WBQtObjectPanel.h"
 #include "ui_WBQtObjectPanel.h"
 #include "WBQtComboStyle.h"
-#include "WBQtCopyIcon.h"
 #include "WBQtPanelBridge.h"
 #include "WBQtPreviewImage.h"
 #include "WBQtTreeStyle.h"
@@ -13,7 +12,6 @@
 #include <QClipboard>
 #include <QColor>
 #include <QComboBox>
-#include <QIcon>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
@@ -59,8 +57,6 @@ WBQtObjectPanel::WBQtObjectPanel(QWidget *owner)
 	m_copyNameBtn = m_ui->copyNameBtn;
 	m_preview = m_ui->preview;
 
-	// Palette text colour, so the glyph tracks the active theme.
-	m_copyNameBtn->setIcon(WBQt_MakeCopyIcon(palette().color(QPalette::WindowText)));
 	m_copyNameBtn->setEnabled(false);	// nothing selected yet
 	m_team = m_ui->team;
 	m_height = m_ui->height;

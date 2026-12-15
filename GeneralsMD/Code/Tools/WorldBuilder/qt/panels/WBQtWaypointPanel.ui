@@ -174,8 +174,14 @@
       </item>
       <item>
        <widget class="QToolButton" name="copyLocBtn">
+        <property name="focusPolicy">
+         <enum>Qt::NoFocus</enum>
+        </property>
         <property name="toolTip">
          <string>Copy the X, Y position to the clipboard</string>
+        </property>
+        <property name="text">
+         <string>&#10697;</string>
         </property>
         <property name="autoRaise">
          <bool>true</bool>
