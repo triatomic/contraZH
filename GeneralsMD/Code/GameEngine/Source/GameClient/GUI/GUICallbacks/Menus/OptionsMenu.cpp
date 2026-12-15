@@ -1326,7 +1326,10 @@ static void saveOptions()
 		prefString.format("%d", mode);
 		(*pref)["AntiAliasing"] = prefString;
 		GlobalData::setInAllOverrides( &GlobalData::m_smaa, smaa );
+#if defined(BUILD_WITH_D3D9)
+		// The Direct3D 8 build has no SMAA entry, so it leaves the saved choice alone.
 		(*pref)["SMAA"] = smaa ? "yes" : "no";
+#endif
   }
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
