@@ -191,7 +191,7 @@ to the skybox over 4 world units.)
 * `ShaderWaterPlanarDistortion = 0.025` - (How far the waves bend the mirrored scene, as a fraction of
 the screen. It follows the wave slopes, so `ShaderWaterWaveStrength` and calmer enclosed water scale
 it too. On shader model 3 cards the mirrored scene also sways with the waves, as far as the seabed's
-image does at the default and in proportion to this key. 0 keeps the mirror sharp and still.)
+image does from the default up, and less below it. 0 keeps the mirror sharp and still.)
 
 ### Retired keys
 

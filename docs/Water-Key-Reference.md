@@ -63,7 +63,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterSwellScale` | number | `700` | `1` **(hard)** - `3000` | World units one swell pattern covers. Below `200` the swell looks choppy, above `3000` it is too broad to see. |
 | `ShaderWaterSwellSpeed` | number | `30` | `-200` - `200` | World units a second the swell drifts. `0` holds it still. Negative reverses it. |
 | `ShaderWaterPlanarStrength` | number | `0.3` | `0` - `1` | Reflection the mirrored scene adds on top of the sky's. The 80% cap applies to the sum. |
-| `ShaderWaterPlanarDistortion` | number | `0.025` | `0` - `0.1` | Fraction of the screen the waves bend the mirrored scene by. On shader model 3 cards it also scales how far the mirrored scene sways with the waves. `0` keeps it sharp and still. |
+| `ShaderWaterPlanarDistortion` | number | `0.025` | `0` - `0.1` | Fraction of the screen the waves bend the mirrored scene by. On shader model 3 cards the mirrored scene also sways with the waves, in full from `0.025` up and less below it. `0` keeps it sharp and still. |
 | `ShaderWaterClearReflections` | Yes/No | `Yes` | - | Shadows leave the reflections as bright as around them. Shader model 3 only. |
 | `ShaderWaterSoftShadows` | Yes/No | `Yes` | - | Shadows in the water blur with depth and sway with the ripples. Shader model 3 only. |
 | `WaterAnimationFps` | whole number | `30` | `0`, or `30` - `60` **(hard)** | Moves the water as if the game ran at that rate. `0` moves it every frame. Values from `1` to `29` count as `30`, and above `60` as `60`. |

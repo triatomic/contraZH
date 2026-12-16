@@ -2844,10 +2844,9 @@ Bool WaterRenderObjClass::canReflectOnWater(const SphereClass &sphere, const Vec
 		maxY = (corner == 0) ? y : max(maxY, y);
 	}
 
-	// Four cells cover the ripples' bend and the sway of the read at the default keys, and stronger ones reach further.
-	const Real reach = 40.0f * TheWaterTransparency->m_shaderWaterPlanarDistortion * max(TheWaterTransparency->m_shaderWaterWaveStrength, 1.0f) *
+	// Four cells cover the ripples' bend and the sway of the read at the default waves, and stronger or larger ones reach further.
+	const Real margin = 4.0f * MAP_XY_FACTOR * max(TheWaterTransparency->m_shaderWaterWaveStrength, 1.0f) *
 		sqrtf(max(TheWaterTransparency->m_shaderWaterWaveScale / 450.0f, 1.0f));
-	const Real margin = 4.0f * MAP_XY_FACTOR * max(reach, 1.0f);
 	const Real border = (Real)m_mirrorWaterMap->getBorderSizeInline();
 	const Int left = (Int)REAL_TO_INT_FLOOR((minX - margin) / MAP_XY_FACTOR + border);
 	const Int right = (Int)REAL_TO_INT_CEIL((maxX + margin) / MAP_XY_FACTOR + border);
