@@ -126,10 +126,11 @@ Rebindable under **GO** in Options > Hotkeys; `Hotkeys.ini` names them by comman
 | Ctrl+F9 | `TOGGLE_ALL_INTERFACE` | Hide or show the whole interface |
 | Ctrl+Numpad 9 / 3, Ctrl+PgUp / PgDn | `CAMERA_PITCH_STEP_UP` / `_DOWN` and `ALT_` | Pitch the camera by one step |
 | Ctrl+Numpad 8 / 2 | `CAMERA_ZOOM_STEP_IN` / `_OUT` | Zoom the camera by one step |
-| Caps Lock (hold) | `BEGIN_PING_WHEEL` | [Ping wheel](#ping-wheel) |
+| `` Alt+` `` (hold) | `BEGIN_PING_WHEEL` | [Ping wheel](#ping-wheel) |
 
 Notes:
 * GenOnline's own defaults are Insert for Quick Options, Shift+F10 for the network table and Shift+F9 for the interface. Contra moves them, because Insert and Shift+F10 were already GO keys here and Shift+F9 is where the special power keys move the control bar toggle.
+* GenOnline's own default for the ping wheel is Caps Lock. Contra moves it, because Caps Lock arms a [reverse move](contraZH-Options.md) here.
 * GenOnline's own default for `ALT_TOGGLE_COMMUNICATOR` is F10. Contra leaves the command without a key, because Insert opens the communicator.
 * The communicator opens only for a signed in player.
 
@@ -140,7 +141,7 @@ key changes go back to the defaults.
 
 ### Ping wheel
 
-Hold **Caps Lock** to open a wheel at the cursor, move toward a ping and release the key to send it.
+Hold `` Alt+` `` to open a wheel at the cursor, move toward a ping and release either key to send it.
 Allies and observers see a marker on the ground with your name.
 
 | Direction | Ping |
@@ -151,9 +152,9 @@ Allies and observers see a marker on the ground with your name.
 | Left | Danger |
 
 * It works on the radar too, when you have one.
-* Releasing the key in the middle of the wheel sends nothing.
+* Letting go in the middle of the wheel sends nothing.
 * A player can send three pings in nine seconds.
-* Caps Lock goes back to the state it had before the wheel opened. In chat it works as usual.
+* With the wheel rebound to Caps Lock, Caps Lock goes back to the state it had before the wheel opened. In chat it works as usual.
 
 ### Maps with their own files
 

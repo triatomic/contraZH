@@ -1102,7 +1102,7 @@ void MetaMap::generateMetaMap()
 			map->m_usableIn = key.usableIn;
 			map->m_category = CATEGORY_GO;
 
-			// Insert and Shift+F10 stay with the communicator and the network stats, ` with Contra's Special Powers button, and the power keys move the control bar toggle to Shift+F9.
+			// Insert and Shift+F10 stay with the communicator and the network stats, Caps Lock with reverse move, and the power keys move the control bar toggle to Shift+F9.
 			if (key.meta == GameMessage::MSG_META_TOGGLE_QUICK_OPTIONS)
 			{
 				map->m_modState = SHIFT;
@@ -1117,6 +1117,12 @@ void MetaMap::generateMetaMap()
 			else if (key.meta == GameMessage::MSG_META_TOGGLE_ALL_INTERFACE)
 			{
 				map->m_modState = CTRL;
+			}
+			else if (key.meta == GameMessage::MSG_META_BEGIN_PING_WHEEL || key.meta == GameMessage::MSG_META_END_PING_WHEEL)
+			{
+				// Plain ` is the hotkey of Contra's Special Powers button, which also takes Shift+` with grid hotkeys on.
+				map->m_key = MK_TICK;
+				map->m_modState = ALT;
 			}
 		}
 	}

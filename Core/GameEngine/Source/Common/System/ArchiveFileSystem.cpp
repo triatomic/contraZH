@@ -1216,6 +1216,7 @@ void ArchiveFileSystem::rebuildDirectoryTree()
 		return;
 	}
 
+	FastCriticalSectionClass::LockClass lock(m_directoryMutex);
 #endif
 	m_rootDirectory = ArchivedDirectoryInfo();
 
@@ -1230,4 +1231,12 @@ void ArchiveFileSystem::rebuildDirectoryTree()
 #endif
 		}
 	}
+#if defined(GENONLINE)
+
+	// The map's own archive is not in the mount list.
+	if (m_mapArchive != nullptr)
+	{
+		loadIntoDirectoryTree(m_mapArchive, ARCHIVE_PRIORITY_MAP);
+	}
+#endif
 }

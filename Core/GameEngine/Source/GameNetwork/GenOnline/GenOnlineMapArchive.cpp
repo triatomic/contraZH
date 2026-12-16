@@ -219,5 +219,5 @@ void GenOnlineMapArchive::Mount(const char* mapFolder)
 	}
 
 	// A name asked for before the mount is remembered as missing, and one of the last map archive as present.
-	TheFileSystem->clearFileExistCache();
+	TheFileSystem->clearExistenceCache();
 }
