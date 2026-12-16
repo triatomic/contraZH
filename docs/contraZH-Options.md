@@ -492,9 +492,11 @@ player sets it for their own voice. An observer still reaches only observers.
 lists only your teammates and `All` lists every talker you hear. `Default` lists teammates, and every
 talker while `VoiceTalkAll` is on or while you have no team. Your own name always shows, a lobby lists everyone, and an observer
 sees every talker.
+* A name shows once about 120 ms of speech is heard, and it stays until that player stops sending. A
+tap of the voice chat key with nothing said shows no name. The sound is sent and played either way.
 * A microphone button sits at the right end of each player's name in the LAN and Generals Online
 game lobbies and in the diplomacy dialog. A click mutes that player's voice for you, and another
-click brings it back. The button turns green while the player talks and shows a red stroke while
+click brings it back. The button turns green by the same rule and shows a red stroke while
 muted. It appears only for a player whose game has voice chat. A mute lasts until the game closes.
 * The voice chat key is **Voice chat (hold)** on the Hotkeys screen, `VOICE_TALK` in `Hotkeys.ini`.
 The default is V. Its modifier keys must be held, and other held modifiers do not block it. A

@@ -63,6 +63,7 @@ enum
 	KEY_STALE_MS = 2000,		// a stalled main thread cannot see the key come up
 	OPEN_MIC_HANG_MS = 600,
 	TALKING_SHOWN_MS = 300,
+	SPEECH_FRAMES = 6,			// loud frames that count as speech, more than the clicks of a tapped key fill
 	RETRY_MS = 5000,
 	MIC_TEST_KEEP_MS = 1000,	// a menu that closed without a word cannot leave the test running
 	TALKER_GAP = 6,					// pixels between the mark and the name in a talker line
@@ -82,6 +83,7 @@ static const UnsignedByte PACKET_MAGIC = 0xC7;
 static const UnsignedByte PACKET_HELLO = 1;	// byte 2 is 1 when the sender wants a hello back
 static const UnsignedByte PACKET_AUDIO = 2;	// bytes 2 and 3 are the sequence number, low byte first
 static const Real OPEN_MIC_MIN_RMS = 400.0f;
+static const Real SPEECH_MIN_RMS = 200.0f;	// -44 dB, below the open microphone's gate so a quiet talker is still listed
 
 struct VoicePeer
 {
@@ -99,7 +101,8 @@ struct VoicePeer
 	UnsignedInt nextHelloMs;
 	OpusDecoder *decoder;
 	VoiceJitter jitter;
-	UnsignedInt lastAudioMs;
+	Int loudFrames;					///< see hearsSpeech
+	UnsignedInt lastSpeechMs;
 };
 
 struct QueuedPacket
@@ -123,7 +126,7 @@ struct VoiceChatState
 	Bool keyDown;
 	Bool openMic;
 	UnsignedInt mainTickMs;
-	UnsignedInt localTalkMs;
+	UnsignedInt localSpeechMs;
 	QueuedPacket outQueue[OUT_QUEUE];	///< online packets the worker made, for the main thread to send
 	Int outHead;
 	Int outCount;
@@ -161,6 +164,7 @@ struct VoiceChatState
 	OpusEncoder *encoder;
 	UnsignedShort sendSeq;
 	UnsignedInt talkUntilMs;
+	Int localLoudFrames;						///< see hearsSpeech
 	Real noiseFloor;
 	HWAVEOUT waveOut;
 	WAVEHDR playHdr[PLAY_BUFFERS];
@@ -215,7 +219,8 @@ static void resetPeer(VoicePeer &peer)
 	peer.nextHelloMs = 0;
 	peer.jitter.playSeq = 0;
 	peer.jitter.lastPacketMs = 0;
-	peer.lastAudioMs = 0;
+	peer.loudFrames = 0;
+	peer.lastSpeechMs = 0;
 }
 
 static Bool isObserverSlot(const GameSlot *slot)
@@ -439,6 +444,26 @@ static void handlePacket(VoiceChatState &s, VoicePeerID sender, const UnsignedBy
 	storeFrame(*peer, seq, data + HEADER_BYTES, len - HEADER_BYTES, timeGetTime());
 }
 
+static Real frameRms(const Short *pcm)
+{
+	Real sum = 0.0f;
+	for (Int i = 0; i < FRAME_SAMPLES; ++i)
+	{
+		sum += (Real)pcm[i] * (Real)pcm[i];
+	}
+	return sqrtf(sum / (Real)FRAME_SAMPLES);
+}
+
+// Once TRUE it stays TRUE until the caller zeroes loudFrames for the next transmission, so pauses between words do not count.
+static Bool hearsSpeech(Int &loudFrames, Real rms)
+{
+	if (loudFrames < SPEECH_FRAMES)
+	{
+		loudFrames = rms >= SPEECH_MIN_RMS ? loudFrames + 1 : max(0, loudFrames - 1);
+	}
+	return loudFrames >= SPEECH_FRAMES;
+}
+
 // Decodes the peer's next 20 ms. FALSE while the peer is silent. Call with the lock held.
 static Bool nextPeerFrame(VoicePeer &peer, Short *pcm, UnsignedInt now)
 {
@@ -452,13 +477,17 @@ static Bool nextPeerFrame(VoicePeer &peer, Short *pcm, UnsignedInt now)
 	if (started)
 	{
 		opus_decoder_ctl(peer.decoder, OPUS_RESET_STATE);
+		peer.loudFrames = 0;
 	}
 
 	Int samples = 0;
 	if (play == VOICE_JITTER_FRAME)
 	{
 		samples = opus_decode(peer.decoder, frame->data, frame->len, pcm, FRAME_SAMPLES, 0);
-		peer.lastAudioMs = now;
+		if (samples == FRAME_SAMPLES && hearsSpeech(peer.loudFrames, frameRms(pcm)))
+		{
+			peer.lastSpeechMs = now;
+		}
 	}
 	else if (play == VOICE_JITTER_RECOVER)
 	{
@@ -595,6 +624,7 @@ static void startCapture(VoiceChatState &s, UnsignedInt now)
 		waveInAddBuffer(s.waveIn, &s.captureHdr[i], sizeof(WAVEHDR));
 	}
 	s.captureNext = 0;
+	s.localLoudFrames = 0;
 	opus_encoder_ctl(s.encoder, OPUS_RESET_STATE);
 	if (waveInStart(s.waveIn) != MMSYSERR_NOERROR)
 	{
@@ -640,16 +670,14 @@ static void playTestFrame(VoiceChatState &s, const UnsignedByte *payload, Int le
 static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, Bool test, UnsignedInt now)
 {
 	const Int gain = s.transmitPercent;
-	Real sum = 0.0f;
 	for (Int i = 0; i < FRAME_SAMPLES; ++i)
 	{
 		if (gain != 100)
 		{
 			pcm[i] = (Short)clamp(-32768, pcm[i] * gain / 100, 32767);
 		}
-		sum += (Real)pcm[i] * (Real)pcm[i];
 	}
-	const Real rms = sqrtf(sum / (Real)FRAME_SAMPLES);
+	const Real rms = frameRms(pcm);
 
 	// The meter covers the 60 dB below full scale and falls slowly, so short peaks stay readable.
 	const Real decibels = rms > 1.0f ? 20.0f * log10f(rms / 32768.0f) : -100.0f;
@@ -681,6 +709,7 @@ static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, Bool 
 		}
 		if (now >= s.talkUntilMs)
 		{
+			s.localLoudFrames = 0;
 			return;
 		}
 	}
@@ -706,7 +735,10 @@ static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, Bool 
 			sendToPeer(s, peer, packet, HEADER_BYTES + bytes);
 		}
 	}
-	s.localTalkMs = now;
+	if (hearsSpeech(s.localLoudFrames, rms))
+	{
+		s.localSpeechMs = now;
+	}
 }
 
 static void updateCapture(VoiceChatState &s, Bool run, Bool openMic, Bool test, UnsignedInt now)
@@ -1107,7 +1139,7 @@ VoiceChat::VoiceChat()
 	s.keyDown = FALSE;
 	s.openMic = FALSE;
 	s.mainTickMs = 0;
-	s.localTalkMs = 0;
+	s.localSpeechMs = 0;
 	s.outHead = 0;
 	s.outCount = 0;
 	s.lastRefreshMs = 0;
@@ -1129,6 +1161,7 @@ VoiceChat::VoiceChat()
 	s.captureRetryMs = 0;
 	s.sendSeq = 0;
 	s.talkUntilMs = 0;
+	s.localLoudFrames = 0;
 	s.noiseFloor = 0.0f;
 	s.waveOut = nullptr;
 	s.playRetryMs = 0;
@@ -1402,7 +1435,7 @@ VoicePeerState VoiceChat::getPeerState(Int slot) const
 	{
 		return VOICE_PEER_MUTED;
 	}
-	return timeGetTime() - peer.lastAudioMs < TALKING_SHOWN_MS ? VOICE_PEER_TALKING : VOICE_PEER_SILENT;
+	return timeGetTime() - peer.lastSpeechMs < TALKING_SHOWN_MS ? VOICE_PEER_TALKING : VOICE_PEER_SILENT;
 }
 
 void VoiceChat::setPeerMuted(Int slot, Bool muted)
@@ -1545,7 +1578,7 @@ void VoiceChat::draw()
 		{
 			return;
 		}
-		if (now - s.localTalkMs < TALKING_SHOWN_MS)
+		if (now - s.localSpeechMs < TALKING_SHOWN_MS)
 		{
 			texts[count] = s.localName;
 			colors[count++] = s.localColor;
@@ -1553,7 +1586,7 @@ void VoiceChat::draw()
 		for (Int i = 0; i < MAX_SLOTS; ++i)
 		{
 			const VoicePeer &peer = s.peers[i];
-			if (peer.present && peer.shown && now - peer.lastAudioMs < TALKING_SHOWN_MS)
+			if (peer.present && peer.shown && now - peer.lastSpeechMs < TALKING_SHOWN_MS)
 			{
 				texts[count] = peer.name;
 				colors[count++] = peer.color;
