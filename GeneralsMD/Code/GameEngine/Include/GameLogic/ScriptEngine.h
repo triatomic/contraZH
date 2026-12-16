@@ -245,7 +245,9 @@ public:
 #else
 	virtual void startEndGameTimer(); ///< Starts the end game timer after a mission is won or lost.
 #endif
-	Bool isGameEnding() { return m_endGameTimer >= 0;	}
+	Bool isGameEnding() { return m_endGameTimer > 0; }
+	Bool isReviewingMatch() { return m_endGameTimer == 0; }
+	void startMatchReview();
 	virtual void startQuickEndGameTimer(); ///< Starts the quick end game timer after a campaign is won or lost.
 	virtual void startCloseWindowTimer(); ///< Starts the timer to close windows after a mission is won or lost.
 	virtual void runScript(const AsciiString& scriptName, Team *pThisTeam=nullptr); ///<  Runs a script.
