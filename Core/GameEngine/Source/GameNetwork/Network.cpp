@@ -56,6 +56,7 @@
 #include "../GenOnlineInterfaces.h"
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/WifiLowLatency.h"
+#include "GameNetwork/GenOnline/GenOnlineMatchEvents.h"
 #include "Common/AdaptiveQuality.h"
 #endif
 #endif
@@ -580,6 +581,8 @@ void Network::setSawCRCMismatch()
 
 	TheScriptActions->closeWindows( TRUE );
 #if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 14/12/2026 The service hears the frame of the mismatch, the result only says that one happened.
+	GenOnlineNoteDesync();
 #if defined(GENONLINE)
 	m_messageWindow = MessageBoxOk(UnicodeString(L"Mismatch Occurred"), strMismatchDetails, onCRCMismatchBoxClosed);
 #else

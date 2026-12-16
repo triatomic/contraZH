@@ -1,6 +1,6 @@
 # Generals Online (experimental)
 
-Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.3`)
+Optional build with GenOnline, the Generals Online team's 2026.12 client (`v2026.12.5`)
 ([community-outpost/genonline-client](https://github.com/community-outpost/genonline-client)).
 Sign-in, lobbies, chat, friends and stats run over the GenOnline service
 (`api.generals.online`, REST plus a realtime hub). Match traffic runs peer to peer over Valve's
@@ -32,11 +32,11 @@ Contra's trees set these CMake options:
 
 ## Data pack and menus
 
-GenOnline's menus, art and fonts come from the data pack `genonline_zerohour@2026.12.3.gpk` next to
+GenOnline's menus, art and fonts come from the data pack `genonline_zerohour@2026.12.5.gpk` next to
 the exe. Build it with:
 
 ```
-python GenOnline/tools/pack_genonline_data.py zerohour 2026.12.3 <exe folder> contra
+python GenOnline/tools/pack_genonline_data.py zerohour 2026.12.5 <exe folder> contra
 ```
 
 The last argument lays Contra's colour theme over GenOnline's Zero Hour files.
@@ -126,15 +126,41 @@ Rebindable under **GO** in Options > Hotkeys; `Hotkeys.ini` names them by comman
 | Ctrl+F9 | `TOGGLE_ALL_INTERFACE` | Hide or show the whole interface |
 | Ctrl+Numpad 9 / 3, Ctrl+PgUp / PgDn | `CAMERA_PITCH_STEP_UP` / `_DOWN` and `ALT_` | Pitch the camera by one step |
 | Ctrl+Numpad 8 / 2 | `CAMERA_ZOOM_STEP_IN` / `_OUT` | Zoom the camera by one step |
+| Caps Lock (hold) | `BEGIN_PING_WHEEL` | [Ping wheel](#ping-wheel) |
 
 Notes:
 * GenOnline's own defaults are Insert for Quick Options, Shift+F10 for the network table and Shift+F9 for the interface. Contra moves them, because Insert and Shift+F10 were already GO keys here and Shift+F9 is where the special power keys move the control bar toggle.
-* GenOnline's own default for `ALT_TOGGLE_COMMUNICATOR` is `, which Contra leaves to its Special Powers button.
+* GenOnline's own default for `ALT_TOGGLE_COMMUNICATOR` is F10. Contra leaves the command without a key, because Insert opens the communicator.
+* The communicator opens only for a signed in player.
 
 A key only one command can have. When another command already uses a GO default, that command keeps
 it, and the Hotkeys screen marks the clash in red. The offline build skips these commands when it
 reads a `Hotkeys.ini` the online build wrote, but its own Save writes the file without them, so GO
 key changes go back to the defaults.
+
+### Ping wheel
+
+Hold **Caps Lock** to open a wheel at the cursor, move toward a ping and release the key to send it.
+Allies and observers see a marker on the ground with your name.
+
+| Direction | Ping |
+|---|---|
+| Up | On my way |
+| Right | Assist |
+| Down | Enemy missing |
+| Left | Danger |
+
+* It works on the radar too, when you have one.
+* Releasing the key in the middle of the wheel sends nothing.
+* A player can send three pings in nine seconds.
+* Caps Lock goes back to the state it had before the wheel opened. In chat it works as usual.
+
+### Maps with their own files
+
+* A map folder may hold a `map.big` with models, textures and sounds. The game loads it with the map and adds
+only files the game does not have yet. It transfers with the map.
+* A map can close the ground outside a playable area of any shape. Units and aircraft stay inside it.
+* The data pack adds the 12 player maps Defcon 12 v3, Insert Lag Here and Arctic Frost. Defcon 12 v3 replaces Defcon 12.
 
 ### Replay analytics
 
@@ -272,6 +298,20 @@ suggest a map with the map button, and the host takes it with a double click on 
 * Paused special powers no longer show as almost ready.
 * Generals and Zero Hour keep separate logins, and the sign-in permissions survive offline.
 * Skirmish and LAN games stay at 8 slots, and the LAN camera height limit stays Contra's own control.
+
+### Changes in v2026.12.5
+
+* A **Send feedback** button in the Esc menu, on the score screens and in the online menus sends a bug report or
+suggestion to the Generals Online team, with the build and the match it came from. It shows only while you are signed
+in and the service allows it.
+* The load screen shows the opening Dozer or Worker queue as a build button.
+* The in-game panel has labelled tabs and larger rows.
+* A player who quits leaves the match at once instead of holding everyone.
+* A map transfer reaches all players at the same time.
+* More 60 Hz timing matches retail: pre-attack delays, map scripts, stealth after a hit, missiles, mobs and the push
+out of blocked ground.
+* Several crashes in the LAN lobby, at sign out and in the Quickmatch menu are fixed.
+* Health bars, rank chevrons and the communicator key stay Contra's.
 
 ## Runtime requirements
 

@@ -223,8 +223,14 @@ UpdateSleepTime MinefieldBehavior::update()
 		if (m_immunes[i].id == INVALID_ID)
 			continue;
 
+#if defined(GENONLINE)
+		if (TheGameLogic->findObjectByID(m_immunes[i].id) == nullptr ||
+				// GenOnline @bugfix arcticdolphin 16/12/2026 The immunity lasts two base frames after the last touch.
+				now > m_immunes[i].collideTime + ConvertBaseFramesToFrames(2))
+#else
 		if (TheGameLogic->findObjectByID(m_immunes[i].id) == nullptr ||
 				now > m_immunes[i].collideTime + 2)
+#endif
 		{
 			//DEBUG_LOG(("expiring an immunity %d",m_immunes[i].id));
 			m_immunes[i].id = INVALID_ID;	// he's dead, jim.

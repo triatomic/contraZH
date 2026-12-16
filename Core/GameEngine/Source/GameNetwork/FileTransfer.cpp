@@ -34,6 +34,9 @@
 #include "GameClient/LoadScreen.h"
 #include "GameClient/Shell.h"
 #include "GameNetwork/FileTransfer.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineMapArchive.h"
+#endif
 #include "GameNetwork/networkutil.h"
 
 #include <Utility/algorithm_adapter.h>
@@ -191,6 +194,13 @@ AsciiString GetReadmeFromMap( const AsciiString &path )
 	return GetFileInMapDirectory(path, "readme.txt");
 }
 
+#if defined(GENONLINE)
+AsciiString GetArchiveFromMap( const AsciiString &path )
+{
+	return GetFileInMapDirectory(path, GenOnlineMapArchive::FileName);
+}
+
+#endif
 //-------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------
 
@@ -223,6 +233,9 @@ static const MapSideFile s_mapSideFiles[] =
 	{ 16, GetSoloINIFromMap, TRUE },
 	{ 32, GetAssetUsageFromMap, FALSE },
 	{ 64, GetReadmeFromMap, FALSE },
+#if defined(GENONLINE)
+	{ 128, GetArchiveFromMap, FALSE },
+#endif
 };
 
 static void getMapTransferFiles(const GameInfo *game, std::vector<AsciiString>& files)

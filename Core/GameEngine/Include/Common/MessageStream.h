@@ -543,6 +543,8 @@ public:
 		MSG_META_TAKE_SCREENSHOT_ALT,								///< second key for the JPEG screenshot
 		MSG_META_TOGGLE_BUDDY_OVERLAY,							///< open or close GenOnline's buddy overlay
 		MSG_META_TOGGLE_BUDDY_OVERLAY_ALT,					///< second key for the buddy overlay
+		MSG_META_BEGIN_PING_WHEEL,									///< open the map ping selector
+		MSG_META_END_PING_WHEEL,										///< close the map ping selector and send the selected ping
 
 #endif
 		MSG_END_META_MESSAGES,											///< Marker to delineate "meta" messages
@@ -731,6 +733,9 @@ public:
 #if RTS_ZEROHOUR
 		MSG_DO_MOVETO_FACING,											///< location, angle, rows, formation style
 		MSG_SET_AUTO_QUEUE_UNIT,										///< (producer objectID, thingTemplate ID or 0 for none) the producer builds this unit whenever its queue is empty
+#endif
+#if defined(GENONLINE)
+		MSG_PING_LOCATION,													///< (location, UiPingType) place a map ping visible to allies and observers
 #endif
 
 		MSG_BEGIN_DEBUG_NETWORK_MESSAGES = 1900,		///< network messages that exist only in debug/internal builds. all grouped separately.

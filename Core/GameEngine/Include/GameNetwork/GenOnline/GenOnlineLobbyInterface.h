@@ -668,6 +668,7 @@ public:
 	void OnRealtimeLobbyListUpsert(const GenOnlineRealtime::LobbySummary& lobby);
 	void OnRealtimeLobbyListRemove(int64_t lobbyID);
 	void OnRealtimeLobbyState(const GenOnlineRealtime::LobbyState& lobby);
+	void OnRealtimeMemberUpdate(const GenOnlineRealtime::Member& member);
 	void OnRealtimeLobbyLeft(const GenOnlineRealtime::LobbyLeftEvent& event);
 	void OnRealtimeCountdownStarted(const GenOnlineRealtime::CountdownStartedEvent& event);
 	void OnRealtimeCountdownCancelled(const GenOnlineRealtime::CountdownCancelledEvent& event);
@@ -675,6 +676,8 @@ public:
 	void OnRealtimeLobbyMessageCreate(const GenOnlineRealtime::ChatMessage& message);
 	void OnRealtimeLobbyHistory(const GenOnlineRealtime::ChannelHistoryEvent& event);
 	void OnRealtimeLobbyMessageDelete(const GenOnlineRealtime::MessageDeleteEvent& event);
+	// With chat.replace_with_translation the shown line of the message reads its English text.
+	void OnRealtimeLobbyMessageTranslation(const GenOnlineRealtime::MessageTranslationEvent& event);
 	void OnRealtimeStartGameOutcome(const GenOnlineRealtime::InvokeOutcome& outcome);
 	// szRateLimitedText replaces the text of a rate_limited answer and is followed by the wait time.
 	void ShowRealtimeLobbyFailure(const GenOnlineRealtime::InvokeOutcome& outcome, const wchar_t* szRateLimitedText = nullptr);

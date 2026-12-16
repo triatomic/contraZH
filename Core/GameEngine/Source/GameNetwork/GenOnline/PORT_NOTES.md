@@ -6,7 +6,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 
 | Item | Value |
 |---|---|
-| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.12.3`, commit `481526c518`, less the commits listed under the "Not taken from" headings |
+| Source | `genOnline` remote (community-outpost/genonline-client), tag `v2026.12.5`, commit `73569f5406`, less the commits listed under the "Not taken from" headings |
 | Source's TheSuperHackers base | `967a361d7b` (2026-11-21) |
 | First import | branch `release/2026.11`, commit `befb25f5f9`, on TheSuperHackers `998f337e67` |
 | Ported on | branch `feat/genonline-port`, from main `96bdf583a6` |
@@ -32,7 +32,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 - `.gitattributes` keeps the overlay port patches LF; `git apply` rejects them as CRLF.
 - The exe keeps the fork's name (`generalszh`, `generalszh_c` with cheats).
 - The build's version and its data pack name come from `GenOnline/cmake/fork-release-tag.txt`, because the fork's history reaches no GenOnline tag. Without it they follow the commit month, and the pack stops matching at the first commit of a new month. A re-sync sets the file to the new tag plus `-fork`, which keeps the build on the dev channel.
-- The data pack is not built by CMake: `python GenOnline/tools/pack_genonline_data.py zerohour 2026.12.3 <exe folder> contra`. The last argument overlays `GenOnline/data/contra`, the Contra colour theme, on the Zero Hour files.
+- The data pack is not built by CMake: `python GenOnline/tools/pack_genonline_data.py zerohour 2026.12.5 <exe folder> contra`. The last argument overlays `GenOnline/data/contra`, the Contra colour theme, on the Zero Hour files.
 - The Contra theme is the `contra` entry of `THEMES` in `GenOnline/tools/genonline_ui_kit.py` plus `GenOnline/data/contra/Data/INI/GOUIColors.ini`. After a palette change run `python GenOnline/tools/genonline_ui_kit.py --theme contra` and repack.
 - The overlay's `ZZ_GenOnline_Logo.INI` is empty on purpose. The Zero Hour one redefines `GeneralsLogo` to the retail texture and would override the mod's logo. The Generals Online logo on the first load screen (`GOLoadLogo`) is kept, as its authors ask in `LoadScreen.cpp`.
 - The overlay's `Window/Menus/GenOnlineGameOptionsMenu.wnd` and `GenOnlineGameOptionsMenu12.wnd` (the 12 slot lobby) are GenOnline's lobby layouts plus the mod's Game and Rules tabs. They are generated: after a re-sync run `python build/add_genonline_rules_tab_wnd.py` and repack. The script renames GenOnline's own `PanelGame` frame to `PanelSettingsFrame`, because the tab code uses that name.
@@ -44,7 +44,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 
 Tools and logs are under `build/genonline-port/` (gitignored); `PLAN.md` there has the full record.
 
-The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `guard_merge.py`). A later sync merges only GenOnline's delta, as `rc2/resync.py` did for rc.2, `rc3/resync.py` for rc.3, `2026.12.1/resync.py` for v2026.12.1, `2026.12.3-rc.1/resync.py` for v2026.12.3-rc.1 and `2026.12.3/resync.py` for v2026.12.3:
+The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `guard_merge.py`). A later sync merges only GenOnline's delta, as `rc2/resync.py` did for rc.2, `rc3/resync.py` for rc.3, `2026.12.1/resync.py` for v2026.12.1, `2026.12.3-rc.1/resync.py` for v2026.12.3-rc.1, `2026.12.3/resync.py` for v2026.12.3 and `2026.12.5/resync.py` for v2026.12.5:
 
 1. Per engine file, build the guarded form of the old pair (old TheSuperHackers base, old tip) and of the new pair, both from the tip resolved with `GENONLINE` defined, because GenOnline guards its own edits since rc.2. Three-way merge old guarded to new guarded into our file.
 2. GenOnline's own files are copied when ours equals the old tip and three-way merged when it carries a fork edit.
@@ -52,7 +52,7 @@ The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `gua
 4. Regenerate the Contra overlay: `python GenOnline/tools/genonline_ui_kit.py --theme contra`, `python build/add_genonline_rules_tab_wnd.py`, `python build/genonline-port/make_contra_welcome_wnd.py`, then repack.
 5. `Tests/`, `.github/` and `AGENTS.md` are not imported.
 
-A tag that holds commits the fork leaves out goes through a stack. `2026.12.3-rc.1/stack.py` cherry-picks the wanted commits onto the old tip with `git merge-tree --write-tree --merge-base=<c>^ <tip> <c>` and `git commit-tree`, with no checkout, and `resync.py` takes the stack as its new tip. Its `SKIP` list names the commits left out. The stack is the local branch `genonline-sync/v2026.12.3`; the next re-sync extends it and uses it as the old tip. A pick that conflicts on the stack because of a skipped commit gets a hand-made tree (`2026.12.3/fix_tree.py`, `stack.py --resolved`). Commits picked between tags go the same way.
+A tag that holds commits the fork leaves out goes through a stack. `2026.12.3-rc.1/stack.py` cherry-picks the wanted commits onto the old tip with `git merge-tree --write-tree --merge-base=<c>^ <tip> <c>` and `git commit-tree`, with no checkout, and `resync.py` takes the stack as its new tip. Its `SKIP` list names the commits left out. The stack is the local branch `genonline-sync/v2026.12.5`; the next re-sync extends it and uses it as the old tip. A pick that conflicts on the stack because of a skipped commit gets a hand-made tree (`2026.12.3/fix_tree.py`, `stack.py --resolved`). Commits picked between tags go the same way.
 
 ## Fork policy
 
@@ -71,7 +71,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 - Float math is the CPU's, as in the OFF build: `BaseDefines.h` sets `USE_DETERMINISTIC_MATH` to 0 under `GENONLINE`, and `setFPMode` flushes SSE denormals to zero. GenOnline uses GameMath and keeps denormals, so a match against official clients or another operating system needs `RTS_GENERALS_ONLINE_DETERMINISTIC_MATH=ON`. That build keeps denormals too, and on x86 `USE_SSE_SQRT` stands in for GameMath's sqrt.
 - GenOnline's FPS limit, camera heights, camera factors and adaptive quality apply only inside an online match. `GenOnlineForkMatchSettings.{h,cpp}` saves the fork's values at launch and restores them after the match.
 - Offline games (campaign, challenge, skirmish, replay, shell map) keep the fork's pacing. `MSG_NEW_GAME` turns the logic time scale on at the game speed, so logic steps at 60 Hz while rendering runs at the Render FPS Limit option. GenOnline's own model steps logic once per drawn frame, which leaves model interpolation nothing to blend and breaks `SET_FPS_LIMIT` scripts; its game speed path (`setGameSpeedFps`, `resetGameSpeed`, `beginGameSpeed`, `endGameSpeed` in `FramePacer`) is removed, so a re-sync must not bring it back. The 4th `MSG_NEW_GAME` argument is a game speed in 30 Hz base frames, so the challenge menu sends `BaseFps`. The catch-up loop runs in online matches only (`GameEngine::getCatchUpFrames`): the animation clock (`FramePacer::getLogicTimeStepMilliseconds`) slows below 60 fps, so offline the logic slows with it, as it did before the port.
-- GenOnline's keys are meta commands in `CATEGORY_GO`. The fork's own four stay: `TOGGLE_NETWORK_STATS` (Shift+F10, cycles off, basic, detailed), `TAKE_SCREENSHOT_ALT` (Shift+F11), `TOGGLE_BUDDY_OVERLAY` (Shift+F5), `TOGGLE_BUDDY_OVERLAY_ALT` (Insert). The two buddy keys run GenOnline's communicator handler, which opens the in-game panel in a match and the buddy overlay in the menus. `ALT_TOGGLE_COMMUNICATOR` has no default key (user, 2026-12-08): GenOnline's ` is the hotkey of Contra's Special Powers button (`CONTROLBAR:Selectspecialpowers`, `&` in the label), and a meta command on a key takes it before the button hotkeys. A default left without a key also gets `Modifiers = NONE` and `UseableIn = NONE`, because `MetaEventTranslator::onKeyPressed` fires a usable keyless command when a modifier key goes down.
+- GenOnline's keys are meta commands in `CATEGORY_GO`. The fork's own four stay: `TOGGLE_NETWORK_STATS` (Shift+F10, cycles off, basic, detailed), `TAKE_SCREENSHOT_ALT` (Shift+F11), `TOGGLE_BUDDY_OVERLAY` (Shift+F5), `TOGGLE_BUDDY_OVERLAY_ALT` (Insert). The two buddy keys run GenOnline's communicator handler, which opens the in-game panel in a match and the buddy overlay in the menus. `ALT_TOGGLE_COMMUNICATOR` has no default key (user, 2026-12-08). GenOnline moved it to F10 in v2026.12.5; Insert stays the fork's key. Its earlier default ` is the hotkey of Contra's Special Powers button (`CONTROLBAR:Selectspecialpowers`, `&` in the label), and a meta command on a key takes it before the button hotkeys. A default left without a key also gets `Modifiers = NONE` and `UseableIn = NONE`, because `MetaEventTranslator::onKeyPressed` fires a usable keyless command when a modifier key goes down.
 - GenOnline's defaults (`GenOnlineDefaultKeys.h`) are applied in `MetaMap::generateMetaMap` with three changes, because the fork holds those keys: `TOGGLE_QUICK_OPTIONS` is Shift+Insert, not Insert; `TOGGLE_NETWORK_DETAILS` has no default key, not Shift+F10; `TOGGLE_ALL_INTERFACE` is Ctrl+F9, not Shift+F9, where the power keys move the control bar toggle. The Quick Options hint and tooltip say Shift+Insert.
 - The baseline pack `genonline_<game>@<build>.gpk` sits next to the executable, in the game folder. GenOnline expects it in a `data` subfolder.
 - Archives mount through the fork's registry with GenOnline's priorities, so the interface style switch rebuilds the same tree. Lookup order: loose files, GenOnline menu layouts, mod archives and game-folder archives, data packs, retail archives.
@@ -93,6 +93,23 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 Stacked on `genonline-sync/v2026.12.3-rc.1`, so the next re-sync counts them as taken.
 
 - `04244c0407` reverts `d1362f0aa5`. A hijacked Overlord no longer ejects the Battle Bunker's passengers, and `TransportContain.cpp` is the fork's file again.
+
+## Not taken from v2026.12.5
+
+v2026.12.5 is v2026.12.3 plus 166 commits. 54 are on the stack, 41 bgfx, macOS, Linux and D3D9Ex commits are on the `SKIP` list, and 70 are TheSuperHackers commits, which reach the fork through its own sync. The last six of those (`b3cc5f8233` to `167ff6ebf7`) wait for the next one. `build/genonline-port/2026.12.5/REPORT.md` lists every commit and how each conflict was resolved.
+
+- The health bar and chevron commits (`a6aef41850`, `a905284709`, `8727b7162e`), by the fork policy.
+- The low MHz fix (`2697239a79`). The fork removed that downgrade from Zero Hour.
+- The `StackDump.cpp` half of `639f53cb01`. It builds on the `RtlCaptureContext` capture of the 64-bit work; the fork's inline assembly reads its own frame.
+- The LAN camera height field lookup of `2b82f2c21d`, as in v2026.12.3.
+
+Adapted to the fork's code:
+
+- `map.big` is a row of `s_mapSideFiles` in `FileTransfer.cpp`. The fork's transfer checks leave out an archive that cannot be sent.
+- `preFireCurrentWeaponForFrame` and `preFireWeaponFromFrame` (`af4df20125`) also take a ground position, because the fork's units pre-fire at ground targets.
+- `genOnlineRepathTooSoon` (`40cae03c3c`, `e7c69e249b`) decides when a unit asks for a path again; the fork's `queueForPathOrRetry` queues it.
+- The communicator hint of `GenOnlineSocialInterface.cpp` names the key of `TOGGLE_BUDDY_OVERLAY_ALT`, the fork's Insert command.
+- `GenOnlineWelcomeMenuUpdate` places the feedback button from the leftmost button, because Contra's layout puts Custom Match first.
 
 ## Not taken from v2026.12.3
 
@@ -192,7 +209,7 @@ Adapted to the fork's code:
 
 - Never run. Sign-in, lobby and match against the live service are untested.
 - Random teams: if the log says "The drawn team kept the ready state", the service keeps it and `restoreReady`, `s_readyTeam` and `READY_WAIT_MS` in `GenOnlineForkLobbyTeams.cpp` can go.
-- The client signs in as `genonline_zerohour`, version `2026.12.3`, with the fork's exe CRC and Contra's INI CRC. Whether the service admits it is unknown.
+- The client signs in as `genonline_zerohour`, version `2026.12.5`, with the fork's exe CRC and Contra's INI CRC. Whether the service admits it is unknown.
 - The service can require anti-cheat per lobby; the built-in one is a stub that reports identifier 0.
 - The data pack replaces the mod's shell menus with GenOnline's, except the four in `OVERLAY_OMITS` of `pack_genonline_data.py` (main, options, skirmish and LAN options), which the Contra pack leaves to the mod's BIGs. A mod menu that gains fork controls later joins that list.
 - `OVERLAY_OMITS` also leaves out `ZZ_GenOnline_MainMenuRuler.INI` and its texture, the wide blue ruler v2026.12.1 puts behind every Zero Hour menu, so the mod's `MainMenuRuler` stays (user, 2026-12-08). GenOnline's Zero Hour layouts are framed on the wide ruler's box (30, 41, 770, 560); the mod's ruler draws its line at 41 and 759, so GenOnline's screens reach 11 units past it on each side.
@@ -200,6 +217,7 @@ Adapted to the fork's code:
 - v2026.12.1 was built but never run: the in-game panel, the 12 slot lobby with the Rules tab, and the key changes are untested.
 - v2026.12.3-rc.1 was built but never run: the docked lobby, the Filters menu, the moderation dialogs, the kit cursors and the 60 Hz timing fixes are untested. The Rules tab script ran on the regenerated lobby layouts without a look at the result.
 - v2026.12.3 was built but never run: the LAN lobby dock, the host tools and typed starting cash of the LAN and skirmish setups on the mod's layouts, the load screen build queue, the list search and sort, the map icons and the Rules tab on the frameless lobby layouts are untested.
+- v2026.12.5 was built but never run: the ping wheel, the feedback screen, `map.big` transfers, the playable area and the converted 60 Hz timings are untested.
 - rc.1 restyles the column headings of the skirmish setup (`GenOnlineMakeKitSectionLabel` in `SkirmishGameOptionsMenu.cpp`) and blocks the mouse behind modal dialogs. Both also act on the mod's own menus.
 - Fork features still active on the `GENONLINE` side inside simulation code, each a possible desync against official clients: `TheCommandSequence->update()` in `GameLogic.cpp`, the `countKill` gate and OnKill modules in `Object.cpp`, `aiAttackPosition(self->getPosition())` in `FireWeaponPower.cpp`, the production speed multiplier in `Upgrade.cpp`, and INI-gated changes in `AIGroup.cpp` and `AIStates.cpp`.
 - The lobby rules send chat of type `announcement` from the host's client. GenOnline's own client never sends that type, so the service may refuse it. The host then sees an error line, the other players' Rules tab stays blank, and the rules still apply in the match.

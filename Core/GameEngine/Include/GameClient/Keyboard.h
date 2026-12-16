@@ -51,6 +51,9 @@
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "Common/SubsystemInterface.h"
 #include "GameClient/KeyDefs.h"
+#if defined(GENONLINE)
+#include <vector>
+#endif
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 
@@ -117,6 +120,10 @@ public:
 	// access methods for key data
 	void resetKeys();												///< reset the state of the keys
 	KeyboardIO *getFirstKey();							///< get first key ready for processing
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 15/12/2026 A load screen reads the keys for its own use and the game gets the others on its first frame.
+	void holdUnusedKeys();	///< keeps the unused keys read so far for the next createStreamMessages
+#endif
 	KeyboardIO *findKey( KeyDefType key, KeyboardIO::StatusType status ); ///< get key ready for processing, can return nullptr
 	void setKeyStatusData( KeyDefType key,
 												 KeyboardIO::StatusType data );   ///< set key status
@@ -158,6 +165,9 @@ protected:
 
 	enum { NUM_KEYS  = 256 };
 	KeyboardIO m_keys[ NUM_KEYS ];  ///< the keys
+#if defined(GENONLINE)
+	std::vector<KeyboardIO> m_heldKeys;	///< keys read while a load screen ran, in the order they came
+#endif
 	KeyboardIO m_keyStatus[ KEY_COUNT ];  ///< the key status flags
 	UnsignedInt m_keyRepeatTimeMsec[ KEY_COUNT ];  ///< real-time in milliseconds when a held key repeats next
 
