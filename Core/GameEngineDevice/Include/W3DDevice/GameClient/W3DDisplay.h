@@ -36,6 +36,7 @@
 #include "GameClient/Display.h"
 #include "WW3D2/lightenvironment.h"
 #include "WW3D2/shaderdrawcounter.h"
+#include "WW3D2/vramtracker.h"
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 #include <map>
 
@@ -207,6 +208,8 @@ public:
 	virtual Bool toggleFaceCulling() override;
 	virtual Bool toggleShaderDrawCounts() override;
 	virtual void reloadShaders() override;
+	virtual Bool toggleVramUsage() override;
+	virtual Int logLargestTextures() override;
 
 protected:
 
@@ -217,6 +220,7 @@ protected:
 	void drawDebugStats();							///< display debug stats
 	void drawCurrentDebugDisplay();			///< draws current debug display
 	void drawShaderDrawCounts();				///< draws the draw call count of each shader pair
+	void drawVramUsage();							///< draws the video memory use by category
 	void calculateTerrainLOD();						///< Calculate terrain LOD.
 	void renderLetterBox(UnsignedInt time);							///< draw letter box border
 	void updatePerformanceMetrics(); ///< update the average and 1% low fps metrics.
@@ -298,6 +302,8 @@ protected:
 	DisplayString *m_benchmarkDisplayString;
 	DisplayString *m_shaderDrawStrings[ShaderDrawCounterClass::MAX_LINES];
 	UnsignedInt m_shaderDrawRefreshTime;
+	DisplayString *m_vramString;				///< null while the video memory overlay is off
+	UnsignedInt m_vramRefreshTime;
 
 	W3DDebugDisplay *m_nativeDebugDisplay;		///< W3D specific debug display interface
 

@@ -38,6 +38,7 @@
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/ww3d.h"
+#include "WW3D2/vramtracker.h"
 
 #include <math.h>
 #include <vector>
@@ -302,6 +303,7 @@ Bool W3DSkyClouds::acquire()
 			RENDER_LOG(("W3DSkyClouds: no render target, keeping the legacy clouds"));
 			return FALSE;
 		}
+		VramTrackerClass::Set_Label(m_target->Peek_D3D_Texture(), "sky clouds");
 
 		// The wrapper may shrink the target to the card's limit.
 		D3DSURFACE_DESC desc;

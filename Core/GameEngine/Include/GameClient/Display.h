@@ -228,6 +228,8 @@ public:
 	virtual Bool toggleFaceCulling() { return TRUE; }	///< toggles back face culling and returns whether it is now on
 	virtual Bool toggleShaderDrawCounts() { return FALSE; }	///< toggles the draw calls by shader overlay and returns whether it is now on
 	virtual void reloadShaders() {}	///< frees every shader and loads it again
+	virtual Bool toggleVramUsage() { return FALSE; }	///< toggles the video memory overlay and returns whether it is now on
+	virtual Int logLargestTextures() { return 0; }	///< logs the largest textures and returns how many it listed
 
 protected:
 	virtual void onBeginBatch() { }

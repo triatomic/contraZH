@@ -311,6 +311,8 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "CHEAT_TOGGLE_SHADER_PANEL", GameMessage::MSG_CHEAT_TOGGLE_SHADER_PANEL },
 #endif
 	{ "CHEAT_RELOAD_SHADERS",									  GameMessage::MSG_CHEAT_RELOAD_SHADERS },
+	{ "CHEAT_SHOW_VRAM",										  GameMessage::MSG_CHEAT_SHOW_VRAM },
+	{ "CHEAT_LOG_LARGEST_TEXTURES",							  GameMessage::MSG_CHEAT_LOG_LARGEST_TEXTURES },
 	{ "CHEAT_COPY_OBJECT_NAME",								  GameMessage::MSG_CHEAT_COPY_OBJECT_NAME },
 	{ "CHEAT_PATHFIND_LOG_ON",									  GameMessage::MSG_CHEAT_PATHFIND_LOG_ON },
 	{ "CHEAT_PATHFIND_LOG_OFF",									  GameMessage::MSG_CHEAT_PATHFIND_LOG_OFF },
@@ -1425,6 +1427,25 @@ void MetaMap::generateMetaMap()
 		if (map->m_key == MK_NONE)
 		{
 			map->m_key = MK_F10;
+			map->m_transition = DOWN;
+			map->m_modState = SHIFT_CTRL;
+			map->m_usableIn = (CommandUsableInType)(COMMANDUSABLE_GAME | COMMANDUSABLE_OBSERVER);
+		}
+	}
+	{
+		// The video memory overlay and the list of the largest textures. Both keys are unbound in the engine defaults and in Contra's maps.
+		MetaMapRec *map = TheMetaMap->getMetaMapRec(GameMessage::MSG_CHEAT_SHOW_VRAM);
+		if (map->m_key == MK_NONE)
+		{
+			map->m_key = MK_F11;
+			map->m_transition = DOWN;
+			map->m_modState = SHIFT_CTRL;
+			map->m_usableIn = (CommandUsableInType)(COMMANDUSABLE_GAME | COMMANDUSABLE_OBSERVER);
+		}
+		map = TheMetaMap->getMetaMapRec(GameMessage::MSG_CHEAT_LOG_LARGEST_TEXTURES);
+		if (map->m_key == MK_NONE)
+		{
+			map->m_key = MK_F12;
 			map->m_transition = DOWN;
 			map->m_modState = SHIFT_CTRL;
 			map->m_usableIn = (CommandUsableInType)(COMMANDUSABLE_GAME | COMMANDUSABLE_OBSERVER);

@@ -26,6 +26,7 @@
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/formconv.h"
 #include "WW3D2/texture.h"
+#include "WW3D2/vramtracker.h"
 
 #include <math.h>
 #include <vector>
@@ -146,6 +147,7 @@ TextureClass *W3DNoiseTexture::createTexture(const UnsignedInt *pixels, Int size
 	{
 		return nullptr;
 	}
+	VramTrackerClass::Set_Label(texture, "noise");
 
 	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(texture);
 	D3DLOCKED_RECT locked;

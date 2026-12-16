@@ -32,6 +32,7 @@
 #include "WW3D2/texture.h"
 #include "WW3D2/formconv.h"
 #include "WW3D2/ww3d.h"
+#include "WW3D2/vramtracker.h"
 #include "WWMath/sphere.h"
 #include "WWMath/wwmath.h"
 #include "Common/Debug.h"
@@ -247,6 +248,7 @@ Bool W3DShadowMap::ReAcquireResources()
 		if (m_depthTarget != nullptr && m_depthTarget->Peek_D3D_Base_Texture() != nullptr)
 		{
 			m_depthMode = DEPTH_MODE_HARDWARE;
+			VramTrackerClass::Set_Label(m_depthTarget->Peek_D3D_Base_Texture(), "shadow map");
 		}
 		else
 		{

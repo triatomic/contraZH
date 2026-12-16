@@ -76,6 +76,7 @@
 #include "W3DDevice/GameClient/W3DShadowMap.h"
 #include "W3DDevice/GameClient/W3DView.h"
 #include "WW3D2/dx8renderer.h"
+#include "WW3D2/vramtracker.h"
 
 
 
@@ -765,6 +766,7 @@ void WaterRenderObjClass::createNormalTexture()
 #if defined(BUILD_WITH_D3D9)
 	REF_PTR_RELEASE(m_normalTexture);
 	m_normalTexture = MSGNEW("TextureClass") TextureClass(NORMAL_TEXTURE_SIZE, NORMAL_TEXTURE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL, TextureClass::POOL_MANAGED, false, false);
+	VramTrackerClass::Set_Label(m_normalTexture->Peek_D3D_Texture(), "water normals");
 	if (m_normalTexture->Peek_D3D_Texture() == nullptr)
 	{
 		REF_PTR_RELEASE(m_normalTexture);
@@ -926,6 +928,7 @@ void WaterRenderObjClass::createFoamTexture()
 #if defined(BUILD_WITH_D3D9)
 	REF_PTR_RELEASE(m_foamTexture);
 	m_foamTexture = MSGNEW("TextureClass") TextureClass(FOAM_TEXTURE_SIZE, FOAM_TEXTURE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL, TextureClass::POOL_MANAGED, false, false);
+	VramTrackerClass::Set_Label(m_foamTexture->Peek_D3D_Texture(), "water foam");
 	if (m_foamTexture->Peek_D3D_Texture() == nullptr)
 	{
 		REF_PTR_RELEASE(m_foamTexture);
@@ -2408,6 +2411,8 @@ Bool WaterRenderObjClass::ensureReflectionTargets(UnsignedInt width, UnsignedInt
 		SAFE_RELEASE(m_reflectionTexture);
 		return FALSE;
 	}
+	VramTrackerClass::Set_Label(m_reflectionTexture, "water reflection");
+	VramTrackerClass::Set_Label(m_reflectionDepth, "water reflection depth");
 	return TRUE;
 #else
 	return FALSE;

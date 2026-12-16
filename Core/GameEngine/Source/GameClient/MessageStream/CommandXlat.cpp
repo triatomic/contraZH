@@ -5119,6 +5119,25 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			break;
 		}
 
+		// Toggle the overlay of video memory by category.
+		case GameMessage::MSG_CHEAT_SHOW_VRAM:
+		{
+			TheInGameUI->messageNoFormat( TheDisplay->toggleVramUsage()
+				? TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugVramOn", L"Video Memory is ON")
+				: TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugVramOff", L"Video Memory is OFF") );
+
+			disp = DESTROY_MESSAGE;
+			break;
+		}
+
+		case GameMessage::MSG_CHEAT_LOG_LARGEST_TEXTURES:
+		{
+			TheInGameUI->message( TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugLargestTextures", L"Largest textures: %d listed in d3d9render.txt"), TheDisplay->logLargestTextures() );
+
+			disp = DESTROY_MESSAGE;
+			break;
+		}
+
 #endif
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)

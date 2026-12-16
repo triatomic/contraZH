@@ -515,6 +515,8 @@ public:
 		MSG_CHEAT_PATHFIND_LOG_OFF,			///< stop writing the pathfinder counters
 		MSG_CHEAT_TOGGLE_SHADER_PANEL,
 		MSG_CHEAT_RELOAD_SHADERS,			///< load every shader again, so a loose file in the shaders folder shows without a restart
+		MSG_CHEAT_SHOW_VRAM,				///< show the video memory use by category
+		MSG_CHEAT_LOG_LARGEST_TEXTURES,		///< write the largest textures to the render log
 
 #if RTS_ZEROHOUR
 		MSG_META_BEGIN_FACING_DRAG,
@@ -795,7 +797,8 @@ public:
 			return TRUE;
 		}
 #endif
-		return (t >= MSG_CHEAT_KITCHEN_SINK && t <= MSG_CHEAT_SHOW_SHADER_DRAWS) || t == MSG_CHEAT_TOGGLE_SHADER_PANEL || t == MSG_CHEAT_RELOAD_SHADERS;
+		return (t >= MSG_CHEAT_KITCHEN_SINK && t <= MSG_CHEAT_SHOW_SHADER_DRAWS) || t == MSG_CHEAT_TOGGLE_SHADER_PANEL ||
+			(t >= MSG_CHEAT_RELOAD_SHADERS && t <= MSG_CHEAT_LOG_LARGEST_TEXTURES);
 	}
 
 	Int getPlayerIndex() const { return m_playerIndex; }		///< Return the originating player
