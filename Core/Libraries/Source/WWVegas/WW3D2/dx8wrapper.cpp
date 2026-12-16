@@ -3580,8 +3580,6 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_ZTexture
 
 	DX8_ErrorCode(ret);
 
-	texture->AddRef(); // don't release this texture
-
 	// Just return the texture, no reduction
 	// allowed for render targets.
 
