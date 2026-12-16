@@ -5,7 +5,8 @@ time of day `DiffuseColor`. On shader model 3 cards `ShaderWaterShallowColor` an
 `ShaderWaterDeepColor` give the water's colour, and the texture adds only its pattern. A strongly coloured tint, such as a
 map's green `StandingWaterColor` or a lava texture under `ShaderWaterTextureTint`, replaces the hue of
 those two colours and of the reflected sky, so the map's water keeps its own colour. A blue or teal tint replaces
-only the two colours, and the sky reflects in its own hue. Tuned in the `WaterTransparency` block of `Water.ini`, and
+only the two colours, and the sky reflects in its own hue. The seabed, its caustics and the foam take the
+tint's colour as well. Tuned in the `WaterTransparency` block of `Water.ini`, and
 per map in `map.ini`. WorldBuilder Qt edits a map's keys live under File > Map.ini > Water tuning.
 
 Cheat builds reload `Data\INI\Water.ini` about half a second after it is saved, so the water can be
@@ -29,8 +30,8 @@ Shader model 3 only.)
 * `ShaderWaterDeepColor` - (Colour of deep water, as `R:0-255 G:0-255 B:0-255`. Unset is a deep
 blue, `R:7 G:62 B:107`. The map's light and `DiffuseColor` still tint it. Shader model 3 only.)
 * `ShaderWaterShallowColor` - (Colour of shallow water, which fades into the deep colour with
-depth, and of the glow in the crests. Unset is a turquoise, `R:30 G:199 B:192`. Shader model 3
-only.)
+depth, and of the glow in the crests. The seabed and its caustics show through the water in this hue.
+Unset is a turquoise, `R:30 G:199 B:192`. Shader model 3 only.)
 * `ShaderWaterFullDepthColor = Yes` - (Yes runs the shallow colour into the deep colour evenly from
 the waterline down to the depth of the map's deepest flat water, so deep channels and shelves show
 in the water's colour on every map. A shallower lake on the same map stays lighter, and rivers take

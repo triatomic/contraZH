@@ -140,6 +140,8 @@ static const float CrestGlowStart = 0.52f;  // Wave height where the crest glow 
 static const float CrestGlowFull = 0.80f;  // Wave height where the crest glow is full [percent]
 static const float MapColorStart = 0.22f;  // Saturation of the map's water tint where it begins to replace the hue of the deep and shallow colours [percent]
 static const float MapColorFull = 0.38f;  // Saturation of the map's water tint where it replaces that hue in full [percent]
+static const float AbsorptionTint = 0.0444f;  // How strongly the water's hue colours the seabed and caustics seen through it. At 0 every water filters them turquoise
+static const float3 AbsorptionHue = float3(-1.892f, 0.0f, -0.036f);  // Logarithm of the hue Absorption is set for, which is the unset shallow colour's
 
 // Reflection
 static const float SkyBlur = 0.0625f;  // How much of the sky blurs together in the water, as a share of one side of the skybox. Higher is softer [percent]
@@ -608,12 +610,20 @@ float4 main(PsIn input) : COLOR
         murkCover = exp(-haze * sqrt(haze));
     }
 
+    float4 waterMean = WaterMean;
+    // Divided by its own brightness the texture's average gives its hue alone; divided by 0.625 a darker texture darkens the water.
+    float3 tint = lerp(1.0f, waterMean.rgb / max(lerp(dot(waterMean.rgb, 1.0f / 3.0f), 0.625f, WindShape.y), 0.01f), WaveShading.w);
+    float3 mapColor = tint * input.Diffuse.rgb;
+    float mapStrongest = max(max(mapColor.r, mapColor.g), max(mapColor.b, 0.001f));
+    float mapCast = smoothstep(MapColorStart, MapColorFull, 1.0f - min(mapColor.r, min(mapColor.g, mapColor.b)) / mapStrongest);
+
     // Caustics lie on the seabed under the point the view enters the water, in two layers drifting apart.
     // Each reads about the map's mean, so they brighten and darken alike and filter away zoomed out.
+    // A strongly coloured map tint colours their light too, as the shallows filter it too little.
     float2 bed = world.xy - toEye.xy * path + ripple * CausticSway;
     float caustic = 0.5f * (tex2D(NormalMap, bed * (1.0f / CausticSizeA) + time * CausticDriftA).b
         + tex2D(NormalMap, float2(0.8f * bed.x - 0.6f * bed.y, 0.6f * bed.x + 0.8f * bed.y) * (1.0f / CausticSizeB) + time * CausticDriftB).b);
-    scene *= 1.0f + (caustic - waveMean.b) * DeepColor.w * saturate(depth * CausticFadeIn) * exp(-depth * CausticFadeOut) * lit;
+    scene *= 1.0f + lerp(1.0f, mapColor / mapStrongest, mapCast) * ((caustic - waveMean.b) * DeepColor.w * saturate(depth * CausticFadeIn) * exp(-depth * CausticFadeOut) * lit);
 #endif
 
 #if RIVER
@@ -627,7 +637,6 @@ float4 main(PsIn input) : COLOR
     float relief = WaveShading.x * (clamp(dot(broadNormal, ToSun.xyz) / max(ToSun.z, 0.2f), 0.0f, 2.0f) - 1.0f);
     // Strong shading levels off, so no slope turns black.
     float waveLight = 1.0f + relief / (1.0f + abs(relief));
-    float4 waterMean = WaterMean;
 #if !RIVER
     float2 baseDx = ddx(input.BaseUV);
     float2 baseDy = ddy(input.BaseUV);
@@ -641,12 +650,7 @@ float4 main(PsIn input) : COLOR
     float3 pattern = lerp(1.0f, water.rgb / max(waterMean.rgb, 0.01f), RichParams.y);
     // The full depth rule runs the colours evenly from the waterline down to the map's deepest water.
     float deep = lerp(1.0f - exp(-depth * DeepColorRate), saturate(depth * WindShape.w), WindShape.z);
-    // Divided by its own brightness the texture's average gives its hue alone; divided by 0.625 a darker texture darkens the water.
-    float3 tint = lerp(1.0f, waterMean.rgb / max(lerp(dot(waterMean.rgb, 1.0f / 3.0f), 0.625f, WindShape.y), 0.01f), WaveShading.w);
     // A strongly coloured map tint greys the two water colours, since no tint can turn their blue green or red.
-    float3 mapColor = tint * input.Diffuse.rgb;
-    float mapStrongest = max(max(mapColor.r, mapColor.g), max(mapColor.b, 0.001f));
-    float mapCast = smoothstep(MapColorStart, MapColorFull, 1.0f - min(mapColor.r, min(mapColor.g, mapColor.b)) / mapStrongest);
     float3 shallowColor = lerp(ShallowColor.rgb, max(ShallowColor.r, max(ShallowColor.g, ShallowColor.b)), mapCast);
     float3 deepColor = lerp(DeepColor.rgb, max(DeepColor.r, max(DeepColor.g, DeepColor.b)), mapCast);
     float3 waterColor = lerp(shallowColor, deepColor, deep) * pattern;
@@ -656,9 +660,15 @@ float4 main(PsIn input) : COLOR
 #else
     float3 body = water.rgb * input.Diffuse.rgb * shade;
 #endif
-    float3 transmission = exp(-depth * WaterParams.x * Absorption.rgb);
 #if RICH
-    transmission *= murkCover;
+    // Water lets its own hue through best, so the seabed and its caustics take the map's water colour.
+    float3 keyHue = log(max(ShallowColor.rgb / max(max(ShallowColor.r, ShallowColor.g), max(ShallowColor.b, 0.001f)), 0.02f));
+    float3 mapHue = log(max(mapColor / mapStrongest, 0.02f));
+    // Map tints are paler than the colour keys, so a pale one filters as strongly as the unset turquoise.
+    mapHue *= max(AbsorptionHue.r / min(min(mapHue.r, mapHue.g), min(mapHue.b, -0.2f)), 1.0f);
+    float3 transmission = exp(-depth * WaterParams.x * (Absorption.rgb + AbsorptionTint * (AbsorptionHue - lerp(keyHue, mapHue, mapCast)))) * murkCover;
+#else
+    float3 transmission = exp(-depth * WaterParams.x * Absorption.rgb);
 #endif
     float3 opacity = WaterParams.y * (1.0f - transmission);
 
@@ -812,9 +822,12 @@ float4 main(PsIn input) : COLOR
     float3 shroud = tex2D(ShroudTexture, world.xy * ShroudMapping.xy + ShroudMapping.zw).rgb;
     float3 under = scene * (1.0f - opacity) + body * opacity * shroud;
     float3 color = lerp(under, sky * shroud, reflection);
-    color += (SunColor.rgb * glint + input.Diffuse.rgb * shade * foam) * shroud;
 #if RICH
-    color += sparkle * shroud;
+    // A strongly coloured water texture, such as lava, colours the foam as the map's tint does.
+    float3 foamColor = input.Diffuse.rgb * lerp(1.0f, tint / max(max(tint.r, tint.g), tint.b), mapCast);
+    color += (SunColor.rgb * glint + sparkle + foamColor * shade * foam) * shroud;
+#else
+    color += (SunColor.rgb * glint + input.Diffuse.rgb * shade * foam) * shroud;
 #endif
 
 #if RIVER
