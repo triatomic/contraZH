@@ -129,15 +129,13 @@ static const Real FOOTPRINT_DOT_RADIUS = 0.6f;
 static const Real FOOTPRINT_DOT_SPACING = 4.0f;	//world units between dot centres
 static const Real FOOTPRINT_NO_RING = -10000.0f;	//a radius no pixel reaches, for a ring the decal lacks
 
-static const Real MARKER_WATER_SAMPLE_SPACING = 60.0f;	//world units between the points that look for water under a marker
-static const Int MARKER_WATER_MAX_STEPS = 16;
-
 #if defined(BUILD_WITH_D3D9)
 static DWORD footprintShader = 0;
 static DWORD footprintRingShader = 0;
-static Bool footprintShaderLoaded = FALSE;
+static DWORD markerOverWaterShader = 0;
+static Bool decalShadersLoaded = FALSE;
 
-static void releaseFootprintShaders()
+static void releaseDecalShaders()
 {
 	if (footprintShader != 0)
 	{
@@ -147,59 +145,33 @@ static void releaseFootprintShaders()
 	{
 		DX8_DELETE_PIXEL_SHADER(DX8Wrapper::_Get_D3D_Device8(), footprintRingShader);
 	}
-	footprintShader = 0;
-	footprintRingShader = 0;
-	footprintShaderLoaded = FALSE;
-}
-
-static DWORD markerOverWaterShader = 0;
-static Bool markerOverWaterShaderLoaded = FALSE;
-
-static void releaseMarkerOverWaterShader()
-{
 	if (markerOverWaterShader != 0)
 	{
 		DX8_DELETE_PIXEL_SHADER(DX8Wrapper::_Get_D3D_Device8(), markerOverWaterShader);
 	}
+	footprintShader = 0;
+	footprintRingShader = 0;
 	markerOverWaterShader = 0;
-	markerOverWaterShaderLoaded = FALSE;
+	decalShadersLoaded = FALSE;
 }
 #endif
 
-// Whether the footprint pixel shaders are ready, loading them on first use.
-static Bool canDrawFootprints()
+// Whether the decal pixel shaders are ready, loading them on first use.
+static Bool canDrawShaderDecals()
 {
 #if defined(BUILD_WITH_D3D9)
-	if (!footprintShaderLoaded)
+	if (!decalShadersLoaded)
 	{
 		if (!W3DShaderManager::supportsPixelShader2a() ||
 			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\footprint.pso", nullptr, 0, false, &footprintShader)) ||
-			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\footprintring.pso", nullptr, 0, false, &footprintRingShader)))
-		{
-			releaseFootprintShaders();
-		}
-		footprintShaderLoaded = TRUE;
-	}
-	return footprintShader != 0;
-#else
-	return FALSE;
-#endif
-}
-
-// Whether the shader for markers over water is ready, loading it on first use.
-static Bool canDrawMarkersOverWater()
-{
-#if defined(BUILD_WITH_D3D9)
-	if (!markerOverWaterShaderLoaded)
-	{
-		if (!W3DShaderManager::supportsPixelShader2a() ||
+			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\footprintring.pso", nullptr, 0, false, &footprintRingShader)) ||
 			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\markeroverwater.pso", nullptr, 0, false, &markerOverWaterShader)))
 		{
-			releaseMarkerOverWaterShader();
+			releaseDecalShaders();
 		}
-		markerOverWaterShaderLoaded = TRUE;
+		decalShadersLoaded = TRUE;
 	}
-	return markerOverWaterShader != 0;
+	return footprintShader != 0;
 #else
 	return FALSE;
 #endif
@@ -300,6 +272,7 @@ W3DProjectedShadowManager::W3DProjectedShadowManager()
 {
 	m_shadowList = nullptr;
 	m_decalList = nullptr;
+	m_markersWaiting = FALSE;
 	m_numDecalShadows = 0;
 	m_numProjectionShadows  = 0;
 	m_W3DShadowTextureManager = nullptr;
@@ -409,8 +382,7 @@ void W3DProjectedShadowManager::ReleaseResources()
 	shadowDecalIndexBufferD3D=nullptr;
 	shadowDecalVertexBufferD3D=nullptr;
 #if defined(BUILD_WITH_D3D9)
-	releaseFootprintShaders();
-	releaseMarkerOverWaterShader();
+	releaseDecalShaders();
 #endif
 }
 
@@ -818,7 +790,7 @@ void TestBlendRender(RenderInfoClass & rinfo)
 }
 #endif
 
-void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint, Bool markerOverWater)
+void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint, Bool isMarker)
 {
 	static	Matrix4x4 mWorld(true);	//initialize to identity matrix
 
@@ -897,7 +869,7 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 		applyFootprintShader(footprint);
 	}
 #if defined(BUILD_WITH_D3D9)
-	else if (markerOverWater)
+	else if (isMarker)
 	{
 		DX8Wrapper::Set_Pixel_Shader(markerOverWaterShader);
 	}
@@ -925,7 +897,7 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 		DX8Wrapper::Draw_DX8_Indexed_Primitive(D3DPT_TRIANGLELIST,0,nShadowDecalVertsInBatch,nShadowDecalStartBatchIndex,nShadowDecalPolysInBatch);
 	}
 
-	if (footprint || markerOverWater)
+	if (footprint || isMarker)
 	{
 		DX8Wrapper::Set_Pixel_Shader(0);
 	}
@@ -1600,8 +1572,9 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 			{
 				if (shadow->m_type & SHADOW_DECAL)
 				{
-					if (markerDrawsOverWater(shadow))
+					if (isGroundMarker(shadow))
 					{
+						m_markersWaiting = TRUE;
 						continue;
 					}
 
@@ -1733,47 +1706,21 @@ Int W3DProjectedShadowManager::renderShadowMapCasters(RenderInfoClass & rinfo)
 }
 
 // A marker built from an object's shadow decal multiplies what lies under it, so over water it would take the water's colour.
-Bool W3DProjectedShadowManager::markerDrawsOverWater(const W3DProjectedShadow *shadow) const
+Bool W3DProjectedShadowManager::isGroundMarker(const W3DProjectedShadow *shadow) const
 {
-	if (shadow->m_type != SHADOW_DECAL || shadow->m_replacedByShadowMap || shadow->m_robj == nullptr ||
-		TheTerrainLogic == nullptr || !canDrawMarkersOverWater())
-	{
-		return FALSE;
-	}
-
-	// The samples lie close enough together to find a pond inside a large range marker.
-	const Real size = max(fabs(shadow->m_decalSizeX), fabs(shadow->m_decalSizeY));
-	const Int steps = min(max((Int)REAL_TO_INT_CEIL(size / MARKER_WATER_SAMPLE_SPACING), 2), MARKER_WATER_MAX_STEPS);
-	const Vector3 center = shadow->m_robj->Get_Position();
-	for (Int j = 0; j <= steps; j++)
-	{
-		for (Int i = 0; i <= steps; i++)
-		{
-			if (TheTerrainLogic->isUnderwater(center.X + size * ((Real)i / steps - 0.5f), center.Y + size * ((Real)j / steps - 0.5f)))
-			{
-				return TRUE;
-			}
-		}
-	}
-	return FALSE;
+	return shadow->m_type == SHADOW_DECAL && !shadow->m_replacedByShadowMap && canDrawShaderDecals();
 }
 
-Int W3DProjectedShadowManager::renderMarkersOverWater()
+Int W3DProjectedShadowManager::renderMarkers()
 {
 	Int projectionCount = 0;
 
-#if defined(GENONLINE)
-	if (!TheGlobalData->drawsShadowDecals())
-#else
-	if (!TheGlobalData->m_useShadowDecals)
-#endif
-	{
-		return projectionCount;
-	}
+	// WorldBuilder renders several scenes per frame, and only the one that drew shadows owns the markers.
+	m_markersWaiting = FALSE;
 
 	for (W3DProjectedShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next)
 	{
-		if (shadow->m_isEnabled && !shadow->m_isInvisibleEnabled && markerDrawsOverWater(shadow) && isDecalVisible(shadow->m_robj))
+		if (shadow->m_isEnabled && !shadow->m_isInvisibleEnabled && isGroundMarker(shadow) && isDecalVisible(shadow->m_robj))
 		{
 			queueDecal(shadow);
 			flushDecals(shadow->m_shadowTexture[0], SHADOW_ALPHA_DECAL, nullptr, TRUE);
@@ -1792,7 +1739,7 @@ Int W3DProjectedShadowManager::renderDecals(RenderInfoClass & rinfo, Bool aboveW
 {
 	Int projectionCount=0;
 
-	if (!TheTerrainRenderObject || (!m_decalList && !(aboveWaterPass && m_shadowList)))
+	if (!TheTerrainRenderObject || (!m_decalList && !(aboveWaterPass && m_markersWaiting)))
 		return projectionCount;
 
 	//According to Nvidia there's a D3D bug that happens if you don't start with a
@@ -1803,9 +1750,9 @@ Int W3DProjectedShadowManager::renderDecals(RenderInfoClass & rinfo, Bool aboveW
 
 	TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
 
-	if (aboveWaterPass)
+	if (aboveWaterPass && m_markersWaiting)
 	{
-		projectionCount += renderMarkersOverWater();
+		projectionCount += renderMarkers();
 	}
 
 	W3DProjectedShadow *shadow;
@@ -1825,7 +1772,7 @@ Int W3DProjectedShadowManager::renderDecals(RenderInfoClass & rinfo, Bool aboveW
 			// A footprint carries its own shader constants, so it draws alone.
 			if (shadow->m_isFootprint)
 			{
-				if (canDrawFootprints() && isDecalVisible(shadow->m_robj))
+				if (canDrawShaderDecals() && isDecalVisible(shadow->m_robj))
 				{
 					flushDecals(lastShadowDecalTexture,lastShadowType);
 					queueDecal(shadow);
@@ -2023,7 +1970,7 @@ Shadow* W3DProjectedShadowManager::addDecal(RenderObjClass *robj, Shadow::Shadow
 	decalOffsetY=shadowInfo->m_offsetY;
 
 	// The footprint shader draws the shape itself, so the decal only has to cover it.
-	const Bool isFootprint = shadowInfo->m_footprint && canDrawFootprints();
+	const Bool isFootprint = shadowInfo->m_footprint && canDrawShaderDecals();
 	Bool footprintSideways = FALSE;
 	Real footprintHalfWidth = 0.0f;
 	Real footprintShoulder = 0.0f;

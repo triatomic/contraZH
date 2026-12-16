@@ -29,9 +29,10 @@ the mouse, unless [`RadiusDecalsAboveWater`](GameData.md#radius-decals-above-wat
 surface.
 
 An object can also draw a marker through `Shadow = SHADOW_DECAL` and a `ShadowTexture` whose name does
-not start with `shadow`, as the Spy Satellite's eye does. On land such a texture multiplies the ground.
-A marker that reaches water draws its own colours instead, with white as the clear part. Needs the
-Direct3D 9 build and shader model 2.0a.
+not start with `shadow`, as the Spy Satellite's eye does. These markers draw after the water too, in
+their own colours with white as the clear part, so they look the same on water, on land and in fog.
+They need the Direct3D 9 build and shader model 2.0a. Without them the texture multiplies the ground,
+so dark ground dims the marker and water tints it.
 
 # Options.ini
 
