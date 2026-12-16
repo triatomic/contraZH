@@ -129,6 +129,9 @@ static const Real FOOTPRINT_DOT_RADIUS = 0.6f;
 static const Real FOOTPRINT_DOT_SPACING = 4.0f;	//world units between dot centres
 static const Real FOOTPRINT_NO_RING = -10000.0f;	//a radius no pixel reaches, for a ring the decal lacks
 
+static const Real MARKER_WATER_SAMPLE_SPACING = 60.0f;	//world units between the points that look for water under a marker
+static const Int MARKER_WATER_MAX_STEPS = 16;
+
 #if defined(BUILD_WITH_D3D9)
 static DWORD footprintShader = 0;
 static DWORD footprintRingShader = 0;
@@ -148,6 +151,19 @@ static void releaseFootprintShaders()
 	footprintRingShader = 0;
 	footprintShaderLoaded = FALSE;
 }
+
+static DWORD markerOverWaterShader = 0;
+static Bool markerOverWaterShaderLoaded = FALSE;
+
+static void releaseMarkerOverWaterShader()
+{
+	if (markerOverWaterShader != 0)
+	{
+		DX8_DELETE_PIXEL_SHADER(DX8Wrapper::_Get_D3D_Device8(), markerOverWaterShader);
+	}
+	markerOverWaterShader = 0;
+	markerOverWaterShaderLoaded = FALSE;
+}
 #endif
 
 // Whether the footprint pixel shaders are ready, loading them on first use.
@@ -165,6 +181,25 @@ static Bool canDrawFootprints()
 		footprintShaderLoaded = TRUE;
 	}
 	return footprintShader != 0;
+#else
+	return FALSE;
+#endif
+}
+
+// Whether the shader for markers over water is ready, loading it on first use.
+static Bool canDrawMarkersOverWater()
+{
+#if defined(BUILD_WITH_D3D9)
+	if (!markerOverWaterShaderLoaded)
+	{
+		if (!W3DShaderManager::supportsPixelShader2a() ||
+			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\markeroverwater.pso", nullptr, 0, false, &markerOverWaterShader)))
+		{
+			releaseMarkerOverWaterShader();
+		}
+		markerOverWaterShaderLoaded = TRUE;
+	}
+	return markerOverWaterShader != 0;
 #else
 	return FALSE;
 #endif
@@ -375,6 +410,7 @@ void W3DProjectedShadowManager::ReleaseResources()
 	shadowDecalVertexBufferD3D=nullptr;
 #if defined(BUILD_WITH_D3D9)
 	releaseFootprintShaders();
+	releaseMarkerOverWaterShader();
 #endif
 }
 
@@ -782,7 +818,7 @@ void TestBlendRender(RenderInfoClass & rinfo)
 }
 #endif
 
-void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint)
+void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint, Bool markerOverWater)
 {
 	static	Matrix4x4 mWorld(true);	//initialize to identity matrix
 
@@ -860,6 +896,12 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 	{
 		applyFootprintShader(footprint);
 	}
+#if defined(BUILD_WITH_D3D9)
+	else if (markerOverWater)
+	{
+		DX8Wrapper::Set_Pixel_Shader(markerOverWaterShader);
+	}
+#endif
 
 //Hard Shadows using stencil
 /*	m_pDev->SetRenderState( D3DRS_SRCBLEND,  D3DBLEND_ZERO);
@@ -883,7 +925,7 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 		DX8Wrapper::Draw_DX8_Indexed_Primitive(D3DPT_TRIANGLELIST,0,nShadowDecalVertsInBatch,nShadowDecalStartBatchIndex,nShadowDecalPolysInBatch);
 	}
 
-	if (footprint)
+	if (footprint || markerOverWater)
 	{
 		DX8Wrapper::Set_Pixel_Shader(0);
 	}
@@ -943,6 +985,12 @@ static Bool decalDrawsAboveWater(const Shadow *shadow)
 		case SHADOW_WATER_BELOW: return FALSE;
 		default:                 return TheGlobalData->m_radiusDecalsAboveWater;
 	}
+}
+
+// The water tints whatever was drawn before it, even where the decal stays on the seabed.
+static Bool decalDrawsAfterWater(const Shadow *shadow)
+{
+	return (shadow != nullptr && shadow->getWaterRenderMode() == SHADOW_WATER_UNTINTED) || decalDrawsAboveWater(shadow);
 }
 
 /**Decals have a low poly count so its better to render large numbers at once.  This system will queue them
@@ -1552,6 +1600,11 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 			{
 				if (shadow->m_type & SHADOW_DECAL)
 				{
+					if (markerDrawsOverWater(shadow))
+					{
+						continue;
+					}
+
 					if (lastShadowDecalTexture == nullptr)
 						lastShadowDecalTexture=m_shadowList->m_shadowTexture[0];
 					if (lastShadowType == SHADOW_NONE)
@@ -1679,6 +1732,57 @@ Int W3DProjectedShadowManager::renderShadowMapCasters(RenderInfoClass & rinfo)
 	return count;
 }
 
+// A marker built from an object's shadow decal multiplies what lies under it, so over water it would take the water's colour.
+Bool W3DProjectedShadowManager::markerDrawsOverWater(const W3DProjectedShadow *shadow) const
+{
+	if (shadow->m_type != SHADOW_DECAL || shadow->m_replacedByShadowMap || shadow->m_robj == nullptr ||
+		TheTerrainLogic == nullptr || !canDrawMarkersOverWater())
+	{
+		return FALSE;
+	}
+
+	// The samples lie close enough together to find a pond inside a large range marker.
+	const Real size = max(fabs(shadow->m_decalSizeX), fabs(shadow->m_decalSizeY));
+	const Int steps = min(max((Int)REAL_TO_INT_CEIL(size / MARKER_WATER_SAMPLE_SPACING), 2), MARKER_WATER_MAX_STEPS);
+	const Vector3 center = shadow->m_robj->Get_Position();
+	for (Int j = 0; j <= steps; j++)
+	{
+		for (Int i = 0; i <= steps; i++)
+		{
+			if (TheTerrainLogic->isUnderwater(center.X + size * ((Real)i / steps - 0.5f), center.Y + size * ((Real)j / steps - 0.5f)))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
+Int W3DProjectedShadowManager::renderMarkersOverWater()
+{
+	Int projectionCount = 0;
+
+#if defined(GENONLINE)
+	if (!TheGlobalData->drawsShadowDecals())
+#else
+	if (!TheGlobalData->m_useShadowDecals)
+#endif
+	{
+		return projectionCount;
+	}
+
+	for (W3DProjectedShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next)
+	{
+		if (shadow->m_isEnabled && !shadow->m_isInvisibleEnabled && markerDrawsOverWater(shadow) && isDecalVisible(shadow->m_robj))
+		{
+			queueDecal(shadow);
+			flushDecals(shadow->m_shadowTexture[0], SHADOW_ALPHA_DECAL, nullptr, TRUE);
+			projectionCount++;
+		}
+	}
+	return projectionCount;
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Draw the decal list (m_decalList), limited to decals whose effective water ordering matches
 	aboveWaterPass. Called once before water (aboveWaterPass=false) and once after (true), so decals
@@ -1688,7 +1792,7 @@ Int W3DProjectedShadowManager::renderDecals(RenderInfoClass & rinfo, Bool aboveW
 {
 	Int projectionCount=0;
 
-	if (!TheTerrainRenderObject || !m_decalList)
+	if (!TheTerrainRenderObject || (!m_decalList && !(aboveWaterPass && m_shadowList)))
 		return projectionCount;
 
 	//According to Nvidia there's a D3D bug that happens if you don't start with a
@@ -1699,6 +1803,11 @@ Int W3DProjectedShadowManager::renderDecals(RenderInfoClass & rinfo, Bool aboveW
 
 	TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
 
+	if (aboveWaterPass)
+	{
+		projectionCount += renderMarkersOverWater();
+	}
+
 	W3DProjectedShadow *shadow;
 
 	//keep track of active decal texture so we can render all decals at once.
@@ -1708,7 +1817,7 @@ Int W3DProjectedShadowManager::renderDecals(RenderInfoClass & rinfo, Bool aboveW
 	for( shadow = m_decalList; shadow; shadow = shadow->m_next )
 	{
 		// only draw the decals belonging to this pass (above vs below water)
-		if (decalDrawsAboveWater(shadow) != aboveWaterPass)
+		if (decalDrawsAfterWater(shadow) != aboveWaterPass)
 			continue;
 
 		if (shadow->m_isEnabled && !shadow->m_isInvisibleEnabled)

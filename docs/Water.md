@@ -21,6 +21,18 @@ keep the water texture and two wave layers.
 * [Key Reference](Water-Key-Reference.md) - every key with its format, default and range
 * [Textures & Notes](Water-Textures.md) - normal, swell and foam textures, and notes
 
+# Decals over water
+
+Radius decals draw after the water, so they keep their own colours over it. They cover special power
+cursors, delivery markers and every other `RadiusDecalTemplate`. They still lie on the seabed, under
+the mouse, unless [`RadiusDecalsAboveWater`](GameData.md#radius-decals-above-water) lifts them to the
+surface.
+
+An object can also draw a marker through `Shadow = SHADOW_DECAL` and a `ShadowTexture` whose name does
+not start with `shadow`, as the Spy Satellite's eye does. On land such a texture multiplies the ground.
+A marker that reaches water draws its own colours instead, with white as the clear part. Needs the
+Direct3D 9 build and shader model 2.0a.
+
 # Options.ini
 
 * `ShowSoftWaterEdge = Yes` - (`New Water` in the options menu. On picks shader water, off the

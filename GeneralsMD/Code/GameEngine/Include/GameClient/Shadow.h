@@ -70,7 +70,8 @@ enum ShadowWaterMode
 {
 	SHADOW_WATER_DEFAULT = 0,	//follow the global RadiusDecalsAboveWater flag
 	SHADOW_WATER_ABOVE,			//always draw above water
-	SHADOW_WATER_BELOW			//always draw below water (shadow-like)
+	SHADOW_WATER_BELOW,			//always draw below water (shadow-like)
+	SHADOW_WATER_UNTINTED		//draw after the water so it adds no tint, at the height the global flag picks
 };
 
 class RenderObjClass; //forward reference

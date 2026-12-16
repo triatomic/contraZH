@@ -75,9 +75,11 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		void updateRenderTargetTextures();	///<render into any textures that need updating.
 		void queueDecal(W3DProjectedShadow *shadow);	///<add shadow decal to render list - decal conforms to terrain.
 		void queueSimpleDecal(W3DProjectedShadow *shadow);	///< add shadow decal to render list - decal floats on terrain.
-		void flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint = nullptr);	///<empty queue by rendering all decals with given texture, or one footprint with its shader
+		void flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint = nullptr, Bool markerOverWater = FALSE);	///<empty queue by rendering all decals with given texture, or one footprint or marker over water with its shader
 
 	private:
+		Bool markerDrawsOverWater(const W3DProjectedShadow *shadow) const;	///<whether this is a ground marker that reaches water, rather than a shadow.
+		Int renderMarkersOverWater();	///<draw the markers that renderShadows left for after the water.
 		void applyFootprintShader(const W3DProjectedShadow *shadow);	///<bind the footprint pixel shader with this decal's shape.
 		Int renderProjectedTerrainShadow(W3DProjectedShadow *shadow, AABoxClass &box);	///<render shadow on map terrain.
 		void updateShadowNumbers(ShadowType shadowType, Int addNum);

@@ -336,6 +336,7 @@ rts_add_shader("${RTS_SHADER_DIR}/laserglow.hlsl"      ps_2_a main laserglow7.ps
 # The footprint outline antialiases with screen derivatives, which ps_2_0 lacks.
 rts_add_shader("${RTS_SHADER_DIR}/footprint.hlsl"      ps_2_a main footprint.pso)
 rts_add_shader("${RTS_SHADER_DIR}/footprint.hlsl"      ps_2_a main footprintring.pso            RING=1)
+rts_add_shader("${RTS_SHADER_DIR}/markeroverwater.hlsl" ps_2_0 main markeroverwater.pso)
 rts_add_shader("${RTS_SHADER_DIR}/heathaze.hlsl"       ps_2_0 main heathaze.pso)
 # The heat smudge sizes its shift with derivatives, which ps_2_0 lacks.
 rts_add_shader("${RTS_SHADER_DIR}/heatsmudge.hlsl"     ps_2_a main heatsmudge.pso)
