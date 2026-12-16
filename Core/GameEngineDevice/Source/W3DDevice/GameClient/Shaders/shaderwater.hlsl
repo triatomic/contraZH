@@ -147,6 +147,7 @@ static const float3 AbsorptionHue = float3(-1.892f, 0.0f, -0.036f);  // Logarith
 static const float SkyBlur = 0.0625f;  // How much of the sky blurs together in the water, as a share of one side of the skybox. Higher is softer [percent]
 static const float SkyColorKept = 0.4f;  // How much the colours within the sky differ in the water. At 0 the whole sky reflects in its average hue [percent]
 static const float MirrorWobble = 0.38f;  // How much the waves wobble the mirrored reflection
+static const float MirrorSway = 1.0f;  // How far the waves carry the mirrored reflection to and fro, as a share of the seabed's sway at the default ShaderWaterPlanarDistortion
 static const float MaxReflection = 0.8f;  // The most the surface reflects. The rest always shows the water colour [percent]
 static const float ShadowedReflection = 0.6f;  // Brightness of reflections inside a shadow [percent]
 
@@ -517,7 +518,8 @@ float4 main(PsIn input) : COLOR
     // The seabed's image sways with the surface it is seen through.
     float4 swayed = float4(rest, world.z, 1.0f);
     float swayedInvW = 1.0f / dot(swayed, ScreenW);
-    float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate) + float2(dot(swayed, ScreenU), dot(swayed, ScreenV)) * swayedInvW - screen;
+    float2 swayOnScreen = float2(dot(swayed, ScreenU), dot(swayed, ScreenV)) * swayedInvW - screen;
+    float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate) + swayOnScreen;
     // The scene copy has mip levels for the murk, and these two read the full one.
     float3 straight = tex2Dlod(SceneTexture, float4(screen, 0.0f, 0.0f)).rgb;
     float3 bent = tex2Dlod(SceneTexture, float4(screen + bend, 0.0f, 0.0f)).rgb;
@@ -693,12 +695,12 @@ float4 main(PsIn input) : COLOR
 
     // Water off the mirror plane, as on other lakes or sloping rivers, keeps the skybox.
 #if RICH
-    // The wind waves' slopes already carry the wave strength.
-    float2 mirrorTilt = ripple * MirrorWobble;
+    // The wind waves' slopes already carry the wave strength. The mirrored scene rides the sway too, in full at the default distortion of 0.025.
+    float2 mirrorShift = TiltOnScreen(ripple * MirrorWobble, ahead) + swayOnScreen * (40.0f * MirrorSway);
 #else
-    float2 mirrorTilt = ripple * HeightDecode.w;
+    float2 mirrorShift = TiltOnScreen(ripple * HeightDecode.w, ahead);
 #endif
-    float4 mirror = tex2D(Reflection, screen + PlanarMap.xy + TiltOnScreen(mirrorTilt, ahead) * Planar.z);
+    float4 mirror = tex2D(Reflection, screen + PlanarMap.xy + mirrorShift * Planar.z);
     float onPlane = saturate(1.0f - max(abs(world.z - Planar.x) - PlanarMap.z, 0.0f) * Planar.y);
     float mirrored = mirror.a * onPlane;
     sky = lerp(sky, mirror.rgb * reflectLit, mirrored);

@@ -24,7 +24,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterFullDepthColor` | Yes/No | `Yes` | - | `Yes` runs the shallow colour into the deep colour evenly from the waterline down to the depth of the map's deepest flat water. `No` reaches the deep colour by about `25` units of depth. Shader model 3 only. |
 | `ShaderWaterCaustics` | number | `0.8` | `0` **(hard)** - `3` | Brightness of the light patterns on the seabed. `0` turns them off. Shader model 3 only. |
 | `ShaderWaterWaveScale` | number | `450` | `1` **(hard)** - `2000` | Size of the waves. The longest wind wave is `0.56` times this, and the wind waves keep their steepness. Below `50` the ripples shimmer, above `2000` they are too broad to see. |
-| `ShaderWaterWaveStrength` | number | `0.95` | `0` - `2` | Wave steepness. On shader model 3 cards the wind waves' height is this times `0.0184` times `ShaderWaterWaveScale`, and the seabed, foam and water pattern sway with them. `0` is flat and still. On shader model 2 cards the waves turn harsh above `1`. |
+| `ShaderWaterWaveStrength` | number | `0.95` | `0` - `2` | Wave steepness. On shader model 3 cards the wind waves' height is this times `0.0184` times `ShaderWaterWaveScale`, and the seabed, mirrored scene, foam and water pattern sway with them. `0` is flat and still. On shader model 2 cards the waves turn harsh above `1`. |
 | `ShaderWaterSpecular` | number | `1.0` | `0` - `5` | `0` turns the sun glint off. Above `5` the glint washes out to white. |
 | `ShaderWaterSparkle` | number | `1.0` | `0` **(hard)** - `10` | Brightness of the small sun sparkles. `0` turns them off. Shader model 3 only. |
 | `ShaderWaterReflection` | number | `1.0` | `0` - `10` | `0` turns the sky reflection off. Reflection is capped at 80% **(hard)**, so higher values only spread that cap to steeper views. |
@@ -63,7 +63,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterSwellScale` | number | `700` | `1` **(hard)** - `3000` | World units one swell pattern covers. Below `200` the swell looks choppy, above `3000` it is too broad to see. |
 | `ShaderWaterSwellSpeed` | number | `30` | `-200` - `200` | World units a second the swell drifts. `0` holds it still. Negative reverses it. |
 | `ShaderWaterPlanarStrength` | number | `0.3` | `0` - `1` | Reflection the mirrored scene adds on top of the sky's. The 80% cap applies to the sum. |
-| `ShaderWaterPlanarDistortion` | number | `0.025` | `0` - `0.1` | Fraction of the screen the waves bend the mirrored scene by. `0` keeps it sharp. |
+| `ShaderWaterPlanarDistortion` | number | `0.025` | `0` - `0.1` | Fraction of the screen the waves bend the mirrored scene by. On shader model 3 cards it also scales how far the mirrored scene sways with the waves. `0` keeps it sharp and still. |
 | `ShaderWaterClearReflections` | Yes/No | `Yes` | - | Shadows leave the reflections as bright as around them. Shader model 3 only. |
 | `ShaderWaterSoftShadows` | Yes/No | `Yes` | - | Shadows in the water blur with depth and sway with the ripples. Shader model 3 only. |
 | `WaterAnimationFps` | whole number | `30` | `0`, or `30` - `60` **(hard)** | Moves the water as if the game ran at that rate. `0` moves it every frame. Values from `1` to `29` count as `30`, and above `60` as `60`. |

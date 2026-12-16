@@ -45,7 +45,8 @@ Larger waves roll slower. The wind waves grow taller with their length, so their
 with `ShaderWaterWaveStrength`.)
 * `ShaderWaterWaveStrength = 0.95` - (Steepness of the waves. Drives glint, reflection and
 bending. On shader model 3 cards the wind waves stand this steep at any `ShaderWaterWaveScale`, and
-the seabed's image, the open-water foam, the fine ripples and the water pattern sway with them.
+the seabed's image, the mirrored scene, the open-water foam, the fine ripples and the water pattern
+sway with them.
 Lower values sway less, and 0 holds them still.)
 * `ShaderWaterSpecular = 1.0` - (Brightness of the broad sun glint. 0 turns it off.)
 * `ShaderWaterSparkle = 1.0` - (Brightness of the small sun specks, times the map's light, sun and
@@ -189,7 +190,8 @@ leaves the mirror only at grazing angles. Water at another height than the one u
 to the skybox over 4 world units.)
 * `ShaderWaterPlanarDistortion = 0.025` - (How far the waves bend the mirrored scene, as a fraction of
 the screen. It follows the wave slopes, so `ShaderWaterWaveStrength` and calmer enclosed water scale
-it too. 0 keeps the mirror sharp.)
+it too. On shader model 3 cards the mirrored scene also sways with the waves, as far as the seabed's
+image does at the default and in proportion to this key. 0 keeps the mirror sharp and still.)
 
 ### Retired keys
 

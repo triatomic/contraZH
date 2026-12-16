@@ -126,7 +126,7 @@ namespace
 		WATER_REAL("ShaderWaterPlanarStrength", m_shaderWaterPlanarStrength, 0.0f, 1.0f, 0.01f, 1,
 			"Reflection the mirrored scene adds on top of the sky's."),
 		WATER_REAL("ShaderWaterPlanarDistortion", m_shaderWaterPlanarDistortion, 0.0f, 0.1f, 0.001f, 1,
-			"How far the waves bend the mirrored scene, as a fraction of the screen."),
+			"How far the waves bend and sway the mirrored scene, as a fraction of the screen."),
 		WATER_BOOL("ShaderWaterClearReflections", m_shaderWaterClearReflections, 1,
 			"Shadows leave the sky and mirrored scene in the water as bright as around them."),
 		WATER_BOOL("ShaderWaterSoftShadows", m_shaderWaterSoftShadows, 1,
