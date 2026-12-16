@@ -69,6 +69,7 @@
 #include "W3DDevice/GameClient/W3DSmaa.h"
 #include "W3DDevice/GameClient/W3DDistanceFog.h"
 #include "W3DDevice/GameClient/W3DHeadlight.h"
+#include "W3DDevice/GameClient/W3DFluidPools.h"
 #include "W3DDevice/GameClient/W3DPlanarMirror.h"
 #include "W3DDevice/GameClient/W3DAmbientOcclusion.h"
 #include "W3DDevice/GameClient/W3DDeferredLights.h"
@@ -242,6 +243,10 @@ W3DTerrainVisual::~W3DTerrainVisual()
 
 	delete TheW3DHeadlights;
 	TheW3DHeadlights = nullptr;
+#if RTS_ZEROHOUR
+	delete TheW3DFluidPools;
+	TheW3DFluidPools = nullptr;
+#endif
 
 	delete TheW3DPlanarMirrors;
 	TheW3DPlanarMirrors = nullptr;
@@ -322,6 +327,10 @@ void W3DTerrainVisual::init()
 		clock.mark("distance fog");
 		TheW3DHeadlights = NEW W3DHeadlightManager;
 		clock.mark("headlights");
+#if RTS_ZEROHOUR
+		TheW3DFluidPools = NEW W3DFluidPools;
+		clock.mark("fluid pools");
+#endif
 		TheW3DPlanarMirrors = NEW W3DPlanarMirrorManager;
 		clock.mark("planar mirrors");
 		TheW3DAmbientOcclusion = NEW W3DAmbientOcclusion;

@@ -337,6 +337,7 @@ public:
 
 	void tintAllColors( Color tintColor);
 	void tintColorsAllFrames( Color tintColor);
+	Real getPeakColor() const;	///< the brightest channel of any colour key
 
 	GameClientRandomVariable m_colorScale;								///< color coefficient
 
@@ -668,17 +669,29 @@ struct FlameShaderTuning
 };
 
 #if RTS_ZEROHOUR
+// Which liquid a ground system draws as, or none.
+enum FluidShaderType CPP_11(: Int)
+{
+	FLUID_SHADER_NO,
+	FLUID_SHADER_YES,				///< toxin, acid and the like
+	FLUID_SHADER_RADIATION,
+
+	FLUID_SHADER_COUNT
+};
+
+// Fluid pool settings. In an entry of its own a negative value, the default, takes the liquid's own.
 struct FluidShaderTuning
 {
 	FluidShaderTuning();
-	Real warp;
-	Real noiseSize;
-	Real speed;
-	Real body;
-	Real bubbles;
-	Real bubbleSize;
-	Real edge;
-	Real glow;
+	Real level;						///< how much of the particle's outline the pool fills
+	Real murkiness;				///< how little of the ground shows through
+	Real flow;						///< how fast the liquid moves
+	Real ripples;					///< height of the ripples
+	Real bubbling;				///< how many bubbles rise
+	Real foam;						///< froth at the shoreline
+	Real gloss;						///< strength of reflected sky and sun
+	Real light;						///< light the liquid gives off
+	Real particle;				///< how much of the particle texture's own look shows
 };
 #endif
 
@@ -723,10 +736,8 @@ public:
 	/// DisruptionShader and its settings, for sprites that bend the scene behind them.
 	const DisruptionShaderInfo &getDisruption() const { return m_disruption; }
 #if RTS_ZEROHOUR
-	Bool usesFluidShader() const { return m_fluidShader; }
-	Bool hasFluidTuning() const;
-	const FluidShaderTuning *peekFluidTuning() const { return &m_fluidTuning; }
-	static void resolveFluidTuning( const FluidShaderTuning *own, FluidShaderTuning &tuning );
+	FluidShaderType getFluidShader() const { return m_fluidShader; }
+	void resolveFluidTuning( FluidShaderTuning &tuning ) const;	///< the liquid's settings with this template's own on top
 	Bool shouldBloom() const { return m_bloom; }
 	Bool shouldCompensateBloomZoom() const { return m_bloomZoomCompensation; }
 #endif
@@ -759,7 +770,7 @@ protected:
 	Real											m_electricParticleScale;				///< negative takes GameData.ini's
 	DisruptionShaderInfo			m_disruption;
 #if RTS_ZEROHOUR
-	Bool m_fluidShader;
+	FluidShaderType m_fluidShader;
 	FluidShaderTuning m_fluidTuning;
 	Bool m_bloom;
 	Bool m_bloomZoomCompensation;

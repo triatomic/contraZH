@@ -105,6 +105,7 @@
 #include "W3DDevice/GameClient/W3DSmaa.h"
 #include "W3DDevice/GameClient/W3DDistanceFog.h"
 #include "W3DDevice/GameClient/W3DHeadlight.h"
+#include "W3DDevice/GameClient/W3DFluidPools.h"
 #include "W3DDevice/GameClient/W3DPlanarMirror.h"
 #include "W3DDevice/GameClient/W3DSoftParticles.h"
 #include "W3DDevice/GameClient/W3DAmbientOcclusion.h"
@@ -498,6 +499,12 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 	{
 		TheW3DHeadlights->ReleaseResources();
 	}
+#if RTS_ZEROHOUR
+	if (TheW3DFluidPools)
+	{
+		TheW3DFluidPools->ReleaseResources();
+	}
+#endif
 
 	if (TheW3DPlanarMirrors)
 	{

@@ -44,6 +44,7 @@
 #include "W3DDevice/GameClient/W3DDisruption.h"
 #include "W3DDevice/GameClient/W3DStorm.h"
 #include "W3DDevice/GameClient/W3DHeadlight.h"
+#include "W3DDevice/GameClient/W3DFluidPools.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/ww3d.h"
@@ -337,6 +338,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		DrawEntry entry;
 		entry.sys = sys;
 		entry.depth = 0.0f;
+		entry.pooled = FALSE;
 		if (backToFront)
 		{
 			// only the view Z row matters, and the row's translation is the same for every system
@@ -356,6 +358,9 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 				lastTextureName = textureName;
 			}
 			entry.texture = lastTexture;
+#if RTS_ZEROHOUR
+			entry.pooled = TheW3DFluidPools != nullptr && TheW3DFluidPools->takes(*sys) && TheW3DFluidPools->add(*sys, lastTexture.Peek());
+#endif
 		}
 		m_drawOrder.push_back(entry);
 	}
@@ -370,6 +375,17 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 	{
 		TheW3DHeadlights->render(rinfo);
 	}
+
+#if RTS_ZEROHOUR
+	// the pools lie on the ground, so the disruption and the haze bend them with it
+	if (TheW3DFluidPools != nullptr && !TheW3DFluidPools->render(rinfo, *m_terrainParticles, m_currentBoundingBox))
+	{
+		for (std::vector<DrawEntry>::iterator entry = m_drawOrder.begin(); entry != m_drawOrder.end(); ++entry)
+		{
+			entry->pooled = FALSE;
+		}
+	}
+#endif
 
 	// the disruption bends a copy of the scene taken before anything translucent draws, so its own art and all the rest stay crisp over it
 	const Bool hasFields = TheW3DDisruption != nullptr && TheW3DDisruption->update();
@@ -465,7 +481,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 }
 
 // Flame systems shade as fire in every pass but the haze, which draws only them. Cryo and electric systems shade
-// in every pass but the haze. Fluid wins over cryo, and flame over electric. A multiplied sprite has no light to shade.
+// in every pass but the haze. Fluid pools win over cryo, and flame over electric. A multiplied sprite has no light to shade.
 unsigned W3DParticleSystemManager::systemEffects(ParticleSystem &system, DrawPass pass)
 {
 	// Point groups never hand alpha-tested sprites to the hook, so the haze pass would draw them plain.
@@ -479,9 +495,9 @@ unsigned W3DParticleSystemManager::systemEffects(ParticleSystem &system, DrawPas
 		return system.getTemplate()->getDisruption().isOn() ? SoftParticleHookClass::EFFECT_DISRUPT : 0;
 	}
 #if RTS_ZEROHOUR
-	if (system.isUsingParticles() && system.getTemplate()->usesFluidShader() && TheW3DSoftParticles->fluidEnabled())
+	if (TheW3DFluidPools != nullptr && TheW3DFluidPools->takes(system))
 	{
-		return (pass == DRAW_HAZE) ? 0 : SoftParticleHookClass::EFFECT_FLUID;
+		return 0;
 	}
 #endif
 	if (TheW3DSoftParticles->cryoEnabled() && system.isCryo())
@@ -672,6 +688,19 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 			continue;
 		}
 
+		if (pass == DRAW_MAIN && entry->pooled)
+		{
+			for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
+			{
+				if (!p->isCulled())
+				{
+					m_onScreenParticleCount++;
+					m_fieldParticleCount += ( sys->getPriority() == AREA_EFFECT && sys->isFieldParticle() );
+				}
+			}
+			continue;
+		}
+
 		const unsigned effects = systemEffects(*sys, pass);
 		if ((pass == DRAW_HAZE || pass == DRAW_DISRUPT) && (effects == 0 || !sys->isUsingParticles()))
 		{
@@ -689,12 +718,6 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 		const ParticleSystemTemplate *tuning = (flameEffects && sys->getTemplate()->hasFlameTuning()) ? sys->getTemplate() : nullptr;
 		const void *effectData = (pass == DRAW_DISRUPT) ? static_cast<const void *>(&disruption) :
 			(tuning != nullptr) ? static_cast<const void *>(tuning->peekFlameTuning()) : nullptr;
-#if RTS_ZEROHOUR
-		if ((effects & SoftParticleHookClass::EFFECT_FLUID) != 0 && sys->getTemplate()->hasFluidTuning())
-		{
-			effectData = sys->getTemplate()->peekFluidTuning();
-		}
-#endif
 
 		// Handle smudge type particles
 		if (sys->isUsingSmudge())

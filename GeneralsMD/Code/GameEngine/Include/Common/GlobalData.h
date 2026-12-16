@@ -314,14 +314,6 @@ public:
 	Real m_flameBreakup;
 	Real m_flameNoiseSize;
 	Real m_flameRise;
-	Real m_fluidWarp;
-	Real m_fluidNoiseSize;
-	Real m_fluidSpeed;
-	Real m_fluidBody;
-	Real m_fluidBubbles;
-	Real m_fluidBubbleSize;
-	Real m_fluidEdge;
-	Real m_fluidGlow;
 	Real m_hazeBend;
 	Real m_hazeSize;
 	Real m_hazeLift;

@@ -40,6 +40,14 @@ namespace TerrainParticles
 	constexpr const Int MAX_FULL_RESOLUTION_CELLS = 160; // Larger footprints stop subdividing at coarser cells.
 
 	static_assert(MAX_VERTICES < INVALID_VERTEX, "Vertex indices must leave room for the INVALID_VERTEX sentinel value.");
+
+	/// A particle's square footprint, for W3DTerrainParticles::renderCover.
+	struct CoverPatch
+	{
+		Vector3 loc;
+		Real size;
+		UnsignedByte orientation;
+	};
 }
 
 class AABoxClass;
@@ -65,12 +73,15 @@ public:
 	               Int activePointCount = -1);
 	void setBoundingBox(const AABoxClass& worldBoundingBox);
 	void render(Real heightScale = 0.0f);
+	/// Draws the terrain under the patches with each cell once, however many patches lie over it.
+	void renderCover(const std::vector<TerrainParticles::CoverPatch>& patches);
 
 private:
 
 	struct ParticleContext;
 
 	void drawRegion(const WorldHeightMap& map, const ParticleContext& particle, const IRegion2D& bounds);
+	void drawCover(const WorldHeightMap& map, const ParticleContext& cover, const IRegion2D& bounds);
 	void drawQuad(const WorldHeightMap& map, const ParticleContext& particle, const IRegion2D& bounds);
 	UnsignedShort addVertex(const WorldHeightMap& map, const ParticleContext& particle, Int x, Int y);
 	void addTriangle(UnsignedShort a, UnsignedShort b, UnsignedShort c);
@@ -85,6 +96,7 @@ private:
 	std::array<UnsignedShort, TerrainParticles::MAX_INDICES> m_indexData;    ///< Indices defining the triangles of the current batch.
 	std::array<UnsignedByte, TerrainParticles::MAX_VERTICES> m_outcodes;    ///< UV outcodes indexed by batch vertex.
 	std::vector<UnsignedShort> m_vertexLookup;    ///< Map grid location to index in m_vertexData.
+	std::vector<UnsignedByte> m_coveredCells;    ///< Cells renderCover draws, row by row over the patches' joint bounds.
 	UnsignedShort m_numVertices;    ///< Number of vertices used in m_vertexData.
 	UnsignedShort m_numIndices;    ///< Number of indices used in m_indexData.
 

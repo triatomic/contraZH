@@ -773,10 +773,9 @@ light by texture alpha, so transparent texels emit no light. These changes affec
 
 ### Fluid particle shading
 
-`FluidShaders = Yes` enables fluid shading on particle systems that opt in with
-`FluidShader = Yes`. `No` restores their original sprites. The setting requires D3D9
-and shader model 2.0a. See [Fluid shading](contraZH-ParticleSystems.md#fluid-shading)
-for the tuning keys and acid, toxin and radiation examples.
+`FluidShaders = Yes` draws the particle systems that set `FluidShader = Yes` or `Radiation` as
+pools of liquid. `No` restores their original sprites. The setting requires D3D9 and shader
+model 3. See [Fluid shading](contraZH-ParticleSystems.md#fluid-shading) for the keys.
 
 ### Smooth unit motion
 

@@ -20,10 +20,10 @@ against the ground only, since a multisampled depth buffer cannot be read.
 
 # Fluid shading
 
-Particle systems can draw acid, toxin and radiation pools with flowing marbling, highlights,
-bubble rings and broken edges. `FluidShader = Yes` opts a system in; `FluidShaders = No` in
-`Options.ini` turns the shading off globally. Requires shader model 2.0a.
-See [Fluid shading](contraZH-ParticleSystems.md#fluid-shading) for the tuning keys and examples.
+Acid, toxin and radiation fields draw as pools of thin liquid with ripples, bubbles, froth and
+glints, over the ground they lie on. `FluidShader = Yes` or `Radiation` opts a particle system in;
+`FluidShaders = No` in `Options.ini` turns the shading off globally. Requires shader model 3.
+See [Fluid shading](contraZH-ParticleSystems.md#fluid-shading) for the keys and an example.
 
 # Flame shading
 

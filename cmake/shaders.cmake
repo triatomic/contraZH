@@ -314,7 +314,6 @@ rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_a main softparticlef
 rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_a main softparticleflameheight.pso  DEPTH=0 FLAME=1)
 rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_0 main particleflame.pso            SOFT=0 FLAME=1)
 rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_a main particleflameterrain.pso     SOFT=0 FLAME=1 TERRAIN=1)
-rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_a main particlefluid.pso            SOFT=0 FLUID=1)
 rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_0 main softparticleelectricdepth.pso   DEPTH=1 ELECTRIC=1)
 rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_0 main softparticleelectricheight.pso  DEPTH=0 ELECTRIC=1)
 rts_add_shader("${RTS_SHADER_DIR}/softparticle.hlsl"   ps_2_0 main particleelectric.pso            SOFT=0 ELECTRIC=1)
@@ -380,6 +379,10 @@ rts_add_shader("${RTS_SHADER_DIR}/storm.hlsl"          ps_3_0 mainPS stormgrain.
 # The grade runs past ps_2_0's 64 arithmetic slots.
 rts_add_shader("${RTS_SHADER_DIR}/colorlut.hlsl"       ps_2_a main colorlut.pso                 LUT=1)
 rts_add_shader("${RTS_SHADER_DIR}/colorlut.hlsl"       ps_2_a main colorgrade.pso               LUT=0)
+# The fluid field outgrows ps_2_0, and the surface reads its textures with tex2Dlod, which needs shader model 3.
+rts_add_shader("${RTS_SHADER_DIR}/fluid.hlsl"          ps_2_a main fluidfield.pso               PASS=0)
+rts_add_shader("${RTS_SHADER_DIR}/fluid.hlsl"          vs_3_0 mainVS fluidsurface.vso           PASS=1)
+rts_add_shader("${RTS_SHADER_DIR}/fluid.hlsl"          ps_3_0 mainPS fluidsurface.pso           PASS=1)
 # Headlights read the scene's depth with tex2Dlod, which needs shader model 3.
 rts_add_shader("${RTS_SHADER_DIR}/headlight.hlsl"      vs_3_0 mainVS headlightbeam.vso          POOL=0)
 rts_add_shader("${RTS_SHADER_DIR}/headlight.hlsl"      ps_3_0 mainPS headlightbeam.pso          POOL=0)

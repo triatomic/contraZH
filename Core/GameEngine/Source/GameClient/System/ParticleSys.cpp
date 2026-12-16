@@ -1002,6 +1002,17 @@ void ParticleSystemInfo::tintColorsAllFrames(Color tintColor)
 
 }
 
+Real ParticleSystemInfo::getPeakColor() const
+{
+	Real peak = 0.0f;
+	for (Int key = 0; key < MAX_KEYFRAMES; key++)
+	{
+		const RGBColor &color = m_colorKey[key].color;
+		peak = max(peak, max(color.red, max(color.green, color.blue)));
+	}
+	return peak;
+}
+
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
@@ -3237,6 +3248,19 @@ void ParticleSystem::loadPostProcess()
 // ParticleSystemTemplate /////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
+#if RTS_ZEROHOUR
+static const char *const FluidShaderNames[] =
+{
+	"No", "Yes", "Radiation", nullptr
+};
+static_assert(ARRAY_SIZE(FluidShaderNames) == FLUID_SHADER_COUNT + 1, "Incorrect array size");
+
+// Keys of the first fluid shader, still found in INI files but read by nothing.
+static void parseRetiredFluidKey( INI *, void *, void *, const void * )
+{
+}
+#endif
+
 // ------------------------------------------------------------------------------------------------
 /** INI parse data */
 // ------------------------------------------------------------------------------------------------
@@ -3341,15 +3365,24 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "LaserShader",				INI::parseIndexList, LaserShaderModeNames, offsetof( ParticleSystemTemplate, m_laserShader ) },
 	{ "CryoShader",					INI::parseIndexList, CryoShaderModeNames, offsetof( ParticleSystemTemplate, m_cryoShader ) },
 #if RTS_ZEROHOUR
-	{ "FluidShader", INI::parseBool, nullptr, offsetof( ParticleSystemTemplate, m_fluidShader ) },
-	{ "FluidWarp", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.warp ) },
-	{ "FluidNoiseSize", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.noiseSize ) },
-	{ "FluidSpeed", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.speed ) },
-	{ "FluidBody", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.body ) },
-	{ "FluidBubbles", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.bubbles ) },
-	{ "FluidBubbleSize", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.bubbleSize ) },
-	{ "FluidEdge", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.edge ) },
-	{ "FluidGlow", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.glow ) },
+	{ "FluidShader", INI::parseIndexList, FluidShaderNames, offsetof( ParticleSystemTemplate, m_fluidShader ) },
+	{ "FluidLevel", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.level ) },
+	{ "FluidMurkiness", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.murkiness ) },
+	{ "FluidFlow", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.flow ) },
+	{ "FluidRipples", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.ripples ) },
+	{ "FluidBubbling", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.bubbling ) },
+	{ "FluidFoam", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.foam ) },
+	{ "FluidGloss", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.gloss ) },
+	{ "FluidLight", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.light ) },
+	{ "FluidParticle", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.particle ) },
+	{ "FluidWarp", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidNoiseSize", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidSpeed", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidBody", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidBubbles", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidBubbleSize", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidEdge", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidGlow", parseRetiredFluidKey, nullptr, 0 },
 	{ "Bloom", INI::parseBool, nullptr, offsetof( ParticleSystemTemplate, m_bloom ) },
 	{ "BloomZoomCompensation", INI::parseBool, nullptr, offsetof( ParticleSystemTemplate, m_bloomZoomCompensation ) },
 #endif
@@ -3485,7 +3518,7 @@ ParticleSystemTemplate::ParticleSystemTemplate( const AsciiString &name ) :
 	m_cryoParticleScale = -1.0f;
 	m_electricParticleScale = -1.0f;
 #if RTS_ZEROHOUR
-	m_fluidShader = FALSE;
+	m_fluidShader = FLUID_SHADER_NO;
 	m_bloom = TRUE;
 	m_bloomZoomCompensation = FALSE;
 #endif
@@ -3501,29 +3534,24 @@ ParticleSystemTemplate::ParticleSystemTemplate( const AsciiString &name ) :
 // ------------------------------------------------------------------------------------------------
 #if RTS_ZEROHOUR
 FluidShaderTuning::FluidShaderTuning()
-	: warp(-1.0f), noiseSize(-1.0f), speed(-1.0f), body(-1.0f),
-	  bubbles(-1.0f), bubbleSize(-1.0f), edge(-1.0f), glow(-1.0f)
+	: level(-1.0f), murkiness(-1.0f), flow(-1.0f), ripples(-1.0f), bubbling(-1.0f),
+	  foam(-1.0f), gloss(-1.0f), light(-1.0f), particle(-1.0f)
 {
 }
 
-Bool ParticleSystemTemplate::hasFluidTuning() const
+void ParticleSystemTemplate::resolveFluidTuning( FluidShaderTuning &tuning ) const
 {
-	return m_fluidTuning.warp >= 0.0f || m_fluidTuning.noiseSize >= 0.0f ||
-		m_fluidTuning.speed >= 0.0f || m_fluidTuning.body >= 0.0f ||
-		m_fluidTuning.bubbles >= 0.0f || m_fluidTuning.bubbleSize >= 0.0f ||
-		m_fluidTuning.edge >= 0.0f || m_fluidTuning.glow >= 0.0f;
-}
-
-void ParticleSystemTemplate::resolveFluidTuning( const FluidShaderTuning *own, FluidShaderTuning &tuning )
-{
-	tuning.warp = (own != nullptr && own->warp >= 0.0f) ? own->warp : TheGlobalData->m_fluidWarp;
-	tuning.noiseSize = (own != nullptr && own->noiseSize >= 0.0f) ? own->noiseSize : TheGlobalData->m_fluidNoiseSize;
-	tuning.speed = (own != nullptr && own->speed >= 0.0f) ? own->speed : TheGlobalData->m_fluidSpeed;
-	tuning.body = (own != nullptr && own->body >= 0.0f) ? own->body : TheGlobalData->m_fluidBody;
-	tuning.bubbles = (own != nullptr && own->bubbles >= 0.0f) ? own->bubbles : TheGlobalData->m_fluidBubbles;
-	tuning.bubbleSize = (own != nullptr && own->bubbleSize >= 0.0f) ? own->bubbleSize : TheGlobalData->m_fluidBubbleSize;
-	tuning.edge = (own != nullptr && own->edge >= 0.0f) ? own->edge : TheGlobalData->m_fluidEdge;
-	tuning.glow = (own != nullptr && own->glow >= 0.0f) ? own->glow : TheGlobalData->m_fluidGlow;
+	const Bool radiation = m_fluidShader == FLUID_SHADER_RADIATION;
+	const FluidShaderTuning &own = m_fluidTuning;
+	tuning.level = (own.level >= 0.0f) ? own.level : 0.8f;
+	tuning.murkiness = (own.murkiness >= 0.0f) ? own.murkiness : (radiation ? 0.32f : 0.5f);
+	tuning.flow = (own.flow >= 0.0f) ? own.flow : (radiation ? 0.45f : 0.5f);
+	tuning.ripples = (own.ripples >= 0.0f) ? own.ripples : (radiation ? 0.5f : 0.55f);
+	tuning.bubbling = (own.bubbling >= 0.0f) ? own.bubbling : (radiation ? 0.2f : 0.45f);
+	tuning.foam = (own.foam >= 0.0f) ? own.foam : (radiation ? 0.15f : 0.45f);
+	tuning.gloss = (own.gloss >= 0.0f) ? own.gloss : (radiation ? 0.6f : 0.7f);
+	tuning.light = (own.light >= 0.0f) ? own.light : (radiation ? 0.4f : 0.35f);
+	tuning.particle = (own.particle >= 0.0f) ? own.particle : (radiation ? 0.6f : 0.58f);
 }
 #endif
 

@@ -45,9 +45,6 @@
 #ifndef BEAM
 #define BEAM 0
 #endif
-#ifndef FLUID
-#define FLUID 0
-#endif
 #ifndef TERRAIN
 #define TERRAIN 0
 #endif
@@ -70,14 +67,7 @@ float4 HeightMap   : register(c3);   // xy scale and zw offset from world xy to 
 float4 HeightDecode : register(c4);  // weights of the high and low height bytes
 #endif
 float4 Params      : register(c5);   // x = 1 / fade distance, y = 1 to fade colour too, z = 1 to fade towards white, w = sign of depth along the view
-#if FLUID
-float4 Fluid       : register(c6);   // x = flow travel, y = uv warp, z = world to noise scale, w = body contrast
-float4 FluidWorldX : register(c7);
-float4 FluidWorldY : register(c8);
-float4 FluidWorldZ : register(c9);
-float4 FluidShape  : register(c10);  // x = bubble brightness, y = world to bubble scale, z = edge breakup, w = glow
-float4 FluidTime   : register(c11);  // x = bubble cycles elapsed
-#elif FLAME
+#if FLAME
 float4 Flame       : register(c6);   // x = noise rise so far, y = texture warp, z = world to noise scale, w = heat gain
 float4 FlameWorldX : register(c7);   // camera space to world x, y and z, one row each
 float4 FlameWorldY : register(c8);
@@ -105,30 +95,8 @@ float4 CryoGlint : register(c9);   // rgb = glint colour times brightness, a = s
 
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
-// Fluid flow
-static const float FluidSideDrift = 0.3f;  // Sideways drift of the main flow layer as a share of its forward travel [percent]
-static const float FluidFineScale = 1.7f;  // Repeats of the finer flow layer per repeat of the main one. Higher makes finer detail
-static const float FluidSwirl = 0.4f;  // How far the main layer pushes the finer one about
-static const float FluidFineDriftX = 0.7f;  // Speed of the finer layer against the main flow, as a share of the flow's travel
-static const float FluidFineDriftY = 1.3f;  // Sideways speed of the finer layer, as a share of the flow's travel
-
-// Fluid body
-static const float FluidVeinSharpness = 12.0f;  // Higher makes the bright veins thinner
-static const float FluidVeinBrightness = 0.6f;  // Brightness of the veins
-static const float FluidBodyDark = 0.35f;  // Brightness of the liquid's darkest parts at full body contrast [percent]
-static const float FluidBodySwing = 0.9f;  // How much brighter than that its brightest parts are
-static const float FluidGlowFloor = 0.5f;  // Share of the glow that holds steady across the liquid [percent]
-static const float FluidGlowVeins = 0.5f;  // Extra glow along the veins
-static const float HotColorShare = 0.35f;  // Share of its own colour a hot spot of the liquid or a laser keeps. White takes the rest [rest HotWhiteShare]
+static const float HotColorShare = 0.35f;  // Share of its own colour a laser's hot spot keeps. White takes the rest [rest HotWhiteShare]
 static const float HotWhiteShare = 0.65f;  // The rest of 1 after HotColorShare
-
-// Fluid bubbles
-static const float BubbleRarity = 0.45f;  // Share of the cells that never hold a bubble [percent]
-static const float BubbleStartSize = 0.06f;  // Radius of a bubble as it appears, as a share of its cell [percent]
-static const float BubbleGrowth = 0.26f;  // How much that radius grows over the bubble's life
-static const float BubbleRimSharpness = 35.0f;  // Higher makes a thinner bubble rim
-static const float BubbleFillSharpness = 25.0f;  // Higher makes a harder edge on the dark inside of a bubble
-static const float BubbleShade = 0.45f;  // How much a bubble darkens the liquid inside it [percent]
 
 // Flame
 static const float FlameFineScale = 1.7f;  // Repeats of the second flicker layer per repeat of the first. Higher makes finer flicker
@@ -174,43 +142,7 @@ float4 main(PsIn input) : COLOR
     clip(min(input.TexCoord, 1.0f - input.TexCoord));
 #endif
 
-#if FLUID
-    float2 world = float2(dot(position, FluidWorldX), dot(position, FluidWorldY));
-    float2 field = world * Fluid.z;
-    float4 noiseA = tex2D(NoiseTexture, field - float2(Fluid.x, Fluid.x * FluidSideDrift));
-    float4 noiseB = tex2D(NoiseTexture, field * FluidFineScale + (noiseA.rg - 0.5f) * FluidSwirl + float2(Fluid.x * FluidFineDriftX, -Fluid.x * FluidFineDriftY));
-    float4 mask = tex2D(ParticleTexture, input.TexCoord);
-    float2 uv = saturate(input.TexCoord + (noiseA.rg + noiseB.gr - 1.0f) * Fluid.y);
-    float4 texel = tex2D(ParticleTexture, uv);
-    float4 color = texel * input.Diffuse;
-
-    // The unwarped mask keeps the liquid inside its particle footprint.
-    float coverage = lerp(mask.a, 1.0f, Params.y);
-    float footprint = max(mask.r, max(mask.g, mask.b)) * coverage;
-    float keep = saturate(1.0f + (footprint - noiseB.b) * FluidShape.z * 4.0f);
-    float vein = saturate(1.0f - abs(noiseA.b - noiseB.g) * FluidVeinSharpness);
-    float body = lerp(1.0f, FluidBodyDark + noiseB.r * FluidBodySwing, Fluid.w);
-
-    // Each world-fixed cell grows and fades one bubble at a different phase.
-    float2 cells = world * FluidShape.y;
-    float4 seed = tex2D(NoiseTexture, (floor(cells) * float2(17.0f, 29.0f) + 0.5f) / 64.0f);
-    float phase = frac(FluidTime.x + seed.b);
-    float2 local = frac(cells) - (0.35f + seed.rg * 0.3f);
-    float radius = BubbleStartSize + phase * BubbleGrowth;
-    float distance = length(local);
-    float ring = saturate(1.0f - abs(distance - radius) * BubbleRimSharpness);
-    float inside = saturate((radius - distance) * BubbleFillSharpness);
-    float life = phase * (1.0f - phase) * 4.0f;
-    float bubble = ring * life * step(BubbleRarity, seed.g) * FluidShape.x;
-
-    float peak = max(color.r, max(color.g, color.b));
-    float3 highlight = color.rgb * HotColorShare + peak * HotWhiteShare;
-    color.rgb = color.rgb * body * (1.0f - inside * life * saturate(FluidShape.x) * BubbleShade);
-    color.rgb += highlight * (vein * vein * FluidVeinBrightness + bubble);
-    color.rgb += texel.rgb * input.Diffuse.rgb * FluidShape.w * (FluidGlowFloor + noiseA.g + vein * FluidGlowVeins);
-    color.rgb *= footprint * lerp(1.0f, keep, Params.y);
-    color.a = mask.a * input.Diffuse.a * keep;
-#elif FLAME
+#if FLAME
     float3 flameWorld = float3(dot(position, FlameWorldX), dot(position, FlameWorldY), dot(position, FlameWorldZ));
 
     // Two upright slices through the field, so the pattern changes whichever way the camera faces.

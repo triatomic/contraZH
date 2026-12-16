@@ -148,6 +148,122 @@ void W3DTerrainParticles::render(Real heightScale)
 	restoreSettings();
 }
 
+void W3DTerrainParticles::renderCover(const std::vector<TerrainParticles::CoverPatch>& patches)
+{
+	const WorldHeightMap* map = TheTerrainRenderObject ? TheTerrainRenderObject->getMap() : nullptr;
+	if (patches.empty() || !map)
+		return;
+
+	std::vector<IRegion2D> patchBounds(patches.size());
+	ParticleContext cover;
+	Bool found = FALSE;
+	for (size_t i = 0; i < patches.size(); i++)
+	{
+		const Real angle = patches[i].orientation / 255.0f * WWMATH_TWO_PI;
+		const Real projectedRadius = patches[i].size * (fabsf(WWMath::Fast_Cos(angle)) + fabsf(WWMath::Fast_Sin(angle)));
+		patchBounds[i] = calcTerrainBounds(*map, patches[i].loc, projectedRadius);
+		const IRegion2D& bounds = patchBounds[i];
+		if (bounds.width() < 2 || bounds.height() < 2)
+			continue;
+
+		if (!found)
+		{
+			cover.bounds = bounds;
+			found = TRUE;
+			continue;
+		}
+		cover.bounds.lo.x = min(cover.bounds.lo.x, bounds.lo.x);
+		cover.bounds.lo.y = min(cover.bounds.lo.y, bounds.lo.y);
+		cover.bounds.hi.x = max(cover.bounds.hi.x, bounds.hi.x);
+		cover.bounds.hi.y = max(cover.bounds.hi.y, bounds.hi.y);
+	}
+	if (!found)
+		return;
+
+	const Int columns = cover.bounds.width() - 1;
+	m_coveredCells.assign(columns * (cover.bounds.height() - 1), 0);
+	for (size_t i = 0; i < patches.size(); i++)
+	{
+		const IRegion2D& bounds = patchBounds[i];
+		if (bounds.width() < 2 || bounds.height() < 2)
+			continue;
+
+		const Real angle = patches[i].orientation / 255.0f * WWMATH_TWO_PI;
+		const Real cosine = WWMath::Fast_Cos(angle);
+		const Real sine = WWMath::Fast_Sin(angle);
+		const Real reach = patches[i].size + MAP_XY_FACTOR * 0.75f; // Just over half a cell's diagonal.
+		for (Int y = bounds.lo.y; y < bounds.hi.y - 1; y++)
+		{
+			for (Int x = bounds.lo.x; x < bounds.hi.x - 1; x++)
+			{
+				const Real deltaX = (x + 0.5f) * MAP_XY_FACTOR - patches[i].loc.X;
+				const Real deltaY = (y + 0.5f) * MAP_XY_FACTOR - patches[i].loc.Y;
+				if (fabsf(cosine * deltaX - sine * deltaY) <= reach && fabsf(sine * deltaX + cosine * deltaY) <= reach)
+				{
+					m_coveredCells[(y - cover.bounds.lo.y) * columns + (x - cover.bounds.lo.x)] = 1;
+				}
+			}
+		}
+	}
+
+	// Wide enough that no vertex leaves the uv range, so no triangle is skipped.
+	cover.size = 1.0e6f;
+	cover.loc.Set(cover.bounds.lo.x * MAP_XY_FACTOR, cover.bounds.lo.y * MAP_XY_FACTOR, 0.0f);
+	cover.diffuse = 0xffffffff;
+	cover.heightOffset = 0.0f;
+	cover.cosine = 1.0f;
+	cover.sine = 0.0f;
+	cover.minCells = 1;
+
+	updateSettings();
+	resetVertexLookup(cover);
+	drawCover(*map, cover, cover.bounds);
+	flushBatch();
+	restoreSettings();
+}
+
+void W3DTerrainParticles::drawCover(const WorldHeightMap& map, const ParticleContext& cover, const IRegion2D& bounds)
+{
+	const Int sizeX = bounds.width() - 1;
+	const Int sizeY = bounds.height() - 1;
+	const Int columns = cover.bounds.width() - 1;
+	Int covered = 0;
+	for (Int y = bounds.lo.y; y < bounds.hi.y - 1; y++)
+	{
+		const UnsignedByte* row = &m_coveredCells[(y - cover.bounds.lo.y) * columns];
+		for (Int x = bounds.lo.x; x < bounds.hi.x - 1; x++)
+		{
+			covered += row[x - cover.bounds.lo.x];
+		}
+	}
+	if (covered == 0)
+		return;
+
+	if (covered == sizeX * sizeY)
+	{
+		drawRegion(map, cover, bounds);
+		return;
+	}
+
+	const Int halves[3] = { bounds.lo.x, bounds.lo.x + sizeX / 2, bounds.hi.x - 1 };
+	const Int rows[3] = { bounds.lo.y, bounds.lo.y + sizeY / 2, bounds.hi.y - 1 };
+	for (Int y = 0; y < 2; y++)
+	{
+		for (Int x = 0; x < 2; x++)
+		{
+			IRegion2D child;
+			child.lo.x = halves[x];
+			child.hi.x = halves[x + 1] + 1;
+			child.lo.y = rows[y];
+			child.hi.y = rows[y + 1] + 1;
+			if (child.width() > 1 && child.height() > 1)
+			{
+				drawCover(map, cover, child);
+			}
+		}
+	}
+}
+
 void W3DTerrainParticles::drawRegion(const WorldHeightMap& map, const ParticleContext& particle, const IRegion2D& bounds)
 {
 	const Int sizeX = bounds.width() - 1;

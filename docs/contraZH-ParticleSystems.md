@@ -65,67 +65,55 @@ End
 
 ## Fluid shading
 
-`FluidShader = Yes` shades a particle system as flowing liquid with marbling, highlights,
-growing bubble rings and broken edges. It defaults to `No` and takes precedence over cryo,
-flame and electric shading. The texture supplies the footprint and colour; particle colour
-keys and alpha still control tint and lifetime fading. Use a soft pool texture with
-`IsGroundAligned = Yes` for acid, toxin and radiation puddles.
+`FluidShader` draws a ground particle system as a pool of thin, runny liquid. The ground shows
+through, bent by ripples and tinted by depth. Bubbles rise and pop, froth gathers along parts of
+the shoreline, and the sky and sun glint on the surface. The particle texture still gives the pool
+its outline, and its bright parts drift in the liquid as glowing specks in the particle's colour.
 
-Requires the D3D9 build and shader model 2.0a. D3D8 and unsupported cards draw the original
-particles. `FluidShaders = No` in `Options.ini`, or `CONTRA_FLUIDSHADER=0` before launch,
-also restores the original appearance. The shader panel includes a fluid toggle.
+* `FluidShader = No` - (Default. Draws the plain particles.)
+* `FluidShader = Yes` - (Toxin, acid, oil and the like.)
+* `FluidShader = Radiation` - (A clearer, brighter liquid that glows and flashes at single points.)
 
-The FX tuner's `Fluid` tab previews all eight settings, loads textures, compares alpha and
-additive blending, and loads, saves or copies the global INI values. Its plain-pool switch
-disables shading in the preview. Enable `FluidShader = Yes` in the particle definition to
-use the effect in game. Cheat builds reload saved global values while a map runs.
+The system needs `IsGroundAligned = Yes` or `Conforming`, `Type = PARTICLE`, a texture, and
+`Shader = ADDITIVE` or `ALPHA`. Any other system draws as if `FluidShader` were `No`. A pool takes
+precedence over cryo, flame and electric shading.
 
-These keys work in `GameData.ini` and in a `ParticleSystem` block. A system overrides only
-the keys it supplies; omitted keys use the global defaults.
+These keys work in a `ParticleSystem` block. A key left out takes the value of the liquid.
 
-| Key | Default | Effect |
-| --- | --- | --- |
-| `FluidWarp` | `0.035` | Moves texture UVs with the currents, from 0 to 0.25 texture widths. |
-| `FluidNoiseSize` | `48` | Sets world units across one tile of current noise. |
-| `FluidSpeed` | `6` | Sets current travel in world units per second; 0 freezes animation. |
-| `FluidBody` | `0.6` | Sets marbling contrast from 0 to 1. |
-| `FluidBubbles` | `0.7` | Sets bubble brightness; 0 removes bubbles. |
-| `FluidBubbleSize` | `8` | Sets world units between bubble cells. |
-| `FluidEdge` | `0.3` | Breaks up the texture's visible fringe, from 0 to 1; 0 keeps it intact. |
-| `FluidGlow` | `0.2` | Adds brightness in the particle's own colour; 0 removes it. |
-
-Use nonnegative values. Noise and bubble sizes clamp to at least 0.01 world units.
-The pattern stays fixed in world XY while the camera moves, so overlapping particles with
-the same settings share currents and bubbles. Systems with local overrides batch separately.
-`ParticleSystemExtend` inherits the switch and tuning keys.
+| Key | `Yes` | `Radiation` | Effect |
+| --- | --- | --- | --- |
+| `FluidLevel` | `0.8` | `0.8` | How much of the particle's outline the pool fills, from 0 to 1. |
+| `FluidMurkiness` | `0.5` | `0.32` | How little of the ground shows through, from 0 to 1. |
+| `FluidFlow` | `0.5` | `0.45` | How fast the liquid moves. 0 leaves it almost still. |
+| `FluidRipples` | `0.55` | `0.5` | Height of the ripples. 0 is a flat surface. |
+| `FluidBubbling` | `0.45` | `0.2` | How many bubbles rise and pop. 0 draws none. |
+| `FluidFoam` | `0.45` | `0.15` | Froth along the shoreline. 0 draws none. |
+| `FluidGloss` | `0.7` | `0.6` | Strength of the sky and sun on the surface. |
+| `FluidLight` | `0.35` | `0.4` | Light the liquid gives off. It does not light the terrain around it. |
+| `FluidParticle` | `0.58` | `0.6` | How much of the particle texture's own look shows, from 0 to 1. |
 
 ```ini
-ParticleSystemExtend MyAcidPool ExistingPool
-  Shader = ALPHA
+ParticleSystemExtend MyRadiationPool ExistingPool
   IsGroundAligned = Yes
-  FluidShader = Yes
-  FluidSpeed = 10
-  FluidBubbles = 1
-  FluidBubbleSize = 4
-  FluidEdge = 0.5
+  FluidShader = Radiation
+  FluidFlow = 0.8
+  FluidLight = 0.6
 End
 ```
 
-Starting values for the three mockup styles follow. Set the yellow-green, dark emerald or
-lime tint through the texture and particle colour keys.
-
-| Style | FluidSpeed | FluidBody | FluidBubbles | FluidBubbleSize | FluidEdge | FluidGlow |
-| --- | --- | --- | --- | --- | --- | --- |
-| Acid | 10 | 0.4 | 1 | 4 | 0.5 | 0.1 |
-| Toxin | 2 | 0.9 | 0.6 | 14 | 0.2 | 0 |
-| Radiation | 5 | 0.5 | 1.2 | 10 | 0.35 | 0.8 |
-
-Both alpha-blended and additive sprites work. Alpha blending suits opaque sludge; additive
-blending suits luminous pools and can feed bloom. `FluidGlow` brightens the fluid itself;
-it does not light the surrounding terrain. Fluid particles keep their surface coverage
-instead of fading against scene depth, so ground pools remain visible.
-Streaks, volume particles, alpha-tested particles and multiplied particles keep their existing
-rendering. Terrain-conforming particles take fluid shading on the mesh that follows the ground.
+Notes:
+* The hue comes from the particle texture and colour keys. Brighter colour keys make stronger specks.
+* Overlapping particles add up to one pool with one shoreline. Systems also run together when they
+draw the same liquid with the same settings. Others draw over each other.
+* Colour keys that fade to black and falling alpha drain the pool.
+* The liquid lies on the terrain, with or without `ConformToTerrain`. A system that does not conform
+and lies more than 12 units above the terrain, as on a bridge, keeps its plain particles.
+* `ParticleSystemExtend` inherits the switch and the keys.
+* Bloom takes its glow from the plain particles.
+* It requires the D3D9 build, shader model 3 and a card that blends into float targets. Others draw the
+plain particles, as do `FluidShaders = No` in `Options.ini` and `CONTRA_FLUIDSHADER=0` before launch.
+* The keys of the first fluid shader are still accepted but do nothing. They are `FluidWarp`,
+`FluidNoiseSize`, `FluidSpeed`, `FluidBody`, `FluidBubbles`, `FluidBubbleSize`, `FluidEdge` and `FluidGlow`.
 
 ## D3D9 billboard rendering
 
@@ -149,7 +137,7 @@ Notes:
 * `IsGroundAligned = Conforming` (TheSuperHackers' form) turns terrain conforming on without `ConformToTerrain`.
 * Flat ground becomes one quad; only uneven ground is meshed cell by cell.
 * Only the part on screen is meshed. Past 160 cells per side the mesh stops at coarser cells.
-* Fluid, flame, electric and cryo shaders shade the terrain mesh. Flame heat haze and disruption
+* Flame, electric and cryo shaders shade the terrain mesh, and fluid pools always follow the ground. Flame heat haze and disruption
 also follow the mesh, and cryo and electric particle-scale settings change its footprint.
 * Ground meshes retain their surface coverage instead of soft-fading against the terrain they follow.
 * Flame and electric terrain shaders require shader model 2.0a and keep warped edges inside the
