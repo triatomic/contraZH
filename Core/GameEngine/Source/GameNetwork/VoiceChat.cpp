@@ -477,7 +477,11 @@ static Bool nextPeerFrame(VoicePeer &peer, Short *pcm, UnsignedInt now)
 	if (started)
 	{
 		opus_decoder_ctl(peer.decoder, OPUS_RESET_STATE);
-		peer.loudFrames = 0;
+		// A gap in the packets starts a new spurt too, and a name that still shows must not blink off.
+		if (now - peer.lastSpeechMs >= TALKING_SHOWN_MS)
+		{
+			peer.loudFrames = 0;
+		}
 	}
 
 	Int samples = 0;
