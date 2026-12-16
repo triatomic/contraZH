@@ -213,6 +213,8 @@ public:
 	virtual Bool isSpecialAbility() const override { return true; }
 	virtual Bool isSpecialPower() const override { return false; }
 	virtual Bool isActive() const override { return m_active; }
+	virtual Real getPresentationRange(const SpecialPowerTemplate *power) const override { return getSpecialAbilityUpdateModuleData()->m_specialPowerTemplate == power ? getSpecialAbilityUpdateModuleData()->m_startAbilityRange : 0.0f; }
+	virtual Bool getActivityProgress(UnitActivityInfo &activity) const override;
 	virtual Bool doesSpecialPowerHaveOverridableDestinationActive() const override { return false; } //Is it active now?
 	virtual Bool doesSpecialPowerHaveOverridableDestination() const override { return false; }	//Does it have it, even if it's not active?
 	virtual void setSpecialPowerOverridableDestination( const Coord3D *loc ) override {}

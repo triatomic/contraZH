@@ -32,6 +32,7 @@
 #include "Common/Module.h"
 #include "Common/GameType.h"
 #include "Lib/BaseType.h"
+#include "GameLogic/UnitActivity.h"
 #include <vector>
 
 //-------------------------------------------------------------------------------------------------
@@ -45,6 +46,8 @@ public:
 	virtual Bool isSpecialAbility() const = 0;
 	virtual Bool isSpecialPower() const = 0;
 	virtual Bool isActive() const = 0;
+	virtual Real getPresentationRange(const SpecialPowerTemplate *power) const { return 0.0f; }
+	virtual Bool getActivityProgress(UnitActivityInfo &activity) const { return FALSE; }
 	virtual CommandOption getCommandOption() const = 0;
 	virtual Bool doesSpecialPowerHaveOverridableDestinationActive() const = 0; //Is it active now?
 	virtual Bool doesSpecialPowerHaveOverridableDestination() const = 0;	//Does it have it, even if it's not active?

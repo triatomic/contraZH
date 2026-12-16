@@ -1167,6 +1167,8 @@ protected:
 	VideoStreamInterface*				m_cameoVideoStream;///< Video stream;
 
 	// Network Latency Counter
+	void drawActiveAbility();
+	DisplayString *m_activeAbilityTimer;
 	DisplayString *							m_networkLatencyString;
 	AsciiString									m_networkLatencyFont;
 	Int													m_networkLatencyPointSize;

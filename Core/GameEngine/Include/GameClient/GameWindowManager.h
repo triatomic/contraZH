@@ -283,6 +283,7 @@ public:
 	virtual Int winRelease( GameWindow *window );  ///< release mouse capture
 	virtual GameWindow *winGetCapture();  ///< current mouse capture settings
 
+	Bool hasModalWindow() const { return m_modalHead != nullptr; }
 	virtual Int winSetModal( GameWindow *window );  ///< put at top of modal stack
 	virtual Int winUnsetModal( GameWindow *window );  ///< take window off the modal stack from anywhere in the stack
 

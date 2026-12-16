@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show the remaining active ability time for the focused unit
+
+Show the current special ability icon, progress and remaining seconds for a selected owned unit. Capture, hacking, charge placement, teleport, battle-plan transitions and the particle cannon report their own module timers. Stop, deselection and menus clear the display. Capture ends on ownership transfer.

@@ -951,3 +951,32 @@ void BattlePlanUpdate::loadPostProcess()
 	UpdateModule::loadPostProcess();
 
 }
+
+Bool BattlePlanUpdate::getActivityProgress(UnitActivityInfo &activity) const
+{
+	const BattlePlanUpdateModuleData *data = getBattlePlanUpdateModuleData();
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if (m_invalidSettings || m_nextReadyFrame <= now || m_status == TRANSITIONSTATUS_ACTIVE)
+	{
+		return FALSE;
+	}
+	UnsignedInt duration = data->m_transitionIdleFrames;
+	if (m_status != TRANSITIONSTATUS_IDLE)
+	{
+		switch (m_currentPlan)
+		{
+			case PLANSTATUS_BOMBARDMENT:
+				duration = data->m_bombardmentPlanAnimationFrames;
+				break;
+			case PLANSTATUS_HOLDTHELINE:
+				duration = data->m_holdTheLinePlanAnimationFrames;
+				break;
+			case PLANSTATUS_SEARCHANDDESTROY:
+				duration = data->m_searchAndDestroyPlanAnimationFrames;
+				break;
+			default:
+				return FALSE;
+		}
+	}
+	return activity.set(m_nextReadyFrame - now, duration, "Changing plan", data->m_specialPowerTemplate, getCommandOption());
+}
