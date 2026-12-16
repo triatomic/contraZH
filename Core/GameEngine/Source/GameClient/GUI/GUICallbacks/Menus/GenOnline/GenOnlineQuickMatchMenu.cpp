@@ -31,6 +31,7 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameClient/GenOnlineMenus.h"
+#include "GameClient/GenOnlineFeedbackDialog.h"
 #include "GameClient/GenOnlineUserSection.h"
 
 #include "Common/GameEngine.h"
@@ -77,10 +78,22 @@
 //#define PERF_TEST
 static LogClass s_perfLog("QMPerf.txt");
 static Bool s_inQM = FALSE;
+
 #define PERF_LOG(x) s_perfLog.log x
 #else // DEBUG_LOGGING
 #define PERF_LOG(x)
 #endif // DEBUG_LOGGING
+
+// The ladder list belongs to the stats interface, which a sign out shuts down while the menu can still be open.
+static const LadderInfo *quickMatchLadderByIndex( Int index )
+{
+	return TheLadderList != nullptr ? TheLadderList->findLadderByIndex( index ) : nullptr;
+}
+
+static const LadderInfo *quickMatchLadder( const AsciiString &addr, UnsignedShort port )
+{
+	return TheLadderList != nullptr ? TheLadderList->findLadder( addr, port ) : nullptr;
+}
 
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
@@ -123,6 +136,10 @@ static uint64_t s_quickMatchMenuGeneration = 0;
 static DisplayString *s_queueValue = nullptr;
 static DisplayString *s_queueLabel = nullptr;
 static Int s_queuePlayers = -1;
+// The queue count reads like the other fields of its row: the label band of the ladder label above the box band of the ladder box.
+static Int s_queueLabelHeight = 0;
+static Color s_queueLabelColor = 0;
+static Color s_queueValueColor = 0;
 static UnsignedInt s_nextQueuePoll = 0;
 constexpr UnsignedInt QUEUE_POLL_MS = 10000;
 
@@ -155,7 +172,32 @@ static void drawQueue(GameWindow *window, WinInstanceData *)
 	Int left, top, width, height;
 	window->winGetScreenPosition(&left, &top);
 	window->winGetSize(&width, &height);
-	GenOnlineDrawCountStat(s_queueValue, s_queueLabel, s_queuePlayers, UnicodeString(L"IN QUEUE"), left, top, left + width, top + height);
+	if (s_queueLabelHeight <= 0 || s_queueLabelHeight >= height || s_queueLabel->getFont() == nullptr || s_queueValue->getFont() == nullptr)
+	{
+		GenOnlineDrawCountStat(s_queueValue, s_queueLabel, s_queuePlayers, UnicodeString(L"IN QUEUE"), left, top, left + width, top + height);
+		return;
+	}
+
+	UnicodeString label = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchInQueue", L"In Queue:");
+	UnicodeString value;
+	if (s_queuePlayers < 0)
+		value = UnicodeString(L"...");
+	else if (s_queuePlayers == 1)
+		value = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchQueueOne", L"1 player");
+	else
+		value.format(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOQuickMatchQueueMany", L"%d players").str(), s_queuePlayers);
+	if (s_queueLabel->getText().compare(label) != 0)
+		s_queueLabel->setText(label);
+	if (s_queueValue->getText().compare(value) != 0)
+		s_queueValue->setText(value);
+
+	// The insets are the ones the label and box of the ladder draw their text with.
+	const Int boxTop = top + s_queueLabelHeight;
+	const Int boxHeight = height - s_queueLabelHeight;
+	const Int labelTop = top + (s_queueLabelHeight - s_queueLabel->getFont()->height) / 2;
+	const Int valueTop = boxTop + (boxHeight - s_queueValue->getFont()->height) / 2;
+	s_queueLabel->draw(left + GameWindowManager::winScaleLayoutSize(5), labelTop, s_queueLabelColor, GameMakeColor(0, 0, 0, 255));
+	s_queueValue->draw(left + GameWindowManager::winScaleLayoutSize(7), valueTop, s_queueValueColor, GameMakeColor(0, 0, 0, 255));
 }
 
 static void pollQueue()
@@ -202,7 +244,6 @@ static Bool raiseMessageBoxes = false;
 static Bool isInInit = FALSE;
 static const Image *selectedImage = nullptr;
 static const Image *unselectedImage = nullptr;
-static const Image *mapHoverPreview = nullptr;
 static GameWinDrawFunc mapListboxPreviewFunc = nullptr;
 
 static bool isPopulatingLadderBox = false;
@@ -307,10 +348,61 @@ static void hideOptionsGadgets(Bool doIt)
 			comboBoxLadder->winHide(doIt);
 		if (comboBoxDisabledLadder)
 			comboBoxDisabledLadder->winHide(doIt);
+		// Max Ping and Max Disconnects reach no matchmaking request, so they stay out of the screen.
 		if (comboBoxMaxPing)
-			comboBoxMaxPing->winHide(doIt);
+			comboBoxMaxPing->winHide(TRUE);
 		if (comboBoxMaxDisconnects)
-			comboBoxMaxDisconnects->winHide(doIt);
+			comboBoxMaxDisconnects->winHide(TRUE);
+	}
+}
+
+// The row of Max Ping and Max Disconnects holds the ladder over their two columns and the queue count in the ladder's own
+// column, which leaves the place of the queue count in the bottom row to Send feedback.
+static void arrangeLadderRow()
+{
+	auto find = [](const char *name) { return TheWindowManager->winGetWindowFromId(parentWOLQuickMatch, TheNameKeyGenerator->nameToKey(name)); };
+	GameWindow *pingLabel = find("WOLQuickMatchMenu.wnd:StaticTextMaxPing");
+	GameWindow *pingCombo = find("WOLQuickMatchMenu.wnd:ComboBoxMaxPing");
+	GameWindow *disconnectsLabel = find("WOLQuickMatchMenu.wnd:StaticTextMaxDisconnects");
+	GameWindow *disconnectsCombo = find("WOLQuickMatchMenu.wnd:ComboBoxMaxDisconnects");
+	GameWindow *ladderLabel = find("WOLQuickMatchMenu.wnd:StaticTextLadder");
+	GameWindow *ladderCombo = find("WOLQuickMatchMenu.wnd:ComboBoxLadder");
+	GameWindow *queue = find("WOLQuickMatchMenu.wnd:StaticTextQueue");
+	if (!pingLabel || !pingCombo || !disconnectsLabel || !disconnectsCombo || !ladderLabel || !ladderCombo || !queue)
+		return;
+	for (GameWindow *window : { pingLabel, pingCombo, disconnectsLabel, disconnectsCombo })
+		window->winHide(TRUE);
+
+	// The queue count takes the screen rectangle the ladder label and box had.
+	Int labelX, labelY, comboX, comboY, ladderWidth, comboHeight, unused;
+	ladderLabel->winGetScreenPosition(&labelX, &labelY);
+	ladderCombo->winGetScreenPosition(&comboX, &comboY);
+	ladderCombo->winGetSize(&ladderWidth, &comboHeight);
+	Int parentX = 0, parentY = 0;
+	if (GameWindow *queueParent = queue->winGetParent())
+		queueParent->winGetScreenPosition(&parentX, &parentY);
+	queue->winSetPosition(labelX - parentX, labelY - parentY);
+	queue->winSetSize(ladderWidth, comboY + comboHeight - labelY);
+	s_queueLabelHeight = comboY - labelY;
+	s_queueLabelColor = ladderLabel->winGetEnabledTextColor();
+	s_queueValueColor = GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255));
+	if (s_queueLabel != nullptr && ladderLabel->winGetFont() != nullptr)
+		s_queueLabel->setFont(ladderLabel->winGetFont());
+	if (s_queueValue != nullptr && ladderCombo->winGetFont() != nullptr)
+		s_queueValue->setFont(ladderCombo->winGetFont());
+
+	// The ladder runs from the first column to the end of the second.
+	Int x, y, width, height;
+	disconnectsCombo->winGetPosition(&x, &y);
+	disconnectsCombo->winGetSize(&width, &height);
+	const Int right = x + width;
+	for (const auto &pair : { std::make_pair(ladderLabel, pingLabel), std::make_pair(ladderCombo, pingCombo) })
+	{
+		Int fromX, fromY, toHeight;
+		pair.second->winGetPosition(&fromX, &fromY);
+		pair.second->winGetSize(&unused, &toHeight);
+		pair.first->winSetPosition(fromX, fromY);
+		pair.first->winSetSize(right - fromX, toHeight);
 	}
 }
 
@@ -373,29 +465,15 @@ void GenOnlineUpdateMapHoverPreview(GameWindow* window, WinInstanceData* instDat
 	listboxMapSelect->winGetScreenPosition(&listboxX, &listboxY);
 	listboxMapSelect->winGetSize(&listboxW, &listboxH);
 
-	// mouse is outside the listbox?
+	// The card hides itself once the mouse leaves the list.
 	if (mouseX < listboxX || mouseX > listboxX + listboxW || mouseY < listboxY || mouseY > listboxY + listboxH)
 		return;
 
 	Int hoveredRow, col;
 	GadgetListBoxGetEntryBasedOnXY(listboxMapSelect, mouseX, mouseY, hoveredRow, col);
 	const MapMetaData* mapData = (const MapMetaData*)GadgetListBoxGetItemData(listboxMapSelect, hoveredRow, 1);
-	mapHoverPreview = mapData ? getMapPreviewImage(mapData->m_fileName) : nullptr;
-
-	if (mapHoverPreview == nullptr)
-		return;
-
-	Real wScale = TheDisplay->getWidth() / (Real)DEFAULT_DISPLAY_WIDTH;
-	Real hScale = TheDisplay->getHeight() / (Real)DEFAULT_DISPLAY_HEIGHT;
-	Real scale = (wScale + hScale) * 0.5f;
-	Int  previewSize = (Int)(50 * scale);
-	Int  offset = (Int)(6 * scale);
-	// The preview follows the cursor like a tooltip, right of it or left of it at the screen edge.
-	Int  previewX = mouseX + 3 * offset;
-	if (previewX + previewSize > (Int)TheDisplay->getWidth())
-		previewX = mouseX - 3 * offset - previewSize;
-	Int  previewY = (std::max)(0, (std::min)(mouseY - (previewSize / 2), (Int)TheDisplay->getHeight() - previewSize));
-	TheWindowManager->winDrawImage(mapHoverPreview, previewX, previewY, previewX + previewSize, previewY + previewSize);
+	// The map shows in a hover card like the players and games of the other screens.
+	GenOnlineShowMapCard(mapData != nullptr ? mapData->m_fileName : AsciiString::TheEmptyString, listboxX, listboxY, listboxX + listboxW, listboxY + listboxH);
 }
 
 void GenOnlineUpdateQuickMatchStartButton()
@@ -407,7 +485,7 @@ void GenOnlineUpdateQuickMatchStartButton()
 	Int selected;
 	GadgetComboBoxGetSelectedPos( comboBoxLadder, &selected );
 	index = (Int)(intptr_t)GadgetComboBoxGetItemData( comboBoxLadder, selected );
-	const LadderInfo *li = TheLadderList->findLadderByIndex( index );
+	const LadderInfo *li = quickMatchLadderByIndex( index );
 	if (li)
 	{
 		buttonStart->winEnable(TRUE);
@@ -549,7 +627,7 @@ void GenOnlineHandleQMLadderSelection(Int ladderID)
 		return;
 	}
 
-	const LadderInfo *info = TheLadderList->findLadderByIndex(ladderID);
+	const LadderInfo *info = quickMatchLadderByIndex(ladderID);
 	if (!info)
 	{
 		pref.setLastLadder(AsciiString::TheEmptyString, 0);
@@ -619,7 +697,7 @@ static const LadderInfo * getLadderInfo()
 	Int selected;
 	GadgetComboBoxGetSelectedPos( comboBoxLadder, &selected );
 	index = (Int)(intptr_t)GadgetComboBoxGetItemData( comboBoxLadder, selected );
-	const LadderInfo *li = TheLadderList->findLadderByIndex( index );
+	const LadderInfo *li = quickMatchLadderByIndex( index );
 	return li;
 }
 
@@ -648,7 +726,7 @@ void GenOnlinePopulateQMLadderComboBox()
 	Int selectedPos = 0;
 	AsciiString lastLadderAddr = pref.getLastLadderAddr();
 	UnsignedShort lastLadderPort = pref.getLastLadderPort();
-	const LadderInfo *info = TheLadderList->findLadder( lastLadderAddr, lastLadderPort );
+	const LadderInfo *info = quickMatchLadder( lastLadderAddr, lastLadderPort );
 	if (isValidLadder(info))
 	{
 		usedLadders.insert(info);
@@ -674,7 +752,7 @@ void GenOnlinePopulateQMLadderComboBox()
 		UnsignedShort port = cit->second.port;
 		if (addr == lastLadderAddr && port == lastLadderPort)
 			continue;
-		const LadderInfo *info = TheLadderList->findLadder( addr, port );
+		const LadderInfo *info = quickMatchLadder( addr, port );
 		if (isValidLadder(info) && usedLadders.find(info) == usedLadders.end())
 		{
 			usedLadders.insert(info);
@@ -761,7 +839,7 @@ static void populateQuickMatchMapSelectListbox( QuickMatchPreferences& pref )
 	Int selected;
 	GadgetComboBoxGetSelectedPos( comboBoxLadder, &selected );
 	index = (Int)(intptr_t)GadgetComboBoxGetItemData( comboBoxLadder, selected );
-	const LadderInfo *li = TheLadderList->findLadderByIndex( index );
+	const LadderInfo *li = quickMatchLadderByIndex( index );
 	//listboxMapSelect->winEnable( li == nullptr || li->randomMaps == FALSE );
 
 	// GO does this differently (and does it above)
@@ -945,7 +1023,7 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 	comboBoxSide = TheWindowManager->winGetWindowFromId( parentWOLQuickMatch, comboBoxSideID );
 	comboBoxColor = TheWindowManager->winGetWindowFromId( parentWOLQuickMatch, comboBoxColorID );
 
-	if (TheLadderList->getStandardLadders()->empty() &&
+	if (TheLadderList == nullptr || TheLadderList->getStandardLadders()->empty() &&
 		TheLadderList->getSpecialLadders()->empty() &&
 		TheLadderList->getLocalLadders()->empty())
 	{
@@ -1427,6 +1505,7 @@ void GenOnlineQuickMatchMenuInit( WindowLayout *layout, void *userData )
 	s_nextQueuePoll = 0;
 	if (GameWindow *queueWindow = TheWindowManager->winGetWindowFromId(parentWOLQuickMatch, NAMEKEY("WOLQuickMatchMenu.wnd:StaticTextQueue")))
 		queueWindow->winSetDrawFunc(drawQueue);
+	arrangeLadderRow();
 
     // Update the communicator button anytime we get notifications
     GenOnlineSocialInterface* pSocialInterface = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
@@ -1531,7 +1610,7 @@ void GenOnlineQuickMatchMenuShutdown( WindowLayout *layout, void *userData )
 		listboxMapSelect->winSetDrawFunc(mapListboxPreviewFunc);
 
 	mapListboxPreviewFunc = nullptr;
-	mapHoverPreview = nullptr;
+	GenOnlineHidePlayerCard();
 	listboxMapSelect = nullptr;
 
 	parentWOLQuickMatch = nullptr;
@@ -1618,6 +1697,8 @@ static const char* getMessageString(Int t)
 //-------------------------------------------------------------------------------------------------
 void GenOnlineQuickMatchMenuUpdate( WindowLayout * layout, void *userData)
 {
+	// Send feedback takes the place in the bottom row that the queue count left.
+	GenOnlineUpdateMenuFeedbackButton(buttonStart, buttonBack, 2, 3);
     // need to exit?
     if (GenOnlineServicesManager::GetInstance() != nullptr && GenOnlineServicesManager::GetInstance()->IsPendingFullTeardown())
     {
@@ -1801,7 +1882,7 @@ WindowMsgHandledType GenOnlineQuickMatchMenuSystem( GameWindow *window, Unsigned
 						else if (ladderID > 0)
 						{
 							// ladder selected - disable buttons
-							const LadderInfo *li = TheLadderList->findLadderByIndex(ladderID);
+							const LadderInfo *li = quickMatchLadderByIndex(ladderID);
 							if (li)
 								GadgetComboBoxSetSelectedPos(comboBoxNumPlayers, li->playersPerTeam-1);
 							else
@@ -1836,6 +1917,11 @@ WindowMsgHandledType GenOnlineQuickMatchMenuSystem( GameWindow *window, Unsigned
 				GameWindow *control = (GameWindow *)mData1;
 				Int controlID = control->winGetWindowId();
 				static NameKeyType buttonOptionsID = NAMEKEY("WOLQuickMatchMenu.wnd:ButtonOptions");
+				if (GenOnlineIsMenuFeedbackButton(control))
+				{
+					GenOnlineOpenFeedbackDialog();
+					break;
+				}
 
 				if ( controlID == buttonStopID )
 				{

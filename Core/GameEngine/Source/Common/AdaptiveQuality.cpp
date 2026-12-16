@@ -342,6 +342,12 @@ void AdaptiveQuality::startMatch()
 {
 	m_inMatch = TRUE;
 	m_model.reset();
+	// a match starts at full quality whatever the last one left applied
+	TheWritableGlobalData->m_adaptiveQualityLevel = 0;
+	if (TheGameLODManager != nullptr)
+	{
+		TheGameLODManager->setAdaptiveParticleLevel(0);
+	}
 	m_matchStart = now();
 	m_secondStart = m_matchStart;
 	memset(m_hist, 0, sizeof(m_hist));
@@ -391,6 +397,7 @@ void AdaptiveQuality::closeSecond(long long t)
 	AdaptiveSecond s = {};
 	s.frames = m_frames;
 	s.over = m_over;
+	s.deadlineMs = (float)m_lastDeadlineMs;
 	if (m_frames > 0)
 	{
 		const unsigned t50 = (m_frames - 1) / 2;
@@ -498,7 +505,7 @@ Bool AdaptiveQuality::getOverlay(AdaptiveQualityOverlay& out) const
 	out.p95Ms = m_lastP95Ms;
 	out.cpuMs = (float)m_lastCpuMs;
 	out.presentMs = (float)m_lastPresentMs;
-	out.stepDownP50Ms = (float)AdaptiveQualityTuning::values().stepDownP50Ms;
+	out.stepDownP50Ms = (float)AdaptiveQualityTuning::stepDownP50LimitMs(m_lastDeadlineMs);
 	out.stepUpP95Ms = (float)AdaptiveQualityTuning::values().stepUpP95Ms;
 	out.deadlineMs = (float)m_lastDeadlineMs;
 	out.deadlineKind = m_deadlineKind;

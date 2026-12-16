@@ -231,6 +231,10 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "END_WAYPOINTS",														GameMessage::MSG_META_END_WAYPOINTS },
 	{ "BEGIN_PREFER_SELECTION",										GameMessage::MSG_META_BEGIN_PREFER_SELECTION },
 	{ "END_PREFER_SELECTION",											GameMessage::MSG_META_END_PREFER_SELECTION },
+#if defined(GENONLINE)
+	{ "BEGIN_PING_WHEEL",											GameMessage::MSG_META_BEGIN_PING_WHEEL },
+	{ "END_PING_WHEEL",												GameMessage::MSG_META_END_PING_WHEEL },
+#endif
 
 	{ "TAKE_SCREENSHOT",													GameMessage::MSG_META_TAKE_SCREENSHOT },
 	{ "TAKE_SCREENSHOT_PNG",											GameMessage::MSG_META_TAKE_SCREENSHOT_PNG },
@@ -307,6 +311,8 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "CHEAT_TOGGLE_SHADER_PANEL", GameMessage::MSG_CHEAT_TOGGLE_SHADER_PANEL },
 #endif
 	{ "CHEAT_RELOAD_SHADERS",									  GameMessage::MSG_CHEAT_RELOAD_SHADERS },
+	{ "CHEAT_SHOW_VRAM",										  GameMessage::MSG_CHEAT_SHOW_VRAM },
+	{ "CHEAT_LOG_LARGEST_TEXTURES",							  GameMessage::MSG_CHEAT_LOG_LARGEST_TEXTURES },
 	{ "CHEAT_COPY_OBJECT_NAME",								  GameMessage::MSG_CHEAT_COPY_OBJECT_NAME },
 	{ "CHEAT_PATHFIND_LOG_ON",									  GameMessage::MSG_CHEAT_PATHFIND_LOG_ON },
 	{ "CHEAT_PATHFIND_LOG_OFF",									  GameMessage::MSG_CHEAT_PATHFIND_LOG_OFF },
@@ -1093,12 +1099,12 @@ void MetaMap::generateMetaMap()
 		if (map->m_key == MK_NONE)
 		{
 			map->m_key = key.key;
-			map->m_transition = DOWN;
+			map->m_transition = key.transition;
 			map->m_modState = key.modState;
 			map->m_usableIn = key.usableIn;
 			map->m_category = CATEGORY_GO;
 
-			// Insert and Shift+F10 stay with the communicator and the network stats, ` with Contra's Special Powers button, and the power keys move the control bar toggle to Shift+F9.
+			// Insert and Shift+F10 stay with the communicator and the network stats, Caps Lock with reverse move, and the power keys move the control bar toggle to Shift+F9.
 			if (key.meta == GameMessage::MSG_META_TOGGLE_QUICK_OPTIONS)
 			{
 				map->m_modState = SHIFT;
@@ -1113,6 +1119,12 @@ void MetaMap::generateMetaMap()
 			else if (key.meta == GameMessage::MSG_META_TOGGLE_ALL_INTERFACE)
 			{
 				map->m_modState = CTRL;
+			}
+			else if (key.meta == GameMessage::MSG_META_BEGIN_PING_WHEEL || key.meta == GameMessage::MSG_META_END_PING_WHEEL)
+			{
+				// Plain ` is the hotkey of Contra's Special Powers button, which also takes Shift+` with grid hotkeys on.
+				map->m_key = MK_TICK;
+				map->m_modState = ALT;
 			}
 		}
 	}
@@ -1415,6 +1427,25 @@ void MetaMap::generateMetaMap()
 		if (map->m_key == MK_NONE)
 		{
 			map->m_key = MK_F10;
+			map->m_transition = DOWN;
+			map->m_modState = SHIFT_CTRL;
+			map->m_usableIn = (CommandUsableInType)(COMMANDUSABLE_GAME | COMMANDUSABLE_OBSERVER);
+		}
+	}
+	{
+		// The video memory overlay and the list of the largest textures. Both keys are unbound in the engine defaults and in Contra's maps.
+		MetaMapRec *map = TheMetaMap->getMetaMapRec(GameMessage::MSG_CHEAT_SHOW_VRAM);
+		if (map->m_key == MK_NONE)
+		{
+			map->m_key = MK_F11;
+			map->m_transition = DOWN;
+			map->m_modState = SHIFT_CTRL;
+			map->m_usableIn = (CommandUsableInType)(COMMANDUSABLE_GAME | COMMANDUSABLE_OBSERVER);
+		}
+		map = TheMetaMap->getMetaMapRec(GameMessage::MSG_CHEAT_LOG_LARGEST_TEXTURES);
+		if (map->m_key == MK_NONE)
+		{
+			map->m_key = MK_F12;
 			map->m_transition = DOWN;
 			map->m_modState = SHIFT_CTRL;
 			map->m_usableIn = (CommandUsableInType)(COMMANDUSABLE_GAME | COMMANDUSABLE_OBSERVER);

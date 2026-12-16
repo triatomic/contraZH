@@ -4121,6 +4121,26 @@ void Weapon::preFireWeapon(const Object* source, const Coord3D* pos)
 	}
 }
 
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+void Weapon::preFireWeaponFromFrame( const Object *source, const Object *victim, const Coord3D *pos, UnsignedInt startFrame )
+{
+	const Int delay = getPreAttackDelay( source, victim );
+	if( victim == nullptr && pos != nullptr )
+	{
+		preFireWeapon( source, pos );
+	}
+	else
+	{
+		preFireWeapon( source, victim );
+	}
+	if( delay > 0 )
+	{
+		setPreAttackFinishedFrame( startFrame + delay );
+	}
+}
+
+#endif
 //-------------------------------------------------------------------------------------------------
 Bool Weapon::fireWeapon(const Object *source, Object *target, ObjectID* projectileID)
 {

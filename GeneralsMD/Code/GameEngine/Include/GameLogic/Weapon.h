@@ -686,6 +686,9 @@ public:
 	void fireProjectileDetonationWeapon(const Object *source, const Coord3D* pos, WeaponBonusConditionFlags extraBonusFlags, Bool inflictDamage = TRUE );
 
 	void preFireWeapon( const Object *source, const Object *victim );
+#if defined(GENONLINE)
+	void preFireWeaponFromFrame( const Object *source, const Object *victim, const Coord3D *pos, UnsignedInt startFrame );	///< as preFireWeapon with the delay counted from startFrame
+#endif
 
 	void preFireWeapon(const Object* source, const Coord3D* pos);
 

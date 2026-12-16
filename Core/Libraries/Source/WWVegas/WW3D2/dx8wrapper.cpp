@@ -68,6 +68,7 @@
 #include "render2d.h"
 #include "sortingrenderer.h"
 #include "shaderdrawcounter.h"
+#include "vramtracker.h"
 #include "shattersystem.h"
 #include "light.h"
 #include "assetmgr.h"
@@ -748,6 +749,7 @@ bool DX8Wrapper::Create_Device()
 
 	dbgHelpGuard.deactivate();
 
+	VramTrackerClass::Attach_Device();
 	Create_Scene_Target();
 	Apply_Frame_Latency();
 	Update_VSync_Refresh_Rate();
@@ -884,6 +886,7 @@ void DX8Wrapper::Release_Device()
 {
 	if (D3DDevice) {
 		ShaderDrawCounterClass::Release_Device();
+		VramTrackerClass::Release_Device();
 
 #if defined(GENONLINE)
 		if (!DeviceResetFailed)
@@ -2078,6 +2081,7 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 
 	if (flip_frames) {
 		ShaderDrawCounterClass::End_Frame();
+		VramTrackerClass::End_Frame();
 		DX8_Assert();
 		HRESULT hr;
 #if defined(BUILD_WITH_D3D9)
@@ -3166,6 +3170,7 @@ void DX8Wrapper::Create_Scene_Target()
 			Create_Scene_Depth_Texture(_PresentParameters.BackBufferWidth, _PresentParameters.BackBufferHeight);
 			return;
 		}
+		VramTrackerClass::Set_Label(SceneRenderTarget, "supersampled scene");
 		Bind_Scene_Target();
 		RENDER_LOG(("Rendering to a %ux%u supersampled scene target, %d%%", width, height, (int)(SuperSampleScale * 100.0f + 0.5f)));
 		return;
@@ -3199,6 +3204,8 @@ void DX8Wrapper::Create_Scene_Target()
 		return;
 	}
 
+	VramTrackerClass::Set_Label(SceneRenderTarget, "MSAA scene");
+	VramTrackerClass::Set_Label(SceneDepthBuffer, "MSAA scene depth");
 	DX8CALL(SetRenderTarget(0, SceneRenderTarget));
 	DX8CALL(SetDepthStencilSurface(SceneDepthBuffer));
 	CurrentViewportValid = false;
@@ -3229,6 +3236,7 @@ void DX8Wrapper::Create_Scene_Depth_Texture(unsigned width, unsigned height)
 		D3DUSAGE_DEPTHSTENCIL, intz, D3DPOOL_DEFAULT, &SceneDepthTexture, nullptr), hr);
 	if (SUCCEEDED(hr))
 	{
+		VramTrackerClass::Set_Label(SceneDepthTexture, "scene depth");
 		hr = SceneDepthTexture->GetSurfaceLevel(0, &SceneDepthBuffer);
 	}
 	if (FAILED(hr))
@@ -3579,8 +3587,6 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_ZTexture
 	}
 
 	DX8_ErrorCode(ret);
-
-	texture->AddRef(); // don't release this texture
 
 	// Just return the texture, no reduction
 	// allowed for render targets.

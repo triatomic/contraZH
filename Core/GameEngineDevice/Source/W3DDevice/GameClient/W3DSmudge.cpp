@@ -41,6 +41,7 @@
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/sortingrenderer.h"
+#include "WW3D2/vramtracker.h"
 
 
 SmudgeManager *TheSmudgeManager=nullptr;
@@ -103,6 +104,7 @@ void W3DSmudgeManager::ReAcquireResources()
 	REF_PTR_RELEASE(surface);
 
 	m_backgroundTexture = MSGNEW("TextureClass") TextureClass(surface_desc.Width,surface_desc.Height,surface_desc.Format,MIP_LEVELS_1,TextureClass::POOL_DEFAULT, true);
+	VramTrackerClass::Set_Label(m_backgroundTexture->Peek_D3D_Texture(), "heat smudges");
 
 	m_backBufferWidth = surface_desc.Width;
 	m_backBufferHeight = surface_desc.Height;

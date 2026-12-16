@@ -64,6 +64,10 @@
 
 #include <Utility/algorithm_adapter.h>
 
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlinePlayableArea.h"
+
+#endif
 
 // GLOBALS ////////////////////////////////////////////////////////////////////////////////////////
 TerrainLogic *TheTerrainLogic = nullptr;
@@ -1219,6 +1223,11 @@ void TerrainLogic::update()
 	// bridge damage states have not changed this frame now
 	m_bridgeDamageStatesChanged = false;
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 13/12/2026 Aircraft stay inside the playable area of a map.
+	GenOnlinePlayableArea::update();
+
+#endif
 	// update any water tables that we need to
 	if( m_numWaterToUpdate )
 	{

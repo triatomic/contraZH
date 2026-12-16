@@ -504,6 +504,11 @@ void StartPressed()
 
 void LANEnableStartButton(Bool enabled)
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 15/12/2026 The LAN game resets its accepts while the options menu is closed, during map select among others.
+	if (buttonStart == nullptr || buttonSelectMap == nullptr)
+		return;
+#endif
 	buttonStart->winEnable(enabled);
 	buttonSelectMap->winEnable(enabled);
 }
@@ -1161,6 +1166,8 @@ void InitLanGameGadgets()
 #if defined(GENONLINE)
 	GenOnlineStartingCashSetup(comboBoxStartingCash);
 	s_startingCashFocused = FALSE;
+	// GenOnline @bugfix arcticdolphin 15/12/2026 The column headings and the starting cash label take the look of the lobby section labels as on the skirmish and online setups.
+	GenOnlineStyleSetupHeadings( parentLanGameOptions, "LanGameOptionsMenu.wnd" );
 	checkBoxAllowObservers = TheWindowManager->winGetWindowFromId( parentLanGameOptions, TheNameKeyGenerator->nameToKey( "LanGameOptionsMenu.wnd:CheckBoxAllowObservers" ) );
 	if ( checkBoxAllowObservers != nullptr )
 	{
@@ -2029,6 +2036,11 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
 						if (controlID == buttonMapStartPositionID[i])
 						{
 							LANGameInfo *game = TheLAN->GetMyGame();
+#if defined(GENONLINE)
+							// GenOnline @bugfix arcticdolphin 14/12/2026 A click on a start position after the player left the game has no game to read.
+							if (game == nullptr)
+								break;
+#endif
 							Int playerIdxInPos = -1;
 #if defined(GENONLINE)
 							for (Int j=0; j<lanSlots(); ++j)
@@ -2088,6 +2100,11 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
 				if (controlID == buttonMapStartPositionID[i])
 				{
 					LANGameInfo *game = TheLAN->GetMyGame();
+#if defined(GENONLINE)
+					// GenOnline @bugfix arcticdolphin 14/12/2026 A click on a start position after the player left the game has no game to read.
+					if (game == nullptr)
+						break;
+#endif
 					Int playerIdxInPos = -1;
 #if defined(GENONLINE)
 					for (Int j=0; j<lanSlots(); ++j)

@@ -217,6 +217,27 @@ closest, patch, move-away, attack, safe, ground), zone screen refusals, blocked 
 shoved off invalid cells, and leaked cell records returned to the pool. The file explains each field in its header. The first start in a session
 replaces the file, later starts append.
 
+## Video memory
+
+`Shift + Ctrl + F11` shows what the game holds in video memory, refreshed twice a second. Direct3D 9
+builds only.
+
+| Line | Meaning |
+|---|---|
+| VRAM | Video memory the process uses now, and the budget Windows gives it. Needs Windows 10. |
+| Shared memory | Main memory the graphics card reads for the process. |
+| textures to index buffers | Size and number of the live Direct3D resources of each kind. |
+| swap chain | Back buffers and their depth buffer, worked out from the display settings. |
+| tracked | Sum of the lines above it. |
+| untracked | The process total with shared memory, less the tracked sum. Holds driver memory, shaders and padding. It can go below zero while Windows has resources moved out. |
+| system copies | Textures and surfaces in main memory, which use the game's address space and no video memory. |
+
+Cheat builds also write these totals to `d3d9render.txt` once a minute, with the overlay on or off.
+
+`Shift + Ctrl + F12` writes the 20 largest textures, render targets and depth buffers to the same file,
+each with its size, dimensions, mip levels, samples, format and kind. Textures loaded from a file show
+its name, and the main engine-made ones, such as the shadow map and the terrain, show what they are for.
+
 ## Other cheat hotkeys
 
 * ``Shift + Ctrl + ` `` - (Toggles instant build for human players. When enabled, also gives the
@@ -235,6 +256,10 @@ CommandMapDemo.ini. `CHEAT_SHOW_SHADER_DRAWS` in CommandMap.ini)
 spawner and Cheats tabs. `CHEAT_TOGGLE_SHADER_PANEL` in CommandMap.ini)
 * `Shift + Ctrl + F10` - (Loads every shader again, for [editing shaders](#editing-shaders) while the
 game runs. `CHEAT_RELOAD_SHADERS` in CommandMap.ini)
+* `Shift + Ctrl + F11` - (D3D9 only. Shows the [video memory](#video-memory) use by category at the
+left edge. `CHEAT_SHOW_VRAM` in CommandMap.ini)
+* `Shift + Ctrl + F12` - (D3D9 only. Writes the 20 largest textures to `d3d9render.txt`.
+`CHEAT_LOG_LARGEST_TEXTURES` in CommandMap.ini)
 * `Alt + V` - (Copies the template (INI) name of the selected objects to the clipboard, one per
 line with duplicates folded, and confirms with a message. `CHEAT_COPY_OBJECT_NAME` in CommandMap.ini)
 

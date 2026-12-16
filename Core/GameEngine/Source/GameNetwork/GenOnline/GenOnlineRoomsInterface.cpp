@@ -10,6 +10,7 @@
 #include "Common/LocalApiLive.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeBadges.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeChatTranslations.h"
 #include "GameNetwork/GenOnline/json.hpp"
 #include "GameNetwork/PeerTransport/PeerRouteLabel.h"
 #include "../GenOnlineInit.h"
@@ -487,7 +488,7 @@ void WebSocket::RecoverHubSession(const GenOnlineRealtime::SessionRecovery& reco
 	GenOnlineAuthInterface* pAuth = GenOnlineServicesManager::GetInterface<GenOnlineAuthInterface>();
 	if (pAuth == nullptr)
 	{
-		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::AUTH_FAILED);
+		GenOnlineServicesManager::RequestFullTeardown(EGOTearDownReason::AUTH_FAILED);
 		return;
 	}
 	// The service closes with auth.revoked after a logout of this client, which already tears the session down.
@@ -552,7 +553,7 @@ void WebSocket::OnHubDisconnected(GenOnlineRealtime::DisconnectAction action, co
 		if (m_bHubSessionRecoveryTried)
 		{
 			EndReconnect();
-			GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::AUTH_FAILED);
+			GenOnlineServicesManager::RequestFullTeardown(EGOTearDownReason::AUTH_FAILED);
 			break;
 		}
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] Connection closed with %s, renewing the session", reason.c_str());
@@ -575,7 +576,7 @@ void WebSocket::OnHubDisconnected(GenOnlineRealtime::DisconnectAction action, co
 			HandleModerationKick(std::string());
 			break;
 		}
-		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(reason == "moderation.banned" ? EGOTearDownReason::MODERATION_BAN : EGOTearDownReason::LOST_CONNECTION);
+		GenOnlineServicesManager::RequestFullTeardown(reason == "moderation.banned" ? EGOTearDownReason::MODERATION_BAN : EGOTearDownReason::LOST_CONNECTION);
 		break;
 	}
 }
@@ -801,7 +802,7 @@ void WebSocket::FailConnectionSetup()
 	}
 	else
 	{
-		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::LOST_CONNECTION);
+		GenOnlineServicesManager::RequestFullTeardown(EGOTearDownReason::LOST_CONNECTION);
 	}
 }
 
@@ -1195,7 +1196,7 @@ void WebSocket::UpdateReconnect()
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] No connection after %lld ms of reconnecting, signing out", static_cast<long long>(currTime - m_firstLostAt));
 		EndReconnect();
-		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::LOST_CONNECTION);
+		GenOnlineServicesManager::RequestFullTeardown(EGOTearDownReason::LOST_CONNECTION);
 		return;
 	}
 
@@ -1225,7 +1226,7 @@ void WebSocket::Tick()
 		m_fnWebsocketConnectedCallback = nullptr;
 		m_firstConnectStarted = -1;
 		EndReconnect();
-		GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::LOST_CONNECTION);
+		GenOnlineServicesManager::RequestFullTeardown(EGOTearDownReason::LOST_CONNECTION);
 	}
 	UpdateReconnect();
 	PollConnectionSetup();
@@ -1300,7 +1301,7 @@ void WebSocket::Tick()
                         else // give up immediately
                         {
                             NetworkLog(ELogVerbosity::LOG_RELEASE, "Going to teardown (initial connect)");
-                            GenOnlineServicesManager::GetInstance()->SetPendingFullTeardown(EGOTearDownReason::LOST_CONNECTION);
+                            GenOnlineServicesManager::RequestFullTeardown(EGOTearDownReason::LOST_CONNECTION);
                             m_bConnected = false;
                         }
                     }
@@ -1864,6 +1865,18 @@ void GenOnlineRoomsInterface::OnRealtimeMessageDelete(const GenOnlineRealtime::M
 	}
 }
 
+void GenOnlineRoomsInterface::OnRealtimeMessageTranslation(const GenOnlineRealtime::MessageTranslationEvent& event)
+{
+	if (!GenOnlineServicesManager::Settings.Chat_ReplaceWithTranslation())
+	{
+		return;
+	}
+	if (std::optional<GenOnlineRealtime::ChannelChatLine> line = m_ChannelChat.Translated(event.channel_id, event.message_id, GenOnlineRealtime::ChatTranslationStore::Plain(event.translation)))
+	{
+		ShowRoomChatLine(*line);
+	}
+}
+
 static bool ShellChatShown()
 {
 	return TheShell != nullptr && TheShell->isShellActive() && (TheGenOnlineGame == nullptr || !TheGenOnlineGame->isGameInProgress());
@@ -1940,12 +1953,15 @@ void GenOnlineRoomsInterface::ShowRoomChatLine(const GenOnlineRealtime::ChannelC
 		GenOnlineApplyRoomChatColor(parts, color, GameSpyColor[GSCOLOR_CHAT_NORMAL], GOUIColor(GOUICOLOR_TEXT, GameMakeColor(255, 255, 255, 255)));
 	}
 	const UnicodeString unicodeStr = GenOnlineChatLine(parts);
-	// A deleted message keeps its line and shows a placeholder instead of the content.
-	if (message.IsDeleted())
+	// A deleted message keeps its line and shows a placeholder instead of the content, and a translated one its English text.
+	if (message.IsDeleted() || line.translated)
 	{
+		// The translated icon draws in the indent at the start of the line.
+		UnicodeString shownStr = line.translated ? GenOnlineTranslatedLineIndent() : UnicodeString::TheEmptyString;
+		shownStr.concat(unicodeStr);
 		if (m_OnChatMessageReplacedCallback != nullptr)
 		{
-			m_OnChatMessageReplacedCallback(unicodeStr, color, line.key);
+			m_OnChatMessageReplacedCallback(shownStr, color, line.key);
 		}
 		return;
 	}

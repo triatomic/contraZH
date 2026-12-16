@@ -71,8 +71,29 @@ void Keyboard::createStreamMessages()
 	if( TheMessageStream == nullptr )
 		return;
 
+#if !defined(GENONLINE)
 	KeyboardIO *key = getFirstKey();
+#endif
 	GameMessage *msg = nullptr;
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 15/12/2026 Keys held through a load screen reach the game first, in the order they came.
+	for( const KeyboardIO &held : m_heldKeys )
+	{
+		if( BitIsSet( held.state, KEY_STATE_DOWN ) )
+			msg = TheMessageStream->appendMessage( GameMessage::MSG_RAW_KEY_DOWN );
+		else if( BitIsSet( held.state, KEY_STATE_UP ) )
+			msg = TheMessageStream->appendMessage( GameMessage::MSG_RAW_KEY_UP );
+		else
+			continue;
+		if( msg )
+		{
+			msg->appendIntegerArgument( held.key );
+			msg->appendIntegerArgument( held.state );
+		}
+	}
+	m_heldKeys.clear();
+	KeyboardIO *key = getFirstKey();
+#endif
 	while( key->key != KEY_NONE )
 	{
 
@@ -870,6 +891,21 @@ void Keyboard::emitModifierKeyUps() const
 //-------------------------------------------------------------------------------------------------
 /** get the first key in our current state of the keyboard */
 //-------------------------------------------------------------------------------------------------
+#if defined(GENONLINE)
+void Keyboard::holdUnusedKeys()
+{
+	for( KeyboardIO *key = getFirstKey(); key->key != KEY_NONE; ++key )
+	{
+		if( key->status == KeyboardIO::STATUS_USED )
+			continue;
+		// the device buffer the keys came from holds this many, so a held list never needs more
+		if( m_heldKeys.size() < NUM_KEYS )
+			m_heldKeys.push_back( *key );
+		key->setUsed();
+	}
+}
+
+#endif
 KeyboardIO *Keyboard::getFirstKey()
 {
 	return &m_keys[ 0 ];

@@ -91,6 +91,7 @@
 #include "WW3D2/dx8polygonrenderer.h"
 #include "WW3D2/matpass.h"
 #include "WW3D2/texture.h"
+#include "WW3D2/vramtracker.h"
 #include "WWLib/ffactory.h"
 #include "WWMath/aabox.h"
 #include <vector>
@@ -6592,12 +6593,17 @@ Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *ar
 		}
 	}
 	const DWORD usage = mipmapped ? (D3DUSAGE_RENDERTARGET | D3DUSAGE_AUTOGENMIPMAP) : D3DUSAGE_RENDERTARGET;
+	const Bool created = copy == nullptr;
 	if (copy == nullptr &&
 		FAILED(device->CreateTexture(targetDesc.Width, targetDesc.Height, mipmapped ? 0 : 1, usage, targetDesc.Format, D3DPOOL_DEFAULT, &copy, nullptr)))
 	{
 		copy = nullptr;
 		target->Release();
 		return FALSE;
+	}
+	if (created)
+	{
+		VramTrackerClass::Set_Label(copy, "scene copy");
 	}
 
 	// StretchRect also resolves a multisampled target, but only as a whole.
@@ -6646,6 +6652,7 @@ Bool W3DShaderManager::acquireTargets(Int count, UnsignedInt width, UnsignedInt 
 			releaseTargets(count, textures, surfaces);
 			return FALSE;
 		}
+		VramTrackerClass::Set_Label(textures[i], "screen effect");
 	}
 	return TRUE;
 #else

@@ -157,13 +157,25 @@ UpdateSleepTime CheckpointUpdate::update()
 		// THis method is more accidental than above, but it works for an unimportant thing like checkpoint
 		Real radius = geom.getMinorRadius();
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 16/12/2026 The gate radius steps by 0.333 per base frame.
+		const Real step = 0.333f / (Real)LOGICFRAMES_PER_BASEFRAME;
+#endif
 		if ( open )
 		{
+#if defined(GENONLINE)
+			if ( radius > 0 ) geom.setMinorRadius( radius - step );
+#else
 			if ( radius > 0 ) geom.setMinorRadius( radius - 0.333f );
+#endif
 		}
 		else //closed
 		{
+#if defined(GENONLINE)
+			if ( radius < m_maxMinorRadius ) geom.setMinorRadius( radius + step );
+#else
 			if ( radius < m_maxMinorRadius ) geom.setMinorRadius( radius + 0.333f );
+#endif
 		}
 
 

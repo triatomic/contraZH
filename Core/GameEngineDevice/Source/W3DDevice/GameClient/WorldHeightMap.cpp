@@ -53,6 +53,7 @@
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
 #include "WW3D2/ddsfile.h"
+#include "WW3D2/vramtracker.h"
 
 #include "Common/file.h"
 
@@ -2629,6 +2630,7 @@ TextureClass *WorldHeightMap::getTerrainTexture()
 #endif
 		m_terrainTex = MSGNEW("WorldHeightMap_getTerrainTexture") TerrainTextureClass(pow2Height);
 		m_terrainTexHeight = m_terrainTex->update(this);
+		VramTrackerClass::Set_Label(m_terrainTex->Peek_D3D_Texture(), "terrain tiles");
 		DEBUG_LOG(("Base tex height %d", pow2Height));
 		REF_PTR_RELEASE(m_alphaTerrainTex);
 		m_alphaTerrainTex = MSGNEW("WorldHeightMap_getTerrainTexture") AlphaTerrainTextureClass(m_terrainTex);
@@ -2640,6 +2642,7 @@ TextureClass *WorldHeightMap::getTerrainTexture()
 		REF_PTR_RELEASE(m_alphaEdgeTex);
 		m_alphaEdgeTex = MSGNEW("WorldHeightMap_getTerrainTexture") AlphaEdgeTextureClass(pow2Height);
 		m_alphaEdgeHeight = m_alphaEdgeTex->update(this);
+		VramTrackerClass::Set_Label(m_alphaEdgeTex->Peek_D3D_Texture(), "terrain edges");
 
 		//Generate lookup table for determining triangle order in each terrain cell.
 		//Not the best place to put this but getAlphaUVData() requires a valid terrain
@@ -2906,6 +2909,7 @@ TextureClass *WorldHeightMap::getTerrainEmissiveTexture()
 	{
 		getTerrainTexture();
 		m_terrainEmissiveTex = MSGNEW("WorldHeightMap_getTerrainEmissiveTexture") TerrainEmissiveTextureClass(m_terrainTexHeight);
+		VramTrackerClass::Set_Label(m_terrainEmissiveTex->Peek_D3D_Texture(), "terrain emissive");
 		if (!m_terrainEmissiveTex->update(this, m_terrainEmissiveScale))
 		{
 			REF_PTR_RELEASE(m_terrainEmissiveTex);
@@ -2923,6 +2927,7 @@ TextureClass *WorldHeightMap::getTerrainNormalTexture()
 		// Placing the tiles in the colour texture also places them for this one.
 		getTerrainTexture();
 		m_terrainNormalTex = MSGNEW("WorldHeightMap_getTerrainNormalTexture") TerrainNormalTextureClass(m_terrainTexHeight);
+		VramTrackerClass::Set_Label(m_terrainNormalTex->Peek_D3D_Texture(), "terrain normals");
 		const Bool built = m_terrainNormalTex->update(this);
 
 		Int withNormals = 0;
@@ -2952,6 +2957,7 @@ TextureClass *WorldHeightMap::getTerrainHeightTexture()
 		// Placing the tiles in the colour texture also places them for this one.
 		getTerrainTexture();
 		m_terrainHeightTex = MSGNEW("WorldHeightMap_getTerrainHeightTexture") TerrainHeightTextureClass(m_terrainTexHeight);
+		VramTrackerClass::Set_Label(m_terrainHeightTex->Peek_D3D_Texture(), "terrain heights");
 		const Bool built = m_terrainHeightTex->update(this);
 
 		Int authored = 0;

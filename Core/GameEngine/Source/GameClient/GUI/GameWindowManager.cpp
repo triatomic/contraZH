@@ -702,7 +702,11 @@ void GameWindowManager::windowHiding( GameWindow *window )
 
 	// if this is the captor, it shall no longer be
 	if( m_mouseCaptor == window )
+#if defined(GENONLINE)
+		winRelease( window );
+#else
 		winCapture( nullptr );
+#endif
 
 	//
 	// since hiding a parent will also hide the children, when a parent

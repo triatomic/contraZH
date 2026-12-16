@@ -37,6 +37,7 @@
 #include "WW3D2/camera.h"
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/dx8caps.h"
+#include "WW3D2/vramtracker.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 
 W3DBloom *TheW3DBloom = nullptr;
@@ -73,6 +74,7 @@ static ShaderClass makeQuadShader(ShaderClass::DstBlendFuncType dstBlend)
 static TextureClass *createTarget(Int width, Int height, WW3DFormat format)
 {
 	TextureClass *target = MSGNEW("TextureClass") TextureClass(width, height, format, MIP_LEVELS_1, TextureClass::POOL_DEFAULT, true);
+	VramTrackerClass::Set_Label(target->Peek_D3D_Texture(), "bloom");
 	if (target->Peek_D3D_Texture() == nullptr)
 	{
 		REF_PTR_RELEASE(target);

@@ -492,6 +492,8 @@ W3DDisplay::W3DDisplay()
 	for (i = 0; i < ShaderDrawCounterClass::MAX_LINES; i++)
 		m_shaderDrawStrings[i] = nullptr;
 	m_shaderDrawRefreshTime = 0;
+	m_vramString = nullptr;
+	m_vramRefreshTime = 0;
 
 	m_historyOffset = 0;
 	m_historyCount = 1;
@@ -541,6 +543,12 @@ W3DDisplay::~W3DDisplay()
 		{
 			TheDisplayStringManager->freeDisplayString(m_shaderDrawStrings[i]);
 		}
+	}
+
+	if (m_vramString)
+	{
+		TheDisplayStringManager->freeDisplayString(m_vramString);
+		m_vramString = nullptr;
 	}
 
 	releaseImageTextures();
@@ -601,6 +609,11 @@ inline Bool isResolutionSupported(const ResolutionDescClass &res)
 /*Return number of screen modes supported by the current device*/
 Int W3DDisplay::getDisplayModeCount()
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 15/12/2026 A machine without a Direct3D device has no modes to list.
+	if (WW3D::Get_Render_Device_Count() <= 0)
+		return 0;
+#endif
 	const RenderDeviceDescClass &devDesc=WW3D::Get_Render_Device_Desc(0);
 	const DynamicVectorClass <ResolutionDescClass> &resolutions=devDesc.Enumerate_Resolutions();
 
@@ -633,6 +646,10 @@ Int W3DDisplay::getDisplayModeCount()
 void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth)
 {
 	Int numResolutions=0;
+#if defined(GENONLINE)
+	if (WW3D::Get_Render_Device_Count() <= 0)
+		return;
+#endif
 	const RenderDeviceDescClass &devDesc=WW3D::Get_Render_Device_Desc(0);
 	const DynamicVectorClass <ResolutionDescClass> &resolutions=devDesc.Enumerate_Resolutions();
 
@@ -2097,6 +2114,35 @@ void W3DDisplay::drawShaderDrawCounts()
 	}
 }
 
+// W3DDisplay::drawVramUsage ==================================================
+/** Draw the video memory use by category at the left edge, below the message area */
+//=============================================================================
+void W3DDisplay::drawVramUsage()
+{
+	const UnsignedInt now = timeGetTime();
+	if (now - m_vramRefreshTime >= 500)
+	{
+		m_vramRefreshTime = now;
+		char summary[VramTrackerClass::MAX_SUMMARY_LENGTH];
+		VramTrackerClass::Get_Summary( summary, sizeof(summary) );
+		UnicodeString text;
+		text.translate( AsciiString( summary ) );
+		m_vramString->setText( text );
+	}
+
+	Int width, height;
+	m_vramString->getSize( &width, &height );
+	if (width == 0)
+	{
+		return;
+	}
+
+	const Int x = 8;
+	const Int y = getHeight() / 3;
+	drawFillRect( x - 4, y - 2, width + 8, height + 4, GameMakeColor( 0, 0, 0, 160 ) );
+	m_vramString->draw( x, y, GameMakeColor( 255, 255, 255, 255 ), GameMakeColor( 0, 0, 0, 255 ) );
+}
+
 
 //=============================================================================
 void StatDebugDisplay( DebugDisplayInterface *, void *, FILE *fp )
@@ -2283,6 +2329,25 @@ Bool W3DDisplay::toggleShaderDrawCounts()
 	ShaderDrawCounterClass::Set_Enabled(!ShaderDrawCounterClass::Is_Enabled());
 	m_shaderDrawRefreshTime = 0;
 	return ShaderDrawCounterClass::Is_Enabled();
+}
+
+Bool W3DDisplay::toggleVramUsage()
+{
+	if (m_vramString != nullptr)
+	{
+		TheDisplayStringManager->freeDisplayString(m_vramString);
+		m_vramString = nullptr;
+		return FALSE;
+	}
+	m_vramString = TheDisplayStringManager->newDisplayString();
+	m_vramString->setFont( TheFontLibrary->getFont( "FixedSys", 8, FALSE ) );
+	m_vramRefreshTime = 0;
+	return TRUE;
+}
+
+Int W3DDisplay::logLargestTextures()
+{
+	return VramTrackerClass::Log_Largest();
 }
 
 // W3DDisplay::update =========================================================
@@ -2731,6 +2796,10 @@ AGAIN:
 				if (ShaderDrawCounterClass::Is_Enabled())
 				{
 					drawShaderDrawCounts();
+				}
+				if (m_vramString != nullptr)
+				{
+					drawVramUsage();
 				}
 
 #if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR

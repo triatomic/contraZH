@@ -44,6 +44,7 @@
 #include "WW3D2/texture.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/ww3d.h"
+#include "WW3D2/vramtracker.h"
 #include "WWMath/aabox.h"
 
 W3DPlanarMirrorManager *TheW3DPlanarMirrors = nullptr;
@@ -413,6 +414,11 @@ Bool W3DPlanarMirrorManager::ensureTargets(UnsignedInt width, UnsignedInt height
 		releaseTargets();
 		return FALSE;
 	}
+	for (Int i = 0; i < MAX_PLANES; i++)
+	{
+		VramTrackerClass::Set_Label(m_mirrors[i], "planar mirror");
+	}
+	VramTrackerClass::Set_Label(m_depth, "planar mirror depth");
 	return TRUE;
 #else
 	(void)width;

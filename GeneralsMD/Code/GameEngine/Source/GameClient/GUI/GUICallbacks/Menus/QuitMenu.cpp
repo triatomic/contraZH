@@ -53,6 +53,9 @@
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/DisconnectMenu.h"
 #include "GameLogic/ScriptEngine.h"
+#if defined(GENONLINE)
+#include "GameClient/GenOnlineFeedbackDialog.h"
+#endif
 
 
 
@@ -343,6 +346,10 @@ void ToggleQuitMenu()
 				noSaveLoadQuitMenuLayout = TheWindowManager->winCreateLayout( "Menus/QuitNoSave.wnd" );
 			quitMenuLayout = noSaveLoadQuitMenuLayout;
 			initGadgetsNoSaveQuit();
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 16/12/2026 The feedback button and the taller menu exist before the transition starts, so they flash in with the other buttons the first time too.
+			GenOnlineShowEscMenuFeedbackButton(buttonOptionsWin);
+#endif
 			TheTransitionHandler->remove("QuitNoSave");
 			TheTransitionHandler->setGroup("QuitNoSave");
 		}
@@ -352,6 +359,10 @@ void ToggleQuitMenu()
 				fullQuitMenuLayout= TheWindowManager->winCreateLayout( "Menus/QuitMenu.wnd" );
 			quitMenuLayout = fullQuitMenuLayout;
 			initGadgetsFullQuit();
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 16/12/2026 The feedback button and the taller menu exist before the transition starts, so they flash in with the other buttons the first time too.
+			GenOnlineShowEscMenuFeedbackButton(buttonOptionsWin);
+#endif
 			TheTransitionHandler->remove("QuitFull");
 			TheTransitionHandler->setGroup("QuitFull");
 		}
@@ -456,6 +467,15 @@ WindowMsgHandledType QuitMenuSystem( GameWindow *window, UnsignedInt msg,
 		{
 			GameWindow *control = (GameWindow *)mData1;
 			Int controlID = control->winGetWindowId();
+#if defined(GENONLINE)
+			// GenOnline @feature arcticdolphin 15/12/2026 The feedback button of the Esc menu closes the menu and opens the feedback screen.
+			if (GenOnlineIsEscMenuFeedbackButton(control))
+			{
+				ToggleQuitMenu();
+				GenOnlineOpenFeedbackDialog();
+				break;
+			}
+#endif
 
       if( controlID == buttonSaveLoad )
       {

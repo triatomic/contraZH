@@ -148,6 +148,8 @@ ArchiveFileSystem::~ArchiveFileSystem()
 	{
 		delete m_unmountedArchives[i];
 	}
+	delete m_mapArchive;
+	delete m_retiredMapArchive;
 #endif
 }
 
@@ -724,6 +726,20 @@ void ArchiveFileSystem::mountDataPacks(const std::vector<std::string>* include)
 		mountListedArchive(entry, priority + ARCHIVE_PRIORITY_PACK_TOP_BIGS, &genOnlineArchives);
 	}
 
+	// GenOnline @bugfix bobtista 14/12/2026 A release build without its baseline pack falls back to the retail menus, which players report as the old options menu.
+	if (include == nullptr && genOnlineArchives.empty() && GenOnlineRealtime::IsReleaseTag(GitTag))
+	{
+		const std::string missing = executableFolder + baseline[0];
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "Baseline data pack could not be mounted, the game exits: %s", missing.c_str());
+		if (!(TheGlobalData && TheGlobalData->m_headless))
+		{
+			const std::string message = "Generals Online could not load its data file:\n\n" + missing
+				+ "\n\nAntivirus software may have quarantined or deleted it. Restore the file or reinstall Generals Online, then start the game again.";
+			::MessageBoxA(nullptr, message.c_str(), "Generals Online", MB_OK | MB_SYSTEMMODAL | MB_ICONERROR);
+		}
+		_exit(1);
+	}
+
 	mountGenOnlineMenus(genOnlineArchives);
 }
 #endif
@@ -809,7 +825,13 @@ void ArchiveFileSystem::mountPackFolderFiles(const std::string& folder, Int prio
 	for (FilenameListIter it = files.begin(); it != files.end(); ++it)
 	{
 		const std::string fullPath = it->str();
-		if (fullPath.size() <= static_cast<size_t>(root.getLength()) || it->endsWithNoCase(".big") || it->endsWithNoCase(".gpk"))
+		if (fullPath.size() <= static_cast<size_t>(root.getLength()))
+		{
+			continue;
+		}
+
+		// The archives at the top of the folder are mounted as archives. One deeper in the folder is a file, as the archive of a map is.
+		if ((it->endsWithNoCase(".big") || it->endsWithNoCase(".gpk")) && fullPath.find_first_of("\\/", root.getLength()) == std::string::npos)
 		{
 			continue;
 		}
@@ -845,9 +867,63 @@ void ArchiveFileSystem::mountPackFolderFiles(const std::string& folder, Int prio
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "Data pack folder %s: %d loose files at priority %d", folder.c_str(), count, priority);
 }
 
+Bool ArchiveFileSystem::findFileOnDisk(const AsciiString& filename, AsciiString* diskPath, UnsignedInt* offset, UnsignedInt* size) const
+{
+	ArchiveFile* archive = getArchiveFile(filename);
+	if (archive == nullptr)
+	{
+		return FALSE;
+	}
+
+	std::map<ArchiveFile*, AsciiString>::const_iterator folder = m_packFolderArchives.find(archive);
+	if (folder != m_packFolderArchives.end())
+	{
+		AsciiString path = folder->second;
+		path.concat(filename);
+		FileInfo info;
+		if (!TheLocalFileSystem->getFileInfo(path, &info) || info.sizeHigh != 0)
+		{
+			return FALSE;
+		}
+		*diskPath = path;
+		*offset = 0;
+		*size = static_cast<UnsignedInt>(info.sizeLow);
+		return TRUE;
+	}
+
+	if (!archive->getFileLocation(filename, offset, size))
+	{
+		return FALSE;
+	}
+	*diskPath = archive->getName();
+	return TRUE;
+}
+
+void ArchiveFileSystem::mountMapArchive(ArchiveFile* archive)
+{
+	FastCriticalSectionClass::LockClass lock(m_directoryMutex);
+
+	delete m_retiredMapArchive;
+	m_retiredMapArchive = m_mapArchive;
+	m_mapArchive = nullptr;
+	if (m_retiredMapArchive != nullptr)
+	{
+		removeUnmountedFiles(m_rootDirectory, std::vector<ArchiveFile*>(1, m_retiredMapArchive));
+	}
+
+	if (archive != nullptr)
+	{
+		loadIntoDirectoryTree(archive, ARCHIVE_PRIORITY_MAP);
+		m_mapArchive = archive;
+	}
+}
+
 #endif
 Bool ArchiveFileSystem::doesFileExist(const Char *filename, FileInstance instance) const
 {
+#if defined(GENONLINE)
+	FastCriticalSectionClass::LockClass lock(m_directoryMutex);
+#endif
 	ArchivedDirectoryInfoResult result = const_cast<ArchiveFileSystem*>(this)->getArchivedDirectoryInfo(filename);
 
 	if (!result.valid())
@@ -952,6 +1028,9 @@ Bool ArchiveFileSystem::getFileInfo(const AsciiString& filename, FileInfo *fileI
 
 ArchiveFile* ArchiveFileSystem::getArchiveFile(const AsciiString& filename, FileInstance instance) const
 {
+#if defined(GENONLINE)
+	FastCriticalSectionClass::LockClass lock(m_directoryMutex);
+#endif
 	ArchivedDirectoryInfoResult result = const_cast<ArchiveFileSystem*>(this)->getArchivedDirectoryInfo(filename.str());
 
 	if (!result.valid())
@@ -1137,6 +1216,7 @@ void ArchiveFileSystem::rebuildDirectoryTree()
 		return;
 	}
 
+	FastCriticalSectionClass::LockClass lock(m_directoryMutex);
 #endif
 	m_rootDirectory = ArchivedDirectoryInfo();
 
@@ -1151,4 +1231,12 @@ void ArchiveFileSystem::rebuildDirectoryTree()
 #endif
 		}
 	}
+#if defined(GENONLINE)
+
+	// The map's own archive is not in the mount list.
+	if (m_mapArchive != nullptr)
+	{
+		loadIntoDirectoryTree(m_mapArchive, ARCHIVE_PRIORITY_MAP);
+	}
+#endif
 }

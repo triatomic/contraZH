@@ -254,6 +254,7 @@ const BuiltInText BUILT_IN_TEXT[] =
 	{ "GUI:HotkeysCommandTOGGLE_QUICK_OPTIONS", L"Quick options" },
 	{ "GUI:HotkeysCommandTOGGLE_NETWORK_DETAILS", L"Network details" },
 	{ "GUI:HotkeysCommandTOGGLE_ALL_INTERFACE", L"Hide interface" },
+	{ "GUI:HotkeysCommandBEGIN_PING_WHEEL", L"Map ping wheel (hold)" },
 	{ "GUI:HotkeysCommandCAMERA_PITCH_STEP_UP", L"Pitch camera up a step" },
 	{ "GUI:HotkeysCommandCAMERA_PITCH_STEP_DOWN", L"Pitch camera down a step" },
 	{ "GUI:HotkeysCommandALT_CAMERA_PITCH_STEP_UP", L"Pitch camera up a step, second key" },

@@ -225,6 +225,8 @@ set(WW3D2_SRC
     vertmaterial.h
     visrasterizer.cpp
     visrasterizer.h
+    vramtracker.cpp
+    vramtracker.h
     w3d_dep.cpp
     w3d_dep.h
     w3d_file.h

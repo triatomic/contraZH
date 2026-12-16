@@ -515,6 +515,8 @@ public:
 		MSG_CHEAT_PATHFIND_LOG_OFF,			///< stop writing the pathfinder counters
 		MSG_CHEAT_TOGGLE_SHADER_PANEL,
 		MSG_CHEAT_RELOAD_SHADERS,			///< load every shader again, so a loose file in the shaders folder shows without a restart
+		MSG_CHEAT_SHOW_VRAM,				///< show the video memory use by category
+		MSG_CHEAT_LOG_LARGEST_TEXTURES,		///< write the largest textures to the render log
 
 #if RTS_ZEROHOUR
 		MSG_META_BEGIN_FACING_DRAG,
@@ -543,6 +545,8 @@ public:
 		MSG_META_TAKE_SCREENSHOT_ALT,								///< second key for the JPEG screenshot
 		MSG_META_TOGGLE_BUDDY_OVERLAY,							///< open or close GenOnline's buddy overlay
 		MSG_META_TOGGLE_BUDDY_OVERLAY_ALT,					///< second key for the buddy overlay
+		MSG_META_BEGIN_PING_WHEEL,									///< open the map ping selector
+		MSG_META_END_PING_WHEEL,										///< close the map ping selector and send the selected ping
 
 #endif
 		MSG_END_META_MESSAGES,											///< Marker to delineate "meta" messages
@@ -732,6 +736,9 @@ public:
 		MSG_DO_MOVETO_FACING,											///< location, angle, rows, formation style
 		MSG_SET_AUTO_QUEUE_UNIT,										///< (producer objectID, thingTemplate ID or 0 for none) the producer builds this unit whenever its queue is empty
 #endif
+#if defined(GENONLINE)
+		MSG_PING_LOCATION,													///< (location, UiPingType) place a map ping visible to allies and observers
+#endif
 
 		MSG_BEGIN_DEBUG_NETWORK_MESSAGES = 1900,		///< network messages that exist only in debug/internal builds. all grouped separately.
 
@@ -790,7 +797,8 @@ public:
 			return TRUE;
 		}
 #endif
-		return (t >= MSG_CHEAT_KITCHEN_SINK && t <= MSG_CHEAT_SHOW_SHADER_DRAWS) || t == MSG_CHEAT_TOGGLE_SHADER_PANEL || t == MSG_CHEAT_RELOAD_SHADERS;
+		return (t >= MSG_CHEAT_KITCHEN_SINK && t <= MSG_CHEAT_SHOW_SHADER_DRAWS) || t == MSG_CHEAT_TOGGLE_SHADER_PANEL ||
+			(t >= MSG_CHEAT_RELOAD_SHADERS && t <= MSG_CHEAT_LOG_LARGEST_TEXTURES);
 	}
 
 	Int getPlayerIndex() const { return m_playerIndex; }		///< Return the originating player
