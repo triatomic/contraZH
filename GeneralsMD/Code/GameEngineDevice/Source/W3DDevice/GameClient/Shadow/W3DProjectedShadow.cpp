@@ -273,6 +273,7 @@ W3DProjectedShadowManager::W3DProjectedShadowManager()
 	m_shadowList = nullptr;
 	m_decalList = nullptr;
 	m_markersWaiting = FALSE;
+	m_sceneCopy = nullptr;
 	m_numDecalShadows = 0;
 	m_numProjectionShadows  = 0;
 	m_W3DShadowTextureManager = nullptr;
@@ -381,6 +382,7 @@ void W3DProjectedShadowManager::ReleaseResources()
 		shadowDecalVertexBufferD3D->Release();
 	shadowDecalIndexBufferD3D=nullptr;
 	shadowDecalVertexBufferD3D=nullptr;
+	SAFE_RELEASE(m_sceneCopy);
 #if defined(BUILD_WITH_D3D9)
 	releaseDecalShaders();
 #endif
@@ -418,6 +420,42 @@ void W3DProjectedShadowManager::applyFootprintShader(const W3DProjectedShadow *s
 
 	DX8Wrapper::Set_Pixel_Shader(shadow->m_footprintRing ? footprintRingShader : footprintShader);
 	DX8Wrapper::Set_Pixel_Shader_Constant(0, constants, 6);
+#endif
+}
+
+void W3DProjectedShadowManager::applyMarkerShader()
+{
+#if defined(BUILD_WITH_D3D9)
+	D3DSURFACE_DESC copyDesc;
+	m_sceneCopy->GetLevelDesc(0, &copyDesc);
+	const Vector4 screenMap = W3DShaderManager::getClipToTargetMapping((Real)copyDesc.Width, (Real)copyDesc.Height);
+
+	DX8Wrapper::_Get_D3D_Device8()->SetTexture(1, m_sceneCopy);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MINFILTER, D3DTEXF_POINT);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+
+	// Clip space comes through stage 1, from camera space by the projection.
+	D3DMATRIX projection;
+	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE1, projection);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT4);
+
+	DX8Wrapper::Set_Pixel_Shader(markerOverWaterShader);
+	DX8Wrapper::Set_Pixel_Shader_Constant(0, &screenMap, 1);
+#endif
+}
+
+void W3DProjectedShadowManager::clearMarkerShader()
+{
+#if defined(BUILD_WITH_D3D9)
+	DX8Wrapper::Set_Pixel_Shader(0);
+	DX8Wrapper::_Get_D3D_Device8()->SetTexture(1, nullptr);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | 1);
 #endif
 }
 
@@ -807,6 +845,11 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 	Renderer::Set_Material(vmat);
 	REF_PTR_RELEASE(vmat);
 	Renderer::Set_Texture(0,texture->getTexture());
+	if (isMarker)
+	{
+		// The scene copy takes this stage behind the wrapper's back.
+		Renderer::Set_Texture(1, nullptr);
+	}
 
 //	DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueShader);	//good for debugging, draws without alpha
 	switch (type)
@@ -868,12 +911,10 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 	{
 		applyFootprintShader(footprint);
 	}
-#if defined(BUILD_WITH_D3D9)
 	else if (isMarker)
 	{
-		DX8Wrapper::Set_Pixel_Shader(markerOverWaterShader);
+		applyMarkerShader();
 	}
-#endif
 
 //Hard Shadows using stencil
 /*	m_pDev->SetRenderState( D3DRS_SRCBLEND,  D3DBLEND_ZERO);
@@ -897,9 +938,13 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 		DX8Wrapper::Draw_DX8_Indexed_Primitive(D3DPT_TRIANGLELIST,0,nShadowDecalVertsInBatch,nShadowDecalStartBatchIndex,nShadowDecalPolysInBatch);
 	}
 
-	if (footprint || isMarker)
+	if (footprint)
 	{
 		DX8Wrapper::Set_Pixel_Shader(0);
+	}
+	else if (isMarker)
+	{
+		clearMarkerShader();
 	}
 
 //	m_pDev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);	//should reject background pixels
@@ -1714,6 +1759,7 @@ Bool W3DProjectedShadowManager::isGroundMarker(const W3DProjectedShadow *shadow)
 Int W3DProjectedShadowManager::renderMarkers()
 {
 	Int projectionCount = 0;
+	Bool copied = FALSE;
 
 	// WorldBuilder renders several scenes per frame, and only the one that drew shadows owns the markers.
 	m_markersWaiting = FALSE;
@@ -1722,8 +1768,12 @@ Int W3DProjectedShadowManager::renderMarkers()
 	{
 		if (shadow->m_isEnabled && !shadow->m_isInvisibleEnabled && isGroundMarker(shadow) && isDecalVisible(shadow->m_robj))
 		{
+			if (projectionCount == 0)
+			{
+				copied = W3DShaderManager::copyRenderTarget(m_sceneCopy);
+			}
 			queueDecal(shadow);
-			flushDecals(shadow->m_shadowTexture[0], SHADOW_ALPHA_DECAL, nullptr, TRUE);
+			flushDecals(shadow->m_shadowTexture[0], copied ? SHADOW_ALPHA_DECAL : SHADOW_DECAL, nullptr, copied);
 			projectionCount++;
 		}
 	}

@@ -34,6 +34,7 @@
 #pragma once
 
 #include "GameClient/Shadow.h"
+#include "WW3D2/dx8compat.h"
 
 class W3DShadowTexture;	//forward reference
 class W3DShadowTextureManager;	//forward reference
@@ -81,6 +82,8 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		Bool isGroundMarker(const W3DProjectedShadow *shadow) const;	///<whether this is a marker that draws after the water, rather than a shadow.
 		Int renderMarkers();	///<draw the markers that renderShadows left for after the water.
 		void applyFootprintShader(const W3DProjectedShadow *shadow);	///<bind the footprint pixel shader with this decal's shape.
+		void applyMarkerShader();	///<bind the marker pixel shader with the scene copy on stage 1.
+		void clearMarkerShader();	///<unbind what applyMarkerShader bound.
 		Int renderProjectedTerrainShadow(W3DProjectedShadow *shadow, AABoxClass &box);	///<render shadow on map terrain.
 		void updateShadowNumbers(ShadowType shadowType, Int addNum);
 
@@ -88,6 +91,7 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		W3DProjectedShadow *m_shadowList;
 		W3DProjectedShadow *m_decalList;
 		Bool m_markersWaiting;		///<renderShadows left markers for renderDecals to draw after the water.
+		IDirect3DTexture8 *m_sceneCopy;	///<the scene under the markers, which sets how bright they draw.
 		TextureClass	*m_dynamicRenderTarget;	///<offscreen video memory texture used to render all shadow textures.
 		Bool m_renderTargetHasAlpha;					///<does render target have destination alpha support?
 		CameraClass		*m_shadowCamera;					///<camera used to render all shadow textures - configured by projector
