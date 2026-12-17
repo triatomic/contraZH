@@ -99,6 +99,7 @@ extern "C" int WBQtObject_GetRenderParticles(void);
 #include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/W3DBloom.h"
 #include "W3DDevice/GameClient/W3DSoftParticles.h"
+#include "W3DDevice/GameClient/W3DFluidPools.h"
 #include "W3DDevice/GameClient/W3DSkyClouds.h"
 #include "W3DDevice/GameClient/W3DColorLut.h"
 #include "W3DDevice/GameClient/W3DDistanceFog.h"
@@ -826,6 +827,8 @@ WbView3d::~WbView3d()
 	TheW3DBloom = nullptr;
 	delete TheW3DSoftParticles;
 	TheW3DSoftParticles = nullptr;
+	delete TheW3DFluidPools;
+	TheW3DFluidPools = nullptr;
 	delete TheW3DSkyClouds;
 	TheW3DSkyClouds = nullptr;
 	delete TheW3DDistanceFog;
@@ -6286,6 +6289,10 @@ void WbView3d::initWW3D()
 		if (TheW3DSoftParticles == nullptr)
 		{
 			TheW3DSoftParticles = new W3DSoftParticles;
+		}
+		if (TheW3DFluidPools == nullptr)
+		{
+			TheW3DFluidPools = new W3DFluidPools;
 		}
 		if (TheW3DSkyClouds == nullptr)
 		{
