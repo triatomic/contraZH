@@ -2064,30 +2064,9 @@ static const FieldParse *LiveReloadTable = nullptr;
 void GlobalData::reloadEditedIni()
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-	static UnsignedInt checkTime = 0;
-	static Int64 lastTimestamp = 0;
-
-	const UnsignedInt now = timeGetTime();
-	if (now - checkTime < 500)
-	{
-		return;
-	}
-	checkTime = now;
-
-	const AsciiString fileName("Data\\INI\\GameData.ini");
-	FileInfo info;
-	if (TheFileSystem == nullptr || !TheFileSystem->getLooseFileInfo(fileName, &info))
-	{
-		return;
-	}
-	const Int64 timestamp = info.timestamp();
-	const Bool firstLook = (lastTimestamp == 0);
-	if (timestamp == lastTimestamp)
-	{
-		return;
-	}
-	lastTimestamp = timestamp;
-	if (firstLook)
+	const char *const fileName = "Data\\INI\\GameData.ini";
+	static LooseFileWatch watch(fileName);
+	if (!watch.hasChanged())
 	{
 		return;
 	}

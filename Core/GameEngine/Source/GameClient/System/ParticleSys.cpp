@@ -31,11 +31,11 @@
 
 #define DEFINE_PARTICLE_SYSTEM_NAMES
 
+#include "Common/FileSystem.h"
 #include "Common/FramePacer.h"
 #include "Common/GameState.h"
 #include "Common/INI.h"
 #include "Common/INIException.h"
-#include "Common/LocalFileSystem.h"
 #include "Common/PerfTimer.h"
 #include "Common/ThingFactory.h"
 #include "Common/GameLOD.h"
@@ -3752,11 +3752,24 @@ ParticleSystemManager::~ParticleSystemManager()
 
 static const char *const ParticleSystemIniPath = "Data\\INI\\ParticleSystem";
 
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+static Bool haveParticleSystemFilesChanged()
+{
+	static LooseFileWatch watch("Data\\INI\\ParticleSystem.ini", "Data\\INI\\ParticleSystem\\");
+	return watch.hasChanged();
+}
+#endif
+
 // ------------------------------------------------------------------------------------------------
 /** Initialize the manager */
 // ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::init()
 {
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	// Noted before the read, so a save during startup still reloads.
+	haveParticleSystemFilesChanged();
+#endif
+
 	/// Read INI data and build templates
 	INI ini;
 	ini.loadFileDirectory( ParticleSystemIniPath, INI_LOAD_OVERWRITE, nullptr );
@@ -3783,51 +3796,9 @@ void ParticleSystemManager::init()
 void ParticleSystemManager::reloadEditedIni()
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-	typedef std::map<AsciiString, Int64> FileTimes;
-	static FileTimes lastTimes;
-	static Bool firstLook = TRUE;
-	static UnsignedInt checkTime = 0;
-
-	// GenOnline compares the templates between players, so they stay fixed during a multiplayer match.
-	if (isDummy() || TheGameLogic->isInMultiplayerGame())
+	// The GenOnline service checks the templates, so they stay fixed during a multiplayer match.
+	if (isDummy() || TheGameLogic->isInMultiplayerGame() || !haveParticleSystemFilesChanged())
 	{
-		return;
-	}
-
-	const UnsignedInt now = timeGetTime();
-	if (now - checkTime < 500)
-	{
-		return;
-	}
-	checkTime = now;
-
-	AsciiString fileName(ParticleSystemIniPath);
-	fileName.concat(".ini");
-	AsciiString directory(ParticleSystemIniPath);
-	directory.concat('\\');
-
-	FilenameList files;
-	TheLocalFileSystem->getFileListInDirectory(AsciiString::TheEmptyString, directory, "*.ini", files, TRUE);
-	files.insert(fileName);
-
-	FileTimes times;
-	for (FilenameListIter it = files.begin(); it != files.end(); ++it)
-	{
-		FileInfo info;
-		if (TheFileSystem->getLooseFileInfo(*it, &info))
-		{
-			times[*it] = info.timestamp();
-		}
-	}
-
-	if (times == lastTimes && !firstLook)
-	{
-		return;
-	}
-	lastTimes.swap(times);
-	if (firstLook)
-	{
-		firstLook = FALSE;
 		return;
 	}
 

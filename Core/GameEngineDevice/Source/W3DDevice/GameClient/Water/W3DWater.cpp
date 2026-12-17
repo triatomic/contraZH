@@ -3051,8 +3051,6 @@ WaterRenderObjClass::WaterRenderObjClass()
 	m_swellSource=nullptr;
 	m_foamFile=nullptr;
 	m_foamSource=nullptr;
-	m_iniTimestamp=0;
-	m_iniCheckTime=0;
 	m_animationPendingStep=0.0f;
 	m_animationPendingTime=0.0f;
 	m_mirrorWaterSums=nullptr;
@@ -4061,27 +4059,9 @@ void WaterRenderObjClass::enableWaterGrid(Bool state)
 void WaterRenderObjClass::reloadEditedIni()
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
-	const UnsignedInt now = timeGetTime();
-	if (now - m_iniCheckTime < 500)
-	{
-		return;
-	}
-	m_iniCheckTime = now;
-
-	const AsciiString fileName("Data\\INI\\Water.ini");
-	FileInfo info;
-	if (TheFileSystem == nullptr || !TheFileSystem->getLooseFileInfo(fileName, &info))
-	{
-		return;
-	}
-	const Int64 timestamp = info.timestamp();
-	const Bool firstLook = (m_iniTimestamp == 0);
-	if (timestamp == m_iniTimestamp)
-	{
-		return;
-	}
-	m_iniTimestamp = timestamp;
-	if (firstLook)
+	const char *const fileName = "Data\\INI\\Water.ini";
+	static LooseFileWatch watch(fileName);
+	if (!watch.hasChanged())
 	{
 		return;
 	}

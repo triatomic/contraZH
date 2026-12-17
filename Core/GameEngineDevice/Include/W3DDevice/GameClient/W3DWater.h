@@ -346,8 +346,6 @@ protected:
 	Int m_waterMaskCellsHeight;
 	Bool m_drawingRadial;				///< the standing water being drawn is the camera-centred grid
 	Real m_radialPlaneZ;
-	Int64 m_iniTimestamp;				///< Water.ini's last write time, 0 until first seen
-	UnsignedInt m_iniCheckTime;			///< when Water.ini was last looked at, in ms
 	Real m_animationPendingStep;		///< water movement held back by WaterAnimationFps
 	Real m_animationPendingTime;		///< seconds since the water last moved under WaterAnimationFps
 	UnsignedInt *m_mirrorWaterSums;		///< water map cells, rivers included, summed from the map's corner

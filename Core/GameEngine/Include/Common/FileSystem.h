@@ -271,6 +271,28 @@ protected:
 
 extern FileSystem*	TheFileSystem;
 
+//===============================
+// LooseFileWatch
+//===============================
+/// Notices loose files that are saved, added or deleted while the game runs.
+class LooseFileWatch
+{
+public:
+	/// directory, which ends in a separator, adds every .ini file in and below it.
+	LooseFileWatch(const Char *fileName, const Char *directory = nullptr);
+
+	Bool hasChanged();	///< TRUE once per change. The first call only notes the files, and later ones look twice a second at most.
+
+private:
+	typedef std::map<AsciiString, Int64> FileTimes;
+
+	AsciiString m_fileName;
+	AsciiString m_directory;
+	FileTimes m_times;	///< last write time of each file found
+	UnsignedInt m_checkTime;
+	Bool m_looked;
+};
+
 
 
 //----------------------------------------------------------------------------

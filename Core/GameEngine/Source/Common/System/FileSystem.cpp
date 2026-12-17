@@ -886,3 +886,51 @@ Int FileSystem::comparePath(const Char* a, const Char* b)
 		}
 	}
 }
+
+//============================================================================
+// LooseFileWatch::LooseFileWatch
+//============================================================================
+
+LooseFileWatch::LooseFileWatch(const Char *fileName, const Char *directory)
+	: m_fileName(fileName)
+	, m_directory(directory)
+	, m_checkTime(0)
+	, m_looked(FALSE)
+{
+}
+
+//============================================================================
+// LooseFileWatch::hasChanged
+//============================================================================
+
+Bool LooseFileWatch::hasChanged()
+{
+	const UnsignedInt now = timeGetTime();
+	if (TheFileSystem == nullptr || (m_looked && now - m_checkTime < 500))
+	{
+		return FALSE;
+	}
+	m_checkTime = now;
+
+	FilenameList files;
+	if (m_directory.isNotEmpty())
+	{
+		TheLocalFileSystem->getFileListInDirectory(AsciiString::TheEmptyString, m_directory, "*.ini", files, TRUE);
+	}
+	files.insert(m_fileName);
+
+	FileTimes times;
+	for (FilenameListIter it = files.begin(); it != files.end(); ++it)
+	{
+		FileInfo info;
+		if (TheFileSystem->getLooseFileInfo(*it, &info))
+		{
+			times[*it] = info.timestamp();
+		}
+	}
+
+	const Bool changed = m_looked && times != m_times;
+	m_times.swap(times);
+	m_looked = TRUE;
+	return changed;
+}
