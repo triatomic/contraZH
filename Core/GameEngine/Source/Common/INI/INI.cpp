@@ -919,6 +919,10 @@ void INI::parseReal( INI* ini, void * /*instance*/, void *store, const void* /*u
 
 }
 
+void INI::parseRetired( INI* /*ini*/, void * /*instance*/, void * /*store*/, const void* /*userData*/ )
+{
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Parse real from buffer and assign at location 'store' */
 //-------------------------------------------------------------------------------------------------

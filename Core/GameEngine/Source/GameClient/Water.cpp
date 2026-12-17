@@ -39,14 +39,6 @@ OVERRIDE<WaterTransparencySetting> TheWaterTransparency = nullptr;
 
 // PRIVATE DATA ///////////////////////////////////////////////////////////////////////////////////
 
-// Keys whose tuning is fixed in the renderer still load, so older Water.ini and map.ini files keep working.
-static void parseRetiredKey( INI *ini, void * /*instance*/, void * /*store*/, const void * /*userData*/ )
-{
-	while( ini->getNextTokenOrNull() != nullptr )
-	{
-	}
-}
-
 const FieldParse WaterSetting::m_waterSettingFieldParseTable[] =
 {
 
@@ -90,8 +82,8 @@ const FieldParse WaterTransparencySetting::m_waterTransparencySettingFieldParseT
 	{ "ShaderWaterWaveScale",				INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterWaveScale ) },
 	{ "ShaderWaterWaveStrength",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterWaveStrength ) },
 	{ "ShaderWaterFoamDepth",				INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterFoamDepth ) },
-	{ "ShaderWaterFoamReach",				parseRetiredKey,				nullptr,			0 },
-	{ "ShaderWaterFoamScale",				parseRetiredKey,				nullptr,			0 },
+	{ "ShaderWaterFoamReach",				INI::parseRetired,				nullptr,			0 },
+	{ "ShaderWaterFoamScale",				INI::parseRetired,				nullptr,			0 },
 	{ "ShaderWaterFoamStrength",			INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterFoamStrength ) },
 	{ "ShaderWaterShoreFoamDepth",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterShoreFoamDepth ) },
 	{ "ShaderWaterShoreFoamSurge",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterShoreFoamSurge ) },
@@ -105,8 +97,8 @@ const FieldParse WaterTransparencySetting::m_waterTransparencySettingFieldParseT
 	{ "ShaderWaterWhitecaps",				INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterWhitecaps ) },
 	{ "ShaderWaterWaveShading",			INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterWaveShading ) },
 	{ "ShaderWaterSparkle",					INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterSparkle ) },
-	{ "ShaderWaterSparkleSize",			parseRetiredKey,				nullptr,			0 },
-	{ "ShaderWaterSparkleSpread",		parseRetiredKey,				nullptr,			0 },
+	{ "ShaderWaterSparkleSize",			INI::parseRetired,				nullptr,			0 },
+	{ "ShaderWaterSparkleSpread",		INI::parseRetired,				nullptr,			0 },
 	{ "ShaderWaterTexturePattern",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTexturePattern ) },
 	{ "ShaderWaterTextureTint",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTextureTint ) },
 	{ "ShaderWaterTextureTintBrightness",	INI::parseBool,			nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterTextureTintBrightness ) },
@@ -117,20 +109,20 @@ const FieldParse WaterTransparencySetting::m_waterTransparencySettingFieldParseT
 	{ "ShaderWaterZoomCompensation",	INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterZoomCompensation ) },
 	{ "ShaderWaterClearReflections",	INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterClearReflections ) },
 	{ "ShaderWaterSoftShadows",			INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterSoftShadows ) },
-	{ "ShaderWaterEnclosedWaves",		parseRetiredKey,				nullptr,			0 },
-	{ "ShaderWaterEnclosedWaveScale",	parseRetiredKey,				nullptr,			0 },
-	{ "ShaderWaterEnclosedSwell",		parseRetiredKey,				nullptr,			0 },
-	{ "ShaderWaterEnclosedColor",		parseRetiredKey,			nullptr,			0 },
+	{ "ShaderWaterEnclosedWaves",		INI::parseRetired,				nullptr,			0 },
+	{ "ShaderWaterEnclosedWaveScale",	INI::parseRetired,				nullptr,			0 },
+	{ "ShaderWaterEnclosedSwell",		INI::parseRetired,				nullptr,			0 },
+	{ "ShaderWaterEnclosedColor",		INI::parseRetired,			nullptr,			0 },
 	{ "ShaderWaterSwellHeight",			INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterSwellHeight ) },
 	{ "ShaderWaterSwellScale",			INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterSwellScale ) },
 	{ "ShaderWaterSwellSpeed",			INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterSwellSpeed ) },
 	{ "ShaderWaterPlanarDistortion",	INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterPlanarDistortion ) },
-	{ "ShaderWaterPlanarFade",			parseRetiredKey,				nullptr,			0 },
+	{ "ShaderWaterPlanarFade",			INI::parseRetired,				nullptr,			0 },
 	{ "ShaderWaterPlanarStrength",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterPlanarStrength ) },
 	{ "ShaderWaterStochasticSize",		INI::parseReal,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterStochasticSize ) },
-	{ "ShaderWaterStochasticSharpness",	parseRetiredKey,				nullptr,			0 },
-	{ "ShaderWaterStochasticRandom",	parseRetiredKey,				nullptr,			0 },
-	{ "ShaderWaterStochasticRotation",	parseRetiredKey,				nullptr,			0 },
+	{ "ShaderWaterStochasticSharpness",	INI::parseRetired,				nullptr,			0 },
+	{ "ShaderWaterStochasticRandom",	INI::parseRetired,				nullptr,			0 },
+	{ "ShaderWaterStochasticRotation",	INI::parseRetired,				nullptr,			0 },
 	{ "ShaderWaterStochasticSeabed",	INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_shaderWaterStochasticSeabed ) },
 	{ "IsWater",						INI::parseBool,				nullptr,			offsetof( WaterTransparencySetting, m_isWater ) },
 	{ "WaterAnimationFps",				INI::parseInt,				nullptr,			offsetof( WaterTransparencySetting, m_waterAnimationFps ) },

@@ -314,6 +314,15 @@ public:
 	Real m_flameBreakup;
 	Real m_flameNoiseSize;
 	Real m_flameRise;
+	Real m_fluidLevel;	///< negative takes the own value of the liquid that FluidShader names, as for the rest of the fluid settings
+	Real m_fluidMurkiness;
+	Real m_fluidFlow;
+	Real m_fluidRipples;
+	Real m_fluidBubbling;
+	Real m_fluidFoam;
+	Real m_fluidGloss;
+	Real m_fluidLight;
+	Real m_fluidParticle;
 	Real m_hazeBend;
 	Real m_hazeSize;
 	Real m_hazeLift;

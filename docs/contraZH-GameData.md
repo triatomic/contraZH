@@ -96,6 +96,14 @@ existing `GameData` block in `GameData.ini`.
 Cheat builds reload changes to these keys while a map runs. Other builds read them
 at launch. A radius cap of `0` and brightness of `1.0` preserve the original appearance.
 
+## Fluid defaults
+
+`FluidLevel`, `FluidMurkiness`, `FluidFlow`, `FluidRipples`, `FluidBubbling`, `FluidFoam`,
+`FluidGloss`, `FluidLight` and `FluidParticle` set the defaults for particle systems with
+`FluidShader = Yes` or `Radiation`. Each system can override them. A key left out, or below 0, keeps
+toxin and radiation on values of their own. See
+[Fluid shading](contraZH-ParticleSystems.md#fluid-shading) for those values and what each key does.
+
 ## Storm defaults
 
 `SandStorm...` keys set defaults for `Type = SAND`; `SnowStorm...` keys set defaults for

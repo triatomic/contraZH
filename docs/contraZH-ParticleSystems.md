@@ -78,7 +78,9 @@ The system needs `IsGroundAligned = Yes` or `Conforming`, `Type = PARTICLE`, a t
 `Shader = ADDITIVE` or `ALPHA`. Any other system draws as if `FluidShader` were `No`. A pool takes
 precedence over cryo, flame and electric shading.
 
-These keys work in a `ParticleSystem` block. A key left out takes the value of the liquid.
+These keys work in a `ParticleSystem` block and in `GameData.ini`. A key the system leaves out takes
+the `GameData.ini` value, for both liquids alike. A key that neither sets takes the value of the
+liquid below. Cheat builds reload changes to the `GameData.ini` keys while a map runs.
 
 | Key | `Yes` | `Radiation` | Effect |
 | --- | --- | --- | --- |
@@ -108,6 +110,7 @@ draw the same liquid with the same settings. Others draw over each other.
 * Colour keys that fade to black and falling alpha drain the pool.
 * The liquid lies on the terrain, with or without `ConformToTerrain`. A system that does not conform
 and lies more than 12 units above the terrain, as on a bridge, keeps its plain particles.
+* A negative value counts as left out.
 * `ParticleSystemExtend` inherits the switch and the keys.
 * Bloom takes its glow from the plain particles.
 * It requires the D3D9 build, shader model 3 and a card that blends into float targets. Others draw the

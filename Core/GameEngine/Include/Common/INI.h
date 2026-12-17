@@ -305,6 +305,7 @@ public:
 	static void parseInt( INI *ini, void *instance, void *store, const void* userData );
 	static void parseUnsignedInt( INI *ini, void *instance, void *store, const void* userData );
 	static void parseReal( INI *ini, void *instance, void *store, const void* userData );
+	static void parseRetired( INI *ini, void *instance, void *store, const void* userData );	///< accepts a key older files still hold and drops its value
 	static void parsePositiveNonZeroReal( INI *ini, void *instance, void *store, const void* userData );
 	static void parseBool( INI *ini, void *instance, void *store, const void* userData );
 	static void parseBitInInt32( INI *ini, void *instance, void *store, const void* userData );

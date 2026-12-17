@@ -679,7 +679,7 @@ enum FluidShaderType CPP_11(: Int)
 	FLUID_SHADER_COUNT
 };
 
-// Fluid pool settings. In an entry of its own a negative value, the default, takes the liquid's own.
+// Fluid pool settings. A negative value, the default, takes GameData.ini's, then the liquid's own.
 struct FluidShaderTuning
 {
 	FluidShaderTuning();
@@ -737,7 +737,7 @@ public:
 	const DisruptionShaderInfo &getDisruption() const { return m_disruption; }
 #if RTS_ZEROHOUR
 	FluidShaderType getFluidShader() const { return m_fluidShader; }
-	void resolveFluidTuning( FluidShaderTuning &tuning ) const;	///< the liquid's settings with this template's own on top
+	void resolveFluidTuning( FluidShaderTuning &tuning ) const;	///< the liquid's settings, with GameData.ini's and then this template's own on top
 	Bool shouldBloom() const { return m_bloom; }
 	Bool shouldCompensateBloomZoom() const { return m_bloomZoomCompensation; }
 #endif

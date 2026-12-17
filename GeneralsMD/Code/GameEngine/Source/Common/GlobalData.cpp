@@ -295,11 +295,6 @@ static AsciiString widePathToFileApiPath(const wchar_t* widePath)
 
 static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "DARKHORSE", "APOCALYPTIC", "CUSTOM", nullptr };
 
-// Keys of the first fluid shader, still found in INI files but read by nothing.
-static void parseRetiredFluidKey( INI *, void *, void *, const void * )
-{
-}
-
 /*static*/ const FieldParse GlobalData::s_GlobalDataFieldParseTable[] =
 {
 	{ "Windowed",									INI::parseBool,				nullptr,			offsetof( GlobalData, m_windowed ) },
@@ -371,14 +366,23 @@ static void parseRetiredFluidKey( INI *, void *, void *, const void * )
 	{ "FlameBreakup",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_flameBreakup ) },
 	{ "FlameNoiseSize",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_flameNoiseSize ) },
 	{ "FlameRise",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_flameRise ) },
-	{ "FluidWarp", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidNoiseSize", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidSpeed", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidBody", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidBubbles", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidBubbleSize", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidEdge", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidGlow", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidLevel", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidLevel ) },
+	{ "FluidMurkiness", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidMurkiness ) },
+	{ "FluidFlow", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidFlow ) },
+	{ "FluidRipples", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidRipples ) },
+	{ "FluidBubbling", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidBubbling ) },
+	{ "FluidFoam", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidFoam ) },
+	{ "FluidGloss", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidGloss ) },
+	{ "FluidLight", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidLight ) },
+	{ "FluidParticle", INI::parseReal, nullptr, offsetof( GlobalData, m_fluidParticle ) },
+	{ "FluidWarp", INI::parseRetired, nullptr, 0 },
+	{ "FluidNoiseSize", INI::parseRetired, nullptr, 0 },
+	{ "FluidSpeed", INI::parseRetired, nullptr, 0 },
+	{ "FluidBody", INI::parseRetired, nullptr, 0 },
+	{ "FluidBubbles", INI::parseRetired, nullptr, 0 },
+	{ "FluidBubbleSize", INI::parseRetired, nullptr, 0 },
+	{ "FluidEdge", INI::parseRetired, nullptr, 0 },
+	{ "FluidGlow", INI::parseRetired, nullptr, 0 },
 	{ "HazeBend",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_hazeBend ) },
 	{ "HazeSize",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_hazeSize ) },
 	{ "HazeLift",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_hazeLift ) },
@@ -1207,6 +1211,15 @@ GlobalData::GlobalData()
 	m_flameBreakup = 1.0f;
 	m_flameNoiseSize = 20.0f;
 	m_flameRise = 0.8f;
+	m_fluidLevel = -1.0f;
+	m_fluidMurkiness = -1.0f;
+	m_fluidFlow = -1.0f;
+	m_fluidRipples = -1.0f;
+	m_fluidBubbling = -1.0f;
+	m_fluidFoam = -1.0f;
+	m_fluidGloss = -1.0f;
+	m_fluidLight = -1.0f;
+	m_fluidParticle = -1.0f;
 	m_hazeBend = 1.2f;
 	m_hazeSize = 1.5f;
 	m_hazeLift = 0.3f;
@@ -2009,6 +2022,7 @@ static const char *const LiveGameDataKeys[] =
 	"ColorLutBlackPoint", "ColorLutWhitePoint", "ColorLutGamma", "ColorLutOutputBlack", "ColorLutOutputWhite",
 	"ColorLutVignette", "ColorLutVignetteRadius", "ColorLutGrain", "ColorLutDither",
 	"FlameWarp", "FlameHeat", "FlameFlicker", "FlameBreakup", "FlameNoiseSize", "FlameRise",
+	"FluidLevel", "FluidMurkiness", "FluidFlow", "FluidRipples", "FluidBubbling", "FluidFoam", "FluidGloss", "FluidLight", "FluidParticle",
 	"HazeBend", "HazeSize", "HazeLift", "HazeNoiseSize", "HazeRise", "HazeMask",
 	"ElectricArcs", "ElectricArcSharpness", "ElectricNoiseSize", "ElectricJitter", "ElectricFlicker", "ElectricRate",
 	"ElectricParticleScale",

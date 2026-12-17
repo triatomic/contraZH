@@ -3254,11 +3254,6 @@ static const char *const FluidShaderNames[] =
 	"No", "Yes", "Radiation", nullptr
 };
 static_assert(ARRAY_SIZE(FluidShaderNames) == FLUID_SHADER_COUNT + 1, "Incorrect array size");
-
-// Keys of the first fluid shader, still found in INI files but read by nothing.
-static void parseRetiredFluidKey( INI *, void *, void *, const void * )
-{
-}
 #endif
 
 // ------------------------------------------------------------------------------------------------
@@ -3375,14 +3370,14 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "FluidGloss", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.gloss ) },
 	{ "FluidLight", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.light ) },
 	{ "FluidParticle", INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_fluidTuning.particle ) },
-	{ "FluidWarp", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidNoiseSize", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidSpeed", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidBody", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidBubbles", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidBubbleSize", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidEdge", parseRetiredFluidKey, nullptr, 0 },
-	{ "FluidGlow", parseRetiredFluidKey, nullptr, 0 },
+	{ "FluidWarp", INI::parseRetired, nullptr, 0 },
+	{ "FluidNoiseSize", INI::parseRetired, nullptr, 0 },
+	{ "FluidSpeed", INI::parseRetired, nullptr, 0 },
+	{ "FluidBody", INI::parseRetired, nullptr, 0 },
+	{ "FluidBubbles", INI::parseRetired, nullptr, 0 },
+	{ "FluidBubbleSize", INI::parseRetired, nullptr, 0 },
+	{ "FluidEdge", INI::parseRetired, nullptr, 0 },
+	{ "FluidGlow", INI::parseRetired, nullptr, 0 },
 	{ "Bloom", INI::parseBool, nullptr, offsetof( ParticleSystemTemplate, m_bloom ) },
 	{ "BloomZoomCompensation", INI::parseBool, nullptr, offsetof( ParticleSystemTemplate, m_bloomZoomCompensation ) },
 #endif
@@ -3539,19 +3534,29 @@ FluidShaderTuning::FluidShaderTuning()
 {
 }
 
+// The template's own value, else GameData.ini's, else the liquid's.
+static Real Fluid_Value( Real own, Real global, Real liquid )
+{
+	if (own >= 0.0f)
+	{
+		return own;
+	}
+	return (global >= 0.0f) ? global : liquid;
+}
+
 void ParticleSystemTemplate::resolveFluidTuning( FluidShaderTuning &tuning ) const
 {
 	const Bool radiation = m_fluidShader == FLUID_SHADER_RADIATION;
 	const FluidShaderTuning &own = m_fluidTuning;
-	tuning.level = (own.level >= 0.0f) ? own.level : 0.8f;
-	tuning.murkiness = (own.murkiness >= 0.0f) ? own.murkiness : (radiation ? 0.32f : 0.5f);
-	tuning.flow = (own.flow >= 0.0f) ? own.flow : (radiation ? 0.45f : 0.5f);
-	tuning.ripples = (own.ripples >= 0.0f) ? own.ripples : (radiation ? 0.5f : 0.55f);
-	tuning.bubbling = (own.bubbling >= 0.0f) ? own.bubbling : (radiation ? 0.2f : 0.45f);
-	tuning.foam = (own.foam >= 0.0f) ? own.foam : (radiation ? 0.15f : 0.45f);
-	tuning.gloss = (own.gloss >= 0.0f) ? own.gloss : (radiation ? 0.6f : 0.7f);
-	tuning.light = (own.light >= 0.0f) ? own.light : (radiation ? 0.4f : 0.35f);
-	tuning.particle = (own.particle >= 0.0f) ? own.particle : (radiation ? 0.6f : 0.58f);
+	tuning.level = Fluid_Value(own.level, TheGlobalData->m_fluidLevel, 0.8f);
+	tuning.murkiness = Fluid_Value(own.murkiness, TheGlobalData->m_fluidMurkiness, radiation ? 0.32f : 0.5f);
+	tuning.flow = Fluid_Value(own.flow, TheGlobalData->m_fluidFlow, radiation ? 0.45f : 0.5f);
+	tuning.ripples = Fluid_Value(own.ripples, TheGlobalData->m_fluidRipples, radiation ? 0.5f : 0.55f);
+	tuning.bubbling = Fluid_Value(own.bubbling, TheGlobalData->m_fluidBubbling, radiation ? 0.2f : 0.45f);
+	tuning.foam = Fluid_Value(own.foam, TheGlobalData->m_fluidFoam, radiation ? 0.15f : 0.45f);
+	tuning.gloss = Fluid_Value(own.gloss, TheGlobalData->m_fluidGloss, radiation ? 0.6f : 0.7f);
+	tuning.light = Fluid_Value(own.light, TheGlobalData->m_fluidLight, radiation ? 0.4f : 0.35f);
+	tuning.particle = Fluid_Value(own.particle, TheGlobalData->m_fluidParticle, radiation ? 0.6f : 0.58f);
 }
 #endif
 

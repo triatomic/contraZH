@@ -22,12 +22,13 @@ not Contra's own.
 
 ## Tuner
 
-The separate `Fxtuner` repository contains `fx_tuner.py`, which opens a window with sliders for the
+The separate `Fxtuner` repository contains `fx_tuner.py`, which opens a window with sliders for fluid,
 electric and laser keys and a live, animated preview beside them. It needs Python with numpy,
 Pillow and PyQt5. Run the commands below from that repository.
 
-Fluid pools have no global keys, so they are tuned in `INI entries`. Pick the particle system there
-and open its `Shader keys`. The simulated scene shows its particles run together as in the game. See
+The `Fluid` page sets the defaults of every pool and shows one particle as toxin or radiation. To tune
+one particle system, pick it in `INI entries` and open its `Shader keys`. The simulated scene there
+shows its particles run together as in the game. See
 [Fluid shading](contraZH-ParticleSystems.md#fluid-shading) for the keys.
 
 ```
