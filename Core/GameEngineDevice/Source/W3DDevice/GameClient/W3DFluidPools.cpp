@@ -103,12 +103,7 @@ W3DFluidPools::W3DFluidPools()
 	m_colorBuffer.Assign_No_Add_Ref(NEW_REF(ShareBufferClass<Vector4>, (MAX_POINTS, "W3DFluidPools::m_colorBuffer")));
 	m_sizeBuffer.Assign_No_Add_Ref(NEW_REF(ShareBufferClass<Real>, (MAX_POINTS, "W3DFluidPools::m_sizeBuffer")));
 	m_angleBuffer.Assign_No_Add_Ref(NEW_REF(ShareBufferClass<UnsignedByte>, (MAX_POINTS, "W3DFluidPools::m_angleBuffer")));
-
-	// Making the ripples takes most of a frame, so it happens here and not when the first pool shows.
-	if (isAllowed() && TheGlobalData->m_useFluidShaders)
-	{
-		loadShaders();
-	}
+	ReAcquireResources();
 }
 
 W3DFluidPools::~W3DFluidPools()
@@ -137,6 +132,15 @@ void W3DFluidPools::ReleaseResources()
 	m_outlines.clear();
 	releaseField();
 	m_loaded = FALSE;
+}
+
+// Making the ripples takes most of a frame, so it happens here and not when the next pool shows.
+void W3DFluidPools::ReAcquireResources()
+{
+	if (isAllowed() && TheGlobalData->m_useFluidShaders)
+	{
+		loadShaders();
+	}
 }
 
 Bool W3DFluidPools::isAllowed()
@@ -381,7 +385,6 @@ static Bool Supports_Field_Format()
 }
 #endif
 
-// Runs again on the next draw after a device reset.
 Bool W3DFluidPools::loadShaders()
 {
 #if defined(BUILD_WITH_D3D9)

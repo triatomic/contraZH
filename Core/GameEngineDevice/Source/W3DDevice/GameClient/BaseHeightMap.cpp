@@ -592,6 +592,13 @@ void BaseHeightMapRenderObjClass::ReAcquireResources()
 	if (TheSmudgeManager)
 		TheSmudgeManager->ReAcquireResources();
 
+#if RTS_ZEROHOUR
+	if (TheW3DFluidPools)
+	{
+		TheW3DFluidPools->ReAcquireResources();
+	}
+#endif
+
 	if (TheSnowManager)
 		((W3DSnowManager *)TheSnowManager)->ReAcquireResources();
 

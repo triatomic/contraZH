@@ -52,7 +52,8 @@ public:
 	Bool bindDraw();	///< called by the particle hook around each of render's draws
 	void endDraw();
 
-	void ReleaseResources();	///< drops the shaders and textures before a device reset; the next draw makes them again
+	void ReleaseResources();	///< drops the shaders and textures before a device reset
+	void ReAcquireResources();
 
 private:
 	enum { MAX_POINTS = 512 };
