@@ -388,6 +388,9 @@ public:
 	// ugh, hack
 	virtual const W3DModelDrawModuleData* getAsW3DModelDrawModuleData() const override { return this; }
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const override { return m_minLODRequired;}
+#if RTS_ZEROHOUR && (defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE))
+	virtual Bool copyEdited(const ModuleData *edited) override;
+#endif
 
 private:
 	static void parseConditionState( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );
@@ -513,6 +516,10 @@ public:
 	virtual void onDrawableBoundToObject() override;
 	virtual void setTerrainDecalSize(Real x, Real y) override;
 	virtual void setTerrainDecalOpacity(Real o) override;
+
+#if RTS_ZEROHOUR && (defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE))
+	virtual void onModuleDataEdited(const std::set<const ModuleData *> &edited, Bool rebuild) override;
+#endif
 
 protected:
 

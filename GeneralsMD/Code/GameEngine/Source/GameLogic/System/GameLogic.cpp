@@ -4856,6 +4856,9 @@ void GameLogic::update()
 #endif
 	TheGameClient->setFrame(now);
 
+	// The bones of a changed model are only read during a logic update.
+	TheThingFactory->reloadEditedIni();
+
 	PROFILER_PLOT("LogicFrame", static_cast<int64_t>(now));
 
 	// update (execute) scripts

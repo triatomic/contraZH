@@ -100,6 +100,11 @@ public:
 
 	virtual Bool isLaser() const { return false; }
 
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	/// Called twice on every draw module once the data in edited changed, first to drop what points into it, then to rebuild.
+	virtual void onModuleDataEdited(const std::set<const ModuleData *> &edited, Bool rebuild) {}
+#endif
+
 	// interface acquisition
 	virtual ObjectDrawInterface* getObjectDrawInterface() { return nullptr; }
 	virtual const ObjectDrawInterface* getObjectDrawInterface() const { return nullptr; }

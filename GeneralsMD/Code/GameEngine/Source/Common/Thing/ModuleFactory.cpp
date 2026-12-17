@@ -701,6 +701,18 @@ ModuleData* ModuleFactory::newModuleDataFromINI(INI* ini, const AsciiString& nam
 	return nullptr;
 }
 
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+//-------------------------------------------------------------------------------------------------
+void ModuleFactory::deleteModuleDataFrom(size_t first)
+{
+	for (size_t i = first; i < m_moduleDataList.size(); ++i)
+	{
+		delete m_moduleDataList[i];
+	}
+	m_moduleDataList.resize(first);
+}
+#endif
+
 // PRIVATE FUNCTIONS //////////////////////////////////////////////////////////////////////////////
 
 //-------------------------------------------------------------------------------------------------

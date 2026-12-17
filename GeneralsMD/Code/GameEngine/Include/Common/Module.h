@@ -115,6 +115,11 @@ public:
 	virtual const W3DTreeDrawModuleData* getAsW3DTreeDrawModuleData() const { return nullptr; }
 	virtual StaticGameLODLevel getMinimumRequiredGameLOD() const { return (StaticGameLODLevel)0;}
 
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	/// Takes over the values of data read again from an edited INI file. FALSE where the type cannot change while in use.
+	virtual Bool copyEdited(const ModuleData *edited) { return FALSE; }
+#endif
+
 	static void buildFieldParse(MultiIniFieldParse& p)
 	{
 		// nothing

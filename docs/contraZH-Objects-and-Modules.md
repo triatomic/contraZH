@@ -1,5 +1,22 @@
 # Objects & Modules
 
+## Reloading draw modules while the game runs
+
+Cheat builds reload the draw modules of an object file within a second of saving
+`Data\INI\Object.ini` or an `.ini` file in `Data\INI\Object`. Units already on the map change too.
+Adding or deleting such a file counts as a save, and a message in the top left corner confirms it.
+
+* This covers `W3DModelDraw` and the modules built on it, such as `W3DTankDraw` and `W3DTruckDraw`. Every key they
+  share with `W3DModelDraw` changes, which includes the models, particle bones and shader keys.
+* Keys only `W3DTankDraw` or another module has, a newly added draw module, other draw modules such as
+  `W3DLaserDraw`, and every other part of the object need a restart.
+* Only loose files are watched, not ones inside a `.big` archive. To edit an archived file, put a copy
+  of the whole file in the same folder of the game.
+* An error changes nothing, and `d3d9render.txt` names its block, line and key.
+* The models of every unit in the saved file are rebuilt, so their animations start over.
+* Nothing reloads while the game is paused or during a multiplayer match. A save made then takes effect after it.
+* A replay of a match with such a change can go out of sync, because weapons fire from the model's bones.
+
 ## Salvage crate pickup
 
 Set `PickupOnNoEffect = No` on `SalvageCrateCollide` to leave the crate in place

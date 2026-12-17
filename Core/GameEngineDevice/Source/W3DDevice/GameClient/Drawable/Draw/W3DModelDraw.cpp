@@ -2126,6 +2126,23 @@ const ModelConditionInfo* W3DModelDrawModuleData::findBestInfo(const ModelCondit
 	return m_conditionStateMap.findBestInfo(m_conditionStates, bits);
 }
 
+#if RTS_ZEROHOUR && (defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE))
+//-------------------------------------------------------------------------------------------------
+Bool W3DModelDrawModuleData::copyEdited(const ModuleData *edited)
+{
+	const W3DModelDrawModuleData *data = edited->getAsW3DModelDrawModuleData();
+	if (data == nullptr || data->findBestInfo(ModelConditionFlags()) == nullptr)
+	{
+		return FALSE;
+	}
+
+	*this = *data;
+	// The copied matches point at the states of the other data.
+	m_conditionStateMap.clear();
+	return TRUE;
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 
@@ -4827,6 +4844,31 @@ void W3DModelDraw::rebuildRenderObject()
 	m_nextStateAnimLoopDuration = NO_NEXT_DURATION;
 	setModelState(tmp);
 }
+
+#if RTS_ZEROHOUR && (defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE))
+//-------------------------------------------------------------------------------------------------
+void W3DModelDraw::onModuleDataEdited(const std::set<const ModuleData *> &edited, Bool rebuild)
+{
+	if (edited.find(getModuleData()) == edited.end())
+	{
+		return;
+	}
+
+	if (!rebuild)
+	{
+		m_curState = nullptr;
+		m_nextState = nullptr;
+		m_nextStateAnimLoopDuration = NO_NEXT_DURATION;
+		return;
+	}
+
+	getW3DModelDrawModuleData()->validateStuffForTimeAndWeather(getDrawable(),
+											TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT,
+											TheGlobalData->m_weather == WEATHER_SNOWY);
+	replaceModelConditionState(getDrawable()->getModelConditionFlags());
+	updateSubObjects();
+}
+#endif
 
 //-------------------------------------------------------------------------------------------------
 // this method must ONLY be called from the client, NEVER From the logic, not even indirectly.

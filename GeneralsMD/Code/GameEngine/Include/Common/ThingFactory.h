@@ -94,6 +94,8 @@ public:
 
 	static void parseObjectExtendDefinition( INI* ini, const AsciiString& name, const AsciiString& extendFrom );
 
+	void reloadEditedIni();		///< picks up the model draw modules of object INI files saved while the game runs, in cheat builds
+
 private:
 
 	/// free all template database data

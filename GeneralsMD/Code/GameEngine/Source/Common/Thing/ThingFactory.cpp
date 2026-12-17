@@ -32,6 +32,7 @@
 
 #include "Common/ThingFactory.h"
 #include "Common/ThingTemplate.h"
+#include "Common/DrawModule.h"
 #include "Common/FileSystem.h"
 #include "Common/GameAudio.h"
 #include "Common/MapObject.h"
@@ -46,7 +47,10 @@
 #include "Common/ProductionPrerequisite.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/Drawable.h"
+#include "GameClient/GameText.h"
+#include "GameClient/InGameUI.h"
 #include "Common/INI.h"
+#include "Common/INIException.h"
 
 
 enum { TEMPLATE_HASH_SIZE = 12288 };
@@ -55,6 +59,118 @@ enum { TEMPLATE_HASH_SIZE = 12288 };
 ThingFactory *TheThingFactory = nullptr;  ///< Thing manager singleton declaration
 
 // STATIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
+
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+// An object read again from a saved file, beside the one in use.
+struct EditedObject
+{
+	const ThingTemplate *running;	///< null for an object the game started without
+	const ThingTemplate *source;	///< the object it was copied from before its own lines
+	ThingTemplate *edited;
+};
+typedef std::vector<EditedObject> EditedObjects;
+
+static EditedObjects *TheEditedObjects = nullptr;	///< collects the objects of a saved file while it is read again
+
+//-------------------------------------------------------------------------------------------------
+static Bool haveObjectFilesChanged(std::vector<AsciiString> *changed)
+{
+	static LooseFileWatch watch("Data\\INI\\Object.ini", "Data\\INI\\Object\\");
+	return watch.hasChanged(changed);
+}
+
+//-------------------------------------------------------------------------------------------------
+static void parseEditedObject(INI *ini, const AsciiString &name, const AsciiString &sourceName, Bool extend)
+{
+	EditedObject object;
+	object.running = TheThingFactory->findTemplate(name, FALSE);
+	object.source = TheThingFactory->findTemplate(sourceName.isEmpty() ? AsciiString("DefaultThingTemplate") : sourceName, FALSE);
+	for (EditedObjects::const_iterator it = TheEditedObjects->begin(); object.source == nullptr && it != TheEditedObjects->end(); ++it)
+	{
+		if (it->edited->getName() == sourceName)
+		{
+			object.source = it->edited;
+		}
+	}
+	if (object.source == nullptr)
+	{
+		throw INI_INVALID_DATA;
+	}
+
+	object.edited = newInstance(ThingTemplate);
+	*object.edited = *object.source;
+	// A map's overrides belong to the source.
+	object.edited->setNextOverride(nullptr);
+	object.edited->friend_setTemplateName(name);
+	if (extend)
+	{
+		object.edited->setCopiedFromDefaultExtended();
+	}
+	else
+	{
+		object.edited->setCopiedFromDefault();
+	}
+	TheEditedObjects->push_back(object);
+
+	const Bool reskin = !extend && sourceName.isNotEmpty();
+	ini->initFromINI(object.edited, reskin ? object.edited->getReskinFieldParse() : object.edited->getFieldParse());
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool hasModuleData(const ModuleInfo &modules, const ModuleData *data)
+{
+	for (Int i = 0; i < modules.getCount(); ++i)
+	{
+		if (modules.getNthData(i) == data)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Copies the draw data of an edited object into the one in use. Returns how many modules need a restart instead. */
+//-------------------------------------------------------------------------------------------------
+static Int copyEditedDraws(const EditedObject &object, std::set<const ModuleData *> &copied)
+{
+	const ModuleInfo &edited = object.edited->getDrawModuleInfo();
+	if (object.running == nullptr)
+	{
+		return edited.getCount();
+	}
+
+	const ModuleInfo &running = object.running->getDrawModuleInfo();
+	const ModuleInfo &source = object.source->getDrawModuleInfo();
+	Int restarts = 0;
+	for (Int i = 0; i < edited.getCount(); ++i)
+	{
+		const ModuleData *data = nullptr;
+		for (Int k = 0; k < running.getCount() && data == nullptr; ++k)
+		{
+			if (running.getNthTag(k) == edited.getNthTag(i) && running.getNthName(k) == edited.getNthName(i))
+			{
+				data = running.getNthData(k);
+			}
+		}
+
+		if (data == edited.getNthData(i))
+		{
+			continue;
+		}
+		// Data inherited from the source also draws the source, so it cannot take this object's values.
+		if (data == nullptr || hasModuleData(source, data))
+		{
+			++restarts;
+		}
+		else if (const_cast<ModuleData *>(data)->copyEdited(edited.getNthData(i)))
+		{
+			copied.insert(data);
+		}
+	}
+	return restarts;
+}
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PRIVATE METHODS
@@ -199,7 +315,10 @@ ThingTemplate* ThingFactory::newOverride( ThingTemplate *thingTemplate )
 //-------------------------------------------------------------------------------------------------
 void ThingFactory::init()
 {
-
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	// Noted before the read, so a save during startup still reloads.
+	haveObjectFilesChanged(nullptr);
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -376,6 +495,14 @@ AsciiString TheThingTemplateBeingParsedName;
 //-------------------------------------------------------------------------------------------------
 /*static*/ void ThingFactory::parseObjectDefinition( INI* ini, const AsciiString& name, const AsciiString& reskinFrom )
 {
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	if (TheEditedObjects != nullptr)
+	{
+		parseEditedObject(ini, name, reskinFrom, FALSE);
+		return;
+	}
+#endif
+
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 	TheThingTemplateBeingParsedName = name;
 #endif
@@ -473,6 +600,14 @@ AsciiString TheThingTemplateBeingParsedName;
 
 void ThingFactory::parseObjectExtendDefinition(INI* ini, const AsciiString& name, const AsciiString& extendFrom)
 {
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	if (TheEditedObjects != nullptr)
+	{
+		parseEditedObject(ini, name, extendFrom, TRUE);
+		return;
+	}
+#endif
+
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 	TheThingTemplateBeingParsedName = name;
 #endif
@@ -534,6 +669,84 @@ void ThingFactory::parseObjectExtendDefinition(INI* ini, const AsciiString& name
 
 #if defined(RTS_DEBUG) || defined(DEBUG_CRASHING)
 	TheThingTemplateBeingParsedName.clear();
+#endif
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Only the draw data changes, because the other modules keep state that was set up from theirs */
+//-------------------------------------------------------------------------------------------------
+void ThingFactory::reloadEditedIni()
+{
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	// Weapons fire from the model's bones, so the models stay fixed during a multiplayer match.
+	std::vector<AsciiString> files;
+	if (TheGameLogic->isInMultiplayerGame() || !haveObjectFilesChanged(&files))
+	{
+		return;
+	}
+
+	EditedObjects objects;
+	const size_t firstData = TheModuleFactory->getModuleDataCount();
+	AsciiString error;
+	TheEditedObjects = &objects;
+	try
+	{
+		for (std::vector<AsciiString>::const_iterator file = files.begin(); file != files.end(); ++file)
+		{
+			// A deleted file leaves the archived one, if there is any.
+			if (TheFileSystem->doesFileExist(file->str()))
+			{
+				INI ini;
+				ini.load(*file, INI_LOAD_OVERWRITE, nullptr);
+			}
+		}
+	}
+	catch (const INIException &e)
+	{
+		error = e.mFailureMessage;
+	}
+	catch (...)
+	{
+		error = "The object INI files could not be read";
+	}
+	TheEditedObjects = nullptr;
+
+	std::set<const ModuleData *> copied;
+	Int restarts = 0;
+	if (error.isEmpty())
+	{
+		for (EditedObjects::const_iterator it = objects.begin(); it != objects.end(); ++it)
+		{
+			restarts += copyEditedDraws(*it, copied);
+		}
+
+		for (Int rebuild = 0; rebuild < 2; ++rebuild)
+		{
+			for (Drawable *draw = TheGameClient->firstDrawable(); draw != nullptr; draw = draw->getNextDrawable())
+			{
+				for (DrawModule **module = draw->getDrawModulesNonDirty(); module != nullptr && *module != nullptr; ++module)
+				{
+					(*module)->onModuleDataEdited(copied, rebuild != 0);
+				}
+			}
+		}
+	}
+
+	for (EditedObjects::iterator it = objects.begin(); it != objects.end(); ++it)
+	{
+		deleteInstance(it->edited);
+	}
+	TheModuleFactory->deleteModuleDataFrom(firstData);
+
+	if (error.isNotEmpty())
+	{
+		RENDER_LOG(("Object draw modules not reloaded: %s", error.str()));
+		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectDrawsError", L"Object INI error, nothing changed. See d3d9render.txt") );
+		return;
+	}
+
+	RENDER_LOG(("Object draw modules reloaded: %d changed, %d need a restart", (Int)copied.size(), restarts));
+	TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectDrawsReloaded", L"Object draw modules reloaded") );
 #endif
 }
 

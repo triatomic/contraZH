@@ -281,7 +281,9 @@ public:
 	/// directory, which ends in a separator, adds every .ini file in and below it.
 	LooseFileWatch(const Char *fileName, const Char *directory = nullptr);
 
-	Bool hasChanged();	///< TRUE once per change. The first call only notes the files, and later ones look twice a second at most.
+	/// TRUE once per change. The first call only notes the files, and later ones look twice a second at most.
+	/// changed takes the names of the files that were added, saved or deleted.
+	Bool hasChanged(std::vector<AsciiString> *changed = nullptr);
 
 private:
 	typedef std::map<AsciiString, Int64> FileTimes;

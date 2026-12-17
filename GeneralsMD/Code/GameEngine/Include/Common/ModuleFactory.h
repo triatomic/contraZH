@@ -79,6 +79,11 @@ public:
 	// module-data
 	ModuleData* newModuleDataFromINI(INI* ini, const AsciiString& name, ModuleType type, const AsciiString& moduleTag);
 
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	size_t getModuleDataCount() const { return m_moduleDataList.size(); }
+	void deleteModuleDataFrom(size_t first);	///< frees the module data made since getModuleDataCount returned first
+#endif
+
 	Int findModuleInterfaceMask(const AsciiString& name, ModuleType type);
 
 	virtual void crc( Xfer *xfer ) override;
