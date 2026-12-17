@@ -32,7 +32,7 @@ Level Of Detail > FX Shaders switches the game's D3D9 effects in the Direct3D 9 
 * Shadow Mapping - (Needs View > Models > Show Shadows. Objects cast into the shadow map and the
 terrain receives it.)
 * Bloom - (Available in both Direct3D 8 and Direct3D 9.)
-* Effect Shaders - (Switches soft particles, flame, electric, laser and cryo together. Each also
+* Effect Shaders - (Switches soft particles, flame, electric, laser, cryo and fluid together. Each also
 has its own switch.)
 * HQ Sky Cloud Shadows - (Needs Show Clouds.)
 * Terrain Normal Maps, Terrain Height Blend, Specular & Glint

@@ -297,6 +297,8 @@ protected:
 	afx_msg void OnUpdateFxLaserShaders(CCmdUI* pCmdUI);
 	afx_msg void OnFxCryoShaders();
 	afx_msg void OnUpdateFxCryoShaders(CCmdUI* pCmdUI);
+	afx_msg void OnFxFluidShaders();
+	afx_msg void OnUpdateFxFluidShaders(CCmdUI* pCmdUI);
 	afx_msg void OnFxDynamicLights();
 	afx_msg void OnUpdateFxDynamicLights(CCmdUI* pCmdUI);
 	afx_msg void OnFxPixelLights();

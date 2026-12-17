@@ -6156,6 +6156,8 @@ BEGIN_MESSAGE_MAP(WbView3d, WbView)
 	ON_UPDATE_COMMAND_UI(ID_FX_LASERSHADERS, OnUpdateFxLaserShaders)
 	ON_COMMAND(ID_FX_CRYOSHADERS, OnFxCryoShaders)
 	ON_UPDATE_COMMAND_UI(ID_FX_CRYOSHADERS, OnUpdateFxCryoShaders)
+	ON_COMMAND(ID_FX_FLUIDSHADERS, OnFxFluidShaders)
+	ON_UPDATE_COMMAND_UI(ID_FX_FLUIDSHADERS, OnUpdateFxFluidShaders)
 	ON_COMMAND(ID_FX_DYNAMICLIGHTS, OnFxDynamicLights)
 	ON_UPDATE_COMMAND_UI(ID_FX_DYNAMICLIGHTS, OnUpdateFxDynamicLights)
 	ON_COMMAND(ID_FX_PIXELLIGHTS, OnFxPixelLights)
@@ -9437,6 +9439,7 @@ void WbView3d::loadFxShaderSettings()
 	TheWritableGlobalData->m_useElectricShaders = readFxSetting("FxElectricShaders", TheGlobalData->m_useElectricShaders);
 	TheWritableGlobalData->m_useLaserShaders = readFxSetting("FxLaserShaders", TheGlobalData->m_useLaserShaders);
 	TheWritableGlobalData->m_useCryoShaders = readFxSetting("FxCryoShaders", TheGlobalData->m_useCryoShaders);
+	TheWritableGlobalData->m_useFluidShaders = readFxSetting("FxFluidShaders", TheGlobalData->m_useFluidShaders);
 	TheWritableGlobalData->m_useDynamicLights = readFxSetting("FxDynamicLights", TheGlobalData->m_useDynamicLights);
 	TheWritableGlobalData->m_usePixelLights = readFxSetting("FxPixelLights", TheGlobalData->m_usePixelLights);
 	TheWritableGlobalData->m_usePathTracing = readFxSetting("FxPathTracing", TheGlobalData->m_usePathTracing);
@@ -9450,6 +9453,7 @@ void WbView3d::setEffectShaders(Bool on)
 	TheWritableGlobalData->m_useElectricShaders = on;
 	TheWritableGlobalData->m_useLaserShaders = on;
 	TheWritableGlobalData->m_useCryoShaders = on;
+	TheWritableGlobalData->m_useFluidShaders = on;
 }
 
 void WbView3d::OnFxShadowMap()
@@ -9480,21 +9484,23 @@ void WbView3d::OnUpdateFxBloom(CCmdUI* pCmdUI)
 void WbView3d::OnFxEffectShaders()
 {
 	setEffectShaders(!(TheGlobalData->m_useSoftParticles && TheGlobalData->m_useFlameShaders &&
-		TheGlobalData->m_useElectricShaders && TheGlobalData->m_useLaserShaders && TheGlobalData->m_useCryoShaders));
+		TheGlobalData->m_useElectricShaders && TheGlobalData->m_useLaserShaders && TheGlobalData->m_useCryoShaders &&
+		TheGlobalData->m_useFluidShaders));
 	writeFxSetting("FxEffectShaders", TheGlobalData->m_useFlameShaders);
 	writeFxSetting("FxSoftParticles", TheGlobalData->m_useSoftParticles);
 	writeFxSetting("FxFlameShaders", TheGlobalData->m_useFlameShaders);
 	writeFxSetting("FxElectricShaders", TheGlobalData->m_useElectricShaders);
 	writeFxSetting("FxLaserShaders", TheGlobalData->m_useLaserShaders);
 	writeFxSetting("FxCryoShaders", TheGlobalData->m_useCryoShaders);
+	writeFxSetting("FxFluidShaders", TheGlobalData->m_useFluidShaders);
 	Invalidate();
 }
 
 void WbView3d::OnUpdateFxEffectShaders(CCmdUI* pCmdUI)
 {
 	updateFxItem(pCmdUI, TheGlobalData->m_useSoftParticles && TheGlobalData->m_useFlameShaders &&
-		TheGlobalData->m_useElectricShaders && TheGlobalData->m_useLaserShaders && TheGlobalData->m_useCryoShaders,
-		fxD3D9Available() && TheW3DSoftParticles != nullptr);
+		TheGlobalData->m_useElectricShaders && TheGlobalData->m_useLaserShaders && TheGlobalData->m_useCryoShaders &&
+		TheGlobalData->m_useFluidShaders, fxD3D9Available() && TheW3DSoftParticles != nullptr);
 }
 
 void WbView3d::OnFxHQSky()
@@ -9604,6 +9610,18 @@ void WbView3d::OnFxCryoShaders()
 void WbView3d::OnUpdateFxCryoShaders(CCmdUI* pCmdUI)
 {
 	updateFxItem(pCmdUI, TheGlobalData->m_useCryoShaders, fxD3D9Available() && TheW3DSoftParticles != nullptr);
+}
+
+void WbView3d::OnFxFluidShaders()
+{
+	TheWritableGlobalData->m_useFluidShaders = !TheGlobalData->m_useFluidShaders;
+	writeFxSetting("FxFluidShaders", TheGlobalData->m_useFluidShaders);
+	Invalidate();
+}
+
+void WbView3d::OnUpdateFxFluidShaders(CCmdUI* pCmdUI)
+{
+	updateFxItem(pCmdUI, TheGlobalData->m_useFluidShaders, fxD3D9Available() && TheW3DFluidPools != nullptr && TheW3DSoftParticles != nullptr);
 }
 
 void WbView3d::OnFxDynamicLights()
