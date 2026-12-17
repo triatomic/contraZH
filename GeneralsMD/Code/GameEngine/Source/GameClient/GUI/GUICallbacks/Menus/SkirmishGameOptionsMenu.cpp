@@ -564,7 +564,7 @@ static void startPressed()
 {
 
 	BOOL isReady = FALSE;
-	Int playerCount = TheSkirmishGameInfo->getNumPlayers();
+	Int playerCount = TheSkirmishGameInfo->getNumNonObserverPlayers();
 	AsciiString lowerMap = TheSkirmishGameInfo->getMap();
 	lowerMap.toLower();
 	std::map<AsciiString, MapMetaData>::iterator it = TheMapCache->find(lowerMap);

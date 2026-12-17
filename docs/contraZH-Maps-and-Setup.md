@@ -285,6 +285,11 @@ Notes:
 * All LAN/online players need this build, and so do replays of LAN matches that used it.
 * See [Generals Online](contraZH-Generals-Online.md#random-teams) for how the online lobby draws.
 
+### Skirmish observer
+
+* The human player's army list in Skirmish has **Observer**, so you can watch the AIs play.
+* An observer takes no start position and does not count against the map's player limit.
+
 ### Rules tab
 
 * The Skirmish, LAN and Generals Online lobbies get **Game** and **Rules** tab buttons in the title
