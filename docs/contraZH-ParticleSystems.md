@@ -8,7 +8,7 @@ the top left corner confirms the reload.
 
 * Only loose files are watched, not ones inside a `.big` archive.
 * Effects created after the save use the new values. Running effects keep most of their old ones.
-* An error changes nothing, and `d3d9render.txt` names the block it is in.
+* An error changes nothing, and `d3d9render.txt` names its block, line and key.
 * Changes a map's `map.ini` makes to the reloaded systems are lost until the map loads again.
 * Nothing reloads during a multiplayer match. A save made then takes effect after it.
 

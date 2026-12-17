@@ -418,6 +418,24 @@ static INIBlockParse findBlockParse(const char* token)
 }
 
 //-------------------------------------------------------------------------------------------------
+/** The caught INIException's text, which names the line and key, or an empty string. Call only inside a catch block. */
+static AsciiString getCaughtMessage()
+{
+	try
+	{
+		throw;
+	}
+	catch (const INIException &e)
+	{
+		return e.mFailureMessage;
+	}
+	catch (...)
+	{
+		return AsciiString::TheEmptyString;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 // World Builder INI Loader
 //-------------------------------------------------------------------------------------------------
 
@@ -722,8 +740,8 @@ UnsignedInt INI::load( AsciiString filename, INILoadType loadType, Xfer *pXfer, 
 						DEBUG_CRASH(("Error parsing block '%s' in INI file '%s'", token, m_filename.str()) );
 						char buff[1024];
 						const AsciiString archivePath = TheFileSystem->getArchivePath(m_filename.str());
-						snprintf(buff, ARRAY_SIZE(buff), "Error parsing INI file '%s' from '%s' (Line: '%s')\n",
-							m_filename.str(), archivePath.isEmpty() ? "loose file" : archivePath.str(), currentLine.str());
+						snprintf(buff, ARRAY_SIZE(buff), "Error parsing INI file '%s' from '%s' (Line: '%s')\n%s",
+							m_filename.str(), archivePath.isEmpty() ? "loose file" : archivePath.str(), currentLine.str(), getCaughtMessage().str());
 
 						throw INIException(buff);
 					}
