@@ -1,5 +1,17 @@
 # ParticleSystem.ini
 
+## Reloading while the game runs
+
+Cheat builds reload the particle systems within a second of saving `Data\INI\ParticleSystem.ini` or
+an `.ini` file in `Data\INI\ParticleSystem`. Adding or deleting such a file counts too. A message in
+the top left corner confirms the reload.
+
+* Only loose files are watched, not ones inside a `.big` archive.
+* Effects created after the save use the new values. Running effects keep most of their old ones.
+* An error changes nothing, and `d3d9render.txt` names the block it is in.
+* Changes a map's `map.ini` makes to the reloaded systems are lost until the map loads again.
+* Nothing reloads during a multiplayer match. A save made then takes effect after it.
+
 ## Muzzle smoke attached to barrels
 
 Draw modules can use `WeaponFireParticleSys` to create smoke on each shot and keep its

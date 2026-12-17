@@ -34,6 +34,8 @@
 #include "Common/FramePacer.h"
 #include "Common/GameState.h"
 #include "Common/INI.h"
+#include "Common/INIException.h"
+#include "Common/LocalFileSystem.h"
 #include "Common/PerfTimer.h"
 #include "Common/ThingFactory.h"
 #include "Common/GameLOD.h"
@@ -43,6 +45,7 @@
 #include "GameClient/DebugDisplay.h"
 #include "GameClient/Display.h"
 #include "GameClient/GameClient.h"
+#include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Smudge.h"
@@ -3747,6 +3750,8 @@ ParticleSystemManager::~ParticleSystemManager()
 	}
 }
 
+static const char *const ParticleSystemIniPath = "Data\\INI\\ParticleSystem";
+
 // ------------------------------------------------------------------------------------------------
 /** Initialize the manager */
 // ------------------------------------------------------------------------------------------------
@@ -3754,7 +3759,7 @@ void ParticleSystemManager::init()
 {
 	/// Read INI data and build templates
 	INI ini;
-	ini.loadFileDirectory( "Data\\INI\\ParticleSystem", INI_LOAD_OVERWRITE, nullptr );
+	ini.loadFileDirectory( ParticleSystemIniPath, INI_LOAD_OVERWRITE, nullptr );
 
 	// sanity, our lists must be empty!!
 	for( Int i = 0; i < NUM_PARTICLE_PRIORITIES; ++i )
@@ -3770,6 +3775,102 @@ void ParticleSystemManager::init()
 
 	}
 
+}
+
+// ------------------------------------------------------------------------------------------------
+/** Every file is read again, because later files and ParticleSystemExtend build on earlier ones */
+// ------------------------------------------------------------------------------------------------
+void ParticleSystemManager::reloadEditedIni()
+{
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	typedef std::map<AsciiString, Int64> FileTimes;
+	static FileTimes lastTimes;
+	static Bool firstLook = TRUE;
+	static UnsignedInt checkTime = 0;
+
+	// GenOnline compares the templates between players, so they stay fixed during a multiplayer match.
+	if (isDummy() || TheGameLogic->isInMultiplayerGame())
+	{
+		return;
+	}
+
+	const UnsignedInt now = timeGetTime();
+	if (now - checkTime < 500)
+	{
+		return;
+	}
+	checkTime = now;
+
+	AsciiString fileName(ParticleSystemIniPath);
+	fileName.concat(".ini");
+	AsciiString directory(ParticleSystemIniPath);
+	directory.concat('\\');
+
+	FilenameList files;
+	TheLocalFileSystem->getFileListInDirectory(AsciiString::TheEmptyString, directory, "*.ini", files, TRUE);
+	files.insert(fileName);
+
+	FileTimes times;
+	for (FilenameListIter it = files.begin(); it != files.end(); ++it)
+	{
+		FileInfo info;
+		if (TheFileSystem->getLooseFileInfo(*it, &info))
+		{
+			times[*it] = info.timestamp();
+		}
+	}
+
+	if (times == lastTimes && !firstLook)
+	{
+		return;
+	}
+	lastTimes.swap(times);
+	if (firstLook)
+	{
+		firstLook = FALSE;
+		return;
+	}
+
+	// The files load into an empty map, so an error in one leaves every running template as it was.
+	TemplateMap running;
+	running.swap(m_templateMap);
+	AsciiString error;
+	try
+	{
+		INI ini;
+		ini.loadFileDirectory( ParticleSystemIniPath, INI_LOAD_OVERWRITE, nullptr );
+	}
+	catch (const INIException &e)
+	{
+		error = e.mFailureMessage;
+	}
+	catch (...)
+	{
+		error = "The particle system INI files could not be read";
+	}
+	running.swap(m_templateMap);
+
+	// Systems and modules keep pointers to their templates, so a known one is filled in place.
+	for (TemplateMap::iterator loaded = running.begin(); loaded != running.end(); ++loaded)
+	{
+		ParticleSystemTemplate *sysTemplate = error.isEmpty() ? newTemplate(loaded->first) : nullptr;
+		if (sysTemplate != nullptr)
+		{
+			sysTemplate->copyFrom(loaded->second);
+		}
+		deleteInstance(loaded->second);
+	}
+
+	if (error.isNotEmpty())
+	{
+		RENDER_LOG(("Particle systems not reloaded: %s", error.str()));
+		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugParticleSystemsError", L"Particle system INI error, nothing changed. See d3d9render.txt") );
+		return;
+	}
+
+	RENDER_LOG(("Particle systems reloaded"));
+	TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugParticleSystemsReloaded", L"Particle systems reloaded") );
+#endif
 }
 
 // ------------------------------------------------------------------------------------------------

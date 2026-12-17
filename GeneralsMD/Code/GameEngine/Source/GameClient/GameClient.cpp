@@ -551,6 +551,7 @@ void GameClient::update()
 	PROFILER_SECTION_COLOR(0x2196F3);
 
 	GlobalData::reloadEditedIni();
+	TheParticleSystemManager->reloadEditedIni();
 	// create the FRAME_TICK message
 	GameMessage *frameMsg = TheMessageStream->appendMessage( GameMessage::MSG_FRAME_TICK );
 	frameMsg->appendTimestampArgument( getFrame() );

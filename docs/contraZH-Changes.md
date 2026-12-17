@@ -58,7 +58,7 @@ version - see [Rendering](contraZH-Options.md#rendering) for the renamed `Anisot
 * [Weapon.ini](contraZH-Weapons.md) - new Weapon.ini keys
 * [Locomotors](contraZH-Locomotors.md) - independent tread pods, hover thrusters and strafing, vehicle cornering roll, temporary speed boosts, terrain-following projectiles and slope collision limits
 * [CommandButtons & Selection](contraZH-CommandButtons.md) - new command buttons and options, queue reorder, auto queue, structure multi-select, advanced waypoints and dozer smart cast
-* [ParticleSystem.ini](contraZH-ParticleSystems.md) - new ParticleSystem.ini keys
+* [ParticleSystem.ini](contraZH-ParticleSystems.md) - new ParticleSystem.ini keys and reloading the file while the game runs in cheat builds
 * [ObjectCreationList.ini](contraZH-Object-Creation-List.md) - new ObjectCreationList.ini nuggets
 * [ChatCommands.ini](contraZH-ChatCommands.md) - new chat command fields: health, ownership, EMP, crew kill, player control and typed spawns
 * [Extend Blocks](contraZH-Extend.md) - inheriting Armor, CommandSet, Locomotor, Weapon, Object, OCL, FXList and ParticleSystem entries

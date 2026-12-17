@@ -1073,6 +1073,8 @@ public:
 	virtual void update() override;								///< logic update for all particle systems
 	virtual void draw() override;									///< render update for all particle systems
 
+	void reloadEditedIni();		///< picks up particle system INI files saved while the game runs, in cheat builds
+
 	virtual Bool isDummy() const { return false; }
 
 	virtual Int getOnScreenParticleCount() = 0;   ///< returns the number of particles on screen
