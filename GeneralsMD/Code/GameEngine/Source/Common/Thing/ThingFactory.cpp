@@ -51,6 +51,9 @@
 #include "GameClient/InGameUI.h"
 #include "Common/INI.h"
 #include "Common/INIException.h"
+#if defined(GENONLINE)
+#include "GameNetwork/Online/IOnlineGameHooks.h"
+#endif
 
 
 enum { TEMPLATE_HASH_SIZE = 12288 };
@@ -73,7 +76,7 @@ typedef std::vector<EditedObject> EditedObjects;
 static EditedObjects *TheEditedObjects = nullptr;	///< collects the objects of a saved file while it is read again
 
 //-------------------------------------------------------------------------------------------------
-static Bool haveObjectFilesChanged(std::vector<AsciiString> *changed)
+static Bool haveObjectFilesChanged(FilenameList *changed)
 {
 	static LooseFileWatch watch("Data\\INI\\Object.ini", "Data\\INI\\Object\\");
 	return watch.hasChanged(changed);
@@ -678,8 +681,16 @@ void ThingFactory::parseObjectExtendDefinition(INI* ini, const AsciiString& name
 void ThingFactory::reloadEditedIni()
 {
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+#if defined(GENONLINE)
+	// The service takes the INI checksum once, at the sign-in.
+	if (GetOnlineGameHooks()->isLoggedIn())
+	{
+		return;
+	}
+#endif
+
 	// Weapons fire from the model's bones, so the models stay fixed during a multiplayer match.
-	std::vector<AsciiString> files;
+	static FilenameList files;	///< includes the files of refused reloads, which never loaded
 	if (TheGameLogic->isInMultiplayerGame() || !haveObjectFilesChanged(&files))
 	{
 		return;
@@ -691,7 +702,7 @@ void ThingFactory::reloadEditedIni()
 	TheEditedObjects = &objects;
 	try
 	{
-		for (std::vector<AsciiString>::const_iterator file = files.begin(); file != files.end(); ++file)
+		for (FilenameList::const_iterator file = files.begin(); file != files.end(); ++file)
 		{
 			// A deleted file leaves the archived one, if there is any.
 			if (TheFileSystem->doesFileExist(file->str()))
@@ -743,6 +754,13 @@ void ThingFactory::reloadEditedIni()
 		RENDER_LOG(("Object draw modules not reloaded: %s", error.str()));
 		TheInGameUI->messageNoFormat( TheGameText->FETCH_OR_SUBSTITUTE("GUI:DebugObjectDrawsError", L"Object INI error, nothing changed. See d3d9render.txt") );
 		return;
+	}
+	files.clear();
+
+	if (!copied.empty())
+	{
+		// Online lobbies compare this checksum. The time keeps two edited games from matching each other.
+		TheWritableGlobalData->m_iniCRC += timeGetTime();
 	}
 
 	RENDER_LOG(("Object draw modules reloaded: %d changed, %d need a restart", (Int)copied.size(), restarts));

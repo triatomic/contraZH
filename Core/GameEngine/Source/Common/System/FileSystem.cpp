@@ -903,7 +903,7 @@ LooseFileWatch::LooseFileWatch(const Char *fileName, const Char *directory)
 // LooseFileWatch::hasChanged
 //============================================================================
 
-Bool LooseFileWatch::hasChanged(std::vector<AsciiString> *changed)
+Bool LooseFileWatch::hasChanged(FilenameList *changed)
 {
 	const UnsignedInt now = timeGetTime();
 	if (TheFileSystem == nullptr || (m_looked && now - m_checkTime < 500))
@@ -937,14 +937,14 @@ Bool LooseFileWatch::hasChanged(std::vector<AsciiString> *changed)
 			FileTimes::const_iterator old_it = m_times.find(now_it->first);
 			if (old_it == m_times.end() || old_it->second != now_it->second)
 			{
-				changed->push_back(now_it->first);
+				changed->insert(now_it->first);
 			}
 		}
 		for (FileTimes::const_iterator old_it = m_times.begin(); old_it != m_times.end(); ++old_it)
 		{
 			if (times.find(old_it->first) == times.end())
 			{
-				changed->push_back(old_it->first);
+				changed->insert(old_it->first);
 			}
 		}
 	}

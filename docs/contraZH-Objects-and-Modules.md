@@ -12,10 +12,13 @@ Adding or deleting such a file counts as a save, and a message in the top left c
   `W3DLaserDraw`, and every other part of the object need a restart.
 * Only loose files are watched, not ones inside a `.big` archive. To edit an archived file, put a copy
   of the whole file in the same folder of the game.
-* An error changes nothing, and `d3d9render.txt` names its block, line and key.
+* An error changes nothing, and `d3d9render.txt` names its block, line and key. Other files saved at the same
+  time load once the error is fixed.
 * The models of every unit in the saved file are rebuilt, so their animations start over.
-* Nothing reloads while the game is paused or during a multiplayer match. A save made then takes effect after it.
+* Nothing reloads while the game is paused, during a multiplayer match or while signed in to GenOnline. A save
+  made then takes effect afterwards.
 * A replay of a match with such a change can go out of sync, because weapons fire from the model's bones.
+* After a reload, GenOnline lobbies treat the game as one with different INI files until it restarts.
 
 ## Salvage crate pickup
 
