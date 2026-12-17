@@ -235,6 +235,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/Smudge.h
     Include/GameClient/Snow.h
     Include/GameClient/StormShader.h
+    Include/GameClient/CycloneShader.h
     Include/GameClient/TornadoShader.h
     Include/GameClient/HeadlightShader.h
     Include/GameClient/PlanarMirrorShader.h
@@ -881,6 +882,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/System/Image.cpp
     Source/GameClient/System/ParticleSys.cpp
     Source/GameClient/System/StormShader.cpp
+    Source/GameClient/System/CycloneShader.cpp
     Source/GameClient/System/TornadoShader.cpp
     Source/GameClient/System/HeadlightShader.cpp
     Source/GameClient/System/PlanarMirrorShader.cpp

@@ -31,6 +31,7 @@ The engine reads eight more `CONTRA_` variables that are not in the table. Type 
 | `CONTRA_SKINPASSRUNS` | 0 sets up the passes of skinned meshes mesh by mesh; 1 sets up each pass once. |
 | `CONTRA_SMUDGESHADER` | 0 uses the original heat smudges; 1 allows shaded ones. |
 | `CONTRA_TORNADOSHADER` | 0 draws tornado models plain; 1 allows tornado shading. |
+| `CONTRA_CYCLONESHADER` | 0 draws cyclone meshes plain; 1 allows cyclone shading. |
 
 The default executable is `C:\Games\contra\contraprerelease\generalszh_c.exe`.
 `Launch-Contra.ps1 -ExePath '<path>'` opens the GUI with a different executable selected.

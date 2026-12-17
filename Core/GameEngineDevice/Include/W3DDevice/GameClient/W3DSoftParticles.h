@@ -30,6 +30,7 @@ struct FlameShaderTuning;
 struct BeamShaderTuning;
 struct DisruptionShaderInfo;
 struct TornadoShaderDraw;
+struct CycloneShaderDraw;
 
 // Fades particle sprites near the surface behind them, shades flames as fire, electricity as arcs, beams as lasers and cryo effects as ice, and draws the heat haze behind flames, the disruption behind jammers and the smudges of heat particles.
 class W3DSoftParticles : public SoftParticleHookClass
@@ -79,7 +80,10 @@ public:
 	/// Whether tornado models get the tornado shader at all, loading it on first ask.
 	Bool tornadoEnabled();
 
-	/// The effect data is a flame's FlameShaderTuning, a beam's or mesh's BeamShaderTuning, with EFFECT_DISRUPT the draw's DisruptionShaderInfo or with EFFECT_TORNADO the mesh's TornadoShaderDraw, and null takes GameData.ini's. EFFECT_SMUDGE takes none.
+	/// Whether cyclone meshes get the cyclone shader at all, loading it on first ask.
+	Bool cycloneEnabled();
+
+	/// The effect data is a flame's FlameShaderTuning, a beam's or mesh's BeamShaderTuning, with EFFECT_DISRUPT the draw's DisruptionShaderInfo, with EFFECT_TORNADO the mesh's TornadoShaderDraw or with EFFECT_CYCLONE the mesh's CycloneShaderDraw, and null takes GameData.ini's. EFFECT_SMUDGE takes none.
 	virtual bool Begin(const ShaderClass &shader, unsigned effects, const void *effectData) override;
 	virtual void End() override;
 	virtual bool Next_Pass() override;
@@ -104,6 +108,8 @@ private:
 	Bool bindSmudge();
 	Bool bindTornado(const TornadoShaderDraw &draw);
 	void setTornadoPass(Int pass);
+	Bool bindCyclone(const CycloneShaderDraw &draw);
+	IDirect3DTexture8 *peekReadableSceneDepth();
 	void bindSceneCopy();
 
 	DWORD m_depthShader;
@@ -130,6 +136,8 @@ private:
 	DWORD m_smudgeShader;
 	DWORD m_tornadoVertexShader;
 	DWORD m_tornadoPixelShader;
+	DWORD m_cycloneVertexShader;
+	DWORD m_cyclonePixelShader;
 	IDirect3DTexture8 *m_noise;
 	IDirect3DTexture8 *m_grain;	///< the tornado's film grain, an unrelated value a texel
 	IDirect3DTexture8 *m_sceneCopy;

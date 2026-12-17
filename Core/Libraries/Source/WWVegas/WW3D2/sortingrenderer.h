@@ -46,7 +46,8 @@ public:
 		EFFECT_FLUID = 1024,	// a draw of the fluid pools, in a pass of their own before the sorted draws
 		EFFECT_TERRAIN = 2048,	// terrain-conforming particles keep their surface coverage and use border sampling
 		EFFECT_SMUDGE = 4096,	// shift the scene copy behind a heat sprite, in a pass of its own after the sorted draws
-		EFFECT_TORNADO = 8192	// a tornado model's mesh, reshaped into a funnel by a vertex shader of its own
+		EFFECT_TORNADO = 8192,	// a tornado model's mesh, reshaped into a funnel by a vertex shader of its own
+		EFFECT_CYCLONE = 16384	// a ball mesh, marched through as a spiral of wind around a bright core
 	};
 
 	virtual ~SoftParticleHookClass() {}

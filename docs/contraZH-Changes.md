@@ -17,6 +17,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * The sun glint and sparkles on shader model 3 water fade where the ripples shrink below a pixel, so they flicker less. The sparkles are few and cover all the water in every view, at any zoom, and `ShaderWaterSparkle` now defaults to `1.0`.
 * A W3D vertex material with `Specular To Diffuse` ticked now acts as a lamp. With [Path tracing](contraZH-Options.md#path-tracing) on, it lights its surroundings with its emissive colour times its texture, by the [lamp formula](contraZH-Options.md#lamp-formula). The checkbox had no effect before.
 * A `W3DModelDraw` module with [TornadoShader](dx9-Effect-Shaders.md#tornado-shading) draws its model as a swaying funnel that grows and fades with the object's `TornadoUpdate`.
+* A `W3DModelDraw` module can draw ball meshes as concentrated wind. [CycloneMeshes](dx9-Effect-Shaders.md#cyclone-shading) names them, and each becomes a bright ball in a tilted spiral.
 * [TornadoUpdate](contraZH-Objects-and-Modules.md#tornadoupdate) dims the map's light while the tornado runs, by `MapLight` and `MapLightFadeTime`.
 * The ParticleSystem key [OrbitRate](contraZH-ParticleSystems.md#orbitrate) makes particles circle their emitter, as the dust and debris around a tornado do.
 * The FXList [Shockwave](dx9-Effect-Shaders.md#shockwave-fxlistini) block can ripple water. `Rings` sets how many waves ride in the ring, and `AllowedSurface = WATER` plays it only over water, on the water surface, so a tank shell that lands in a lake bends the water around it.

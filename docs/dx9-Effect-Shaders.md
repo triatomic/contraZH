@@ -545,6 +545,60 @@ Under [ShadowsAlwaysOn](dx9-Lighting.md) even an object with no `Shadow` casts, 
 
 `CONTRA_TORNADOSHADER=0` in the environment draws tornado models plain, for bisecting faults.
 
+# Cyclone shading
+
+A ball mesh draws as concentrated wind. A bright ball turns in the eye of a tilted disc of spiral
+wind, for the core of a weather weapon or a generator.
+
+* The disc's arms trail as they turn, and empty cloud eats into their ends, so they look torn.
+* Two layers of cloud run through the arms faster than the arms turn, so the wind never slides as one sheet.
+* The disc leans off level, and which way it leans swings slowly back and forth.
+* A glow in the same colour surrounds the ball.
+* Posts and frames that stand inside the ball cut through the wind. With MSAA on, the scene's depth
+cannot be read, so the whole ball hides behind what stands nearer than its middle.
+
+The mesh only marks the place and the size. Model a plain ball around the whole cyclone, with one pass,
+an additive or alpha blend and `Sort` ticked. 80 faces are enough. The ball in the eye takes about a
+quarter of its radius. The texture gives the cloud in its alpha, should tile both ways, and can be the
+tornado's. It is read as 512 pixels wide.
+
+The cyclone grows from `CycloneStartSize` to full size over `CycloneGrowTime` when its mesh comes into
+view in the animation, and shrinks again while the object is `PACKING`. Hide the mesh by its visibility
+track or by `HideSubObject` in the states that should not show it.
+
+Needs the Direct3D 9 build and a shader model 3 card. Elsewhere the mesh draws with its own W3D
+material.
+
+Set in the `W3DModelDraw` module:
+
+* `CycloneMeshes = ` - (Names of the meshes that draw as a cyclone. This wins over every other mesh
+shader of the module.)
+* `CycloneColor = R:41 G:184 B:255` - (Colour of the thin wind, the ball's darker streaks and the glow.
+The thickest parts are white.)
+* `CycloneBrightness = 1` - (Multiplies the colour.)
+* `CycloneSpin = 0.33` - (Turns a second the arms make, anticlockwise seen from above. A negative value
+turns the other way.)
+* `CycloneArms = 2` - (Number of arms.)
+* `CycloneTilt = 23` - (Degrees the disc leans off level.)
+* `CycloneSize = 1` - (Radius of the cyclone, as a multiple of the mesh's. Above 1 the wind reaches
+past the mesh.)
+* `CycloneCoreSize = 1` - (Size of the ball in the eye, as a multiple of its own.)
+* `CycloneGlow = 1` - (Brightness of the glow. 0 draws none.)
+* `CycloneGrowTime = 1.5` - (Seconds to grow to full size, and to shrink away.)
+* `CycloneStartSize = 0.3` - (Size it grows from, as a fraction of full size.)
+
+```
+Draw = W3DModelDraw ModuleTag_01
+  DefaultConditionState
+    Model       = ABTornadoSW
+  End
+  CycloneMeshes = SBCOREGLOW
+  CycloneColor  = R:41 G:184 B:255
+End
+```
+
+`CONTRA_CYCLONESHADER=0` in the environment draws cyclone meshes plain, for bisecting faults.
+
 # Heat smudges
 
 Heat particle systems, the shimmer behind jet engines, microwave beams and blast waves, draw as

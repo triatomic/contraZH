@@ -1382,6 +1382,7 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "PlanarMirrorOverrideTexture", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_planarMirrorTuning) + offsetof(PlanarMirrorShaderTuning, overrideTexture) },
 		{ "TornadoShader", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_tornadoShader) },
 		{ "TornadoRingMeshes", INI::parseAsciiStringVector, nullptr, offsetof(W3DModelDrawModuleData, m_tornadoRingMeshes) },
+		{ "CycloneMeshes", INI::parseAsciiStringVector, nullptr, offsetof(W3DModelDrawModuleData, m_cycloneMeshes) },
 		//{ "DisableMovementEffectsOverWater", INI::parseBool, NULL, offsetof(W3DModelDrawModuleData, m_disableMoveEffectsOverWater) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
@@ -1390,6 +1391,7 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
   p.add(HeadlightShaderTuning::getFieldParse(), offsetof(W3DModelDrawModuleData, m_headlightTuning));
   p.add(PlanarMirrorShaderTuning::getFieldParse(), offsetof(W3DModelDrawModuleData, m_planarMirrorTuning));
   p.add(TornadoShaderTuning::getFieldParse(), offsetof(W3DModelDrawModuleData, m_tornadoTuning));
+  p.add(CycloneShaderTuning::getFieldParse(), offsetof(W3DModelDrawModuleData, m_cycloneTuning));
   p.add(ParticleSystemTemplate::getFlameTuningFieldParse(), offsetof(W3DModelDrawModuleData, m_flameTuning));
   p.add(W3DLaserDrawModuleData::getShaderTuningFieldParse(), offsetof(W3DModelDrawModuleData, m_beamTuning));
 
@@ -2924,6 +2926,7 @@ void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 
 	submitHeadlights();
 	updateTornadoShader();
+	updateCyclones();
 
 	m_prevAnimHelper = getCurrentAnimHelper();
 
@@ -4359,6 +4362,77 @@ void W3DModelDraw::updateTornadoShader()
 }
 
 //-------------------------------------------------------------------------------------------------
+/** Hands the new render object's cyclone meshes the cyclone shader. */
+void W3DModelDraw::findCyclones()
+{
+	const W3DModelDrawModuleData *data = getW3DModelDrawModuleData();
+	std::vector<Cyclone> found;
+	for (Int i = 0; i < m_renderObject->Get_Num_Sub_Objects(); i++)
+	{
+		RenderObjClass *mesh = m_renderObject->Get_Sub_Object(i);
+		if (mesh->Class_ID() == RenderObjClass::CLASSID_MESH && isListedMesh(mesh->Get_Name(), data->m_cycloneMeshes))
+		{
+			SphereClass sphere;
+			mesh->Get_Obj_Space_Bounding_Sphere(sphere);
+
+			Cyclone cyclone;
+			cyclone.subObject = i;
+			cyclone.draw.tuning = &data->m_cycloneTuning;
+			cyclone.draw.center[0] = sphere.Center.X;
+			cyclone.draw.center[1] = sphere.Center.Y;
+			cyclone.draw.center[2] = sphere.Center.Z;
+			cyclone.draw.radius = sphere.Radius;
+
+			// The cyclone of another model state carries on at its strength.
+			cyclone.draw.strength = (found.size() < m_cyclones.size()) ? m_cyclones[found.size()].draw.strength : 0.0f;
+			found.push_back(cyclone);
+		}
+		mesh->Release_Ref();
+	}
+
+	m_cyclones.swap(found);
+	for (size_t j = 0; j < m_cyclones.size(); j++)
+	{
+		RenderObjClass *mesh = m_renderObject->Get_Sub_Object(m_cyclones[j].subObject);
+		mesh->Set_Shader_Effects(SoftParticleHookClass::EFFECT_CYCLONE | SoftParticleHookClass::EFFECT_MESH, &m_cyclones[j].draw);
+		mesh->Release_Ref();
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** A cyclone spins up from the moment its mesh shows, and down while the object packs up. */
+void W3DModelDraw::updateCyclones()
+{
+	if (m_cyclones.empty() || m_renderObject == nullptr)
+	{
+		return;
+	}
+
+	const Real growTime = getW3DModelDrawModuleData()->m_cycloneTuning.growTime;
+	const Real step = (growTime > 0.0f) ? WW3D::Get_Sync_Frame_Time() * 0.001f / growTime : 1.0f;
+	const Bool packing = getDrawable()->getModelConditionFlags().test(MODELCONDITION_PACKING);
+	for (size_t i = 0; i < m_cyclones.size(); i++)
+	{
+		Cyclone &cyclone = m_cyclones[i];
+		if (cyclone.subObject >= m_renderObject->Get_Num_Sub_Objects())
+		{
+			continue;
+		}
+
+		RenderObjClass *mesh = m_renderObject->Get_Sub_Object(cyclone.subObject);
+		if (mesh->Is_Hidden() || mesh->Is_Animation_Hidden())
+		{
+			cyclone.draw.strength = 0.0f;
+		}
+		else
+		{
+			cyclone.draw.strength = min(max(cyclone.draw.strength + (packing ? -step : step), 0.0f), 1.0f);
+		}
+		mesh->Release_Ref();
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Hands this frame's headlights to the headlight shader, where the model shows. */
 void W3DModelDraw::submitHeadlights()
 {
@@ -4582,6 +4656,10 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 				shaders->m_planarMirror || shaders->m_tornadoShader))
 			{
 				setShaderEffects(m_renderObject, *shaders, &m_tornadoBody, &m_tornadoRing);
+			}
+			if (m_renderObject && !plainModel && !shaders->m_cycloneMeshes.empty())
+			{
+				findCyclones();
 			}
 			if (m_renderObject && shaders->m_tornadoShader)
 			{

@@ -395,6 +395,9 @@ rts_add_shader("${RTS_SHADER_DIR}/planarmirror.hlsl"   ps_2_a main planarmirrorr
 rts_add_shader("${RTS_SHADER_DIR}/planarmirror.hlsl"   ps_2_a main planarmirrorglass.pso        REFRACT=1 GLASS=1)
 rts_add_shader("${RTS_SHADER_DIR}/tornado.hlsl"        vs_2_0 mainVS tornado.vso)
 rts_add_shader("${RTS_SHADER_DIR}/tornado.hlsl"        ps_2_0 mainPS tornado.pso)
+# The cyclone marches through its ball in a loop, which needs shader model 3.
+rts_add_shader("${RTS_SHADER_DIR}/cyclone.hlsl"        vs_3_0 mainVS cyclone.vso)
+rts_add_shader("${RTS_SHADER_DIR}/cyclone.hlsl"        ps_3_0 mainPS cyclone.pso)
 # SMAA searches along edges in loops, which need shader model 3.
 set(RTS_SMAA_PASS 0)
 foreach(name smaaedges smaaweights smaablend)

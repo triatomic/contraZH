@@ -34,6 +34,7 @@
 #include "GameClient/ParticleSys.h"
 #include "GameClient/DisruptionShader.h"
 #include "GameClient/TornadoShader.h"
+#include "GameClient/CycloneShader.h"
 #include "W3DDevice/GameClient/Module/W3DLaserDraw.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/dx8caps.h"
@@ -89,6 +90,9 @@ static const Int SmudgeShaderMode = Get_Env_Mode("CONTRA_SMUDGESHADER", 1);
 // CONTRA_TORNADOSHADER bisects faults: 0 plain tornado models, 1 tornado shading.
 static const Int TornadoShaderMode = Get_Env_Mode("CONTRA_TORNADOSHADER", 1);
 
+// CONTRA_CYCLONESHADER bisects faults: 0 plain cyclone meshes, 1 cyclone shading.
+static const Int CycloneShaderMode = Get_Env_Mode("CONTRA_CYCLONESHADER", 1);
+
 // A bilinear lookup at the area's edge reads this many pixels past it.
 static const Int SMUDGE_AREA_PAD = 2;
 
@@ -130,6 +134,8 @@ W3DSoftParticles::W3DSoftParticles()
 	  m_smudgeShader(0),
 	  m_tornadoVertexShader(0),
 	  m_tornadoPixelShader(0),
+	  m_cycloneVertexShader(0),
+	  m_cyclonePixelShader(0),
 	  m_noise(nullptr),
 	  m_grain(nullptr),
 	  m_sceneCopy(nullptr),
@@ -152,7 +158,7 @@ W3DSoftParticles::W3DSoftParticles()
 	Set_D3DMATRIX_Identity(m_toWorld);
 
 	if (SoftParticleMode != SOFT_PARTICLES_OFF || FlameShaderMode != FLAME_SHADER_OFF || ElectricShaderMode != 0 || LaserShaderMode != 0 || CryoShaderMode != 0 ||
-		DisruptionShaderMode != 0 || Fluid_Pools_Allowed() || SmudgeShaderMode != 0 || TornadoShaderMode != 0)
+		DisruptionShaderMode != 0 || Fluid_Pools_Allowed() || SmudgeShaderMode != 0 || TornadoShaderMode != 0 || CycloneShaderMode != 0)
 	{
 		SortingRendererClass::Set_Soft_Particle_Hook(this);
 	}
@@ -200,6 +206,8 @@ void W3DSoftParticles::ReleaseResources()
 		DX8_DELETE_PIXEL_SHADER(device, m_smudgeShader);
 		DX8_DELETE_VERTEX_SHADER(device, m_tornadoVertexShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_tornadoPixelShader);
+		DX8_DELETE_VERTEX_SHADER(device, m_cycloneVertexShader);
+		DX8_DELETE_PIXEL_SHADER(device, m_cyclonePixelShader);
 	}
 	m_depthShader = 0;
 	m_heightShader = 0;
@@ -227,6 +235,8 @@ void W3DSoftParticles::ReleaseResources()
 	m_smudgeShader = 0;
 	m_tornadoVertexShader = 0;
 	m_tornadoPixelShader = 0;
+	m_cycloneVertexShader = 0;
+	m_cyclonePixelShader = 0;
 	m_disrupting = FALSE;
 	m_smudging = FALSE;
 
@@ -331,6 +341,16 @@ Bool W3DSoftParticles::tornadoEnabled()
 	return m_tornadoVertexShader != 0 && m_tornadoPixelShader != 0;
 }
 
+Bool W3DSoftParticles::cycloneEnabled()
+{
+	if (CycloneShaderMode == 0)
+	{
+		return FALSE;
+	}
+	loadShaders();
+	return m_cycloneVertexShader != 0 && m_cyclonePixelShader != 0;
+}
+
 static void Load_Pixel_Shader(const char *path, DWORD &shader)
 {
 	if (FAILED(W3DShaderManager::LoadAndCreateD3DShader(path, nullptr, 0, false, &shader)))
@@ -338,6 +358,23 @@ static void Load_Pixel_Shader(const char *path, DWORD &shader)
 		shader = 0;
 	}
 }
+
+#if defined(BUILD_WITH_D3D9)
+static void Load_Mesh_Vertex_Shader(const char *path, DWORD &shader)
+{
+	// The draw keeps its fixed-function vertex format bound, so the declaration only has to be valid.
+	DWORD declaration[] =
+	{
+		D3DVSD_STREAM(0),
+		D3DVSD_REG(0, D3DVSDT_FLOAT3),
+		D3DVSD_END()
+	};
+	if (FAILED(W3DShaderManager::LoadAndCreateD3DShader(path, declaration, 0, true, &shader)))
+	{
+		shader = 0;
+	}
+}
+#endif
 
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DSoftParticles::loadShaders()
@@ -393,18 +430,13 @@ Bool W3DSoftParticles::loadShaders()
 			}
 			if (TornadoShaderMode != 0 && caps->Get_Vertex_Shader_Major_Version() >= 2)
 			{
-				// The draw keeps its fixed-function vertex format bound, so the declaration only has to be valid.
-				DWORD declaration[] =
-				{
-					D3DVSD_STREAM(0),
-					D3DVSD_REG(0, D3DVSDT_FLOAT3),
-					D3DVSD_END()
-				};
-				if (FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\tornado.vso", declaration, 0, true, &m_tornadoVertexShader)))
-				{
-					m_tornadoVertexShader = 0;
-				}
+				Load_Mesh_Vertex_Shader("shaders\\tornado.vso", m_tornadoVertexShader);
 				Load_Pixel_Shader("shaders\\tornado.pso", m_tornadoPixelShader);
+			}
+			if (CycloneShaderMode != 0 && caps->Get_Vertex_Shader_Major_Version() >= 3 && caps->Get_Pixel_Shader_Major_Version() >= 3)
+			{
+				Load_Mesh_Vertex_Shader("shaders\\cyclone.vso", m_cycloneVertexShader);
+				Load_Pixel_Shader("shaders\\cyclone.pso", m_cyclonePixelShader);
 			}
 			if (FlameShaderMode != FLAME_SHADER_OFF || ElectricShaderMode != 0 || LaserShaderMode != 0 || CryoShaderMode != 0 || DisruptionShaderMode != 0 ||
 				SmudgeShaderMode != 0)
@@ -564,25 +596,38 @@ void W3DSoftParticles::setWorldConstants(Int firstRegister)
 
 // Only while the scene's depth is the bound one, which leaves out reflections and shadow maps.
 // It stays bound as the depth buffer, which INTZ allows while depth writes are off.
-Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
+IDirect3DTexture8 *W3DSoftParticles::peekReadableSceneDepth()
 {
 #if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
-	if (shader == 0 || depthTexture == nullptr || SoftParticleMode != SOFT_PARTICLES_AUTO)
+	if (depthTexture == nullptr || SoftParticleMode != SOFT_PARTICLES_AUTO)
 	{
-		return FALSE;
+		return nullptr;
 	}
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *bound = nullptr;
-	if (FAILED(device->GetDepthStencilSurface(&bound)) || bound == nullptr)
+	if (FAILED(DX8Wrapper::_Get_D3D_Device8()->GetDepthStencilSurface(&bound)) || bound == nullptr)
 	{
-		return FALSE;
+		return nullptr;
 	}
 	const Bool sceneDepth = (bound == DX8Wrapper::Peek_Scene_Depth_Surface());
 	bound->Release();
 
 	if (!sceneDepth || DX8Wrapper::Get_Device_Render_State(D3DRS_ZWRITEENABLE) != FALSE)
+	{
+		return nullptr;
+	}
+	return depthTexture;
+#else
+	return nullptr;
+#endif
+}
+
+Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
+{
+#if defined(BUILD_WITH_D3D9)
+	IDirect3DTexture8 *depthTexture = (shader != 0) ? peekReadableSceneDepth() : nullptr;
+	if (depthTexture == nullptr)
 	{
 		return FALSE;
 	}
@@ -596,7 +641,7 @@ Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
 	setClipConstants((Real)desc.Width, (Real)desc.Height);
 	DX8Wrapper::Set_Pixel_Shader_Constant(4, &linearize, 1);
 
-	device->SetTexture(SOFT_STAGE, depthTexture);
+	DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, depthTexture);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MINFILTER, D3DTEXF_POINT);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
 	DX8Wrapper::Set_Pixel_Shader(shader);
@@ -1110,23 +1155,14 @@ static Real Cycle_Phase(Real timesPerSecond)
 	return (Real)(turns - floor(turns));
 }
 
-Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
-{
 #if defined(BUILD_WITH_D3D9)
-	if (draw.tuning == nullptr || draw.height <= 0.0f || !tornadoEnabled())
-	{
-		return FALSE;
-	}
-	const TornadoShaderTuning &tuning = *draw.tuning;
-
-	D3DMATRIX world;
-	D3DMATRIX view;
-	D3DMATRIX projection;
+// The bound transforms, and from them the vertex constants 0 to 6, which are the view projection's columns and the world's rows.
+static void Get_Mesh_Transforms(D3DMATRIX &world, D3DMATRIX &view, D3DMATRIX &projection, Vector4 *constants)
+{
 	DX8Wrapper::_Get_DX8_Transform(D3DTS_WORLD, world);
 	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
 	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
 
-	Vector4 constants[17];
 	for (Int column = 0; column < 4; column++)
 	{
 		for (Int row = 0; row < 4; row++)
@@ -1139,6 +1175,23 @@ Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 	{
 		constants[4 + axis].Set(world.m[0][axis], world.m[1][axis], world.m[2][axis], world.m[3][axis]);
 	}
+}
+#endif
+
+Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
+{
+#if defined(BUILD_WITH_D3D9)
+	if (draw.tuning == nullptr || draw.height <= 0.0f || !tornadoEnabled())
+	{
+		return FALSE;
+	}
+	const TornadoShaderTuning &tuning = *draw.tuning;
+
+	D3DMATRIX world;
+	D3DMATRIX view;
+	D3DMATRIX projection;
+	Vector4 constants[17];
+	Get_Mesh_Transforms(world, view, projection, constants);
 
 	const Real strength = min(max(draw.strength, 0.0f), 1.0f);
 	const Real startSize = min(max(tuning.startSize, 0.0f), 1.0f);
@@ -1248,6 +1301,132 @@ void W3DSoftParticles::setTornadoPass(Int pass)
 #endif
 }
 
+// Texels across the cloud texture, which set the mip level the cyclone reads.
+static const Real CYCLONE_CLOUD_TEXELS = 512.0f;
+
+// The disc's lean swings this many radians to each side, this many times a second.
+static const Real CYCLONE_SWING = 0.35f;
+static const Real CYCLONE_SWING_RATE = 0.07f;
+
+Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
+{
+#if defined(BUILD_WITH_D3D9)
+	if (draw.tuning == nullptr || draw.radius <= 0.0f || !cycloneEnabled())
+	{
+		return FALSE;
+	}
+	const CycloneShaderTuning &tuning = *draw.tuning;
+
+	D3DMATRIX world;
+	D3DMATRIX view;
+	D3DMATRIX projection;
+	Vector4 constants[9];
+	Get_Mesh_Transforms(world, view, projection, constants);
+
+	const Vector4 local(draw.center[0], draw.center[1], draw.center[2], 1.0f);
+	const Vector3 center(constants[4] * local, constants[5] * local, constants[6] * local);
+	const Vector3 camera(m_toWorld.m[3][0], m_toWorld.m[3][1], m_toWorld.m[3][2]);
+	const Vector3 toCamera = camera - center;
+	const Real distance = toCamera.Length();
+
+	const Real strength = min(max(draw.strength, 0.0f), 1.0f);
+	const Real startSize = min(max(tuning.startSize, 0.01f), 1.0f);
+	const Real scale = Vector3(world.m[0][0], world.m[0][1], world.m[0][2]).Length();
+	const Real growth = max(tuning.size, 0.01f) * (startSize + (1.0f - startSize) * strength);
+	const Real radius = draw.radius * scale * growth;
+	if (distance <= radius)
+	{
+		return FALSE;
+	}
+
+	// The mesh only bounds the cyclone, so it grows and shrinks about its middle with it.
+	for (Int row = 0; row < 3; row++)
+	{
+		constants[4 + row] *= growth;
+		constants[4 + row].W += center[row] * (1.0f - growth);
+	}
+
+	DX8Wrapper::Set_Texture(SOFT_STAGE, nullptr);
+	DX8Wrapper::Apply_Render_State_Changes();
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
+	IDirect3DTexture8 *depthTexture = peekReadableSceneDepth();
+
+	// With the scene's depth to read the test only drops what hides the whole ball, and without it the ball tests at its middle.
+	const Vector3 anchor = (depthTexture != nullptr) ? center + toCamera * (radius / distance) : center;
+	const Vector4 tested(anchor.X, anchor.Y, anchor.Z, 1.0f);
+	constants[7].Set(camera.X, camera.Y, camera.Z, 1.0f / radius);
+	constants[8].Set(center.X, center.Y, center.Z, (constants[2] * tested) / (constants[3] * tested));
+	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, 9);
+
+	// The disc leans off the world's up axis, and which way it leans swings back and forth.
+	const Real lean = (Real)tan(min(max(tuning.tilt, 0.0f), 1.4f));
+	const Real heading = 1.1f + CYCLONE_SWING * (Real)sin(Cycle_Phase(CYCLONE_SWING_RATE) * 2.0f * PI);
+	Vector3 axis((Real)cos(heading) * lean, (Real)sin(heading) * lean, 1.0f);
+	axis.Normalize();
+	Vector3 across;
+	Vector3 along;
+	Vector3::Cross_Product(axis, Vector3(1.0f, 0.0f, 0.0f), &across);
+	across.Normalize();
+	Vector3::Cross_Product(axis, across, &along);
+	if (tuning.spin < 0.0f)
+	{
+		// Seen in a mirror the arms wind the other way too, so they still trail.
+		along = -along;
+	}
+
+	// Every offset is a whole cycle, so none jumps where its count wraps. The layers drift past the arms at rates of their own.
+	const Real spin = (Real)fabs(tuning.spin);
+	const Int arms = max(tuning.arms, 1);
+	const Real armAngle = Cycle_Phase(spin * arms) * 2.0f * PI;
+	const Real pulse = 1.0f + 0.06f * (Real)sin(Cycle_Phase(0.64f) * 2.0f * PI);
+
+	D3DVIEWPORT8 viewport;
+	DX8Wrapper::Get_Viewport(viewport);
+	const Vector4 middle(center.X, center.Y, center.Z, 1.0f);
+	const Real pixel = 2.0f * (Real)fabs(constants[3] * middle) / ((Real)fabs(projection.m[1][1]) * max((Real)viewport.Height, 1.0f) * radius);
+	const Real mip = max((Real)(log(CYCLONE_CLOUD_TEXELS * pixel) / log(2.0)), 0.0f);
+
+	Vector4 pixelConstants[9];
+	pixelConstants[0].Set(toCamera.X / radius, toCamera.Y / radius, toCamera.Z / radius, mip);
+	pixelConstants[1].Set(across.X, across.Y, across.Z, armAngle);
+	pixelConstants[2].Set(along.X, along.Y, along.Z, Cycle_Phase(spin * 4.0f));
+	pixelConstants[3].Set(axis.X, axis.Y, axis.Z, Cycle_Phase(spin * 5.7f));
+	pixelConstants[4].Set(Cycle_Phase(spin * 4.5f), max(tuning.coreSize, 0.0f), (Real)arms, max(tuning.glow, 0.0f) * pulse);
+	pixelConstants[5].Set(tuning.color.red, tuning.color.green, tuning.color.blue, strength);
+	pixelConstants[6].Set(0.0f, 0.0f, 0.0f, 0.0f);
+	pixelConstants[7].Set(projection.m[3][2], projection.m[3][3], projection.m[2][3], projection.m[2][2]);
+	pixelConstants[8].Set(projection.m[2][3], (depthTexture != nullptr) ? 1.0f : 0.0f, tuning.brightness, 0.0f);
+	if (depthTexture != nullptr)
+	{
+		D3DSURFACE_DESC desc;
+		depthTexture->GetLevelDesc(0, &desc);
+		pixelConstants[6] = W3DShaderManager::getClipToTargetMapping((Real)desc.Width, (Real)desc.Height);
+
+		DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, depthTexture);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MINFILTER, D3DTEXF_POINT);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	}
+	DX8Wrapper::Set_Pixel_Shader_Constant(0, pixelConstants, 9);
+
+	// The shader's colour is already weighed by its opacity, and one face of the ball covers each pixel once.
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, ShaderClass::Is_Backface_Culling_Inverted() ? D3DCULL_CCW : D3DCULL_CW);
+	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_cycloneVertexShader));
+	DX8Wrapper::Set_Pixel_Shader(m_cyclonePixelShader);
+	m_bound = EFFECT_CYCLONE;
+	return TRUE;
+#else
+	return FALSE;
+#endif
+}
+
 bool W3DSoftParticles::Next_Pass()
 {
 	if ((m_bound & EFFECT_TORNADO) == 0 || m_tornadoPass == TORNADO_PASS_OUTER)
@@ -1285,6 +1464,11 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	if ((effects & EFFECT_TORNADO) != 0)
 	{
 		return effectData != nullptr && bindTornado(*static_cast<const TornadoShaderDraw *>(effectData)) != FALSE;
+	}
+
+	if ((effects & EFFECT_CYCLONE) != 0)
+	{
+		return effectData != nullptr && bindCyclone(*static_cast<const CycloneShaderDraw *>(effectData)) != FALSE;
 	}
 
 	if ((effects & EFFECT_SMUDGE) != 0)
@@ -1458,6 +1642,16 @@ void W3DSoftParticles::End()
 		device->SetTexture(NOISE_STAGE, nullptr);
 
 		// Fog and culling are ShaderClass state, so the next shader set restores them.
+		ShaderClass::Invalidate();
+		m_bound = 0;
+		return;
+	}
+	if ((m_bound & EFFECT_CYCLONE) != 0)
+	{
+		device->SetVertexShader(nullptr);
+		device->SetTexture(SOFT_STAGE, nullptr);
+
+		// Blend, depth write, fog and culling are ShaderClass state, so the next shader set restores them.
 		ShaderClass::Invalidate();
 		m_bound = 0;
 		return;

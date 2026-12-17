@@ -56,6 +56,7 @@ public:
 #include "GameClient/HeadlightShader.h"
 #include "GameClient/PlanarMirrorShader.h"
 #include "GameClient/TornadoShader.h"
+#include "GameClient/CycloneShader.h"
 #include "W3DLaserDraw.h"
 #include "Common/STLTypedefs.h"
 
@@ -372,6 +373,9 @@ public:
 	std::vector<AsciiString>					m_tornadoRingMeshes;  ///< the meshes by name that fade at both ends of the animation loop
 	TornadoShaderTuning								m_tornadoTuning;
 
+	std::vector<AsciiString>					m_cycloneMeshes;  ///< the meshes by name that draw as a cyclone, over any other mesh shader
+	CycloneShaderTuning								m_cycloneTuning;
+
 	// Bool															m_disableMoveEffectsOverWater;  ///< disable track marks and tread/wheel anims over water
 
 	W3DModelDrawModuleData();
@@ -681,6 +685,13 @@ private:
 	TornadoShaderDraw							m_tornadoBody;										///< what the tornado shader reads for the model's meshes
 	TornadoShaderDraw							m_tornadoRing;										///< the same for the ring meshes, with their fade
 
+	struct Cyclone
+	{
+		Int subObject;							///< index in the render object
+		CycloneShaderDraw draw;			///< what the cyclone shader reads for the mesh
+	};
+	std::vector<Cyclone>					m_cyclones;												///< filled only while a new render object is set up, since its meshes point in here
+
 	Bool													m_pauseAnimation;
 	Int														m_animationMode;
 	Bool													m_isFirstDrawModule;
@@ -706,6 +717,8 @@ private:
 	void addHeadlight(Int subObject, RenderObjClass* mesh);
 	void submitHeadlights();
 	void updateTornadoShader();
+	void findCyclones();
+	void updateCyclones();
 #if defined(RTS_DEBUG)	//art wants to see buildings without flags as a test.
 	void hideGarrisonFlags(Bool hide);
 #endif
