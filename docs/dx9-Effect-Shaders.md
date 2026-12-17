@@ -562,6 +562,9 @@ an additive or alpha blend and `Sort` ticked. 80 faces are enough. The ball in t
 quarter of its radius. The texture gives the cloud in its alpha, should tile both ways, and can be the
 tornado's. It is read as 512 pixels wide.
 
+The ball must be one part of a model with a hierarchy. In a model exported as a single mesh it stays
+plain.
+
 The cyclone grows from `CycloneStartSize` to full size over `CycloneGrowTime` when its mesh comes into
 view in the animation, and shrinks again while the object is `PACKING`. Hide the mesh by its visibility
 track or by `HideSubObject` in the states that should not show it.
@@ -581,7 +584,8 @@ turns the other way.)
 * `CycloneArms = 2` - (Number of arms.)
 * `CycloneTilt = 23` - (Degrees the disc leans off level.)
 * `CycloneSize = 1` - (Radius of the cyclone, as a multiple of the mesh's. Above 1 the wind reaches
-past the mesh.)
+past the mesh. Keep it within the bounds of the whole model, because the game stops drawing the model,
+wind included, once those bounds leave the screen.)
 * `CycloneCoreSize = 1` - (Size of the ball in the eye, as a multiple of its own.)
 * `CycloneGlow = 1` - (Brightness of the glow. 0 draws none.)
 * `CycloneGrowTime = 1.5` - (Seconds to grow to full size, and to shrink away.)

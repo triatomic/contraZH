@@ -1334,10 +1334,6 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 	const Real scale = Vector3(world.m[0][0], world.m[0][1], world.m[0][2]).Length();
 	const Real growth = max(tuning.size, 0.01f) * (startSize + (1.0f - startSize) * strength);
 	const Real radius = draw.radius * scale * growth;
-	if (distance <= radius)
-	{
-		return FALSE;
-	}
 
 	// The mesh only bounds the cyclone, so it grows and shrinks about its middle with it.
 	for (Int row = 0; row < 3; row++)
@@ -1352,10 +1348,20 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 	IDirect3DTexture8 *depthTexture = peekReadableSceneDepth();
 
 	// With the scene's depth to read the test only drops what hides the whole ball, and without it the ball tests at its middle.
-	const Vector3 anchor = (depthTexture != nullptr) ? center + toCamera * (radius / distance) : center;
-	const Vector4 tested(anchor.X, anchor.Y, anchor.Z, 1.0f);
+	// Nothing can hide a ball that holds the camera, nor one whose tested point lies behind it.
+	Real testDepth = 0.0f;
+	if (depthTexture == nullptr || distance > radius)
+	{
+		const Vector3 anchor = (depthTexture != nullptr) ? center + toCamera * (radius / distance) : center;
+		const Vector4 tested(anchor.X, anchor.Y, anchor.Z, 1.0f);
+		const Real ahead = constants[3] * tested;
+		if (ahead > 0.0f)
+		{
+			testDepth = max((constants[2] * tested) / ahead, 0.0f);
+		}
+	}
 	constants[7].Set(camera.X, camera.Y, camera.Z, 1.0f / radius);
-	constants[8].Set(center.X, center.Y, center.Z, (constants[2] * tested) / (constants[3] * tested));
+	constants[8].Set(center.X, center.Y, center.Z, testDepth);
 	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, 9);
 
 	// The disc leans off the world's up axis, and which way it leans swings back and forth.
@@ -1411,13 +1417,13 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 	}
 	DX8Wrapper::Set_Pixel_Shader_Constant(0, pixelConstants, 9);
 
-	// The shader's colour is already weighed by its opacity, and one face of the ball covers each pixel once.
+	// The shader's colour is already weighed by its opacity. The ball's far side covers each pixel once, from inside it too.
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, ShaderClass::Is_Backface_Culling_Inverted() ? D3DCULL_CCW : D3DCULL_CW);
+	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, ShaderClass::Is_Backface_Culling_Inverted() ? D3DCULL_CW : D3DCULL_CCW);
 	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_cycloneVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(m_cyclonePixelShader);
 	m_bound = EFFECT_CYCLONE;

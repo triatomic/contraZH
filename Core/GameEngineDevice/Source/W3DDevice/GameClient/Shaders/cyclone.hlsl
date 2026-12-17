@@ -141,7 +141,7 @@ float4 mainPS(PsIn input) : COLOR0
     float climb = dot(ray, AxisZ.xyz);
     climb = (climb < 0.0f) ? min(climb, -0.0001f) : max(climb, 0.0001f);
     float2 crossings = (float2(-slab, slab) - height) / climb;
-    float enter = max(middle - halfChord, min(crossings.x, crossings.y));
+    float enter = max(max(middle - halfChord, min(crossings.x, crossings.y)), 0.0f);
     float leave = min(middle + halfChord, max(crossings.x, crossings.y));
 
     float crossing = clamp(-height / climb, enter, leave);
@@ -155,6 +155,13 @@ float4 mainPS(PsIn input) : COLOR0
     {
         float march = (i + jitter) * (2.0f / Steps) - 1.0f;
         float side = (march < 0.0f) ? crossing - enter : leave - crossing;
+
+        // A ray that crosses the disc's plane outside the ball has one empty half.
+        if (side <= 0.0f)
+        {
+            continue;
+        }
+
         float along = crossing + side * march * (EvenSteps + (1.0f - EvenSteps) * march * march);
         float stride = side * (EvenSteps + 3.0f * (1.0f - EvenSteps) * march * march) * (2.0f / Steps);
         // A mip finer than the step would let the march skip texels and leave a pattern.
@@ -193,6 +200,10 @@ float4 mainPS(PsIn input) : COLOR0
         color += lerp(Tint.rgb * BallShade, BallWhite, smoothstep(0.34f, 0.64f, skin)) * cover;
         alpha += cover;
     }
+
+    // From inside the ball the middle can lie behind the camera, where its glow must not show.
+    nearest = Eye.xyz + ray * max(middle, 0.0f);
+    aside = dot(nearest, nearest);
 
     // The glow fades to nothing at the ball's outline, and parts in front of the ball hide most of it.
     float glow = GlowWide * exp(-2.6f * aside) + GlowTight * exp(-5.0f * sqrt(aside));
