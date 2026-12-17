@@ -1213,7 +1213,7 @@ static void populateArmies( GameInfo *myGame )
 {
   for ( Int i = 0; i < skirmishSlots(); ++i )
   {
-    PopulatePlayerTemplateComboBox( i, comboBoxPlayerTemplate, myGame, FALSE );
+    PopulatePlayerTemplateComboBox( i, comboBoxPlayerTemplate, myGame, i == 0 );
   }
 }
 
@@ -1449,7 +1449,7 @@ void InitSkirmishGameGadgets()
 	{
 		PopulateColorComboBox(i, comboBoxColor, TheSkirmishGameInfo );
 		GadgetComboBoxSetSelectedPos(comboBoxColor[i], 0);
-		PopulatePlayerTemplateComboBox(i, comboBoxPlayerTemplate, TheSkirmishGameInfo, FALSE );
+		PopulatePlayerTemplateComboBox(i, comboBoxPlayerTemplate, TheSkirmishGameInfo, i == 0 );
 		PopulateTeamComboBox(i, comboBoxTeam, TheSkirmishGameInfo );
 
 //		if (buttonStartPosition[i])
