@@ -203,6 +203,7 @@ protected:
 	virtual void				Compute_Vertex_Normals(Vector3 * array);
 	virtual void				Compute_Bounds(Vector3 * verts);
 	void							Generate_Culling_Tree();
+	void							build_missing_cull_tree();
 
 	// W3D chunk reading
 	WW3DErrorType				read_chunks(ChunkLoadClass & cload);

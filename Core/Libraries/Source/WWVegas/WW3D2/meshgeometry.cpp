@@ -268,6 +268,7 @@ void MeshGeometryClass::Generate_Rigid_APT(const Vector3 & view_dir, SimpleDynVe
 
 void MeshGeometryClass::Generate_Rigid_APT(const OBBoxClass & local_box, SimpleDynVecClass<uint32> & apt)
 {
+	build_missing_cull_tree();
 	if (CullTree != nullptr) {
 		CullTree->Generate_APT(local_box, apt);
 	} else {
@@ -296,6 +297,7 @@ void MeshGeometryClass::Generate_Rigid_APT(const OBBoxClass & local_box, SimpleD
 
 void MeshGeometryClass::Generate_Rigid_APT(const OBBoxClass & local_box,const Vector3 & viewdir,SimpleDynVecClass<uint32> & apt)
 {
+	build_missing_cull_tree();
 	if (CullTree != nullptr) {
 		CullTree->Generate_APT(local_box, viewdir,apt);
 	} else {
@@ -386,6 +388,7 @@ bool MeshGeometryClass::Cast_Ray(RayCollisionTestClass & raytest)
 {
 	bool hit = false;
 
+	build_missing_cull_tree();
 	if (CullTree) {
 		hit = CullTree->Cast_Ray(raytest);
 	} else {
@@ -400,6 +403,7 @@ bool MeshGeometryClass::Cast_AABox(AABoxCollisionTestClass & boxtest)
 {
 	bool hit = false;
 
+	build_missing_cull_tree();
 	if (CullTree) {
 		hit = CullTree->Cast_AABox(boxtest);
 	} else {
@@ -414,6 +418,7 @@ bool MeshGeometryClass::Cast_OBBox(OBBoxCollisionTestClass & boxtest)
 {
 	bool hit = false;
 
+	build_missing_cull_tree();
 	if (CullTree) {
 		hit = CullTree->Cast_OBBox(boxtest);
 	} else {
@@ -428,6 +433,7 @@ bool MeshGeometryClass::Intersect_OBBox(OBBoxIntersectionTestClass & boxtest)
 {
 	bool hit = false;
 
+	build_missing_cull_tree();
 	if (CullTree) {
 		hit = CullTree->Intersect_OBBox(boxtest);
 	} else {
@@ -451,6 +457,7 @@ bool MeshGeometryClass::Cast_World_Space_AABox(AABoxCollisionTestClass & boxtest
 	*/
 	bool hit = false;
 
+	build_missing_cull_tree();
 	if ((transform[0][0] == 1.0f) && (transform[1][1] == 1.0f)) {
 
 		hit = cast_aabox_identity(boxtest,-transform.Get_Translation());
@@ -508,6 +515,7 @@ int MeshGeometryClass::cast_semi_infinite_axis_aligned_ray(const Vector3 & start
 	unsigned char & flags)
 {
 	int count = 0;
+	build_missing_cull_tree();
 	if (CullTree) {
 		count = CullTree->Cast_Semi_Infinite_Axis_Aligned_Ray(start_point, axis_dir, flags);
 	} else {
@@ -1022,6 +1030,18 @@ void MeshGeometryClass::Generate_Culling_Tree()
 		DEBUG_ASSERTCRASH(CullTree == nullptr, ("MeshGeometryClass::Generate_Culling_Tree: Leaking CullTree"));
 		CullTree = NEW_REF(AABTreeClass,(&builder));
 		CullTree->Set_Mesh(this);
+	}
+}
+
+
+// A mesh with more polygons than this builds its missing culling tree on its first query.
+static const int CULL_TREE_POLYGONS = 16;
+
+void MeshGeometryClass::build_missing_cull_tree()
+{
+	if (CullTree == nullptr && PolyCount > CULL_TREE_POLYGONS)
+	{
+		Generate_Culling_Tree();
 	}
 }
 

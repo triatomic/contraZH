@@ -34,9 +34,6 @@ static const Real FIT_HEIGHT = 4.0f;
 static const Real FIT_DARK = 0.03f;
 static const Real FIT_CLEAR = 0.97f;
 
-// A blocker with more polygons than this gets a culling tree for its rays.
-static const Int CULL_TREE_POLYGONS = 16;
-
 // What a light of this radius and height gives flat ground at this distance from the spot under it.
 static Real Ground_Light(Real radius, Real height, Real distance)
 {
@@ -352,10 +349,6 @@ void W3DEmissiveLights::gatherBlockers(RenderObjClass &object)
 	if (model->Get_Shader(0, 0).Get_Dst_Blend_Func() != ShaderClass::DSTBLEND_ZERO)
 	{
 		return;
-	}
-	if (!model->Has_Cull_Tree() && model->Get_Polygon_Count() > CULL_TREE_POLYGONS)
-	{
-		((MeshClass &)object).Generate_Culling_Tree();
 	}
 	Blocker blocker;
 	blocker.model = model;
