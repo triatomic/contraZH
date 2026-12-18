@@ -490,7 +490,6 @@ void GameInfo::reset()
 			m_slot[i]->reset();
 	}
 
-	m_preorderMask = 0;
 #if defined(GENONLINE)
 	m_slotCount = GENONLINE_RETAIL_SLOTS;
 }
@@ -504,19 +503,6 @@ void GameInfo::setSlotCount( Int slots )
 			m_slot[i]->setState(SLOT_CLOSED);
 	}
 #endif
-}
-
-Bool GameInfo::isPlayerPreorder(Int index)
-{
-	if (index >= 0 && index < MAX_SLOTS)
-		return ((m_preorderMask & (1 << index)) != 0);
-	return FALSE;
-}
-
-void GameInfo::markPlayerAsPreorder(Int index)
-{
-	if (index >= 0 && index < MAX_SLOTS)
-		m_preorderMask |= 1 << index;
 }
 
 
@@ -2092,7 +2078,9 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
 	xfer->xferVersion( &version, currentVersion );
 
 
-	xfer->xferInt(&m_preorderMask);
+	// TheSuperHackers @info The preorder mask is no longer used, but remains in the save data for compatibility.
+	Int obsoletePreorderMask = 0;
+	xfer->xferInt(&obsoletePreorderMask);
 	xfer->xferInt(&m_crcInterval);
 	if (m_crcInterval <= 0)
 		m_crcInterval = NET_CRC_INTERVAL;

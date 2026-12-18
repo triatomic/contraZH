@@ -2097,15 +2097,6 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 				d.setAsciiString(TheKey_playerFaction, KEYNAME(pt->getNameKey()));
 			}
 
-#if defined(GENONLINE)
-			if (game->isPlayerPreorder(i))
-#else
-			if (TheGameInfo->isPlayerPreorder(i))
-#endif
-			{
-				d.setBool(TheKey_playerIsPreorder, TRUE);
-			}
-
 			AsciiString enemiesString, alliesString;
 			Int team = slot->getTeamNumber();
 			DEBUG_LOG(("Looking for allies of player %d, team %d", i, team));
