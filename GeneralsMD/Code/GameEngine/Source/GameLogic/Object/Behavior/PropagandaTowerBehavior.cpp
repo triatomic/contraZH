@@ -29,6 +29,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#include <map>
+#include <vector>
 #include "Common/GameState.h"
 #include "Common/GameUtility.h"
 #include "Common/Player.h"
@@ -39,7 +41,7 @@
 #include "GameClient/FXList.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
-#include "GameLogic/PartitionManager.h"
+#include "GameLogic/AreaBonus.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/PropagandaTowerBehavior.h"
@@ -123,9 +125,13 @@ PropagandaTowerBehaviorModuleData::PropagandaTowerBehaviorModuleData()
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+static std::vector<PropagandaTowerBehavior *> propagandaSources;
+
 PropagandaTowerBehavior::PropagandaTowerBehavior( Thing *thing, const ModuleData *modData )
 											 : UpdateModule( thing, modData )
 {
+	m_upgradeRequired = nullptr;
+	propagandaSources.push_back(this);
 	m_lastScanFrame = 0;
 	m_insideList = nullptr;
 	setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
@@ -136,7 +142,14 @@ PropagandaTowerBehavior::PropagandaTowerBehavior( Thing *thing, const ModuleData
 // ------------------------------------------------------------------------------------------------
 PropagandaTowerBehavior::~PropagandaTowerBehavior()
 {
-
+	for (size_t i = 0; i < propagandaSources.size(); ++i)
+	{
+		if (propagandaSources[i] == this)
+		{
+			propagandaSources.erase(propagandaSources.begin() + i);
+			break;
+		}
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -181,7 +194,6 @@ void PropagandaTowerBehavior::onCapture( Player *oldOwner, Player *newOwner )
 UpdateSleepTime PropagandaTowerBehavior::update()
 {
 /// @todo srj use SLEEPY_UPDATE here
-	const PropagandaTowerBehaviorModuleData *modData = getPropagandaTowerBehaviorModuleData();
 
 	//Sep 27, 2002 (Kris): Added this code to prevent the tower from working while under construction.
 	Object *self = getObject();
@@ -211,27 +223,7 @@ UpdateSleepTime PropagandaTowerBehavior::update()
 		}
 	}
 
-#if RETAIL_COMPATIBLE_CRC
-	if (self->getContainedBy() && self->getContainedBy()->getContainedBy())
-#else
-	// TheSuperHackers @bugfix If our container or any parent containers are enclosing, we turn the heck off.
-	if (self->getEnclosingContainedBy())
-#endif
-	{
-		removeAllInfluence();
-		return UPDATE_SLEEP_NONE;
-	}
-
-	// if it's not time to scan, nothing to do
-	UnsignedInt currentFrame = TheGameLogic->getFrame();
-	if( currentFrame - m_lastScanFrame >= modData->m_scanDelayInFrames )
-	{
-
-		// do a scan
-		doScan();
-		m_lastScanFrame = currentFrame;
-
-	}
+	doScan();
 
 	// go through any objects in our area of influence and do the effect logic on them
 	Object *obj;
@@ -294,24 +286,56 @@ void PropagandaTowerBehavior::onDie( const DamageInfo *damageInfo )
 // ------------------------------------------------------------------------------------------------
 /** Grant or remove effect to this object */
 // ------------------------------------------------------------------------------------------------
+Bool PropagandaTowerBehavior::hasEffectUpgrade() const
+{
+	return m_upgradeRequired && (m_upgradeRequired->getUpgradeType() == UPGRADE_TYPE_OBJECT ?
+		getObject()->hasUpgrade(m_upgradeRequired) : getObject()->getControllingPlayer()->hasUpgradeComplete(m_upgradeRequired));
+}
+
+Bool PropagandaTowerBehavior::canAffect(Object *target) const
+{
+	const Object *self = getObject();
+	const PropagandaTowerBehaviorModuleData *data = getPropagandaTowerBehaviorModuleData();
+	if (!target || self->isEffectivelyDead() || self->testStatus(OBJECT_STATUS_SOLD) ||
+		self->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION) || !AreaBonus::shareSpace(self, target) ||
+		self->getControllingPlayer() == ThePlayerList->getNeutralPlayer() ||
+		(target == self && !data->m_affectsSelf) || target->isKindOf(KINDOF_STRUCTURE))
+	{
+		return FALSE;
+	}
+	DisabledMaskType mask = MAKE_DISABLED_MASK(DISABLED_HELD);
+	FLIP_DISABLEDMASK(mask);
+	if (TEST_DISABLEDMASK_ANY(self->getDisabledFlags(), mask))
+	{
+		return FALSE;
+	}
+	PartitionFilterRelationship relationship(self, PartitionFilterRelationship::ALLOW_ALLIES);
+	PartitionFilterSameMapStatus mapStatus(self);
+	PartitionFilterAlive alive;
+	const Object *origin = AreaBonus::location(self), *dest = AreaBonus::location(target);
+	const Real dx = dest->getPosition()->x - origin->getPosition()->x;
+	const Real dy = dest->getPosition()->y - origin->getPosition()->y;
+	return relationship.allow(target) && static_cast<PartitionFilter &>(mapStatus).allow(target) &&
+		static_cast<PartitionFilter &>(alive).allow(target) &&
+		(AreaBonus::inTunnel(self, origin) || dx * dx + dy * dy <= sqr(data->m_scanRadius));
+}
+
 void PropagandaTowerBehavior::effectLogic( Object *obj, Bool giving,
 																					 const PropagandaTowerBehaviorModuleData *modData )
 {
-	Bool effectUpgraded = getObject()->getControllingPlayer()->hasUpgradeComplete( m_upgradeRequired );
+	Bool effectUpgraded = hasEffectUpgrade();
 
 	// if giving the effect
 	if( giving )
 	{
 		if ( obj->hasAnyDamageWeapon() == TRUE )
 		{
-			if( obj->testWeaponBonusCondition( WEAPONBONUSCONDITION_ENTHUSIASTIC ) == FALSE )
-				obj->setWeaponBonusCondition( WEAPONBONUSCONDITION_ENTHUSIASTIC );
+			obj->setWeaponBonusCondition(WEAPONBONUSCONDITION_ENTHUSIASTIC);
 
 
 			if (effectUpgraded)
 			{
-				if (obj->testWeaponBonusCondition( WEAPONBONUSCONDITION_SUBLIMINAL ) == FALSE)
-					obj->setWeaponBonusCondition( WEAPONBONUSCONDITION_SUBLIMINAL );
+				obj->setWeaponBonusCondition(WEAPONBONUSCONDITION_SUBLIMINAL);
 			}
 
 		}
@@ -329,13 +353,8 @@ void PropagandaTowerBehavior::effectLogic( Object *obj, Bool giving,
 
 			Real amount = healthPercent / LOGICFRAMES_PER_SECOND * body->getMaxHealth();
 
-	// Dustin wants the healing effect not to stack from multiple propaganda towers...
-	// To accomplish this, I'll give every object a single healing-sender (ID)
-	// Any given healing recipient (object) can only receive healing from one particular healing sender
-	// and cannot change healing senders until the previous one expires (its scandelay)
-
-//		obj->attemptHealing(amount, getObject()); // the regular way to give healing...
-			obj->attemptHealingFromSoleBenefactor( amount, getObject(), modData->m_scanDelayInFrames );//the non-stacking way
+			// One source heals per frame; a departed source cannot block the next one.
+			obj->attemptHealingFromSoleBenefactor( amount, getObject(), 0 );
 
 		}
 
@@ -343,9 +362,24 @@ void PropagandaTowerBehavior::effectLogic( Object *obj, Bool giving,
 	else
 	{
 
-		// taking effect away
-		obj->clearWeaponBonusCondition( WEAPONBONUSCONDITION_ENTHUSIASTIC );
-		obj->clearWeaponBonusCondition( WEAPONBONUSCONDITION_SUBLIMINAL );
+		Bool enthusiastic = FALSE, subliminal = FALSE;
+		for (size_t i = 0; i < propagandaSources.size(); ++i)
+		{
+			PropagandaTowerBehavior *source = propagandaSources[i];
+			if (source != this && source->canAffect(obj))
+			{
+				enthusiastic = TRUE;
+				subliminal = subliminal || source->hasEffectUpgrade();
+			}
+		}
+		if (!enthusiastic)
+		{
+			obj->clearWeaponBonusCondition(WEAPONBONUSCONDITION_ENTHUSIASTIC);
+		}
+		if (!subliminal)
+		{
+			obj->clearWeaponBonusCondition(WEAPONBONUSCONDITION_SUBLIMINAL);
+		}
 
 	}
 
@@ -472,8 +506,9 @@ void PropagandaTowerBehavior::doScan()
 		}
 	}
 
-  if ( doFX )
+  if ( doFX && TheGameLogic->getFrame() - m_lastScanFrame >= modData->m_scanDelayInFrames )
   {
+	  m_lastScanFrame = TheGameLogic->getFrame();
     // play the right pulse
 	  if( upgradePresent == TRUE )
 		  FXList::doFXObj( modData->m_upgradedPulseFX, us );
@@ -486,72 +521,40 @@ void PropagandaTowerBehavior::doScan()
 	PartitionFilterAlive filterAlive;
 	PartitionFilterSameMapStatus filterMapStatus(us);
 	PartitionFilterAcceptByKindOf filterOutBuildings(KINDOFMASK_NONE, MAKE_KINDOF_MASK(KINDOF_STRUCTURE));
-	PartitionFilter *filters[] = {	&relationship,
-																	&filterAlive,
-																	&filterMapStatus,
-																	&filterOutBuildings,
-																	nullptr
-																};
-
-	// scan objects in our region
-	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( us->getPosition(),
-																																		 modData->m_scanRadius,
-																																		 FROM_CENTER_2D,
-																																		 filters );
-	MemoryPoolObjectHolder hold( iter );
-	Object *obj;
-	ObjectTracker *newEntry;
-	for( obj = iter->first(); obj; obj = iter->next() )
+	std::map<ObjectID, ObjectTracker *> previous;
+	for (ObjectTracker *entry = m_insideList; entry; entry = entry->next)
 	{
-
-		// ignore ourselves, unless Design wants us to affect ourselves
-		if( obj == us  &&  !modData->m_affectsSelf)
-			continue;
-
-		// record this object as being in the new "in list"
-		newEntry = newInstance(ObjectTracker);
-		newEntry->objectID = obj->getID();
-		newEntry->next = newInsideList;
-		newInsideList = newEntry;
-
+		previous[entry->objectID] = entry;
 	}
-
-	//
-	// now that we have a list of objects that are in our area of influence, look through
-	// the objects that were last recorded as in our area of influence and remove any
-	// bonus we've given them (if they are within the area of effect of another tower it's
-	// OK, they'll get the bonus back again when that tower does a scan which won't be too long
-	//
-	for( ObjectTracker *curr = m_insideList; curr; curr = curr->next )
+	AreaBonus::forEachInRange(us, modData->m_scanRadius, FROM_CENTER_2D, [&](Object *obj)
 	{
-
-		// find this entry in the new list
-		ObjectTracker *o = nullptr;
-		for( o = newInsideList; o; o = o->next )
-			if( o->objectID == curr->objectID )
-				break;
-
-		// if entry wasn't there, remove the bonus from this object
-		if( o == nullptr )
+		if ((obj == us && !modData->m_affectsSelf) || !relationship.allow(obj) ||
+			!static_cast<PartitionFilter &>(filterAlive).allow(obj) || !static_cast<PartitionFilter &>(filterMapStatus).allow(obj) ||
+			!static_cast<PartitionFilter &>(filterOutBuildings).allow(obj))
+			return;
+		std::map<ObjectID, ObjectTracker *>::iterator old = previous.find(obj->getID());
+		ObjectTracker *entry;
+		if (old != previous.end())
 		{
-
-			obj = TheGameLogic->findObjectByID( curr->objectID );
-			if( obj )
-				effectLogic( obj, FALSE, modData );
-
+			entry = old->second;
+			previous.erase(old);
 		}
-
-	}
-
-	// delete the inside list we have recorded
-	ObjectTracker *next;
-	while( m_insideList )
+		else
+		{
+			entry = newInstance(ObjectTracker);
+			entry->objectID = obj->getID();
+		}
+		entry->next = newInsideList;
+		newInsideList = entry;
+	});
+	for (std::map<ObjectID, ObjectTracker *>::iterator old = previous.begin(); old != previous.end(); ++old)
 	{
-
-		next = m_insideList->next;
-		deleteInstance(m_insideList);
-		m_insideList = next;
-
+		Object *obj = TheGameLogic->findObjectByID(old->first);
+		if (obj)
+		{
+			effectLogic(obj, FALSE, modData);
+		}
+		deleteInstance(old->second);
 	}
 
 	// set the new inside list to the one we're recording
