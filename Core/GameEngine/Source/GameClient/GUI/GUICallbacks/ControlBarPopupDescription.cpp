@@ -148,7 +148,12 @@ void ControlBar::showBuildTooltipLayout( GameWindow *cmdButton )
 	if(prevWindow == cmdButton)
 	{
 		m_showBuildToolTipLayout = TRUE;
-		if(!isInitialized &&  beginWaitTime + cmdButton->getTooltipDelay() < timeGetTime())
+#ifdef RTS_ZEROHOUR
+		const UnsignedInt wait = 1000;
+#else
+		const UnsignedInt wait = cmdButton->getTooltipDelay();
+#endif
+		if (!isInitialized && timeGetTime() - beginWaitTime >= wait)
 		{
 			//DEBUG_LOG(("%d beginwaittime, %d tooltipdelay, %dtimegettime", beginWaitTime, cmdButton->getTooltipDelay(), timeGetTime()));
 			passedWaitTime = TRUE;
