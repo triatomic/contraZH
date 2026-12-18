@@ -1513,7 +1513,11 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 		{
 
 			// if we have no contained objects we can't evacuate anything
-			if( !obj->getContain() || obj->getContain()->getContainCount() <= 0 )
+			if( !obj->getContain() || (obj->getContain()->getContainCount() <= 0
+#ifdef RTS_ZEROHOUR
+				&& !(command->getCommandType() == GUI_COMMAND_EVACUATE && obj->getContain()->isTunnelContain())
+#endif
+				) )
 				return COMMAND_RESTRICTED;
 
       if ( obj->isDisabledByType( DISABLED_SUBDUED ) || obj->isDisabledByType( DISABLED_FROZEN ) )
@@ -1683,6 +1687,15 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 		//ShigureUi 15/9/2026 Switch auto pop on/off
 		case GUI_COMMAND_TOGGLE_TUNNEL_AUTO_POP:
 		{
+#ifdef RTS_ZEROHOUR
+			const CommandSet *set = TheControlBar->findCommandSet(obj->getCommandSetString());
+			for (Int i = 0; set && i < MAX_COMMANDS_PER_SET; ++i)
+			{
+				const CommandButton *button = set->getCommandButton(i);
+				if (button && button->getCommandType() == GUI_COMMAND_EVACUATE)
+					return COMMAND_HIDDEN;
+			}
+#endif
 			// only tunnel can have it
 			if (!obj->getContain() || !obj->getContain()->isTunnelContain())
 				return COMMAND_RESTRICTED;
@@ -1784,3 +1797,54 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 
 }
 
+
+#ifdef RTS_ZEROHOUR
+Bool ControlBar::hasSelectedTunnel() const
+{
+	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+	for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it)
+	{
+		Object *obj = (*it)->getObject();
+		if (obj && obj->isLocallyControlled() && obj->getContain() &&
+			obj->getContain()->isTunnelContain() && isSmartSelectionFocused(obj))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+Bool ControlBar::isTunnelAutoExitButtonActive(GameWindow *window) const
+{
+	Bool evacuation = FALSE;
+	for (Int i = 0; i < MAX_COMMANDS_PER_SET; ++i)
+	{
+		if (window && window == m_commandWindows[i])
+		{
+			const CommandButton *command = (const CommandButton *)GadgetButtonGetData(window);
+			evacuation = command && command->getCommandType() == GUI_COMMAND_EVACUATE;
+			break;
+		}
+	}
+	if (!evacuation || !TheInGameUI || TheInGameUI->isQuitMenuVisible())
+	{
+		return FALSE;
+	}
+	Bool found = FALSE;
+	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+	for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it)
+	{
+		Object *obj = (*it)->getObject();
+		if (obj && obj->isLocallyControlled() && obj->getContain() &&
+			obj->getContain()->isTunnelContain() && isSmartSelectionFocused(obj))
+		{
+			found = TRUE;
+			if (!obj->getControllingPlayer()->getTunnelSystem()->isAutoExitTunnel(obj))
+			{
+				return FALSE;
+			}
+		}
+	}
+	return found;
+}
+#endif

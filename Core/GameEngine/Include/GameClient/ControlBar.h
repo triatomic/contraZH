@@ -804,6 +804,10 @@ public:
 	ObjectID getSmartSelectionFocusObject() const;
 	Drawable *getSmartSelectionFocusDrawable() const;
 	Bool isSmartSelectionFocused( const Object *obj ) const;
+#ifdef RTS_ZEROHOUR
+	Bool hasSelectedTunnel() const;
+	Bool isTunnelAutoExitButtonActive(GameWindow *window) const;
+#endif
 	Bool isIndexSmartSelectionFocused( Int groupIndex ) const;
 	/// ShigureUi 15/9/2026 sent a message once smart selection focus changed, so following commands can choose to act on the focused object or type alone, or not
 	void updateFocusGroup();
