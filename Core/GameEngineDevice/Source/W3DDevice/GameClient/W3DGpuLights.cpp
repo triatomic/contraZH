@@ -40,10 +40,10 @@ W3DGpuLights *TheW3DGpuLights = nullptr;
 static Int Get_Gpu_Lights_Mode()
 {
 	const char *line = GetCommandLineA();
-	const char *flag = (line != nullptr) ? strstr(line, "-gpulights ") : nullptr;
-	if (flag != nullptr)
+	const char *flag = (line != nullptr) ? strstr(line, " -gpulights ") : nullptr;
+	if (flag != nullptr && flag[strlen(" -gpulights ")] >= '0' && flag[strlen(" -gpulights ")] <= '9')
 	{
-		return atoi(flag + strlen("-gpulights "));
+		return atoi(flag + strlen(" -gpulights "));
 	}
 	const char *value = getenv("CONTRA_GPULIGHTS");
 	return (value != nullptr) ? atoi(value) : 1;
@@ -195,7 +195,7 @@ void W3DGpuLights::update()
 	m_uploaded = FALSE;
 	Bool quality = FALSE;
 #if defined(RTS_ZEROHOUR)
-	quality = TheGlobalData->m_usePathTracing;
+	quality = TheGlobalData->m_usePathTracing && !TheGlobalData->m_pathTracingFast;
 #endif
 	// Only Quality's per-mesh lit pass reads the grid, unless the heat map shows it.
 	if (GpuLightsMode == 0 || (!quality && GpuLightsMode < 2) || !loadResources())
