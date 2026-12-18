@@ -125,6 +125,7 @@ public:
 	virtual HordeUpdateInterface *getHordeUpdateInterface() override { return this; }
 
 	virtual void onDrawableBoundToObject() override;
+	virtual DisabledMaskType getDisabledTypesToProcess() const override { return MAKE_DISABLED_MASK(DISABLED_HELD); }
 	virtual UpdateSleepTime update() override;	///< update this object's AI
 
 	virtual Bool isInHorde() const override { return m_inHorde; }

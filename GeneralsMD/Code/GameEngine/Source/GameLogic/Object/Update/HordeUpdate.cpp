@@ -36,7 +36,7 @@
 #include "Common/Upgrade.h"
 #include "Common/Xfer.h"
 #include "Common/BitFlagsIO.h"
-#include "GameLogic/PartitionManager.h"
+#include "GameLogic/AreaBonus.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/HordeUpdate.h"
@@ -268,37 +268,23 @@ UpdateSleepTime HordeUpdate::update()
 		m_lastHordeRefreshFrame = TheGameLogic->getFrame();
 
 		PartitionFilterHordeMember hmFilter(getObject(), md);
-		PartitionFilter *filters[] = { &hmFilter, nullptr };
-		SimpleObjectIterator *iter = ThePartitionManager->iterateObjectsInRange(getObject(), md->m_minDist, FROM_BOUNDINGSPHERE_3D, filters);
-		MemoryPoolObjectHolder hold(iter);
-
-		if ((iter->getCount() >= md->m_minCount - 1) )//we really are in the thick part of the horde
+		Int members = 0;
+		Bool nearHorde = FALSE;
+		const Object *origin = AreaBonus::location(obj);
+		AreaBonus::forEachInRange(obj, md->m_minDist, FROM_BOUNDINGSPHERE_3D, [&](Object *other)
 		{
-			m_inHorde = TRUE;
-			m_trueHordeMember = TRUE;
-		}
-		else
-		{
-			m_inHorde = FALSE;
-			m_trueHordeMember = FALSE;/// unless...
-
-			Real rubOffRadiusSq = sqr(md->m_rubOffRadius);
-			for (Object* other = iter->first(); other; other = iter->next())
+			if (other == obj || !hmFilter.allow(other))
+				return;
+			++members;
+			if (!nearHorde && getHUI(other)->isTrueHordeMember())
 			{
-				HordeUpdateInterface* hui = getHUI(other);
-				if ( hui != nullptr && hui->isTrueHordeMember() )
-				{
-					Real dist = ThePartitionManager->getDistanceSquared(getObject(), other, FROM_CENTER_2D);
-
-					if (dist <= rubOffRadiusSq )
-					{
-						m_inHorde = TRUE;
-						break;
-					}
-
-				}
+				const Object *neighbor = AreaBonus::location(other);
+				nearHorde = origin == neighbor || AreaBonus::inTunnel(obj, origin) ||
+					ThePartitionManager->getDistanceSquared(origin, neighbor, FROM_CENTER_2D) <= sqr(md->m_rubOffRadius);
 			}
-		}
+		});
+		m_trueHordeMember = members >= md->m_minCount - 1;
+		m_inHorde = m_trueHordeMember || nearHorde;
 
 		AIUpdateInterface *ai = getObject()->getAIUpdateInterface();
 		if( ai )
