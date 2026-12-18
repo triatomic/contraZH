@@ -72,7 +72,13 @@ function(rts_add_shader SOURCE PROFILE ENTRY OUTPUT)
             VERBATIM
         )
         list(APPEND outputs "${debugDst}")
-        foreach(debug IN ITEMS 0 1)
+
+        # A clustered shader takes every light in one pass, so it has no extra light passes.
+        set(extraDebugs 0 1)
+        if("CLUSTERED=1" IN_LIST ARGN)
+            set(extraDebugs "")
+        endif()
+        foreach(debug IN LISTS extraDebugs)
             if(debug)
                 set(extraSuffix "extralightsdebug.pso")
             else()
@@ -100,6 +106,7 @@ set(RTS_SHADER_DIR "Core/GameEngineDevice/Source/W3DDevice/GameClient/Shaders")
 set(RTS_SHADER_INCLUDES
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/shadowreceive.hlsli"
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/pointlights.hlsli"
+    "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/gpulights.hlsli"
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/skybox.hlsli"
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/groundnoise.hlsli"
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/heightblend.hlsli"
@@ -302,6 +309,16 @@ rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_2_a main specularlitde
 rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_2_a main specularlitnormal.pso          SHADOWED=1 PACKED=0 BUMP=2 LIGHTS=1)
 rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_2_a main specularlitnormalpacked.pso    SHADOWED=1 PACKED=1 BUMP=2 LIGHTS=1)
 rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_2_a main specularlitnormalnoshadow.pso  SHADOWED=0 PACKED=0 BUMP=2 LIGHTS=1)
+# GPU lighting's lit passes, drawn through instancemain3.vso.
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclustered.pso                SHADOWED=1 PACKED=0 BUMP=0 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusteredpacked.pso          SHADOWED=1 PACKED=1 BUMP=0 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusterednoshadow.pso        SHADOWED=0 PACKED=0 BUMP=0 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusteredderived.pso         SHADOWED=1 PACKED=0 BUMP=1 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusteredderivedpacked.pso   SHADOWED=1 PACKED=1 BUMP=1 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusteredderivednoshadow.pso SHADOWED=0 PACKED=0 BUMP=1 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusterednormal.pso          SHADOWED=1 PACKED=0 BUMP=2 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusterednormalpacked.pso    SHADOWED=1 PACKED=1 BUMP=2 LIGHTS=1 CLUSTERED=1)
+rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_3_0 main specularclusterednormalnoshadow.pso  SHADOWED=0 PACKED=0 BUMP=2 LIGHTS=1 CLUSTERED=1)
 # The unlit passes also taking in the shadow receiver's work, with its soft shadow. The lit ones have no constants left for it.
 rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_2_a main specularreceive.pso                  SHADOWED=1 PACKED=0 BUMP=0 RECEIVE=1)
 rts_add_shader("${RTS_SHADER_DIR}/specular.hlsl"       ps_2_a main specularreceivepacked.pso            SHADOWED=1 PACKED=1 BUMP=0 RECEIVE=1)

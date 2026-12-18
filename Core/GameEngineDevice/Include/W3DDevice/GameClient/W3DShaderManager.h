@@ -197,7 +197,7 @@ public:
 	static Int takeRoadBumpCount();
 	/// How many mesh draws the specular pass ran on, and how many polygon groups of those it
 	/// bumped from brightness or from a normal map, or lit with a glow mask, since the last call.
-	static void takeSpecularCounts(Int &meshes, Int &derived, Int &normalMapped, Int &emissive);
+	static void takeSpecularCounts(Int &meshes, Int &derived, Int &normalMapped, Int &emissive, Int &clustered);
 	/// The pass objects push for a per-pixel sun highlight, bumps and glow, or null when all are off or unsupported.
 	static MaterialPassClass *getSpecularPass();
 	/// The same pass for one object this frame, also adding the given lights. lightsOnly leaves out the

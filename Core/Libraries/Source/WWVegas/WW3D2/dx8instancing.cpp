@@ -36,6 +36,7 @@
 DX8InstancingClass::PassType DX8InstancingClass::Pass = DX8InstancingClass::PASS_NONE;
 IDirect3DVertexShader9 * DX8InstancingClass::PassShader = nullptr;
 IDirect3DVertexShader9 * DX8InstancingClass::MainShader = nullptr;
+IDirect3DVertexShader9 * DX8InstancingClass::WorldPositionShader = nullptr;
 IDirect3DVertexShader9 * DX8InstancingClass::SpikeVertexShader = nullptr;
 DWORD DX8InstancingClass::SpikePixelShader = 0;
 const MaterialPassClass * DX8InstancingClass::InstancedPasses[3] = { nullptr, nullptr, nullptr };
@@ -49,6 +50,16 @@ void DX8InstancingClass::Set_Full_Coverage(bool enabled)
 int DX8InstancingClass::Get_Min_Group_Size()
 {
 	return (FullCoverage && Pass == PASS_LIT) ? 1 : 2;
+}
+
+void DX8InstancingClass::Set_World_Position_Shader(IDirect3DVertexShader9 * shader)
+{
+	WorldPositionShader = shader;
+}
+
+bool DX8InstancingClass::Has_World_Position_Shader()
+{
+	return WorldPositionShader != nullptr;
 }
 
 bool DX8InstancingClass::Is_Vertex_Shader_Material_Pass(const MaterialPassClass * pass)
@@ -551,7 +562,8 @@ bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pas
 	const Vector4 unlit(0.0f, 0.0f, 0.0f, 0.0f);
 	DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_COLOR_SOURCE, &unlit, 1);
 
-	Draw_Instances(declaration, MainShader, renderers, counts, group_count, meshes, offset, pass, SpikeVertexShader, SpikePixelShader);
+	IDirect3DVertexShader9 * shader = (pass->Wants_World_Position() && WorldPositionShader != nullptr) ? WorldPositionShader : MainShader;
+	Draw_Instances(declaration, shader, renderers, counts, group_count, meshes, offset, pass, SpikeVertexShader, SpikePixelShader);
 	return true;
 }
 

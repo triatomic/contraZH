@@ -70,6 +70,10 @@ public:
 	// The caller owns the shaders and keeps them alive while they are set.
 	static void			Set_Main_Shader(IDirect3DVertexShader9 * shader);
 
+	// Draws the instanced passes that want the world position, through vs_3_0, so they need ps_3_0.
+	static void			Set_World_Position_Shader(IDirect3DVertexShader9 * shader);
+	static bool			Has_World_Position_Shader();
+
 	// GPU lighting depth spike: material passes draw through these instead, with their extra light passes off.
 	static void			Set_Depth_Spike(IDirect3DVertexShader9 * vertex_shader, DWORD pixel_shader);
 
@@ -102,6 +106,7 @@ private:
 	static PassType					Pass;
 	static IDirect3DVertexShader9 *	PassShader;
 	static IDirect3DVertexShader9 *	MainShader;
+	static IDirect3DVertexShader9 *	WorldPositionShader;
 	static IDirect3DVertexShader9 *	SpikeVertexShader;
 	static DWORD						SpikePixelShader;
 	static const MaterialPassClass *	InstancedPasses[3];

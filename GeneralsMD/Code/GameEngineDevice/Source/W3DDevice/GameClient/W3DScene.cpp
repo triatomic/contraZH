@@ -1050,6 +1050,11 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			  if (std::find(pixelLights.begin(), pixelLights.begin() + pixelLightCount, pDyna->getPixelIndex()) != pixelLights.begin() + pixelLightCount) {
 				  continue;
 			  }
+			  // under PathTracing the list holds only the first light, and the meshes draw every pixel light per pixel
+			  if (pixelLightCount > 0 && TheGlobalData->m_usePathTracing && pDyna->getPixelIndex() >= 0 &&
+				  W3DShaderManager::getPixelLight(pDyna->getPixelIndex()).outerRadius > 0.0f) {
+				  continue;
+			  }
 			  SphereClass lSph = pDyna->Get_Bounding_Sphere();
 			  if (pDyna->Get_Type() == LightClass::POINT && !Spheres_Intersect(sph, lSph)) {
 				  continue;
@@ -1578,14 +1583,14 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 
 		// Sampled rather than every frame, so a whole match stays readable.
 		static Int specularFrames = 0;
-		Int specularDraws, derivedGroups, normalMapGroups, emissiveGroups;
-		W3DShaderManager::takeSpecularCounts(specularDraws, derivedGroups, normalMapGroups, emissiveGroups);
+		Int specularDraws, derivedGroups, normalMapGroups, emissiveGroups, clusteredGroups;
+		W3DShaderManager::takeSpecularCounts(specularDraws, derivedGroups, normalMapGroups, emissiveGroups, clusteredGroups);
 		const Int terrainBumpDraws = W3DShaderManager::takeTerrainBumpCount();
 		const Int roadBumpDraws = W3DShaderManager::takeRoadBumpCount();
 		if (specularFrames % 300 == 0 && specularFrames <= 300 * 15)
 		{
-			RENDER_LOG(("Specular: frame %d, %d mesh draws, %d groups bumped from brightness, %d from normal maps, %d glowing, pass %s, %d terrain draws bumped, %d road draws bumped",
-				specularFrames, specularDraws, derivedGroups, normalMapGroups, emissiveGroups,
+			RENDER_LOG(("Specular: frame %d, %d mesh draws, %d groups bumped from brightness, %d from normal maps, %d glowing, %d lit by the GPU light grid, pass %s, %d terrain draws bumped, %d road draws bumped",
+				specularFrames, specularDraws, derivedGroups, normalMapGroups, emissiveGroups, clusteredGroups,
 				W3DShaderManager::getSpecularPass() != nullptr ? "available" : "unavailable", terrainBumpDraws, roadBumpDraws));
 		}
 		++specularFrames;
@@ -2565,10 +2570,11 @@ Int RTS3DScene::pickObjectPixelLights(const SphereClass &sphere, Int *lights)
 		{
 			continue;
 		}
+		// Each mesh then picks its own lights at draw time, so the object only learns whether one reaches it.
 		if (allLights)
 		{
-			lights[count++] = index;
-			continue;
+			lights[0] = index;
+			return 1;
 		}
 
 		// Brightness at the sphere's nearest point, with the shader's falloff.
@@ -2597,11 +2603,6 @@ Int RTS3DScene::pickObjectPixelLights(const SphereClass &sphere, Int *lights)
 		scores[slot] = score;
 		lights[slot] = index;
 		count = min(count + 1, limit);
-	}
-	if (allLights)
-	{
-		// A lower index is a more important light, and the first ones share the base pass.
-		std::sort(lights, lights + count);
 	}
 	return count;
 }

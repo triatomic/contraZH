@@ -10,23 +10,15 @@ void mainVS(inout float4 position : POSITION, inout float2 uv : TEXCOORD0)
 
 #else
 
-#define MAX_CELL_LIGHTS 64
-
 sampler2D SceneDepth : register(s0);
-sampler2D Lights     : register(s1);   // three texels a light, LightSize.x lights a row
-sampler2D Cells      : register(s2);   // each cell's first index and count
-sampler2D Indexes    : register(s3);   // light slots, cell by cell
+
+#define GPU_LIGHTS_LIGHT_SAMPLER s1
+#define GPU_LIGHTS_CELL_SAMPLER s2
+#define GPU_LIGHTS_INDEX_SAMPLER s3
+#define GPU_LIGHTS_REGISTER c4
+#include "gpulights.hlsli"
 
 float4 ToWorld[4] : register(c0);   // depth texture uv and stored depth to homogeneous world space, one row each
-float4 Grid       : register(c4);   // the grid's least x and y, and 1 / cell size
-float4 GridSize   : register(c5);   // width and height in cells, and their inverses
-float4 LightSize  : register(c6);   // lights a row and its inverse, then 1 / texture width and height
-float4 IndexSize  : register(c7);   // indexes a row and its inverse, then 1 / texture height
-
-float4 Fetch(sampler2D data, float2 texel, float2 inverseSize)
-{
-    return tex2Dlod(data, float4((texel + 0.5f) * inverseSize, 0.0f, 0.0f));
-}
 
 float4 mainPS(float2 uv : TEXCOORD0) : COLOR
 {
@@ -34,14 +26,13 @@ float4 mainPS(float2 uv : TEXCOORD0) : COLOR
     float4 homogeneous = uv.x * ToWorld[0] + uv.y * ToWorld[1] + stored * ToWorld[2] + ToWorld[3];
     float3 world = homogeneous.xyz / homogeneous.w;
 
-    float2 place = (world.xy - Grid.xy) * Grid.z;
-    float2 cell = floor(place);
-    if (any(cell < 0.0f) || any(cell >= GridSize.xy))
+    float2 place = (world.xy - GpuLightGrid[0].xy) * GpuLightGrid[0].z;
+    if (any(floor(place) < 0.0f) || any(floor(place) >= GpuLightGrid[1].xy))
     {
         return float4(0.0f, 0.0f, 0.0f, 0.0f);
     }
 
-    float2 range = Fetch(Cells, cell, GridSize.zw).xy;
+    float2 range = GpuLightRange(place);
     float reaching = 0.0f;
     [loop]
     for (int i = 0; i < MAX_CELL_LIGHTS; i++)
@@ -50,13 +41,9 @@ float4 mainPS(float2 uv : TEXCOORD0) : COLOR
         {
             break;
         }
-        float index = range.x + i;
-        float row = floor(index * IndexSize.y);
-        float slot = Fetch(Indexes, float2(index - row * IndexSize.x, row), float2(IndexSize.y, IndexSize.z)).r;
-        float lightRow = floor(slot * LightSize.y);
-        float column = (slot - lightRow * LightSize.x) * 3.0f;
-        float3 position = Fetch(Lights, float2(column, lightRow), LightSize.zw).xyz;
-        float outerRadius = Fetch(Lights, float2(column + 2.0f, lightRow), LightSize.zw).y;
+        float2 texel = GpuLightTexel(range.x + i);
+        float3 position = GpuLightFetch(GpuLightData, texel, GpuLightGrid[2].zw).xyz;
+        float outerRadius = GpuLightFetch(GpuLightData, texel + float2(2.0f, 0.0f), GpuLightGrid[2].zw).y;
         reaching += (distance(position, world) < outerRadius) ? 1.0f : 0.0f;
     }
 

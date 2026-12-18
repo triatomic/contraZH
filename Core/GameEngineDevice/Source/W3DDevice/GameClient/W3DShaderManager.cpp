@@ -1514,6 +1514,9 @@ static Int BumpNormalMapCount = 0;
 // The glow masks the specular pass adds, set once a frame by the scene.
 static Real EmissiveIntensity = 0.0f;
 static Int EmissiveMapCount = 0;
+
+// Instanced groups the lit pass drew with the GPU light grid.
+static Int ClusteredGroupCount = 0;
 #if defined(RTS_ZEROHOUR)
 static Real TerrainEmissiveScale = 1.0f;
 
@@ -2679,7 +2682,7 @@ public:
 		BUMP_COUNT
 	};
 
-	SpecularShader() : m_shadowed(FALSE), m_lit(FALSE), m_lightsOnly(FALSE), m_receiving(FALSE), m_clouds(FALSE), m_bumpHeight(0.0f)
+	SpecularShader() : m_shadowed(FALSE), m_lit(FALSE), m_lightsOnly(FALSE), m_receiving(FALSE), m_clouds(FALSE), m_clustered(FALSE), m_bumpHeight(0.0f)
 	{
 		for (Int i = 0; i < BUMP_COUNT; i++)
 		{
@@ -2688,6 +2691,8 @@ public:
 			m_dwLitShadowedShaders[i] = 0;
 			m_dwLitUnshadowedShaders[i] = 0;
 			m_dwReceiveShaders[i] = 0;
+			m_dwClusteredShadowedShaders[i] = 0;
+			m_dwClusteredUnshadowedShaders[i] = 0;
 		}
 	}
 
@@ -2698,10 +2703,13 @@ public:
 
 	/// Binds one polygon group's texture, and its normal map and shader when it is bumped.
 	/// Lights given for the draw take the place of the pass's own.
+	/// An instanced draw of a clustered pass takes its lights from the GPU light grid.
 	void setTexture(TextureClass *texture, MeshModelClass *model = nullptr, const AABoxClass *worldBounds = nullptr, Bool emissionEnabled = TRUE, VertexMaterialClass *material = nullptr,
-		const std::vector<Int> *drawLights = nullptr);
+		const std::vector<Int> *drawLights = nullptr, Bool instanced = FALSE);
 	/// Sets the rise of full brightness the derived bumps take, for the rest of the pass.
 	void setBumpHeight(Real height);
+	/// Whether the installed pass draws its instanced meshes with every light of the GPU light grid.
+	Bool isClustered() const { return m_clustered; }
 
 protected:
 
@@ -2710,14 +2718,17 @@ protected:
 	DWORD m_dwLitShadowedShaders[BUMP_COUNT];	///<the same two, also adding the point lights
 	DWORD m_dwLitUnshadowedShaders[BUMP_COUNT];
 	DWORD m_dwReceiveShaders[BUMP_COUNT];		///<the unlit shadowed ones also doing the shadow receiver's work
+	DWORD m_dwClusteredShadowedShaders[BUMP_COUNT];	///<the lit ones walking the GPU light grid, for instancemain3.vso
+	DWORD m_dwClusteredUnshadowedShaders[BUMP_COUNT];
 	Bool m_shadowed;							///<which of the two the current pass uses
 	Bool m_lit;									///<whether it adds its object's point lights
 	Bool m_lightsOnly;							///<whether it adds nothing else
 	Bool m_receiving;							///<whether it does the shadow receiver's work
 	Bool m_clouds;								///<whether that work includes the cloud map, bound on SPECULAR_CLOUD_STAGE
+	Bool m_clustered;							///<whether its instanced draws walk the GPU light grid, bound from SPECULAR_GPU_LIGHT_STAGE
 	Real m_bumpHeight;							///<the derived bumps' rise of full brightness in the current pass
 
-	const DWORD *pickShaders() const;
+	const DWORD *pickShaders(Bool instanced = FALSE) const;
 } specularShader;
 
 W3DShaderInterface *SpecularShaderList[]=
@@ -2736,6 +2747,12 @@ W3DShaderInterface *SpecularShaderList[]=
 #define SPECULAR_EMISSIVE_STAGE		5
 // The cloud map takes no texcoords, since the shader finds its UVs from the position.
 #define SPECULAR_CLOUD_STAGE		6
+// The GPU light grid takes three stages past the wrapper's, and its constants follow the cloud map's.
+#define SPECULAR_GPU_LIGHT_STAGE			8
+#define SPECULAR_GPU_LIGHT_REGISTER			28
+#define SPECULAR_VIEW_TO_WORLD_REGISTER		32
+
+static Bool SpecularClusteredLoaded = FALSE;
 
 static Bool SpecularReceiveLoaded = FALSE;
 
@@ -2842,6 +2859,35 @@ Int SpecularShader::init()
 		}
 	}
 
+	// GPU lighting's variants come all together or not at all, like the lit ones they stand in for.
+	static const char *const clusteredFiles[3][BUMP_COUNT] =
+	{
+		{ "shaders\\specularclusterednoshadow.pso", "shaders\\specularclusteredderivednoshadow.pso", "shaders\\specularclusterednormalnoshadow.pso" },
+		{ "shaders\\specularclustered.pso", "shaders\\specularclusteredderived.pso", "shaders\\specularclusterednormal.pso" },
+		{ "shaders\\specularclusteredpacked.pso", "shaders\\specularclusteredderivedpacked.pso", "shaders\\specularclusterednormalpacked.pso" }
+	};
+	const Int clusteredShadowedSet = (litShadowedSet == litPackedFiles) ? 2 : 1;
+	SpecularClusteredLoaded = FALSE;
+	if (UnitPixelLightsLoaded && W3DGpuLights::getMode() > 0 && caps->Get_Pixel_Shader_Major_Version() >= 3)
+	{
+		SpecularClusteredLoaded = TRUE;
+		for (Int bump = BUMP_NONE; bump < BUMP_COUNT; bump++)
+		{
+			if (FAILED(W3DShaderManager::LoadAndCreateD3DShader(clusteredFiles[0][bump],
+					nullptr, 0, false, &m_dwClusteredUnshadowedShaders[bump])))
+			{
+				m_dwClusteredUnshadowedShaders[bump] = 0;
+				SpecularClusteredLoaded = FALSE;
+			}
+			if (m_dwShadowedShaders[BUMP_NONE] != 0 && FAILED(W3DShaderManager::LoadAndCreateD3DShader(clusteredFiles[clusteredShadowedSet][bump],
+					nullptr, 0, false, &m_dwClusteredShadowedShaders[bump])))
+			{
+				m_dwClusteredShadowedShaders[bump] = 0;
+				SpecularClusteredLoaded = FALSE;
+			}
+		}
+	}
+
 	// Every variant the pass may pick must be there, or the receiver keeps its own pass.
 	static const char *const receiveFiles[2][BUMP_COUNT] =
 	{
@@ -2943,6 +2989,19 @@ Int SpecularShader::set(Int pass)
 		DX8Wrapper::Set_Pixel_Shader_Constant(8, constants, registers);
 	}
 
+	// Objects sharing a lit pass take every light from the GPU light grid in their instanced draws.
+	m_clustered = m_lit && passLights->perMesh && SpecularClusteredLoaded && DX8InstancingClass::Has_World_Position_Shader() &&
+		TheW3DGpuLights != nullptr && TheW3DGpuLights->bindLights(SPECULAR_GPU_LIGHT_STAGE, SPECULAR_GPU_LIGHT_REGISTER);
+	if (m_clustered)
+	{
+		Vector4 viewToWorld[3];
+		for (Int row = 0; row < 3; row++)
+		{
+			viewToWorld[row].Set(view.m[row][0], view.m[row][1], view.m[row][2], 0.0f);
+		}
+		DX8Wrapper::Set_Pixel_Shader_Constant(SPECULAR_VIEW_TO_WORLD_REGISTER, viewToWorld, 3);
+	}
+
 	// The receiver's cloud map is read through the same camera-space mapping its texgen used.
 	m_receiving = m_shadowed && !m_lit && SpecularReceiveLoaded && passLights != nullptr && passLights->receivesShadow;
 	m_clouds = FALSE;
@@ -2961,8 +3020,12 @@ Int SpecularShader::set(Int pass)
 	return TRUE;
 }
 
-const DWORD *SpecularShader::pickShaders() const
+const DWORD *SpecularShader::pickShaders(Bool instanced) const
 {
+	if (m_clustered && instanced)
+	{
+		return m_shadowed ? m_dwClusteredShadowedShaders : m_dwClusteredUnshadowedShaders;
+	}
 	if (m_receiving)
 	{
 		return m_dwReceiveShaders;
@@ -3022,7 +3085,7 @@ static TextureClass *Find_Emissive_Map(TextureClass *texture)
 }
 
 void SpecularShader::setTexture(TextureClass *texture, MeshModelClass *model, const AABoxClass *worldBounds, Bool emissionEnabled, VertexMaterialClass *material,
-	const std::vector<Int> *drawLights)
+	const std::vector<Int> *drawLights, Bool instanced)
 {
 	DX8Wrapper::Set_Texture(0, texture);
 
@@ -3055,7 +3118,7 @@ void SpecularShader::setTexture(TextureClass *texture, MeshModelClass *model, co
 	DX8Wrapper::Set_Pixel_Shader_Constant(5, &sunDiffuse, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(6, &materialBump, 1);
 
-	const DWORD *shaders = pickShaders();
+	const DWORD *shaders = pickShaders(instanced);
 
 	// A texture's first draws go flat while its slope map waits for the next frame's build.
 	Int bump = BUMP_NONE;
@@ -3179,6 +3242,11 @@ void SpecularShader::reset()
 	m_lightsOnly = FALSE;
 	m_receiving = FALSE;
 	m_clouds = FALSE;
+	if (m_clustered && TheW3DGpuLights != nullptr)
+	{
+		TheW3DGpuLights->unbindLights(SPECULAR_GPU_LIGHT_STAGE);
+	}
+	m_clustered = FALSE;
 
 	for (Int stage = SPECULAR_NORMAL_STAGE; stage <= SPECULAR_POSITION_STAGE; stage++)
 	{
@@ -3207,12 +3275,16 @@ Int SpecularShader::shutdown()
 			DX8_DELETE_PIXEL_SHADER(device, m_dwLitShadowedShaders[bump]);
 			DX8_DELETE_PIXEL_SHADER(device, m_dwLitUnshadowedShaders[bump]);
 			DX8_DELETE_PIXEL_SHADER(device, m_dwReceiveShaders[bump]);
+			DX8_DELETE_PIXEL_SHADER(device, m_dwClusteredShadowedShaders[bump]);
+			DX8_DELETE_PIXEL_SHADER(device, m_dwClusteredUnshadowedShaders[bump]);
 		}
 		m_dwShadowedShaders[bump] = 0;
 		m_dwUnshadowedShaders[bump] = 0;
 		m_dwLitShadowedShaders[bump] = 0;
 		m_dwLitUnshadowedShaders[bump] = 0;
 		m_dwReceiveShaders[bump] = 0;
+		m_dwClusteredShadowedShaders[bump] = 0;
+		m_dwClusteredUnshadowedShaders[bump] = 0;
 	}
 
 	BumpSupported = FALSE;
@@ -3541,12 +3613,26 @@ public:
 		{
 			return MaterialPassClass::Install_Instance_Materials(renderer, meshes, count);
 		}
+		// Each pixel finds its own lights, so the whole group draws at once.
+		if (specularShader.isClustered())
+		{
+			DX8TextureCategoryClass *clusteredCategory = renderer->Get_Texture_Category();
+			specularShader.setTexture(clusteredCategory != nullptr ? clusteredCategory->Peek_Texture(0) : nullptr, renderer->Get_Mesh_Model_Class(), nullptr, TRUE,
+				clusteredCategory != nullptr ? (VertexMaterialClass *)clusteredCategory->Peek_Material() : nullptr, nullptr, TRUE);
+			++ClusteredGroupCount;
+			return count;
+		}
 		static std::vector<Int> lights;
 		const Int taken = Size_Light_Group(meshes, count, lights);
 		DX8TextureCategoryClass *category = renderer->Get_Texture_Category();
 		specularShader.setTexture(category != nullptr ? category->Peek_Texture(0) : nullptr, renderer->Get_Mesh_Model_Class(), nullptr, TRUE,
 			category != nullptr ? (VertexMaterialClass *)category->Peek_Material() : nullptr, &lights);
 		return taken;
+	}
+
+	virtual bool Wants_World_Position() const override
+	{
+		return m_lights.perMesh && specularShader.isClustered();
 	}
 #endif
 
@@ -3953,16 +4039,18 @@ Int W3DShaderManager::takeRoadBumpCount()
 	return count;
 }
 
-void W3DShaderManager::takeSpecularCounts(Int &meshes, Int &derived, Int &normalMapped, Int &emissive)
+void W3DShaderManager::takeSpecularCounts(Int &meshes, Int &derived, Int &normalMapped, Int &emissive, Int &clustered)
 {
 	meshes = SpecularPassCount;
 	derived = BumpDerivedCount;
 	normalMapped = BumpNormalMapCount;
 	emissive = EmissiveMapCount;
+	clustered = ClusteredGroupCount;
 	SpecularPassCount = 0;
 	BumpDerivedCount = 0;
 	BumpNormalMapCount = 0;
 	EmissiveMapCount = 0;
+	ClusteredGroupCount = 0;
 }
 
 MaterialPassClass *W3DShaderManager::getSpecularPass()
@@ -6313,6 +6401,7 @@ void RoadShader2Stage::reset()
 #if defined(BUILD_WITH_D3D9)
 static DWORD InstancedMainShader = 0;	///<main scene meshes and their passes drawn in groups; the scene draws without it.
 static DWORD SkinnedMainShader = 0;	///<main scene skins and their passes deformed on the GPU; the scene draws without it.
+static DWORD WorldPositionMainShader = 0;	///<instancemain3.vso, for GPU lighting's passes
 static DWORD SpikeVertexShader = 0;	///<CONTRA_DEPTHSPIKE's pass vertex shader; the control keeps instancemain.vso.
 static DWORD SpikePixelShader = 0;
 #if defined(RTS_ZEROHOUR)
@@ -6459,6 +6548,16 @@ void W3DShaderManager::init()
 	DX8InstancingClass::Set_Full_Coverage(W3DGpuLights::getMode() > 0 && InstancedMainShader != 0 && gpuLightsCaps != nullptr &&
 		gpuLightsCaps->Get_Vertex_Shader_Major_Version() >= 3 && gpuLightsCaps->Get_Pixel_Shader_Major_Version() >= 3);
 
+	// GPU lighting's lit passes draw instanced meshes through vs_3_0, with the world position for the light grid.
+	if (DX8InstancingClass::Is_Full_Coverage() && SUCCEEDED(Load_Vertex_Shading_Shader("shaders\\instancemain3.vso", &WorldPositionMainShader)))
+	{
+		DX8InstancingClass::Set_World_Position_Shader(Peek_D3D9_Vertex_Shader(WorldPositionMainShader));
+	}
+	else
+	{
+		WorldPositionMainShader = 0;
+	}
+
 	// CONTRA_DEPTHSPIKE=1 paints instanced passes green through vs_3_0 and ps_3_0, and 2 through vs_2_0 and ps_2_0 as the control.
 	const char *spike = getenv("CONTRA_DEPTHSPIKE");
 	const Int spikeMode = (spike != nullptr && InstancedMainShader != 0) ? atoi(spike) : 0;
@@ -6574,6 +6673,12 @@ void W3DShaderManager::shutdown()
 #endif
 	DX8InstancingClass::Set_Main_Shader(nullptr);
 	DX8InstancingClass::Set_Full_Coverage(false);
+	DX8InstancingClass::Set_World_Position_Shader(nullptr);
+	if (WorldPositionMainShader != 0)
+	{
+		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), WorldPositionMainShader);
+		WorldPositionMainShader = 0;
+	}
 	if (InstancedMainShader != 0)
 	{
 		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), InstancedMainShader);

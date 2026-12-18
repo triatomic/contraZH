@@ -80,6 +80,8 @@ public:
 	}
 	/// The pass whose vertex processing this one shares, so copies of a whitelisted pass pass the same checks.
 	virtual const MaterialPassClass *	Peek_Vertex_Shading_Key() const { return this; }
+	/// Whether instanced draws of the pass need the vertex shader that also hands over the world position.
+	virtual bool	Wants_World_Position() const { return false; }
 
 	void							Set_Texture(TextureClass * Texture,int stage = 0);
 	void							Set_Shader(ShaderClass shader);

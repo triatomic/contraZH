@@ -87,6 +87,20 @@ together too, each mesh piece with the lights reaching it.
 `1` limits it to the shadow map, `2` adds main view objects without shadow or highlight passes, and
 `3` (the default) covers everything.
 
+# GPU light grid
+
+With [Path tracing](contraZH-Options.md#path-tracing) on Quality, the graphics card finds the lamp
+lights reaching each pixel of an instanced model. Each frame the lights are sorted into a map grid
+and handed to the card, and each group of copies draws its lights in one pass. Before, the CPU
+picked lights for every mesh piece and drew them twelve at a time. Needs the Direct3D 9 build and a
+shader model 3 card; other cards draw as before.
+
+Notes:
+* Models drawn one at a time, such as infantry, still take their lights from the CPU.
+* A grid cell holds at most 64 lights, the most important ones.
+* The `CONTRA_GPULIGHTS` environment variable, or the `-gpulights` command-line option, set to `0`
+returns to the CPU's lights, and `2` shades the ground by how many lights reach each cell.
+
 # GPU skinning
 
 Infantry and other skinned meshes bend on the graphics card instead of the CPU, in the shadow map

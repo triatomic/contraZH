@@ -44,6 +44,11 @@ public:
 	/// Lays the debug heat map of lights per pixel over the opaque scene.
 	void renderDebug(RenderInfoClass &rinfo);
 
+	/// Binds the light textures on three stages from firstStage and gpulights.hlsli's four constants from
+	/// constantRegister, for a pass walking the grid. Fails when this frame has no grid.
+	Bool bindLights(Int firstStage, Int constantRegister);
+	void unbindLights(Int firstStage);
+
 	void ReleaseResources();	///< drops the textures and shaders before a device reset; the next update makes them again
 
 private:
@@ -54,6 +59,7 @@ private:
 	Int column(Real x) const;
 	Int row(Real y) const;
 	Bool reachesCell(const W3DShaderManager::PixelLight &light, Int x, Int y) const;
+	void gridConstants(Vector4 *constants) const;
 
 	std::vector<Int> m_cellStarts;
 	std::vector<float> m_cellIndexes;

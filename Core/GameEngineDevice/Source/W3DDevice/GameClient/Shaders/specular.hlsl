@@ -26,6 +26,9 @@
 // LIGHTS adds the dynamic point lights, in camera space, in place of the fixed-function
 // ones the mesh was drawn without. They need ps_2_a for their length.
 //
+// CLUSTERED takes every light from the frame's light grid in world space instead, for meshes
+// instancemain3.vso draws with their world position. It needs ps_3_0 for the loop.
+//
 // RECEIVE also does the shadow receiver pass's work, so the mesh draws once less. The soft
 // shadow and the cloud map scale alpha, which carries them exactly only while the map's
 // shadow colour is grey, so W3DShaderManager uses it only then. It needs ps_2_a for the taps.
@@ -77,7 +80,15 @@ float4 TextureInfo  : register(c7);   // x = glow mask intensity, 0 without a ma
 #define BUMP_NORMAL_STRENGTH Bump.y
 #define SLOPE_SCALE TextureInfo.yz
 
-#if LIGHTS
+#if LIGHTS && CLUSTERED
+// W3DShaderManager's SPECULAR_GPU_LIGHT_STAGE and SPECULAR_GPU_LIGHT_REGISTER must match.
+#define GPU_LIGHTS_LIGHT_SAMPLER s8
+#define GPU_LIGHTS_CELL_SAMPLER s9
+#define GPU_LIGHTS_INDEX_SAMPLER s10
+#define GPU_LIGHTS_REGISTER c28
+#include "gpulights.hlsli"
+float4 ViewToWorld[3] : register(c32);   // camera space directions to world space, one row each
+#elif LIGHTS
 // Eight fill c8 to c25, and fxc needs the rest for literals, so W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS must match.
 #define POINT_LIGHT_REGISTER c8
 #define POINT_LIGHT_COUNT 8
@@ -99,7 +110,21 @@ struct PsIn
 #if SHADOWED
     float4 ShadowPos : TEXCOORD3;
 #endif
+#if CLUSTERED
+    float3 World     : TEXCOORD4;
+#endif
 };
+
+#if LIGHTS && !LIGHTS_ONLY
+float3 Lighting(PsIn input, float3 surface)
+{
+#if CLUSTERED
+    return GpuLighting(input.World, float3(dot(surface, ViewToWorld[0].xyz), dot(surface, ViewToWorld[1].xyz), dot(surface, ViewToWorld[2].xyz)));
+#else
+    return PointLighting(input.Position, surface);
+#endif
+}
+#endif
 
 float Brightness(float3 color)
 {
@@ -232,9 +257,9 @@ float4 main(PsIn input) : COLOR
 
 #if LIGHTS && LIGHTS_DEBUG
     // Zero alpha clears what the mesh drew, since the pass blends one plus destination times source alpha.
-    return float4(PointLighting(input.Position, surface), 0.0f);
+    return float4(Lighting(input, surface), 0.0f);
 #elif LIGHTS
-    color += texel * PointLighting(input.Position, surface);
+    color += texel * Lighting(input, surface);
 #endif
 
     color += tex2D(EmissiveMap, input.TexCoord).rgb * TextureInfo.x;

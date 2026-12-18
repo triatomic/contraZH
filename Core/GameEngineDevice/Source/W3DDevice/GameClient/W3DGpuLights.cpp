@@ -22,6 +22,7 @@
 
 #include "Lib/BaseType.h"
 #include "WWLib/always.h"
+#include "Common/GlobalData.h"
 #include "W3DDevice/GameClient/W3DGpuLights.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "WW3D2/dx8wrapper.h"
@@ -35,10 +36,17 @@
 
 W3DGpuLights *TheW3DGpuLights = nullptr;
 
+// On by default. -gpulights N on the command line wins over CONTRA_GPULIGHTS, for profilers that launch the exe themselves.
 static Int Get_Gpu_Lights_Mode()
 {
+	const char *line = GetCommandLineA();
+	const char *flag = (line != nullptr) ? strstr(line, "-gpulights ") : nullptr;
+	if (flag != nullptr)
+	{
+		return atoi(flag + strlen("-gpulights "));
+	}
 	const char *value = getenv("CONTRA_GPULIGHTS");
-	return (value != nullptr) ? atoi(value) : 0;
+	return (value != nullptr) ? atoi(value) : 1;
 }
 
 static const Int GpuLightsMode = Get_Gpu_Lights_Mode();
@@ -185,7 +193,12 @@ void W3DGpuLights::update()
 {
 #if defined(BUILD_WITH_D3D9)
 	m_uploaded = FALSE;
-	if (GpuLightsMode == 0 || !loadResources())
+	Bool quality = FALSE;
+#if defined(RTS_ZEROHOUR)
+	quality = TheGlobalData->m_usePathTracing;
+#endif
+	// Only Quality's per-mesh lit pass reads the grid, unless the heat map shows it.
+	if (GpuLightsMode == 0 || (!quality && GpuLightsMode < 2) || !loadResources())
 	{
 		return;
 	}
@@ -466,6 +479,59 @@ void W3DGpuLights::logCells()
 #endif
 }
 
+void W3DGpuLights::gridConstants(Vector4 *constants) const
+{
+	constants[0].Set(m_minX, m_minY, 1.0f / m_cell, 0.0f);
+	constants[1].Set((Real)m_gridWidth, (Real)m_gridHeight, 1.0f / (Real)MAX_GRID_SIDE, 1.0f / (Real)MAX_GRID_SIDE);
+	constants[2].Set((Real)LIGHTS_PER_ROW, 1.0f / (Real)LIGHTS_PER_ROW, 1.0f / (Real)(LIGHTS_PER_ROW * LIGHT_TEXELS), 1.0f / m_lightRows);
+	constants[3].Set((Real)INDEXES_PER_ROW, 1.0f / (Real)INDEXES_PER_ROW, 1.0f / m_indexRows, 0.0f);
+}
+
+Bool W3DGpuLights::bindLights(Int firstStage, Int constantRegister)
+{
+#if defined(BUILD_WITH_D3D9)
+	if (!m_uploaded)
+	{
+		return FALSE;
+	}
+
+	// The stages lie past the wrapper's, so the device is set directly and keeps nothing it would restore.
+	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+	IDirect3DTexture8 *textures[3] = { LightTexture, CellTexture, IndexTexture };
+	for (Int i = 0; i < 3; i++)
+	{
+		const DWORD stage = (DWORD)(firstStage + i);
+		device->SetTexture(stage, textures[i]);
+		device->SetSamplerState(stage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+		device->SetSamplerState(stage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+		device->SetSamplerState(stage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+		device->SetSamplerState(stage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+		device->SetSamplerState(stage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	}
+	Vector4 constants[4];
+	gridConstants(constants);
+	DX8Wrapper::Set_Pixel_Shader_Constant(constantRegister, constants, 4);
+	return TRUE;
+#else
+	(void)firstStage;
+	(void)constantRegister;
+	return FALSE;
+#endif
+}
+
+void W3DGpuLights::unbindLights(Int firstStage)
+{
+#if defined(BUILD_WITH_D3D9)
+	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+	for (Int i = 0; i < 3; i++)
+	{
+		device->SetTexture((DWORD)(firstStage + i), nullptr);
+	}
+#else
+	(void)firstStage;
+#endif
+}
+
 void W3DGpuLights::renderDebug(RenderInfoClass &rinfo)
 {
 #if defined(BUILD_WITH_D3D9)
@@ -524,10 +590,7 @@ void W3DGpuLights::renderDebug(RenderInfoClass &rinfo)
 	const D3DMATRIX toWorld = uvToClip * unproject * unview;
 
 	Vector4 constants[4];
-	constants[0].Set(m_minX, m_minY, 1.0f / m_cell, 0.0f);
-	constants[1].Set((Real)m_gridWidth, (Real)m_gridHeight, 1.0f / (Real)MAX_GRID_SIDE, 1.0f / (Real)MAX_GRID_SIDE);
-	constants[2].Set((Real)LIGHTS_PER_ROW, 1.0f / (Real)LIGHTS_PER_ROW, 1.0f / (Real)(LIGHTS_PER_ROW * LIGHT_TEXELS), 1.0f / m_lightRows);
-	constants[3].Set((Real)INDEXES_PER_ROW, 1.0f / (Real)INDEXES_PER_ROW, 1.0f / m_indexRows, 0.0f);
+	gridConstants(constants);
 
 	DX8Wrapper::Set_Texture(0, nullptr);
 	DX8Wrapper::Set_Texture(1, nullptr);
