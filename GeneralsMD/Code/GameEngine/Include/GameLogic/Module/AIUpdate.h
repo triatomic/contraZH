@@ -243,6 +243,7 @@ public:
   Bool        m_forceFireAllWeapons;		///< Attack ground fires every ground capable weapon on every turret.
   // TheSuperHackers @feature May this object return fire when attacked while the Hold Fire stance is active?
   Bool        m_holdFireAllowsRetaliation;
+	Bool m_producedUnitsFollow;
 	UnsignedInt						m_autoAcquireEnemiesWhenIdle;
 	TargetAcquisitionScanType m_targetAcquisitionScan;
 #ifdef ALLOW_SURRENDER
@@ -816,6 +817,8 @@ public:
 	WhichTurretType friend_getTurretSync() const { return m_turretSyncFlag; }
 	void friend_setTurretSync(WhichTurretType t) { m_turretSyncFlag = t; }
 
+	void clearProductionFollow() { m_productionFollowID = INVALID_ID; }
+	Bool hasProductionFollow() const { return m_productionFollowID != INVALID_ID; }
 	UnsignedInt getPriorWaypointID () { return m_priorWaypointID; };
 	UnsignedInt getCurrentWaypointID () { return m_currentWaypointID; };
 
@@ -852,6 +855,8 @@ private:
 	Bool chooseLocomotorSetExplicit(LocomotorSetType wst);
 
 private:
+	ObjectID m_productionFollowID;
+	void updateProductionFollow();
 	UnsignedInt					m_priorWaypointID;						///< ID of the path we followed to before the most recent one
 	UnsignedInt					m_currentWaypointID;					///< ID of the most recent one...
 

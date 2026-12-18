@@ -117,6 +117,7 @@ AIUpdateModuleData::AIUpdateModuleData()
 	m_forceFireAllWeapons = FALSE;
 	// TheSuperHackers @feature Default to allowing return fire while holding fire, so a held unit is not defenseless.
 	m_holdFireAllowsRetaliation = TRUE;
+	m_producedUnitsFollow = FALSE;
 	//m_attackAngle = 0.0f;
 	m_useAttackAngle = FALSE;
 	m_attackAngles.clear();
@@ -197,6 +198,7 @@ struct AttackAngleData
     { "TurretsLinked",							INI::parseBool,										nullptr, offsetof( AIUpdateModuleData, m_turretsLinked ) },
     { "ForceFireAllWeapons",			INI::parseBool,										nullptr, offsetof( AIUpdateModuleData, m_forceFireAllWeapons ) },
     // TheSuperHackers @feature If No, this object stays silent even when attacked while holding fire.
+    { "ProducedUnitsFollow", INI::parseBool, nullptr, offsetof(AIUpdateModuleData, m_producedUnitsFollow) },
     { "HoldFireAllowsRetaliation",	INI::parseBool,										nullptr, offsetof( AIUpdateModuleData, m_holdFireAllowsRetaliation ) },
 		{ "PreferredAttackAngle",				AIUpdateModuleData::parseAttackAngle,					NULL, NULL },
 		{ "MinRangeRetreatStraight",		INI::parseBool,										nullptr, offsetof( AIUpdateModuleData, m_minRangeRetreatStraight ) },
@@ -343,6 +345,7 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 {
 	int i;
 
+	m_productionFollowID = INVALID_ID;
 	m_priorWaypointID = 0xfacade;
 	m_currentWaypointID	= 0xfacade;
 	m_stateMachine = nullptr;
@@ -1568,6 +1571,47 @@ void AIUpdateInterface::friend_notifyStateMachineChanged()
  * The "main loop" of the AI subsystem
  */
 DECLARE_PERF_TIMER(AIUpdateInterface_update)
+void AIUpdateInterface::updateProductionFollow()
+{
+	if (m_productionFollowID == INVALID_ID)
+	{
+		return;
+	}
+	Object *unit = getObject();
+	if (TheCommandSequence && TheCommandSequence->hasAnyCommand(unit))
+	{
+		clearProductionFollow();
+		return;
+	}
+	Object *producer = TheGameLogic->findObjectByID(m_productionFollowID);
+	if (!producer || producer->isEffectivelyDead() || producer->testStatus(OBJECT_STATUS_SOLD) ||
+		producer->getControllingPlayer() != unit->getControllingPlayer())
+	{
+		clearProductionFollow();
+		aiIdle(CMD_FROM_AI);
+		return;
+	}
+	if (unit->isContained() || unit->isEffectivelyDead() ||
+		getAIStateType() == AI_FOLLOW_EXITPRODUCTION_PATH || getAIStateType() == AI_EXIT)
+	{
+		return;
+	}
+	if (producer->isContained() || producer->isDisabledByType(DISABLED_CHRONO))
+	{
+		if (!isIdle())
+		{
+			aiIdle(CMD_FROM_AI);
+		}
+		return;
+	}
+	const Bool moving = producer->getAI() && producer->getAI()->isMoving();
+	const Real distance = ThePartitionManager->getDistanceSquared(unit, producer, FROM_BOUNDINGSPHERE_2D);
+	if ((moving || distance > 40.0f * 40.0f) && (isIdle() || getGoalObject() != producer))
+	{
+		aiMoveToObject(producer, CMD_FROM_AI);
+	}
+}
+
 UpdateSleepTime AIUpdateInterface::update()
 {
 	//DEBUG_LOG(("AIUpdateInterface frame %d: %08lx",TheGameLogic->getFrame(),getObject()));
@@ -1590,6 +1634,7 @@ UpdateSleepTime AIUpdateInterface::update()
 	m_completedWaypoint = nullptr; // Reset so state machine update can set it if we just completed the path.
 
 	proceedNextCommand();
+	updateProductionFollow();
 
 	const PhysicsBehavior *physics = getObject()->getPhysics();
 	if (physics != nullptr && physics->isDrivingAgainstSpikes())
@@ -1805,7 +1850,7 @@ UpdateSleepTime AIUpdateInterface::update()
 	m_isInUpdate = FALSE;
 
 	// queued shots poll their weapon every frame, and the frame after the last one clears the firing status
-	if (m_completedWaypoint != nullptr || m_queuedShotsLeft > 0 || m_clearFiringStatusFrame != 0)
+	if (hasProductionFollow() || m_completedWaypoint != nullptr || m_queuedShotsLeft > 0 || m_clearFiringStatusFrame != 0)
 	{
 		// sleep NONE here so that it will get reset next frame.
 		// this happen infrequently, so it shouldn't be an issue.
@@ -3819,6 +3864,11 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
 
+	if (parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT)
+	{
+		clearProductionFollow();
+	}
+
 	if (PathTuning::GoalTaken)
 		m_goalTakenPending = FALSE;	// "goaltaken": a new order drops a noted re-aim
 
@@ -3941,6 +3991,13 @@ void AIUpdateInterface::aiDoCommand(const AICommandParms* parms)
 		{
 			std::vector<Coord3D> coords = parms->m_coords;
 			privateFollowPath(&coords, parms->m_obj, parms->m_cmdSource, TRUE);
+			Object *producer = parms->m_obj;
+			ExitInterface *exit = producer ? producer->getObjectExitInterface() : nullptr;
+			if (exit && !exit->getRallyPoint() && producer->getAI() &&
+				producer->getAI()->getAIUpdateModuleData()->m_producedUnitsFollow)
+			{
+				m_productionFollowID = producer->getID();
+			}
 			break;
 		}
 		case AICMD_ATTACK_OBJECT:
@@ -6699,7 +6756,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 103;
+	const XferVersion currentVersion = 105;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
   XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
@@ -6709,7 +6766,11 @@ void AIUpdateInterface::xfer( Xfer *xfer )
   }
   if (m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed())
   {
-    version = currentVersion;
+    version = 103;
+  }
+  if (hasProductionFollow())
+  {
+    version = 105;
   }
   xfer->xferVersion( &version, currentVersion );
 
@@ -7027,7 +7088,14 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	{
 		m_upgradedLocomotorSet = LOCOMOTORSET_NORMAL_UPGRADED;
 	}
-
+	if (version == 105)
+	{
+		xfer->xferObjectID(&m_productionFollowID);
+	}
+	else if (xfer->getXferMode() == XFER_LOAD)
+	{
+		clearProductionFollow();
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
