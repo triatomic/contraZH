@@ -559,6 +559,120 @@ void ControlBar::resetBuildQueueData()
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+Bool ControlBar::isProductionCancelPending(Object *producer, const ProductionEntry *entry) const
+{
+	if (!producer || !entry)
+	{
+		return FALSE;
+	}
+	for (std::vector<PendingProductionCancel>::const_iterator it = m_pendingProductionCancels.begin();
+		it != m_pendingProductionCancels.end(); ++it)
+	{
+		if (it->producer == producer->getID() &&
+			((entry->getProductionType() == PRODUCTION_UNIT && !it->upgrade && it->productionID == entry->getProductionID()) ||
+			(entry->getProductionType() == PRODUCTION_UPGRADE && it->upgrade == entry->getProductionUpgrade())))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+const ProductionEntry *ControlBar::nextVisibleProduction(Object *producer, const ProductionEntry *entry) const
+{
+	if (!producer || !producer->getProductionUpdateInterface())
+	{
+		return nullptr;
+	}
+	ProductionUpdateInterface *pu = producer->getProductionUpdateInterface();
+	entry = entry ? pu->nextProduction(entry) : pu->firstProduction();
+	while (entry && isProductionCancelPending(producer, entry))
+	{
+		entry = pu->nextProduction(entry);
+	}
+	return entry;
+}
+
+void ControlBar::previewProductionCancel(const std::list<Drawable *> &factories, Object *producer, ProductionID id,
+	const ThingTemplate *thing, const UpgradeTemplate *upgrade, Bool all)
+{
+	ObjectVector producers;
+	for (DrawableListCIt it = factories.begin(); it != factories.end(); ++it)
+	{
+		Object *factory = (*it)->getObject();
+        if (!factory || !factory->isLocallyControlled() || !factory->getProductionUpdateInterface())
+        {
+            continue;
+        }
+		ProductionUpdateInterface *pu = factory->getProductionUpdateInterface();
+		producers.push_back(factory);
+		if (!all && factory != producer)
+		{
+			continue;
+		}
+		for (const ProductionEntry *entry = pu->firstProduction(); entry; entry = pu->nextProduction(entry))
+		{
+			const Bool match = upgrade ? entry->getProductionType() == PRODUCTION_UPGRADE && entry->getProductionUpgrade() == upgrade :
+				entry->getProductionType() == PRODUCTION_UNIT && (all ? entry->getProductionObject() == thing : entry->getProductionID() == id);
+			if (match && !isProductionCancelPending(factory, entry))
+			{
+				PendingProductionCancel pending;
+				pending.producer = factory->getID();
+				pending.productionID = entry->getProductionID();
+				pending.upgrade = upgrade;
+				pending.frame = TheGameLogic->getFrame();
+				m_pendingProductionCancels.push_back(pending);
+			}
+		}
+	}
+	// Only the display is predicted; the queued message still performs cancellation and refunds.
+	if (m_currContext == CB_CONTEXT_MULTI_SELECT)
+	{
+		populateMultiSelectBuildQueue(&producers);
+		updateContextMultiSelect();
+	}
+	else
+	{
+		populateBuildQueue(producer);
+		updateContextCommand();
+	}
+}
+
+void ControlBar::updatePendingProductionCancels()
+{
+	for (std::vector<PendingProductionCancel>::iterator it = m_pendingProductionCancels.begin();
+		it != m_pendingProductionCancels.end();)
+	{
+		Object *producer = TheGameLogic->findObjectByID(it->producer);
+		ProductionUpdateInterface *pu = producer ? producer->getProductionUpdateInterface() : nullptr;
+		Bool exists = FALSE;
+		for (const ProductionEntry *entry = pu ? pu->firstProduction() : nullptr; entry; entry = pu->nextProduction(entry))
+		{
+			if (it->upgrade ? entry->getProductionType() == PRODUCTION_UPGRADE && entry->getProductionUpgrade() == it->upgrade :
+				entry->getProductionType() == PRODUCTION_UNIT && entry->getProductionID() == it->productionID)
+			{
+				exists = TRUE;
+				break;
+			}
+		}
+		if (!exists || TheGameLogic->getFrame() - it->frame > 3 * LOGICFRAMES_PER_SECOND)
+		{
+			it = m_pendingProductionCancels.erase(it);
+			if (exists)
+			{
+				m_displayedQueueCount = (UnsignedInt)-1;
+				m_displayedQueueSignature.clear();
+			}
+		}
+		else
+		{
+			++it;
+		}
+	}
+}
+#endif
+
 void ControlBar::populateBuildQueue( Object *producer )
 {
 /// @todo srj -- remove hard-coding here, please
@@ -612,6 +726,11 @@ void ControlBar::populateBuildQueue( Object *producer )
 
 		//Clear any potential veterancy rank, or else we'll see it when it's empty!
 		GadgetButtonDrawOverlayImage( m_queueData[ i ].control, nullptr );
+#ifdef RTS_ZEROHOUR
+		GadgetButtonDrawCountdown(m_queueData[i].control, -1);
+		PushButtonData *buttonData = (PushButtonData *)m_queueData[i].control->winGetUserData();
+		buttonData->drawClock = NO_CLOCK;
+#endif
 
 	}
 
@@ -628,6 +747,12 @@ void ControlBar::populateBuildQueue( Object *producer )
 	{
 
 		// don't go above how many queue windows we have
+#ifdef RTS_ZEROHOUR
+		if (isProductionCancelPending(producer, production))
+		{
+			continue;
+		}
+#endif
 		if( windowIndex >= MAX_BUILD_QUEUE_BUTTONS )
 			break;  // exit for
 
@@ -739,6 +864,11 @@ void ControlBar::updateContextCommand()
 
 	// get production update for those objects that have one
 	ProductionUpdateInterface *pu = obj ? obj->getProductionUpdateInterface() : nullptr;
+#ifdef RTS_ZEROHOUR
+	const ProductionEntry *head = pu ? nextVisibleProduction(obj, nullptr) : nullptr;
+#else
+	const ProductionEntry *head = pu ? pu->firstProduction() : nullptr;
+#endif
 
 	//
 	// when we have a production update, we show the build queue when there is actually
@@ -749,7 +879,7 @@ void ControlBar::updateContextCommand()
 	if( m_contextParent[ CP_BUILD_QUEUE ]->winIsHidden() == TRUE )
 	{
 
-		if( pu && pu->firstProduction() != nullptr )
+		if( head != nullptr )
 		{
 
 			// don't show the portrait image
@@ -765,7 +895,7 @@ void ControlBar::updateContextCommand()
 	else
 	{
 
-		if( pu && pu->firstProduction() == nullptr )
+		if( pu && !head )
 		{
 
 			// hide the build queue
@@ -794,9 +924,10 @@ void ControlBar::updateContextCommand()
 		{
 
 			// update the whole queue as necessary, an auto queue refill keeps the count but changes the head
-			const ProductionEntry *head = pu->firstProduction();
 			if( pu->getProductionCount() != m_displayedQueueCount ||
-					( head != nullptr && head->getProductionID() != m_queueData[ 0 ].productionID ) )
+					( head && (head->getProductionType() != m_queueData[0].type ||
+                      (head->getProductionType() == PRODUCTION_UNIT ? head->getProductionID() != m_queueData[0].productionID :
+                       head->getProductionUpgrade() != m_queueData[0].upgradeToResearch)) ) )
 			{
 				populateBuildQueue( obj );
 			}
@@ -805,7 +936,7 @@ void ControlBar::updateContextCommand()
 			// update the build percentage on the first thing (the thing that's being built)
 			// in the queue
 			//
-			const ProductionEntry *produce = pu->firstProduction();
+			const ProductionEntry *produce = head;
 			if( produce )
 			{
 				static NameKeyType winID = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:ButtonQueue01" );

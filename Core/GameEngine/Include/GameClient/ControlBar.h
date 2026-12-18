@@ -1256,6 +1256,21 @@ protected:
 	};
 	QueueEntry m_queueData[ MAX_BUILD_QUEUE_BUTTONS ];	///< what the build queue represents
 
+#ifdef RTS_ZEROHOUR
+	struct PendingProductionCancel
+	{
+		ObjectID producer;
+		ProductionID productionID;
+		const UpgradeTemplate *upgrade;
+		UnsignedInt frame;
+	};
+	std::vector<PendingProductionCancel> m_pendingProductionCancels;
+	Bool isProductionCancelPending(Object *producer, const ProductionEntry *entry) const;
+	void previewProductionCancel(const std::list<Drawable *> &factories, Object *producer, ProductionID id, const ThingTemplate *thing,
+		const UpgradeTemplate *upgrade, Bool all);
+	void updatePendingProductionCancels();
+	const ProductionEntry *nextVisibleProduction(Object *producer, const ProductionEntry *entry) const;
+#endif
 	//cameo flash
 	Real m_commandFlashTimeAccumulator;                 ///< Frame time accumulated within the current command flash interval, in seconds
 

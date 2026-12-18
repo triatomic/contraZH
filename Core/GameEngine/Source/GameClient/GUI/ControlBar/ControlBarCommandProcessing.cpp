@@ -1289,6 +1289,9 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 				msg->appendObjectIDArgument(curFactory->getID());
 			}
 
+#ifdef RTS_ZEROHOUR
+			previewProductionCancel(factories, curFactory, productionIDToCancel, typeToCancel, nullptr, cancelAll);
+#endif
 			break;
 
 		}
@@ -1579,6 +1582,10 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 				msg->appendObjectIDArgument(curFactory->getID());
 			}
 
+#ifdef RTS_ZEROHOUR
+			previewProductionCancel(factories, curFactory, PRODUCTIONID_INVALID, nullptr, upgradeT,
+				TheKeyboard && TheKeyboard->isShift());
+#endif
 			break;
 
 		}
