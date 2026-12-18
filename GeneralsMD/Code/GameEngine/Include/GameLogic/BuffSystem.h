@@ -56,6 +56,7 @@ public:
 	//virtual ~BuffEffectNugget() { }
 
 	virtual void apply(Object* targetObj, const Object* sourceObj, BuffEffectTracker* buffTracker) const = 0;
+	virtual Int getDisplayDisposition() const { return 0; }
 
 	virtual void remove(Object* targetObj, BuffEffectTracker* buffTracker) const = 0;
 
@@ -74,6 +75,11 @@ public:
 	// for lookup
 	AsciiString getName(void) const { return m_name; }
 	void friend_setName(const AsciiString& n) { m_name = n; }
+	AsciiString getDisplayName() const { return m_displayName.isEmpty() ? m_name : m_displayName; }
+	AsciiString getDisplayIcon() const { return m_displayIcon; }
+	Int getDisplayDisposition() const;
+	WeaponBonusConditionType getWeaponBonusType() const { return m_bonusType; }
+	WeaponBonusConditionType getWeaponBonusTypeAgainst() const { return m_bonusTypeAgainst; }
 
 	inline UnsignedInt getMaxStackSize() const { return m_maxStackSize; }
 	inline Bool isStackPerSource() const { return m_stackPerSource; }
@@ -108,6 +114,9 @@ public:
 
 protected:
 	AsciiString			m_name;
+	AsciiString m_displayName;
+	AsciiString m_displayIcon;
+	Int m_displayDisposition;
 	UnsignedInt     m_maxStackSize;
 	Bool						m_stackPerSource;   ///< Each sourceObj has its own stack of buffs on the target.
 
