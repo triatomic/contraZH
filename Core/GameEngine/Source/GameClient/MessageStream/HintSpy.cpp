@@ -113,6 +113,13 @@ GameMessageDisposition HintSpyTranslator::translateGameMessage(const GameMessage
 			break;
 
 		//-----------------------------------------------------------------------------
+#ifdef RTS_ZEROHOUR
+        case GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT:
+        case GameMessage::MSG_DO_GUARD_POSITION:
+        case GameMessage::MSG_DO_GUARD_OBJECT:
+            TheInGameUI->createTargetOrderHint(msg);
+            break;
+#endif
 		case GameMessage::MSG_DO_MOVETO:
 		case GameMessage::MSG_DO_ATTACKMOVETO:
 		case GameMessage::MSG_DO_FORCEMOVETO:
