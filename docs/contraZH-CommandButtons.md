@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Issue Guard at the pointer from the assigned hotkey
+
+The Guard hotkey orders the selected units to guard the pointer location in normal cast mode. The same shortcut works for air-only Guard and Guard without pursuit. It uses the native Guard click handler for target selection and waypoint handling. The command-bar button still arms manual targeting and hold-to-aim mode retains its release behavior.
