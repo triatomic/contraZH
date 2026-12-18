@@ -51,6 +51,17 @@ recover detail thinner than a pixel, which supersampling can.
 * The list entry reads its label from `GUI:AntiAliasing4` in `Generals.str` and shows `SMAA` without it.
 * Needs the Direct3D 9 build and shader model 3. On older cards the entry does nothing.
 
+# Unseen model pieces
+
+A model piece is skipped when it cannot show on screen, before any of its draws:
+* A flat one-sided piece, such as a poster or a wall panel, seen from behind.
+* A piece whose own turned box lies outside the view, even though its larger map-aligned box reaches it.
+
+Notes:
+* Pieces facing away from the sun still cast shadows.
+* Two-sided pieces, skinned meshes and camera-facing sprites are never skipped for facing away.
+* The `CONTRA_UNSEEN_CULL` environment variable set to `0` turns both checks off.
+
 # Hardware instancing
 
 Copies of the same vehicle, structure or prop draw together in one call per mesh piece, in the

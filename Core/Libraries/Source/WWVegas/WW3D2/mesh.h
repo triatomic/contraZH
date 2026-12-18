@@ -154,6 +154,9 @@ public:
 	typedef MaterialPassClass * (*MirrorPassHook)(MeshClass * mesh, bool sorted, bool & replaces);
 	static MirrorPassHook			Mirror_Pass_Hook;
 
+	// Off while a pass draws both faces whatever the mesh's shaders say, such as the shadow map's depth.
+	static bool						Facing_Cull_Enabled;
+
 	void								Replace_Texture(TextureClass* texture,TextureClass* new_texture);
 	void								Replace_VertexMaterial(VertexMaterialClass* vmat,VertexMaterialClass* new_vmat);
 

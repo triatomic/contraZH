@@ -25,6 +25,7 @@
 #include "WW3D2/Renderer.h"
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/dx8renderer.h"
+#include "WW3D2/mesh.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/shader.h"
 #include "WW3D2/vertmaterial.h"
@@ -900,6 +901,9 @@ void W3DShadowMap::renderDepthPass(RenderInfoClass& rinfo)
 	RenderInfoClass sunInfo(*m_cullCamera);
 	W3DShaderManager::setShader(W3DShaderManager::ST_SHADOW_DEPTH, 0);
 
+	// The depth pass draws both faces, so a piece facing away from the sun still casts.
+	MeshClass::Facing_Cull_Enabled = false;
+
 	// Aligned and oriented casters face this view. The renderer still holds the last scene's camera,
 	// which WorldBuilder's top-view captures release before the next one renders.
 	TheDX8MeshRenderer.Set_Camera(&rinfo.Camera);
@@ -941,6 +945,7 @@ void W3DShadowMap::renderDepthPass(RenderInfoClass& rinfo)
 	// draw into the map with the sun's matrices, and not into the main view later.
 	SortingRendererClass::Flush();
 	DX8MeshRendererClass::Set_Stats_Scene(DX8InstancingStatsStruct::SCENE_MAIN);
+	MeshClass::Facing_Cull_Enabled = true;
 
 	// Terrain casts too, so cliffs and hills shadow the ground below them. It receives its
 	// own depth as a result, which the casters' slope-scaled bias keeps from speckling.

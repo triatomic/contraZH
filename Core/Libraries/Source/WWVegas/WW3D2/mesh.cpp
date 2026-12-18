@@ -73,7 +73,86 @@ static unsigned MeshDebugIdCount;
 
 bool MeshClass::Legacy_Meshes_Fogged = true;
 MeshClass::MirrorPassHook MeshClass::Mirror_Pass_Hook = nullptr;
+bool MeshClass::Facing_Cull_Enabled = true;
 static SimpleDynVecClass<uint32> temp_apt;
+
+// Bisects culling faults without a rebuild. CONTRA_UNSEEN_CULL=0 draws every mesh whose world box reaches the view.
+static bool Unseen_Cull_Enabled()
+{
+	static int enabled = -1;
+	if (enabled < 0)
+	{
+		const char * value = getenv("CONTRA_UNSEEN_CULL");
+		enabled = (value == nullptr || atoi(value) != 0) ? 1 : 0;
+	}
+	return enabled != 0;
+}
+
+// Whether every polygon of every pass hides its back faces.
+static bool Culls_Back_Faces(MeshModelClass * model)
+{
+	for (int pass=0; pass<model->Get_Pass_Count(); pass++)
+	{
+		if (model->Has_Shader_Array(pass))
+		{
+			for (int i=0; i<model->Get_Polygon_Count(); i++)
+			{
+				if (model->Get_Shader(i,pass).Get_Cull_Mode() != ShaderClass::CULL_MODE_ENABLE)
+				{
+					return false;
+				}
+			}
+		}
+		else if (model->Get_Single_Shader(pass).Get_Cull_Mode() != ShaderClass::CULL_MODE_ENABLE)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// A mesh whose world box reaches the view can still draw nothing: its own turned box may miss the view, and a flat
+// one-sided piece may face away from the camera.
+static bool Is_Unseen(MeshClass & mesh, MeshModelClass * model, RenderInfoClass & rinfo)
+{
+	if (!Unseen_Cull_Enabled())
+	{
+		return false;
+	}
+
+	const Matrix3D & transform = mesh.Get_Transform();
+	AABoxClass box;
+	model->Get_Bounding_Box(&box);
+	Vector3 center;
+	Matrix3D::Transform_Vector(transform,box.Center,&center);
+	const FrustumClass & frustum = rinfo.Camera.Get_Frustum();
+	for (int i=0; i<6; i++)
+	{
+		const PlaneClass & plane = frustum.Planes[i];
+		float reach = 0.0f;
+		for (int axis=0; axis<3; axis++)
+		{
+			const float along = plane.N.X * transform[0][axis] + plane.N.Y * transform[1][axis] + plane.N.Z * transform[2][axis];
+			reach += WWMath::Fabs(along) * box.Extent[axis];
+		}
+		if (Vector3::Dot_Product(plane.N,center) - plane.D > reach)
+		{
+			return true;
+		}
+	}
+
+	if (!MeshClass::Facing_Cull_Enabled || ShaderClass::Is_Backface_Culling_Inverted() || ShaderClass::Is_Double_Sided_Forced() ||
+		(rinfo.Current_Override_Flags() & RenderInfoClass::RINFO_OVERRIDE_SHADOW_RENDERING) != 0 ||
+		rinfo.Camera.Get_Projection_Type() != CameraClass::PERSPECTIVE)
+	{
+		return false;
+	}
+	Matrix3D inverse;
+	transform.Get_Inverse(inverse);
+	Vector3 eye;
+	Matrix3D::Transform_Vector(inverse,rinfo.Camera.Get_Position(),&eye);
+	return model->Faces_Away_From(eye) && Culls_Back_Faces(model);
+}
 
 /*
 ** This #define causes the collision code to always recompute the triangle normals rather
@@ -394,7 +473,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 		const FrustumClass & frustum=rinfo.Camera.Get_Frustum();
 
 		if (	Model->Get_Flag(MeshGeometryClass::SKIN) ||
-				CollisionMath::Overlap_Test(frustum,Get_Bounding_Box())!=CollisionMath::OUTSIDE )
+				(CollisionMath::Overlap_Test(frustum,Get_Bounding_Box())!=CollisionMath::OUTSIDE && !Is_Unseen(*this,Model,rinfo)) )
 		{
 			bool rendered_something = false;
 

@@ -19,7 +19,7 @@ Most rendering controls require D3D9. `WB_PARALLEL` applies only to WorldBuilder
 For example, checking `CONTRA_INTERPOLATION = 0` disables movement interpolation.
 Overrides apply only to the launched game. Other environment variables are inherited.
 
-The engine reads eight more `CONTRA_` variables that are not in the table. Type them into its empty last row.
+The engine reads nine more `CONTRA_` variables that are not in the table. Type them into its empty last row.
 
 | Variable | Effect |
 |---|---|
@@ -31,6 +31,7 @@ The engine reads eight more `CONTRA_` variables that are not in the table. Type 
 | `CONTRA_SKINPASSRUNS` | 0 sets up the passes of skinned meshes mesh by mesh; 1 sets up each pass once. |
 | `CONTRA_SMUDGESHADER` | 0 uses the original heat smudges; 1 allows shaded ones. |
 | `CONTRA_TORNADOSHADER` | 0 draws tornado models plain; 1 allows tornado shading. |
+| `CONTRA_UNSEEN_CULL` | 0 draws every model piece whose box reaches the view; 1 skips flat pieces facing away and pieces outside the view. |
 | `CONTRA_CYCLONESHADER` | 0 draws cyclone meshes plain; 1 allows cyclone shading. |
 
 The default executable is `C:\Games\contra\contraprerelease\generalszh_c.exe`.

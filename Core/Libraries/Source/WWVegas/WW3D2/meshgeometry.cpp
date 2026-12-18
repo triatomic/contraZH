@@ -78,7 +78,11 @@ MeshGeometryClass::MeshGeometryClass() :
 	BoundBoxMax(1,1,1),
 	BoundSphereCenter(0,0,0),
 	BoundSphereRadius(1),
-	CullTree(nullptr)
+	CullTree(nullptr),
+	FacingState(FACING_UNKNOWN),
+	FacingNormal(0,0,0),
+	FacingNearest(0),
+	FacingTilt(0)
 {
 }
 
@@ -102,7 +106,11 @@ MeshGeometryClass::MeshGeometryClass(const MeshGeometryClass & that) :
 	BoundBoxMax(1,1,1),
 	BoundSphereCenter(0,0,0),
 	BoundSphereRadius(1),
-	CullTree(nullptr)
+	CullTree(nullptr),
+	FacingState(FACING_UNKNOWN),
+	FacingNormal(0,0,0),
+	FacingNearest(0),
+	FacingTilt(0)
 {
 	*this = that;
 }
@@ -121,6 +129,7 @@ MeshGeometryClass & MeshGeometryClass::operator = (const MeshGeometryClass & tha
 		BoundBoxMax = that.BoundBoxMax;
 		BoundSphereCenter = that.BoundSphereCenter;
 		BoundSphereRadius = that.BoundSphereRadius;
+		FacingState = FACING_UNKNOWN;
 
 		REF_PTR_SET(MeshName,that.MeshName);
 		REF_PTR_SET(UserText,that.UserText);
@@ -170,6 +179,7 @@ void MeshGeometryClass::Reset_Geometry(int polycount,int vertcount)
 	REF_PTR_RELEASE(VertexShadeIdx);
 	REF_PTR_RELEASE(VertexBoneLink);
 	REF_PTR_RELEASE(CullTree);
+	FacingState = FACING_UNKNOWN;
 
 	PolyCount = polycount;
 	VertexCount = vertcount;
@@ -1046,6 +1056,94 @@ void MeshGeometryClass::build_missing_cull_tree()
 }
 
 
+// Flat pieces such as posters and panels are small, and a larger mesh is rarely flat.
+static const int FACING_MAX_POLYGONS = 64;
+
+// How far a polygon may lean from the shared direction, as the length of the difference of unit normals.
+static const float FACING_MAX_TILT = 0.05f;
+
+void MeshGeometryClass::compute_facing()
+{
+	FacingState = FACING_NONE;
+	if (PolyCount <= 0 || PolyCount > FACING_MAX_POLYGONS || Poly == nullptr || Vertex == nullptr ||
+		Get_Flag(SKIN) || Get_Flag(ALIGNED) || Get_Flag(ORIENTED) || Get_Flag(TWO_SIDED))
+	{
+		return;
+	}
+
+	const TriIndex * polys = Poly->Get_Array();
+	const Vector3 * verts = Vertex->Get_Array();
+	const Vector3 * normals = Get_Vertex_Normal_Array();
+	Vector3 sum(0,0,0);
+	for (int i=0; i<PolyCount; i++)
+	{
+		PlaneClass plane;
+		Compute_Plane(i,&plane);
+		if (plane.N.Length2() < 0.5f)
+		{
+			continue;
+		}
+
+		// The winding must agree with the vertex normals, or which side draws is unknown.
+		if (normals == nullptr || Vector3::Dot_Product(plane.N,normals[polys[i].I]) <= 0.0f ||
+			Vector3::Dot_Product(plane.N,normals[polys[i].J]) <= 0.0f || Vector3::Dot_Product(plane.N,normals[polys[i].K]) <= 0.0f)
+		{
+			return;
+		}
+		sum += plane.N;
+	}
+	if (sum.Length2() < 1.0e-6f)
+	{
+		return;
+	}
+	sum.Normalize();
+
+	float tilt = 0.0f;
+	for (int i=0; i<PolyCount; i++)
+	{
+		PlaneClass plane;
+		Compute_Plane(i,&plane);
+		if (plane.N.Length2() >= 0.5f)
+		{
+			tilt = WWMath::Max(tilt,(plane.N - sum).Length());
+		}
+	}
+	if (tilt > FACING_MAX_TILT)
+	{
+		return;
+	}
+
+	float nearest = Vector3::Dot_Product(sum,verts[0]);
+	for (int i=1; i<VertexCount; i++)
+	{
+		nearest = WWMath::Min(nearest,Vector3::Dot_Product(sum,verts[i]));
+	}
+
+	FacingNormal = sum;
+	FacingNearest = nearest;
+	FacingTilt = tilt;
+	FacingState = FACING_PLANE;
+}
+
+// A polygon faces the point when its normal and the way to the point agree. Each normal is within FacingTilt of
+// FacingNormal and each vertex within the bounding sphere, which bounds the disagreement over the whole mesh.
+bool MeshGeometryClass::Faces_Away_From(const Vector3 & point)
+{
+	if (FacingState == FACING_UNKNOWN)
+	{
+		compute_facing();
+	}
+	if (FacingState != FACING_PLANE)
+	{
+		return false;
+	}
+	SphereClass sphere;
+	Get_Bounding_Sphere(&sphere);
+	const float reach = (point - sphere.Center).Length() + sphere.Radius;
+	return Vector3::Dot_Product(FacingNormal,point) - FacingNearest + FacingTilt * reach < 0.0f;
+}
+
+
 // This function will extract just the geometry information from a W3D mesh. It must be completely
 // replaced by any derived classes that want to handle all of the chunks.
 WW3DErrorType MeshGeometryClass::Load_W3D(ChunkLoadClass & cload)
@@ -1405,6 +1503,7 @@ void MeshGeometryClass::Scale(const Vector3 &sc)
 	}
 	// pnormals are plane equations...
 	Set_Flag(DIRTY_PLANES,true);
+	FacingState = FACING_UNKNOWN;
 
 	// the cull tree is invalid, release it and make a new one
 	if (CullTree) {

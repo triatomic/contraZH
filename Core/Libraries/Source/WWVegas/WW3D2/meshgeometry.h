@@ -148,6 +148,9 @@ public:
 	// exposed culling support
 	bool							Has_Cull_Tree()											{ return CullTree != nullptr; }
 
+	/// True when no polygon faces the object space point, as on a flat one-sided piece seen from behind.
+	bool							Faces_Away_From(const Vector3 & point);
+
 	void							Generate_Rigid_APT(const Vector3 & view_dir, SimpleDynVecClass<uint32> & apt);
 	void							Generate_Rigid_APT(const OBBoxClass & local_box, SimpleDynVecClass<uint32> & apt);
 	void							Generate_Rigid_APT(const OBBoxClass & local_box, const Vector3 & view_dir, SimpleDynVecClass<uint32> & apt);
@@ -204,6 +207,7 @@ protected:
 	virtual void				Compute_Bounds(Vector3 * verts);
 	void							Generate_Culling_Tree();
 	void							build_missing_cull_tree();
+	void							compute_facing();
 
 	// W3D chunk reading
 	WW3DErrorType				read_chunks(ChunkLoadClass & cload);
@@ -244,6 +248,13 @@ protected:
 	Vector3													BoundSphereCenter;
 	float														BoundSphereRadius;
 	AABTreeClass *											CullTree;
+
+	// The direction every polygon faces within FacingTilt, and the least distance of a vertex along it.
+	enum { FACING_UNKNOWN, FACING_NONE, FACING_PLANE };
+	int														FacingState;
+	Vector3													FacingNormal;
+	float														FacingNearest;
+	float														FacingTilt;
 
 };
 
