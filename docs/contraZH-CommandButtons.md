@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show compact faction-skinned hover cards with game-data statistics
+
+Hover over a command, portrait, upgrade or promotion to see a compact card with its image, price, build time and applicable combat or support statistics. Statistic values come from the loaded templates. The card retains the localized description, uses the current faction skin, fits inside the screen and hides with its parent. Includes the source icon atlas and its license.
