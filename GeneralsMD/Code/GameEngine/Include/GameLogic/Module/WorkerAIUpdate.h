@@ -118,6 +118,10 @@ public:
 class WorkerAIInterface
 {
 	public:
+		virtual Object *getSupplyHome() const = 0;
+		virtual Object *getSupplyWorksite() const = 0;
+		virtual Bool canDeliverFromWorksite(const Object *center) const = 0;
+		virtual void assignSupplyHome(Object *home) = 0;
 		virtual void exitingSupplyTruckState() = 0; ///< This worker is leaving a supply truck task and should go back to Dozer mode.
 };
 
@@ -208,6 +212,10 @@ public:
 	virtual UnsignedInt getActionDelayForDock( Object *dock ) override;
 
 // worker specific
+	virtual Object *getSupplyHome() const override;
+	virtual Object *getSupplyWorksite() const override;
+	virtual Bool canDeliverFromWorksite(const Object *center) const override;
+	virtual void assignSupplyHome(Object *home) override;
 	Bool isSupplyTruckBrainActiveAndBusy();
 	void resetSupplyTruckBrain();
 	void resetDozerBrain();
@@ -258,7 +266,14 @@ protected:
 
 	DozerBuildSubTask m_buildSubTask;		///< for building and actually docking for the build
 
+	Bool updateSupplyHome();
+
 // Supply Truck data
+	ObjectID m_supplyHome;
+	ObjectID m_supplyWorksite;
+	Bool m_supplyHomeActive;
+	Bool m_followingSupplyHome;
+	Bool m_supplyHomeInitialized;
 	Int m_numberBoxes;
 	ObjectID									m_preferredDock;			///< Instead of searching, try this one first
 	Bool m_forcePending; // To prevent a function from doing a setState, forceWanting will latch into here until serviced.
