@@ -1453,7 +1453,7 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 					// only draw the clock when reloading a clip, not when merely between shots, since that's usually a tiny amount of time
 					if ( w->getStatus() == RELOADING_CLIP)
 					{
-						Int percent = w->getPercentReadyToFire() * 100;
+						Real percent = w->getPercentReadyToFire() * 100.0f;
 						GadgetButtonDrawInverseClock( applyToWin, percent, m_buildUpClockColor );
 					}
 					return COMMAND_NOT_READY;
@@ -1578,7 +1578,7 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			else if( mod->isReady() == FALSE )
 #endif
 			{
-				Int percent =  mod->getPercentReady() * 100;
+				Real percent = mod->getPercentReady() * 100.0f;
 
 				GadgetButtonDrawInverseClock( applyToWin, percent, m_buildUpClockColor );
 

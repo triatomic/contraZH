@@ -178,6 +178,15 @@ public:
 														 UnsignedInt color ) = 0;
 
 	/// Draw a percentage of a rectangle, much like a clock
+#ifdef RTS_ZEROHOUR
+	virtual void drawSmoothRectClock(Int x, Int y, Int width, Int height, Real percent, Color color, Bool inverse)
+	{
+		if (inverse)
+			drawRemainingRectClock(x, y, width, height, (Int)percent, color);
+		else
+			drawRectClock(x, y, width, height, (Int)percent, color);
+	}
+#endif
 	virtual void drawRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) = 0;
 	virtual void drawRemainingRectClock(Int startX, Int startY, Int width, Int height, Int percent, UnsignedInt color) = 0;
 
