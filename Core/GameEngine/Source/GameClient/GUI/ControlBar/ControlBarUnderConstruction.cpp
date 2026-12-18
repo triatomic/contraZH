@@ -96,7 +96,7 @@ void ControlBar::populateUnderConstruction( Object *objectUnderConstruction )
 	// and show the rally point, if it should have one,
 	ExitInterface *exit = objectUnderConstruction->getObjectExitInterface();
 	if( exit )
-		showRallyPoint( exit->getRallyPoint() );
+		showRallyPoint(exit->getRallyPoint(), objectUnderConstruction);
 
 
 }

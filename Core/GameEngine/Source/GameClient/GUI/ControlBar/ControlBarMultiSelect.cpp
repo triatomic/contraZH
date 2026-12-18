@@ -338,7 +338,7 @@ void ControlBar::populateMultiSelect()
 			// if a rally point is set, show the rally point, if we don't have it set hide any rally
 			// point we might have visible
 			//
-			showRallyPoint(exit->getRallyPoint());
+			showRallyPoint(exit->getRallyPoint(), draw->getObject());
 
 		}
 

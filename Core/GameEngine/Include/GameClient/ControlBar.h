@@ -983,7 +983,7 @@ protected:
 #endif
 
 	/// show rally point at world location, a nullptr location will hide any visible rally point marker
-	void showRallyPoint( const Coord3D *loc );
+	void showRallyPoint( const Coord3D *loc, Object *source = nullptr );
 
 	/// post process step, after all commands and command sets are loaded
 	void postProcessCommands();
