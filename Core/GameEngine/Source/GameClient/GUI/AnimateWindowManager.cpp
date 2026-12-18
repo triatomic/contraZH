@@ -58,6 +58,10 @@
 #include "GameClient/Display.h"
 #include "GameClient/ProcessAnimateWindow.h"
 #include "Common/FramePacer.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/LocalMenuPolicy.h"
+#endif
+
 //-----------------------------------------------------------------------------
 // DEFINES ////////////////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
@@ -175,6 +179,16 @@ void AnimateWindowManager::reset()
 // so that they move fluently on high render frame rates.
 void AnimateWindowManager::update()
 {
+#ifdef RTS_ZEROHOUR
+    if (instantLocalGameMenus())
+    {
+        const Bool reversed = m_reverse;
+        resetToRestPosition();
+        m_reverse = reversed;
+        m_needsUpdate = FALSE;
+        return;
+    }
+#endif
 	const Real deltaFrames = TheFramePacer->getBaseOverUpdateFpsRatio();
 
 	ProcessAnimateWindow *processAnim = nullptr;
@@ -251,6 +265,15 @@ void AnimateWindowManager::registerGameWindow(GameWindow *win, AnimTypes animTyp
 		return;
 	}
 
+#ifdef RTS_ZEROHOUR
+    if (instantLocalGameMenus())
+    {
+        m_needsUpdate = FALSE;
+        m_reverse = FALSE;
+        return;
+    }
+#endif
+
 	// Create a new AnimateWindow class and fill in it's data.
 	wnd::AnimateWindow *animWin = wnd::AnimateWindow::createNewInstance();
 	animWin->setGameWindow(win);
@@ -318,6 +341,14 @@ ProcessAnimateWindow *AnimateWindowManager::getProcessAnimate( AnimTypes animTyp
 
 void AnimateWindowManager::reverseAnimateWindow()
 {
+#ifdef RTS_ZEROHOUR
+    if (instantLocalGameMenus())
+    {
+        resetToRestPosition();
+        m_needsUpdate = FALSE;
+        return;
+    }
+#endif
 
 	m_reverse = TRUE;
 	m_needsUpdate = TRUE;
