@@ -807,6 +807,7 @@ set(GAMEENGINE_SRC
 #    Source/GameClient/GUI/WindowLayout.cpp
 #    Source/GameClient/GUI/WindowVideoManager.cpp
 #    Source/GameClient/GUI/WinInstanceData.cpp
+    Source/GameClient/CombatStatusRow.cpp
     Source/GameClient/InGameUI.cpp
 #    Source/GameClient/Input/Keyboard.cpp
 #    Source/GameClient/Input/Mouse.cpp

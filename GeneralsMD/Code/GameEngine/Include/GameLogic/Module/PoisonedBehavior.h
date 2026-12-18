@@ -90,6 +90,8 @@ class PoisonedBehavior : public UpdateModule,
 	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( PoisonedBehavior, PoisonedBehaviorModuleData )
 
 public:
+    UnsignedInt getPoisonExpiryFrame() const { return m_poisonOverallStopFrame; }
+
 
 	PoisonedBehavior( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration

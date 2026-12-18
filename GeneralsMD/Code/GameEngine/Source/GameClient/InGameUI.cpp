@@ -2978,6 +2978,7 @@ InGameUI::InGameUI()
 //-------------------------------------------------------------------------------------------------
 InGameUI::~InGameUI()
 {
+	m_combatStatusRow.clear();
 	delete TheControlBar;
 	TheControlBar = nullptr;
 
@@ -4283,6 +4284,7 @@ void InGameUI::unregisterWindowLayout( WindowLayout *layout )
 //-------------------------------------------------------------------------------------------------
 void InGameUI::reset()
 {
+	m_combatStatusRow.clear();
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	destroyShaderDebugPanel();
 #endif
@@ -6784,6 +6786,8 @@ void InGameUI::postWindowDraw()
 		drawWindowNameOverlay();
 	}
 #endif
+
+	m_combatStatusRow.draw(this);
 
 	Int hudOffsetX = 0;
 	Int hudOffsetY = 0;
