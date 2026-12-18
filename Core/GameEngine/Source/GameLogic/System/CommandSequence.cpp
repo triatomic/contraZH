@@ -12,6 +12,9 @@
 #include "Common/Player.h"
 
 #include "GameClient/GameClient.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/ControlBar.h"
+#endif
 #include "GameClient/TerrainVisual.h"
 
 #include "GameLogic/CommandSequence.h"
@@ -258,6 +261,7 @@ void CommandSequence::xferCommandNode(Xfer *xfer, CommandNode *cmdNode)
 			break;
 		}
 		// do special at location
+		case COMMAND_RESOLVE_POWER_AT_POINT:
 		case COMMAND_DO_SPECIAL_POWER_AT_POSITION:
 		case COMMAND_DO_MOVING_SPECIAL_POWER_AT_POSITION:
 		{
@@ -554,6 +558,7 @@ UnsignedInt CommandSequence::newDoSpecialAtLocCommand(CommandType cmdType, Unsig
 {
 	switch (cmdType)
 	{
+	case COMMAND_RESOLVE_POWER_AT_POINT:
 	case COMMAND_DO_SPECIAL_POWER_AT_POSITION:
 	case COMMAND_DO_MOVING_SPECIAL_POWER_AT_POSITION:
 		break;
@@ -721,6 +726,61 @@ Bool CommandSequence::includeUnitInTypicalMovingCommand(UnsignedInt cmdNodeID, O
 
 	return true;
 }
+
+#ifdef RTS_ZEROHOUR
+static Object *findDeferredPowerTarget(Object *source, const SpecialPowerTemplate *power,
+	UnsignedInt options, const Coord3D &position)
+{
+	Object *best = nullptr;
+	Real bestDistance = 0;
+	PartitionFilterStealthedAndUndetected detected(source, FALSE);
+	for (Object *target = TheGameLogic->getFirstObject(); target; target = target->getNextObject())
+	{
+		if (target->isEffectivelyDead() || target->getContainedBy() ||
+			target->getShroudedStatus(source->getControllingPlayer()->getPlayerIndex()) != OBJECTSHROUD_CLEAR ||
+			!static_cast<PartitionFilter &>(detected).allow(target))
+		{
+			continue;
+		}
+		const Relationship relation = source->getRelationship(target);
+		const UnsignedInt required = relation == ENEMIES ? NEED_TARGET_ENEMY_OBJECT :
+			(relation == ALLIES ? NEED_TARGET_ALLY_OBJECT : NEED_TARGET_NEUTRAL_OBJECT);
+		const Real dx = target->getPosition()->x - position.x;
+		const Real dy = target->getPosition()->y - position.y;
+		const Real distance = dx * dx + dy * dy;
+		const Real radius = 100.0f + __min(100.0f, target->getGeometryInfo().getBoundingCircleRadius());
+		if (!(options & required) || distance > radius * radius ||
+			!TheActionManager->canDoSpecialPowerAtObject(source, target, CMD_FROM_PLAYER, power, options))
+		{
+			continue;
+		}
+		if (!best || distance < bestDistance || (distance == bestDistance && target->getID() < best->getID()))
+		{
+			best = target;
+			bestDistance = distance;
+		}
+	}
+	return best;
+}
+
+void CommandSequence::queuePowerAtPoint(Object *unit, const SpecialPowerTemplate *power, const Coord3D &point, UnsignedInt options)
+{
+    const Bool runNow = !hasAnyCommand(unit);
+    const Bool explore = ThePartitionManager->getShroudStatusForPlayer(unit->getControllingPlayer()->getPlayerIndex(), &point) != CELLSHROUD_CLEAR;
+    const UnsignedInt approach = explore ? newSinglePosCommand(COMMAND_DO_MOVETO, &point) : 0;
+    const UnsignedInt cast = newDoSpecialAtLocCommand(COMMAND_RESOLVE_POWER_AT_POINT, power->getID(), &point,
+        INVALID_ANGLE, nullptr, options);
+    if ((!explore || includeUnitInTypicalMovingCommand(approach, unit, point)) && includeUnitInCommand(cast, unit) && runNow)
+    {
+        doCurrentCommand(unit, unit->getCommandVerifyStatus(), CMD_FROM_PLAYER, false);
+    }
+    if (explore)
+    {
+        cleanUpEmptyCommand(approach);
+    }
+    cleanUpEmptyCommand(cast);
+}
+#endif
 
 void CommandSequence::issueCommand(UnsignedInt cmdNodeID, Object *obj, Bool isWaypoint, CommandSourceType cmdSource)
 {
@@ -896,6 +956,7 @@ Bool CommandSequence::getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc)
 		case COMMAND_DO_ATTACK_MOVETO:
 		case COMMAND_DO_GUARD_POSITION:
 		case COMMAND_DO_WEAPON_AT_LOCATION:
+		case COMMAND_RESOLVE_POWER_AT_POINT:
 		case COMMAND_DO_SPECIAL_POWER_AT_POSITION:
 		case COMMAND_DO_MOVING_SPECIAL_POWER_AT_POSITION:
 		case COMMAND_DOZER_CONSTRUCT:
@@ -1286,6 +1347,38 @@ void CommandSequence::doCurrentCommand(Object *obj, CommandVerifyStatus cvs, Com
 
 			break;
 		}
+#ifdef RTS_ZEROHOUR
+        case COMMAND_RESOLVE_POWER_AT_POINT:
+        {
+            const SpecialPowerTemplate *power = TheSpecialPowerStore->findSpecialPowerTemplateByID(cmdNode->m_specialPowerID);
+            SpecialPowerModuleInterface *mod = power ? obj->getSpecialPowerModule(power) : nullptr;
+            if (!mod || !mod->isReady() || !obj->getControllingPlayer() ||
+                (power->getRequiredScience() != SCIENCE_INVALID && !obj->getControllingPlayer()->hasScience(power->getRequiredScience())) ||
+                ThePartitionManager->getShroudStatusForPlayer(obj->getControllingPlayer()->getPlayerIndex(), &cmdNode->m_loc) != CELLSHROUD_CLEAR)
+            {
+                break;
+            }
+            if (cmdNode->m_specialOptions & COMMAND_OPTION_NEED_OBJECT_TARGET)
+            {
+                Object *resolved = findDeferredPowerTarget(obj, power, cmdNode->m_specialOptions, cmdNode->m_loc);
+                if (!resolved)
+                {
+                    break;
+                }
+                mod->doSpecialPowerAtObject(resolved, cmdNode->m_specialOptions);
+            }
+            else
+            {
+                if (!TheActionManager->canDoSpecialPowerAtLocation(obj, &cmdNode->m_loc, CMD_FROM_PLAYER, power, nullptr, cmdNode->m_specialOptions))
+                {
+                    break;
+                }
+                mod->doSpecialPowerAtLocation(&cmdNode->m_loc, cmdNode->m_angle, cmdNode->m_specialOptions);
+            }
+            obj->friend_setUndetectedDefector(FALSE);
+            break;
+        }
+#endif
 		case COMMAND_DO_SPECIAL_POWER_AT_POSITION:
 		case COMMAND_DO_MOVING_SPECIAL_POWER_AT_POSITION:
 		{

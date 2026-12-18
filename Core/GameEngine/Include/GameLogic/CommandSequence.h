@@ -47,7 +47,8 @@ public:
 		COMMAND_TOGGLE_OVERCHARGE,
 		COMMAND_SWITCH_WEAPON,
 		COMMAND_TOGGLE_HOLD_FIRE,
-		COMMAND_TOGGLE_DEPLOY
+		COMMAND_TOGGLE_DEPLOY,
+		COMMAND_RESOLVE_POWER_AT_POINT
 	};
 
 protected:
@@ -128,6 +129,9 @@ public:
 	// ShigreUi 01/10/2026 Moving comand include reverse move/attack move/etc, only do it on newly created command! so no safety check for debug.
 	Bool includeUnitInTypicalMovingCommand(UnsignedInt cmdNodeID, Object* obj, Coord3D objDest);
 	// Queues the order for the unit and runs it at once when nothing is ahead of it; call cleanUpEmptyCommand() after the last unit.
+#ifdef RTS_ZEROHOUR
+    void queuePowerAtPoint(Object *unit, const SpecialPowerTemplate *power, const Coord3D &point, UnsignedInt options);
+#endif
 	void issueCommand(UnsignedInt cmdNodeID, Object *obj, Bool isWaypoint, CommandSourceType cmdSource);
 
 	inline Bool isTypicalMovingCommand(CommandType cmdType);
