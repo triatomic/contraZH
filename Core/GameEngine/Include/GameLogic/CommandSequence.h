@@ -139,7 +139,7 @@ public:
 	void cleanUpEmptyCommand(UnsignedInt cmdNodeID);
 	UnsignedInt getFirstLocatableCommand(Object *obj);
 	UnsignedInt getNextLocatableCommand(Object *obj, UnsignedInt cmdNodeID);
-	Bool getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc);
+	Bool getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc, Player *viewer = nullptr, CommandType *type = nullptr);
 
 	Bool isStillAwaiting(Object *obj);
 	void proceedNextCommand(Object *obj);
