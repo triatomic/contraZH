@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Send capture hotkeys to the building under the pointer
+
+The capture hotkey assigns the hostile or neutral building under the cursor to eligible selected capturers. With a ground target, capturers choose distinct visible eligible buildings nearest the pointer. The cursor returns to normal after a successful order.
