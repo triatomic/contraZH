@@ -5503,6 +5503,7 @@ Bool WbView3d::drawLabelsLayered()
 		saved->Apply();
 		saved->Release();
 	}
+	DX8Wrapper::Forget_Bindings();
 	if (oldDepth != NULL) {
 		oldDepth->Release();
 	}
@@ -5564,7 +5565,7 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 	IDirect3DPixelShader9 *oldPS = NULL;
 	dev->GetVertexShader(&oldVS);
 	dev->GetPixelShader(&oldPS);
-	dev->SetVertexShader(NULL);
+	DX8Wrapper::Bind_Vertex_Shader(NULL);
 	dev->SetPixelShader(NULL);
 #else
 	DWORD oldPS = 0;
@@ -5591,7 +5592,7 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 	dev->DrawPrimitiveUP(D3DPT_LINESTRIP, 4, verts, sizeof(TLVertex));
 
 #if defined(BUILD_WITH_D3D9)
-	dev->SetVertexShader(oldVS);
+	DX8Wrapper::Bind_Vertex_Shader(oldVS);
 	dev->SetPixelShader(oldPS);
 	if (oldVS) {
 		oldVS->Release();
@@ -5907,6 +5908,7 @@ void WbView3d::render()
 					drawLabels(NULL);
 					m_labelSpriteOpen = false;
 					m_labelSprite->End();
+					DX8Wrapper::Forget_Bindings();
 				} else {
 					drawLabels(NULL);
 				}

@@ -114,8 +114,9 @@ D3DPOOL DX8_Buffer_Pool(D3DPOOL pool);
 #define DX8_CREATE_TEXTURE(dev, w, h, mips, usage, fmt, pool, out) \
 	(dev)->CreateTexture(w, h, mips, usage, fmt, pool, out, nullptr)
 
-// D3D8 overloaded SetVertexShader with an FVF code; D3D9 has a separate setter
-#define DX8_SET_FVF(dev, fvf) (dev)->SetFVF(fvf)
+// D3D8 overloaded SetVertexShader with an FVF code; D3D9 has a separate setter, which the wrapper records
+void DX8_Bind_FVF(IDirect3DDevice8 *dev, DWORD fvf);
+#define DX8_SET_FVF(dev, fvf) DX8_Bind_FVF(dev, fvf)
 // D3D9 shaders are COM objects, so deleting one means releasing it
 #define DX8_DELETE_PIXEL_SHADER(dev, handle)  Release_D3D9_Shader(handle)
 #define DX8_DELETE_VERTEX_SHADER(dev, handle) Release_D3D9_Shader(handle)

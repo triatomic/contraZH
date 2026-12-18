@@ -19,10 +19,11 @@ Most rendering controls require D3D9. `WB_PARALLEL` applies only to WorldBuilder
 For example, checking `CONTRA_INTERPOLATION = 0` disables movement interpolation.
 Overrides apply only to the launched game. Other environment variables are inherited.
 
-The engine reads nine more `CONTRA_` variables that are not in the table. Type them into its empty last row.
+The engine reads ten more `CONTRA_` variables that are not in the table. Type them into its empty last row.
 
 | Variable | Effect |
 |---|---|
+| `CONTRA_BINDCACHE` | 0 sends every vertex shader, vertex format and stream bind to Direct3D; 1 skips binds of what is already bound. |
 | `CONTRA_DEFERREDLIGHTS` | 0 gives every light its own passes; 1 draws the small ones together. |
 | `CONTRA_DEPTHUNSORTED` | 0 sorts blended casters in the shadow depth pass; 1 draws them unsorted. |
 | `CONTRA_FLUIDSHADER` | 0 uses plain fluid particles; 1 allows fluid shading. |

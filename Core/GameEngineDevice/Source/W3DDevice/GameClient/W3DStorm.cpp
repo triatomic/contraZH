@@ -706,7 +706,7 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 		DX8Wrapper::Apply_Render_State_Changes();
 
 		// The fixed-function vertex format stays bound and feeds the shader's inputs.
-		device->SetVertexShader(Peek_D3D9_Vertex_Shader(m_hazeVertexShader));
+		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_hazeVertexShader));
 		DX8Wrapper::Set_Pixel_Shader(m_hazePixelShader);
 		Set_Stage(device, 0, depthTexture, D3DTADDRESS_CLAMP, D3DTEXF_POINT);
 		Set_Stage(device, HEIGHT_STAGE, heights, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR);
@@ -762,7 +762,7 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 		DX8Wrapper::Set_Index_Buffer(m_grainIndices, 0);
 		DX8Wrapper::Apply_Render_State_Changes();
 
-		device->SetVertexShader(Peek_D3D9_Vertex_Shader(m_grainVertexShader));
+		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_grainVertexShader));
 		DX8Wrapper::Set_Pixel_Shader(m_grainPixelShader);
 		Set_Sampler(device, D3DVERTEXTEXTURESAMPLER0, heights, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR);
 		Set_Sampler(device, D3DVERTEXTEXTURESAMPLER1, m_noise, D3DTADDRESS_WRAP, D3DTEXF_LINEAR);
@@ -868,7 +868,7 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 		device->SetTexture(D3DVERTEXTEXTURESAMPLER1, nullptr);
 	}
 
-	device->SetVertexShader(nullptr);
+	DX8Wrapper::Bind_Vertex_Shader(nullptr);
 	DX8Wrapper::Set_Pixel_Shader(0);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
 	DX8Wrapper::Set_Vertex_Buffer(nullptr);

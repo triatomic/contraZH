@@ -889,7 +889,7 @@ void W3DFluidPools::bindSurface()
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, D3DZB_TRUE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_surfaceVertexShader));
+	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_surfaceVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(m_surfacePixelShader);
 #endif
 }
@@ -908,7 +908,7 @@ void W3DFluidPools::endDraw()
 	}
 	else
 	{
-		device->SetVertexShader(nullptr);
+		DX8Wrapper::Bind_Vertex_Shader(nullptr);
 		device->SetTexture(0, nullptr);
 		device->SetTexture(SHROUD_STAGE, nullptr);
 	}

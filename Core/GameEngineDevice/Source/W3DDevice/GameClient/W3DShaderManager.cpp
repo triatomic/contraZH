@@ -1800,9 +1800,11 @@ static Bool AdditionalLightsInView = FALSE;
 static DWORD AdditionalLightShader = 0;
 static const D3DRENDERSTATETYPE AdditionalLightStates[] = { D3DRS_ALPHABLENDENABLE, D3DRS_DESTBLEND, D3DRS_ZWRITEENABLE, D3DRS_FOGCOLOR, D3DRS_BLENDOP, D3DRS_SRCBLEND };
 static DWORD SavedLightStates[ARRAY_SIZE(AdditionalLightStates)];
+static Bool ChangedLightStates[ARRAY_SIZE(AdditionalLightStates)];
 static D3DVIEWPORT9 AdditionalLightViewport;
 static D3DMATRIX AdditionalLightWorldToClip;
 static Bool AdditionalLightScissor = FALSE;
+static Bool AdditionalLightScissorOn = FALSE;
 static size_t AdditionalLightNext = 0;
 
 // A light's screen rectangle holds for as long as the lights, the transform and the viewport do.
@@ -2026,18 +2028,6 @@ static bool Draw_Additional_Light_Pass(unsigned pass)
 			}
 		}
 		AdditionalLightNext = AdditionalLightFirstSlots;
-		// Opaque draws leave their source blend factor unspecified.
-		if (!SavedLightStates[0])
-		{
-			device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-		}
-		device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-		device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-		device->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-		device->SetRenderState(D3DRS_FOGCOLOR, 0);
-		device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-		const AdditionalLightShaders &shaders = AdditionalShaders.find(AdditionalLightShader)->second;
-		device->SetPixelShader(Get_Lights_Debug() && shaders.debug != nullptr ? shaders.debug : shaders.normal);
 	}
 	size_t first = AdditionalLightNext;
 	RECT rectangle;
@@ -2045,24 +2035,55 @@ static bool Draw_Additional_Light_Pass(unsigned pass)
 	{
 		first += AdditionalLightSlots;
 	}
+
+	// A draw whose batches are all off screen leaves the device as it found it.
 	if (first >= AdditionalLightIndices.size())
 	{
-		device->SetPixelShader(Peek_D3D9_Pixel_Shader(DX8Wrapper::Get_Pixel_Shader()));
-		device->SetPixelShaderConstantF(AdditionalLightRegister, &DX8Wrapper::Peek_Pixel_Shader_Constants(AdditionalLightRegister)->X, registers);
-		for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
+		if (pass > 1)
 		{
-			device->SetRenderState(AdditionalLightStates[i], SavedLightStates[i]);
+			device->SetPixelShader(Peek_D3D9_Pixel_Shader(DX8Wrapper::Get_Pixel_Shader()));
+			device->SetPixelShaderConstantF(AdditionalLightRegister, &DX8Wrapper::Peek_Pixel_Shader_Constants(AdditionalLightRegister)->X, registers);
+			for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
+			{
+				if (ChangedLightStates[i])
+				{
+					device->SetRenderState(AdditionalLightStates[i], SavedLightStates[i]);
+				}
+			}
 		}
+
 		// No other draw scissors, so off is the state to leave behind.
-		if (AdditionalLightScissor)
+		if (AdditionalLightScissorOn)
 		{
 			device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE);
+			AdditionalLightScissorOn = FALSE;
 		}
 		return false;
 	}
+	if (pass == 1)
+	{
+		// Opaque draws leave their source blend factor unspecified, and blended ones keep theirs.
+		const DWORD wanted[ARRAY_SIZE(AdditionalLightStates)] = { TRUE, D3DBLEND_ONE, FALSE, 0, D3DBLENDOP_ADD,
+			SavedLightStates[0] ? SavedLightStates[5] : (DWORD)D3DBLEND_ONE };
+		for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
+		{
+			ChangedLightStates[i] = SavedLightStates[i] != wanted[i];
+			if (ChangedLightStates[i])
+			{
+				device->SetRenderState(AdditionalLightStates[i], wanted[i]);
+			}
+		}
+		const AdditionalLightShaders &shaders = AdditionalShaders.find(AdditionalLightShader)->second;
+		device->SetPixelShader(Get_Lights_Debug() && shaders.debug != nullptr ? shaders.debug : shaders.normal);
+	}
 	if (AdditionalLightScissor)
 	{
-		device->SetRenderState(D3DRS_SCISSORTESTENABLE, SUCCEEDED(device->SetScissorRect(&rectangle)) ? TRUE : FALSE);
+		const Bool scissor = SUCCEEDED(device->SetScissorRect(&rectangle)) ? TRUE : FALSE;
+		if (scissor != AdditionalLightScissorOn)
+		{
+			device->SetRenderState(D3DRS_SCISSORTESTENABLE, scissor);
+			AdditionalLightScissorOn = scissor;
+		}
 	}
 	AdditionalLightNext = first + AdditionalLightSlots;
 	Vector4 constants[PIXEL_LIGHT_REGISTERS];
@@ -6926,14 +6947,14 @@ void W3DShaderManager::drawClipQuad(const Vector4 &clipToTarget, DWORD vertexSha
 	{
 		// Applying the buffers unbinds any vertex shader, so it goes in after them.
 		DX8Wrapper::Apply_Render_State_Changes();
-		DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(vertexShader));
+		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(vertexShader));
 	}
 #endif
 	DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
 #if defined(BUILD_WITH_D3D9)
 	if (vertexShader != 0)
 	{
-		DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(nullptr);
+		DX8Wrapper::Bind_Vertex_Shader(nullptr);
 	}
 #endif
 }

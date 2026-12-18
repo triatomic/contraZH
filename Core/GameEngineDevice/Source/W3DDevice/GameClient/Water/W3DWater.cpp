@@ -1642,7 +1642,7 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		}
 		DX8Wrapper::Set_Vertex_Shader_Constant(0, clipColumns, 4);
 		setupOpenWater(river);
-		device->SetVertexShader(Peek_D3D9_Vertex_Shader(m_shaderWaterFlatVertexShader));
+		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_shaderWaterFlatVertexShader));
 		DX8Wrapper::Set_Pixel_Shader(river ? m_shaderRiverRichPixelShader[packed] : m_shaderWaterRichPixelShader[packed]);
 	}
 	else
@@ -1736,12 +1736,12 @@ void WaterRenderObjClass::setupSwell(const D3DMATRIX &clip)
 		DX8Wrapper::Set_Vertex_Shader_Constant(8, &wobble, 1);
 		DX8Wrapper::Set_Vertex_Shader_Constant(9, &wobbleRate, 1);
 		DX8Wrapper::Set_Vertex_Shader_Constant(10, &color, 1);
-		device->SetVertexShader(Peek_D3D9_Vertex_Shader(m_shaderWaterRadialVertexShader));
+		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_shaderWaterRadialVertexShader));
 		return;
 	}
 
 	// The fixed-function vertex format stays bound and feeds the shader's inputs.
-	device->SetVertexShader(Peek_D3D9_Vertex_Shader(m_shaderWaterSwellVertexShader));
+	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_shaderWaterSwellVertexShader));
 #endif
 }
 
@@ -1853,7 +1853,7 @@ void WaterRenderObjClass::cleanupShaderWater()
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	if (m_shaderWaterSwellActive || m_shaderWaterRichActive)
 	{
-		device->SetVertexShader(nullptr);
+		DX8Wrapper::Bind_Vertex_Shader(nullptr);
 		device->SetTexture(D3DVERTEXTEXTURESAMPLER0, nullptr);
 		device->SetTexture(D3DVERTEXTEXTURESAMPLER1, nullptr);
 		device->SetTexture(D3DVERTEXTEXTURESAMPLER2, nullptr);

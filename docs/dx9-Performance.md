@@ -51,6 +51,15 @@ recover detail thinner than a pixel, which supersampling can.
 * The list entry reads its label from `GUI:AntiAliasing4` in `Generals.str` and shows `SMAA` without it.
 * Needs the Direct3D 9 build and shader model 3. On older cards the entry does nothing.
 
+# Repeated state calls
+
+The renderer skips Direct3D calls that would set what is already set:
+* Vertex shaders, vertex formats, the instance stream and stream frequencies are bound only when they change.
+* Path tracing's extra light passes switch only the blend states that differ from the model's own pass, and put back only those.
+
+Notes:
+* The `CONTRA_BINDCACHE` environment variable set to `0` sends every bind again.
+
 # Unseen model pieces
 
 A model piece is skipped when it cannot show on screen, before any of its draws:

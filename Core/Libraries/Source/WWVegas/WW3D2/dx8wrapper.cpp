@@ -147,6 +147,18 @@ bool								DX8Wrapper::world_identity;
 unsigned							DX8Wrapper::RenderStates[256];
 #if defined(BUILD_WITH_D3D9)
 UINT								DX8Wrapper::CurrentBaseVertexIndex						= 0;
+IDirect3DVertexShader9*			DX8Wrapper::BoundVertexShader							= nullptr;
+IDirect3DVertexDeclaration9*	DX8Wrapper::BoundDeclaration							= nullptr;
+DWORD								DX8Wrapper::BoundFVF										= 0;
+bool								DX8Wrapper::BoundVertexShaderValid						= false;
+bool								DX8Wrapper::BoundInputValid								= false;
+IDirect3DVertexBuffer8*			DX8Wrapper::BoundStreamBuffer[MAX_VERTEX_STREAMS];
+UINT								DX8Wrapper::BoundStreamOffset[MAX_VERTEX_STREAMS];
+UINT								DX8Wrapper::BoundStreamStride[MAX_VERTEX_STREAMS];
+bool								DX8Wrapper::BoundStreamValid[MAX_VERTEX_STREAMS];
+UINT								DX8Wrapper::BoundStreamFrequency[MAX_VERTEX_STREAMS];
+bool								DX8Wrapper::BoundStreamFrequencyValid[MAX_VERTEX_STREAMS];
+bool								DX8Wrapper::BindFilter										= getenv("CONTRA_BINDCACHE") == nullptr || atoi(getenv("CONTRA_BINDCACHE")) != 0;
 #endif
 unsigned							DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][32];
 IDirect3DBaseTexture8 *		DX8Wrapper::Textures[MAX_TEXTURE_STAGES];
@@ -517,9 +529,37 @@ void DX8Wrapper::Set_Default_Global_Render_States()
 	// Set dither mode here?
 }
 
+#if defined(BUILD_WITH_D3D9)
+void DX8Wrapper::Forget_Bindings()
+{
+	BoundVertexShaderValid = false;
+	BoundInputValid = false;
+	for (unsigned stream = 0; stream < MAX_VERTEX_STREAMS; ++stream)
+	{
+		BoundStreamValid[stream] = false;
+		BoundStreamFrequencyValid[stream] = false;
+	}
+}
+
+void DX8_Bind_FVF(IDirect3DDevice8 *dev, DWORD fvf)
+{
+	if (dev == DX8Wrapper::_Get_D3D_Device8())
+	{
+		DX8Wrapper::Bind_FVF(fvf);
+	}
+	else
+	{
+		dev->SetFVF(fvf);
+	}
+}
+#endif
+
 void DX8Wrapper::Invalidate_Cached_Render_States()
 {
 	render_state_changed=0;
+#if defined(BUILD_WITH_D3D9)
+	Forget_Bindings();
+#endif
 
 	int a;
 	for (a=0;a<sizeof(RenderStates)/sizeof(unsigned);++a) {
@@ -766,6 +806,9 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 	RENDER_LOG(("Resetting device."));
 	DX8_THREAD_ASSERT();
 	if ((IsInitted) && (D3DDevice != nullptr)) {
+#if defined(BUILD_WITH_D3D9)
+		Forget_Bindings();
+#endif
 		// Release all non-MANAGED stuff
 		WW3D::_Invalidate_Textures();
 
@@ -887,6 +930,9 @@ void DX8Wrapper::Release_Device()
 	if (D3DDevice) {
 		ShaderDrawCounterClass::Release_Device();
 		VramTrackerClass::Release_Device();
+#if defined(BUILD_WITH_D3D9)
+		Forget_Bindings();
+#endif
 
 #if defined(GENONLINE)
 		if (!DeviceResetFailed)
@@ -2536,8 +2582,8 @@ void DX8Wrapper::Draw(
 	// Set on every draw, since a vertex buffer change or a pass may have put an FVF in its place.
 	if (OverrideShader != nullptr)
 	{
-		DX8CALL(SetVertexDeclaration(OverrideDeclaration));
-		DX8CALL(SetVertexShader(OverrideShader));
+		Bind_Vertex_Declaration(OverrideDeclaration);
+		Bind_Vertex_Shader(OverrideShader);
 		OverrideHook();
 	}
 #endif
@@ -2686,9 +2732,9 @@ void DX8Wrapper::Begin_Instanced_Drawing(IDirect3DVertexDeclaration9* declaratio
 
 	InstancedDeclaration = declaration;
 	InstancedShader = shader;
-	DX8CALL(SetVertexDeclaration(declaration));
-	DX8CALL(SetVertexShader(shader));
-	DX8CALL(SetStreamSourceFreq(1, D3DSTREAMSOURCE_INSTANCEDATA | 1u));
+	Bind_Vertex_Declaration(declaration);
+	Bind_Vertex_Shader(shader);
+	Bind_Stream_Frequency(1, D3DSTREAMSOURCE_INSTANCEDATA | 1u);
 }
 
 void DX8Wrapper::Draw_Instanced_Triangles(
@@ -2711,8 +2757,8 @@ void DX8Wrapper::Draw_Instanced_Triangles(
 	Apply_Render_State_Changes();
 	if (vertex_buffer_changed)
 	{
-		DX8CALL(SetVertexDeclaration(InstancedDeclaration));
-		DX8CALL(SetVertexShader(InstancedShader));
+		Bind_Vertex_Declaration(InstancedDeclaration);
+		Bind_Vertex_Shader(InstancedShader);
 	}
 
 	if (!_Is_Triangle_Draw_Enabled())
@@ -2721,7 +2767,7 @@ void DX8Wrapper::Draw_Instanced_Triangles(
 	}
 
 	Set_DX8_Stream_Source(1, instance_buffer, instance_offset, instance_stride);
-	DX8CALL(SetStreamSourceFreq(0, D3DSTREAMSOURCE_INDEXEDDATA | instance_count));
+	Bind_Stream_Frequency(0, D3DSTREAMSOURCE_INDEXEDDATA | instance_count);
 
 	DX8_RECORD_RENDER(polygon_count*instance_count,vertex_count*instance_count,render_state.shader);
 	DX8_RECORD_DRAW_CALLS();
@@ -2741,8 +2787,8 @@ bool DX8Wrapper::Is_Instanced_Drawing()
 void DX8Wrapper::End_Instanced_Drawing()
 {
 	// Stream 1 is never bound by the fixed-function path, which also only sets its FVF when the vertex buffer changes.
-	DX8CALL(SetStreamSourceFreq(0, 1));
-	DX8CALL(SetStreamSourceFreq(1, 1));
+	Bind_Stream_Frequency(0, 1);
+	Bind_Stream_Frequency(1, 1);
 	Set_DX8_Stream_Source(1, nullptr, 0, 0);
 	Set_Vertex_Shader(Vertex_Shader);
 	InstancedDeclaration = nullptr;

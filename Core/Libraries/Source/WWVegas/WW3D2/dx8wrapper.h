@@ -619,6 +619,15 @@ public:
 	static void Set_Vertex_Shader_Constant(int reg, const void* data, int count);
 	static void Set_Pixel_Shader_Constant(int reg, const void* data, int count);
 
+#if defined(BUILD_WITH_D3D9)
+	// Binds that skip what the device already has. Code that binds these any other way must call Forget_Bindings after.
+	static void Bind_Vertex_Shader(IDirect3DVertexShader9* shader);
+	static void Bind_Vertex_Declaration(IDirect3DVertexDeclaration9* declaration);
+	static void Bind_FVF(DWORD fvf);
+	static void Bind_Stream_Frequency(UINT stream, UINT setting);
+	static void Forget_Bindings();
+#endif
+
 	// What the wrapper last bound, for passes that write the device directly and put it back.
 	static DWORD Get_Pixel_Shader() { return Pixel_Shader; }
 	static const Vector4* Peek_Pixel_Shader_Constants(int reg) { return &Pixel_Shader_Constants[reg]; }
@@ -808,6 +817,23 @@ protected:
 	// D3D9 takes the base vertex index at the draw call rather than at SetIndices
 	static UINT							CurrentBaseVertexIndex;
 	static bool (*AdditionalPassCallback)(unsigned pass);
+
+	// What the device has bound, so binding it again is skipped. Stream 0 and the indices are left out
+	// because a DrawPrimitiveUP unbinds them behind the wrapper.
+	static IDirect3DVertexShader9*		BoundVertexShader;
+	static IDirect3DVertexDeclaration9*	BoundDeclaration;
+	static DWORD							BoundFVF;
+	static bool								BoundVertexShaderValid;
+	static bool								BoundInputValid;
+	static IDirect3DVertexBuffer8*		BoundStreamBuffer[MAX_VERTEX_STREAMS];
+	static UINT							BoundStreamOffset[MAX_VERTEX_STREAMS];
+	static UINT							BoundStreamStride[MAX_VERTEX_STREAMS];
+	static bool								BoundStreamValid[MAX_VERTEX_STREAMS];
+	static UINT							BoundStreamFrequency[MAX_VERTEX_STREAMS];
+	static bool								BoundStreamFrequencyValid[MAX_VERTEX_STREAMS];
+
+	// CONTRA_BINDCACHE=0 sends every bind, to rule the cache in or out of a rendering fault.
+	static bool								BindFilter;
 #endif
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
@@ -894,18 +920,58 @@ WWINLINE void DX8Wrapper::Set_Vertex_Shader(DWORD vertex_shader)
 	// D3D8 overloaded this with either an FVF code or a shader handle; D3D9 splits them.
 	if (Vertex_Shader & DX8_SHADER_HANDLE_TAG)
 	{
-		DX8CALL(SetVertexDeclaration(Peek_D3D9_Vertex_Declaration(Vertex_Shader)));
-		DX8CALL(SetVertexShader(Peek_D3D9_Vertex_Shader(Vertex_Shader)));
+		Bind_Vertex_Declaration(Peek_D3D9_Vertex_Declaration(Vertex_Shader));
+		Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(Vertex_Shader));
 	}
 	else
 	{
-		DX8CALL(SetVertexShader(nullptr));
-		DX8CALL(SetFVF(Vertex_Shader));
+		Bind_Vertex_Shader(nullptr);
+		Bind_FVF(Vertex_Shader);
 	}
 #else
 	DX8CALL(SetVertexShader(Vertex_Shader));
 #endif
 }
+
+#if defined(BUILD_WITH_D3D9)
+WWINLINE void DX8Wrapper::Bind_Vertex_Shader(IDirect3DVertexShader9* shader)
+{
+	if (BoundVertexShaderValid && BoundVertexShader == shader) return;
+	BoundVertexShader = shader;
+	BoundVertexShaderValid = BindFilter;
+	DX8CALL(SetVertexShader(shader));
+}
+
+// A declaration and an FVF replace each other on the device.
+WWINLINE void DX8Wrapper::Bind_Vertex_Declaration(IDirect3DVertexDeclaration9* declaration)
+{
+	if (BoundInputValid && BoundDeclaration == declaration && declaration != nullptr) return;
+	BoundDeclaration = declaration;
+	BoundFVF = 0;
+	BoundInputValid = BindFilter;
+	DX8CALL(SetVertexDeclaration(declaration));
+}
+
+WWINLINE void DX8Wrapper::Bind_FVF(DWORD fvf)
+{
+	if (BoundInputValid && BoundDeclaration == nullptr && BoundFVF == fvf) return;
+	BoundDeclaration = nullptr;
+	BoundFVF = fvf;
+	BoundInputValid = BindFilter;
+	DX8CALL(SetFVF(fvf));
+}
+
+WWINLINE void DX8Wrapper::Bind_Stream_Frequency(UINT stream, UINT setting)
+{
+	if (stream < MAX_VERTEX_STREAMS)
+	{
+		if (BoundStreamFrequencyValid[stream] && BoundStreamFrequency[stream] == setting) return;
+		BoundStreamFrequency[stream] = setting;
+		BoundStreamFrequencyValid[stream] = BindFilter;
+	}
+	DX8CALL(SetStreamSourceFreq(stream, setting));
+}
+#endif
 
 WWINLINE void DX8Wrapper::Set_Pixel_Shader(DWORD pixel_shader)
 {
@@ -1279,6 +1345,18 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
 WWINLINE void DX8Wrapper::Set_DX8_Stream_Source(UINT stream, IDirect3DVertexBuffer8* vertex_buffer, UINT offset, UINT stride)
 {
 #if defined(BUILD_WITH_D3D9)
+	if (stream > 0 && stream < MAX_VERTEX_STREAMS)
+	{
+		if (BoundStreamValid[stream] && BoundStreamBuffer[stream] == vertex_buffer &&
+			BoundStreamOffset[stream] == offset && BoundStreamStride[stream] == stride)
+		{
+			return;
+		}
+		BoundStreamBuffer[stream] = vertex_buffer;
+		BoundStreamOffset[stream] = offset;
+		BoundStreamStride[stream] = stride;
+		BoundStreamValid[stream] = BindFilter;
+	}
 	DX8CALL(SetStreamSource(stream, vertex_buffer, offset, stride));
 #else
 	// D3D8 has no stream offset; callers must rebase the buffer pointer instead

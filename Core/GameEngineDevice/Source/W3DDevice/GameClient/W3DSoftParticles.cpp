@@ -1273,7 +1273,7 @@ Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
 
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
-	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));
+	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(m_tornadoPixelShader);
 	setTornadoPass(pass);
 	m_bound = EFFECT_TORNADO;
@@ -1424,7 +1424,7 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, ShaderClass::Is_Backface_Culling_Inverted() ? D3DCULL_CW : D3DCULL_CCW);
-	DX8Wrapper::_Get_D3D_Device8()->SetVertexShader(Peek_D3D9_Vertex_Shader(m_cycloneVertexShader));
+	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_cycloneVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(m_cyclonePixelShader);
 	m_bound = EFFECT_CYCLONE;
 	return TRUE;
@@ -1644,7 +1644,7 @@ void W3DSoftParticles::End()
 #if defined(BUILD_WITH_D3D9)
 	if ((m_bound & EFFECT_TORNADO) != 0)
 	{
-		device->SetVertexShader(nullptr);
+		DX8Wrapper::Bind_Vertex_Shader(nullptr);
 		device->SetTexture(NOISE_STAGE, nullptr);
 
 		// Fog and culling are ShaderClass state, so the next shader set restores them.
@@ -1654,7 +1654,7 @@ void W3DSoftParticles::End()
 	}
 	if ((m_bound & EFFECT_CYCLONE) != 0)
 	{
-		device->SetVertexShader(nullptr);
+		DX8Wrapper::Bind_Vertex_Shader(nullptr);
 		device->SetTexture(SOFT_STAGE, nullptr);
 
 		// Blend, depth write, fog and culling are ShaderClass state, so the next shader set restores them.

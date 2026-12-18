@@ -978,7 +978,7 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 	// The pools go first, so the beams stay as bright over lit ground as over dark.
 	if (poolQuads > 0)
 	{
-		device->SetVertexShader(Peek_D3D9_Vertex_Shader(m_poolVertexShader));
+		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_poolVertexShader));
 		DX8Wrapper::Set_Pixel_Shader(clampPools ? m_poolMaxPixelShader : m_poolPixelShader);
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
@@ -1034,7 +1034,7 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 
 	if (beamCount > 0)
 	{
-		device->SetVertexShader(Peek_D3D9_Vertex_Shader(m_beamVertexShader));
+		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_beamVertexShader));
 		DX8Wrapper::Set_Pixel_Shader(m_beamPixelShader);
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
 
@@ -1059,7 +1059,7 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 	}
 
 	device->SetTexture(0, nullptr);
-	device->SetVertexShader(nullptr);
+	DX8Wrapper::Bind_Vertex_Shader(nullptr);
 	DX8Wrapper::Set_Pixel_Shader(0);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
 	DX8Wrapper::Set_Vertex_Buffer(nullptr);
