@@ -139,6 +139,20 @@ public:
 	void cleanUpEmptyCommand(UnsignedInt cmdNodeID);
 	UnsignedInt getFirstLocatableCommand(Object *obj);
 	UnsignedInt getNextLocatableCommand(Object *obj, UnsignedInt cmdNodeID);
+#ifdef RTS_ZEROHOUR
+    struct OrderPortrait
+    {
+        CommandType type;
+        WeaponSlotType weapon;
+        GuardMode guard;
+        UnsignedInt power, options;
+        UnsignedShort buildTemplate;
+        Int shots;
+        Bool hasPosition, visible;
+        Coord3D position;
+    };
+    UnsignedInt inspectOrder(Object *unit, UnsignedInt id, Player *viewer, OrderPortrait &info);
+#endif
 	Bool getCommandLoc(UnsignedInt cmdNodeID, Coord3D &loc);
 
 	Bool isStillAwaiting(Object *obj);
