@@ -29,6 +29,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#include "Common/GlobalData.h"
+#include "Common/Player.h"
 #include "Common/MiscAudio.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -68,12 +70,15 @@ UpdateSleepTime ObjectDefectionHelper::update()
 	{
 		obj->friend_setUndetectedDefector(FALSE);
 
-		// timer has reached zero, so we flash white once!!!! -- lorenzen
 		if (draw && m_doDefectorFX)
 		{
-			RGBColor white = {1,1,1};
-			if (draw)
-				draw->flashAsSelected( &white ); //Whew! that's easier, now, isn't it!
+			RGBColor color = {1,1,1};
+			if (obj->isKindOf(KINDOF_STRUCTURE) && obj->getControllingPlayer())
+			{
+				color.setFromInt(obj->getControllingPlayer()->getPlayerColor());
+				draw->saturateRGB(color, TheGlobalData->m_selectionFlashSaturationFactor);
+			}
+			draw->flashAsSelected(&color);
 
 
 			AudioEventRTS defectorVulnerableSound = TheAudio->getMiscAudio()->m_defectorTimerDingSound;
