@@ -1,0 +1,11 @@
+--- a/data/ini/commandset.ini
++++ b/data/ini/commandset.ini
+@@ -97,6 +97,8 @@
+ 
+ CommandSet SalvageFactoryCommandSet
+   1 = Command_UpgradeGLARecycling
++  2 = Command_SetRallyPoint
++  3 = Command_Stop
+ End
+ 
+ CommandSet MedicDroidCommandSet
