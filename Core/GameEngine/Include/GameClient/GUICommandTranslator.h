@@ -42,6 +42,11 @@ class GUICommandTranslator : public GameMessageTranslator
 public:
 
 	GUICommandTranslator();
+#ifdef RTS_ZEROHOUR
+private:
+	Bool m_consumeRelease = FALSE;
+public:
+#endif
 	virtual ~GUICommandTranslator() override;
 
 	virtual GameMessageDisposition translateGameMessage( const GameMessage *msg ) override;
