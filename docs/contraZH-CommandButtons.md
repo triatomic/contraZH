@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Explain anti-tank mine triggers in the drop tooltip
+
+The English anti-tank mine drop description identifies the mines as hidden and explains that infantry do not trigger them. Both English hotkey layouts retain the existing cooldown text and bindings.
