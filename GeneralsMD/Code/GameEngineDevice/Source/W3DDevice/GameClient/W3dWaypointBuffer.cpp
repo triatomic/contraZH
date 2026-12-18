@@ -73,6 +73,13 @@
 #include "GameLogic/Object.h"
 
 #include "GameLogic/Module/AIUpdate.h"
+#include "Common/SpecialPower.h"
+#include "GameClient/Shell.h"
+#include "GameLogic/Module/SpecialPowerModule.h"
+#include "GameLogic/Module/SpecialPowerUpdateModule.h"
+#include "GameLogic/TerrainLogic.h"
+#include "GameLogic/Weapon.h"
+#include <set>
 
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/HeightMap.h"
@@ -150,6 +157,92 @@ void W3DWaypointBuffer::setDefaultLineStyle()
 //=============================================================================
 /** Draws the waypoints. Uses camera to cull */
 //=============================================================================
+
+static void drawCommandPreview(const CommandButton *cmd, SegmentedLineClass *line, RenderInfoClass &rinfo)
+{
+    if (!cmd || !TheInGameUI->getInputEnabled() || TheInGameUI->isQuitMenuVisible() ||
+        (TheShell && TheShell->isShellActive()) || !TheTerrainLogic)
+    {
+        return;
+    }
+    const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+    const SpecialPowerTemplate *power = cmd->getSpecialPowerTemplate();
+    if (!selected || (cmd->getCommandType() != GUI_COMMAND_FIRE_WEAPON && !power))
+    {
+        return;
+    }
+    ShaderClass shader = ShaderClass::_PresetAdditiveShader;
+    shader.Set_Depth_Compare(ShaderClass::PASS_LEQUAL);
+    shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+    line->Set_Shader(shader);
+    for (DrawableListCIt it = selected->begin(); it != selected->end(); ++it)
+    {
+        Object *obj = (*it)->getObject();
+        if (!obj || !obj->isLocallyControlled() || obj->isContained() ||
+            obj->isEffectivelyDead() || (*it)->isDrawableEffectivelyHidden())
+        {
+            continue;
+        }
+        std::set<Real> radii;
+        if (cmd->getCommandType() == GUI_COMMAND_FIRE_WEAPON)
+        {
+            const CommandSet *set = TheControlBar->findCommandSet(obj->getCommandSetString());
+            for (Int slot = 0; set && slot < MAX_COMMANDS_PER_SET; ++slot)
+            {
+                if (set->getCommandButton(slot) == cmd)
+                {
+                    const Weapon *weapon = obj->getWeaponInWeaponSlot(cmd->getWeaponSlot());
+                    if (weapon)
+                    {
+                        radii.insert(weapon->getAttackRange(obj));
+                    }
+                    break;
+                }
+            }
+        }
+        else if (obj->getSpecialPowerModule(power))
+        {
+            for (BehaviorModule **mod = obj->getBehaviorModules(); mod && *mod; ++mod)
+            {
+                SpecialPowerUpdateInterface *ability = (*mod)->getSpecialPowerUpdateInterface();
+                if (ability)
+                {
+                    radii.insert(ability->getCastPreviewRange(power));
+                }
+            }
+            if (!(cmd->getOptions() & (NEED_TARGET_POS | COMMAND_OPTION_NEED_OBJECT_TARGET | NEED_N_TARGET_POS)))
+            {
+                radii.insert(power->getRadiusCursorRadius());
+            }
+        }
+        const Coord3D &center = *obj->getPosition();
+        for (std::set<Real>::const_iterator it = radii.begin(); it != radii.end(); ++it)
+        {
+            if (*it <= 0.0f || *it >= 10000.0f)
+            {
+                continue;
+            }
+            Vector3 points[129];
+            const Int steps = __min(128, __max(32, (Int)(*it * 0.4f)));
+            for (Int i = 0; i < steps; ++i)
+            {
+                const Real angle = (2.0f * PI / steps) * i;
+                const Real x = center.x + *it * (Real)Cos(angle);
+                const Real y = center.y + *it * (Real)Sin(angle);
+                points[i].Set(x, y, TheTerrainLogic->getGroundHeight(x, y) + 0.8f);
+            }
+            points[steps] = points[0];
+            line->Set_Points(steps + 1, points);
+            line->Set_Color(Vector3(0.18f, 0.18f, 0.18f));
+            line->Set_Width(2.6f);
+            line->Render(rinfo);
+            line->Set_Color(Vector3(0.95f, 0.95f, 0.95f));
+            line->Set_Width(1.0f);
+            line->Render(rinfo);
+        }
+    }
+}
+
 void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
 {
 
@@ -157,6 +250,10 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
     return;
 
 
+  if (TheControlBar)
+  {
+      drawCommandPreview(TheControlBar->getWorldPreviewCommand(), m_line, rinfo);
+  }
   setDefaultLineStyle();
 
 

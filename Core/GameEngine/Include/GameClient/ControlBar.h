@@ -798,6 +798,9 @@ public:
 	// pick which cameo's command set the bar shows, its type's or its one object's, while the
 	// whole group stays selected; right click drops the cameo's units from the selection and
 	// double click, or Ctrl+Shift click, keeps only them.
+#ifdef RTS_ZEROHOUR
+    const CommandButton *getWorldPreviewCommand() const;
+#endif
 	void processSmartSelectionClick( GameWindow *button, Bool rightClick );
 	void smartSelectionCycle( Int direction );
 	const ThingTemplate *getSmartSelectionFocusTemplate() const;
