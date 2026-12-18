@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Keep the aiming phase for targeted area abilities
+
+Targeted area abilities and weapon commands let the player position the configured impact decal before confirming. The ordinary attack-move command keeps its cast-mode behavior.
