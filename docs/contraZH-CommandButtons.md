@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show and cancel orders on each producer’s selection portrait
+
+Buildings and vehicles with personal production have individual cards in a mixed selection. Each card displays up to nine queued unit or upgrade icons, the active countdown, and an overflow count. Clicking an icon cancels that order on its producer without changing focus. Shift uses the normal matching-type cancellation across the selected producers. The local view closes the gap immediately, while normal simulation messages handle refunds.
