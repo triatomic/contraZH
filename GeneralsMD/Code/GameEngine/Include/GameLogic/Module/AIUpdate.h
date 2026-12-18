@@ -656,7 +656,8 @@ public:
 
 	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret = nullptr );
 	Object *getHigherPriorityAircraft(const Object *groundTarget);
-	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
+	Bool usesRangeAcquisition() const;
+	UnsignedInt getNextMoodCheckTime() const;
 
 	// This function will return a combination of MoodMatrixParameter flags.
 	UnsignedInt getMoodMatrixValue(void) const;

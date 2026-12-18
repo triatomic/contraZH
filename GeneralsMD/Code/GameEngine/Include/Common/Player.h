@@ -752,6 +752,8 @@ public:
 
 	//Set via logical message. Options menu sets the client value in global data. Player::update()
 	//detects a change, and posts a message. When the message gets processed, this value gets set.
+	Bool isAutoAttackInRangeEnabled() const { return m_autoAttackInRange; }
+	void setAutoAttackInRange(Bool enabled) { m_autoAttackInRange = enabled; }
 	Bool isLogicalRetaliationModeEnabled() const { return m_logicalRetaliationModeEnabled; }
 	void setLogicalRetaliationModeEnabled( Bool set ) { m_logicalRetaliationModeEnabled = set; }
 
@@ -930,5 +932,6 @@ private:
 	Squad									*m_currentFocus;	///< Sub group of selected group, most command bar actions work with these units.
 
 	Bool									m_isPlayerDead;
+	Bool m_autoAttackInRange;
 	Bool									m_logicalRetaliationModeEnabled;
 };

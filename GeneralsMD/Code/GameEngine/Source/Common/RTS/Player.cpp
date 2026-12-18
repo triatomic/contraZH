@@ -86,6 +86,7 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIMatch.h"
+#include "Common/Recorder.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/AISkirmishPlayer.h"
 #include "GameLogic/CommandSequence.h"
@@ -541,6 +542,7 @@ void Player::init(const PlayerTemplate* pt)
 
 	//Always off at the beginning of a game! Only GameLogic::update has
 	//the power to turn it on. Don't want to cause desyncs!
+	m_autoAttackInRange = FALSE;
 	m_logicalRetaliationModeEnabled = FALSE;
 }
 
@@ -774,6 +776,13 @@ void Player::update()
 		//Only check and post the message once every second so we don't spam the message stream to account for lag.
 		if( now % LOGICFRAMES_PER_SECOND == 0 )
 		{
+            // TheSuperHackers @feature Only synchronized orders may change autonomous targeting.
+            if (getPlayerType() == PLAYER_HUMAN && !isPlayerObserver() && (!TheRecorder || !TheRecorder->isPlaybackMode()) &&
+                m_autoAttackInRange != TheGlobalData->m_autoAttackInRange)
+            {
+                GameMessage *command = TheMessageStream->appendMessage(GameMessage::MSG_SET_AUTO_ATTACK_IN_RANGE);
+                command->appendBooleanArgument(TheGlobalData->m_autoAttackInRange);
+            }
 			if( TheGlobalData->m_clientRetaliationModeEnabled != isLogicalRetaliationModeEnabled() )
 			{
 				//Post a logical message that will switch the retaliation mode on or off.
@@ -4743,6 +4752,7 @@ Bool Player::isPlayableSide() const
 // ------------------------------------------------------------------------------------------------
 void Player::crc( Xfer *xfer )
 {
+	xfer->xferBool(&m_autoAttackInRange);
 	// Player battle plan bonuses
 	Bool battlePlanBonus = m_battlePlanBonuses != nullptr;
 	xfer->xferBool( &battlePlanBonus );
@@ -4781,7 +4791,7 @@ void Player::xfer( Xfer *xfer )
 {
 
 	// version
-	const XferVersion currentVersion = 10;
+	const XferVersion currentVersion = 11;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -5499,6 +5509,15 @@ void Player::xfer( Xfer *xfer )
 	else
 		m_productionSpeedMultiplier = 1.0f;
 
+
+	if (version >= 11)
+	{
+		xfer->xferBool(&m_autoAttackInRange);
+	}
+	else
+	{
+		m_autoAttackInRange = FALSE;
+	}
 
 }  // end xfer
 

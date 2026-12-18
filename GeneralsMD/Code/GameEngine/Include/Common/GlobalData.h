@@ -242,6 +242,7 @@ public:
 	// TheSuperHackers @feature Draw a green hexagon under selected objects.
 	Bool m_selectionCircleEnabled;
 	// TheSuperHackers @feature Ring the attack range of an armed structure while it is being placed.
+	Bool m_autoAttackInRange;
 	Bool m_defensesRangeCircle;
 	// Show a button each for idle infantry, vehicles, aircraft and support units.
 	Bool m_queueBar;
