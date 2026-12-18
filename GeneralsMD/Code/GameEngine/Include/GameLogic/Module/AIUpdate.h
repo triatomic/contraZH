@@ -781,6 +781,8 @@ protected:
 
 public:
 
+	void wakeForQueuedPower() { wakeUpNow(); }
+
 	void notifyTeamRetreat() { wakeUpNow(); }
 
 	Bool isSameMachine(AIStateMachine* stateMachine) { return stateMachine == m_stateMachine; }

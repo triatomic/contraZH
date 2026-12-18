@@ -1599,7 +1599,8 @@ UpdateSleepTime AIUpdateInterface::update()
 	}
 
 	// assume we can sleep forever, unless the state machine (or turret, etc) demand otherwise
-	UpdateSleepTime subMachineSleep = UPDATE_SLEEP_FOREVER;
+	UpdateSleepTime subMachineSleep = getObject()->getCommandVerifyStatus() == STATUS_WAITING_FOR_POWER_RECHARGE
+        ? UPDATE_SLEEP_NONE : UPDATE_SLEEP_FOREVER;
 
 	StateReturnType stRet = getStateMachine()->updateStateMachine();
 
@@ -7140,6 +7141,12 @@ void AIUpdateInterface::proceedNextCommand()
 {
 	Object *obj = getObject();
 	CommandVerifyStatus cvs = obj->getCommandVerifyStatus();
+
+	if (cvs == STATUS_WAITING_FOR_POWER_RECHARGE)
+    {
+        obj->setCommandVerifyStatus(STATUS_FRESH);
+        cvs = STATUS_FRESH;
+    }
 
 	if (cvs == STATUS_ON_HELD && obj->getContainedBy() == nullptr)
 		cvs = STATUS_COMPLETE;
