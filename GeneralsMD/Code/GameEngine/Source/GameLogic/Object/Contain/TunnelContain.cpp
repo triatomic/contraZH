@@ -54,6 +54,7 @@ TunnelContain::TunnelContain( Thing *thing, const ModuleData* moduleData ) : Ope
 {
 	m_needToRunOnBuildComplete = true;
 	m_isCurrentlyRegistered = FALSE;
+	m_isAutoPopModelConditionSet = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------
