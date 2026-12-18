@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show distinct attack, Guard and capture pointers while aiming
+
+Guard uses the white-centered guard pointer, capture uses the pointed yellow pennant, and Attack Move uses the attack reticle with its force-attack variant while Ctrl is held. An armed order keeps its pointer over the battlefield. A quick tap gives brief feedback, and a completed capture immediately restores the ordinary pointer. Cursor feedback is local presentation.
