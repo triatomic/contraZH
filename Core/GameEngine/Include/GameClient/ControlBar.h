@@ -801,6 +801,7 @@ public:
 	void processSmartSelectionClick( GameWindow *button, Bool rightClick );
 	void smartSelectionCycle( Int direction );
 	const ThingTemplate *getSmartSelectionFocusTemplate() const;
+	Color getBuildUpClockColor() const { return m_buildUpClockColor; }
 	ObjectID getSmartSelectionFocusObject() const;
 	Drawable *getSmartSelectionFocusDrawable() const;
 	Bool isSmartSelectionFocused( const Object *obj ) const;
