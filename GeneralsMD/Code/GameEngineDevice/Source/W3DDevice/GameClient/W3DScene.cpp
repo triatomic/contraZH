@@ -60,6 +60,7 @@
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/W3DAmbientOcclusion.h"
 #include "W3DDevice/GameClient/W3DDeferredLights.h"
+#include "W3DDevice/GameClient/W3DGpuLights.h"
 #include "W3DDevice/GameClient/W3DLaserGlow.h"
 #include "W3DDevice/GameClient/W3DPlanarMirror.h"
 #include "W3DDevice/GameClient/W3DWater.h"
@@ -1208,6 +1209,11 @@ void RTS3DScene::Flush(RenderInfoClass & rinfo)
 		TheW3DDeferredLights->render(rinfo);
 	}
 
+	if (TheW3DGpuLights && m_customPassMode == SCENE_PASS_DEFAULT && Get_Extra_Pass_Polygon_Mode() == EXTRA_PASS_DISABLE && !m_planarMirrorPass)
+	{
+		TheW3DGpuLights->renderDebug(rinfo);
+	}
+
 	// Laser light lands on the finished ground, and water drawn next covers what lies under it.
 	if (TheW3DLaserGlow && m_customPassMode == SCENE_PASS_DEFAULT && Get_Extra_Pass_Polygon_Mode() == EXTRA_PASS_DISABLE && !m_planarMirrorPass)
 	{
@@ -1585,9 +1591,10 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		++specularFrames;
 	}
 
-	// The shadow receiver and the specular highlight are the passes the instanced main scene redraws itself.
+	// The shadow receiver and the specular highlight are the passes the instanced main scene redraws itself, and the shroud under full coverage.
 	DX8InstancingClass::Set_Instanced_Material_Passes(
-		(TheW3DShadowMap != nullptr) ? TheW3DShadowMap->getReceivePass() : nullptr, W3DShaderManager::getSpecularPassKey());
+		(TheW3DShadowMap != nullptr) ? TheW3DShadowMap->getReceivePass() : nullptr, W3DShaderManager::getSpecularPassKey(),
+		DX8InstancingClass::Is_Full_Coverage() ? m_shroudMaterialPass : nullptr);
 
 	// Shows how many draws hardware instancing could merge and how many skins the GPU deformed.
 	// Water reflections render the scene again, so the counts add up every render of the interval.
@@ -2507,6 +2514,10 @@ void RTS3DScene::updatePixelLights(CameraClass &camera)
 		lights[i].terrainOnly = light->isTerrainOnly();
 	}
 	W3DShaderManager::setPixelLights(&lights[0], count);
+	if (TheW3DGpuLights != nullptr)
+	{
+		TheW3DGpuLights->update();
+	}
 
 	// Sampled every 300 frames, and only when an interval had lights, so quiet stretches stay out of the log.
 	static Int pixelLightFrames = 0;

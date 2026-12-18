@@ -42,8 +42,12 @@ public:
 		PASS_LIT = DX8VertexShadingClass::PASS_LIT,
 	};
 
-	// A single mesh draws faster through the fixed-function path.
-	enum { MIN_GROUP_SIZE = 2 };
+	// Full coverage draws every lit mesh it can through the vertex shaders, so a shader model 3 pass can
+	// redraw it at the same depth: single meshes, shrouded meshes and glowing meshes kept for the bloom too.
+	// Without it a single mesh draws faster through the fixed-function path.
+	static void			Set_Full_Coverage(bool enabled);
+	static bool			Is_Full_Coverage() { return FullCoverage; }
+	static int			Get_Min_Group_Size();
 
 	// The most meshes one Draw_Groups or Draw_Material_Pass_Groups call takes.
 	enum { MAX_INSTANCES = 8192 };
@@ -66,8 +70,11 @@ public:
 	// The caller owns the shaders and keeps them alive while they are set.
 	static void			Set_Main_Shader(IDirect3DVertexShader9 * shader);
 
+	// GPU lighting depth spike: material passes draw through these instead, with their extra light passes off.
+	static void			Set_Depth_Spike(IDirect3DVertexShader9 * vertex_shader, DWORD pixel_shader);
+
 	// The material passes the main scene can instance. A mesh with any other pass draws fixed function throughout.
-	static void			Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second);
+	static void			Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second, const MaterialPassClass * third);
 	static bool			Is_Instanced_Material_Pass(const MaterialPassClass * pass);
 
 	// Whether the pass is one the vertex shaders can redraw, whatever instancing's own state.
@@ -95,5 +102,8 @@ private:
 	static PassType					Pass;
 	static IDirect3DVertexShader9 *	PassShader;
 	static IDirect3DVertexShader9 *	MainShader;
-	static const MaterialPassClass *	InstancedPasses[2];
+	static IDirect3DVertexShader9 *	SpikeVertexShader;
+	static DWORD						SpikePixelShader;
+	static const MaterialPassClass *	InstancedPasses[3];
+	static bool							FullCoverage;
 };

@@ -110,6 +110,7 @@
 #include "W3DDevice/GameClient/W3DSoftParticles.h"
 #include "W3DDevice/GameClient/W3DAmbientOcclusion.h"
 #include "W3DDevice/GameClient/W3DDeferredLights.h"
+#include "W3DDevice/GameClient/W3DGpuLights.h"
 #include "W3DDevice/GameClient/W3DLaserGlow.h"
 #include "W3DDevice/GameClient/W3DSkyClouds.h"
 #include "W3DDevice/GameClient/W3DSnow.h"
@@ -524,6 +525,11 @@ void BaseHeightMapRenderObjClass::ReleaseResources()
 	if (TheW3DDeferredLights)
 	{
 		TheW3DDeferredLights->ReleaseResources();
+	}
+
+	if (TheW3DGpuLights)
+	{
+		TheW3DGpuLights->ReleaseResources();
 	}
 
 	if (TheW3DLaserGlow)

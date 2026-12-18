@@ -2476,7 +2476,7 @@ static bool Task_Renderer_Less(PolyRenderTaskClass * a, PolyRenderTaskClass * b)
 }
 
 // Draws each large enough group of meshes sharing a polygon renderer in one call, and takes them off the task list.
-void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmaterial)
+void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmaterial, bool keep_for_bloom)
 {
 	static std::vector<PolyRenderTaskClass *> candidates;
 	static std::vector<PolyRenderTaskClass *> drawn;
@@ -2496,6 +2496,7 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 	}
 	std::sort(candidates.begin(), candidates.end(), Task_Renderer_Less);
 
+	const int min_group_size = DX8InstancingClass::Get_Min_Group_Size();
 	size_t start = 0;
 	for (size_t i=1;i<=candidates.size();++i)
 	{
@@ -2506,7 +2507,7 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 		// Each group shares its first mesh's lights; meshes that cannot join wait for the next group.
 		pending.assign(candidates.begin() + start, candidates.begin() + i);
 		const size_t drawn_before = drawn.size();
-		while ((int)pending.size() >= DX8InstancingClass::MIN_GROUP_SIZE)
+		while ((int)pending.size() >= min_group_size)
 		{
 			MeshClass * reference = pending[0]->Peek_Mesh();
 			const size_t first = meshes.size();
@@ -2524,7 +2525,7 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 				}
 			}
 			const int count = (int)(meshes.size() - first);
-			if (count >= DX8InstancingClass::MIN_GROUP_SIZE)
+			if (count >= min_group_size)
 			{
 				renderers.push_back(pending[0]->Peek_Polygon_Renderer());
 				counts.push_back(count);
@@ -2536,7 +2537,7 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 			}
 			pending.swap(rest);
 		}
-		if ((int)(i - start) >= DX8InstancingClass::MIN_GROUP_SIZE)
+		if ((int)(i - start) >= min_group_size)
 		{
 			DX8InstancingClass::Add_Rejections(DX8InstancingClass::REJECT_LIGHTS, (int)(i - start - (drawn.size() - drawn_before)));
 		}
@@ -2584,7 +2585,15 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 			} else {
 				last_prt->Set_Next_Visible(next_prt);
 			}
-			delete prt;
+			if (keep_for_bloom) {
+				if (bloom_task_head == nullptr) {
+					TheDX8MeshRenderer.Add_Bloom_Category(this);
+				}
+				prt->Set_Next_Visible(bloom_task_head);
+				bloom_task_head = prt;
+			} else {
+				delete prt;
+			}
 		} else {
 			last_prt = prt;
 		}
@@ -2660,10 +2669,10 @@ void DX8TextureCategoryClass::Render()
 
 	// instanced groups leave the task list, so they would miss the replay
 	static std::vector<DX8PolygonRendererClass *> eligibleRenderers;
-	const bool categoryAllowsInstancing = Allows_Instancing() && !keepForBloom;
+	const bool categoryAllowsInstancing = Allows_Instancing() && (!keepForBloom || DX8InstancingClass::Is_Full_Coverage());
 	if (categoryAllowsInstancing && DX8InstancingClass::Get_Pass() != DX8InstancingClass::PASS_NONE)
 	{
-		Render_Instanced_Groups(vmaterial);
+		Render_Instanced_Groups(vmaterial, keepForBloom);
 	}
 
 	bool renderTasksRemaining=false;
@@ -2788,6 +2797,9 @@ void DX8TextureCategoryClass::Render()
 	}
 }
 
+// Sixteen steps of a 24-bit depth buffer.
+static const float BLOOM_REPLAY_DEPTH_BIAS = 16.0f / 16777216.0f;
+
 // second draw of the kept tasks into the bloom target, with the container's buffers already bound
 void DX8TextureCategoryClass::Render_Bloom()
 {
@@ -2824,6 +2836,15 @@ void DX8TextureCategoryClass::Render_Bloom()
 		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
 	}
 
+#if defined(BUILD_WITH_D3D9)
+	// Under full coverage a vertex shader may have laid the depth this fixed-function replay tests against, a few units off.
+	const float depthBias = DX8InstancingClass::Is_Full_Coverage() ? -BLOOM_REPLAY_DEPTH_BIAS : 0.0f;
+	if (depthBias != 0.0f)
+	{
+		DX8Wrapper::Set_DX8_Render_State(D3DRS_DEPTHBIAS, *(const DWORD *)&depthBias);
+	}
+#endif
+
 	while (bloom_task_head != nullptr)
 	{
 		PolyRenderTaskClass* prt = bloom_task_head;
@@ -2831,6 +2852,13 @@ void DX8TextureCategoryClass::Render_Bloom()
 		Render_Task(prt, vmaterial, theShader, theShader, true);
 		delete prt;
 	}
+
+#if defined(BUILD_WITH_D3D9)
+	if (depthBias != 0.0f)
+	{
+		DX8Wrapper::Set_DX8_Render_State(D3DRS_DEPTHBIAS, 0);
+	}
+#endif
 
 	if (glow)
 	{

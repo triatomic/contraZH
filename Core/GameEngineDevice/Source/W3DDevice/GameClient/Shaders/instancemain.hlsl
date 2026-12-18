@@ -11,6 +11,12 @@
 //
 // SKINNED=1 draws one skin mesh instead. Each vertex takes its world rows from the bone palette,
 // and the mesh's own lights and ambient replace the group's.
+//
+// WORLD_POSITION=1 also hands the pixel shader the world position, for passes that find their lights by it.
+
+#ifndef WORLD_POSITION
+#define WORLD_POSITION 0
+#endif
 
 float4 ViewProjectionColumns[4] : register(c0);
 float4 ViewColumns[3]           : register(c4);
@@ -53,6 +59,9 @@ struct VsOut
     float4 TexCoord1 : TEXCOORD1;
     float4 TexCoord2 : TEXCOORD2;
     float4 TexCoord3 : TEXCOORD3;
+#if WORLD_POSITION
+    float3 World     : TEXCOORD4;
+#endif
     float  Fog       : FOG;
 };
 
@@ -121,6 +130,10 @@ VsOut main(VsIn input)
     output.TexCoord1 = StageCoord(1, sources);
     output.TexCoord2 = StageCoord(2, sources);
     output.TexCoord3 = StageCoord(3, sources);
+
+#if WORLD_POSITION
+    output.World = world.xyz;
+#endif
 
     float distance = lerp(view.z, length(view), Fog.z);
     output.Fog = saturate(Fog.x - distance * Fog.y);

@@ -36,7 +36,20 @@
 DX8InstancingClass::PassType DX8InstancingClass::Pass = DX8InstancingClass::PASS_NONE;
 IDirect3DVertexShader9 * DX8InstancingClass::PassShader = nullptr;
 IDirect3DVertexShader9 * DX8InstancingClass::MainShader = nullptr;
-const MaterialPassClass * DX8InstancingClass::InstancedPasses[2] = { nullptr, nullptr };
+IDirect3DVertexShader9 * DX8InstancingClass::SpikeVertexShader = nullptr;
+DWORD DX8InstancingClass::SpikePixelShader = 0;
+const MaterialPassClass * DX8InstancingClass::InstancedPasses[3] = { nullptr, nullptr, nullptr };
+bool DX8InstancingClass::FullCoverage = false;
+
+void DX8InstancingClass::Set_Full_Coverage(bool enabled)
+{
+	FullCoverage = enabled;
+}
+
+int DX8InstancingClass::Get_Min_Group_Size()
+{
+	return (FullCoverage && Pass == PASS_LIT) ? 1 : 2;
+}
 
 bool DX8InstancingClass::Is_Vertex_Shader_Material_Pass(const MaterialPassClass * pass)
 {
@@ -45,7 +58,7 @@ bool DX8InstancingClass::Is_Vertex_Shader_Material_Pass(const MaterialPassClass 
 		return false;
 	}
 	const MaterialPassClass * key = pass->Peek_Vertex_Shading_Key();
-	return key == InstancedPasses[0] || key == InstancedPasses[1];
+	return key == InstancedPasses[0] || key == InstancedPasses[1] || key == InstancedPasses[2];
 }
 
 // The instance data carries the world matrix and a tint, so camera-facing, skinned, overridden
@@ -308,10 +321,12 @@ static bool Write_Instances(MeshClass * const * meshes, const int * counts, int 
 // Issues one draw per group. Lit groups take their first mesh's lights, and a material pass installs each group's own
 // textures and may split the group into several draws.
 static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DVertexShader9 * shader, DX8PolygonRendererClass * const * renderers,
-	const int * counts, int group_count, MeshClass * const * meshes, unsigned offset, const MaterialPassClass * pass)
+	const int * counts, int group_count, MeshClass * const * meshes, unsigned offset, const MaterialPassClass * pass,
+	IDirect3DVertexShader9 * spike_shader, DWORD spike_pixel_shader)
 {
 	const bool lit = (pass == nullptr && DX8InstancingClass::Get_Pass() == DX8InstancingClass::PASS_LIT);
-	DX8Wrapper::Begin_Instanced_Drawing(declaration, shader);
+	const bool spike = (pass != nullptr && spike_pixel_shader != 0);
+	DX8Wrapper::Begin_Instanced_Drawing(declaration, (spike && spike_shader != nullptr) ? spike_shader : shader);
 	int first = 0;
 	for (int group=0;group<group_count;++group)
 	{
@@ -327,6 +342,11 @@ static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DV
 		{
 			const int count = (pass != nullptr) ? pass->Install_Instance_Materials(renderer, &meshes[first + drawn], counts[group] - drawn) : counts[group];
 			WWASSERT(count > 0);
+			if (spike)
+			{
+				DX8Wrapper::Set_Additional_Pass_Callback(nullptr);
+				DX8Wrapper::Set_Pixel_Shader(spike_pixel_shader);
+			}
 			DX8Wrapper::Draw_Instanced_Triangles(
 				renderer->Get_Index_Offset(),
 				renderer->Get_Index_Count() / 3,
@@ -364,10 +384,17 @@ void DX8InstancingClass::Set_Main_Shader(IDirect3DVertexShader9 * shader)
 	MainShader = shader;
 }
 
-void DX8InstancingClass::Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second)
+void DX8InstancingClass::Set_Depth_Spike(IDirect3DVertexShader9 * vertex_shader, DWORD pixel_shader)
+{
+	SpikeVertexShader = vertex_shader;
+	SpikePixelShader = pixel_shader;
+}
+
+void DX8InstancingClass::Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second, const MaterialPassClass * third)
 {
 	InstancedPasses[0] = first;
 	InstancedPasses[1] = second;
+	InstancedPasses[2] = third;
 }
 
 bool DX8InstancingClass::Is_Instanced_Material_Pass(const MaterialPassClass * pass)
@@ -493,7 +520,7 @@ bool DX8InstancingClass::Draw_Groups(DX8PolygonRendererClass * const * renderers
 		DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
 	}
 
-	Draw_Instances(declaration, PassShader, renderers, counts, group_count, meshes, offset, nullptr);
+	Draw_Instances(declaration, PassShader, renderers, counts, group_count, meshes, offset, nullptr, nullptr, 0);
 	return true;
 }
 
@@ -520,7 +547,11 @@ bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pas
 	}
 	DX8VertexShadingClass::Set_Material_Pass_Constants();
 
-	Draw_Instances(declaration, MainShader, renderers, counts, group_count, meshes, offset, pass);
+	// A fixed-function pass such as the shroud's draws unlit, taking the vertex colour or white. Shader passes ignore it.
+	const Vector4 unlit(0.0f, 0.0f, 0.0f, 0.0f);
+	DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_COLOR_SOURCE, &unlit, 1);
+
+	Draw_Instances(declaration, MainShader, renderers, counts, group_count, meshes, offset, pass, SpikeVertexShader, SpikePixelShader);
 	return true;
 }
 
@@ -571,7 +602,8 @@ void DX8InstancingClass::Take_Rejections(int * counts)
 }
 void DX8InstancingClass::Add_Rejections(RejectionType type, int count) {}
 void DX8InstancingClass::Set_Main_Shader(IDirect3DVertexShader9 * shader) {}
-void DX8InstancingClass::Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second) {}
+void DX8InstancingClass::Set_Depth_Spike(IDirect3DVertexShader9 * vertex_shader, DWORD pixel_shader) {}
+void DX8InstancingClass::Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second, const MaterialPassClass * third) {}
 bool DX8InstancingClass::Is_Instanced_Material_Pass(const MaterialPassClass * pass) { return false; }
 bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pass, DX8PolygonRendererClass * const * renderers, const int * counts, int group_count, MeshClass * const * meshes, unsigned fvf) { return false; }
 void DX8InstancingClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader) {}

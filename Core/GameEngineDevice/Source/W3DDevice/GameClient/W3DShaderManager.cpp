@@ -60,6 +60,7 @@
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
+#include "W3DDevice/GameClient/W3DGpuLights.h"
 #include "W3DDevice/GameClient/W3DEmbeddedShaders.h"
 #include "W3DDevice/GameClient/W3DSlopeMap.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
@@ -6312,6 +6313,8 @@ void RoadShader2Stage::reset()
 #if defined(BUILD_WITH_D3D9)
 static DWORD InstancedMainShader = 0;	///<main scene meshes and their passes drawn in groups; the scene draws without it.
 static DWORD SkinnedMainShader = 0;	///<main scene skins and their passes deformed on the GPU; the scene draws without it.
+static DWORD SpikeVertexShader = 0;	///<CONTRA_DEPTHSPIKE's pass vertex shader; the control keeps instancemain.vso.
+static DWORD SpikePixelShader = 0;
 #if defined(RTS_ZEROHOUR)
 static DWORD ParticleBillboardShader = 0;
 #endif
@@ -6450,6 +6453,37 @@ void W3DShaderManager::init()
 	{
 		InstancedMainShader = 0;
 	}
+
+	// GPU lighting redraws a lit mesh through vs_3_0, which lands on the depth only a vertex shader base pass gives.
+	const DX8Caps *gpuLightsCaps = DX8Wrapper::Get_Current_Caps();
+	DX8InstancingClass::Set_Full_Coverage(W3DGpuLights::getMode() > 0 && InstancedMainShader != 0 && gpuLightsCaps != nullptr &&
+		gpuLightsCaps->Get_Vertex_Shader_Major_Version() >= 3 && gpuLightsCaps->Get_Pixel_Shader_Major_Version() >= 3);
+
+	// CONTRA_DEPTHSPIKE=1 paints instanced passes green through vs_3_0 and ps_3_0, and 2 through vs_2_0 and ps_2_0 as the control.
+	const char *spike = getenv("CONTRA_DEPTHSPIKE");
+	const Int spikeMode = (spike != nullptr && InstancedMainShader != 0) ? atoi(spike) : 0;
+	if (spikeMode == 1)
+	{
+		if (FAILED(Load_Vertex_Shading_Shader("shaders\\instancemain3.vso", &SpikeVertexShader)))
+		{
+			SpikeVertexShader = 0;
+		}
+		if (SpikeVertexShader == 0 || FAILED(LoadAndCreateD3DShader("shaders\\depthspike3.pso", nullptr, 0, false, &SpikePixelShader)))
+		{
+			SpikePixelShader = 0;
+		}
+	}
+	else if (spikeMode == 2 && FAILED(LoadAndCreateD3DShader("shaders\\depthspike2.pso", nullptr, 0, false, &SpikePixelShader)))
+	{
+		SpikePixelShader = 0;
+	}
+	if (SpikePixelShader != 0)
+	{
+		DX8InstancingClass::Set_Depth_Spike(SpikeVertexShader != 0 ? Peek_D3D9_Vertex_Shader(SpikeVertexShader) : nullptr, SpikePixelShader);
+	}
+	DEBUG_LOG(("Depth spike: mode %d, vertex shader %s, pixel shader %s", spikeMode,
+		SpikeVertexShader != 0 ? "loaded" : "none", SpikePixelShader != 0 ? "loaded" : "none"));
+
 	if (SUCCEEDED(Load_Vertex_Shading_Shader("shaders\\skinmain.vso", &SkinnedMainShader)))
 	{
 		DX8SkinningClass::Set_Main_Shader(Peek_D3D9_Vertex_Shader(SkinnedMainShader));
@@ -6539,10 +6573,22 @@ void W3DShaderManager::shutdown()
 	}
 #endif
 	DX8InstancingClass::Set_Main_Shader(nullptr);
+	DX8InstancingClass::Set_Full_Coverage(false);
 	if (InstancedMainShader != 0)
 	{
 		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), InstancedMainShader);
 		InstancedMainShader = 0;
+	}
+	DX8InstancingClass::Set_Depth_Spike(nullptr, 0);
+	if (SpikeVertexShader != 0)
+	{
+		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), SpikeVertexShader);
+		SpikeVertexShader = 0;
+	}
+	if (SpikePixelShader != 0)
+	{
+		DX8_DELETE_PIXEL_SHADER(DX8Wrapper::_Get_D3D_Device8(), SpikePixelShader);
+		SpikePixelShader = 0;
 	}
 	DX8SkinningClass::Set_Main_Shader(nullptr);
 	if (SkinnedMainShader != 0)

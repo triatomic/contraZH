@@ -86,7 +86,7 @@ class DX8TextureCategoryClass : public MultiListObjectClass
 
 	void									Render_Task(PolyRenderTaskClass * prt, VertexMaterialClass * vmaterial, const ShaderClass & theShader, ShaderClass theAlphaShader, bool replay);
 	bool									Allows_Instancing() const;
-	void									Render_Instanced_Groups(VertexMaterialClass * vmaterial);
+	void									Render_Instanced_Groups(VertexMaterialClass * vmaterial, bool keep_for_bloom);
 
 public:
 
