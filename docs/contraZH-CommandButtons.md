@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Fade interrupted selection flashes to the original material
+
+A new selection or capture flash can interrupt a tint of another color. The decay follows the remaining color back to zero so the object regains its original material.
