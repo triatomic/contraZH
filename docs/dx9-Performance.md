@@ -61,6 +61,8 @@ Notes:
 * These still draw one at a time: infantry and other skinned meshes, fading units, camera-facing
 sprites, objects lit by point lights or by more dynamic lights than they draw per pixel, and
 objects under shroud, jamming, frozen or heat vision overlays.
+* With [Path tracing](contraZH-Options.md#path-tracing) on, objects under its lamp lights draw
+together too, each mesh piece with the lights reaching it.
 * The `CONTRA_INSTANCING` environment variable helps track down rendering faults: `0` turns it off,
 `1` limits it to the shadow map, `2` adds main view objects without shadow or highlight passes, and
 `3` (the default) covers everything.

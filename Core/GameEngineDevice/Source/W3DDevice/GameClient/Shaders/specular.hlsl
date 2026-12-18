@@ -32,7 +32,7 @@
 
 sampler2D MeshTexture : register(s0);
 
-#if SHADOWED
+#if SHADOWED && !(LIGHTS && LIGHTS_ONLY)
 sampler2D ShadowMap : register(s3);
 #if !RECEIVE
 // The pass only needs to know it is in shadow, and a soft edge would not fit ps_2_0.
@@ -55,12 +55,27 @@ sampler2D NormalMap : register(s4);
 
 sampler2D EmissiveMap : register(s5);
 
+#if LIGHTS && LIGHTS_ONLY
+// The extra light passes use none of the sun's constants, so twelve lights fill c0 to c26 and the bumps move to c27.
+// W3DShaderManager's SPECULAR_EXTRA_LIGHTS and SPECULAR_EXTRA_BUMP_REGISTER must match.
+float4 ExtraBump : register(c27);   // x = height of full brightness, y = normal map strength, zw = the slope map's stored texel to height per uv
+#define BUMP_HEIGHT ExtraBump.x
+#define BUMP_NORMAL_STRENGTH ExtraBump.y
+#define SLOPE_SCALE ExtraBump.zw
+#define POINT_LIGHT_REGISTER c0
+#define POINT_LIGHT_COUNT 12
+#define POINT_LIGHT_NO_LITERALS 1
+#include "pointlights.hlsli"
+#else
 float4 SunDirection : register(c1);   // camera space, towards the sun
 float4 SunColor     : register(c2);   // sun colour times specular intensity
 float4 Gloss        : register(c3);   // x = specular power, y = 1 for the debug view
 float4 Bump         : register(c6);   // x = height of full brightness, y = normal map strength, z = ambient brightness
 float4 SunDiffuse   : register(c5);   // sun colour the mesh was lit with
 float4 TextureInfo  : register(c7);   // x = glow mask intensity, 0 without a mask; yz = the slope map's stored texel to height per uv; w = 1 where the cloud map shades
+#define BUMP_HEIGHT Bump.x
+#define BUMP_NORMAL_STRENGTH Bump.y
+#define SLOPE_SCALE TextureInfo.yz
 
 #if LIGHTS
 // Eight fill c8 to c25, and fxc needs the rest for literals, so W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS must match.
@@ -68,6 +83,7 @@ float4 TextureInfo  : register(c7);   // x = glow mask intensity, 0 without a ma
 #define POINT_LIGHT_COUNT 8
 #define POINT_LIGHT_NO_LITERALS 1
 #include "pointlights.hlsli"
+#endif
 #endif
 
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
@@ -110,11 +126,11 @@ float3 BumpNormal(float3 normal, float3 position, float2 uv)
     float3 r2 = cross(face, dpdx);
     float det = dot(dpdx, r1);
 
-    float2 slope = (tex2D(SlopeMap, uv).rg - 128.0f / 255.0f) * TextureInfo.yz;
+    float2 slope = (tex2D(SlopeMap, uv).rg - 128.0f / 255.0f) * SLOPE_SCALE;
     float dhdx = dot(slope, ddx(uv));
     float dhdy = dot(slope, ddy(uv));
 
-    float3 gradient = (dhdx * r1 + dhdy * r2) * Bump.x;
+    float3 gradient = (dhdx * r1 + dhdy * r2) * BUMP_HEIGHT;
     return NormalizeOr(det * normal - gradient, normal);
 }
 
@@ -141,7 +157,7 @@ float3 BumpNormal(float3 normal, float3 position, float2 uv)
     float scale = rsqrt(max(max(dot(tangent, tangent), dot(bitangent, bitangent)), 1e-30f));
 
     float3 texel = tex2D(NormalMap, uv).xyz * 2.0f - 1.0f;
-    texel.xy *= Bump.y;
+    texel.xy *= BUMP_NORMAL_STRENGTH;
     return NormalizeOr((tangent * texel.x + bitangent * texel.y) * scale + normal * texel.z, normal);
 }
 
@@ -153,6 +169,18 @@ float4 main(PsIn input) : COLOR
     float normalLength = dot(input.Normal, input.Normal);
     float3 normal = input.Normal * rsqrt(max(normalLength, 1e-8f));
 
+#if LIGHTS && LIGHTS_ONLY
+#if BUMP
+    float3 surface = (normalLength > 1e-6f) ? BumpNormal(normal, input.Position, input.TexCoord) : normal;
+#else
+    float3 surface = normal;
+#endif
+#if LIGHTS_DEBUG
+    return float4(PointLighting(input.Position, surface), 1.0f);
+#else
+    return float4(tex2D(MeshTexture, input.TexCoord).rgb * PointLighting(input.Position, surface), 1.0f);
+#endif
+#else
     float3 toSun = SunDirection.xyz;
     float3 toEye = normalize(-input.Position);
     float3 halfway = normalize(toSun + toEye);
@@ -202,11 +230,7 @@ float4 main(PsIn input) : COLOR
     color += texel * SunDiffuse.rgb * max(change, 0.0f);
 #endif
 
-#if LIGHTS && LIGHTS_ONLY && LIGHTS_DEBUG
-    return float4(PointLighting(input.Position, surface), 1.0f);
-#elif LIGHTS && LIGHTS_ONLY
-    return float4(texel * PointLighting(input.Position, surface), 1.0f);
-#elif LIGHTS && LIGHTS_DEBUG
+#if LIGHTS && LIGHTS_DEBUG
     // Zero alpha clears what the mesh drew, since the pass blends one plus destination times source alpha.
     return float4(PointLighting(input.Position, surface), 0.0f);
 #elif LIGHTS
@@ -222,4 +246,5 @@ float4 main(PsIn input) : COLOR
     // The debug view tints everything the pass covers faintly and shows the highlight 8x.
     float3 debugColor = float3(1.0f, 0.0f, 1.0f) * (0.15f + highlight * 8.0f);
     return float4(lerp(color, debugColor, Gloss.y), darken);
+#endif
 }

@@ -746,7 +746,8 @@ on a wall, lights a smaller pool on its open side. The lamp still lights models 
 including its own, and one model's meshes never block another model's lamps. Meshes that blend, skinned meshes and particles block
 nothing. `Fast` tells ground from models by height, so on a slope the split is rough.
 Nearby emitters share lights within 24 world units. All visible lights are kept, and
-surfaces draw additional batches of eight lights, or two under standing water.
+surfaces draw additional batches of eight lights, or two under standing water. Models
+take twelve lights in each additional batch.
 Extra passes add only light and do not repeat sunlight, glow masks or shadow darkening.
 On detailed terrain, roads and bridges, local lights retain surface textures, normals and
 ground noise but ignore sun shadows and clouds. This also applies to three-texture terrain
@@ -755,8 +756,10 @@ avoid seams between terrain tiles. Opaque surfaces receive the full light in eve
 roads and other transparent surfaces keep their alpha coverage.
 Dense scenes cost more draw calls; there is no fixed light count shared by the whole view.
 Extra batches leave out lights that cannot reach the terrain tile or rigid mesh being drawn.
-Single-instance draws use that mesh's world bounds too. Skinned meshes and groups
-with several instances keep their conservative light lists.
+Each model mesh takes only the lights reaching its world bounds, and a skinned mesh those
+reaching its whole model. Nearby copies of one mesh in different models draw together under
+every light reaching any of them, so lit buildings keep hardware instancing. A copy far from
+the others, under different lights, draws on its own.
 Extra batches also skip pixels outside conservative screen bounds of their lights,
 and batches wholly outside the view can be skipped. This keeps full resolution,
 all light contributions and the existing falloff.

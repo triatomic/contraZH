@@ -72,6 +72,12 @@ public:
 	virtual void	UnInstall_Materials() const { };	///< reset/cleanup D3D states
 	/// Called before each polygon group of the mesh draws, so a pass can use that group's own textures.
 	virtual void	Install_Polygon_Materials(DX8PolygonRendererClass * renderer, MeshClass * mesh = nullptr) const { }
+	/// Installs what one instanced draw of the group's first meshes needs, and returns how many of them it takes.
+	virtual int		Install_Instance_Materials(DX8PolygonRendererClass * renderer, MeshClass * const * meshes, int count) const
+	{
+		Install_Polygon_Materials(renderer, count == 1 ? meshes[0] : nullptr);
+		return count;
+	}
 	/// The pass whose vertex processing this one shares, so copies of a whitelisted pass pass the same checks.
 	virtual const MaterialPassClass *	Peek_Vertex_Shading_Key() const { return this; }
 

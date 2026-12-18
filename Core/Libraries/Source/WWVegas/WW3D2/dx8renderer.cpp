@@ -359,9 +359,35 @@ void DX8FVFCategoryContainer::Add_Visible_Material_Pass(MaterialPassClass * pass
 
 static std::vector<MatPassTaskClass *>			_MaterialPassWindow;
 
+static unsigned Spread_Fragment_Bits(unsigned value)
+{
+	value &= 0x0000ffff;
+	value = (value | (value << 8)) & 0x00ff00ff;
+	value = (value | (value << 4)) & 0x0f0f0f0f;
+	value = (value | (value << 2)) & 0x33333333;
+	value = (value | (value << 1)) & 0x55555555;
+	return value;
+}
+
+// Interleaving the bits of a mesh's ground cell keeps neighbours together, so a pass can split its copies by place.
+static unsigned Fragment_Place(MeshClass * mesh)
+{
+	const Vector3 & center = mesh->Get_Bounding_Box().Center;
+	const float cell = 32.0f;
+	const unsigned x = (unsigned)WWMath::Clamp(center.X / cell, 0.0f, 65535.0f);
+	const unsigned y = (unsigned)WWMath::Clamp(center.Y / cell, 0.0f, 65535.0f);
+	return Spread_Fragment_Bits(x) | (Spread_Fragment_Bits(y) << 1);
+}
+
 static bool Fragment_Renderer_Less(const InstancedFragment & a, const InstancedFragment & b)
 {
-	return (a.second != b.second) ? (a.second < b.second) : (a.first < b.first);
+	if (a.second != b.second)
+	{
+		return a.second < b.second;
+	}
+	const unsigned placeA = Fragment_Place(a.first);
+	const unsigned placeB = Fragment_Place(b.first);
+	return (placeA != placeB) ? (placeA < placeB) : (a.first < b.first);
 }
 
 // A whitelisted pass on a mesh drawn with its own transform can join a window. Anything else is

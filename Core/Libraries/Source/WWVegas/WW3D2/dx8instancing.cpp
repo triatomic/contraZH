@@ -305,7 +305,8 @@ static bool Write_Instances(MeshClass * const * meshes, const int * counts, int 
 	return true;
 }
 
-// Issues one draw per group. Lit groups take their first mesh's lights, and a material pass installs each group's own textures.
+// Issues one draw per group. Lit groups take their first mesh's lights, and a material pass installs each group's own
+// textures and may split the group into several draws.
 static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DVertexShader9 * shader, DX8PolygonRendererClass * const * renderers,
 	const int * counts, int group_count, MeshClass * const * meshes, unsigned offset, const MaterialPassClass * pass)
 {
@@ -321,20 +322,22 @@ static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DV
 			DX8VertexShadingClass::Get_Light_Constants(meshes[first]->Get_Lighting_Environment(), lights);
 			DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_LIGHT_DIRECTION, lights, DX8VertexShadingClass::MAX_LIGHTS * 2);
 		}
-		if (pass != nullptr)
-		{
-			pass->Install_Polygon_Materials(renderer, counts[group] == 1 ? meshes[first] : nullptr);
-		}
 		DX8Wrapper::Set_Index_Buffer_Index_Offset(meshes[first]->Get_Base_Vertex_Offset());
-		DX8Wrapper::Draw_Instanced_Triangles(
-			renderer->Get_Index_Offset(),
-			renderer->Get_Index_Count() / 3,
-			renderer->Get_Min_Vertex_Index(),
-			renderer->Get_Vertex_Index_Range(),
-			InstanceBuffer,
-			offset + first * sizeof(InstanceRecord),
-			sizeof(InstanceRecord),
-			counts[group]);
+		for (int drawn = 0; drawn < counts[group];)
+		{
+			const int count = (pass != nullptr) ? pass->Install_Instance_Materials(renderer, &meshes[first + drawn], counts[group] - drawn) : counts[group];
+			WWASSERT(count > 0);
+			DX8Wrapper::Draw_Instanced_Triangles(
+				renderer->Get_Index_Offset(),
+				renderer->Get_Index_Count() / 3,
+				renderer->Get_Min_Vertex_Index(),
+				renderer->Get_Vertex_Index_Range(),
+				InstanceBuffer,
+				offset + (first + drawn) * sizeof(InstanceRecord),
+				sizeof(InstanceRecord),
+				count);
+			drawn += count;
+		}
 		first += counts[group];
 	}
 	DX8Wrapper::End_Instanced_Drawing();

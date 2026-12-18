@@ -96,6 +96,8 @@
 #include "WWMath/aabox.h"
 #include <vector>
 #include <map>
+#include <algorithm>
+#include <iterator>
 #include <float.h>
 #include <Utility/cmath_adapter.h>
 #if defined(GENONLINE)
@@ -1542,6 +1544,7 @@ static Real Bind_Terrain_Emissive(Bool terrain)
 // The point lights draws may add, set once a frame by the scene. Each draw names its own.
 static std::vector<W3DShaderManager::PixelLight> PixelLights;
 static Int PixelLightCount = 0;
+static UnsignedInt PixelLightGeneration = 0;
 
 // A key per light that sorts neighbours on the ground next to each other.
 static std::vector<UnsignedInt> PixelLightOrder;
@@ -1639,7 +1642,9 @@ static UnsignedInt Spread_Bits(UnsignedInt value)
 	value = (value | (value << 1)) & 0x55555555;
 	return value;
 }
-enum { PIXEL_LIGHT_REGISTERS = W3DShaderManager::MAX_PIXEL_LIGHTS * 2 + (W3DShaderManager::MAX_PIXEL_LIGHTS + 3) / 4 };
+// specular.hlsl's extra light passes take more lights than its first, from c0, with their bumps in c27.
+enum { SPECULAR_EXTRA_LIGHTS = 12, SPECULAR_EXTRA_LIGHT_REGISTER = 0, SPECULAR_EXTRA_BUMP_REGISTER = 27 };
+enum { PIXEL_LIGHT_REGISTERS = SPECULAR_EXTRA_LIGHTS * 2 + (SPECULAR_EXTRA_LIGHTS + 3) / 4 };
 static Bool TerrainPixelLightsLoaded = FALSE;
 static Bool UnitPixelLightsLoaded = FALSE;
 static Bool RoadPixelLightsLoaded = FALSE;
@@ -1717,6 +1722,7 @@ struct SpecularPassLights
 	Int count;
 	Bool lightsOnly;	///< no highlight, bumps or glow
 	Bool receivesShadow;	///< the pass also does the shadow receiver's work
+	Bool perMesh;	///< each mesh takes the lights reaching it in place of the list, so objects can share the pass
 };
 static const SpecularPassLights *CurrentSpecularLights = nullptr;
 static D3DMATRIX SpecularLightView;
@@ -1786,6 +1792,7 @@ static void Attach_Additional_Light_Shaders(const char *path, DWORD handle)
 }
 
 static std::vector<Int> AdditionalLightIndices;
+static Int AdditionalLightFirstSlots = 0;
 static Int AdditionalLightSlots = 0;
 static Int AdditionalLightRegister = 0;
 static D3DMATRIX AdditionalLightView;
@@ -2018,7 +2025,7 @@ static bool Draw_Additional_Light_Pass(unsigned pass)
 				PixelLightRectGeneration++;
 			}
 		}
-		AdditionalLightNext = AdditionalLightSlots;
+		AdditionalLightNext = AdditionalLightFirstSlots;
 		// Opaque draws leave their source blend factor unspecified.
 		if (!SavedLightStates[0])
 		{
@@ -2075,7 +2082,8 @@ static bool Pixel_Light_Nearer_First(Int a, Int b)
 }
 #endif
 
-static void Set_Additional_Pixel_Lights(DWORD shader, const Int *indices, Int count, Int slots, Int firstRegister, const D3DMATRIX *view)
+// The first slots lights are the base pass's, and each extra pass takes extraSlots from extraRegister on.
+static void Set_Additional_Pixel_Lights(DWORD shader, const Int *indices, Int count, Int slots, Int extraSlots, Int extraRegister, const D3DMATRIX *view)
 {
 #if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::Set_Additional_Pass_Callback(nullptr);
@@ -2095,8 +2103,9 @@ static void Set_Additional_Pixel_Lights(DWORD shader, const Int *indices, Int co
 
 	// Each extra pass scissors to its lights, so neighbours share a pass and it shades a small area.
 	std::sort(AdditionalLightIndices.begin() + slots, AdditionalLightIndices.end(), Pixel_Light_Nearer_First);
-	AdditionalLightSlots = slots;
-	AdditionalLightRegister = firstRegister;
+	AdditionalLightFirstSlots = slots;
+	AdditionalLightSlots = extraSlots;
+	AdditionalLightRegister = extraRegister;
 	AdditionalLightShader = shader;
 	AdditionalLightsInView = view != nullptr;
 	if (view != nullptr)
@@ -2114,14 +2123,14 @@ static void Set_Additional_Pixel_Lights(DWORD shader, const Int *indices, Int co
 // unlit shader leaves the lit one bound, for passes that only add the lights.
 static void Begin_Draw_Pixel_Lights(DWORD unlit, DWORD lit)
 {
-	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, nullptr);
+	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, 0, nullptr);
 	DrawUnlitShader = unlit;
 	DrawLitShader = lit;
 }
 
 static void End_Draw_Pixel_Lights()
 {
-	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, nullptr);
+	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, 0, nullptr);
 	DrawUnlitShader = 0;
 	DrawLitShader = 0;
 	DrawGroundShader = 0;
@@ -2666,7 +2675,9 @@ public:
 	virtual Int shutdown() override;
 
 	/// Binds one polygon group's texture, and its normal map and shader when it is bumped.
-	void setTexture(TextureClass *texture, MeshModelClass *model = nullptr, const AABoxClass *worldBounds = nullptr, Bool emissionEnabled = TRUE, VertexMaterialClass *material = nullptr);
+	/// Lights given for the draw take the place of the pass's own.
+	void setTexture(TextureClass *texture, MeshModelClass *model = nullptr, const AABoxClass *worldBounds = nullptr, Bool emissionEnabled = TRUE, VertexMaterialClass *material = nullptr,
+		const std::vector<Int> *drawLights = nullptr);
 	/// Sets the rise of full brightness the derived bumps take, for the rest of the pass.
 	void setBumpHeight(Real height);
 
@@ -2901,8 +2912,8 @@ Int SpecularShader::set(Int pass)
 	DX8Wrapper::Set_Pixel_Shader_Constant(5, &sunDiffuse, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(6, &bump, 1);
 
-	m_lit = (UnitPixelLightsLoaded && passLights != nullptr && (passLights->count > 0 || Get_Lights_Debug()));
-	if (m_lit)
+	m_lit = (UnitPixelLightsLoaded && passLights != nullptr && (passLights->count > 0 || passLights->perMesh || Get_Lights_Debug()));
+	if (m_lit && !passLights->perMesh)
 	{
 		Vector4 constants[PIXEL_LIGHT_REGISTERS];
 		const Int registers = Pack_Pixel_Lights(constants, W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS,
@@ -2988,7 +2999,8 @@ static TextureClass *Find_Emissive_Map(TextureClass *texture)
 	return texture->Peek_Emissive_Map();
 }
 
-void SpecularShader::setTexture(TextureClass *texture, MeshModelClass *model, const AABoxClass *worldBounds, Bool emissionEnabled, VertexMaterialClass *material)
+void SpecularShader::setTexture(TextureClass *texture, MeshModelClass *model, const AABoxClass *worldBounds, Bool emissionEnabled, VertexMaterialClass *material,
+	const std::vector<Int> *drawLights)
 {
 	DX8Wrapper::Set_Texture(0, texture);
 
@@ -3051,7 +3063,15 @@ void SpecularShader::setTexture(TextureClass *texture, MeshModelClass *model, co
 	const Int *indices = CurrentSpecularLights != nullptr && !CurrentSpecularLights->lights.empty()
 		? &CurrentSpecularLights->lights[0] : nullptr;
 	Int count = m_lit ? CurrentSpecularLights->count : 0;
-	if (count > W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS)
+	if (m_lit && drawLights != nullptr)
+	{
+		indices = drawLights->empty() ? nullptr : &(*drawLights)[0];
+		count = (Int)drawLights->size();
+		Vector4 constants[PIXEL_LIGHT_REGISTERS];
+		const Int registers = Pack_Pixel_Lights(constants, W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS, indices, count, &SpecularLightView);
+		DX8Wrapper::Set_Pixel_Shader_Constant(8, constants, registers);
+	}
+	else if (count > W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS)
 	{
 		static std::vector<Int> meshLights;
 		if (model != nullptr && !model->Get_Flag(MeshGeometryClass::SKIN) && (worldBounds != nullptr || !DX8Wrapper::Is_Instanced_Drawing()))
@@ -3082,7 +3102,13 @@ void SpecularShader::setTexture(TextureClass *texture, MeshModelClass *model, co
 		const Int registers = Pack_Pixel_Lights(constants, W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS, indices, count, &SpecularLightView);
 		DX8Wrapper::Set_Pixel_Shader_Constant(8, constants, registers);
 	}
-	Set_Additional_Pixel_Lights(shaders[bump], indices, count, W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS, 8, &SpecularLightView);
+	Set_Additional_Pixel_Lights(shaders[bump], indices, count, W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS, SPECULAR_EXTRA_LIGHTS,
+		SPECULAR_EXTRA_LIGHT_REGISTER, &SpecularLightView);
+	if (m_lit && count > W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS)
+	{
+		Vector4 extraBump(m_bumpHeight, BumpNormalMapStrength, slopeScaleU, slopeScaleV);
+		DX8Wrapper::Set_Pixel_Shader_Constant(SPECULAR_EXTRA_BUMP_REGISTER, &extraBump, 1);
+	}
 
 	TextureClass *emissiveMap = (emissionEnabled && EmissiveIntensity > 0.0f && texture != nullptr && !m_lightsOnly) ? Find_Emissive_Map(texture) : nullptr;
 	DX8Wrapper::Set_Texture(SPECULAR_EMISSIVE_STAGE, emissiveMap);
@@ -3113,7 +3139,7 @@ void SpecularShader::setBumpHeight(Real height)
 
 void SpecularShader::reset()
 {
-	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, nullptr);
+	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, 0, nullptr);
 	DX8Wrapper::Set_Pixel_Shader(0);
 	DX8Wrapper::Set_Texture(SPECULAR_NORMAL_MAP_STAGE, nullptr);
 	DX8Wrapper::Set_Texture(SPECULAR_EMISSIVE_STAGE, nullptr);
@@ -3291,6 +3317,139 @@ Int PointLightPassShader::shutdown()
 	return TRUE;
 }
 
+// Every light reaching the mesh, by index. A skin can move past its own bounds, so it takes those reaching its whole object.
+static void Pick_Mesh_Lights(MeshClass &mesh, std::vector<Int> &lights)
+{
+	static std::vector<Int> nearby;
+	lights.clear();
+	if (mesh.Peek_Model()->Get_Flag(MeshGeometryClass::SKIN))
+	{
+		const RenderObjClass *root = &mesh;
+		while (root->Get_Container() != nullptr)
+		{
+			root = root->Get_Container();
+		}
+		const SphereClass &sphere = root->Get_Bounding_Sphere();
+		W3DShaderManager::gatherPixelLights(sphere.Center.X - sphere.Radius, sphere.Center.Y - sphere.Radius,
+			sphere.Center.X + sphere.Radius, sphere.Center.Y + sphere.Radius, nearby);
+		for (size_t i = 0; i < nearby.size(); i++)
+		{
+			const W3DShaderManager::PixelLight &light = PixelLights[nearby[i]];
+			const Real reach = light.outerRadius + sphere.Radius;
+			if (!light.terrainOnly && light.outerRadius > 0.0f && (light.position - sphere.Center).Length2() < reach * reach)
+			{
+				lights.push_back(nearby[i]);
+			}
+		}
+	}
+	else
+	{
+		const AABoxClass &box = mesh.Get_Bounding_Box();
+		W3DShaderManager::gatherPixelLights(box.Center.X - box.Extent.X, box.Center.Y - box.Extent.Y,
+			box.Center.X + box.Extent.X, box.Center.Y + box.Extent.Y, nearby);
+		for (size_t i = 0; i < nearby.size(); i++)
+		{
+			const W3DShaderManager::PixelLight &light = PixelLights[nearby[i]];
+			const Real dx = max((Real)fabs(light.position.X - box.Center.X) - box.Extent.X, 0.0f);
+			const Real dy = max((Real)fabs(light.position.Y - box.Center.Y) - box.Extent.Y, 0.0f);
+			const Real dz = max((Real)fabs(light.position.Z - box.Center.Z) - box.Extent.Z, 0.0f);
+			if (!light.terrainOnly && light.outerRadius > 0.0f && dx * dx + dy * dy + dz * dz < light.outerRadius * light.outerRadius)
+			{
+				lights.push_back(nearby[i]);
+			}
+		}
+	}
+
+	// A lower index is a more important light, and the first ones share the base pass.
+	std::sort(lights.begin(), lights.end());
+}
+
+// A mesh's polygon groups draw one after another, so its lights are picked once for all of them.
+static const MeshClass *MeshLightsMesh = nullptr;
+static UnsignedInt MeshLightsGeneration = 0;
+static std::vector<Int> MeshLights;
+
+static const std::vector<Int> &Mesh_Lights(MeshClass *mesh)
+{
+	if (mesh == nullptr)
+	{
+		MeshLightsMesh = nullptr;
+		MeshLights.clear();
+	}
+	else if (mesh != MeshLightsMesh || MeshLightsGeneration != PixelLightGeneration)
+	{
+		MeshLightsMesh = mesh;
+		MeshLightsGeneration = PixelLightGeneration;
+		Pick_Mesh_Lights(*mesh, MeshLights);
+	}
+	return MeshLights;
+}
+
+// The draws a mesh with this many lights takes, the base pass and then the extra passes.
+static Int Light_Draws(Int count)
+{
+	const Int extra = max(count - (Int)W3DShaderManager::MAX_UNIT_PIXEL_LIGHTS, 0);
+	return 1 + (extra + SPECULAR_EXTRA_LIGHTS - 1) / SPECULAR_EXTRA_LIGHTS;
+}
+
+// A draw costs as much as shading this many copies of a mesh, which a shared draw shades under every pass.
+static const Int DRAW_COST_IN_COPIES = 4;
+
+// The lights of each mesh of the group being drawn, from GroupLightStarts[i] to the next start. A group drawn
+// in parts hands over its remaining meshes next, which keep the lights picked for them.
+static MeshClass * const *GroupNextMeshes = nullptr;
+static Int GroupNextMesh = 0;
+static Int GroupRemaining = 0;
+static std::vector<Int> GroupLights;
+static std::vector<Int> GroupLightStarts;
+
+// Picks how many of the group's first meshes share one draw, and the lights it takes. Neighbours come next to each
+// other, and the next joins while that costs no more than drawing it alone.
+static Int Size_Light_Group(MeshClass * const *meshes, Int count, std::vector<Int> &lights)
+{
+	Int first = GroupNextMesh;
+	if (meshes != GroupNextMeshes || count != GroupRemaining)
+	{
+		static std::vector<Int> meshLights;
+		GroupLights.clear();
+		GroupLightStarts.clear();
+		for (Int i = 0; i < count; i++)
+		{
+			GroupLightStarts.push_back((Int)GroupLights.size());
+			Pick_Mesh_Lights(*meshes[i], meshLights);
+			GroupLights.insert(GroupLights.end(), meshLights.begin(), meshLights.end());
+		}
+		GroupLightStarts.push_back((Int)GroupLights.size());
+		first = 0;
+	}
+
+	static std::vector<Int> merged;
+	lights.assign(GroupLights.begin() + GroupLightStarts[first], GroupLights.begin() + GroupLightStarts[first + 1]);
+	Int draws = Light_Draws((Int)lights.size());
+	Int taken = 1;
+	while (taken < count)
+	{
+		const Int next = first + taken;
+		merged.clear();
+		std::set_union(lights.begin(), lights.end(), GroupLights.begin() + GroupLightStarts[next],
+			GroupLights.begin() + GroupLightStarts[next + 1], std::back_inserter(merged));
+		const Int mergedDraws = Light_Draws((Int)merged.size());
+		const Int alone = Light_Draws(GroupLightStarts[next + 1] - GroupLightStarts[next]);
+		if (mergedDraws * (DRAW_COST_IN_COPIES + taken + 1) > draws * (DRAW_COST_IN_COPIES + taken) + alone * (DRAW_COST_IN_COPIES + 1))
+		{
+			break;
+		}
+		lights.swap(merged);
+		draws = mergedDraws;
+		taken++;
+	}
+
+	GroupNextMeshes = meshes + taken;
+	GroupNextMesh = first + taken;
+	GroupRemaining = count - taken;
+	return taken;
+}
+
 #endif	// BUILD_WITH_D3D9
 
 ///Adds the specular pass to one mesh, with that mesh's own texture on stage 0.
@@ -3298,11 +3457,13 @@ class W3DSpecularMaterialPassClass : public MaterialPassClass
 {
 public:
 
-	W3DSpecularMaterialPassClass(const MaterialPassClass *key = nullptr, Bool receivesShadow = FALSE) : m_key(key != nullptr ? key : this)
+	W3DSpecularMaterialPassClass(const MaterialPassClass *key = nullptr, Bool receivesShadow = FALSE, Bool lightsOnly = FALSE, Bool perMesh = FALSE)
+		: m_key(key != nullptr ? key : this)
 	{
 		m_lights.count = 0;
-		m_lights.lightsOnly = FALSE;
+		m_lights.lightsOnly = lightsOnly;
 		m_lights.receivesShadow = receivesShadow;
+		m_lights.perMesh = perMesh;
 		Enable_On_Sorted_Meshes(false);
 	}
 
@@ -3343,11 +3504,29 @@ public:
 		TextureClass *texture = (category != nullptr) ? category->Peek_Texture(0) : nullptr;
 #if defined(BUILD_WITH_D3D9)
 		specularShader.setTexture(texture, renderer->Get_Mesh_Model_Class(), mesh != nullptr ? &mesh->Get_Bounding_Box() : nullptr,
-			mesh == nullptr || !mesh->Is_Emission_Disabled(), category != nullptr ? (VertexMaterialClass *)category->Peek_Material() : nullptr);
+			mesh == nullptr || !mesh->Is_Emission_Disabled(), category != nullptr ? (VertexMaterialClass *)category->Peek_Material() : nullptr,
+			m_lights.perMesh ? &Mesh_Lights(mesh) : nullptr);
 #else
 		DX8Wrapper::Set_Texture(0, texture);
 #endif
 	}
+
+#if defined(BUILD_WITH_D3D9)
+	// Copies sharing the pass draw together under every light reaching any of them, as Size_Light_Group splits them.
+	virtual int Install_Instance_Materials(DX8PolygonRendererClass *renderer, MeshClass * const *meshes, int count) const override
+	{
+		if (!m_lights.perMesh)
+		{
+			return MaterialPassClass::Install_Instance_Materials(renderer, meshes, count);
+		}
+		static std::vector<Int> lights;
+		const Int taken = Size_Light_Group(meshes, count, lights);
+		DX8TextureCategoryClass *category = renderer->Get_Texture_Category();
+		specularShader.setTexture(category != nullptr ? category->Peek_Texture(0) : nullptr, renderer->Get_Mesh_Model_Class(), nullptr, TRUE,
+			category != nullptr ? (VertexMaterialClass *)category->Peek_Material() : nullptr, &lights);
+		return taken;
+	}
+#endif
 
 private:
 
@@ -3359,6 +3538,10 @@ static W3DSpecularMaterialPassClass SpecularMaterialPass;
 
 // Draws as the shared pass does, so instancing takes it as that pass, while doing the shadow receiver's work too.
 static W3DSpecularMaterialPassClass SpecularReceiveMaterialPass(&SpecularMaterialPass, TRUE);
+
+// Lit objects share these, so copies of a mesh in different objects still draw as one instanced group.
+static W3DSpecularMaterialPassClass SpecularLitMaterialPass(&SpecularMaterialPass, FALSE, FALSE, TRUE);
+static W3DSpecularMaterialPassClass SpecularLitLightsOnlyMaterialPass(&SpecularMaterialPass, FALSE, TRUE, TRUE);
 
 // Passes carrying one object's lights, handed out again from the start each frame. A pass stays
 // valid until the render that took it has flushed.
@@ -3393,6 +3576,7 @@ void W3DShaderManager::setPixelLights(const PixelLight *lights, Int count)
 {
 	PixelLightCount = count;
 	PixelLights.resize(count);
+	PixelLightGeneration++;
 #if defined(BUILD_WITH_D3D9)
 	PixelLightRectGeneration++;
 #endif
@@ -3462,7 +3646,7 @@ void W3DShaderManager::gatherPixelLights(Real minX, Real minY, Real maxX, Real m
 
 void W3DShaderManager::setDrawPixelLights(const Int *indices, Int count)
 {
-	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, nullptr);
+	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, 0, nullptr);
 	if (DrawLitShader == 0)
 	{
 		return;
@@ -3492,7 +3676,7 @@ void W3DShaderManager::setDrawPixelLights(const Int *indices, Int count)
 	const Int registers = Pack_Pixel_Lights(constants, MAX_PIXEL_LIGHTS, indices, count, nullptr);
 	DX8Wrapper::Set_Pixel_Shader_Constant(GROUND_POINT_LIGHT_REGISTER, constants, registers);
 	DX8Wrapper::Set_Pixel_Shader(DrawLitShader);
-	Set_Additional_Pixel_Lights(DrawLitShader, indices, count, MAX_PIXEL_LIGHTS, GROUND_POINT_LIGHT_REGISTER, nullptr);
+	Set_Additional_Pixel_Lights(DrawLitShader, indices, count, MAX_PIXEL_LIGHTS, MAX_PIXEL_LIGHTS, GROUND_POINT_LIGHT_REGISTER, nullptr);
 }
 
 void W3DShaderManager::setTerrainSeabed(TextureClass *classMap, TextureClass *waterMask, TextureClass *painted, const Vector4 *constants)
@@ -3513,7 +3697,7 @@ Bool W3DShaderManager::supportsTerrainSeabed()
 
 void W3DShaderManager::setDrawTerrain(const Int *indices, Int count, Bool seabed)
 {
-	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, nullptr);
+	Set_Additional_Pixel_Lights(0, nullptr, 0, 0, 0, 0, nullptr);
 	if (seabed && DrawSeabedUnlitShader != 0)
 	{
 		// Point lights for other draws overwrite the seabed's registers, so they go back each draw.
@@ -3524,7 +3708,7 @@ void W3DShaderManager::setDrawTerrain(const Int *indices, Int count, Bool seabed
 			const Int registers = Pack_Pixel_Lights(constants, SEABED_PIXEL_LIGHTS, indices, count, nullptr);
 			DX8Wrapper::Set_Pixel_Shader_Constant(GROUND_POINT_LIGHT_REGISTER, constants, registers);
 			DX8Wrapper::Set_Pixel_Shader(DrawSeabedLitShader);
-			Set_Additional_Pixel_Lights(DrawSeabedLitShader, indices, count, SEABED_PIXEL_LIGHTS, GROUND_POINT_LIGHT_REGISTER, nullptr);
+			Set_Additional_Pixel_Lights(DrawSeabedLitShader, indices, count, SEABED_PIXEL_LIGHTS, SEABED_PIXEL_LIGHTS, GROUND_POINT_LIGHT_REGISTER, nullptr);
 		}
 		else
 		{
@@ -3783,6 +3967,13 @@ MaterialPassClass *W3DShaderManager::getSpecularPass(const Int *lights, Int ligh
 
 	// The lit shaders have no constants left for the receiver's work.
 	receivesShadow = FALSE;
+#if defined(RTS_ZEROHOUR) && defined(BUILD_WITH_D3D9)
+	// Every light reaching an object draws, so each mesh can pick its own at draw time.
+	if (TheGlobalData->m_usePathTracing)
+	{
+		return lightsOnly ? &SpecularLitLightsOnlyMaterialPass : &SpecularLitMaterialPass;
+	}
+#endif
 	if (ObjectSpecularPassesUsed == ObjectSpecularPasses.size())
 	{
 		ObjectSpecularPasses.push_back(NEW_REF(W3DSpecularMaterialPassClass, ()));
