@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Include healing and cleanup units in army selection
+
+Select Army includes mobile support units carrying healing or hazard-cleanup weapons. Worker, harvester, hacker and building exclusions are preserved. Repeated army selection uses the same filter.
