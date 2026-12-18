@@ -3235,10 +3235,12 @@ void AIGroup::groupAutoFill( Bool isWaypoint, CommandSourceType cmdSource )
 	// One range query per container, centred on it, so each fills from the troops nearest to
 	// itself rather than from wherever the first container happened to be standing.
 	const Player *owner = candidates[0].transport->getControllingPlayer();
+	std::set<ObjectID> recruited;
 
 	for( Int ci = 0; ci < (Int)candidates.size(); ++ci )
 	{
 		SmartGarrisonCandidate &cand = candidates[ci];
+		Bool stoppedCarrier = FALSE;
 		if( cand.remaining <= 0 )
 			continue;
 
@@ -3291,7 +3293,27 @@ void AIGroup::groupAutoFill( Bool isWaypoint, CommandSourceType cmdSource )
 			if( !contain->isValidContainerFor( o, TRUE ) )
 				continue;
 
-			cand.remaining -= cost;
+            Object *boarding = ai->getEnterTarget();
+            if ((boarding && boarding != cand.transport) || !recruited.insert(o->getID()).second)
+            {
+                continue;
+            }
+            if (!isWaypoint && cmdSource == CMD_FROM_PLAYER && !stoppedCarrier && cand.transport->getAI())
+            {
+                TheCommandSequence->clearObjectCommand(cand.transport);
+                cand.transport->getAI()->aiIdle(cmdSource);
+                stoppedCarrier = TRUE;
+            }
+            // TheSuperHackers @bugfix Count existing boarders without restarting their approach.
+            cand.remaining -= cost;
+            if (boarding == cand.transport)
+            {
+                continue;
+            }
+            if (!isWaypoint && cmdSource == CMD_FROM_PLAYER)
+            {
+                TheCommandSequence->clearObjectCommand(o);
+            }
 			ai->aiEnter( cand.transport, cmdSource );
 		}
 	}
