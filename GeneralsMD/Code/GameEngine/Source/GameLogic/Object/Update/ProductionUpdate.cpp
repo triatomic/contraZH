@@ -647,6 +647,106 @@ void ProductionUpdate::onCapture( Player *oldOwner, Player *newOwner )
 //-------------------------------------------------------------------------------------------------
 /** Update the door behavior */
 //-------------------------------------------------------------------------------------------------
+
+Int ProductionUpdate::getRemainingProductionFrames(const ProductionEntry *entry, Real *percentComplete) const
+{
+    if (!entry || !getObject()->getControllingPlayer())
+    {
+        if (percentComplete)
+        {
+            *percentComplete = 0.0f;
+        }
+        return -1;
+    }
+    Player *player = getObject()->getControllingPlayer();
+    const Bool unit = entry->m_type == PRODUCTION_UNIT;
+    const Int buildFrames = unit ? entry->m_objectToProduce->calcTimeToBuild(player) :
+        entry->m_upgradeToResearch->calcTimeToBuild(player);
+    const Int buildRemaining = __max(0, buildFrames - entry->m_framesUnderConstruction);
+    const ProductionUpdateModuleData *data = getProductionUpdateModuleData();
+    const ExitInterface *exit = unit ? getObject()->getObjectExitInterface() : nullptr;
+    Int remaining = buildRemaining;
+    Int doorDuration = 0;
+    if (exit)
+    {
+        const Int exitDelay = __max(0, exit->getProductionExitDelayFrames());
+        remaining = __max(remaining, exitDelay);
+        ExitDoorType doorIndex = entry->getExitDoor();
+        if (doorIndex == DOOR_NONE_AVAILABLE && entry->m_objectToProduce->isKindOf(KINDOF_PRODUCED_AT_HELIPAD))
+        {
+            for (BehaviorModule *const *module = getObject()->getBehaviorModules(); *module; ++module)
+            {
+                if ((*module)->getParkingPlaceBehaviorInterface())
+                {
+                    doorIndex = DOOR_NONE_NEEDED;
+                    break;
+                }
+            }
+        }
+        if (doorIndex != DOOR_NONE_NEEDED && data->m_numDoorAnimations > 0)
+        {
+            doorDuration = (Int)data->m_doorOpeningTime + 1;
+            if (doorIndex == DOOR_NONE_AVAILABLE && data->m_numDoorAnimations == 1)
+            {
+                doorIndex = DOOR_1;
+            }
+            Int doorRemaining = doorDuration;
+            if (doorIndex >= DOOR_1 && doorIndex < DOOR_COUNT_MAX)
+            {
+                const DoorInfo &door = m_doors[doorIndex];
+                const UnsignedInt now = TheGameLogic->getFrame();
+                if (door.m_doorOpenedFrame)
+                {
+                    const Int opening = __max(0, doorDuration - (Int)(now - door.m_doorOpenedFrame));
+                    if (remaining < opening)
+                    {
+                        doorRemaining = opening - remaining;
+                    }
+                    else if (door.m_holdOpen || remaining < opening + (Int)data->m_doorWaitOpenTime +
+                        (Int)data->m_doorClosingTime + 2)
+                    {
+                        doorRemaining = 0;
+                    }
+                }
+                else if (door.m_doorWaitOpenFrame)
+                {
+                    const Int closesIn = (Int)data->m_doorWaitOpenTime + (Int)data->m_doorClosingTime +
+                        2 - (Int)(now - door.m_doorWaitOpenFrame);
+                    if (door.m_holdOpen || remaining < closesIn)
+                    {
+                        doorRemaining = 0;
+                    }
+                }
+                else if (door.m_doorClosedFrame)
+                {
+                    const Int closesIn = (Int)data->m_doorClosingTime + 1 - (Int)(now - door.m_doorClosedFrame);
+                    if (remaining < closesIn)
+                    {
+                        doorRemaining = 0;
+                    }
+                }
+            }
+            remaining += doorRemaining;
+        }
+        // A failed reservation has no reliable duration until an exit becomes available.
+        if (buildRemaining == 0 && entry->getExitDoor() == DOOR_NONE_AVAILABLE && exitDelay == 0)
+        {
+            if (percentComplete)
+            {
+                *percentComplete = 99.0f;
+            }
+            return -1;
+        }
+    }
+    remaining = __max(1, remaining);
+    if (percentComplete)
+    {
+        const Int total = __max(1, buildFrames + doorDuration);
+        *percentComplete = __max(0.0f, __min(99.9f, 100.0f * (1.0f - (Real)remaining / total)));
+    }
+    return remaining;
+}
+
 void ProductionUpdate::updateDoors()
 {
 	const ProductionUpdateModuleData *d = getProductionUpdateModuleData();
