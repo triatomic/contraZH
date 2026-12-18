@@ -285,6 +285,9 @@ public:
 	Int m_voiceIndicatorMode;				///< holds a VoiceIndicatorMode
 	Int m_actionLineMode;						///< holds an ActionLineMode
 	Bool m_doubleClickAttackMove;
+	Bool m_smartAttackMove;
+	Real m_smartAttackCursorRadius;
+	Real m_attackMoveAcquireRadius;
 	Bool m_facingDrag;
 	Bool m_rightMouseAlwaysScrolls;
 	Int m_jpegQuality; // TheSuperHackers @feature Quality for JPEG screenshots.

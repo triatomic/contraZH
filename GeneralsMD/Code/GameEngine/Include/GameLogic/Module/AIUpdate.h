@@ -654,7 +654,7 @@ public:
 	///< States should call this with calledByAI set true to prevent them from checking every frame
 	///< States that are doing idle checks should call with calledDuringIdle set true so that they check their
 
-	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret = nullptr );
+	Object *getNextMoodTarget( Bool calledByAI, Bool calledDuringIdle, const TurretAI *scanningTurret = nullptr, const Coord3D *attackDestination = nullptr );
 	Object *getHigherPriorityAircraft(const Object *groundTarget);
 	UnsignedInt getNextMoodCheckTime() const { return m_nextMoodCheckTime; }
 
