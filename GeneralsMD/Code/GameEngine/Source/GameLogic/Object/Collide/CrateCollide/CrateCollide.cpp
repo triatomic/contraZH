@@ -151,6 +151,11 @@ void CrateCollide::onCollide( Object *other, const Coord3D *, const Coord3D * )
 //-------------------------------------------------------------------------------------------------
 Bool CrateCollide::isValidToExecute( const Object *other ) const
 {
+	return isValidPickup(other, FALSE);
+}
+
+Bool CrateCollide::isValidPickup(const Object *other, Bool ignoreHeight) const
+{
 	//The ground never picks up a crate
 	if( other == nullptr )
 		return FALSE;
@@ -175,7 +180,7 @@ Bool CrateCollide::isValidToExecute( const Object *other ) const
 		return FALSE;
 
 	// crates cannot be claimed while in the air, except by buildings
-	if( getObject()->isAboveTerrain() && !(validBuildingAttempt || md->m_isAllowPickAboveTerrain))
+	if( !ignoreHeight && getObject()->isAboveTerrain() && !(validBuildingAttempt || md->m_isAllowPickAboveTerrain))
 		return FALSE;
 
 	// TheSuperHackers @bugfix Stubbjax 09/02/2026 Prevent the crate from being collected multiple times in a single frame.
