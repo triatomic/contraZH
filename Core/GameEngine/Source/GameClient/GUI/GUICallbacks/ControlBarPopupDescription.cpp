@@ -91,6 +91,9 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#ifdef RTS_ZEROHOUR
+#include "GameLogic/Module/SpecialAbilityUpdate.h"
+#endif
 #include "GameLogic/ScriptEngine.h"
 #include "Common/SpecialPower.h"
 
@@ -350,6 +353,40 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
 
 			Drawable *draw = TheInGameUI->getFirstSelectedDrawable();
 			Object *selectedObject = draw ? draw->getObject() : nullptr;
+
+#ifdef RTS_ZEROHOUR
+            const SpecialPowerTemplate *power = commandButton->getSpecialPowerTemplate();
+            if (selectedObject && power && strstr(power->getName().str(), "RemoteCharges"))
+            {
+                const ModuleInfo &behaviors = selectedObject->getTemplate()->getBehaviorModuleInfo();
+                for (Int index = 0; index < behaviors.getCount(); ++index)
+                {
+                    const auto *ability = dynamic_cast<const SpecialAbilityUpdateModuleData *>(behaviors.getNthData(index));
+                    if (!ability || ability->m_specialPowerTemplate != power || ability->m_maxSpecialObjects != 1)
+                        continue;
+
+                    Bool translated = FALSE;
+                    UnicodeString placement = TheGameText->fetch("TOOLTIP:RemoteChargePlacementTime", &translated);
+                    if (translated)
+                    {
+                        UnicodeString duration;
+                        duration.format(placement, (ability->m_preparationFrames + ability->m_unpackTime) / (Real)LOGICFRAMES_PER_SECOND);
+                        descrip.concat(L"\n");
+                        descrip.concat(duration);
+                    }
+                    if (power->getReloadTime() == 0)
+                    {
+                        UnicodeString cooldown = TheGameText->fetch("TOOLTIP:RemoteChargeNoCooldown", &translated);
+                        if (translated)
+                        {
+                            descrip.concat(L"\n");
+                            descrip.concat(cooldown);
+                        }
+                    }
+                    break;
+                }
+            }
+#endif
 
 			//For Specialpowers with cost, add text to the tooltip
 			if (commandButton->getCommandType() == GUI_COMMAND_SPECIAL_POWER ||
