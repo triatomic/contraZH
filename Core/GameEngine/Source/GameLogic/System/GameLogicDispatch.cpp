@@ -519,6 +519,26 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			onEndPathBuild(msg);
 			break;
 		}
+#ifdef RTS_ZEROHOUR
+		case GameMessage::MSG_WORKER_ENTER_TUNNEL:
+		{
+			if (msg->getArgumentCount() != 2 || msg->getArgumentDataType(0) != ARGUMENTDATATYPE_OBJECTID ||
+				msg->getArgumentDataType(1) != ARGUMENTDATATYPE_OBJECTID)
+				break;
+			Object *worker = findObjectByID(msg->getArgument(0)->objectID);
+			Object *tunnel = findObjectByID(msg->getArgument(1)->objectID);
+			if (worker && tunnel && worker->getControllingPlayer() == msgPlayer && worker->getAI() &&
+				worker->isKindOf(KINDOF_DOZER) && worker->isKindOf(KINDOF_INFANTRY) &&
+				tunnel->getContain() && tunnel->getContain()->isTunnelContain() &&
+				worker->getRelationship(tunnel) == ALLIES &&
+				TheActionManager->canEnterObject(worker, tunnel, CMD_FROM_PLAYER, CHECK_CAPACITY))
+			{
+				TheCommandSequence->clearObjectCommand(worker);
+				worker->getAI()->aiEnter(tunnel, CMD_FROM_PLAYER);
+			}
+			break;
+		}
+#endif
 		case GameMessage::MSG_SET_RALLY_POINT:
 		{
 			onSetRallyPoint(msg);
