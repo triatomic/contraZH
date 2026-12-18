@@ -1104,6 +1104,10 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 /// -----------------------------------------------------------------------------------------------
 Real GameEngine::getLogicFrameProgress() const
 {
+	if (TheNetwork != nullptr)
+	{
+		return TheFramePacer->getLogicFramePhase();
+	}
 	return m_logicFrameProgress;
 }
 
