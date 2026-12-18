@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show remaining construction seconds while Alt is held
+
+Holding Alt adds a remaining-time estimate beside the construction percentage on owned buildings. It uses the active builders’ rates and keeps the last measured rate when work stops. Before the first builder arrives it uses the configured build duration.
