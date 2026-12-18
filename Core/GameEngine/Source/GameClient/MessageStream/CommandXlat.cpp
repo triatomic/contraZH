@@ -5422,7 +5422,11 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
 				ThePlayerList->getLocalPlayer()->getAcademyStats()->recordDoubleClickAttackMoveOrderGiven();
 
+#ifdef RTS_ZEROHOUR
+        TheInGameUI->showGuardConfirmation(pos);
+#else
         TheInGameUI->triggerDoubleClickAttackMoveGuardHint();
+#endif
 
 				break;
 			}
@@ -5498,7 +5502,11 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 
 				ThePlayerList->getLocalPlayer()->getAcademyStats()->recordDoubleClickAttackMoveOrderGiven();
 
+#ifdef RTS_ZEROHOUR
+        TheInGameUI->showGuardConfirmation(pos);
+#else
         TheInGameUI->triggerDoubleClickAttackMoveGuardHint();
+#endif
 
 				break;
 			}
