@@ -1055,6 +1055,37 @@ Bool GameClient::switchTimeOfDay( TimeOfDay tod )
 }
 
 //-------------------------------------------------------------------------------------------------
+/** Change the weather of the running game, which swaps the snow models and the snowfall. */
+//-------------------------------------------------------------------------------------------------
+Bool GameClient::switchWeather( Weather weather, Bool snowfall )
+{
+
+	if( weather < WEATHER_NORMAL || weather >= WEATHER_COUNT )
+	{
+		return FALSE;
+	}
+
+	TheWritableGlobalData->m_weather = weather;
+
+	for( Drawable *draw = firstDrawable(); draw; draw = draw->getNextDrawable() )
+	{
+		ModelConditionFlags flags = draw->getModelConditionFlags();
+		flags.set( MODELCONDITION_SNOW, weather == WEATHER_SNOWY ? 1 : 0 );
+		draw->replaceModelConditionFlags( flags );
+	}
+
+	if( TheSnowManager )
+	{
+		// Normal weather also hides the snow the map itself defines.
+		TheSnowManager->setForced( snowfall );
+		TheSnowManager->setVisible( snowfall || weather == WEATHER_SNOWY );
+	}
+
+	return TRUE;
+
+}
+
+//-------------------------------------------------------------------------------------------------
 void GameClient::assignSelectedDrawablesToGroup( Int group )
 {
 /*

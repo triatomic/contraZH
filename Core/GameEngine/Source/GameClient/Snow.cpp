@@ -39,6 +39,7 @@ SnowManager::SnowManager()
 	m_time = 0;
 	m_velocity = 1;
 	m_isVisible = TRUE;	//default to showing if it's enabled via INI.
+	m_isForced = FALSE;
 }
 
 void SnowManager::init()
@@ -85,9 +86,20 @@ void SnowManager::setVisible(Bool showWeather)
 	m_isVisible = showWeather;
 }
 
+void SnowManager::setForced(Bool forceSnow)
+{
+	m_isForced = forceSnow;
+}
+
+Bool SnowManager::isSnowEnabled() const
+{
+	return TheWeatherSetting->m_snowEnabled || m_isForced;
+}
+
 void SnowManager::reset()
 {
 	m_isVisible = TRUE;	//default to showing if it's enabled via INI.
+	m_isForced = FALSE;
 }
 
 SnowManager::~SnowManager()

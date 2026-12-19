@@ -132,6 +132,7 @@ public:
 
 	virtual void setTimeOfDay( TimeOfDay tod );													///< Tell all the drawables what time of day it is now
 	Bool switchTimeOfDay( TimeOfDay tod );															///< Change the time of day of the running game and refresh everything that depends on it
+	Bool switchWeather( Weather weather, Bool snowfall );								///< Change the weather of the running game, with or without falling snow
 
 	virtual void selectDrawablesInGroup( Int group );									///< select all drawables belong to the specifies group
 	virtual void assignSelectedDrawablesToGroup( Int group );						///< assign all selected drawables to the specified group

@@ -74,7 +74,7 @@ Bool W3DSnowManager::ReAcquireResources()
 {
 	ReleaseResources();
 
-	if (!TheWeatherSetting->m_snowEnabled)
+	if (!isSnowEnabled())
 		return TRUE;	//no need for resources if snow is disabled.
 
 	if (TheWeatherSetting->m_usePointSprites && Renderer::Supports_Point_Sprites())
@@ -324,7 +324,7 @@ flush_particles:
 
 void W3DSnowManager::render(RenderInfoClass &rinfo)
 {
-	if (!TheWeatherSetting->m_snowEnabled || !m_isVisible)
+	if (!isSnowEnabled() || !m_isVisible)
 		return;
 
 	Int usePointSprites = Renderer::Supports_Point_Sprites() && TheWeatherSetting->m_usePointSprites;

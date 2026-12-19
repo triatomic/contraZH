@@ -116,6 +116,8 @@ Set the value beside a cheat, then click its Run box.
 | Add salvage tier to selection | Tiers, default 1 | Raises the crate upgrade tier of selected salvagers, between 0 and 2. A negative number lowers it. |
 | Add health to selection | Health, default 100000 | Raises maximum and current health. A negative number deals that much damage. |
 | Production speed multiplier | Multiplier, default 5 | Sets the local player's build speed. 1 restores the normal speed. |
+| Time of day | Morning, Afternoon, Evening or Night | Relights the terrain, water and shadows and swaps models to their day or night state. |
+| Weather | Normal, Snowy or Snowy with snowfall | Swaps models to their plain or snow state. Snowy with snowfall also makes snow fall on a map that defines none. |
 
 The cheats without a value run when clicked:
 
@@ -134,6 +136,11 @@ cheats disabled.
 * Typed values hold up to nine characters. A zero or empty value is refused, and rank and
 production speed need a positive number.
 * Clicking the panel keeps the current selection, so select the objects before opening the tab.
+* The Time of day and Weather lists start on the map's own values, and the next map load restores them.
+* Weather changes models and snowfall only. Terrain textures, trees and props keep the look the map
+loaded with, and Normal also hides the snowfall the map itself defines.
+* Saved games do not keep the Time of day and Weather cheats. Loading one puts back the map's
+lighting and snowfall while units keep the night or snow models they were saved with.
 
 ## Debug name overlays
 

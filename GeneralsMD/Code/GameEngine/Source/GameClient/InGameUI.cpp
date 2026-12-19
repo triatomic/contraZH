@@ -1565,6 +1565,8 @@ enum DebugCheatID
 	DEBUG_CHEAT_ADD_SALVAGE,
 	DEBUG_CHEAT_ADD_HEALTH,
 	DEBUG_CHEAT_PRODUCTION_SPEED,
+	DEBUG_CHEAT_TIME_OF_DAY,
+	DEBUG_CHEAT_WEATHER,
 	DEBUG_CHEAT_VALUE_COUNT,
 
 	DEBUG_CHEAT_READY_TIMERS = DEBUG_CHEAT_VALUE_COUNT,
@@ -1593,6 +1595,8 @@ const DebugCheat DebugCheats[] =
 	{ L"Add salvage tier to selection", L"1" },
 	{ L"Add health to selection", L"100000" },
 	{ L"Production speed multiplier", L"5" },
+	{ L"Time of day", nullptr },
+	{ L"Weather", nullptr },
 	{ L"Ready special powers", nullptr },
 	{ L"Ignore prerequisites", nullptr },
 	{ L"Infinite power", nullptr },
@@ -1604,6 +1608,12 @@ const DebugCheat DebugCheats[] =
 
 // In ChatCommand::OwnerTarget order.
 const wchar_t *DebugCheatOwnerNames[] = { L"Enemies", L"Neutral", L"Allies", L"Self" };
+
+// In TimeOfDay order, from TIME_OF_DAY_FIRST.
+const wchar_t *DebugCheatTimeOfDayNames[] = { L"Morning", L"Afternoon", L"Evening", L"Night" };
+
+// In Weather order; the last entry is snowy weather with forced snowfall.
+const wchar_t *DebugCheatWeatherNames[] = { L"Normal", L"Snowy", L"Snowy with snowfall" };
 
 const Int DEBUG_CHEAT_ROW_HEIGHT = 26;
 const Int DEBUG_CHEAT_TOP = SHADER_PANEL_HEADER + 6;
@@ -2018,6 +2028,17 @@ Bool canUseDebugCheats()
 	return canSpawnDebugUnit() && !TheGameLogic->isInReplayGame();
 }
 
+GameWindow *createDebugCheatNameCombo(Int y, const wchar_t *const *names, Int count, Int selected, GameFont *font, Int width)
+{
+	GameWindow *combo = createUnitSpawnerCombo(y, count, font, DEBUG_CHEAT_CONTROL_X, width);
+	for (Int i = 0; i < count; ++i)
+	{
+		GadgetComboBoxAddEntry(combo, UnicodeString(names[i]), GameMakeColor(235, 235, 235, 255));
+	}
+	GadgetComboBoxSetSelectedPos(combo, selected);
+	return combo;
+}
+
 void createDebugCheats()
 {
 	if (DebugCheatControls[0] || !ThePlayerList)
@@ -2032,11 +2053,8 @@ void createDebugCheats()
 		const Int y = DEBUG_CHEAT_TOP + i * DEBUG_CHEAT_ROW_HEIGHT;
 		if (i == DEBUG_CHEAT_GIVE_SELECTION)
 		{
-			DebugCheatControls[i] = createUnitSpawnerCombo(y, ARRAY_SIZE(DebugCheatOwnerNames), font, DEBUG_CHEAT_CONTROL_X, width);
-			for (Int owner = 0; owner < ARRAY_SIZE(DebugCheatOwnerNames); ++owner)
-			{
-				GadgetComboBoxAddEntry(DebugCheatControls[i], UnicodeString(DebugCheatOwnerNames[owner]), textColor);
-			}
+			DebugCheatControls[i] = createDebugCheatNameCombo(y, DebugCheatOwnerNames, ARRAY_SIZE(DebugCheatOwnerNames), 0, font, width);
+			continue;
 		}
 		else if (i == DEBUG_CHEAT_CONTROL_PLAYER)
 		{
@@ -2055,6 +2073,18 @@ void createDebugCheats()
 				label.format(L"%d  %ls", slot, name.str());
 				GadgetComboBoxAddEntry(DebugCheatControls[i], label, textColor);
 			}
+		}
+		else if (i == DEBUG_CHEAT_TIME_OF_DAY)
+		{
+			DebugCheatControls[i] = createDebugCheatNameCombo(y, DebugCheatTimeOfDayNames, ARRAY_SIZE(DebugCheatTimeOfDayNames),
+				TheGlobalData->m_timeOfDay - TIME_OF_DAY_FIRST, font, width);
+			continue;
+		}
+		else if (i == DEBUG_CHEAT_WEATHER)
+		{
+			DebugCheatControls[i] = createDebugCheatNameCombo(y, DebugCheatWeatherNames, ARRAY_SIZE(DebugCheatWeatherNames),
+				TheGlobalData->m_weather, font, width);
+			continue;
 		}
 		else
 		{
@@ -2076,6 +2106,8 @@ void createDebugCheats()
 			GadgetComboBoxSetSelectedPos(DebugCheatControls[i], 0);
 		}
 	}
+	DebugCheatControls[DEBUG_CHEAT_WEATHER]->winBringToTop();
+	DebugCheatControls[DEBUG_CHEAT_TIME_OF_DAY]->winBringToTop();
 	DebugCheatControls[DEBUG_CHEAT_CONTROL_PLAYER]->winBringToTop();
 	DebugCheatControls[DEBUG_CHEAT_GIVE_SELECTION]->winBringToTop();
 }
@@ -2138,6 +2170,18 @@ void runDebugCheat(Int id)
 		case DEBUG_CHEAT_PRODUCTION_SPEED:
 			command.setProductionSpeedMultiplier((Real)value);
 			break;
+		case DEBUG_CHEAT_TIME_OF_DAY:
+			if (TheGameClient->switchTimeOfDay((TimeOfDay)(TIME_OF_DAY_FIRST + choice)))
+			{
+				TheInGameUI->message(UnicodeString(L"Time of day set to %ls"), DebugCheatTimeOfDayNames[choice]);
+			}
+			return;
+		case DEBUG_CHEAT_WEATHER:
+			if (TheGameClient->switchWeather(choice == 0 ? WEATHER_NORMAL : WEATHER_SNOWY, choice == 2))
+			{
+				TheInGameUI->message(UnicodeString(L"Weather set to %ls"), DebugCheatWeatherNames[choice]);
+			}
+			return;
 		case DEBUG_CHEAT_READY_TIMERS:
 			command.setReadyTimers(TRUE);
 			break;
