@@ -39,6 +39,7 @@
 #include "JobSystem.h"
 #include "MaterialViewer/MaterialPanel.h"
 #include "MaterialViewer/MaterialViewerFrame.h"
+#include "../../GameEngine/Include/Common/DedicatedGpuExports.h"
 
 // TheSuperHackers @build Link comctl32 and enable modern visual styles
 #pragma comment(lib, "comctl32.lib")
