@@ -139,6 +139,7 @@ public:
 	virtual void update() override { }
 
 	Bool setTimeOfDay( TimeOfDay tod );		///< Use this function to set the Time of day;
+	Bool useNightModels() const { return m_timeOfDay == TIME_OF_DAY_NIGHT || m_nightModelHolders > 0; }	///< object models show their night look
 
 	static void getDefaultResolution( Int &width, Int &height );	///< the primary desktop mode, or 800x600 when it is unreadable or smaller
 	static void parseGameDataDefinition( INI* ini );
@@ -495,6 +496,7 @@ public:
 	Real m_getHealedAnimationZRisePerSecond;					///< rise animation up while playing
 
 	TimeOfDay	m_timeOfDay;
+	Int m_nightModelHolders;			///< TimeOfDayOverrideUpdate dimmings at full dark, holding night models without a switch
 	Weather m_weather;
 	Bool m_makeTrackMarks;
 	Bool m_hideGarrisonFlags;

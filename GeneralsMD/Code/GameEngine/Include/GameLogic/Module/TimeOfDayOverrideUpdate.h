@@ -105,8 +105,6 @@ public:
 	// LightingModifierContributor
 	virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
 
-	/// Whether object models show their night look, from the world or from a dimmed light at full dark.
-	static Bool useNightModels();
 
 private:
 
@@ -140,6 +138,5 @@ private:
 	RGBColor m_lightTarget;					///< target light over the map's light per channel, the multiply at full dark
 	Bool m_nightModels;							///< we hold the object models at their night look
 
-	static Int s_nightModelHolders;
 	static std::vector<const TimeOfDayOverrideUpdate*> s_lightHolders;
 };

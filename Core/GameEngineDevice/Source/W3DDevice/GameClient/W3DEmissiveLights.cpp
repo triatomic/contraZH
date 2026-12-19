@@ -613,7 +613,7 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 		return;
 	}
 	const Matrix3D &transform = object.Get_Transform();
-	const Real maskIntensity = !TheGlobalData->m_useSpecular ? 0.0f : TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT
+	const Real maskIntensity = !TheGlobalData->m_useSpecular ? 0.0f : TheGlobalData->useNightModels()
 		? TheGlobalData->m_unitEmissiveNightIntensity : TheGlobalData->m_unitEmissiveIntensity;
 
 	// A mesh that stands still hands over the clusters of its last frame, so only moving ones walk their samples.

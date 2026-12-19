@@ -1578,7 +1578,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		W3DShaderManager::setTerrainGlint(TheGlobalData->m_useSpecular, TheGlobalData->m_terrainGlintIntensity,
 			TheGlobalData->m_terrainGlintGloss, TheGlobalData->m_terrainGlintAlbedo);
 		// Glow masks ride the specular pass, so turning highlights off drops them rather than keeping the pass alive.
-		W3DShaderManager::setEmissive(!TheGlobalData->m_useSpecular ? 0.0f : TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT
+		W3DShaderManager::setEmissive(!TheGlobalData->m_useSpecular ? 0.0f : TheGlobalData->useNightModels()
 			? TheGlobalData->m_unitEmissiveNightIntensity : TheGlobalData->m_unitEmissiveIntensity);
 
 		// Sampled rather than every frame, so a whole match stays readable.

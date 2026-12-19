@@ -33,7 +33,6 @@
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Module/TimeOfDayOverrideUpdate.h"
 
-Int TimeOfDayOverrideUpdate::s_nightModelHolders = 0;
 std::vector<const TimeOfDayOverrideUpdate*> TimeOfDayOverrideUpdate::s_lightHolders;
 
 //-------------------------------------------------------------------------------------------------
@@ -64,7 +63,7 @@ TimeOfDayOverrideUpdate::~TimeOfDayOverrideUpdate()
 	// The drawables may already be gone, so only the count is put back here.
 	if( m_nightModels )
 	{
-		--s_nightModelHolders;
+		--TheWritableGlobalData->m_nightModelHolders;
 	}
 
 	stopLight();
@@ -343,12 +342,6 @@ void TimeOfDayOverrideUpdate::getLightingContribution( RGBColor& outMul, RGBColo
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool TimeOfDayOverrideUpdate::useNightModels()
-{
-	return TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT || s_nightModelHolders > 0;
-}
-
-//-------------------------------------------------------------------------------------------------
 void TimeOfDayOverrideUpdate::setNightModels( Bool on )
 {
 	if( m_nightModels == on || getTimeOfDayOverrideUpdateModuleData()->m_targetTimeOfDay != TIME_OF_DAY_NIGHT )
@@ -357,10 +350,10 @@ void TimeOfDayOverrideUpdate::setNightModels( Bool on )
 	}
 
 	m_nightModels = on;
-	s_nightModelHolders += on ? 1 : -1;
+	TheWritableGlobalData->m_nightModelHolders += on ? 1 : -1;
 
 	// Only the first to take hold and the last to let go change what the models show.
-	if( s_nightModelHolders == ( on ? 1 : 0 ) )
+	if( TheGlobalData->m_nightModelHolders == ( on ? 1 : 0 ) )
 	{
 		refreshNightModels();
 	}
@@ -377,7 +370,7 @@ void TimeOfDayOverrideUpdate::refreshNightModels()
 	ModelConditionFlags night;
 	ModelConditionFlags none;
 	night.set( MODELCONDITION_NIGHT );
-	const Bool useNight = useNightModels();
+	const Bool useNight = TheGlobalData->useNightModels();
 
 	for( Drawable *draw = TheGameClient->firstDrawable(); draw; draw = draw->getNextDrawable() )
 	{

@@ -1388,6 +1388,7 @@ GlobalData::GlobalData()
 	m_maxTankTrackFadeDelay=300000;
 
 	m_timeOfDay = TIME_OF_DAY_AFTERNOON;
+	m_nightModelHolders = 0;
 	m_weather = WEATHER_NORMAL;
 	m_makeTrackMarks = FALSE;
 	m_hideGarrisonFlags = FALSE;

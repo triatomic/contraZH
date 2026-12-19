@@ -105,7 +105,6 @@
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
-#include "GameLogic/Module/TimeOfDayOverrideUpdate.h"
 #include "GameLogic/Module/StatusDamageHelper.h"
 #include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/Module/SubdualDamageHelper.h"
@@ -3508,7 +3507,7 @@ void Object::friend_bindToDrawable( Drawable *draw )
 		{
 			if (TheGlobalData->m_forceModelsToFollowTimeOfDay)
 			{
-				set.set(MODELCONDITION_NIGHT, TimeOfDayOverrideUpdate::useNightModels() ? 1 : 0);
+				set.set(MODELCONDITION_NIGHT, TheGlobalData->useNightModels() ? 1 : 0);
 			}
 
 			if (TheGlobalData->m_forceModelsToFollowWeather)
