@@ -1233,19 +1233,21 @@ switched to.)
 back. Any other value reverts after that long. Ignored with `ActivateOnCreate`.)
 * `ActivateOnCreate = No` - (Yes switches on creation and reverts on death, instead of on a special
 power.)
-* `FadeTime = 0` - (In milliseconds. The map light dims toward the target time of day's light over
-this long, and the switch lands on the last frame. Going back, the switch lands first and the light
-rises over the same time. `0` switches at once both ways. Uses the same lighting modifier as the
-tornado's `MapLight`.)
+* `FadeTime = 0` - (In milliseconds. `0` makes a real switch, at once. Any other value never
+switches: the map light dims toward the target time of day's light over this long and holds there.
+With `TimeOfDay = NIGHT` the night models swap in at full dark and swap back as the light starts to
+rise. Uses the same lighting modifier as the tornado's `MapLight`.)
 
-A real time of day change: the map's night lighting, night model variants, ambient sounds, sky,
-water and player indicator colours all come with it.
+A real switch is a full time of day change: the map's night lighting, night model variants, ambient
+sounds, sky, water and player indicator colours all come with it. A `FadeTime` dimming changes only
+the light and the models, so night-only game rules (such as stealth at night) do not apply.
 
 Notes:
 * Without `ActivateOnCreate` the switch lands at **launch**, not impact.
-* With `FadeTime` the switch lands that long later. A timed `Duration` counts from the switch.
-* With `ActivateOnCreate` and a `LifetimeUpdate`, the way back starts early enough to finish as the
-object dies. Without a `LifetimeUpdate` the revert on death is instant.
+* With `FadeTime` a timed `Duration` counts from full dark.
+* With `ActivateOnCreate` and a `LifetimeUpdate`, the light starts rising early enough to be back as
+the object dies. Without a `LifetimeUpdate` the light snaps back on death.
+* Overlapping `FadeTime` dimmings do not stack; the darkest one counts.
 * A map already at `TimeOfDay` is left alone.
 * Global: every player and observer sees it.
 * Overlapping holders share the change; it reverts when the last one lets go.

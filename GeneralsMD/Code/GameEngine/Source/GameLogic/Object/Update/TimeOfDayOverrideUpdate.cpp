@@ -26,11 +26,15 @@
 #include "Common/GlobalData.h"
 #include "Common/SpecialPower.h"
 #include "Common/Xfer.h"
+#include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Module/TimeOfDayOverrideUpdate.h"
+
+Int TimeOfDayOverrideUpdate::s_nightModelHolders = 0;
+std::vector<const TimeOfDayOverrideUpdate*> TimeOfDayOverrideUpdate::s_lightHolders;
 
 //-------------------------------------------------------------------------------------------------
 TimeOfDayOverrideUpdate::TimeOfDayOverrideUpdate( Thing *thing, const ModuleData* moduleData ) : SpecialPowerUpdateModule( thing, moduleData )
@@ -38,10 +42,10 @@ TimeOfDayOverrideUpdate::TimeOfDayOverrideUpdate( Thing *thing, const ModuleData
 	m_activeTimeOfDay = TIME_OF_DAY_INVALID;
 	m_originalTimeOfDay = TIME_OF_DAY_INVALID;
 	m_revertFrame = 0;
-	m_fadeStartFrame = 0;
-	m_fadeWeight = 0.0f;
-	m_fadingBack = FALSE;
-	m_fadeTarget.red = m_fadeTarget.green = m_fadeTarget.blue = 1.0f;
+	m_lightStage = LIGHT_IDLE;
+	m_lightWeight = 0.0f;
+	m_lightTarget.red = m_lightTarget.green = m_lightTarget.blue = 1.0f;
+	m_nightModels = FALSE;
 
 	// An object that brings the night with it has to wake once to do the switch.
 	if( getTimeOfDayOverrideUpdateModuleData()->m_activateOnCreate )
@@ -57,7 +61,13 @@ TimeOfDayOverrideUpdate::TimeOfDayOverrideUpdate( Thing *thing, const ModuleData
 //-------------------------------------------------------------------------------------------------
 TimeOfDayOverrideUpdate::~TimeOfDayOverrideUpdate()
 {
-	GlobalLightingModifierManager::get().unregisterContributor( this );
+	// The drawables may already be gone, so only the count is put back here.
+	if( m_nightModels )
+	{
+		--s_nightModelHolders;
+	}
+
+	stopLight();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -87,34 +97,22 @@ void TimeOfDayOverrideUpdate::activateOverride()
 {
 	const TimeOfDayOverrideUpdateModuleData* d = getTimeOfDayOverrideUpdateModuleData();
 
-	if( m_activeTimeOfDay != TIME_OF_DAY_INVALID )
+	if( d->m_fadeFrames > 0 )
 	{
-		// We are already holding the world at the target, so firing again puts it back.
-		endOverride();
+		activateLight();
 		return;
 	}
-
-	if( m_fadeStartFrame != 0 )
-	{
-		return;
-	}
-
-	if( d->m_fadeFrames > 0 && TheGlobalData->m_timeOfDay != (TimeOfDay)d->m_targetTimeOfDay )
-	{
-		startFade();
-		return;
-	}
-
-	applyOverride();
-}
-
-//-------------------------------------------------------------------------------------------------
-void TimeOfDayOverrideUpdate::applyOverride()
-{
-	const TimeOfDayOverrideUpdateModuleData* d = getTimeOfDayOverrideUpdateModuleData();
 
 	TimeOfDay currentTOD = TheGlobalData->m_timeOfDay;
 	TimeOfDay targetTOD = (TimeOfDay)d->m_targetTimeOfDay;
+
+	if( m_activeTimeOfDay != TIME_OF_DAY_INVALID )
+	{
+		// We are already holding the world at the target, so firing again puts it back.
+		revertOverride();
+		setWakeFrame( getObject(), UPDATE_SLEEP_FOREVER );
+		return;
+	}
 
 	if( currentTOD == targetTOD )
 	{
@@ -149,23 +147,9 @@ void TimeOfDayOverrideUpdate::applyOverride()
 
 	if( d->m_activateOnCreate )
 	{
-		// We hold the night for as long as we live. With a fade and a known death we let go early
-		// enough for the light to be back when we die.
-		static const NameKeyType key_LifetimeUpdate = NAMEKEY( "LifetimeUpdate" );
-		const LifetimeUpdate *lifetime = (const LifetimeUpdate*)getObject()->findUpdateModule( key_LifetimeUpdate );
-
+		// We hold the night for as long as we live, so there is no timer to run.
 		m_revertFrame = 0;
-
-		if( d->m_fadeFrames > 0 && lifetime != nullptr && lifetime->getDieFrame() != 0 )
-		{
-			const UnsignedInt dieFrame = lifetime->getDieFrame();
-			m_revertFrame = __max( dieFrame > d->m_fadeFrames + 1 ? dieFrame - d->m_fadeFrames - 1 : 0u, TheGameLogic->getFrame() + 1 );
-			setWakeFrame( getObject(), UPDATE_SLEEP( m_revertFrame - TheGameLogic->getFrame() ) );
-		}
-		else
-		{
-			setWakeFrame( getObject(), UPDATE_SLEEP_FOREVER );
-		}
+		setWakeFrame( getObject(), UPDATE_SLEEP_FOREVER );
 	}
 	else if( d->m_durationFrames > 0 )
 	{
@@ -181,7 +165,7 @@ void TimeOfDayOverrideUpdate::applyOverride()
 }
 
 //-------------------------------------------------------------------------------------------------
-static Real fadeRatio( Real to, Real from )
+static Real lightRatio( Real to, Real from )
 {
 	if( from < 0.01f )
 	{
@@ -192,74 +176,216 @@ static Real fadeRatio( Real to, Real from )
 }
 
 //-------------------------------------------------------------------------------------------------
-/** The multiply that makes the current light look like the target's, so the switch lands on a
-	* scene that already looks like it. */
+/** With FadeTime the world never switches. The map light dims toward the target's light and holds
+	* there, and the night models swap in at full dark. A real switch also swaps the sky, the water,
+	* the sun's angle and the sounds, which no fade can hide. */
 //-------------------------------------------------------------------------------------------------
-void TimeOfDayOverrideUpdate::computeFadeTarget( TimeOfDay toTimeOfDay )
+void TimeOfDayOverrideUpdate::activateLight()
 {
+	const TimeOfDayOverrideUpdateModuleData* d = getTimeOfDayOverrideUpdateModuleData();
+	const TimeOfDay targetTOD = (TimeOfDay)d->m_targetTimeOfDay;
+
+	if( m_lightStage == LIGHT_FADE_IN || m_lightStage == LIGHT_HOLD )
+	{
+		// Firing again lets go.
+		beginLightFadeOut();
+		return;
+	}
+
+	if( m_lightStage == LIGHT_FADE_OUT )
+	{
+		m_lightStage = LIGHT_FADE_IN;
+		setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
+		return;
+	}
+
+	if( m_lightStage != LIGHT_IDLE || TheGlobalData->m_timeOfDay == targetTOD )
+	{
+		return;
+	}
+
 	const GlobalData::TerrainLighting &from = TheGlobalData->m_terrainLighting[ TheGlobalData->m_timeOfDay ][ 0 ];
-	const GlobalData::TerrainLighting &to = TheGlobalData->m_terrainLighting[ toTimeOfDay ][ 0 ];
+	const GlobalData::TerrainLighting &to = TheGlobalData->m_terrainLighting[ targetTOD ][ 0 ];
+	m_lightTarget.red = lightRatio( to.ambient.red + to.diffuse.red, from.ambient.red + from.diffuse.red );
+	m_lightTarget.green = lightRatio( to.ambient.green + to.diffuse.green, from.ambient.green + from.diffuse.green );
+	m_lightTarget.blue = lightRatio( to.ambient.blue + to.diffuse.blue, from.ambient.blue + from.diffuse.blue );
 
-	m_fadeTarget.red = fadeRatio( to.ambient.red + to.diffuse.red, from.ambient.red + from.diffuse.red );
-	m_fadeTarget.green = fadeRatio( to.ambient.green + to.diffuse.green, from.ambient.green + from.diffuse.green );
-	m_fadeTarget.blue = fadeRatio( to.ambient.blue + to.diffuse.blue, from.ambient.blue + from.diffuse.blue );
-}
+	m_revertFrame = 0;
 
-//-------------------------------------------------------------------------------------------------
-void TimeOfDayOverrideUpdate::startFade()
-{
-	computeFadeTarget( (TimeOfDay)getTimeOfDayOverrideUpdateModuleData()->m_targetTimeOfDay );
-	m_fadingBack = FALSE;
+	if( d->m_activateOnCreate )
+	{
+		// Let go early enough for the light to be back when we die.
+		static const NameKeyType key_LifetimeUpdate = NAMEKEY( "LifetimeUpdate" );
+		const LifetimeUpdate *lifetime = (const LifetimeUpdate*)getObject()->findUpdateModule( key_LifetimeUpdate );
 
-	// Frame 0 marks no fade, so a fade begun on the first frame starts one frame late.
-	m_fadeStartFrame = __max( TheGameLogic->getFrame(), 1u );
-	m_fadeWeight = 0.0f;
+		if( lifetime != nullptr && lifetime->getDieFrame() != 0 )
+		{
+			const UnsignedInt dieFrame = lifetime->getDieFrame();
+			m_revertFrame = __max( dieFrame > d->m_fadeFrames + 1 ? dieFrame - d->m_fadeFrames - 1 : 0u, TheGameLogic->getFrame() + 1 );
+		}
+	}
+
+	m_lightStage = LIGHT_FADE_IN;
+	m_lightWeight = 0.0f;
+	s_lightHolders.push_back( this );
 	GlobalLightingModifierManager::get().registerContributor( this );
 	setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
 }
 
 //-------------------------------------------------------------------------------------------------
-void TimeOfDayOverrideUpdate::stopFade()
+void TimeOfDayOverrideUpdate::beginLightFadeOut()
 {
-	GlobalLightingModifierManager::get().unregisterContributor( this );
-	m_fadeStartFrame = 0;
-	m_fadeWeight = 0.0f;
-	m_fadingBack = FALSE;
+	// The day models come back before the light starts to rise.
+	setNightModels( FALSE );
+	m_lightStage = LIGHT_FADE_OUT;
+	m_revertFrame = 0;
+	setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Let go of the override. With a fade the switch back lands first, under a dimming that keeps the
-	* held light, and the light rises from there. */
+void TimeOfDayOverrideUpdate::stopLight()
+{
+	GlobalLightingModifierManager::get().unregisterContributor( this );
+
+	std::vector<const TimeOfDayOverrideUpdate*>::iterator it = std::find( s_lightHolders.begin(), s_lightHolders.end(), this );
+	if( it != s_lightHolders.end() )
+	{
+		s_lightHolders.erase( it );
+	}
+
+	m_lightWeight = 0.0f;
+}
+
 //-------------------------------------------------------------------------------------------------
-void TimeOfDayOverrideUpdate::endOverride()
+UpdateSleepTime TimeOfDayOverrideUpdate::updateLight()
 {
 	const TimeOfDayOverrideUpdateModuleData* d = getTimeOfDayOverrideUpdateModuleData();
-	const TimeOfDay heldTOD = (TimeOfDay)m_activeTimeOfDay;
+	const UnsignedInt now = TheGameLogic->getFrame();
+	const Real step = 1.0f / (Real)d->m_fadeFrames;
 
-	revertOverride();
+	if( m_lightStage == LIGHT_IDLE && d->m_activateOnCreate )
+	{
+		activateLight();
 
-	if( d->m_fadeFrames > 0 && TheGlobalData->m_timeOfDay != heldTOD )
-	{
-		computeFadeTarget( heldTOD );
-		m_fadeStartFrame = __max( TheGameLogic->getFrame(), 1u );
-		m_fadeWeight = 1.0f;
-		m_fadingBack = TRUE;
-		GlobalLightingModifierManager::get().registerContributor( this );
-		setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
+		if( m_lightStage == LIGHT_IDLE )
+		{
+			// The map already sits at our target, so there is nothing to bring.
+			m_lightStage = LIGHT_DONE;
+		}
 	}
-	else
+
+	if( ( m_lightStage == LIGHT_FADE_IN || m_lightStage == LIGHT_HOLD ) && m_revertFrame != 0 && now >= m_revertFrame )
 	{
-		setWakeFrame( getObject(), UPDATE_SLEEP_FOREVER );
+		beginLightFadeOut();
 	}
+
+	if( m_lightStage == LIGHT_FADE_IN )
+	{
+		m_lightWeight = __min( m_lightWeight + step, 1.0f );
+
+		if( m_lightWeight < 1.0f )
+		{
+			return UPDATE_SLEEP_NONE;
+		}
+
+		m_lightStage = LIGHT_HOLD;
+		setNightModels( TRUE );
+
+		if( !d->m_activateOnCreate && d->m_durationFrames > 0 )
+		{
+			m_revertFrame = now + d->m_durationFrames;
+		}
+	}
+
+	if( m_lightStage == LIGHT_HOLD )
+	{
+		return m_revertFrame > now ? UPDATE_SLEEP( m_revertFrame - now ) : UPDATE_SLEEP_FOREVER;
+	}
+
+	if( m_lightStage == LIGHT_FADE_OUT )
+	{
+		m_lightWeight = __max( m_lightWeight - step, 0.0f );
+
+		if( m_lightWeight > 0.0f )
+		{
+			return UPDATE_SLEEP_NONE;
+		}
+
+		stopLight();
+
+		// An object that brought the night with it brings it once.
+		m_lightStage = d->m_activateOnCreate ? LIGHT_DONE : LIGHT_IDLE;
+	}
+
+	return UPDATE_SLEEP_FOREVER;
 }
 
 //-------------------------------------------------------------------------------------------------
 void TimeOfDayOverrideUpdate::getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const
 {
-	outMul.red = 1.0f + ( m_fadeTarget.red - 1.0f ) * m_fadeWeight;
-	outMul.green = 1.0f + ( m_fadeTarget.green - 1.0f ) * m_fadeWeight;
-	outMul.blue = 1.0f + ( m_fadeTarget.blue - 1.0f ) * m_fadeWeight;
+	outMul.red = outMul.green = outMul.blue = 1.0f;
 	outAdd.red = outAdd.green = outAdd.blue = 0.0f;
+
+	// Overlapping dimmings would stack darker than the night, so only the darkest one counts.
+	for( std::vector<const TimeOfDayOverrideUpdate*>::const_iterator it = s_lightHolders.begin(); it != s_lightHolders.end(); ++it )
+	{
+		const TimeOfDayOverrideUpdate *other = *it;
+
+		if( other != this && ( other->m_lightWeight > m_lightWeight || ( other->m_lightWeight == m_lightWeight && other < this ) ) )
+		{
+			return;
+		}
+	}
+
+	outMul.red = 1.0f + ( m_lightTarget.red - 1.0f ) * m_lightWeight;
+	outMul.green = 1.0f + ( m_lightTarget.green - 1.0f ) * m_lightWeight;
+	outMul.blue = 1.0f + ( m_lightTarget.blue - 1.0f ) * m_lightWeight;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool TimeOfDayOverrideUpdate::useNightModels()
+{
+	return TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT || s_nightModelHolders > 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+void TimeOfDayOverrideUpdate::setNightModels( Bool on )
+{
+	if( m_nightModels == on || getTimeOfDayOverrideUpdateModuleData()->m_targetTimeOfDay != TIME_OF_DAY_NIGHT )
+	{
+		return;
+	}
+
+	m_nightModels = on;
+	s_nightModelHolders += on ? 1 : -1;
+
+	// Only the first to take hold and the last to let go change what the models show.
+	if( s_nightModelHolders == ( on ? 1 : 0 ) )
+	{
+		refreshNightModels();
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void TimeOfDayOverrideUpdate::refreshNightModels()
+{
+	if( !TheGlobalData->m_forceModelsToFollowTimeOfDay )
+	{
+		return;
+	}
+
+	ModelConditionFlags night;
+	ModelConditionFlags none;
+	night.set( MODELCONDITION_NIGHT );
+	const Bool useNight = useNightModels();
+
+	for( Drawable *draw = TheGameClient->firstDrawable(); draw; draw = draw->getNextDrawable() )
+	{
+		if( draw->getObject() != nullptr && draw->getModelConditionFlags().test( MODELCONDITION_NIGHT ) != useNight )
+		{
+			draw->clearAndSetModelConditionFlags( useNight ? none : night, useNight ? night : none );
+		}
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -349,78 +475,33 @@ UpdateSleepTime TimeOfDayOverrideUpdate::update()
 {
 	const TimeOfDayOverrideUpdateModuleData* d = getTimeOfDayOverrideUpdateModuleData();
 
-	const UnsignedInt now = TheGameLogic->getFrame();
-
-	if( m_fadeStartFrame != 0 && m_fadingBack )
+	if( d->m_fadeFrames > 0 )
 	{
-		const UnsignedInt elapsed = now - m_fadeStartFrame;
-
-		// Somebody bringing the night back mid fade would get our dimming on top of theirs.
-		if( elapsed < d->m_fadeFrames && TheGlobalData->m_timeOfDay != (TimeOfDay)d->m_targetTimeOfDay )
-		{
-			m_fadeWeight = 1.0f - (Real)elapsed / (Real)d->m_fadeFrames;
-			return UPDATE_SLEEP_NONE;
-		}
-
-		stopFade();
-		return UPDATE_SLEEP_FOREVER;
-	}
-
-	if( m_fadeStartFrame != 0 )
-	{
-		const UnsignedInt elapsed = now - m_fadeStartFrame;
-
-		// Somebody else switching the world mid fade would stack our dimming on their night.
-		if( elapsed < d->m_fadeFrames && TheGlobalData->m_timeOfDay != (TimeOfDay)d->m_targetTimeOfDay )
-		{
-			m_fadeWeight = (Real)elapsed / (Real)d->m_fadeFrames;
-			return UPDATE_SLEEP_NONE;
-		}
-
-		stopFade();
-		applyOverride();
-
-		if( m_revertFrame != 0 )
-		{
-			return m_revertFrame > now ? UPDATE_SLEEP( m_revertFrame - now ) : UPDATE_SLEEP_NONE;
-		}
-
-		return UPDATE_SLEEP_FOREVER;
-	}
-
-	if( m_revertFrame != 0 && now >= m_revertFrame )
-	{
-		endOverride();
-		return m_fadeStartFrame != 0 ? UPDATE_SLEEP_NONE : UPDATE_SLEEP_FOREVER;
+		return updateLight();
 	}
 
 	if( d->m_activateOnCreate )
 	{
-		// First tick after we came into the world. Without a timed let go, onDelete does the putting
-		// back. Having held the world once, we never take it again.
-		if( m_activeTimeOfDay == TIME_OF_DAY_INVALID && m_originalTimeOfDay == TIME_OF_DAY_INVALID )
+		// First tick after we came into the world. We hold the night for as long as we live, so
+		// there is nothing to do afterwards and onDelete does the putting back.
+		if( m_activeTimeOfDay == TIME_OF_DAY_INVALID )
 		{
 			activateOverride();
 
 			// Sitting the world already at our target is a legitimate do nothing. Failing to get
 			// there at all is not, and it would otherwise sleep forever in silence.
-			if( m_activeTimeOfDay == TIME_OF_DAY_INVALID && m_fadeStartFrame == 0 && TheGlobalData->m_timeOfDay != (TimeOfDay)d->m_targetTimeOfDay )
+			if( m_activeTimeOfDay == TIME_OF_DAY_INVALID && TheGlobalData->m_timeOfDay != (TimeOfDay)d->m_targetTimeOfDay )
 			{
 				DEBUG_CRASH( ("TimeOfDayOverrideUpdate: could not switch to time of day %d, check the module's TimeOfDay setting", d->m_targetTimeOfDay) );
 			}
 		}
 
-		if( m_fadeStartFrame != 0 )
-		{
-			return UPDATE_SLEEP_NONE;
-		}
-
-		if( m_revertFrame > now )
-		{
-			return UPDATE_SLEEP( m_revertFrame - now );
-		}
-
 		return UPDATE_SLEEP_FOREVER;
+	}
+
+	if( m_revertFrame != 0 && TheGameLogic->getFrame() >= m_revertFrame )
+	{
+		revertOverride();
 	}
 
 	return UPDATE_SLEEP_FOREVER;
@@ -431,10 +512,8 @@ void TimeOfDayOverrideUpdate::onDelete()
 {
 	// Whether we were holding the night for our own lifetime or running a timed switch, dying with
 	// it still in place must not leave the world stuck there.
-	if( m_fadeStartFrame != 0 )
-	{
-		stopFade();
-	}
+	setNightModels( FALSE );
+	stopLight();
 
 	if( m_activeTimeOfDay != TIME_OF_DAY_INVALID )
 	{
@@ -457,7 +536,7 @@ void TimeOfDayOverrideUpdate::crc( Xfer *xfer )
 /** Xfer method
 	* Version Info:
 	* 1: Initial version
-	* 2: Fade state */
+	* 2: FadeTime dimming */
 // ------------------------------------------------------------------------------------------------
 void TimeOfDayOverrideUpdate::xfer( Xfer *xfer )
 {
@@ -484,10 +563,10 @@ void TimeOfDayOverrideUpdate::xfer( Xfer *xfer )
 
 	if( version >= 2 )
 	{
-		xfer->xferUnsignedInt( &m_fadeStartFrame );
-		xfer->xferReal( &m_fadeWeight );
-		xfer->xferRGBColor( &m_fadeTarget );
-		xfer->xferBool( &m_fadingBack );
+		xfer->xferInt( &m_lightStage );
+		xfer->xferReal( &m_lightWeight );
+		xfer->xferRGBColor( &m_lightTarget );
+		xfer->xferBool( &m_nightModels );
 	}
 
 }
@@ -510,9 +589,17 @@ void TimeOfDayOverrideUpdate::loadPostProcess()
 		TheGameClient->switchTimeOfDay( (TimeOfDay)m_activeTimeOfDay );
 	}
 
-	if( m_fadeStartFrame != 0 )
+	if( m_lightStage == LIGHT_FADE_IN || m_lightStage == LIGHT_HOLD || m_lightStage == LIGHT_FADE_OUT )
 	{
+		s_lightHolders.push_back( this );
 		GlobalLightingModifierManager::get().registerContributor( this );
+	}
+
+	// The loaded flag never went through the count, so take the hold again.
+	if( m_nightModels )
+	{
+		m_nightModels = FALSE;
+		setNightModels( TRUE );
 	}
 
 }

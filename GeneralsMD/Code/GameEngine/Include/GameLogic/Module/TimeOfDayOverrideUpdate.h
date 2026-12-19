@@ -43,7 +43,7 @@ public:
 	Int m_fallbackTimeOfDay;												///< where we revert to when the map itself sits at the target
 	UnsignedInt m_durationFrames;										///< in frames, 0 means the switch is permanent
 	Bool m_activateOnCreate;												///< switch as soon as we exist and hold it until we die
-	UnsignedInt m_fadeFrames;											///< in frames, the light fades this long before the switch and after the switch back
+	UnsignedInt m_fadeFrames;											///< in frames, nonzero dims the light instead of switching the world
 
 	TimeOfDayOverrideUpdateModuleData()
 	{
@@ -105,23 +105,41 @@ public:
 	// LightingModifierContributor
 	virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
 
+	/// Whether object models show their night look, from the world or from a dimmed light at full dark.
+	static Bool useNightModels();
+
 private:
 
 	void activateOverride();
-	void applyOverride();
 	void revertOverride();
-	void endOverride();
-	void startFade();
-	void stopFade();
-	void computeFadeTarget( TimeOfDay to );
+
+	enum LightStage CPP_11(: Int)
+	{
+		LIGHT_IDLE = 0,
+		LIGHT_FADE_IN,
+		LIGHT_HOLD,
+		LIGHT_FADE_OUT,
+		LIGHT_DONE
+	};
+
+	void activateLight();
+	UpdateSleepTime updateLight();
+	void beginLightFadeOut();
+	void stopLight();
+	void setNightModels( Bool on );
+	static void refreshNightModels();
 
 	static TimeOfDayOverrideUpdate *findOtherHolder( const TimeOfDayOverrideUpdate *exclude, TimeOfDay heldTimeOfDay, Int *count );
 
 	Int m_activeTimeOfDay;					///< time of day we forced on the world, TIME_OF_DAY_INVALID when we have no override running
 	Int m_originalTimeOfDay;				///< time of day we go back to
 	UnsignedInt m_revertFrame;			///< frame we revert on, 0 when no timed revert is pending
-	UnsignedInt m_fadeStartFrame;	///< frame the dimming began, 0 when no fade is running
-	Real m_fadeWeight;						///< how far the light has dimmed, 0 to 1
-	Bool m_fadingBack;						///< the light is rising after the switch back, not dimming before the switch
-	RGBColor m_fadeTarget;				///< target light over current light per channel, the multiply at full fade
+
+	Int m_lightStage;								///< LightStage of the FadeTime dimming
+	Real m_lightWeight;							///< how far the light has dimmed, 0 to 1
+	RGBColor m_lightTarget;					///< target light over the map's light per channel, the multiply at full dark
+	Bool m_nightModels;							///< we hold the object models at their night look
+
+	static Int s_nightModelHolders;
+	static std::vector<const TimeOfDayOverrideUpdate*> s_lightHolders;
 };

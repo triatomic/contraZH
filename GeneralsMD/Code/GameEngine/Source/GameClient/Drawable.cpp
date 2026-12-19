@@ -69,6 +69,7 @@
 #include "GameLogic/Module/StickyBombUpdate.h"
 #include "GameLogic/Module/BattlePlanUpdate.h"
 #include "GameLogic/Module/LaserUpdate.h"
+#include "GameLogic/Module/TimeOfDayOverrideUpdate.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Armor.h"
 #include "GameLogic/ArmorSet.h"
@@ -6723,7 +6724,7 @@ void	Drawable::setTimeOfDay(TimeOfDay tod)
 	startAmbientSound(dt, tod);
 
 	ModelConditionFlags c = m_conditionState;
-	c.set(MODELCONDITION_NIGHT, (tod == TIME_OF_DAY_NIGHT) ? 1 : 0);
+	c.set(MODELCONDITION_NIGHT, (tod == TIME_OF_DAY_NIGHT || TimeOfDayOverrideUpdate::useNightModels()) ? 1 : 0);
 	replaceModelConditionFlags(c);
 }
 
