@@ -331,6 +331,11 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 
 	// Map overrides disappear during reset, including the next map selected by the menu.
 	const AsciiString pendingFile = TheGlobalData->m_pendingFile;
+
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	const Bool commandLineSavePending = showScoreScreen && TheGlobalData->m_saveAtFrame > 0 && isInInteractiveGame();
+#endif
+
 	TheGameEngine->reset();
 	TheWritableGlobalData->m_pendingFile = pendingFile;
 	setGameMode(GAME_NONE);
@@ -343,6 +348,15 @@ void GameLogic::clearGameData( Bool showScoreScreen )
 		TheGameEngine->setQuitting(TRUE);
 		m_quitToDesktopAfterMatch = FALSE;
 	}
+
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	// TheSuperHackers @feature bobtista 17/12/2026 Quit when the game ends before the command line save frame, so unattended runs do not wait in the shell.
+	if (commandLineSavePending)
+	{
+		DEBUG_LOG(("Game ended before command line save at frame %d", TheGlobalData->m_saveAtFrame));
+		TheGameEngine->setQuitting(TRUE);
+	}
+#endif
 
 	HideControlBar();
 	closeWindows();

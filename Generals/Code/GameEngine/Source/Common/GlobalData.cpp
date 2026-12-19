@@ -748,6 +748,8 @@ GlobalData::GlobalData()
 	m_vTune = false;
 	m_checkForLeaks = TRUE;
 	m_benchmarkTimer = -1;
+	m_saveAtFrame = 0;
+	m_saveToFile = "commandline.sav";
 	m_allowUnselectableSelection = FALSE;
 	m_disableCameraFade = false;
 	m_disableScriptedInputDisabling = false;

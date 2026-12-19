@@ -87,8 +87,19 @@ Int GameMain()
 	{
 		// run it
 		TheGameEngine->execute();
+		exitcode = TheGameEngine->getExitCode();
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+		if (TheGlobalData->m_saveAtFrame > 0)
+		{
+			DEBUG_LOG(("Command line save at frame %d did not happen", TheGlobalData->m_saveAtFrame));
+			exitcode = 1;
+		}
+#endif
 #if defined(GENONLINE)
-		exitcode = GenOnlineBotRunner::ExitCode();
+		if (exitcode == 0)
+		{
+			exitcode = GenOnlineBotRunner::ExitCode();
+		}
 #endif
 	}
 

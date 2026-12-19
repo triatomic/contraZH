@@ -303,6 +303,7 @@ GameEngine::GameEngine()
 	m_logicFramesStepped = 0;
 	m_logicDecoupled = FALSE;
 #endif
+	m_exitCode = 0;
 	m_quitting = FALSE;
 	m_isActive = FALSE;
 }

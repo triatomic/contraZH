@@ -878,6 +878,9 @@ public:
   Bool m_laserGlowDebug;          ///< GameData LaserGroundGlowDebug: the glow darkens the ground instead of lighting it, Direct3D 9 only
   Bool m_laserGlowOverlap;        ///< GameData LaserGroundGlowOverlap: overlapping glows combine in one pass instead of compounding, Direct3D 9 only
 
+	Int m_saveAtFrame;						///< If greater than zero, write a save when this logic frame is reached
+	AsciiString m_saveToFile;				///< Filename written to by m_saveAtFrame
+
 #if defined(RTS_DEBUG) || ENABLE_CONFIGURABLE_SHROUD
 	Bool m_shroudOn;
 #endif

@@ -1107,6 +1107,9 @@ GlobalData::GlobalData()
   m_laserGlowDebug = FALSE;
   m_laserGlowOverlap = TRUE;
 
+	m_saveAtFrame = 0;
+	m_saveToFile = "commandline.sav";
+
 #if defined(RTS_DEBUG) || ENABLE_CONFIGURABLE_SHROUD
 	m_shroudOn = TRUE;
 #endif
