@@ -1220,6 +1220,7 @@ Or on an object the power creates, where the effect itself decides how long the 
 Behavior = TimeOfDayOverrideUpdate ModuleTag_TODOverride01
   TimeOfDay        = NIGHT
   ActivateOnCreate = Yes
+  FadeTime         = 5000
 End
 ```
 
@@ -1232,12 +1233,19 @@ switched to.)
 back. Any other value reverts after that long. Ignored with `ActivateOnCreate`.)
 * `ActivateOnCreate = No` - (Yes switches on creation and reverts on death, instead of on a special
 power.)
+* `FadeTime = 0` - (In milliseconds. The map light dims toward the target time of day's light over
+this long, and the switch lands on the last frame. Going back, the switch lands first and the light
+rises over the same time. `0` switches at once both ways. Uses the same lighting modifier as the
+tornado's `MapLight`.)
 
 A real time of day change: the map's night lighting, night model variants, ambient sounds, sky,
 water and player indicator colours all come with it.
 
 Notes:
 * Without `ActivateOnCreate` the switch lands at **launch**, not impact.
+* With `FadeTime` the switch lands that long later. A timed `Duration` counts from the switch.
+* With `ActivateOnCreate` and a `LifetimeUpdate`, the way back starts early enough to finish as the
+object dies. Without a `LifetimeUpdate` the revert on death is instant.
 * A map already at `TimeOfDay` is left alone.
 * Global: every player and observer sees it.
 * Overlapping holders share the change; it reverts when the last one lets go.

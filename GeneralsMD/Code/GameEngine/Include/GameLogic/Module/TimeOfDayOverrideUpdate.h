@@ -30,6 +30,7 @@
 #include "Common/GameType.h"
 #include "Common/INI.h"
 #include "GameLogic/Module/SpecialPowerUpdateModule.h"
+#include "GameClient/GlobalLightingModifier.h"
 
 class SpecialPowerTemplate;
 
@@ -42,6 +43,7 @@ public:
 	Int m_fallbackTimeOfDay;												///< where we revert to when the map itself sits at the target
 	UnsignedInt m_durationFrames;										///< in frames, 0 means the switch is permanent
 	Bool m_activateOnCreate;												///< switch as soon as we exist and hold it until we die
+	UnsignedInt m_fadeFrames;											///< in frames, the light fades this long before the switch and after the switch back
 
 	TimeOfDayOverrideUpdateModuleData()
 	{
@@ -50,6 +52,7 @@ public:
 		m_fallbackTimeOfDay = TIME_OF_DAY_AFTERNOON;
 		m_durationFrames = 0;
 		m_activateOnCreate = FALSE;
+		m_fadeFrames = 0;
 	}
 
 	static void buildFieldParse(MultiIniFieldParse& p)
@@ -63,6 +66,7 @@ public:
 			{ "FallbackTimeOfDay",		INI::parseIndexList,						TimeOfDayNames,	offsetof( TimeOfDayOverrideUpdateModuleData, m_fallbackTimeOfDay ) },
 			{ "Duration",							INI::parseDurationUnsignedInt,	nullptr,				offsetof( TimeOfDayOverrideUpdateModuleData, m_durationFrames ) },
 			{ "ActivateOnCreate",			INI::parseBool,									nullptr,				offsetof( TimeOfDayOverrideUpdateModuleData, m_activateOnCreate ) },
+			{ "FadeTime",						INI::parseDurationUnsignedInt,	nullptr,				offsetof( TimeOfDayOverrideUpdateModuleData, m_fadeFrames ) },
 			{ nullptr, nullptr, nullptr, 0 }
 		};
 		p.add(dataFieldParse);
@@ -70,7 +74,7 @@ public:
 };
 
 //-------------------------------------------------------------------------------------------------
-class TimeOfDayOverrideUpdate : public SpecialPowerUpdateModule
+class TimeOfDayOverrideUpdate : public SpecialPowerUpdateModule, public LightingModifierContributor
 {
 
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( TimeOfDayOverrideUpdate, "TimeOfDayOverrideUpdate" )
@@ -98,14 +102,26 @@ public:
 	virtual UpdateSleepTime update() override;
 	virtual void onDelete() override;
 
+	// LightingModifierContributor
+	virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
+
 private:
 
 	void activateOverride();
+	void applyOverride();
 	void revertOverride();
+	void endOverride();
+	void startFade();
+	void stopFade();
+	void computeFadeTarget( TimeOfDay to );
 
 	static TimeOfDayOverrideUpdate *findOtherHolder( const TimeOfDayOverrideUpdate *exclude, TimeOfDay heldTimeOfDay, Int *count );
 
 	Int m_activeTimeOfDay;					///< time of day we forced on the world, TIME_OF_DAY_INVALID when we have no override running
 	Int m_originalTimeOfDay;				///< time of day we go back to
 	UnsignedInt m_revertFrame;			///< frame we revert on, 0 when no timed revert is pending
+	UnsignedInt m_fadeStartFrame;	///< frame the dimming began, 0 when no fade is running
+	Real m_fadeWeight;						///< how far the light has dimmed, 0 to 1
+	Bool m_fadingBack;						///< the light is rising after the switch back, not dimming before the switch
+	RGBColor m_fadeTarget;				///< target light over current light per channel, the multiply at full fade
 };
