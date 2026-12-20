@@ -28,6 +28,7 @@
 #include "Common/PlayerList.h"
 #include "Common/Recorder.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/MapLighting.h"
 #include "GameClient/View.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
@@ -699,6 +700,51 @@ int LocalApiControlObserve(const localapi::ObserveQuery& query, std::string& res
 	const Player* looked = TheControlBar->getObserverLookAtPlayer();
 	out.set_player_index(looked != NULL ? looked->getPlayerIndex() : -1);
 	out.set_full_view(player != NULL && TheControlBar->getObservedPlayer() == player);
+	out.SerializeToString(&result);
+	return localapi::RESPONSE_STATUS_OK;
+}
+
+int LocalApiControlLighting(const localapi::LightingQuery& query, std::string& result, std::string& message)
+{
+	if (query.has_brightness() && (!finiteValue(query.brightness()) || query.brightness() < MAP_LIGHTING_BRIGHTNESS_MIN || query.brightness() > MAP_LIGHTING_BRIGHTNESS_MAX))
+	{
+		message = "brightness must be 0.5 to 1.5";
+		return localapi::RESPONSE_STATUS_BAD_REQUEST;
+	}
+	if (query.has_shadow_fill() && (!finiteValue(query.shadow_fill()) || query.shadow_fill() < 0.0f || query.shadow_fill() > 1.0f))
+	{
+		message = "shadow_fill must be 0 to 1";
+		return localapi::RESPONSE_STATUS_BAD_REQUEST;
+	}
+	if (query.has_map_color() && (!finiteValue(query.map_color()) || query.map_color() < 0.0f || query.map_color() > 1.0f))
+	{
+		message = "map_color must be 0 to 1";
+		return localapi::RESPONSE_STATUS_BAD_REQUEST;
+	}
+
+	if (query.reset() || query.has_brightness() || query.has_shadow_fill() || query.has_map_color())
+	{
+		MapLightingAdjust adjust = query.reset() ? MapLightingAdjust() : MapLightingGet();
+		if (query.has_brightness())
+		{
+			adjust.brightness = query.brightness();
+		}
+		if (query.has_shadow_fill())
+		{
+			adjust.shadowFill = query.shadow_fill();
+		}
+		if (query.has_map_color())
+		{
+			adjust.mapColor = query.map_color();
+		}
+		MapLightingSet(adjust);
+	}
+
+	const MapLightingAdjust& current = MapLightingGet();
+	localapi::LightingState out;
+	out.set_brightness(current.brightness);
+	out.set_shadow_fill(current.shadowFill);
+	out.set_map_color(current.mapColor);
 	out.SerializeToString(&result);
 	return localapi::RESPONSE_STATUS_OK;
 }

@@ -48,6 +48,9 @@
 #include "WWMath/wwmath.h"
 
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -375,12 +378,17 @@ void NeutronMissileSlowDeathBehavior::doBlast( const BlastInfo *blastInfo )
 		}
 #endif
 
+#if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+		const DistanceCalculationType dc = GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_NukeOuterRadiusSearch) ? FROM_CENTER_2D : FROM_BOUNDINGSPHERE_3D;
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_RETAIL_NUKE_MISSILE_OUTER_RADIUS_SEARCH
 		const DistanceCalculationType dc = FROM_CENTER_2D;
 #else
 		// TheSuperHackers @bugfix xezon 16/08/2026 From FROM_CENTER_2D,
 		// because objects that reach into the outer radius should also receive damage.
 		const DistanceCalculationType dc = FROM_BOUNDINGSPHERE_3D;
+#endif
 #endif
 
 		ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( missilePos,
@@ -398,6 +406,32 @@ void NeutronMissileSlowDeathBehavior::doBlast( const BlastInfo *blastInfo )
 			// get other position
 			otherPos = other->getPosition();
 
+#if defined(GENONLINE)
+			// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+			if (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_NukeOuterRadiusDamage))
+			{
+			// compute vector from the missile to other object
+			forceVector = *otherPos - *missilePos;
+			}
+			else
+			{
+			// compute vector from the missile to other object
+			// TheSuperHackers @tweak xezon 16/08/2026 No longer calculate the force vector to the center of the object,
+			// but to half way between the closest edge and the center of the object. This way a more appropriate
+			// damage value is sampled for a large structure inside the damage fall off range.
+			const Coord3D missileToObjectCenter = *otherPos - *missilePos;
+
+			Coord3D missileToObjectEdge;
+			ThePartitionManager->getVectorTo(other, missilePos, FROM_BOUNDINGSPHERE_3D, missileToObjectEdge);
+
+			// flip direction
+			missileToObjectEdge = -missileToObjectEdge;
+
+			// take the average between the edge and center vectors
+			forceVector = missileToObjectEdge + missileToObjectCenter;
+			forceVector.scale(0.5f);
+			}
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_RETAIL_NUKE_MISSILE_OUTER_RADIUS_DAMAGE
 			// compute vector from the missile to other object
 			forceVector = *otherPos - *missilePos;
@@ -417,6 +451,7 @@ void NeutronMissileSlowDeathBehavior::doBlast( const BlastInfo *blastInfo )
 			// take the average between the edge and center vectors
 			forceVector = missileToObjectEdge + missileToObjectCenter;
 			forceVector.scale(0.5f);
+#endif
 #endif
 
 			// try to topple other object

@@ -32,6 +32,15 @@ const RoleName s_roles[] =
 };
 
 const Int MaxColorDepth = 8;
+const Int MaxUrlLength = 512;
+
+AsciiString asciiOf(const UnicodeString &text)
+{
+	AsciiString out;
+	for (Int i = 0; i < text.getLength(); ++i)
+		out.concat((Char)text.getCharAt(i));
+	return out;
+}
 
 Int hexValue(WideChar c)
 {
@@ -117,13 +126,17 @@ public:
 			m_shownBold = bold;
 		}
 		m_out.concat(c);
+		m_plain.concat(c);
 	}
 
-	Bool pushColor(Color color, Bool link)
+	// A link without an address of its own opens its text when that text is a web address.
+	Bool pushColor(Color color, Bool link, Bool linkOpensText = FALSE)
 	{
 		if (m_depth == MaxColorDepth)
 			return FALSE;
 		m_links[m_depth] = link;
+		m_linkStarts[m_depth] = m_plain.getLength();
+		m_linkOpensText[m_depth] = linkOpensText;
 		m_colors[m_depth++] = color;
 		return TRUE;
 	}
@@ -134,8 +147,40 @@ public:
 		if (m_depth == 0 || m_links[m_depth - 1] != link)
 			return FALSE;
 		--m_depth;
+		if (m_linkOpensText[m_depth])
+		{
+			UnicodeString shown;
+			for (Int i = m_linkStarts[m_depth]; i < m_plain.getLength(); ++i)
+				shown.concat(m_plain.getCharAt(i));
+			if (GenOnlineMotdLinkUrl(shown) && m_url.isEmpty())
+			{
+				m_url = asciiOf(shown);
+				m_urlStart = m_linkStarts[m_depth];
+				m_urlEnd = m_plain.getLength();
+			}
+		}
+		else if (m_depth == m_urlDepth)
+		{
+			m_urlEnd = m_plain.getLength();
+			m_urlDepth = -1;
+		}
 		return TRUE;
 	}
+
+	// The first link with a web address of the row is the one a click opens, and only its text takes the click.
+	void offerUrl(const UnicodeString &url)
+	{
+		if (!m_url.isEmpty() || m_depth == 0)
+			return;
+		m_url = asciiOf(url);
+		m_urlDepth = m_depth - 1;
+		m_urlStart = m_linkStarts[m_urlDepth];
+	}
+
+	const AsciiString &url() const { return m_url; }
+	Int urlStart() const { return m_urlStart; }
+	// A link left open runs to the end of the row.
+	Int urlEnd() const { return m_urlDepth >= 0 ? m_plain.getLength() : m_urlEnd; }
 
 	Bool setBold(Bool bold)
 	{
@@ -149,8 +194,15 @@ public:
 
 private:
 	UnicodeString m_out;
+	UnicodeString m_plain;
+	AsciiString m_url;
 	Color m_colors[MaxColorDepth] = {};
 	Bool m_links[MaxColorDepth] = {};
+	Int m_linkStarts[MaxColorDepth] = {};
+	Bool m_linkOpensText[MaxColorDepth] = {};
+	Int m_urlStart = 0;
+	Int m_urlEnd = 0;
+	Int m_urlDepth = -1;
 	Int m_depth = 0;
 	Bool m_heading;
 	Bool m_bold = FALSE;
@@ -159,6 +211,52 @@ private:
 	Color m_shownColor = 0;
 	Bool m_shownBold = FALSE;
 };
+
+// True when the line starts with the text case-insensitively.
+Bool startsWithNoCase(const UnicodeString &line, const WideChar *text)
+{
+	const Int length = (Int)wcslen(text);
+	if (line.getLength() < length)
+		return FALSE;
+	UnicodeString head;
+	for (Int i = 0; i < length; ++i)
+		head.concat(line.getCharAt(i));
+	return head.compareNoCase(text) == 0;
+}
+
+// Removes a leading [left], [center] or [right] and its closing tag at the end of the line and gives the side, -1 left without one.
+Int takeLineAlign(UnicodeString &line)
+{
+	static const struct { const WideChar *open; const WideChar *close; Int align; } sides[] =
+	{
+		{ L"[left]", L"[/left]", -1 },
+		{ L"[center]", L"[/center]", 0 },
+		{ L"[right]", L"[/right]", 1 },
+	};
+	for (const auto &side : sides)
+	{
+		if (!startsWithNoCase(line, side.open))
+			continue;
+		const Int openLength = (Int)wcslen(side.open);
+		const Int closeLength = (Int)wcslen(side.close);
+		Int end = line.getLength();
+		if (end - openLength >= closeLength)
+		{
+			UnicodeString tail;
+			for (Int i = end - closeLength; i < end; ++i)
+				tail.concat(line.getCharAt(i));
+			if (tail.compareNoCase(side.close) == 0)
+				end -= closeLength;
+		}
+		UnicodeString rest;
+		for (Int i = openLength; i < end; ++i)
+			rest.concat(line.getCharAt(i));
+		rest.trim();
+		line = rest;
+		return side.align;
+	}
+	return -1;
+}
 
 // Applies the tag that starts at text[at] and returns its length, or 0 when it is no known tag.
 Int applyTag(const UnicodeString &text, Int at, RowBuilder &row)
@@ -184,7 +282,18 @@ Int applyTag(const UnicodeString &text, Int at, RowBuilder &row)
 	if (tag.compareNoCase(L"/c") == 0)
 		return row.popColor(FALSE) ? length : 0;
 	if (tag.compareNoCase(L"link") == 0)
-		return roleColor(UnicodeString(L"link"), &color) && row.pushColor(color, TRUE) ? length : 0;
+		return roleColor(UnicodeString(L"link"), &color) && row.pushColor(color, TRUE, TRUE) ? length : 0;
+	UnicodeString head;
+	UnicodeString url;
+	for (Int i = 0; i < tag.getLength(); ++i)
+		(i < 5 ? head : url).concat(tag.getCharAt(i));
+	if (head.compareNoCase(L"link=") == 0 && !url.isEmpty())
+	{
+		if (!GenOnlineMotdLinkUrl(url) || !roleColor(UnicodeString(L"link"), &color) || !row.pushColor(color, TRUE))
+			return 0;
+		row.offerUrl(url);
+		return length;
+	}
 	if (tag.compareNoCase(L"/link") == 0)
 		return row.popColor(TRUE) ? length : 0;
 	if (tag.compareNoCase(L"b") == 0)
@@ -204,6 +313,7 @@ GenOnlineMotdRow GenOnlineMotdLine(const UnicodeString &rawLine, Color defaultCo
 
 	GenOnlineMotdRow row;
 	row.color = defaultColor;
+	row.align = takeLineAlign(line);
 	if (line.isEmpty())
 	{
 		row.text = L" ";
@@ -257,17 +367,62 @@ GenOnlineMotdRow GenOnlineMotdLine(const UnicodeString &rawLine, Color defaultCo
 		builder.text(c);
 	}
 	row.text = builder.result().isEmpty() ? UnicodeString(L" ") : builder.result();
+	row.linkUrl = builder.url();
+	if (!row.linkUrl.isEmpty())
+	{
+		row.linkStart = builder.urlStart();
+		row.linkEnd = builder.urlEnd();
+	}
 	return row;
 }
 
-Bool GenOnlineMotdImageLine(const UnicodeString &rawLine, AsciiString &id)
+Bool GenOnlineMotdLinkUrl(const UnicodeString &url)
+{
+	const WideChar *const scheme = L"https://";
+	const Int schemeLength = 8;
+	if (url.getLength() <= schemeLength || url.getLength() > MaxUrlLength)
+		return FALSE;
+	for (Int i = 0; i < schemeLength; ++i)
+	{
+		WideChar c = url.getCharAt(i);
+		if (c >= L'A' && c <= L'Z')
+			c = c - L'A' + L'a';
+		if (c != scheme[i])
+			return FALSE;
+	}
+	Bool inHost = TRUE;
+	Int hostLength = 0;
+	for (Int i = schemeLength; i < url.getLength(); ++i)
+	{
+		const WideChar c = url.getCharAt(i);
+		if (c < 0x21 || c > 0x7E || wcschr(L"\"<>\\^`{|}[]", c) != nullptr)
+			return FALSE;
+		if (c == L'/' || c == L'?' || c == L'#')
+			inHost = FALSE;
+		else if (inHost && c == L'@')
+			return FALSE;
+		else if (inHost)
+			++hostLength;
+	}
+	return hostLength > 0;
+}
+
+Bool GenOnlineMotdImageLine(const UnicodeString &rawLine, AsciiString &id, Int *align)
 {
 	UnicodeString line = GenOnlineStripSpans(rawLine);
 	line.trimEnd(L'\r');
 	line.trim();
 	const Int prefix = 5;
 	const Int idLength = 32;
-	if (line.getLength() != prefix + idLength + 1 || line.getCharAt(line.getLength() - 1) != L']' || wcsncmp(line.str(), L"[img=", prefix) != 0)
+	Int lineAlign = 0;
+	const WideChar *option = line.getLength() > prefix + idLength ? line.str() + prefix + idLength : L"";
+	if (wcscmp(option, L" left]") == 0)
+		lineAlign = -1;
+	else if (wcscmp(option, L" right]") == 0)
+		lineAlign = 1;
+	else if (wcscmp(option, L"]") != 0 && wcscmp(option, L" center]") != 0)
+		return FALSE;
+	if (wcsncmp(line.str(), L"[img=", prefix) != 0)
 		return FALSE;
 	AsciiString found;
 	for (Int i = prefix; i < prefix + idLength; ++i)
@@ -278,6 +433,8 @@ Bool GenOnlineMotdImageLine(const UnicodeString &rawLine, AsciiString &id)
 		found.concat((Char)c);
 	}
 	id = found;
+	if (align != nullptr)
+		*align = lineAlign;
 	return TRUE;
 }
 
@@ -297,13 +454,15 @@ void GenOnlineMotdRows(const AsciiString &utf8, Color defaultColor, std::vector<
 	{
 		const UnicodeString wide(MultiByteToWideCharSingleLine(line.str()).c_str());
 		AsciiString id;
-		if (images < GENONLINE_MOTD_MAX_IMAGES && GenOnlineMotdImageLine(wide, id))
+		Int align = 0;
+		if (images < GENONLINE_MOTD_MAX_IMAGES && GenOnlineMotdImageLine(wide, id, &align))
 		{
 			++images;
 			GenOnlineMotdRow row;
 			row.text = L" ";
 			row.color = defaultColor;
 			row.imageId = id;
+			row.align = align;
 			rows.push_back(row);
 			continue;
 		}

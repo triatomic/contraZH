@@ -44,6 +44,9 @@
 #if USE_DETERMINISTIC_MATH
 #include <gmath.h>
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "Lib/GenOnlineSqrt.h"
+#endif
 #endif
 
 #if USE_SSE_SQRT
@@ -241,7 +244,12 @@ WWINLINE float WWMath::Sqrt(float x)
 #if USE_SSE_SQRT
 	return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x)));
 #elif USE_DETERMINISTIC_MATH
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 16/12/2026 The CPU square root gives the same bits as the software one and costs far less.
+	return GenOnlineSqrtf(x);
+#else
 	return gm_sqrtf(x);
+#endif
 #else
 	return sqrtf(x);
 #endif
@@ -252,7 +260,12 @@ WWINLINE double WWMath::Sqrt(double x)
 #if USE_SSE_SQRT
 	return _mm_cvtsd_f64(_mm_sqrt_sd(_mm_setzero_pd(), _mm_set_sd(x)));
 #elif USE_DETERMINISTIC_MATH
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 16/12/2026 The CPU square root gives the same bits as the software one and costs far less.
+	return GenOnlineSqrt(x);
+#else
 	return gm_sqrt(x);
+#endif
 #else
 	return sqrt(x);
 #endif
@@ -263,7 +276,12 @@ WWINLINE float WWMath::Sqrtf(float x)
 #if USE_SSE_SQRT
 	return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x)));
 #elif USE_DETERMINISTIC_MATH
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 16/12/2026 The CPU square root gives the same bits as the software one and costs far less.
+	return GenOnlineSqrtf(x);
+#else
 	return gm_sqrtf(x);
+#endif
 #else
 	return sqrtf(x);
 #endif
@@ -275,7 +293,12 @@ WWINLINE float WWMath::Inv_Sqrt_Legacy(float a)
 	return 1.0f / _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(a)));
 
 #elif USE_DETERMINISTIC_MATH
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 16/12/2026 The CPU square root gives the same bits as the software one and costs far less.
+	return 1.0f / GenOnlineSqrtf(a);
+#else
 	return 1.0f / gm_sqrtf(a);
+#endif
 
 #elif defined(_MSC_VER) && defined(_M_IX86)
 	// Some 30% faster inverse square root than regular C++ compiled, from Intel's math library

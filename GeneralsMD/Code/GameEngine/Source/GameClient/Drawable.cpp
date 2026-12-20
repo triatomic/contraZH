@@ -7969,7 +7969,13 @@ void TintEnvelope::update()
 		{
 			const Vector3 decayRate = m_decayRate * timeScale;
 
+#if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 19/12/2026 The decay ends once no part of the peak color remains, so a flash over another color cannot leave a tint that never fades.
+			const Vector3 nextColor = m_currentColor + decayRate;
+			if (Vector3::Dot_Product(nextColor, m_peakColor) <= 0.0f || m_currentColor.Length() <= FADE_RATE_EPSILON)
+#else
 			if (decayRate.Length() > m_currentColor.Length() || m_currentColor.Length() <= FADE_RATE_EPSILON)
+#endif
 			{
 				// We are at rest
 				m_envState = ENVELOPE_STATE_REST;
@@ -7992,6 +7998,11 @@ void TintEnvelope::update()
 			if (attackRate.Length() > delta.Length() || delta.Length() <= FADE_RATE_EPSILON)
 			{
 				// We are at the peak
+#if defined(GENONLINE)
+				// GenOnline @bugfix arcticdolphin 19/12/2026 A partial time step stops short of the peak, so the color lands on it exactly like a whole step.
+				m_currentColor = m_peakColor;
+				m_affect = TRUE;
+#endif
 				if ( m_sustainCounter )
 				{
 					m_envState = ENVELOPE_STATE_SUSTAIN;

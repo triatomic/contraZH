@@ -41,6 +41,9 @@
 #include "GameNetwork/DisconnectManager.h"
 #if defined(GENONLINE)
 #include "GameNetwork/NetworkSettings.h"
+#include "GameNetwork/GenOnline/GenOnlineReferee.h"
+#include "GameNetwork/GenOnline/GenOnlineBridge.h"
+#include <bitset>
 #endif
 
 class GameInfo;
@@ -135,6 +138,7 @@ public:
 	UnsignedInt getPacketRouterSlot();																///< Returns the current packet router's slot.
 	PlayerLeaveCode disconnectPlayer(Int slot);												///< Disconnect this player immediately.  This should only be called by the disconnect manager.
 #if defined(GENONLINE)
+	const std::vector<int>& refereeSlots() const { return m_refereeSlots; }
 	void playerClosedGracefully(Int64 userID);
 	PlayerLeaveCode disconnectPlayer(int64_t userID);												///< Disconnect this player immediately.  This should only be called by the disconnect manager.
 #endif
@@ -175,6 +179,10 @@ public:
 #if defined(GENONLINE)
 	// GenOnline @bugfix arcticdolphin 15/12/2026 The frame a player's own leave order runs on, 0 until that order arrives.
 	UnsignedInt getLeaveOrderFrame( Int playerID ) const;
+#if !RETAIL_COMPATIBLE_NETWORKING
+	Int destroyAuthoritySlot( Int target );	///< The only slot whose destroy of the target removes it from the lockstep, -1 when none is left.
+	Bool removeDestroyedPlayer( Int slot, Int author );	///< Takes the player a destroy command names out of the lockstep on the frame it runs, TRUE when that player is the local one.
+#endif
 #endif
 
 	void notifyOthersOfCurrentFrame(Int frame);
@@ -188,6 +196,10 @@ public:
 
 	UnsignedInt getNextPacketRouterSlot(UnsignedInt playerID); ///< returns the packet router player that comes after the given player.
 #if defined(GENONLINE)
+	void startRefereeParticipation(int64_t now);
+	Bool hasPeerFrameForReferee(Int slot, UnsignedInt frame);
+	int64_t getPeerSilentMs(Int slot, int64_t now) const { return m_refereeParticipation[slot].SilentMs(now); }
+	Bool canPeerBeRemoved(Int slot, int64_t now) const { return m_refereeParticipation[slot].CanRemove(now); }
 	Int getCurrentSenderSlot() const { return m_currentSenderSlot; }
 	time_t getLastHeardTime(Int slot) const { return m_lastHeardMs[slot]; }	///< When the last packet of the player arrived, or 0 before the first one.
 #endif
@@ -285,6 +297,8 @@ private:
 	NetCommandList *m_relayedCommands;
 #if defined(GENONLINE)
 	Int m_currentSenderSlot;	///< The slot of the peer the packet being read came from, -1 when not known.
+	Bool m_currentSenderWasBridged;
+	std::vector<int> m_refereeSlots;
 	UnsignedShort m_lastSeenCommandID[MAX_SLOTS];
 	Bool m_haveLastSeenCommandID[MAX_SLOTS];
 #if !RETAIL_COMPATIBLE_NETWORKING
@@ -304,6 +318,7 @@ private:
 	Int  m_fpsAverages[MAX_SLOTS];
 #if defined(GENONLINE)
 	Bool m_runAheadMetricsReceived[MAX_SLOTS];
+	Int m_logicCapacity[MAX_SLOTS];	///< logic frames per second each player can run, LogicCapacityModel::UNKNOWN before its first report
 #endif
 	Int  m_minFpsPlayer;
 	Int  m_minFps;
@@ -353,6 +368,7 @@ private:
 		Bool used;
 		UnsignedInt frame;
 		Bool relayed;			///< a command or the frame info arrived from a peer other than the author
+		Bool bridgeAuthorized;
 		Bool haveSignature;
 		Bool verified;
 		Int relayedBy;
@@ -385,6 +401,8 @@ private:
 	ChatSignature m_chatSignatures[HELD_CHAT_COUNT];
 	RelayedWrapper m_relayedWrappers[MAX_SLOTS][RELAYED_WRAPPER_COUNT];
 	Int m_nextRelayedWrapper[MAX_SLOTS];
+	// Bridge evidence must survive eviction from the small relay sender cache.
+	std::bitset<65536> m_bridgedWrappers[MAX_SLOTS];
 	Int64 m_signerUserID[MAX_SLOTS];	///< The user id per slot, kept after the player leaves to verify its last frames.
 	UnsignedInt m_lastFrameInfoSent;	///< The last frame the local frame info went out for, the local data up to it is final.
 	void clearSignatureState(Bool releaseChats);
@@ -392,12 +410,18 @@ private:
 	FrameSignature *findFrameSignature(Int slot, UnsignedInt frame);
 	FrameSignature &frameSignatureFor(Int slot, UnsignedInt frame);
 	Int64 signerUserID(Int slot);
-	void noteFramePassedOn(Int author, UnsignedInt frame, Int relayedBy, Bool changesFrame);
+	void noteFramePassedOn(Int author, UnsignedInt frame, Int relayedBy, Bool changesFrame, Bool bridgeAuthorized = FALSE);
 	void noteWrapperPassedOn(NetCommandMsg *wrapper, Int relayedBy);
 	Int wrapperPassedOnBy(NetCommandMsg *msg);
 	Bool buildSignedFrame(Int slot, UnsignedInt frame, std::vector<UnsignedByte> &out);
 	Bool buildSignedCommand(Int slot, NetCommandMsg *msg, std::vector<UnsignedByte> &out);
 	void signLocalFrame(NetFrameCommandMsg *frameInfo);
+	void serviceFrameProofs();	///< Answers the frames the service asks the local player to prove and takes in the proofs peers sent.
+	Bool ingestFrameProof(Int slot, const GenOnlineBridge::FrameProof &proof);
+	Bool buildCounterProof(Int slot, GenOnlineBridge::FrameProof &out);
+	SlotMaskType receivedRelayOf(Int author);
+	Bool m_ingestingProof;	///< A proven frame is going through the receive path.
+	void receiveCommand(NetCommandRef *cmd, Int senderSlot);
 	void signLocalChat(NetChatCommandMsg *msg);
 	Bool buildSignedLeave(Int slot, std::vector<UnsignedByte> &out);
 public:
@@ -439,6 +463,9 @@ private:
 	time_t m_ctlIgnoreUntil;			///< Router: reports arriving before this were measured under the previous run ahead, D after a change.
 	time_t m_ctlChangeTime;				///< Router: when the last run ahead change was decided.
 	time_t m_ctlReportTime[MAX_SLOTS];	///< Router: when the last report counted since the change arrived per player, 0 = none yet.
+	GenOnlineReferee::Participation m_refereeParticipation[MAX_SLOTS];
+	int64_t m_bridgeAskedMs[MAX_SLOTS];
+	UnsignedInt m_bridgeAskedFrame[MAX_SLOTS];
 	time_t m_lastHeardMs[MAX_SLOTS];	///< When the last packet of a player arrived, 0 = none yet.
 	time_t m_paceLastFreshMs[MAX_SLOTS];	///< When the last new frame info of a player arrived, 0 = none yet.
 	Real m_paceGapAvgMs[MAX_SLOTS];		///< Smoothed gap between the arrivals of new frame infos per player.

@@ -42,6 +42,7 @@
 #include "Common/GameEngine.h"
 #if defined(GENONLINE)
 #include "Common/ExceptionDetails.h"
+#include "GameClient/GenOnlineAssetWarmer.h"
 #endif
 #include "Common/INI.h"
 #include "Common/INIException.h"
@@ -1055,7 +1056,8 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 	const Bool noGameRunning = !TheGameLogic->isInGame() || TheGameLogic->isStartingNewGame();
 #if defined(GENONLINE)
 	// GenOnline @bugfix arcticdolphin 21/11/2026 A logic rate at or above the render limit stays in lock step, so every drawn frame steps the logic once and
-	// the draw modules and particles keep an even rhythm. Only a drawn frame that took longer than a logic frame hands the missed frames to the catch-up loop.
+	// the draw modules and particles keep an even rhythm. The time a drawn frame takes beyond its logic frame adds up and the catch-up loop spends it.
+	// GenOnline @bugfix arcticdolphin 19/12/2026 The remainder under a whole logic frame is kept, so the logic keeps real time at any render limit.
 	const Int catchUpFrames = getCatchUpFrames();
 #endif
 
@@ -1065,8 +1067,7 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 		if (catchUpFrames > 1 && logicTimeScaleFps < (Int)RenderFpsPreset::UncappedFpsValue)
 		{
 			const Real targetFrameTime = 1.0f / logicTimeScaleFps;
-			const Real owed = TheFramePacer->getUpdateTime() - targetFrameTime;
-			m_logicTimeAccumulator = owed >= targetFrameTime ? min(owed, targetFrameTime * (catchUpFrames - 1)) : 0.0f;
+			m_logicTimeAccumulator = getLockStepLogicBacklog(m_logicTimeAccumulator, TheFramePacer->getUpdateTime(), targetFrameTime, catchUpFrames);
 		}
 		m_logicDecoupled = FALSE;
 #endif
@@ -1229,6 +1230,8 @@ void GameEngine::update()
             }
 
 			GetOnlineGameHooks()->onEngineUpdate();
+			// GenOnline @performance arcticdolphin 17/12/2026 Models load between logic frames, so the first object of a type does not stall the logic frame.
+			GenOnlineAssetWarmer::update();
 #else
 			if (TheNetwork != nullptr)
 			{
@@ -1327,7 +1330,7 @@ void GameEngine::update()
 				++caughtUp;
 				++m_logicFramesStepped;
 			}
-			AdaptiveQuality::get().addOwn(aqCatchUpStart - aqLogicStart);
+			AdaptiveQuality::get().addLogic(aqCatchUpStart - aqLogicStart);
 			AdaptiveQuality::get().addCatchUp(AdaptiveQuality::now() - aqCatchUpStart, caughtUp);
 			TheFramePacer->setCaughtUpLogicFrames(caughtUp);
 		}
@@ -1441,6 +1444,9 @@ void GameEngine::execute()
 				}
 			}
 
+#if defined(GENONLINE)
+			AdaptiveQuality::get().workEnd();
+#endif
 			TheFramePacer->update();
 #if defined(GENONLINE)
 			AdaptiveQuality::get().frameEnd();

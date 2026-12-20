@@ -431,7 +431,7 @@ size_t NetPacketPlayerLeaveCommandBase::copyBytes(UnsignedByte *buffer, const Ne
 size_t NetPacketRunAheadMetricsCommandData::getSize(const NetCommandMsg &)
 {
 	const Int slots = GenOnlineNetworkSlotCount();
-	return sizeof(Real) + sizeof(UnsignedShort) + slots * (sizeof(Byte) + sizeof(UnsignedByte)) + sizeof(UnsignedShort);
+	return sizeof(Real) + sizeof(UnsignedShort) + slots * (sizeof(Byte) + sizeof(UnsignedByte)) + sizeof(UnsignedShort) + sizeof(UnsignedShort);
 }
 
 #endif
@@ -452,6 +452,7 @@ size_t NetPacketRunAheadMetricsCommandData::copyBytes(UnsignedByte *buffer, cons
 	}
 	const UnsignedShort stallMs = (UnsignedShort)(clamp<Int>(0, cmdMsg->getStallMs(), 0x7FFF) | (cmdMsg->getScreenshot() ? 0x8000 : 0));
 	size += network::writePrimitive(buffer + size, stallMs);
+	size += network::writePrimitive(buffer + size, (UnsignedShort)clamp<Int>(0, cmdMsg->getLogicCapacity(), 0xFFFF));
 	return size;
 #else
 	FixedData data;
@@ -472,6 +473,7 @@ size_t NetPacketRunAheadMetricsCommandData::readMessage(NetCommandRef &ref, NetP
 	Byte cushionMin[MAX_SLOTS];
 	UnsignedByte late[MAX_SLOTS];
 	UnsignedShort stallMs = 0;
+	UnsignedShort logicCapacity = 0;
 	for (Int slot = 0; slot < MAX_SLOTS; ++slot) {
 		cushionMin[slot] = (Byte)-128;
 		late[slot] = 0;
@@ -489,6 +491,7 @@ size_t NetPacketRunAheadMetricsCommandData::readMessage(NetCommandRef &ref, NetP
 	size += network::readBytes(reinterpret_cast<UnsignedByte *>(cushionMin), slots, buf.offset(size));
 	size += network::readBytes(late, slots, buf.offset(size));
 	size += network::readObject(stallMs, buf.offset(size));
+	size += network::readObject(logicCapacity, buf.offset(size));
 
 	cmdMsg->setAverageLatency(averageLatency);
 	cmdMsg->setAverageFps(averageFps);
@@ -498,6 +501,7 @@ size_t NetPacketRunAheadMetricsCommandData::readMessage(NetCommandRef &ref, NetP
 	}
 	cmdMsg->setStallMs(stallMs & 0x7FFF);
 	cmdMsg->setScreenshot((stallMs & 0x8000) != 0);
+	cmdMsg->setLogicCapacity(logicCapacity);
 #else
 	size_t size = network::readObject(data, buf);
 	cmdMsg->setAverageLatency(data.averageLatency);

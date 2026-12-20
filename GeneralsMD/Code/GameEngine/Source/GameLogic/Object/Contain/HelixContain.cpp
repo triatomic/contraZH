@@ -46,6 +46,9 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Weapon.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 
@@ -268,10 +271,20 @@ void HelixContain::addToContain( Object *obj )
     m_portableStructureID = obj->getID();
     obj->friend_setContainedBy( getObject() );//fool portable into thinking my object is his container
 
+#if defined(GENONLINE)
+    // GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+    if (!GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_NoXpFromHelixAttachmentKills))
+    {
+    // TheSuperHackers @bugfix arcticdolphin 13/09/2026 Portable structures bypass onContaining(), so route their kill experience to the Helix here.
+    if ( obj->getExperienceTracker() )
+      obj->getExperienceTracker()->setExperienceSink( getObject()->getID() );
+    }
+#else
 #if !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_HELIX_ATTACHMENT_KILLS)
     // TheSuperHackers @bugfix arcticdolphin 13/09/2026 Portable structures bypass onContaining(), so route their kill experience to the Helix here.
     if ( obj->getExperienceTracker() )
       obj->getExperienceTracker()->setExperienceSink( getObject()->getID() );
+#endif
 #endif
 
     DEBUG_ASSERTCRASH(getObject() == nullptr || !getObject()->isDestroyed(),
@@ -292,9 +305,18 @@ void HelixContain::removeFromContain( Object *obj, Bool exposeStealthUnits )
     obj->friend_setContainedBy(nullptr);
 #endif
 
+#if defined(GENONLINE)
+    // GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+    if (!GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_NoXpFromHelixAttachmentKills))
+    {
+    if ( obj->getExperienceTracker() )
+      obj->getExperienceTracker()->setExperienceSink( INVALID_ID );
+    }
+#else
 #if !(RETAIL_COMPATIBLE_CRC || PRESERVE_NO_XP_FROM_HELIX_ATTACHMENT_KILLS)
     if ( obj->getExperienceTracker() )
       obj->getExperienceTracker()->setExperienceSink( INVALID_ID );
+#endif
 #endif
 
     m_portableStructureID = INVALID_ID;

@@ -28,9 +28,9 @@ void GenOnlineOpenPlaceSanctionDialog(GenOnlineRealtime::SanctionType type, int6
 
 class GameWindow;
 
-// Labels the Kick, Mute and Ban buttons of a player context menu, named <windowFile>:ButtonKick, ButtonMute and ButtonBan, and
-// shows each only when GenOnlineStaffMenuFor allows it for the user.
-void GenOnlineShowStaffMenuButtons(GameWindow *menu, const AsciiString &windowFile, int64_t userID);
+// Labels the Warn, Kick, Mute and Ban buttons of a player context menu, named <windowFile>:ButtonWarn, ButtonKick, ButtonMute and ButtonBan, and
+// shows each only when GenOnlineStaffMenuFor allows it for the user. With stackRows the shown rows close up and the menu shrinks by the hidden rows.
+void GenOnlineShowStaffMenuButtons(GameWindow *menu, const AsciiString &windowFile, int64_t userID, bool stackRows = true);
 
 // The sanction of a Kick, Mute or Ban button of a player context menu, none for any other control.
 std::optional<GenOnlineRealtime::SanctionType> GenOnlineStaffMenuButtonType(GameWindow *control);

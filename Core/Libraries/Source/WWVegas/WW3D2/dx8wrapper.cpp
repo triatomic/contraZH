@@ -136,6 +136,9 @@ Vector4							DX8Wrapper::Vertex_Shader_Constants[MAX_VERTEX_SHADER_CONSTANTS];
 Vector4							DX8Wrapper::Pixel_Shader_Constants[MAX_PIXEL_SHADER_CONSTANTS];
 
 LightEnvironmentClass*		DX8Wrapper::Light_Environment							= nullptr;
+#if defined(GENONLINE)
+float						DX8Wrapper::Emissive_Scale								= 1.0f;
+#endif
 
 DWORD								DX8Wrapper::Vertex_Processing_Behavior				= 0;
 ZTextureClass*					DX8Wrapper::Shadow_Map[MAX_SHADOW_MAPS];
@@ -636,6 +639,33 @@ void DX8Wrapper::Do_Onetime_Device_Dependent_Shutdowns()
 }
 
 
+#if defined(GENONLINE)
+unsigned int DX8Wrapper::Get_GenOnline_Max_MSAA(bool windowed)
+{
+	unsigned int level = 0;
+	if (D3DInterface == nullptr)
+	{
+		return level;
+	}
+	for (unsigned int samples = 2; samples <= 8; samples *= 2)
+	{
+		const D3DMULTISAMPLE_TYPE type = static_cast<D3DMULTISAMPLE_TYPE>(samples);
+		if (FAILED(D3DInterface->CheckDeviceMultiSampleType(CurRenderDevice, D3DDEVTYPE_HAL, _PresentParameters.BackBufferFormat, windowed, type DX8_MSAA_QUALITY))
+			|| FAILED(D3DInterface->CheckDeviceMultiSampleType(CurRenderDevice, D3DDEVTYPE_HAL, _PresentParameters.AutoDepthStencilFormat, windowed, type DX8_MSAA_QUALITY)))
+		{
+			break;
+		}
+		level = samples;
+	}
+	return level;
+}
+
+unsigned int DX8Wrapper::Get_GenOnline_Max_Anisotropy()
+{
+	return CurrentCaps != nullptr ? static_cast<unsigned int>(CurrentCaps->Get_DX8_Caps().MaxAnisotropy) : 16u;
+}
+
+#endif
 bool DX8Wrapper::Create_Device()
 {
 #if defined(GENONLINE)
@@ -2858,6 +2888,35 @@ void DX8Wrapper::Apply_Render_State_Changes()
 		if (material)
 		{
 			material->Apply();
+#if defined(GENONLINE)
+			if (Emissive_Scale != 1.0f)
+			{
+				D3DMATERIAL8 scaled;
+				Vector3 color;
+				material->Get_Diffuse(&color);
+				scaled.Diffuse.r = color.X;
+				scaled.Diffuse.g = color.Y;
+				scaled.Diffuse.b = color.Z;
+				scaled.Diffuse.a = material->Get_Opacity();
+				material->Get_Ambient(&color);
+				scaled.Ambient.r = color.X;
+				scaled.Ambient.g = color.Y;
+				scaled.Ambient.b = color.Z;
+				scaled.Ambient.a = 1.0f;
+				material->Get_Specular(&color);
+				scaled.Specular.r = color.X;
+				scaled.Specular.g = color.Y;
+				scaled.Specular.b = color.Z;
+				scaled.Specular.a = 1.0f;
+				material->Get_Emissive(&color);
+				scaled.Emissive.r = color.X * Emissive_Scale;
+				scaled.Emissive.g = color.Y * Emissive_Scale;
+				scaled.Emissive.b = color.Z * Emissive_Scale;
+				scaled.Emissive.a = 1.0f;
+				scaled.Power = material->Get_Shininess();
+				Set_DX8_Material(&scaled);
+			}
+#endif
 		}
 		else VertexMaterialClass::Apply_Null();
 	}
@@ -4153,6 +4212,16 @@ void DX8Wrapper::Set_Light_Environment(LightEnvironmentClass* light_env)
 	// Shader light environment support															*
 	Light_Environment=light_env;
 
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 19/12/2026 A new emissive scale applies the material again, because the scale is folded into its emissive color.
+	const float emissiveScale = light_env ? light_env->Get_Emissive_Scale() : 1.0f;
+	if (Emissive_Scale != emissiveScale)
+	{
+		Emissive_Scale = emissiveScale;
+		render_state_changed|=MATERIAL_CHANGED;
+	}
+
+#endif
 	if (light_env)
 	{
 		int light_count = light_env->Get_Light_Count();

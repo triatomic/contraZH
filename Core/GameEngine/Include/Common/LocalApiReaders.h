@@ -301,6 +301,7 @@ enum LocalApiPermission
 	LOCAL_API_PERMISSION_OBSERVE,			///< local_api.observe: observe queries
 	LOCAL_API_PERMISSION_LOBBY_READ,		///< local_api.lobby.read: LobbyState frames
 	LOCAL_API_PERMISSION_LOBBY_CONTROL,		///< local_api.lobby.control: lobby_control queries
+	LOCAL_API_PERMISSION_LIGHTING_CONTROL,	///< local_api.lighting.control: lighting queries
 	LOCAL_API_PERMISSION_COUNT
 };
 
@@ -309,3 +310,27 @@ const char* LocalApiPermissionName(LocalApiPermission permission);
 
 /// TRUE when the readers may use the capability. Any thread, the answer is refreshed on the main thread.
 Bool LocalApiPermitted(LocalApiPermission permission);
+
+/// What the readers used since the last LocalApiUsageReset, for the local_api match event (GenOnline/docs/match-events.md).
+struct LocalApiUsage
+{
+	UnsignedInt playerSeconds;		///< a reader was connected while the local player played the match, in player mode
+	UnsignedInt observerSeconds;	///< a reader was connected with the full view: an observer or a defeated player
+	Int maxReaders;					///< the most readers connected at once
+	UnsignedInt notAllowed;			///< requests and chat lines refused for a missing permission or the situation of the game
+	UnsignedInt uses[LOCAL_API_PERMISSION_COUNT];	///< frames queued for a frame permission, requests or chat lines for the others
+
+	Bool used() const;
+};
+
+/// Main thread. Called when a match loads.
+void LocalApiUsageReset();
+
+/// Main thread.
+void LocalApiUsageGet(LocalApiUsage& out);
+
+/// Any thread.
+void LocalApiUsageNote(LocalApiPermission permission);
+
+/// Any thread.
+void LocalApiUsageNoteNotAllowed();

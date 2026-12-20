@@ -40,6 +40,11 @@ public:
 		m_Observer_NotificationMilestone = milestone;
 	}
 	void Graphics_SetAdaptiveQuality(bool enabled) { m_Render_AdaptiveQuality = enabled; }
+	void Graphics_SetSuperweaponEffects(bool enabled) { m_Render_SuperweaponEffects = enabled; }
+	void Graphics_SetSunShadows(bool enabled) { m_Render_SunShadows = enabled; }
+	void Graphics_SetUnlitPlayerColors(bool enabled) { m_Render_UnlitPlayerColors = enabled; }
+	void Graphics_SetFxaa(bool enabled) { m_Render_Fxaa = enabled; }
+	void Graphics_SetSharpen(bool enabled) { m_Render_Sharpen = enabled; }
 	void Chat_SetLifeSeconds(int seconds) { m_Chat_LifeSeconds = std::max<int>(seconds, 10); }
 	void Social_SetFriendComesOnline(bool menus, bool gameplay) { m_Social_Notification_FriendComesOnline_Menus = menus; m_Social_Notification_FriendComesOnline_Gameplay = gameplay; }
 	void Social_SetFriendGoesOffline(bool menus, bool gameplay) { m_Social_Notification_FriendGoesOffline_Menus = menus; m_Social_Notification_FriendGoesOffline_Gameplay = gameplay; }
@@ -69,10 +74,10 @@ public:
 	void Observer_SetStatsFontSize(int fontSize);
 	void Observer_SetNotificationFontSize(int fontSize);
 
-	void Graphics_SetFPS(int fpsLimit, bool bLimitFramerate)
+	// The uncapped preset value stands for no limit, and FPSLimit in Options.ini keeps the on/off switch.
+	void Graphics_SetFPS(int fpsLimit)
 	{
 		m_Render_FramerateLimit_FPSVal = fpsLimit;
-		m_Render_LimitFramerate = bLimitFramerate;
 		Save();
 	}
 
@@ -85,24 +90,22 @@ public:
 		}
 	}
 
-	bool Graphics_LimitFramerate() const { return m_Render_LimitFramerate; }
 	// render.backend is "d3d9ex" for the linked D3D9Ex translation layer or "d3d8" for the system d3d8.dll, read once at startup.
 	bool Render_UseD3D9Ex() const { return m_Render_Backend != "d3d8"; }
 	// render.fullscreen_mode is "borderless" for a borderless window over the monitor or "exclusive", and only the D3D9Ex backend has borderless.
 	bool Render_UseBorderless() const { return m_Render_FullscreenMode != "exclusive"; }
 	void Render_SetBorderless(bool borderless) { m_Render_FullscreenMode = borderless ? "borderless" : "exclusive"; }
 	bool Graphics_AdaptiveQuality() const { return m_Render_AdaptiveQuality; }
+	// The bgfx superweapon effects change the look of the original game, so they are off unless the player turns them on.
+	bool Graphics_SuperweaponEffects() const { return m_Render_SuperweaponEffects; }
+	bool Graphics_SunShadows() const { return m_Render_SunShadows; }
+	bool Graphics_UnlitPlayerColors() const { return m_Render_UnlitPlayerColors; }
+	// D3D9Ex draws the scene with no post filter, so the bgfx FXAA and sharpen passes are off unless the player turns them on.
+	bool Graphics_Fxaa() const { return m_Render_Fxaa; }
+	bool Graphics_Sharpen() const { return m_Render_Sharpen; }
 	bool Graphics_VSync() const { return m_Render_VSync; }
 	void Graphics_SetVSync(bool vsync) { m_Render_VSync = vsync; }
-	int Graphics_GetFPSLimit() const
-	{
-		if (!m_Render_LimitFramerate)
-		{
-			return 1000000;
-		}
-
-		return m_Render_FramerateLimit_FPSVal;
-	}
+	int Graphics_GetFPSLimit() const { return m_Render_FramerateLimit_FPSVal; }
 
 	// The plugins list in settings.client.json, empty when no plugin DLL loads and GenOnline Anti-Cheat is the anticheat.
 	const std::vector<GenOnlinePluginRoles::PluginEntry>& GetPlugins() const { return m_Plugins; }
@@ -226,8 +229,12 @@ private:
 	bool m_bStatsExport = false;
 	bool m_bLocalApiEnabled = false;
 
-	bool m_Render_LimitFramerate = true;
 	bool m_Render_AdaptiveQuality = true;
+	bool m_Render_SuperweaponEffects = false;
+	bool m_Render_SunShadows = false;
+	bool m_Render_UnlitPlayerColors = false;
+	bool m_Render_Fxaa = false;
+	bool m_Render_Sharpen = false;
 	bool m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 	int m_Render_FramerateLimit_FPSVal = 60;
 	std::string m_Render_Backend = "d3d9ex";

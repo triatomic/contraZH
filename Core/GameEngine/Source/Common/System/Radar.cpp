@@ -53,6 +53,9 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/StealthUpdate.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 // GLOBALS ////////////////////////////////////////////////////////////////////////////////////////
@@ -1223,11 +1226,21 @@ Bool Radar::tryEvent( RadarEventType event, const Coord3D *pos )
 			const Real distSquared = sqr(m_event[ i ].worldLoc.x - pos->x) + sqr(m_event[ i ].worldLoc.y - pos->y);
 
 			Bool isClose = distSquared <= closeEnoughDistanceSq;
+#if defined(GENONLINE)
+				// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+				if (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_RadarWarningSuppression))
+				{
+				// TheSuperHackers @tweak Preserve retail map-wide suppression for under attack events
+				// because otherwise they trigger way too frequent from cargo planes.
+				isClose |= (event == RADAR_EVENT_UNDER_ATTACK);
+				}
+#else
 			#if PRESERVE_RADAR_WARNING_SUPPRESSION
 				// TheSuperHackers @tweak Preserve retail map-wide suppression for under attack events
 				// because otherwise they trigger way too frequent from cargo planes.
 				isClose |= (event == RADAR_EVENT_UNDER_ATTACK);
 			#endif
+#endif
 
 			if( isClose )
 			{

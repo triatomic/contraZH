@@ -36,6 +36,9 @@
 #include "GameLogic/Module/SlowDeathBehavior.h"
 
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 
@@ -81,6 +84,14 @@ void UndeadBody::attemptDamage( DamageInfo *damageInfo )
 	// remaining, then go ahead and take it.
 	Bool shouldStartSecondLife = FALSE;
 
+#if defined(GENONLINE)
+	if( damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE &&
+			!m_isSecondLife &&
+			// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+			(GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_PrematureBattleBusDeath) ? damageInfo->in.m_amount : estimateDamage(damageInfo->in)) >= getHealth() &&
+			IsHealthDamagingDamage(damageInfo->in.m_damageType)
+			)
+#else
 	if( damageInfo->in.m_damageType != DAMAGE_UNRESISTABLE &&
 			!m_isSecondLife &&
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_PREMATURE_BATTLE_BUS_DEATH
@@ -91,6 +102,7 @@ void UndeadBody::attemptDamage( DamageInfo *damageInfo )
 #endif
 			IsHealthDamagingDamage(damageInfo->in.m_damageType)
 			)
+#endif
 	{
 		damageInfo->in.m_amount = std::min( getHealth() - 1, damageInfo->in.m_amount );
 		shouldStartSecondLife = TRUE;

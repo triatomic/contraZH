@@ -647,7 +647,17 @@ void UpdateSlotList( GameInfo *myGame, GameWindow *comboPlayer[],
 			}
 			else if (myGame->getLocalSlotNum() == i)
 			{
+#if defined(GENONLINE)
+				Bool lockFields = slot->isAccepted() && !myGame->amIHost();
+				// GenOnline @bugfix arcticdolphin 20/12/2026 A ready player of the online or LAN lobby edits the own fields again once the 3 second lock ends.
+				if (lockFields && GenOnlineReadyFieldLockMs(myGame) == 0)
+				{
+					lockFields = FALSE;
+				}
+				if(lockFields)
+#else
 				if(slot->isAccepted() && !myGame->amIHost())
+#endif
 				{
 					EnableAcceptControls(FALSE, myGame, comboPlayer, comboColor, comboPlayerTemplate,
 						comboTeam, buttonAccept, buttonStart, buttonMapStartPosition);

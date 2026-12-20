@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 class GameWindow;
 
@@ -24,16 +25,23 @@ UnicodeString GenOnlineLayoutRtlText(const UnicodeString &text, Int maxWidth, co
 // True when the first strong letter of text is right-to-left, so the text reads from the right.
 Bool GenOnlineIsRtlParagraph(const UnicodeString &text);
 
+// Breaks text at spaces into lines no wider than maxWidth, each line starting with the span markers of its own text,
+// so every line draws on its own in the colours and styles of the whole. A word wider than maxWidth keeps a line of its own.
+void GenOnlineWrapSpanText(const UnicodeString &text, Int maxWidth, const GenOnlineMeasureText &measure, std::vector<UnicodeString> &lines);
+
+// GenOnlineWrapSpanText at the width the list wraps its text at, in the font of the list.
+void GenOnlineListWrapLines(GameWindow *list, const UnicodeString &text, std::vector<UnicodeString> &lines);
+
 // GenOnlineBreakLongWords followed by GenOnlineLayoutRtlText at the width of the list column, for a chat list entry.
 UnicodeString GenOnlineChatListText(GameWindow *list, const UnicodeString &text);
 
-// The indent a chat line that shows its English translation starts with, room for the translated icon before its text.
-UnicodeString GenOnlineTranslatedLineIndent();
-// True when text starts with that indent, which no player text can put at the start of a line.
-Bool GenOnlineHasTranslatedLineIndent(const UnicodeString &text);
+// The mark a chat line that shows its English translation ends with, room for the translated icon after its last word.
+UnicodeString GenOnlineTranslatedLineMark();
+// True when text ends with that mark, which GenOnlineChatLine trims from the end of player text.
+Bool GenOnlineHasTranslatedLineMark(const UnicodeString &text);
 // Draws the translated icon of the UI kit size pixels square with its top left at x and y, tinted with color.
 void GenOnlineDrawChatTranslatedIcon(Int x, Int y, Int size, Color color);
-// Draws the translated icon on the shown rows of a chat list that start with the indent, after the list drew itself.
+// Draws the translated icon at the right edge of the shown rows of a chat list that end with the mark, after the list drew itself.
 void GenOnlineDrawChatListTranslatedIcons(GameWindow *list);
 // The text a deleted chat message shows in place of its content.
 UnicodeString GenOnlineDeletedMessageText();

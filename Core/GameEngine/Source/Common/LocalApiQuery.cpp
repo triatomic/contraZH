@@ -81,6 +81,7 @@ namespace
 	const UnsignedInt kResultReplayControl = 19;
 	const UnsignedInt kResultObserve = 20;
 	const UnsignedInt kResultLobbyControl = 21;
+	const UnsignedInt kResultLighting = 22;
 
 	typedef localapi::ResponseStatus Status;
 
@@ -938,6 +939,8 @@ namespace
 				return LOCAL_API_PERMISSION_OBSERVE;
 			case localapi::Request::kLobbyControl:
 				return LOCAL_API_PERMISSION_LOBBY_CONTROL;
+			case localapi::Request::kLighting:
+				return LOCAL_API_PERMISSION_LIGHTING_CONTROL;
 			default:
 				return -1;
 		}
@@ -976,7 +979,12 @@ namespace
 		{
 			id = request.id();
 			const Int needed = queryPermission(request.query_case());
-			if (needed >= 0 && !LocalApiPermitted((LocalApiPermission)needed))
+			const Bool permitted = needed < 0 || LocalApiPermitted((LocalApiPermission)needed);
+			if (permitted)
+			{
+				LocalApiUsageNote((LocalApiPermission)needed);	// ignores -1
+			}
+			if (!permitted)
 			{
 				status = localapi::RESPONSE_STATUS_NOT_ALLOWED;
 				message = std::string("needs the ") + LocalApiPermissionName((LocalApiPermission)needed) + " permission";
@@ -1031,6 +1039,10 @@ namespace
 					resultField = kResultLobbyControl;
 					status = (Status)LocalApiLobbyControl(request.lobby_control(), s_result, message);
 					break;
+				case localapi::Request::kLighting:
+					resultField = kResultLighting;
+					status = (Status)LocalApiControlLighting(request.lighting(), s_result, message);
+					break;
 				default:
 					status = localapi::RESPONSE_STATUS_BAD_REQUEST;
 					message = "no query set";
@@ -1051,6 +1063,10 @@ namespace
 		if (status != localapi::RESPONSE_STATUS_OK)
 		{
 			buildResponse(s_response, id, status, message, 0, NULL);
+		}
+		if (status == localapi::RESPONSE_STATUS_NOT_ALLOWED)
+		{
+			LocalApiUsageNoteNotAllowed();
 		}
 
 		sink->enqueueFrame(LOCAL_API_FRAME_RESPONSE, (const UnsignedByte*)s_response.data(), (UnsignedInt)s_response.size(), queued.from);

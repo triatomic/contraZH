@@ -50,6 +50,9 @@ static void drawFramerateBar();
 #endif
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
+#if defined(GENONLINE)
+#include "GameClient/MapLighting.h"
+#endif
 #include "Common/PerfTimer.h"
 #include "Common/FileSystem.h"
 #include "Common/LocalFileSystem.h"
@@ -119,6 +122,9 @@ static void drawFramerateBar();
 #include "WW3D2/meshmatdesc.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rddesc.h"
+#if defined(GENONLINE)
+#include "W3DDevice/GameClient/GenOnlineW3DAssetFiles.h"
+#endif
 #include "WWLib/TARGA.h"
 
 #include "GameLogic/ScriptEngine.h"		// For TheScriptEngine - jkmcd
@@ -725,6 +731,23 @@ static void fitCaptionedWindow( Int &xres, Int &yres )
 	yres = (Int)(yres * scale);
 }
 
+#if defined(GENONLINE)
+UnsignedInt W3DDisplay::getMaxAntiAliasLevel(Bool windowed)
+{
+	return DX8Wrapper::Get_GenOnline_Max_MSAA(windowed != FALSE);
+}
+
+UnsignedInt W3DDisplay::getMaxAnisotropy()
+{
+	return DX8Wrapper::Get_GenOnline_Max_Anisotropy();
+}
+
+Bool W3DDisplay::presentsThroughShader()
+{
+	return FALSE;
+}
+
+#endif
 /** Set resolution of display */
 //=============================================================================
 Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed )
@@ -982,6 +1005,9 @@ void W3DDisplay::init()
 
 	// init the Westwood math library
 	WWMath::Init();
+#if defined(GENONLINE)
+	GenOnlineRegisterW3DAssetFiles();
+#endif
 
 	if (!TheGlobalData->m_headless)
 	{
@@ -3056,7 +3082,13 @@ void W3DDisplay::enableLetterBox(Bool enable)
 //=============================================================================
 void W3DDisplay::setTimeOfDay( TimeOfDay tod )
 {
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The object lights carry the local view's lighting adjustment.
+	const GlobalData::TerrainLighting *objectLighting = MapLightingObjects(tod);
+	const GlobalData::TerrainLighting *ol=&objectLighting[0];
+#else
 	const GlobalData::TerrainLighting *ol=&TheGlobalData->m_terrainObjectsLighting[tod][0];
+#endif
 
 	if( m_3DScene )
 	{
@@ -3067,7 +3099,11 @@ void W3DDisplay::setTimeOfDay( TimeOfDay tod )
 	{
 		if( m_myLight[i] )
 		{
+#if defined(GENONLINE)
+			ol=&objectLighting[i];
+#else
 			ol=&TheGlobalData->m_terrainObjectsLighting[tod][i];
+#endif
 
 			m_myLight[i]->Set_Ambient( Vector3( 0.0f, 0.0f, 0.0f ) );
 			m_myLight[i]->Set_Diffuse( Vector3(ol->diffuse.red, ol->diffuse.green, ol->diffuse.blue ) );
@@ -3867,7 +3903,15 @@ void W3DDisplay::setClipRegion( IRegion2D *region )
 */
 void W3DDisplay::clearShroud()
 {
+#if defined(GENONLINE)
+	// The rewritten cells must not fade in
+	if (TheTerrainRenderObject && TheTerrainRenderObject->getShroud())
+	{
+		TheTerrainRenderObject->getShroud()->requestFogSnap();
+	}
+#else
 	// nothing
+#endif
 }
 
 //=============================================================================

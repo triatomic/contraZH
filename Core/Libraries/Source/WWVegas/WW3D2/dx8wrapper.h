@@ -293,6 +293,12 @@ public:
 	static bool Init(void * hwnd, bool lite = false);
 	static void Shutdown();
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 17/12/2026 The options menu lists only the antialiasing and anisotropy levels the device takes.
+	static unsigned int Get_GenOnline_Max_MSAA(bool windowed);
+	static unsigned int Get_GenOnline_Max_Anisotropy();
+
+#endif
 	static void SetCleanupHook(DX8_CleanupHook *pCleanupHook) {m_pCleanupHook = pCleanupHook;};
 	/*
 	** Some WW3D sub-systems need to be initialized after the device is created and shutdown
@@ -386,6 +392,9 @@ public:
 
 	static void Set_Light_Environment(LightEnvironmentClass* light_env);
 	static LightEnvironmentClass* Get_Light_Environment() { return Light_Environment; }
+#if defined(GENONLINE)
+	static float Get_Emissive_Scale() { return Emissive_Scale; }
+#endif
 	static void Set_Fog(bool enable, const Vector3 &color, float start, float end);
 
 	// Deferred
@@ -803,6 +812,9 @@ protected:
 	static Vector4							Pixel_Shader_Constants[MAX_PIXEL_SHADER_CONSTANTS];
 
 	static LightEnvironmentClass*		Light_Environment;
+#if defined(GENONLINE)
+	static float						Emissive_Scale;
+#endif
 
 	static DWORD							Vertex_Processing_Behavior;
 

@@ -9,6 +9,7 @@
 #include "GameNetwork/GenOnline/Provider/GenOnlinePluginHost.h"
 #include "GameNetwork/GenOnline/MeshConnectionTimeoutPolicy.h"
 #include "GameNetwork/GenOnline/MeshReconnectPolicy.h"
+#include "GameNetwork/GenOnline/MeshRaceQuality.h"
 #include "Lib/BaseType.h"
 #include "GameNetwork/ConnectionStats.h"
 #include "GameNetwork/GenOnline/ConnectionRating.h"
@@ -140,6 +141,7 @@ public:
 	MeshReconnectPolicy::SentAnticheatLog m_sentAC;
 	MeshReconnectPolicy::LinkKind GetLinkKind() const { return UsesPluginTransport() ? MeshReconnectPolicy::LinkKind::Plugin : MeshReconnectPolicy::LinkKind::Gns; }
 	MeshReconnectPolicy::CandidateView GetRaceView() const;
+	MeshRaceQuality::Sample GetRaceQuality();
 	void SendSelect(MeshReconnectPolicy::LinkKind kind, int attempt);	///< Tells the peer which link of the race wins.
 	int SendEnveloped(ENetworkChannel channel, const uint8_t* payload, size_t len, int sendFlags);	///< returns an EResult
 	int SendFramed(const uint8_t* data, size_t len, int sendFlags);	///< Sends a packet that starts with its channel byte over the transport of this connection, returns an EResult.
@@ -178,6 +180,7 @@ private:
 	OutstandingProbe m_probeRing[k_probeRingSize];	// indexed by seq % k_probeRingSize
 	uint16_t m_nextProbeSeq = 0;
 	uint16_t m_lastPeerSeq = k_noProbeSeq;	// last probe received from the peer
+	int64_t m_lastProbeAckMs = 0;
 	int64_t m_lastPeerSeqRecvMs = 0;
 	int64_t m_nextProbeMs = 0;
 };
@@ -248,6 +251,9 @@ public:
 	bool HasMatchKeysOf(const std::vector<int64_t>& userIDs);	///< True when a key of every listed user came in.
 	const MatchKeys& GetMatchKeys() const { return m_matchKeys; }
 	MatchKeys& GetMatchKeys() { return m_matchKeys; }
+	std::vector<int64_t> GetKeyedPeers() const;
+	/// The local match public key of the lobby, empty before there is one.
+	std::vector<uint8_t> GetMatchPublicKey() const;
 
 	// the highest p75 probe round trip of any connection over the probe stats window, 0 if none has enough samples
 	int getSeedProbeLatency()
@@ -290,6 +296,9 @@ public:
 	// The timeouts and the ICE settings of the step of the pair for an incoming connection before it is accepted.
 	GnsIncomingSetup GetIncomingSetup(int64_t userID);
 	void StartConnectionSignalling(const char* szMiddlewareID, int64_t remoteUserID, uint16_t preferredPort, const GenOnlineRealtime::ConnectionStep& step);
+	void BeginBridgeRecovery(int64_t userID, int bridgeAttempt);
+	void EndBridgeRecovery(int64_t userID, int bridgeAttempt);
+	bool IsBridgeRouteReady(int64_t userID, int bridgeAttempt) const;
 
 	// Ends the open attempt of a timed step, reports it failed when bReport is set and asks the hub for the next step then.
 	void EndStepAttempt(PlayerConnection& connection, const char* szReason, bool bReport);
@@ -369,6 +378,26 @@ private:
 		MeshReconnectPolicy::LoserDrain drain;
 		MeshReconnectPolicy::FollowerWait followerWait;
 	};
+	struct QualityAttempt
+	{
+		int attempt = 0;
+		int bridgeAttempt = 0;
+		int64_t beganMs = 0;
+		int64_t lastRetryMs = 0;
+		bool settled = false;
+		bool turn = false;
+		bool failurePending = false;
+		int64_t lastGoodMs = 0;
+	};
+	struct BridgeRecovery
+	{
+		int attempt = 0;
+		bool active = true;
+		bool ready = false;
+		MeshRaceQuality::StableRoute stability;
+	};
+	std::map<int64_t, QualityAttempt> m_qualityAttempts;
+	std::map<int64_t, BridgeRecovery> m_bridgeRecoveries;
 	std::map<int64_t, PairRace> m_pairRaces;
 	std::map<int64_t, MeshReconnectPolicy::LinkAgreement> m_agreements;	///< Kept per peer, a SELECT can arrive before its attempt.
 	int64_t m_matchStartDoneMs = 0;	///< When the synced match start finished, 0 before.
@@ -380,6 +409,8 @@ private:
 	void DropCandidate(int64_t remoteUserID);
 	void PromoteCandidate(int64_t remoteUserID);
 	void TickRaces(int64_t nowMs);
+	void TickQualityAttempts(int64_t nowMs);
+	void StopBridgeLinks(int64_t userID);
 	void TickMatchSilence(int64_t nowMs);
 	void TickLinkHealth(int64_t nowMs);
 	GenOnlineLinkHealth::Reporter m_linkHealthReporter;
@@ -413,8 +444,12 @@ private:
 		int64_t nextAnnounceMs = 0;
 		int64_t nextStatusMs = 0;
 		std::vector<uint8_t> lastStatus;
+		bool retryAnnouncement = false;
 	};
 	std::map<int64_t, KeySync> m_keySync;	///< Per peer, when the key and the held keys were last sent.
+	int64_t m_quickMatchKeyDeadlineMs = 0;
+	int64_t m_quickMatchKeyLobbyID = -1;
+	uint64_t m_quickMatchKeyGeneration = 0;
 
 	struct StartRunAheadReport
 	{

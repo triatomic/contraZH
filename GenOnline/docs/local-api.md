@@ -78,7 +78,7 @@ The first frame on every connection is a `Hello` (type 0x09, sequence 0). The ga
 | `queue_capacity_bytes` | the outbound queue of this reader (1 MiB); a reader that falls this far behind loses frames |
 | `permissions` | the `local_api` permissions in force when the Hello was sent (see Gating); later changes arrive as `AccessState` |
 
-Capabilities in this version: `frame.sequence`, `frame.timestamp`, `multi_reader`, `chat.send`, `request.catalog`, `request.object`, `request.objects`, `request.player`, `request.map`, `request.resync`, `request.feed_config`, `map.minimap_rgba`, `event.object_ids`, `event.kill_detail`, `feed.per_reader`, and, added without a protocol change, `camera.control`, `camera.follow`, `camera.source`, `replay.control`, `observe.player`, `view_stats`, `interest_map`, `status.not_allowed`, `lobby.control`, `access_state` (see Camera, replay and observer control, In-view statistics, Interest map and Lobby control). A capability is a promise that the matching frame, field or request exists; a later version can add names without changing `protocol_version`.
+Capabilities in this version: `frame.sequence`, `frame.timestamp`, `multi_reader`, `chat.send`, `request.catalog`, `request.object`, `request.objects`, `request.player`, `request.map`, `request.resync`, `request.feed_config`, `map.minimap_rgba`, `event.object_ids`, `event.kill_detail`, `feed.per_reader`, and, added without a protocol change, `camera.control`, `camera.follow`, `camera.source`, `replay.control`, `observe.player`, `view_stats`, `interest_map`, `status.not_allowed`, `lobby.control`, `access_state`, `lighting.control` (see Camera, replay and observer control, In-view statistics, Interest map, Lobby control and Lighting). A capability is a promise that the matching frame, field or request exists; a later version can add names without changing `protocol_version`.
 
 ## Sequence numbers and timestamps
 
@@ -122,6 +122,7 @@ A reader sends a `Request { id, query }` (inbound type 0x11) and receives a `Res
 | `ReplayControlQuery` | `ReplayState` | Pauses or resumes a replay playback, sets its pace, switches fast forward. Replay playback only |
 | `ObserveQuery` | `ObserveState` | Changes the observer's point of view to a player, or back to the all-seeing observer. Observers, defeated players and replay playback only |
 | `LobbyControlQuery` | `LobbyControlResult` | Changes the game setup lobby the user sits in (skirmish, LAN, Generals Online) by operating the setup screen's own controls. Setup screens only, see Lobby control |
+| `LightingQuery` | `LightingState` | Reads or adjusts the map lighting this client draws with. Any time, see Lighting |
 
 **Minimap.** `Minimap.rgba` is the radar's terrain image, read back from the game's radar texture: `width * height * 4` bytes, row-major, R G B A, 128 by 128 in this build (64 KiB). Pixel (px, py) covers the world cell with its lower corner at `(origin_x + px * cell_width, origin_y + py * cell_height)`; the cell size and origin come from the radar's own world conversion, so this is exactly the mapping the game's minimap uses. It shows the terrain, water and bridges as the radar draws them, not units or fog. When the image cannot be read the `minimap` field is simply absent and the status is still OK.
 
@@ -194,8 +195,11 @@ A reader can steer the local client's view. These commands change **client-side 
 | `local_api.observe` | `ObserveQuery` |
 | `local_api.lobby.read` | `LobbyState` frames |
 | `local_api.lobby.control` | `LobbyControlQuery` |
+| `local_api.lighting.control` | `LightingQuery` |
 
 `Hello`, `Response`, `ResyncQuery` and `FeedConfigQuery` need no permission. A frame type without its permission is not sent, and a query without its permission is answered `NOT_ALLOWED` with a message that names the permission.
+
+**Reporting.** In a Generals Online match the client tells the service what its readers used: the seconds a reader was connected in player mode and with the full view, the most readers at once, the frames or requests per permission and the refused requests. It goes out with the match result as a `local_api` match event (GenOnline/docs/match-events.md) and only when a reader was connected or refused.
 
 ## In-view statistics
 
@@ -315,6 +319,17 @@ A reader can change the game setup lobby the local user sits in. The game does n
 The `LobbyControlResult` says the `kind` of lobby and the `route` of the change: `APPLIED` (the lobby changed at once: skirmish, a LAN host), `REQUESTED_FROM_HOST` (a LAN client asked the host) or `REQUESTED_FROM_SERVICE` (Generals Online: every change goes through the lobby service, which decides and echoes it back). In every case the `LobbyState` frame that follows is the confirmation; on a requested route the result only says the request was made, and the lobby may end up unchanged if the host or the service refuses.
 
 **Generals Online.** The online setup screen's handlers call the lobby service (`UpdateCurrentLobby_*`); the exporter drives those handlers and does not call the service itself, so the service still enforces its own rules. Slot state, kick, faction, color, team, start position, map, starting cash, the superweapon limit, Accept and Start are all reachable this way. Not available online: the speed slider (skirmish only), and the "use stats" and "limit armies" check boxes, which the screen shows but does not let the user change. The online screen applies a few changes locally as well as asking the service (slot state, kick, faction, map); the others (color, team, start position, cash, superweapon limit) appear in `LobbyState` only after the service echoes them.
+
+## Lighting
+
+A reader can adjust the map lighting the local client draws with (`LightingQuery`, needs the `lighting.control` capability). It is **visual only**: the game changes the light colors where the renderer reads them and keeps the map's own lighting as loaded, so the simulation, scripts, replays, the CRC and the other clients never see it. It is answered at any time, also in menus and during a match, and applies to the map on screen at once and to every map loaded later.
+
+- `brightness` 0.5 to 1.5 scales every map light; 1 keeps the map's own.
+- `shadow_fill` 0 to 1 adds that share of half the sun light to the ambient light, which lifts the sides facing away from the sun; 0 keeps the map's own.
+- `map_color` 0 to 1 is how much of the map's light color stays: 0 gives neutral light of the same luminance (a blue night or red dusk map turns grey), 1 keeps the map's own.
+- `reset` first puts every value back to the map's own lighting. Unset fields keep their value, and a query with nothing set only reads them. A value out of range answers `BAD_REQUEST` and changes nothing.
+
+The values are not saved: they last until the game exits, and a new process starts with the map's own lighting. The answer is the `LightingState` in force. The map color is applied first, then the shadow fill, then the brightness. Terrain, roads, scorch marks, rivers, tracks, props and units follow the change at once. Trees keep their shade until the game rebuilds their buffers, and the standing water surface until its next time of day update.
 
 ## UiState
 
@@ -918,16 +933,16 @@ Generals Online lobby data the client holds for the current match.
 
 #### `OnlinePlayer`
 
-A lobby member, joined to MatchPlayer. The ratings are the cached values the lobby tooltip shows; unset if not cached.
+A lobby member, joined to MatchPlayer. The ratings are the cached values the lobby tooltip shows; unset if not cached. Every human slot of an online lobby carries one in `LobbyState.slots[].player.online`, the local user included, and every human of an online match in `MatchInfo.players[].online`, taken when the match loads. The client fetches the stats of each other player once when it starts connecting to them in the lobby, and the local user's own when the online menus first show them and again after each match result, so no reader poll asks the service.
 
 | # | Field | Type | Meaning |
 |---|---|---|---|
 | 1 | `user_id` | int64 |  |
 | 2 | `display_name` | string |  |
-| 3 | `has_stats` | bool |  |
-| 4 | `elo_rating` | int32 |  |
-| 5 | `monthly_elo_rating` | int32 |  |
-| 6 | `elo_num_matches` | int32 |  |
+| 3 | `has_stats` | bool | false until the stats of the player are cached, the lobby frame is sent again when they arrive |
+| 4 | `elo_rating` | int32 | the quick match rating, only a rating when elo_num_matches is above 0 |
+| 5 | `monthly_elo_rating` | int32 | the rating of this month, also only when elo_num_matches is above 0 |
+| 6 | `elo_num_matches` | int32 | ranked quick matches played, 0 means not rated yet |
 | 7 | `total_wins` | uint32 |  |
 | 8 | `total_losses` | uint32 |  |
 | 9 | `total_disconnects` | uint32 |  |
@@ -1188,6 +1203,7 @@ Paging for the queries that can return many rows. The cursor is opaque to the re
 | 19 | `replay_control` | ReplayControlQuery | one of `query`.  |
 | 20 | `observe` | ObserveQuery | one of `query`.  |
 | 21 | `lobby_control` | LobbyControlQuery | one of `query`.  |
+| 22 | `lighting` | LightingQuery | one of `query`.  |
 
 #### `Response`
 
@@ -1208,6 +1224,7 @@ Paging for the queries that can return many rows. The cursor is opaque to the re
 | 19 | `replay_control` | ReplayState | one of `result`.  |
 | 20 | `observe` | ObserveState | one of `result`.  |
 | 21 | `lobby_control` | LobbyControlResult | one of `result`.  |
+| 22 | `lighting` | LightingState | one of `result`.  |
 
 #### `CatalogQuery`
 
@@ -1556,6 +1573,25 @@ The observer's point of view: whose units, shroud and radar the local view shows
 |---|---|---|---|
 | 1 | `player_index` | int32 | the player looked at, -1 for none |
 | 2 | `full_view` | bool | the view really switched to that player; false when the game only remembers the choice for its panels |
+
+#### `LightingQuery`
+
+Adjusts the map lighting this client draws with. Visual only: the simulation, the other clients and replays never see it. Unset fields stay as they are. The values last until the game exits and apply to every map, also one loaded later. A query with nothing set only reads them.
+
+| # | Field | Type | Meaning |
+|---|---|---|---|
+| 1 | `reset` | bool | first put every value back to the map's own lighting |
+| 2 | `brightness` | optional float | 0.5 .. 1.5, scales every map light, 1 = the map's own |
+| 3 | `shadow_fill` | optional float | 0 .. 1, adds this share of half the sun light to the ambient light, 0 = the map's own |
+| 4 | `map_color` | optional float | 0 .. 1, how much of the map's light color stays, 0 = neutral light of the same luminance, 1 = the map's own |
+
+#### `LightingState`
+
+| # | Field | Type | Meaning |
+|---|---|---|---|
+| 1 | `brightness` | float |  |
+| 2 | `shadow_fill` | float |  |
+| 3 | `map_color` | float |  |
 
 #### `LobbyKick`
 

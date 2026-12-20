@@ -41,6 +41,9 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/CrateCollide.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 //-------------------------------------------------------------------------------------------------
@@ -55,7 +58,12 @@ CrateCollideModuleData::CrateCollideModuleData()
 	m_isBuildingPickup = FALSE;
 	m_isHumanOnlyPickup = FALSE;
 	m_isAllowPickAboveTerrain = FALSE;
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The match decides at runtime whether every crate allows multiple pickups.
+	m_allowMultiPickup = FALSE;
+#else
 	m_allowMultiPickup = (RETAIL_COMPATIBLE_CRC != 0 || PRESERVE_MULTI_CRATE_PICKUP != 0);
+#endif
 	m_executeFX = nullptr;
 	m_pickupScience = SCIENCE_INVALID;
 	m_executionAnimationTemplate = AsciiString::TheEmptyString;
@@ -179,9 +187,17 @@ Bool CrateCollide::isValidToExecute( const Object *other ) const
 		return FALSE;
 
 	// TheSuperHackers @bugfix Stubbjax 09/02/2026 Prevent the crate from being collected multiple times in a single frame.
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	if (getObject()->isDestroyed() && !md->m_allowMultiPickup && !GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_MultiCratePickup))
+	{
+		return FALSE;
+	}
+#else
 #if !RETAIL_COMPATIBLE_CRC
 	if (getObject()->isDestroyed() && !md->m_allowMultiPickup)
 		return FALSE;
+#endif
 #endif
 
 	if( md->m_isForbidOwnerPlayer  &&  (getObject()->getControllingPlayer() == other->getControllingPlayer()) )

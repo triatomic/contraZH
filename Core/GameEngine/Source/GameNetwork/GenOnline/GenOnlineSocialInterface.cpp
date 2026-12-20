@@ -326,6 +326,21 @@ void GenOnlineSocialInterface::TickAutoAway()
 #endif
 }
 
+void GenOnlineSocialInterface::SetUndercover(bool bUndercover)
+{
+	GenOnlineRealtime::SetUndercoverRequest request;
+	request.enabled = bUndercover;
+	InvokeRealtimeHub(request, [](const GenOnlineRealtime::InvokeOutcome& outcome)
+		{
+			GenOnlineRealtime::UndercoverState state;
+			GenOnlineSocialInterface* pSocial = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
+			if (pSocial != nullptr && outcome.Data(state))
+			{
+				pSocial->OnRealtimeUndercover(state.enabled);
+			}
+		});
+}
+
 void GenOnlineSocialInterface::SetLocalPresenceStatus(const std::string& status)
 {
 	GenOnlineServicesManager::Settings.Social_SetPresenceStatus(status);

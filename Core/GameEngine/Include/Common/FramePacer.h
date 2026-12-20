@@ -114,3 +114,11 @@ protected:
 };
 
 extern FramePacer* TheFramePacer;
+#if defined(GENONLINE)
+
+// Returns the logic time still owed after a lock step drawn frame ran its one logic frame, bounded by the catch-up frames so a slow machine does not spiral.
+inline Real getLockStepLogicBacklog(Real backlog, Real drawnFrameSeconds, Real logicFrameSeconds, Int catchUpFrames)
+{
+	return clamp(-logicFrameSeconds, backlog + drawnFrameSeconds - logicFrameSeconds, logicFrameSeconds * catchUpFrames);
+}
+#endif

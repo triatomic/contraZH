@@ -33,6 +33,7 @@ namespace localapi
 	class CameraFollowQuery;
 	class ReplayControlQuery;
 	class ObserveQuery;
+	class LightingQuery;
 }
 
 /// The ints are the LocalApi.proto enum values.
@@ -80,3 +81,4 @@ int LocalApiControlCamera(const localapi::CameraControlQuery& query, std::string
 int LocalApiControlFollow(const localapi::CameraFollowQuery& query, std::string& result, std::string& message);
 int LocalApiControlReplay(const localapi::ReplayControlQuery& query, std::string& result, std::string& message);
 int LocalApiControlObserve(const localapi::ObserveQuery& query, std::string& result, std::string& message);
+int LocalApiControlLighting(const localapi::LightingQuery& query, std::string& result, std::string& message);

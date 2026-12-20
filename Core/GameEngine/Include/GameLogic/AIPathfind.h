@@ -392,6 +392,10 @@ protected:
 	void adjustCoordToCell(Int cellX, Int cellY, Bool centerInCell, Coord3D &pos, PathfindLayerEnum layer);
 	Bool checkDestination(const Object *obj, Int cellX, Int cellY, PathfindLayerEnum layer, Int iRadius, Bool centerInCell);
 	Bool checkForMovement(const Object *obj, TCheckMovementInfo &info);
+#if defined(GENONLINE)
+	Bool checkForMovementInSearch(const Object *obj, TCheckMovementInfo &info);	///< checkForMovement, remembered for the rest of the current search
+	Bool genOnlineCheckForMovementInCells(const Object *obj, TCheckMovementInfo &info, Int loX, Int hiX, Int loY, Int hiY);
+#endif
 	Bool segmentIntersectsTallBuilding(const PathNode *curNode, PathNode *nextNode,
 		ObjectID ignoreBuilding, Coord3D *insertPos1, Coord3D *insertPos2, Coord3D *insertPos3);	///< Return true if the straight line between the given points intersects a tall building.
 	Bool circleClipsTallBuilding(const Coord3D *from, const Coord3D *to, Real radius, ObjectID ignoreBuilding, Coord3D *adjustTo);	///< Return true if the circle at the end of the line between the given points intersects a tall building.
@@ -476,7 +480,11 @@ private:
 	IRegion2D m_extent;														///< Grid extent limits
 	IRegion2D m_logicalExtent;										///< Logical grid extent limits
 
+#if defined(GENONLINE)
+	PathfindOpenList m_openList;									///< Cells ready to be explored
+#else
 	PathfindCellList m_openList;									///< Cells ready to be explored
+#endif
 	PathfindCellList m_closedList;								///< Cells already explored
 
 	Bool m_isMapReady;														///< True if all cells of map have been classified

@@ -231,6 +231,9 @@ public:
 	Int getTwelveSlotLobby() const { return m_twelveSlotLobby; }
 	void setTwelveSlotLobby( Int twelveSlotLobby ) { m_twelveSlotLobby = twelveSlotLobby; }
 	void setAllowObservers( Bool allow ) { m_allowObservers = allow; }
+	// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the host, a set bit keeps the original behavior of its GenOnlineGameplayFix.
+	UnsignedInt getGameplayFixes() const { return m_gameplayFixes; }
+	void setGameplayFixes( UnsignedInt rules ) { m_gameplayFixes = rules; }
 #endif
 
 	void setSlotPointer( Int index, GameSlot *slot );	///< Set the slot info pointer
@@ -312,6 +315,7 @@ protected:
 #if defined(GENONLINE)
 	Bool m_allowObservers;
 	Int m_twelveSlotLobby; ///< 1 when the game offers its slots past the retail eight, 0 when not, -1 when an older service does not say
+	UnsignedInt m_gameplayFixes;
 #endif
 };
 
@@ -353,6 +357,7 @@ AsciiString GameInfoToAsciiString( const GameInfo *game );
 #if defined(GENONLINE)
 Int GenOnlineOfferedSlotCount( const GameInfo *game ); ///< the slots whose rows, teams and colours the setup screens offer: 12 only in a game that offers the slots past the retail eight
 Int GenOnlineShownSlotCount( const GameInfo *game ); ///< 12 when a slot past the retail eight is open or taken, else 8
+Int GenOnlineReadyFieldLockMs( const GameInfo *game ); ///< -1 while a ready player of the online or LAN game keeps the fields locked, else the milliseconds of the 3 second lock that remain
 AsciiString GenOnlineLayoutForSlots( const char *layout, Int slots ); ///< the 12 row variant of a layout for 12 slots
 AsciiString GenOnlineLayoutForGame( const char *layout, const GameInfo *game ); ///< the 12 row variant of a layout when the game shows 12 rows
 Int GenOnlineHostSlotCount(); ///< the slots of a skirmish or LAN game the local player hosts, 12 with the lobby.twelve_slots permission

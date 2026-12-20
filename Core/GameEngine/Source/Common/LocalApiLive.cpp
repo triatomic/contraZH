@@ -1200,7 +1200,7 @@ namespace
 			"frame.sequence", "frame.timestamp", "multi_reader", "chat.send",
 			"request.catalog", "request.object", "request.objects", "request.player", "request.map", "request.resync", "request.feed_config",
 			"map.minimap_rgba", "event.object_ids", "event.kill_detail", "feed.per_reader",
-			"camera.control", "camera.follow", "camera.source", "replay.control", "observe.player", "view_stats", "interest_map", "status.not_allowed", "lobby.control", "access_state"
+			"camera.control", "camera.follow", "camera.source", "replay.control", "observe.player", "view_stats", "interest_map", "status.not_allowed", "lobby.control", "access_state", "lighting.control"
 		};
 
 		localapi::Hello& hello = helloMessage();
@@ -5006,6 +5006,7 @@ void LocalApiLiveMatchLoading(GameInfo* game, UnsignedInt randomCrcBeforeResolve
 	// Whatever happens below, a stale LOADING identity must not survive into STARTED.
 	s_loadingPrepared = FALSE;
 	s_hasLoadingBody = FALSE;
+	LocalApiUsageReset();
 
 	LocalApiSink* sink = LocalApiReadersGetSink();
 	if (sink == NULL || game == NULL || TheGameLogic == NULL || ThePlayerList == NULL)

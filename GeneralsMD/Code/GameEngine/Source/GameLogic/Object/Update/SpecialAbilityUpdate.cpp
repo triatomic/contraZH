@@ -70,6 +70,8 @@
 #include "GameLogic/ScriptCLP.h"
 #if defined(GENONLINE)
 #include "Common/LocalApiLive.h"
+
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
 #endif
 
 #include <Utility/algorithm_adapter.h>
@@ -1704,10 +1706,15 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
       if( targetMoney && objectMoney )
       {
         UnsignedInt cash = targetMoney->countMoney();
+#if defined(GENONLINE)
+        // GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+        UnsignedInt desiredAmount = GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_BlackLotusCashHack) ? 1000 : data->m_effectValue;
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_HARDCODED_BLACK_LOTUS_CASH_HACK
         UnsignedInt desiredAmount = 1000;
 #else
         UnsignedInt desiredAmount = data->m_effectValue;
+#endif
 #endif
         //Check to see if they have the cash, otherwise, take the remainder!
         cash = std::min( cash, desiredAmount );

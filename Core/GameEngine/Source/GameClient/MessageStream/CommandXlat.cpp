@@ -114,6 +114,7 @@
 #if defined(GENONLINE)
 #include "../GenOnlineInit.h"
 #include "GameClient/GenOnlineInGamePanel.h"
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
 #include "GameNetwork/Online/IOnlineGameHooks.h"
 #endif
 
@@ -393,7 +394,7 @@ bool changeMaxRenderFps(FpsValueChange change)
 #if defined(GENONLINE)
     // Save to GO settings, SH does not save it yet
     // TODO_GENONLINE: Remove this, SH saves it now
-    GenOnlineServicesManager::Settings.Graphics_SetFPS(maxRenderFps, TheWritableGlobalData->m_useFpsLimit);
+    GenOnlineServicesManager::Settings.Graphics_SetFPS(maxRenderFps);
 #endif
 
 #endif
@@ -1258,28 +1259,38 @@ static void sendPing( UiPingType type, const Coord3D& world )
 }
 
 #if defined(_WIN32)
-// The ping wheel is held on Caps Lock, and Windows toggles Caps Lock on every press. Its state is noted while the key is up and
-// put back with one more press once the wheel closes, and that press is not taken for a new ping wheel.
+// The ping wheel is held on Caps Lock, and Windows toggles Caps Lock on every press. In a match every press of the key outside a
+// text field belongs to the ping wheel, whether or not a wheel opens, and its toggle is undone with one more press once the key
+// is up again. The state of Caps Lock is noted while no such press is open, and the undo press is not taken for a new one.
 static Bool s_capsLockWasOn = FALSE;
-// only a press that opened the wheel is undone, so Caps Lock still works for typing in the chat
-static Bool s_pingWheelOpenedByPress = FALSE;
-static DWORD s_capsLockRestoredAt = 0;
-static const DWORD CAPS_LOCK_RESTORE_MS = 250;
+// a press of the ping wheel key whose toggle is not undone yet
+static Bool s_capsPressOwned = FALSE;
+// the key down and up the undo press sends, which come back through the message stream and are skipped there
+static Int s_capsSyntheticEvents = 0;
+static DWORD s_capsSyntheticDeadline = 0;
+// the undo press counts as on its way for this long, so a press the game never sees back cannot swallow a real one for long
+static const DWORD CAPS_LOCK_RESTORE_MS = 1000;
 
 static Bool isRestoringCapsLock()
 {
-	return s_capsLockRestoredAt != 0 && GetTickCount() - s_capsLockRestoredAt < CAPS_LOCK_RESTORE_MS;
+	if (s_capsSyntheticEvents > 0 && (Int)(GetTickCount() - s_capsSyntheticDeadline) >= 0)
+		s_capsSyntheticEvents = 0;
+	return s_capsSyntheticEvents > 0;
 }
 
-static void noteCapsLock()
+// Returns TRUE for a key event of the undo press, which the ping wheel skips.
+static Bool takeSyntheticCapsEvent()
 {
-	if ((GetAsyncKeyState(VK_CAPITAL) & 0x8000) == 0 && !isRestoringCapsLock())
-		s_capsLockWasOn = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+	if (!isRestoringCapsLock())
+		return FALSE;
+	--s_capsSyntheticEvents;
+	return TRUE;
 }
 
 static void restoreCapsLock()
 {
-	if (isRestoringCapsLock() || ((GetKeyState(VK_CAPITAL) & 0x0001) != 0) == s_capsLockWasOn)
+	s_capsPressOwned = FALSE;
+	if (((GetKeyState(VK_CAPITAL) & 0x0001) != 0) == s_capsLockWasOn)
 		return;
 
 	INPUT press[2] = {};
@@ -1287,16 +1298,48 @@ static void restoreCapsLock()
 	press[0].ki.wVk = VK_CAPITAL;
 	press[1] = press[0];
 	press[1].ki.dwFlags = KEYEVENTF_KEYUP;
-	s_capsLockRestoredAt = GetTickCount();
+	s_capsSyntheticEvents = 2;
+	s_capsSyntheticDeadline = GetTickCount() + CAPS_LOCK_RESTORE_MS;
 	SendInput(2, press, sizeof(INPUT));
+}
+
+// Runs every frame. A press whose key is up again is undone here when its key up never reached the ping wheel, and only while
+// the game has the keyboard, since the undo press goes to the window in front.
+static void noteCapsLock()
+{
+	if (isRestoringCapsLock() || (GetAsyncKeyState(VK_CAPITAL) & 0x8000) != 0)
+		return;
+
+	if (s_capsPressOwned)
+	{
+		if (TheGameEngine != nullptr && TheGameEngine->isActive())
+			restoreCapsLock();
+		return;
+	}
+	s_capsLockWasOn = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+}
+
+static Bool ownsCapsLockPress()
+{
+	return TheGameLogic != nullptr && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame() && !isTextInputActive();
 }
 #endif
 
 static void beginPingWheel()
 {
 #if defined(_WIN32)
-	if (isRestoringCapsLock())
+	if (takeSyntheticCapsEvent())
 		return;
+#endif
+	// GenOnline @feature arcticdolphin 18/12/2026 A match without the ping wheel opens none and sends no ping.
+	if (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_PingWheel))
+	{
+		return;
+	}
+#if defined(_WIN32)
+	// the toggle of this press is undone when the key comes up, also when no wheel opens
+	if (ownsCapsLockPress())
+		s_capsPressOwned = TRUE;
 #endif
 	// a held key repeats, and the wheel that is open already keeps its spot and its time
 	if (TheInGameUI->isPingWheelOpen())
@@ -1312,21 +1355,34 @@ static void beginPingWheel()
 		return;
 
 	TheInGameUI->openPingWheel( &world, &mousePos );
-#if defined(_WIN32)
-	s_pingWheelOpenedByPress = TRUE;
-#endif
 }
 
-static void endPingWheel()
+// GenOnline @feature arcticdolphin 20/12/2026 A click on the shown wheel sends the ping of the wedge under the cursor, or dismisses the wheel from its hub.
+void GenOnlineClickPingWheel()
 {
 	UiPingType type = UI_PING_ENEMY_MISSING;
 	Coord3D world;
 	if (TheInGameUI->closePingWheel( &type, &world ) && canPing())
 		sendPing( type, world );
+}
+
+static void endPingWheel()
+{
 #if defined(_WIN32)
-	if (s_pingWheelOpenedByPress)
+	if (takeSyntheticCapsEvent())
+		return;
+#endif
+	if (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_PingWheel))
+	{
+		return;
+	}
+	UiPingType type = UI_PING_ENEMY_MISSING;
+	Coord3D world;
+	if (TheInGameUI->closePingWheel( &type, &world ) && canPing())
+		sendPing( type, world );
+#if defined(_WIN32)
+	if (s_capsPressOwned)
 		restoreCapsLock();
-	s_pingWheelOpenedByPress = FALSE;
 #endif
 }
 

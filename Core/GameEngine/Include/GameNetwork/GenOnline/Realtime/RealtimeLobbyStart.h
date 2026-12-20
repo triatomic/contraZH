@@ -38,6 +38,7 @@ inline bool LobbyStateStart(const LobbyState& lobby, GameStartEvent& start)
 	start.match_id = lobby.start.value.match_id;
 	start.rng_seed = lobby.start.value.rng_seed;
 	start.screenshot_url = lobby.start.value.screenshot_url;
+	start.matchKeys = lobby.start.value.matchKeys;
 	return true;
 }
 

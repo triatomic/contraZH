@@ -58,6 +58,9 @@
 #include "GameClient/Display.h"
 #endif
 #include "GameClient/DisplayStringManager.h"
+#if defined(GENONLINE)
+#include "WW3D2/render2dsentence.h"
+#endif
 #include "GameClient/GameWindow.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GameWindowManager.h"
@@ -220,6 +223,11 @@ static void doAudioFeedback(GameWindow *window)
 	}
 }
 
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 20/12/2026 Rows are drawn this far below the list top, so clicks and hovers find the row from the same place.
+static const Int LISTBOX_TEXT_TOP = 4;
+
+#endif
 static Int getListboxEntryBasedOnCoord(GameWindow *window, Int x, Int y, Int &row, Int &column)
 {
 	Int pos;
@@ -232,6 +240,9 @@ static Int getListboxEntryBasedOnCoord(GameWindow *window, Int x, Int y, Int &ro
 	// Adjust for title if present
 	if( instData->getTextLength() )
 		winy += TheWindowManager->winFontHeight( instData->getFont() ) + 1;
+#if defined(GENONLINE)
+	winy += LISTBOX_TEXT_TOP;
+#endif
 
 	pos = -2;
 
@@ -972,6 +983,9 @@ WindowMsgHandledType GadgetListBoxInput( GameWindow *window, UnsignedInt msg,
 			// Adjust for title if present
 			if( instData->getTextLength() )
 				y += TheWindowManager->winFontHeight( instData->getFont() ) + 1;
+#if defined(GENONLINE)
+			y += LISTBOX_TEXT_TOP;
+#endif
 
 			list->selectPos = -2;
 
@@ -1054,6 +1068,9 @@ WindowMsgHandledType GadgetListBoxInput( GameWindow *window, UnsignedInt msg,
 			// Adjust for title if present
 			if( instData->getTextLength() )
 				y += TheWindowManager->winFontHeight( instData->getFont() ) + 1;
+#if defined(GENONLINE)
+			y += LISTBOX_TEXT_TOP;
+#endif
 
 			pos = -2;
 
@@ -1204,6 +1221,9 @@ WindowMsgHandledType GadgetListBoxMultiInput( GameWindow *window, UnsignedInt ms
 			// Adjust for title if present
 			if( instData->getTextLength() )
 				y += TheWindowManager->winFontHeight( instData->getFont() ) + 1;
+#if defined(GENONLINE)
+			y += LISTBOX_TEXT_TOP;
+#endif
 
 			for( i = 0; ; i++ )
 			{
@@ -1310,6 +1330,9 @@ WindowMsgHandledType GadgetListBoxMultiInput( GameWindow *window, UnsignedInt ms
 			// Adjust for title if present
 			if( instData->getTextLength() )
 				y += TheWindowManager->winFontHeight( instData->getFont() ) + 1;
+#if defined(GENONLINE)
+			y += LISTBOX_TEXT_TOP;
+#endif
 
 			pos = -2;
 
@@ -3320,6 +3343,109 @@ void GadgetListBoxReset( GameWindow *listbox )
 
 }
 
+#if defined(GENONLINE)
+//-------------------------------------------------------------------------------------------------
+// GenOnline @feature arcticdolphin 19/12/2026 The cell of a row and column that holds data, or null.
+//-------------------------------------------------------------------------------------------------
+static ListEntryCell *entryCell( GameWindow *listbox, Int row, Int column )
+{
+	ListboxData *list = listbox ? (ListboxData *)listbox->winGetUserData() : nullptr;
+	if( list == nullptr || list->listData == nullptr || row < 0 || row >= list->endPos || column < 0 || column >= list->columns )
+		return nullptr;
+	return list->listData[row].cell ? &list->listData[row].cell[column] : nullptr;
+}
+
+void GadgetListBoxSetEntryAlign( GameWindow *listbox, Int row, Int column, Int align )
+{
+	if( ListEntryCell *cell = entryCell( listbox, row, column ) )
+		cell->align = align;
+}
+
+void GadgetListBoxSetEntryClickable( GameWindow *listbox, Int row, Bool clickable )
+{
+	if( ListEntryCell *cell = entryCell( listbox, row, 0 ) )
+		cell->clickable = clickable;
+}
+
+Bool GadgetListBoxIsEntryClickable( GameWindow *listbox, Int row )
+{
+	const ListEntryCell *cell = entryCell( listbox, row, 0 );
+	return cell != nullptr && cell->clickable;
+}
+
+void GadgetListBoxSetEntryClickableSpan( GameWindow *listbox, Int row, Int from, Int to )
+{
+	if( ListEntryCell *cell = entryCell( listbox, row, 0 ) )
+	{
+		cell->clickable = TRUE;
+		cell->clickFrom = from;
+		cell->clickTo = to;
+		cell->clickMeasured = FALSE;
+	}
+}
+
+// The width of the first count shown characters of a text cell, drawn with their span styles.
+static Int shownPrefixWidth( DisplayString *string, Int count )
+{
+	UnicodeString prefix;
+	Int shown = 0;
+	for( const WideChar *p = string->getText().str(); *p != 0 && shown < count; )
+	{
+		const Int span = Sentence_Span_Length( p );
+		const Int take = span > 0 ? span : 1;
+		for( Int i = 0; i < take; ++i )
+			prefix.concat( p[i] );
+		p += take;
+		if( span == 0 )
+			++shown;
+	}
+	DisplayString *measure = TheDisplayStringManager->newDisplayString();
+	measure->setFont( string->getFont() );
+	measure->setText( prefix );
+	Int width = 0;
+	Int height = 0;
+	measure->getSize( &width, &height );
+	TheDisplayStringManager->freeDisplayString( measure );
+	return width;
+}
+
+Bool GadgetListBoxIsEntryClickableAt( GameWindow *listbox, Int row, Int screenX )
+{
+	ListEntryCell *cell = entryCell( listbox, row, 0 );
+	if( cell == nullptr || !cell->clickable )
+		return FALSE;
+	if( cell->clickTo <= cell->clickFrom || cell->cellType != LISTBOX_TEXT || cell->data == nullptr )
+		return TRUE;
+
+	DisplayString *string = (DisplayString *)cell->data;
+	if( !cell->clickMeasured )
+	{
+		cell->clickX0 = shownPrefixWidth( string, cell->clickFrom );
+		cell->clickX1 = shownPrefixWidth( string, cell->clickTo );
+		cell->clickMeasured = TRUE;
+	}
+
+	// The text starts where W3DListBox draws it: past the kit frame and the text offset, or centred or at the right.
+	const ListboxData *list = (const ListboxData *)listbox->winGetUserData();
+	Int winX = 0;
+	Int winY = 0;
+	listbox->winGetScreenPosition( &winX, &winY );
+	const Int frame = GadgetListBoxGetKitComboFrame( listbox ) > 0 ? 0 : (std::max)( GadgetListBoxGetKitListFrame( listbox ), 0 );
+	const Int columnX = winX + frame;
+	const Int textOffsetX = GameWindowManager::winScaleLayoutSize( TEXT_X_OFFSET ) - frame;
+	Int textX = columnX + textOffsetX;
+	if( cell->align == LISTBOX_ALIGN_CENTER || cell->align == LISTBOX_ALIGN_RIGHT )
+	{
+		Int width = 0;
+		Int height = 0;
+		string->getSize( &width, &height );
+		const Int room = list->columnWidth[0] - width;
+		textX = columnX + (std::max)( textOffsetX, cell->align == LISTBOX_ALIGN_CENTER ? room / 2 : room - textOffsetX );
+	}
+	return screenX >= textX + cell->clickX0 && screenX < textX + cell->clickX1;
+}
+
+#endif
 //-------------------------------------------------------------------------------------------------
 /** Suppress per-entry height/scrollbar recompute until GadgetListBoxEndBatchAdd. */
 //-------------------------------------------------------------------------------------------------

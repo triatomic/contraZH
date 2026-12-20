@@ -46,6 +46,9 @@ extern HWND ApplicationHWnd;
 
 std::atomic<bool> GenOnlinePluginHost::g_bPendingExitLobby = false;
 
+// EOS_ACCVT_InternalAntiCheatViolation of EOS_EAntiCheatClientViolationType: Easy Anti-Cheat failed itself and detected nothing.
+static constexpr int32_t EAC_VIOLATION_INTERNAL_ERROR = 12;
+
 static_assert(static_cast<int32_t>(EConnectionState::CONNECTION_DISCONNECTED) == GENONLINE_PLUGIN_CONNECTION_DISCONNECTED, "Connection states must match the plugin API");
 static_assert(static_cast<uint8_t>(ENetworkChannels::Pong) == GENONLINE_PLUGIN_CHANNEL_PONG, "Channels must match the plugin API");
 static_assert(static_cast<int32_t>(EPacketReliability::PACKET_RELIABILITY_RELIABLE_ORDERED) == GENONLINE_PLUGIN_RELIABILITY_RELIABLE_ORDERED, "Reliability modes must match the plugin API");
@@ -395,6 +398,13 @@ void GENONLINE_PLUGIN_CALL Host_IntegrityViolation(void* /*userData*/, const cha
 	if (szReason == nullptr)
 	{
 		szReason = "(null reason)";
+	}
+
+	// The internal error hits many players at random during play, so it is only reported for staff review.
+	if (violationType == EAC_VIOLATION_INTERNAL_ERROR)
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Staying, internal AC error reported (%d): %s.", violationType, szReason);
+		return;
 	}
 
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Leaving lobby, local AC integrity violation occured (%d): %s.", violationType, szReason);

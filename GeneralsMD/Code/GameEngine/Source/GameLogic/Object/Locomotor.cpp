@@ -49,6 +49,9 @@
 #include <array>
 
 #include <Utility/algorithm_adapter.h>
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 static const Real DONUT_TIME_DELAY_SECONDS=2.5f;
@@ -552,9 +555,17 @@ Real LocomotorTemplate::getActualMinTurnSpeed() const
 //-------------------------------------------------------------------------------------------------
 Real LocomotorTemplate::scaleSpeed(Real speed) const
 {
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	if (GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_DiagonalSpeedAverage) && !PhysicsBehavior::useLegacyForwardSpeed())
+	{
+		return speed * m_speedScale;
+	}
+#else
 #if USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE()
 	if (!PhysicsBehavior::useLegacyForwardSpeed())
 		return speed * m_speedScale;
+#endif
 #endif
 	return speed;
 }

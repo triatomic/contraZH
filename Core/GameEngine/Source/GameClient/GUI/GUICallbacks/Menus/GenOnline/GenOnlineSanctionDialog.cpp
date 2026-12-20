@@ -84,6 +84,7 @@ UnicodeString actionLabel(SanctionType type)
 	{
 	case SanctionType::Mute: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMute", L"Mute");
 	case SanctionType::Ban: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOBan", L"Ban");
+	case SanctionType::Warn: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOWarn", L"Warn");
 	default: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOKick", L"Kick");
 	}
 }
@@ -267,7 +268,8 @@ void send()
 	switch (BuildSanctionBody(s_dialog.type, s_dialog.duration, reason, s_dialog.context, body, customSeconds))
 	{
 	case SanctionInput::ReasonRequired:
-		setMessage(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOBanNeedsReason", L"A ban needs a reason.").str());
+		setMessage((s_dialog.type == SanctionType::Warn ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOWarnNeedsReason", L"A warning needs a reason. The player reads it.")
+			: TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOBanNeedsReason", L"A ban needs a reason.")).str());
 		return;
 	case SanctionInput::ReasonTooLong:
 		setMessage(TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOReasonTooLong", L"The reason is too long. It can have up to 512 characters.").str());
@@ -419,7 +421,7 @@ StaffMenu GenOnlineStaffMenuFor(int64_t userID)
 	const int64_t self = auth != nullptr ? auth->GetUserID() : -1;
 	const bool mayModerate = MayModerateRank(GenOnlineRealtimeBridge::StaffRankOf(self), GenOnlineRealtimeBridge::StaffRankOf(userID));
 	return StaffMenuFor(userID, self, GenOnlineRealtimeBridge::HasPermission(PERMISSION_KICK), GenOnlineRealtimeBridge::HasPermission(PERMISSION_MUTE),
-		GenOnlineRealtimeBridge::HasPermission(PERMISSION_BAN), mayModerate);
+		GenOnlineRealtimeBridge::HasPermission(PERMISSION_BAN), mayModerate, GenOnlineRealtimeBridge::HasPermission(PERMISSION_WARN));
 }
 
 void GenOnlineCloseSanctionDialog()
@@ -475,7 +477,7 @@ void GenOnlineOpenSanctionDialog(SanctionType type, int64_t userID, const Unicod
 
 	GadgetStaticTextSetText(s_dialog.title, UnicodeString((std::wstring(actionLabel(type).str()) + L" " + s_dialog.name).c_str()));
 	GadgetStaticTextSetText(s_dialog.durationLabel, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GODuration", L"Duration"));
-	GadgetStaticTextSetText(s_dialog.reasonLabel, (type == SanctionType::Ban ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOReason", L"Reason") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOReasonOptional", L"Reason (optional)")));
+	GadgetStaticTextSetText(s_dialog.reasonLabel, (type == SanctionType::Ban || type == SanctionType::Warn ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOReason", L"Reason") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOReasonOptional", L"Reason (optional)")));
 	for (int i = 0; i < SanctionDurationCount(type); ++i)
 	{
 		GadgetButtonSetText(s_dialog.durations[i], UnicodeString(from_utf8(SanctionDurationAt(type, i).label).c_str()));
@@ -541,29 +543,62 @@ const struct
 {
 	const char *button;
 	SanctionType type;
-} STAFF_MENU_BUTTONS[] = { { "ButtonKick", SanctionType::Kick }, { "ButtonMute", SanctionType::Mute }, { "ButtonBan", SanctionType::Ban } };
+} STAFF_MENU_BUTTONS[] = { { "ButtonWarn", SanctionType::Warn }, { "ButtonKick", SanctionType::Kick }, { "ButtonMute", SanctionType::Mute }, { "ButtonBan", SanctionType::Ban } };
+constexpr int STAFF_MENU_BUTTON_COUNT = (int)(sizeof(STAFF_MENU_BUTTONS) / sizeof(STAFF_MENU_BUTTONS[0]));
 }
 
-void GenOnlineShowStaffMenuButtons(GameWindow *menu, const AsciiString &windowFile, int64_t userID)
+void GenOnlineShowStaffMenuButtons(GameWindow *menu, const AsciiString &windowFile, int64_t userID, bool stackRows)
 {
 	if (menu == nullptr)
 	{
 		return;
 	}
 	const StaffMenu staff = GenOnlineStaffMenuFor(userID);
-	const bool shown[] = { staff.kick, staff.mute, staff.ban };
-	const UnicodeString labels[] = { TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOKick", L"Kick"), IsMemberChatMuted(userID) ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnmute", L"Unmute") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMute", L"Mute"),
+	const bool shown[] = { staff.warn, staff.kick, staff.mute, staff.ban };
+	const UnicodeString labels[] = { TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOWarn", L"Warn"), TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOKick", L"Kick"),
+		IsMemberChatMuted(userID) ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOUnmute", L"Unmute") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMute", L"Mute"),
 		TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOBan", L"Ban") };
-	for (int i = 0; i < 3; ++i)
+	static_assert(sizeof(shown) / sizeof(shown[0]) == STAFF_MENU_BUTTON_COUNT, "one shown flag per staff row");
+	// The shown rows stack from the first staff row, and the menu shrinks by the rows left over, so no gap stays between them.
+	Int firstX = 0, firstY = 0, rowStep = 0, rows = 0, shownCount = 0;
+	for (int i = 0; i < STAFF_MENU_BUTTON_COUNT; ++i)
 	{
 		AsciiString name;
 		name.format("%s:%s", windowFile.str(), STAFF_MENU_BUTTONS[i].button);
 		GameWindow *button = TheWindowManager->winGetWindowFromId(menu, NAMEKEY(name));
-		if (button != nullptr)
+		if (button == nullptr)
 		{
-			GadgetButtonSetText(button, labels[i]);
-			button->winHide(!shown[i]);
+			continue;
 		}
+		GadgetButtonSetText(button, labels[i]);
+		button->winHide(!shown[i]);
+		if (!stackRows)
+		{
+			continue;
+		}
+		Int x, y;
+		button->winGetPosition(&x, &y);
+		if (rows == 0)
+		{
+			firstX = x;
+			firstY = y;
+		}
+		else if (rows == 1)
+		{
+			rowStep = y - firstY;
+		}
+		++rows;
+		if (shown[i])
+		{
+			button->winSetPosition(firstX, firstY + shownCount * rowStep);
+			++shownCount;
+		}
+	}
+	if (stackRows && rowStep > 0 && rows > shownCount)
+	{
+		Int width, height;
+		menu->winGetSize(&width, &height);
+		menu->winSetSize(width, height - (rows - shownCount) * rowStep);
 	}
 }
 

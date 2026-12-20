@@ -227,8 +227,12 @@ void NetCommandWrapperList::processWrapper(NetCommandRef *ref) {
 		return; // a duplicate or late chunk of a command that was already delivered
 	}
 
-#endif
+	while ((temp != nullptr) && (temp->getCommandID() != msg->getWrappedCommandID()
+		|| temp->getPlayerID() != msg->getPlayerID()
+	)) {
+#else
 	while ((temp != nullptr) && (temp->getCommandID() != msg->getWrappedCommandID())) {
+#endif
 		temp = temp->m_next;
 	}
 
@@ -274,6 +278,14 @@ NetCommandList * NetCommandWrapperList::getReadyCommands()
 			}
 
 #if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 18/12/2026 Bridge evidence belongs to the wrapper identity and a rejected ID must remain retryable.
+			if (msg->getCommand() != nullptr && msg->getCommand()->getSmallNetPacketSelect().useCommandId
+				&& msg->getCommand()->getID() != temp->getCommandID()) {
+				deleteInstance(msg);
+				removeFromList(temp);
+				temp = next;
+				continue;
+			}
 			// the wrapper was checked against its sender, the command inside has to name the same player
 			if (msg != nullptr && msg->getCommand() != nullptr && msg->getCommand()->getPlayerID() != temp->getPlayerID()) {
 				NetworkLog(ELogVerbosity::LOG_RELEASE, "[SECURITY] dropped a wrapped command claiming slot %d inside a wrapper from slot %d", (Int)msg->getCommand()->getPlayerID(), (Int)temp->getPlayerID());

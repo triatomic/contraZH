@@ -61,6 +61,10 @@ public:
 #if !RETAIL_COMPATIBLE_NETWORKING
 	void playerClosedGracefully(Int slot, ConnectionManager *conMgr);	///< The connection to the player closed, which counts like a leave notice of another player.
 	Bool isPlayerOutOfGame(Int slot, ConnectionManager *conMgr);
+	void noteAcceptedDestroy(Int slot);	///< A destroy of the slot from its removal authority runs on this frame.
+	void removeDestroyedPlayer(Int slot, ConnectionManager *conMgr);	///< A destroy command for the player runs on this frame, so the player leaves the lockstep here.
+	Bool isRemovalPending(Int slot) const { return (slot >= 0) && (slot < MAX_SLOTS) && m_removalPending[slot]; }
+	void noteAuthorityChange() { ++m_removalEpoch; }	///< A player left outside the removal path, which can change the removal authority.
 #endif
 
 	Bool isLocalPlayerNextPacketRouter(ConnectionManager *conMgr); ///< returns true if the local player is next in line to be the packet router with all the players that have timed out being taken out of the picture.
@@ -139,6 +143,7 @@ protected:
 	time_t m_lastKeepAliveSendTime;
 
 #if defined(GENONLINE)
+	int64_t m_nextRefereeReportMs;
 	Bool m_destroySent[MAX_SLOTS];
 
 #endif
@@ -154,6 +159,11 @@ protected:
 	UnsignedInt m_catchUpFrame;
 	Int m_heldRemovalFrom[MAX_SLOTS];	///< The sender of a removal of the slot that came before it was the acting packet router here, or -1.
 	UnsignedInt m_heldRemovalFrame[MAX_SLOTS];	///< The frame of that removal.
+	Bool m_removalPending[MAX_SLOTS];	///< The local client removed the slot or missed its removal frame, so the removal authority destroy is owed for it.
+	Int m_authorityDestroyEpoch[MAX_SLOTS];	///< The removal count when this client last sent the removing destroy of the slot as its authority, or -1.
+	Bool m_destroyAccepted[MAX_SLOTS];	///< A destroy of the slot from its removal authority ran here.
+	Int m_removalEpoch;	///< Counts the removals applied here, each one can change the removal authority.
+	void sendAuthorityDestroys(ConnectionManager *conMgr);	///< Sends the removing destroy for every owed slot this client is now the authority of.
 #endif
 #endif
 	time_t m_packetRouterTimeout;

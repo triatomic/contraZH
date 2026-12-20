@@ -624,6 +624,10 @@ static int64_t messageMenuAuthorID = 0;
 static AsciiString messageMenuAuthorName;
 static NameKeyType buttonReportMessageID = NAMEKEY_INVALID;
 static NameKeyType buttonDeleteMessageID = NAMEKEY_INVALID;
+static NameKeyType buttonWarnMessageID = NAMEKEY_INVALID;
+static NameKeyType buttonKickMessageID = NAMEKEY_INVALID;
+static NameKeyType buttonMuteMessageID = NAMEKEY_INVALID;
+static NameKeyType buttonBanMessageID = NAMEKEY_INVALID;
 static NameKeyType buttonProfileMessageID = NAMEKEY_INVALID;
 static NameKeyType buttonFriendMessageID = NAMEKEY_INVALID;
 static NameKeyType buttonBlockMessageID = NAMEKEY_INVALID;
@@ -678,6 +682,10 @@ void GenOnlineMessageRCMenuInit( WindowLayout *layout, void *userData )
 {
 	buttonReportMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonReport");
 	buttonDeleteMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonDelete");
+	buttonWarnMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonWarn");
+	buttonKickMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonKick");
+	buttonMuteMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonMute");
+	buttonBanMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonBan");
 	buttonProfileMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonProfile");
 	buttonFriendMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonFriend");
 	buttonBlockMessageID = TheNameKeyGenerator->nameToKey("RCMessageMenu.wnd:ButtonBlock");
@@ -702,6 +710,7 @@ void GenOnlineOpenMessageMenu( GameWindow *listbox, Int row, Int mouseX, Int mou
 	{
 		GadgetListBoxSetSelected(listbox, row);
 	}
+	const GenOnlineRealtime::StaffMenu staff = GenOnlineStaffMenuFor(authorEntries ? authorID : 0);
 	if (!menu.Any() && !authorEntries)
 	{
 		return;
@@ -727,6 +736,10 @@ void GenOnlineOpenMessageMenu( GameWindow *listbox, Int row, Int mouseX, Int mou
 		{ buttonBlockMessageID, authorEntries },
 		{ buttonReportMessageID, menu.report },
 		{ buttonDeleteMessageID, menu.remove },
+		{ buttonWarnMessageID, staff.warn },
+		{ buttonKickMessageID, staff.kick },
+		{ buttonMuteMessageID, staff.mute },
+		{ buttonBanMessageID, staff.ban },
 	};
 
 	GameWindow *buttonProfile = TheWindowManager->winGetWindowFromId(menuWindow, buttonProfileMessageID);
@@ -745,7 +758,7 @@ void GenOnlineOpenMessageMenu( GameWindow *listbox, Int row, Int mouseX, Int mou
 	GameWindow *buttonDelete = TheWindowManager->winGetWindowFromId(menuWindow, buttonDeleteMessageID);
 	if (buttonDelete != nullptr)
 		GadgetButtonSetText(buttonDelete, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GODeleteMessage", L"Delete"));
-	GenOnlineShowStaffMenuButtons(menuWindow, "RCMessageMenu.wnd", authorEntries ? authorID : 0);
+	GenOnlineShowStaffMenuButtons(menuWindow, "RCMessageMenu.wnd", authorEntries ? authorID : 0, false);
 
 	// The shown entries stack from the first row in layout order, and the menu shrinks by the rows left over.
 	Int firstX = 0, firstY = 0, rowStep = 0, shownCount = 0, entryCount = 0;

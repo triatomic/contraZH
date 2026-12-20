@@ -206,22 +206,25 @@ inline int ClanRosterOrder(GroupRank rank)
 	return rank == GroupRank::Owner ? 0 : rank == GroupRank::Officer ? 1 : 2;
 }
 
-// A clan tag has 2 to 5 ASCII letters or digits. The service checks it again with the reserved words.
+// A clan tag has 2 to 5 characters as the game counts them and no space or control character.
+// The service checks the full character rules of a name and the reserved words.
 inline bool ClanTagLooksValid(const std::string& tag)
 {
-	if (tag.size() < 2 || tag.size() > 5)
+	size_t units = 0;
+	for (size_t i = 0; i < tag.size(); ++i)
 	{
-		return false;
-	}
-	for (char c : tag)
-	{
-		const bool bLetter = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-		if (!bLetter && (c < '0' || c > '9'))
+		const unsigned char c = static_cast<unsigned char>(tag[i]);
+		if (c <= 0x20 || c == 0x7F)
 		{
 			return false;
 		}
+		// UTF-8 continuation bytes add nothing, a four byte sequence is two UTF-16 units
+		if ((c & 0xC0) != 0x80)
+		{
+			units += c >= 0xF0 ? 2 : 1;
+		}
 	}
-	return true;
+	return units >= 2 && units <= 5;
 }
 
 // The clan tag of a player as shown before the name without brackets, so a name typed with brackets cannot pass for it.

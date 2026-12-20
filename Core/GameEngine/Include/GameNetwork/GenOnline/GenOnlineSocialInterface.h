@@ -85,6 +85,10 @@ public:
 	void SetLocalPresenceStatus(const std::string& status);
 	// The service keeps the status in memory per user, so it is sent again after every connect.
 	void SendLocalPresenceStatus();
+	// The player hides the clan tag and the role badges from everyone. The service keeps the choice and sends it with Ready.
+	bool IsUndercover() const { return m_bUndercover; }
+	void OnRealtimeUndercover(bool bUndercover) { m_bUndercover = bUndercover; }
+	void SetUndercover(bool bUndercover);
 	// Switches an online player to away and back as GenOnlinePresence describes.
 	void TickAutoAway();
 	// No notification popup shows while the local status is do not disturb. The pill still counts them.
@@ -396,6 +400,7 @@ private:
 	int64_t m_lastConversationPeer = -1;
 	int64_t m_lastIncomingPeer = -1;
 	bool m_bAutoAway = false;
+	bool m_bUndercover = false;
 
 	// managed on client / locally
 	std::unordered_map<int64_t, FriendsEntry> m_mapRecentlyPlayedWith;

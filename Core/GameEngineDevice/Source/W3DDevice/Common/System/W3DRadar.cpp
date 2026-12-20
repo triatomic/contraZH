@@ -1786,10 +1786,21 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	{
 
 		// refresh the overlay texture once every so many frames
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 19/12/2026 The overlay refreshes on the base frame rhythm of the logic, so a higher frame rate does not refresh it more often.
+		static UnsignedInt lastOverlayFrame = ~0u;
+		const UnsignedInt overlayFrame = TheGameLogic->getFrame();
+		if( overlayFrame % (OVERLAY_REFRESH_RATE * LOGICFRAMES_PER_BASEFRAME) == 0 && overlayFrame != lastOverlayFrame )
+		{
+			lastOverlayFrame = overlayFrame;
+			updateObjectTexture(m_overlayTexture);
+		}
+#else
 		if( TheGameClient->getFrame() % OVERLAY_REFRESH_RATE == 0 )
 		{
 			updateObjectTexture(m_overlayTexture);
 		}
+#endif
 
 		// draw the overlay image
 		TheDisplay->drawImage( m_overlayImage, ul.x, ul.y, lr.x, lr.y );

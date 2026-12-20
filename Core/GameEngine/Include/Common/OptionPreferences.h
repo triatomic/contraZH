@@ -359,6 +359,10 @@ public:
 	Int getVoiceChatMicGain() const;
 	Bool getVoiceMicBoostEnabled() const;
 
+#if defined(GENONLINE)
+	Bool getShroudInterpolation() const;
+
+#endif
 	Real getGameWindowTransitionSpeedMultiplier() const;
 
 private:

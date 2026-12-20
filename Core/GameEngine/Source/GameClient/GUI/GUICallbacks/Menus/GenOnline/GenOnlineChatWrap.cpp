@@ -406,6 +406,52 @@ UnicodeString GenOnlineLayoutRtlText(const UnicodeString &text, Int maxWidth, co
 	}
 }
 
+void GenOnlineWrapSpanText(const UnicodeString &text, Int maxWidth, const GenOnlineMeasureText &measure, std::vector<UnicodeString> &lines)
+{
+	const StyledText styled = readSpans(text);
+	const size_t length = styled.chars.size();
+	size_t lineStart = 0;
+	while (true)
+	{
+		// The first word always fits, so a word wider than the line still moves the text on.
+		size_t lineEnd = lineStart;
+		size_t wordStart = lineStart;
+		Bool first = TRUE;
+		while (true)
+		{
+			size_t wordEnd = wordStart;
+			while (wordEnd < length && styled.chars[wordEnd] != L' ')
+				++wordEnd;
+			SpanState measured;
+			if (!first && maxWidth > 0 && measure(writeSpans(styled, lineStart, wordEnd, measured)) > maxWidth)
+				break;
+			first = FALSE;
+			lineEnd = wordEnd;
+			if (wordEnd >= length)
+				break;
+			wordStart = wordEnd + 1;
+		}
+		SpanState current;
+		lines.push_back(writeSpans(styled, lineStart, lineEnd, current));
+		if (lineEnd >= length)
+			return;
+		lineStart = lineEnd + 1;
+	}
+}
+
+void GenOnlineListWrapLines(GameWindow *list, const UnicodeString &text, std::vector<UnicodeString> &lines)
+{
+	if (list == nullptr)
+	{
+		lines.push_back(text);
+		return;
+	}
+	DisplayString *measure = TheDisplayStringManager->newDisplayString();
+	measure->setFont(list->winGetFont());
+	GenOnlineWrapSpanText(text, listTextLimit(list), [measure](const UnicodeString &line) { return textWidth(measure, line); }, lines);
+	TheDisplayStringManager->freeDisplayString(measure);
+}
+
 UnicodeString GenOnlineChatListText(GameWindow *list, const UnicodeString &text)
 {
 	const UnicodeString broken = GenOnlineBreakLongWords(list, text);
@@ -496,7 +542,13 @@ UnicodeString GenOnlineChatLine(const GenOnlineChatLineParts &parts)
 		line.concat((WideChar)SENTENCE_SPAN_RESET);
 		return line;
 	}
-	appendPart(line, parts.message, isolate);
+	// Player text cannot end with the mark of a translated line.
+	std::wstring message = parts.message.str();
+	while (!message.empty() && message.back() == 0x00A0)
+	{
+		message.pop_back();
+	}
+	appendPart(line, UnicodeString(message.c_str()), isolate);
 	return line;
 }
 
@@ -505,25 +557,23 @@ UnicodeString GenOnlineDeletedMessageText()
 	return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMessageDeleted", L"Message deleted");
 }
 
-// Five no-break spaces are a little wider than the line height in the chat fonts, and never break or trim away.
-static const WideChar TRANSLATED_INDENT[] = { 0x00A0, 0x00A0, 0x00A0, 0x00A0, 0x00A0, 0 };
+// Four no-break spaces are wider than the translated icon, stay with the last word when the line wraps and never trim away.
+static const WideChar TRANSLATED_MARK[] = { 0x00A0, 0x00A0, 0x00A0, 0x00A0, 0 };
+static const Int TRANSLATED_MARK_LENGTH = 4;
 
-UnicodeString GenOnlineTranslatedLineIndent()
+UnicodeString GenOnlineTranslatedLineMark()
 {
-	return UnicodeString(TRANSLATED_INDENT);
+	return UnicodeString(TRANSLATED_MARK);
 }
 
-Bool GenOnlineHasTranslatedLineIndent(const UnicodeString &text)
+Bool GenOnlineHasTranslatedLineMark(const UnicodeString &text)
 {
-	const WideChar *chars = text.str();
-	for (Int i = 0; TRANSLATED_INDENT[i] != 0; ++i)
+	const Int length = text.getLength();
+	if (length < TRANSLATED_MARK_LENGTH)
 	{
-		if (chars[i] != TRANSLATED_INDENT[i])
-		{
-			return FALSE;
-		}
+		return FALSE;
 	}
-	return TRUE;
+	return wcscmp(text.str() + length - TRANSLATED_MARK_LENGTH, TRANSLATED_MARK) == 0;
 }
 
 void GenOnlineDrawChatTranslatedIcon(Int x, Int y, Int size, Color color)
@@ -552,21 +602,22 @@ void GenOnlineDrawChatListTranslatedIcons(GameWindow *list)
 	list->winGetSize(&width, &height);
 	const Int top = y + 4;
 	const Int bottom = y + height - 1;
-	const Int textX = x + GameWindowManager::winScaleLayoutSize(TEXT_X_OFFSET);
-	// The icon sits on the first text line of its row, a little smaller than the line so it keeps clear of the next row.
-	const Int size = font->height - 2;
+	// The icon sits at the right edge of the wrapped text, in the room the mark keeps after the last word of the line.
+	const Int size = font->height * 2 / 3;
+	const Int iconX = x + GameWindowManager::winScaleLayoutSize(TEXT_X_OFFSET) + listTextLimit(list) - size;
+	const Color iconColor = (GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)) & 0x00FFFFFF) | 0x90000000;
 	Int rowY = top - data->displayPos;
 	for (Int row = 0; row < data->endPos; ++row)
 	{
 		const Int rowHeight = data->listData[row].height + 1;
 		const Int rowTop = rowY;
 		rowY += rowHeight;
-		if (rowTop < top || rowTop + font->height > bottom || !GenOnlineHasTranslatedLineIndent(GadgetListBoxGetText(list, row, 0)))
+		if (rowTop < top || rowTop + font->height > bottom || !GenOnlineHasTranslatedLineMark(GadgetListBoxGetText(list, row, 0)))
 		{
 			continue;
 		}
-		// the kit glyph is white and takes the muted colour of the chat, as the time of the line
-		GenOnlineDrawChatTranslatedIcon(textX, rowTop + 1, size, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)));
+		// the kit glyph is white and takes the muted colour of the chat at part strength, so it reads as a hint
+		GenOnlineDrawChatTranslatedIcon(iconX, rowTop + (font->height - size) / 2, size, iconColor);
 	}
 }
 

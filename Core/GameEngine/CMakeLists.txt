@@ -1228,6 +1228,8 @@ set(GAMEENGINE_SRC
 if(RTS_BUILD_GENERALS_ONLINE)
     include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/core-gameengine.cmake)
     list(APPEND GAMEENGINE_SRC
+        Include/GameLogic/Pathfinder/PathfindOpenHeap.h
+        Include/GameLogic/Pathfinder/PathfindZoneRelabel.h
         Include/GameNetwork/GenOnline/GenOnlineForkIniCheck.h
         Include/GameNetwork/GenOnline/GenOnlineForkLobbyColors.h
         Include/GameNetwork/GenOnline/GenOnlineForkLobbyRules.h

@@ -119,6 +119,8 @@ function(_rts_notices_manifest out_var)
     _rts_notices_add(manifest ID stb_vendored NAME "stb_image_write and stb_image_resize" LICENSE "MIT OR Unlicense"
         URL "https://github.com/nothings/stb" FILE "${vendor}/Vendor/stb_image/stb_image_write.h"
         BEGIN "This software is available under 2 licenses" END "*/")
+    _rts_notices_add(manifest ID qrcodegen NAME "QR Code generator library" VERSION "1.8.0" LICENSE "MIT"
+        URL "https://github.com/nayuki/QR-Code-generator" FILE "${RTS_NOTICES_LICENSES}/qrcodegen-LICENSE.txt")
     _rts_notices_add(manifest ID discord_rpc NAME "Discord RPC, shipped as discord-rpc.dll" LICENSE "MIT"
         URL "https://github.com/discord/discord-rpc"
         FILE "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameNetwork/GenOnline/Vendor/DiscordRPC/LICENSE.txt")

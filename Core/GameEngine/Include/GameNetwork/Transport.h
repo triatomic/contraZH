@@ -97,6 +97,9 @@ public:
 
 	TransportMessage m_outBuffer[MAX_MESSAGES];
 	TransportMessage m_inBuffer[MAX_MESSAGES];
+#if defined(GENONLINE)
+	Bool m_inBufferBridged[MAX_MESSAGES];
+#endif
 
 #if defined(RTS_DEBUG)
 	DelayedTransportMessage m_delayedInBuffer[MAX_MESSAGES];

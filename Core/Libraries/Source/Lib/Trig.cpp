@@ -34,6 +34,9 @@
 
 #if USE_DETERMINISTIC_MATH
 #include <gmath.h>
+#if defined(GENONLINE)
+#include "Lib/GenOnlineSqrt.h"
+#endif
 #endif
 
 #if USE_SSE_SQRT
@@ -90,7 +93,12 @@ Real Sqrt(Real x)
 #if USE_SSE_SQRT
 	return _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(x)));
 #elif USE_DETERMINISTIC_MATH
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 16/12/2026 The CPU square root gives the same bits as the software one and costs far less.
+	return GenOnlineSqrtf(x);
+#else
 	return gm_sqrtf(x);
+#endif
 #else
 	return (Real)sqrt((double)x);
 #endif
@@ -101,7 +109,12 @@ double Sqrt(double x)
 #if USE_SSE_SQRT
 	return _mm_cvtsd_f64(_mm_sqrt_sd(_mm_setzero_pd(), _mm_set_sd(x)));
 #elif USE_DETERMINISTIC_MATH
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 16/12/2026 The CPU square root gives the same bits as the software one and costs far less.
+	return GenOnlineSqrt(x);
+#else
 	return gm_sqrt(x);
+#endif
 #else
 	return sqrt(x);
 #endif

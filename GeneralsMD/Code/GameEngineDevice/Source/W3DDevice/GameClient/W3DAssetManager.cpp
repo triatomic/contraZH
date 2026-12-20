@@ -65,6 +65,9 @@
 #include "WW3D2/render2dsentence.h"
 #include "Common/PerfTimer.h"
 #include "Common/GlobalData.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineInit.h"
+#endif
 #include "Common/GameCommon.h"
 
 
@@ -263,6 +266,10 @@ RenderObjClass * W3DAssetManager::Create_Render_Obj(const char* name)
 }
 
 //---------------------------------------------------------------------
+#if defined(GENONLINE)
+static int UnlitTextureHouseColor(int color);
+
+#endif
 /** 'Generals' specific munging to encode team color and scale in model name */
 static inline void Munge_Render_Obj_Name(char *newname, size_t newname_size, const char *oldname, float scale,
 	const int color, const char *textureName)
@@ -274,7 +281,17 @@ static inline void Munge_Render_Obj_Name(char *newname, size_t newname_size, con
 	if (!textureName)
 		textureName = "";
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 20/12/2026 Unlit player colors give a model other materials and a texture baked for the map light, so its name keeps both apart.
+	char lighting[16] = "";
+	if (color != 0 && GenOnlineServicesManager::Settings.Graphics_UnlitPlayerColors())
+	{
+		snprintf(lighting, sizeof(lighting), "u%d", UnlitTextureHouseColor(color));
+	}
+	snprintf(newname, newname_size, "#%d%s!%g!%s#%s", color, lighting, scale, textureName, lower_case_name);
+#else
 	snprintf(newname, newname_size, "#%d!%g!%s#%s", color, scale, textureName, lower_case_name);
+#endif
 }
 
 //---------------------------------------------------------------------
@@ -377,6 +394,37 @@ TextureClass * W3DAssetManager::Find_Texture(const char * name, const int color)
 }
 
 //---------------------------------------------------------------------
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 20/12/2026 A house color baked into a texture is lit with the model, so unlit player colors bake it against the map light to come out as in the retail afternoon light.
+static int UnlitTextureHouseColor(int color)
+{
+	if (TheGlobalData == nullptr || !GenOnlineServicesManager::Settings.Graphics_UnlitPlayerColors())
+	{
+		return color;
+	}
+	// The retail afternoon object lights summed: the ambient plus three diffuse lights.
+	static const Real daytime[3] = { 401.0f / 255.0f, 397.0f / 255.0f, 399.0f / 255.0f };
+	const GlobalData::TerrainLighting *lights = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay];
+	Real light[3] = { 0.0f, 0.0f, 0.0f };
+	for (Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i)
+	{
+		light[0] += lights[i].ambient.red + lights[i].diffuse.red;
+		light[1] += lights[i].ambient.green + lights[i].diffuse.green;
+		light[2] += lights[i].ambient.blue + lights[i].diffuse.blue;
+	}
+	Real channel[3] = { (Real)((color >> 16) & 0xff), (Real)((color >> 8) & 0xff), (Real)(color & 0xff) };
+	Real peak = 0.0f;
+	for (Int c = 0; c < 3; ++c)
+	{
+		channel[c] *= daytime[c] / std::max(light[c], 0.05f);
+		peak = std::max(peak, channel[c]);
+	}
+	// A dark map can ask for more than a texel holds, so the color scales down as a whole and keeps its hue.
+	const Real fit = peak > 255.0f ? 255.0f / peak : 1.0f;
+	return (color & 0xff000000) | ((Int)(channel[0] * fit + 0.5f) << 16) | ((Int)(channel[1] * fit + 0.5f) << 8) | (Int)(channel[2] * fit + 0.5f);
+}
+
+#endif
 TextureClass * W3DAssetManager::Recolor_Texture(TextureClass *texture, const int color)
 {
 	const char *name=texture->Get_Texture_Name();
@@ -885,11 +933,18 @@ int W3DAssetManager::Recolor_Mesh(RenderObjClass *robj, const int color)
 	MaterialInfoClass	*material = mesh->Get_Material_Info();
 
 	// recolor vertex material (assuming mesh is housecolor)
+#if defined(GENONLINE)
+	int textureColor = UnlitTextureHouseColor(color);
+#endif
 	if ( (( (meshName=strchr(mesh->Get_Name(),'.') ) != nullptr && *(meshName++)) || ( (meshName=mesh->Get_Name()) != nullptr)) &&
 		_strnicmp(meshName,"HOUSECOLOR", 10) == 0)
 	{	for (i=0; i<material->Vertex_Material_Count(); i++)
 			Recolor_Vertex_Material(material->Peek_Vertex_Material(i),color);
 		didRecolor=1;
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 20/12/2026 A house color mesh is emitted already, so its texture keeps the plain house color.
+		textureColor = color;
+#endif
 	}
 
 	// recolor textures
@@ -900,7 +955,11 @@ int W3DAssetManager::Recolor_Mesh(RenderObjClass *robj, const int color)
 		if (_strnicmp(oldtex->Get_Texture_Name(),"ZHC", 3) == 0)
 		{
 			//This texture needs to be adjusted for housecolor
+#if defined(GENONLINE)
+			newtex=Recolor_Texture(oldtex,textureColor);
+#else
 			newtex=Recolor_Texture(oldtex,color);
+#endif
 			if (newtex)
 			{
 				model->Replace_Texture(oldtex,newtex);
@@ -963,6 +1022,16 @@ void W3DAssetManager::Recolor_Vertex_Material(VertexMaterialClass *vmat, const i
 	rgb2.Y = rgb.Y;	//scale colors
 	rgb2.Z = rgb.Z;	//scale colors
 	vmat->Set_Diffuse(rgb2);
+#if defined(GENONLINE)
+
+	// GenOnline @feature arcticdolphin 18/12/2026 Unlit player colors give the house color as emitted light, so the map lighting does not darken or tint it.
+	if (GenOnlineServicesManager::Settings.Graphics_UnlitPlayerColors())
+	{
+		vmat->Set_Emissive(rgb);
+		vmat->Set_Ambient(Vector3(0.0f, 0.0f, 0.0f));
+		vmat->Set_Diffuse(Vector3(0.0f, 0.0f, 0.0f));
+	}
+#endif
 }
 
 #ifdef DUMP_PERF_STATS

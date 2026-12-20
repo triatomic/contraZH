@@ -38,6 +38,11 @@
 #include "../GenOnlineInclude.h"
 #include "GameNetwork/GenOnline/GenOnlineMatchEvents.h"
 #include "GameNetwork/GenOnline/LeaveOrder.h"
+#include "GameNetwork/GenOnline/PlayerTimeout.h"
+#include "GameNetwork/GenOnline/GenOnlineReferee.h"
+#include "GameNetwork/GenOnline/GenOnlineBridge.h"
+#include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
+#include "GameNetwork/GenOnline/NetworkMesh.h"
 
 #if !RETAIL_COMPATIBLE_NETWORKING
 static const UnsignedInt LEAVE_NOTICE_FRAME = 0xFFFFFFFF;
@@ -80,10 +85,18 @@ DisconnectManager::DisconnectManager()
 #else
 		m_heldRemovalFrom[i] = -1;
 		m_heldRemovalFrame[i] = 0;
+		m_removalPending[i] = FALSE;
+		m_destroyAccepted[i] = FALSE;
+		m_authorityDestroyEpoch[i] = -1;
 #endif
 #endif
 	}
 
+#if defined(GENONLINE)
+#if defined(GENONLINE) && !RETAIL_COMPATIBLE_NETWORKING
+	m_removalEpoch = 0;
+#endif
+#endif
 	m_packetRouterTimeout = 0;
 	for( i = 0; i < MAX_SLOTS -1; ++i) {
 		m_playerTimeouts[i] = 0;
@@ -142,6 +155,9 @@ void DisconnectManager::init() {
 #else
 		m_heldRemovalFrom[i] = -1;
 		m_heldRemovalFrame[i] = 0;
+		m_removalPending[i] = FALSE;
+		m_destroyAccepted[i] = FALSE;
+		m_authorityDestroyEpoch[i] = -1;
 #endif
 		m_destroySent[i] = FALSE;
 #endif
@@ -160,12 +176,88 @@ void DisconnectManager::init() {
 #endif
 #endif
 
+#if defined(GENONLINE)
+	m_nextRefereeReportMs = 0;
+#if !RETAIL_COMPATIBLE_NETWORKING
+	m_removalEpoch = 0;
+#endif
+	GenOnlineReferee::Orders().Begin(0);
+	GenOnlineBridge::Book().Begin(0);
+#endif
 	m_pingFrame = 0;
 	m_pingsSent = 0;
 	m_pingsReceived = 0;
 }
 
+#if defined(GENONLINE)
+static uint64_t RefereeMatch()
+{
+	auto* lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+	return lobby != nullptr ? lobby->GetCurrentMatchID() : 0;
+}
+
+static int64_t RefereeUser(Int slot)
+{
+	return TheGenOnlineGame != nullptr ? TheGenOnlineGame->getUserOfSlot(slot) : 0;
+}
+
+static Bool HasRefereeOrder(Int slot)
+{
+	return GenOnlineReferee::Orders().HasOrder(RefereeMatch(), RefereeUser(slot));
+}
+
+static Bool RefereeAvailable()
+{
+	return GenOnlineReferee::Orders().Available(RefereeMatch(), GenOnlineReferee::NowMs());
+}
+
+static Bool IsObserverSlot(Int slot)
+{
+	const GameSlot *gameSlot = TheGameInfo != nullptr ? TheGameInfo->getConstSlot(slot) : nullptr;
+	return gameSlot != nullptr && gameSlot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER;
+}
+
+#endif
 void DisconnectManager::update(ConnectionManager *conMgr) {
+#if defined(GENONLINE)
+	const int64_t refereeNow = GenOnlineReferee::NowMs();
+	const uint64_t refereeMatch = RefereeMatch();
+	GenOnlineReferee::Orders().Begin(refereeMatch);
+	GenOnlineBridge::Book().Begin(refereeMatch);
+	if (refereeMatch != 0 && refereeNow >= m_nextRefereeReportMs)
+	{
+		m_nextRefereeReportMs = refereeNow + 1000;
+		auto ws = GenOnlineServicesManager::GetWebSocket();
+		if (ws != nullptr)
+		{
+			GenOnlineRealtime::ReportMatchHealthRequest report;
+			report.matchId = refereeMatch;
+			report.frame = TheGameLogic->getFrame();
+			auto* mesh = GenOnlineServicesManager::GetNetworkMesh();
+			for (Int slot = 0; slot < MAX_SLOTS; ++slot)
+			{
+				if (slot == (Int)conMgr->getLocalPlayerID() || !conMgr->isPlayerConnected(slot))
+					continue;
+				const int64_t user = RefereeUser(slot);
+				if (user <= 0)
+					continue;
+				const int64_t silence = conMgr->hasPeerFrameForReferee(slot, report.frame) ? 0 : conMgr->getPeerSilentMs(slot, refereeNow);
+				auto* link = mesh != nullptr ? mesh->GetConnectionForUser(user) : nullptr;
+				GenOnlineRealtime::MatchPeerHealth peer;
+				peer.userId = user;
+				peer.silentMs = silence >= 1000 ? (int)(std::min)(silence, int64_t(INT32_MAX)) : 0;
+				peer.linkDown = mesh != nullptr && (link == nullptr || link->GetState() != EConnectionState::CONNECTED_DIRECT);
+				peer.bridgeAttempt = GenOnlineBridge::Book().Attempt(refereeMatch, user);
+				peer.routeReady = peer.bridgeAttempt > 0 && mesh != nullptr && mesh->IsBridgeRouteReady(user, peer.bridgeAttempt);
+				report.peers.push_back(peer);
+			}
+			ws->FireHub(report);
+		}
+	}
+#if !RETAIL_COMPATIBLE_NETWORKING
+	sendAuthorityDestroys(conMgr);
+#endif
+#endif
 	if (m_lastFrameTime == -1) {
 		m_lastFrameTime = timeGetTime();
 	}
@@ -304,6 +396,12 @@ Int DisconnectManager::getPingsReceived()
 
 void DisconnectManager::updateDisconnectStatus(ConnectionManager *conMgr) {
 #if defined(GENONLINE)
+#if defined(GENONLINE) && !RETAIL_COMPATIBLE_NETWORKING
+	// GenOnline @feature arcticdolphin 18/12/2026 The fallback referee orders removals but cannot forward another player's gameplay frames.
+	const auto localReferee = [&](Int removedSlot) {
+		return getActingPacketRouterSlot(conMgr, removedSlot) == (Int)conMgr->getLocalPlayerID();
+	};
+#endif
 	Bool removedPlayer = FALSE;
 #endif
 	for (Int i = 0; i < MAX_SLOTS; ++i) {
@@ -358,12 +456,28 @@ void DisconnectManager::updateDisconnectStatus(ConnectionManager *conMgr) {
 					}
 				}
 
+#if defined(GENONLINE)
+				if ((newTime < 0) || (isPlayerVotedOut(slot, conMgr) == TRUE)
+					|| HasRefereeOrder(i)
+				) {
+					if (isPlayerInGame(slot, conMgr))
+						continue;
+#else
 				if ((newTime < 0) || (isPlayerVotedOut(slot, conMgr) == TRUE)) {
+#endif
 					newTime = 0;
 					DEBUG_LOG(("DisconnectManager::updateDisconnectStatus - player %d(translated slot %d) has been voted out or timed out", i, slot));
 					if (allOnSameFrame(conMgr) == TRUE) {
 						DEBUG_LOG(("DisconnectManager::updateDisconnectStatus - all on same frame"));
+#if defined(GENONLINE)
+#if defined(GENONLINE) && !RETAIL_COMPATIBLE_NETWORKING
+						if (localReferee(i)) {
+#else
 						if (isLocalPlayerNextPacketRouter(conMgr) == TRUE) {
+#endif
+#else
+						if (isLocalPlayerNextPacketRouter(conMgr) == TRUE) {
+#endif
 							DEBUG_LOG(("DisconnectManager::updateDisconnectStatus - local player is next packet router"));
 							DEBUG_LOG(("DisconnectManager::updateDisconnectStatus - about to do the disconnect procedure for player %d", i));
 #if defined(GENONLINE)
@@ -389,7 +503,7 @@ void DisconnectManager::updateDisconnectStatus(ConnectionManager *conMgr) {
 
 #if !RETAIL_COMPATIBLE_NETWORKING
 	// a removal can leave more players out of the game, which are removed on the same frame
-	if ((removedPlayer == TRUE) && (allOnSameFrame(conMgr) == TRUE) && (isLocalPlayerNextPacketRouter(conMgr) == TRUE)) {
+	if ((removedPlayer == TRUE) && (allOnSameFrame(conMgr) == TRUE) && localReferee(-1)) {
 		for (Int i = 0; i < MAX_SLOTS; ++i) {
 			Int slot = translatedSlotPosition(i, conMgr->getLocalPlayerID());
 			if ((slot != -1) && (conMgr->isPlayerConnected(i) == TRUE) && (isPlayerInGame(slot, conMgr) == FALSE)) {
@@ -548,6 +662,29 @@ void DisconnectManager::processDisconnectPlayer(NetCommandMsg *msg, ConnectionMa
 			conMgr->sendLocalCommandDirect(noticeMsg, (SlotMaskType)(AllSlotsMask() & ~(1 << conMgr->getLocalPlayerID()) & ~(1 << slot)));
 			noticeMsg->detach();
 		}
+		return;
+	}
+
+	// A removal for a frame already run cannot apply there, the destroy of the ordered removal takes the player out on its own frame.
+	if (cmdMsg->getDisconnectFrame() < TheGameLogic->getFrame())
+	{
+		const Int lateTarget = translatedSlotPosition(slot, conMgr->getLocalPlayerID());
+		const Bool owed = GenOnlineReferee::OwesLateRemoval((Int)msg->getPlayerID(), getActingPacketRouterSlot(conMgr, slot),
+			(lateTarget != -1) && !isPlayerInGame(lateTarget, conMgr), RefereeAvailable(), HasRefereeOrder(slot));
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] removal of slot %d from slot %d for frame %u arrived on frame %u, %s", slot, msg->getPlayerID(), cmdMsg->getDisconnectFrame(), TheGameLogic->getFrame(),
+			owed ? "left to the destroy command" : "dropped because it would not have applied here");
+		if (owed)
+		{
+			m_removalPending[slot] = TRUE;
+		}
+		return;
+	}
+	// The acting referee's frame can arrive before the service order.
+	const Int translated = translatedSlotPosition(slot, conMgr->getLocalPlayerID());
+	if (translated != -1 && isPlayerInGame(translated, conMgr))
+	{
+		m_heldRemovalFrom[slot] = (Int)msg->getPlayerID();
+		m_heldRemovalFrame[slot] = cmdMsg->getDisconnectFrame();
 		return;
 	}
 
@@ -894,6 +1031,14 @@ void DisconnectManager::resetPlayerTimeouts(ConnectionManager *conMgr) {
 	for (Int i = 0; i < MAX_SLOTS; ++i) {
 		Int slot = translatedSlotPosition(i, conMgr->getLocalPlayerID());
 		if (slot != -1) {
+#if defined(GENONLINE)
+#if !RETAIL_COMPATIBLE_NETWORKING
+			// GenOnline @bugfix arcticdolphin 17/12/2026 A silent player that timed out stays out on the next frame, so the frames the others pass on for it are still taken.
+			if (TimedOutPlayerStaysOut(timeGetTime(), m_playerTimeouts[slot], TheGlobalData->m_networkPlayerTimeoutTime, conMgr->getLastHeardTime(i))) {
+				continue;
+			}
+#endif
+#endif
 			resetPlayerTimeout(slot);
 		}
 	}
@@ -1006,6 +1151,13 @@ void DisconnectManager::disconnectPlayer(Int slot, ConnectionManager *conMgr) {
 
 			conMgr->resendPendingCommands();
 		}
+#if defined(GENONLINE)
+#if defined(GENONLINE) && !RETAIL_COMPATIBLE_NETWORKING
+		// GenOnline @bugfix arcticdolphin 18/12/2026 Only a destroy from the removal authority takes a player out on a client that missed the removal frame, so the authority owes one for every removal and sends it again after each change of authority.
+		m_removalPending[slot] = TRUE;
+		++m_removalEpoch;
+#endif
+#endif
 	}
 }
 
@@ -1105,6 +1257,11 @@ Bool DisconnectManager::allOnSameFrame(ConnectionManager *conMgr) {
 #if !RETAIL_COMPATIBLE_NETWORKING
 Int DisconnectManager::getActingPacketRouterSlot(ConnectionManager *conMgr, Int removedSlot) {
 	UnsignedInt localSlot = conMgr->getLocalPlayerID();
+	if (!conMgr->refereeSlots().empty() && !RefereeAvailable()) {
+		return GenOnlineReferee::FirstEligibleReferee(conMgr->refereeSlots(), removedSlot, [&](Int candidate) {
+			return candidate == (Int)localSlot || isPlayerInGame(translatedSlotPosition(candidate, localSlot), conMgr);
+		});
+	}
 	UnsignedInt packetRouterSlot = conMgr->getPacketRouterSlot();
 	Int transSlot = translatedSlotPosition(packetRouterSlot, localSlot);
 	while ((transSlot != -1) && ((isPlayerInGame(transSlot, conMgr) == FALSE) || ((Int)packetRouterSlot == removedSlot))) {
@@ -1166,7 +1323,22 @@ void DisconnectManager::processHeldRemovals(ConnectionManager *conMgr) {
 			m_heldRemovalFrom[slot] = -1;
 			continue;
 		}
-		if ((from == getActingPacketRouterSlot(conMgr, slot)) && (TheGameLogic->getFrame() == m_heldRemovalFrame[slot])) {
+		const Int target = translatedSlotPosition(slot, conMgr->getLocalPlayerID());
+		if (TheGameLogic->getFrame() > m_heldRemovalFrame[slot])
+		{
+			const Bool owed = GenOnlineReferee::OwesLateRemoval(from, getActingPacketRouterSlot(conMgr, slot),
+				(target != -1) && !isPlayerInGame(target, conMgr), RefereeAvailable(), HasRefereeOrder(slot));
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] held removal of slot %d for frame %u passed on frame %u, %s", slot, m_heldRemovalFrame[slot], TheGameLogic->getFrame(),
+				owed ? "left to the destroy command" : "dropped because it would not have applied here");
+			if (owed)
+			{
+				m_removalPending[slot] = TRUE;
+			}
+			m_heldRemovalFrom[slot] = -1;
+			continue;
+		}
+		if (target != -1 && !isPlayerInGame(target, conMgr) &&
+			(from == getActingPacketRouterSlot(conMgr, slot)) && (TheGameLogic->getFrame() == m_heldRemovalFrame[slot])) {
 			DEBUG_LOG(("DisconnectManager::processHeldRemovals - player %d is the acting packet router now, removing player %d", from, slot));
 			m_heldRemovalFrom[slot] = -1;
 			disconnectPlayer(slot, conMgr);
@@ -1374,6 +1546,41 @@ Bool DisconnectManager::isPlayerOutOfGame(Int slot, ConnectionManager *conMgr) {
 	return (isPlayerInGame(transSlot, conMgr) == FALSE);
 }
 
+// GenOnline @bugfix arcticdolphin 18/12/2026 A referee order removes the player through a destroy command on a frame nobody has run yet, so a player that is not stalled leaves on the same frame everywhere.
+void DisconnectManager::sendAuthorityDestroys(ConnectionManager *conMgr) {
+	const Int localSlot = (Int)conMgr->getLocalPlayerID();
+	for (Int slot = 0; slot < MAX_SLOTS; ++slot) {
+		const Bool connected = conMgr->isPlayerConnected(slot) == TRUE;
+		if (m_removalPending[slot] && GenOnlineReferee::RemovalSettled(connected, m_destroyAccepted[slot] == TRUE)) {
+			m_removalPending[slot] = FALSE;
+		}
+		const Bool owed = m_removalPending[slot] || (connected && HasRefereeOrder(slot));
+		if (!GenOnlineReferee::SendsAuthorityDestroy(slot, localSlot, conMgr->destroyAuthoritySlot(slot), owed, m_authorityDestroyEpoch[slot], m_removalEpoch)) {
+			continue;
+		}
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] removal authority destroy for slot %d queued for frame %u", slot, TheNetwork->getExecutionFrame() + 1);
+		m_authorityDestroyEpoch[slot] = m_removalEpoch;
+		m_destroySent[slot] = FALSE;
+		sendPlayerDestruct(slot, conMgr);
+	}
+}
+
+// The first accepted destroy of a slot runs on one frame everywhere and can change the authority for other slots, so the owed destroys go out again.
+void DisconnectManager::noteAcceptedDestroy(Int slot) {
+	if ((slot >= 0) && (slot < MAX_SLOTS) && (m_destroyAccepted[slot] == FALSE)) {
+		m_destroyAccepted[slot] = TRUE;
+		++m_removalEpoch;
+	}
+}
+
+void DisconnectManager::removeDestroyedPlayer(Int slot, ConnectionManager *conMgr) {
+	if (!GenOnlineReferee::DestroyRemovesPlayer(slot, (Int)conMgr->getLocalPlayerID(), MAX_SLOTS, conMgr->isPlayerConnected(slot) == TRUE)) {
+		return;
+	}
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[DISCONNECT] destroy command removes slot %d on frame %u", slot, TheGameLogic->getFrame());
+	disconnectPlayer(slot, conMgr);
+}
+
 #endif
 
 #endif
@@ -1384,6 +1591,17 @@ Bool DisconnectManager::isPlayerInGame(Int slot, ConnectionManager *conMgr) {
 		return FALSE;
 	}
 
+#if defined(GENONLINE)
+#if !RETAIL_COMPATIBLE_NETWORKING
+	if (slot == -1)
+		return TRUE;
+	if (m_ownLeaveReceived[slot] || HasRefereeOrder(transSlot))
+		return FALSE;
+	if (GenOnlineReferee::ServiceKeepsInGame(RefereeAvailable(), IsObserverSlot(transSlot)) || conMgr->hasPeerFrameForReferee(transSlot, TheGameLogic->getFrame()) ||
+		!conMgr->canPeerBeRemoved(transSlot, GenOnlineReferee::NowMs()))
+		return TRUE;
+#endif
+#endif
 	if (isPlayerVotedOut(slot, conMgr) == TRUE) {
 		return FALSE;
 	}
