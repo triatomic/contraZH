@@ -308,6 +308,8 @@ void GENONLINE_PLUGIN_CALL Host_ConnectionStateChanged(void* /*userData*/, const
 // The plugin calls the anticheat callbacks from any thread, so they hand their reports to the main thread here.
 std::mutex s_anticheatReportsMutex;
 std::vector<GenOnlineRealtime::ReportAnticheatEventRequest> s_anticheatReportsFromPlugin;
+// Remote users the anticheat asks to drop, disconnected on the main thread because the mesh walks its maps there without a lock.
+std::vector<int64_t> s_anticheatDisconnectsFromPlugin;
 GenOnlineRealtime::AnticheatReportOutbox s_anticheatReportOutbox;
 
 void QueueAnticheatReport(const GenOnlineRealtime::ReportAnticheatEventRequest& request)
@@ -377,6 +379,20 @@ void GENONLINE_PLUGIN_CALL Host_ActionRequired(void* /*userData*/, uint64_t user
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[AC] Disconnecting remote user, lobby isn't secure, action was requested against remote user %lld.", static_cast<long long>(userID));
 
+		std::lock_guard<std::mutex> lock(s_anticheatReportsMutex);
+		s_anticheatDisconnectsFromPlugin.push_back(userID);
+	}
+}
+
+static void DisconnectAnticheatUsers()
+{
+	std::vector<int64_t> userIDs;
+	{
+		std::lock_guard<std::mutex> lock(s_anticheatReportsMutex);
+		userIDs.swap(s_anticheatDisconnectsFromPlugin);
+	}
+	for (int64_t userID : userIDs)
+	{
 		NetworkMesh* pMesh = GenOnlineServicesManager::GetNetworkMesh();
 		if (pMesh != nullptr)
 		{
@@ -944,6 +960,7 @@ void GenOnlinePluginHost::Tick()
 
 	s_pluginApi.Tick();
 	SendAnticheatReports();
+	DisconnectAnticheatUsers();
 
 	// Do we need to refresh our token?
 	if (s_pLinkedAccount != nullptr && s_pLinkedAccount->IsSignedIn() != GENONLINE_PLUGIN_FALSE)

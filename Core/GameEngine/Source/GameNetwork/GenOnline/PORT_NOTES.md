@@ -96,7 +96,7 @@ Stacked on `genonline-sync/v2026.12.3-rc.1`, so the next re-sync counts them as 
 
 ## Not taken from release/2026.12.6
 
-GenOnline's `release/2026.12.6` at `addeb2ae5f` (untagged; `v2026.12.6-rc.1` is the newest tag) is v2026.12.5 plus 139 commits. 105 are on the stack. Left out: the bottom-up ASLR commit `f546adf5b7` (user's call), 8 bgfx, 17 web build, 3 CI and 5 macOS plugin platform commits. `build/genonline-port/2026.12.6/REPORT.md` lists every commit and how each conflict was resolved.
+GenOnline's `release/2026.12.6` at `6b27198c02` (untagged; `v2026.12.6-rc.1` is the newest tag) is v2026.12.5 plus 145 commits. 111 are on the stack. Left out: the bottom-up ASLR commit `f546adf5b7` (user's call), 8 bgfx, 17 web build, 3 CI and 5 macOS plugin platform commits. `build/genonline-port/2026.12.6/REPORT.md` lists every commit and how each conflict was resolved.
 
 - Terrain block culling and the camera height draw window (`e825540247`, `334dbf9e7a`, `fc601ac01f`). The fork culls terrain per tile with its own lights and seabed, and sizes the draw window from the camera's ground footprint.
 - The LAN half of the ready field lock (`088d0c1e7a`). LAN keeps the fork's Unready button.
