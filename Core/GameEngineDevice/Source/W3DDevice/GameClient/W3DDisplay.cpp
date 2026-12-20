@@ -513,6 +513,62 @@ W3DDisplay::W3DDisplay()
 #endif
 }
 
+#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+static Bool ImageFilterLoaded = FALSE;
+static DWORD ImageFilterVertexShader = 0;
+static DWORD ImageFilterPixelShader = 0;
+static DWORD ImageFilterGrayPixelShader = 0;
+
+static void releaseImageFilter()
+{
+	Render2DClass::Set_Image_Filter_Shaders(0, 0, 0);
+	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+	if (device != nullptr)
+	{
+		DX8_DELETE_VERTEX_SHADER(device, ImageFilterVertexShader);
+		DX8_DELETE_PIXEL_SHADER(device, ImageFilterPixelShader);
+		DX8_DELETE_PIXEL_SHADER(device, ImageFilterGrayPixelShader);
+	}
+	ImageFilterVertexShader = 0;
+	ImageFilterPixelShader = 0;
+	ImageFilterGrayPixelShader = 0;
+}
+
+// Loaded on first draw, once the device can say whether it runs them. CONTRA_IMAGEFILTER=0 keeps images bilinear.
+static void loadImageFilter()
+{
+	if (ImageFilterLoaded)
+	{
+		return;
+	}
+	ImageFilterLoaded = TRUE;
+
+	const char *setting = getenv("CONTRA_IMAGEFILTER");
+	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
+	if ((setting != nullptr && atoi(setting) == 0) || caps == nullptr ||
+		caps->Get_Vertex_Shader_Major_Version() < 2 || caps->Get_Pixel_Shader_Major_Version() < 2)
+	{
+		return;
+	}
+
+	// The 2D vertex buffer keeps its FVF bound, so the declaration only has to be valid.
+	DWORD declaration[] =
+	{
+		D3DVSD_STREAM(0),
+		D3DVSD_REG(0, D3DVSDT_FLOAT3),
+		D3DVSD_END()
+	};
+	if (FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\uiimage.vso", declaration, 0, true, &ImageFilterVertexShader)) ||
+		FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\uiimage.pso", nullptr, 0, false, &ImageFilterPixelShader)) ||
+		FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\uiimagegray.pso", nullptr, 0, false, &ImageFilterGrayPixelShader)))
+	{
+		releaseImageFilter();
+		return;
+	}
+	Render2DClass::Set_Image_Filter_Shaders(ImageFilterVertexShader, ImageFilterPixelShader, ImageFilterGrayPixelShader);
+}
+#endif
+
 // W3DDisplay::~W3DDisplay ====================================================
 /** */
 //=============================================================================
@@ -558,6 +614,9 @@ W3DDisplay::~W3DDisplay()
 	}
 
 	releaseImageTextures();
+#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+	releaseImageFilter();
+#endif
 
 	// delete 2D renderer
 	if( m_2DRender )
@@ -3622,6 +3681,9 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 		tex = getImageTexture(image);
 
 	Bool grayscale = (mode == DRAW_IMAGE_GRAYSCALE);
+#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+	loadImageFilter();
+#endif
 	setup2DRenderState(tex, mode, grayscale);
 
 	RectClass screen_rect(startX,startY,endX,endY);
@@ -3730,6 +3792,11 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 		}
 	}
 
+#if RTS_ZEROHOUR
+	// The filter's taps stay inside the image's whole rect, whatever clipping or the inset leave of it
+	const RectClass image_rect(uv->lo.x, uv->lo.y, uv->hi.x, uv->hi.y);
+
+#endif
 	// if rotated 90 degrees clockwise we have to adjust the uv coords
 #if defined(GENONLINE)
 	if( rotated )
@@ -3745,6 +3812,12 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 												 Vector2( uv_rect.Left, uv_rect.Top),
 												 Vector2( uv_rect.Right, uv_rect.Bottom ),
 												 color );
+#if RTS_ZEROHOUR
+		if (tex != nullptr)
+		{
+			m_2DRender->Add_Image_Rect(image_rect);
+		}
+#endif
 
 		m_2DRender->Add_Tri( Vector2( screen_rect.Right, screen_rect.Bottom ),
 												 Vector2( screen_rect.Right, screen_rect.Top ),
@@ -3762,6 +3835,12 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 		m_2DRender->Add_Quad( screen_rect, uv_rect, color );
 
 	}
+#if RTS_ZEROHOUR
+	if (tex != nullptr)
+	{
+		m_2DRender->Add_Image_Rect(image_rect);
+	}
+#endif
 
 	if (!m_isBatching)
 	{

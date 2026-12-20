@@ -565,6 +565,10 @@ ground stays sharp. It used to keep the mod's filtering. In the other modes the 
 as the mod's `BilinearTerrainTex` and `TrilinearTerrainTex` say.
 * Roads follow `Anisotropic` as well. Their mips blend smoothly even with `TrilinearTerrainTex = No`,
 and their bump maps stay sharp in the distance.
+* Interface images (cameos, buttons, the radar, portraits) ignore `TextureFilter` in the Direct3D 9
+build. A Catmull-Rom shader scales them, so they stay sharp at any resolution and never pick up
+neighbouring images in their atlas. Set the environment variable `CONTRA_IMAGEFILTER=0` to draw them
+the old way.
 
 Shadow mapping, specular, terrain glint, HQ sky cloud shadows, stochastic terrain, normal and glow maps, per-pixel lights, soft particles, flame
 and laser shading, per-map colour grading, planar mirrors and the other features that need the Direct3D 9 build are on [Direct3D 9 Features](dx9feat.md).
