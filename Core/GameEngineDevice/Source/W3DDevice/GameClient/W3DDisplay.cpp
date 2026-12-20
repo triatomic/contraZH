@@ -514,7 +514,6 @@ W3DDisplay::W3DDisplay()
 }
 
 #if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
-static Bool ImageFilterLoaded = FALSE;
 static DWORD ImageFilterVertexShader = 0;
 static DWORD ImageFilterPixelShader = 0;
 static DWORD ImageFilterGrayPixelShader = 0;
@@ -534,15 +533,9 @@ static void releaseImageFilter()
 	ImageFilterGrayPixelShader = 0;
 }
 
-// Loaded on first draw, once the device can say whether it runs them. CONTRA_IMAGEFILTER=0 keeps images bilinear.
+// CONTRA_IMAGEFILTER=0 keeps images bilinear
 static void loadImageFilter()
 {
-	if (ImageFilterLoaded)
-	{
-		return;
-	}
-	ImageFilterLoaded = TRUE;
-
 	const char *setting = getenv("CONTRA_IMAGEFILTER");
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if ((setting != nullptr && atoi(setting) == 0) || caps == nullptr ||
@@ -1274,6 +1267,9 @@ void W3DDisplay::init()
 			return;
 		}
 		WW3D::Set_Texture_Bitdepth(getBitDepth());
+#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+		loadImageFilter();
+#endif
 		clock.mark("render device");
 
 		// The recommendation needs the device, so -forceBenchmark only clears it and the device saves it here
@@ -3681,9 +3677,6 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 		tex = getImageTexture(image);
 
 	Bool grayscale = (mode == DRAW_IMAGE_GRAYSCALE);
-#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
-	loadImageFilter();
-#endif
 	setup2DRenderState(tex, mode, grayscale);
 
 	RectClass screen_rect(startX,startY,endX,endY);
@@ -3699,13 +3692,19 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 	const Bool stretchedY = endY - startY != imageHeight;
 	const Int texelsU = rotated ? imageHeight : imageWidth;
 	const Int texelsV = rotated ? imageWidth : imageHeight;
-	if ((rotated ? stretchedY : stretchedX) && texelsU > 1)
+#if RTS_ZEROHOUR
+	// The image filter clamps its taps to the rect itself, so the inset would only crop the image
+	const Bool inset = !Render2DClass::Image_Filter_Active();
+#else
+	const Bool inset = TRUE;
+#endif
+	if (inset && (rotated ? stretchedY : stretchedX) && texelsU > 1)
 	{
 		const Real insetU = 0.5f * uv_rect.Width() / (Real)texelsU;
 		uv_rect.Left += insetU;
 		uv_rect.Right -= insetU;
 	}
-	if ((rotated ? stretchedX : stretchedY) && texelsV > 1)
+	if (inset && (rotated ? stretchedX : stretchedY) && texelsV > 1)
 	{
 		const Real insetV = 0.5f * uv_rect.Height() / (Real)texelsV;
 		uv_rect.Top += insetV;

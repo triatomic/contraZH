@@ -156,6 +156,7 @@ public:
 
 	// Images draw Catmull-Rom filtered through these shader handles; zero leaves the fixed-function path
 	static void	Set_Image_Filter_Shaders( unsigned long vertex_shader, unsigned long pixel_shader, unsigned long gray_pixel_shader );
+	static bool	Image_Filter_Active()		{ return ImagePixelShader != 0; }
 
 	// Keeps the filter's taps inside this uv rect for every vertex added since the last call
 	void	Add_Image_Rect( const RectClass & uv );
