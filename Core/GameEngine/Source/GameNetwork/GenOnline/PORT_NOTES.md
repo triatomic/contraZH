@@ -104,7 +104,7 @@ GenOnline's `release/2026.12.6` at `addeb2ae5f` (untagged; `v2026.12.6-rc.1` is 
 
 Adapted to the fork's code:
 
-- The emissive scale of `09339d57e4` multiplies the material in `dx8wrapper.cpp`; the fork's point-light shader path is not scaled.
+- The emissive scale of `09339d57e4` multiplies the material in `dx8wrapper.cpp` and the GPU skinning constants in `dx8skinning.cpp`; instancing leaves a dimmed mesh to the fixed function path, since its material constants cover a whole batch.
 - GenOnline's pathfinder (`c6787c7dc8`, `e76e87a940`, `af34875e93`, `ff94ff392c`) keeps the fork's water level argument, corner-cutting threat check and rubble zone tables on the `GENONLINE` side.
 - The string file reader tests `EOF` in both builds (`2b6818a297`), because the fork's reader returns it.
 
@@ -206,7 +206,7 @@ Adapted to the fork's code:
 | `Common/LocalApiLive.cpp` | `predictLobby` draws the random teams, and gives no start positions for an online lobby that has some |
 | `Common/LocalApiLobby.cpp`, `Common/LocalApi.proto`, `GenOnline/docs/local-api.md` | `changeTeam` takes -2 for Random, and the team fields document it |
 | `GenOnlineLobbyInterface.{h,cpp}` | `UpdateCurrentLobby_AITeams` sets the drawn teams of all AI slots in one `UpdateSlots` request |
-| `Common/AdaptiveQuality.cpp` | acts in an online match only |
+| `Common/AdaptiveQuality.cpp` | acts in an online match only; the logic capacity measure divides by `GameEngine::getCatchUpFrames`, so a LAN game, which runs no catch-up frames, reports its real capacity |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
 | `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game, which leaves `NarrowColorCount` unused; `GenOnlineHostSlotCount` returns 8 |

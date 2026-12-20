@@ -233,16 +233,18 @@ version", and only the service's operators can change that.
 
 ### Connection options
 
-Options > Network gets a **Generals Online** group in the online build:
+Options > Network gets a **Generals Online** group in the online build with one row,
+**Chat filter** - Off, Extreme only, Standard or Strict. It hides words in other players' text.
+
+The server and proxy are set in the sign-in window, before signing in:
 
 * **Server** and **Server address** - Automatic uses the Generals Online servers, Custom uses your own.
 * **Proxy** and **Proxy address** - Automatic follows the Windows proxy settings, Disabled connects
   directly, Custom uses the address.
-* **Chat filter** - Off, Extreme only, Standard or Strict. It hides words in other players' text.
 
 GenOnline's own Options pages (Gameplay, Controls, Display and the rest) are not used. Contra keeps its tabbed Options screen.
 
-Server and proxy cannot change while signed in or in a match. The group is the `PanelOnline` window
+The group is the `PanelOnline` window
 of the tabbed `OptionsMenu.wnd`, written by `build/make_tabbed_options.py`, a local
 script that is not in the repository. The window is hidden in the layout
 and the online build shows it, so the offline build's Network page is unchanged.

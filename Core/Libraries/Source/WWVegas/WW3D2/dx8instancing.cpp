@@ -110,6 +110,13 @@ bool DX8InstancingClass::Allows_Mesh(MeshClass * mesh)
 		{
 			return false;
 		}
+#if defined(GENONLINE)
+		// A dimmed emissive goes through the fixed function material, which scales it per mesh.
+		if (mesh->Get_Lighting_Environment()->Get_Emissive_Scale() != 1.0f)
+		{
+			return false;
+		}
+#endif
 	}
 	return Pass == PASS_SHADOW_DEPTH || !DX8VertexShadingClass::Has_Point_Light(mesh->Get_Lighting_Environment());
 }

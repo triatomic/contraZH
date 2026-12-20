@@ -3,6 +3,7 @@
 #include "Common/AdaptiveQuality.h"
 
 #include "Common/FramePacer.h"
+#include "Common/GameEngine.h"
 #include "Common/GameLOD.h"
 #include "Common/GlobalData.h"
 #include "GameClient/GameText.h"
@@ -163,7 +164,8 @@ void AdaptiveQuality::workEnd()
 	}
 	else if (t - m_capacityWindowStart >= m_freq)
 	{
-		m_capacity.closeWindow(catchUpFrames());
+		// The fork runs catch-up frames in online matches only, so the measure divides by what the engine really runs.
+		m_capacity.closeWindow(TheGameEngine->getCatchUpFrames());
 		m_capacityWindowStart = t;
 	}
 }
