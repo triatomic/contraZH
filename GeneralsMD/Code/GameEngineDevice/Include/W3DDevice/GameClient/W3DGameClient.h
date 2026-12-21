@@ -90,6 +90,7 @@ public:
 	virtual void init() override;		///< initialize resources
 	virtual void update() override;  ///< per frame update
 	virtual void reset() override;   ///< reset system
+	virtual void step() override;
 
 	virtual void addScorch(const Coord3D *pos, Real radius, Scorches type) override;
 	virtual void createRayEffectByTemplate( const Coord3D *start, const Coord3D *end, const ThingTemplate* tmpl ) override;  ///< create effect needing start and end location

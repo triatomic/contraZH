@@ -99,6 +99,13 @@ void W3DGameClient::update()
 }
 
 //-------------------------------------------------------------------------------------------------
+void W3DGameClient::step()
+{
+	GameClient::step();
+	W3DDayNightCycleStep();
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Reset this device client system.  Note we are extending reset functionality from
 	* the device independent client */
 //-------------------------------------------------------------------------------------------------

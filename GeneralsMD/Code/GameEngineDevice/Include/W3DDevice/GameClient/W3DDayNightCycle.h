@@ -19,13 +19,17 @@
 // FILE: W3DDayNightCycle.h ////////////////////////////////////////////////////////////////////////
 // The Day and Night lobby rule runs the map through whole days. The sun crosses the sky on a real
 // path, a full moon lights the night, and the light fades between the map's four time of day
-// lightings through the global lighting modifier. The simulation never sees any of it.
+// lightings through the global lighting modifier. Night models move weapon bones the simulation
+// reads, so they swap only between logic frames.
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma once
 
-/// Advances the cycle; call once per client frame.
+/// Moves the light; call once per client frame.
 void W3DDayNightCycleUpdate();
+
+/// Starts the cycle and swaps night models; call after every logic frame.
+void W3DDayNightCycleStep();
 
 /// Puts the map's own lighting back and forgets the map.
 void W3DDayNightCycleReset();

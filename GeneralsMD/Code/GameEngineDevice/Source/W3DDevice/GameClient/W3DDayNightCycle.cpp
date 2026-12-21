@@ -170,6 +170,7 @@ namespace
 		}
 
 		void update();
+		void step();
 		void reset();
 
 		virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
@@ -222,10 +223,6 @@ namespace
 	{
 		if( !m_running )
 		{
-			if( wanted() && TheGlobalData->m_timeOfDay >= TIME_OF_DAY_FIRST && TheGlobalData->m_timeOfDay < TIME_OF_DAY_COUNT )
-			{
-				start();
-			}
 			return;
 		}
 
@@ -242,7 +239,6 @@ namespace
 		if( TheGlobalData->m_timeOfDay != m_timeOfDay )
 		{
 			GlobalLightingModifierManager::get().unregisterContributor( this );
-			setNightModels( FALSE );
 			return;
 		}
 
@@ -253,8 +249,6 @@ namespace
 		m_mul.red = ratio( target.red, base.red );
 		m_mul.green = ratio( target.green, base.green );
 		m_mul.blue = ratio( target.blue, base.blue );
-
-		setNightModels( elevationOf( sunAt( m_hour ) ) < NIGHT_MODELS_BELOW );
 
 		// Each move relights the terrain, trees and roads, so the sun steps a little at a time.
 		const Coord3D toLight = mapLightAt( m_hour );
@@ -332,6 +326,25 @@ namespace
 		{
 			relight( m_timeOfDay );
 		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	/** Every machine runs this after the same logic frames, catch-up frames included, so the night
+		* models every player's weapons fire from change on the same frame. */
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::step()
+	{
+		if( !m_running && wanted() && TheGlobalData->m_timeOfDay >= TIME_OF_DAY_FIRST && TheGlobalData->m_timeOfDay < TIME_OF_DAY_COUNT )
+		{
+			start();
+		}
+		if( !m_running )
+		{
+			return;
+		}
+
+		const Real hour = hourAtFrame( TheGameLogic->getFrame() );
+		setNightModels( TheGlobalData->m_timeOfDay == m_timeOfDay && elevationOf( sunAt( hour ) ) < NIGHT_MODELS_BELOW );
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -523,6 +536,12 @@ namespace
 void W3DDayNightCycleUpdate()
 {
 	s_cycle.update();
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DDayNightCycleStep()
+{
+	s_cycle.step();
 }
 
 //-------------------------------------------------------------------------------------------------
