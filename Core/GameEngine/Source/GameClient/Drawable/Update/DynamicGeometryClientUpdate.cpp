@@ -35,6 +35,8 @@
 #include "Common/Xfer.h"
 #include "GameLogic/GameLogic.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 //-------------------------------------------------------------------------------------------------
 DynamicGeometryClientUpdateModuleData::DynamicGeometryClientUpdateModuleData()
@@ -199,7 +201,7 @@ void DynamicGeometryClientUpdate::clientUpdate( void )
 
 	Real currentScale = draw->getInstanceScale();
 	if (m_prevScale != 1.0) {
-		currentScale = currentScale / MAX(0.001, m_prevScale);
+		currentScale = currentScale / std::max<double>(m_prevScale, 0.001);
 	}
 
 	draw->setInstanceScale(currentScale * newScale);

@@ -40,6 +40,8 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/InGameUI.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 /** The container owns the cameos, so their clicks land here. */
 //-------------------------------------------------------------------------------------------------
@@ -207,7 +209,7 @@ void ControlBar::updateBuildQueueBar()
 				if( production == head )
 				{
 					entry.building = TRUE;
-					entry.percent = MAX( entry.percent, (Int)production->getPercentComplete() );
+					entry.percent = std::max( (Int)production->getPercentComplete(), entry.percent );
 				}
 			}
 		}
@@ -278,7 +280,7 @@ void ControlBar::layoutBuildQueueBar()
 		pos.x = COMMAND_GROUP_SCREEN_MARGIN;
 	}
 	pos.y = getRadarModeButtonTop( pos.y );
-	pos.y = MAX( pos.y - height - COMMAND_GROUP_SCREEN_MARGIN, 0 );
+	pos.y = std::max( 0, pos.y - height - COMMAND_GROUP_SCREEN_MARGIN );
 
 	m_buildQueueParent->winSetPosition( pos.x, pos.y );
 	m_buildQueueParent->winSetSize( width, height );

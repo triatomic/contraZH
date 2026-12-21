@@ -63,6 +63,8 @@
 #include "GameClient/Keyboard.h"
 #include "GameClient/WinInstanceData.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 /** The container owns the cameos, so their clicks land here. */
 //-------------------------------------------------------------------------------------------------
@@ -235,16 +237,16 @@ static void drawFrameTiles( const Image *source, const FrameSlice &slice, const 
 	const Real vPerPixel = ( sourceUV->hi.y - sourceUV->lo.y ) / source->getImageHeight();
 
 	// one tile back from the clip edge, since rounding can start a tile a pixel late
-	const Int firstRow = clip.lo.y > y0 ? MAX( REAL_TO_INT( ( clip.lo.y - y0 ) / tileHeight ) - 1, 0 ) : 0;
-	const Int firstColumn = clip.lo.x > x0 ? MAX( REAL_TO_INT( ( clip.lo.x - x0 ) / tileWidth ) - 1, 0 ) : 0;
-	const Int lastY = MIN( y1, clip.hi.y );
-	const Int lastX = MIN( x1, clip.hi.x );
+	const Int firstRow = clip.lo.y > y0 ? std::max( 0, REAL_TO_INT( ( clip.lo.y - y0 ) / tileHeight ) - 1 ) : 0;
+	const Int firstColumn = clip.lo.x > x0 ? std::max( 0, REAL_TO_INT( ( clip.lo.x - x0 ) / tileWidth ) - 1 ) : 0;
+	const Int lastY = std::min( clip.hi.y, y1 );
+	const Int lastX = std::min( clip.hi.x, x1 );
 
 	for( Int row = firstRow; y0 + REAL_TO_INT( row * tileHeight + 0.5f ) < lastY; row++ )
 	{
 		const Int top = y0 + REAL_TO_INT( row * tileHeight + 0.5f );
 		const Int fullBottom = y0 + REAL_TO_INT( ( row + 1 ) * tileHeight + 0.5f );
-		const Int bottom = MIN( fullBottom, y1 );
+		const Int bottom = std::min( y1, fullBottom );
 		const Real shareY = (Real)( bottom - top ) / (Real)( fullBottom - top );
 
 		Region2D uv;
@@ -263,7 +265,7 @@ static void drawFrameTiles( const Image *source, const FrameSlice &slice, const 
 		{
 			const Int left = x0 + REAL_TO_INT( column * tileWidth + 0.5f );
 			const Int fullRight = x0 + REAL_TO_INT( ( column + 1 ) * tileWidth + 0.5f );
-			const Int right = MIN( fullRight, x1 );
+			const Int right = std::min( x1, fullRight );
 			const Real shareX = (Real)( right - left ) / (Real)( fullRight - left );
 
 			uv.lo.x = sourceUV->lo.x + slice.left * uPerPixel;
@@ -304,7 +306,7 @@ ControlBar::CameoRowLayout ControlBar::getCameoRowLayout() const
 	layout.side = scaleArt( FRAME_PADDING + FRAME_THICKNESS_X, scale.x );
 	// a full row's housing sits centred between the bar's stone lines
 	const Int fullHousing = getCameoRowWidth( MAX_SMART_SELECTION_BUTTONS ) + 2 * layout.side;
-	const Int inset = MAX( ( scaleArt( HOUSING_RIGHT - HOUSING_LEFT, scale.x ) - fullHousing ) / 2, 0 );
+	const Int inset = std::max( 0, ( scaleArt( HOUSING_RIGHT - HOUSING_LEFT, scale.x ) - fullHousing ) / 2 );
 	layout.cameoLeft = commandPos.x + scaleArt( HOUSING_LEFT - BAR_LEFT, scale.x ) + inset + layout.side;
 	layout.restBottom = commandPos.y + scaleArt( BAR_STONE_TOP - FRAME_PADDING - BAR_TOP, scale.y );
 	layout.liftedBottom = commandPos.y + scaleArt( MONEY_TAB_TOP - FRAME_PADDING - BAR_TOP, scale.y );
@@ -594,13 +596,13 @@ GameWindow *ControlBar::createCameoRow( GameWinSystemFunc systemFunc, Int slotCo
 	GameFont *font = commandButton ? commandButton->winGetFont() : nullptr;
 	if( font == nullptr )
 	{
-		Int pointSize = MIN( MAX( buttonSize.y / 3, 8 ), 10 );
+		Int pointSize = std::min( 10, std::max( 8, buttonSize.y / 3 ) );
 		if( TheGlobalLanguageData )
 		{
 			pointSize = TheGlobalLanguageData->adjustFontSize( pointSize );
 		}
 		// the badges read fine at seven tenths of the command bar's text size
-		pointSize = MAX( pointSize * 7 / 10, 6 );
+		pointSize = std::max( 6, pointSize * 7 / 10 );
 		font = TheFontLibrary->getFont( AsciiString( "Arial" ), pointSize, TRUE );
 	}
 
@@ -1103,7 +1105,7 @@ void ControlBar::refreshSmartSelectionButtons()
 		button->winHide( FALSE );
 	}
 
-	m_smartSelectionParent->winSetSize( MAX( getCameoRowWidth( (Int)m_smartSelectionGroups.size() ), 1 ), m_smartSelectionButtonSize.y );
+	m_smartSelectionParent->winSetSize( std::max( 1, getCameoRowWidth( (Int)m_smartSelectionGroups.size() ) ), m_smartSelectionButtonSize.y );
 }
 
 //-------------------------------------------------------------------------------------------------

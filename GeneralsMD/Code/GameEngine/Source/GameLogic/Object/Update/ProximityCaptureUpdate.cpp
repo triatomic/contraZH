@@ -52,6 +52,8 @@
 #include "GameLogic/Module/ContainModule.h"
 #include <array>
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------
@@ -465,7 +467,7 @@ Real ProximityCaptureUpdate::getCaptureProgressInterp()
 
 	Real frameShift = (0.5 / INT_TO_REAL(getProximityCaptureUpdateModuleData()->m_captureTickDelay)) * m_currentProgressRate;  // half a tick offset
 
-	return MAX(0.0, MIN(m_captureProgress + m_currentProgressRate * progDiff - frameShift, 1.0));
+	return std::max<double>(std::min<double>(1.0, m_captureProgress + m_currentProgressRate * progDiff - frameShift), 0.0);
 }
 
 

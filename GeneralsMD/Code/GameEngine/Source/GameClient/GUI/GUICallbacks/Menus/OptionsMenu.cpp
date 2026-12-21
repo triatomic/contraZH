@@ -861,7 +861,7 @@ static void populateGameOptions()
 	setCheck( checkScreenEdgeScrollWindowed, (pref->getScreenEdgeScrollMode() & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
 	if (sliderMoneyVolume)
 	{
-		GadgetSliderSetPosition( sliderMoneyVolume, MIN( REAL_TO_INT( pref->getMoneyTransactionVolume() ), 100 ) );
+		GadgetSliderSetPosition( sliderMoneyVolume, std::min( 100, REAL_TO_INT( pref->getMoneyTransactionVolume() ) ) );
 	}
 	setSliderPos( sliderSystemTimeFontSize, pref->getSystemTimeFontSize() );
 	setSliderPos( sliderGameTimeFontSize, pref->getGameTimeFontSize() );
@@ -1021,7 +1021,7 @@ static void setDefaults()
 	//-------------------------------------------------------------------------------------------------
 	// slider SFX volume
 	GadgetSliderGetMinMax(sliderSFXVolume,&valMin, &valMax);
-	Real maxVolume = MAX( TheAudio->getAudioSettings()->m_defaultSoundVolume, TheAudio->getAudioSettings()->m_default3DSoundVolume );
+	Real maxVolume = std::max(TheAudio->getAudioSettings()->m_default3DSoundVolume, TheAudio->getAudioSettings()->m_defaultSoundVolume);
 	GadgetSliderSetPosition( sliderSFXVolume, REAL_TO_INT( maxVolume * 100.0f ) );
 
 	//-------------------------------------------------------------------------------------------------
@@ -1667,7 +1667,7 @@ static void saveOptions()
 		Real sound2DVolume = val / 100.0f;
 		Real sound3DVolume = val / 100.0f;
 		Real relative2DVolume = TheAudio->getAudioSettings()->m_relative2DVolume;
-		relative2DVolume = MIN( 1.0f, MAX( -1.0, relative2DVolume ) );
+		relative2DVolume = std::min(std::max(relative2DVolume, -1.0f), 1.0f);
 		if( relative2DVolume < 0.0f )
 		{
 			//Lower the 2D volume
@@ -3084,7 +3084,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	GadgetSliderSetPosition( sliderMusicVolume, REAL_TO_INT(pref->getMusicVolume()) );
 
 	//set SFX volume slider
-	Real maxVolume = MAX( pref->getSoundVolume(), pref->get3DSoundVolume() );
+	Real maxVolume = std::max(pref->get3DSoundVolume(), pref->getSoundVolume());
 	GadgetSliderSetPosition( sliderSFXVolume, REAL_TO_INT( maxVolume ) );
 
 	//set voice volume slider

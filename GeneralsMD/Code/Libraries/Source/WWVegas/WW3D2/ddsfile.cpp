@@ -27,6 +27,8 @@
 #include "colorspace.h"
 #include <ddraw.h>
 
+#include <Utility/algorithm_adapter.h>
+
 // ----------------------------------------------------------------------------
 
 DDSFileClass::DDSFileClass(const char* name,unsigned reduction_factor)
@@ -306,7 +308,7 @@ bool DDSFileClass::Load()
 	{
 		unsigned level_size=Calculate_DXTC_Surface_Size(level_width,level_height,Format);
 		skipped_offset+=level_size;
-		size-=MIN(size,level_size);
+		size-=std::min(level_size, size);
 		level_width/=2;
 		level_height/=2;
 	}
@@ -334,7 +336,7 @@ bool DDSFileClass::Load()
 			unsigned seek_size=file->Seek(SurfaceDesc.Size+4+skipped_offset);
 			(void)seek_size;
 			WWASSERT(seek_size==(SurfaceDesc.Size+4+skipped_offset));
-			read_size=file->Read(memory,MIN(size,used_size));
+			read_size=file->Read(memory,std::min(used_size, size));
 			if (read_size<0)
 			{
 				read_size=0;

@@ -95,6 +95,8 @@
 
 #include "GameNetwork/GameInfo.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 ControlBar *TheControlBar = nullptr;
@@ -4210,7 +4212,7 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 	tempName.concat(":ButtonCommand%d");
 	parentName = layoutName;
 	parentName.concat(":ButtonParent%d");
-	m_currentlyUsedSpecialPowersButtons = MIN(pt->getSpecialPowerShortcutButtonCount(), MAX_SPECIAL_POWER_SHORTCUTS);
+	m_currentlyUsedSpecialPowersButtons = std::min<Int>(MAX_SPECIAL_POWER_SHORTCUTS, pt->getSpecialPowerShortcutButtonCount());
 	for( i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; i++ )
 	{
 		windowName.format( tempName, i+1 );
@@ -4258,8 +4260,8 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 
 	Int buttonWidth, unused;
 	m_specialPowerShortcutButtons[ 0 ]->winGetSize( &buttonWidth, &unused );
-	const Int pitch = MAX( buttonWidth / 2, 1 );
-	const Int pullMax = MAX( buttonWidth - pitch, 0 );
+	const Int pitch = std::max( 1, buttonWidth / 2 );
+	const Int pullMax = std::max( 0, buttonWidth - pitch );
 	Int rootX, rootY;
 	m_specialPowerShortcutParent->winGetPosition( &rootX, &rootY );
 
@@ -4455,7 +4457,7 @@ Int ControlBar::collectSpecialPowerShortcutButtons( Player *player, const Comman
 	}
 #endif
 
-	const Int barSlots = MIN( player->getPlayerTemplate()->getSpecialPowerShortcutButtonCount(), MAX_COMMANDS_PER_SET );
+	const Int barSlots = std::min<Int>( MAX_COMMANDS_PER_SET, player->getPlayerTemplate()->getSpecialPowerShortcutButtonCount() );
 	Int count = 0;
 	for( Int i = 0; i < barSlots && count < MAX_SPECIAL_POWER_SHORTCUTS; ++i )
 	{

@@ -32,6 +32,8 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
 
+#include <Utility/algorithm_adapter.h>
+
 static const char *const IDLE_TRACKER_KINDS[ MAX_IDLE_TRACKER_BUTTONS ] = { "Infantry", "Vehicle", "Aircraft", "Support" };
 
 // the backing when the scheme has no frame art
@@ -152,7 +154,7 @@ void ControlBar::updateIdleTracker( const Int *counts, Int right )
 	{
 		const Int width = shown * stride - CAMEO_ROW_GAP + 2 * inset.x;
 		const Int maxRight = TheDisplay->getWidth() - COMMAND_GROUP_SCREEN_MARGIN;
-		m_idleTrackerParent->winSetPosition( MAX( MIN( right, maxRight ) - width, 0 ), COMMAND_GROUP_SCREEN_MARGIN );
+		m_idleTrackerParent->winSetPosition( std::max( 0, std::min( maxRight, right ) - width ), COMMAND_GROUP_SCREEN_MARGIN );
 		m_idleTrackerParent->winSetSize( width, height );
 	}
 	if( m_idleTrackerParent->winIsHidden() != ( shown == 0 ) )

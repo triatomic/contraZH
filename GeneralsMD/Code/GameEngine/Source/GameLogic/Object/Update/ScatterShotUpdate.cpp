@@ -47,6 +47,8 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameClient/FXList.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 ScatterShotUpdateModuleData::ScatterShotUpdateModuleData()
 {
@@ -410,7 +412,7 @@ void ScatterShotUpdate::triggerScatterShot(void)
 		targetPos.x = pos->x;
 		targetPos.y = pos->y;
 
-		Real scatterRadius = GameLogicRandomValueReal(MAX(data->m_noTargetsScatterMinRadius, data->m_targetMinRadius), data->m_noTargetsScatterRadius);
+		Real scatterRadius = GameLogicRandomValueReal(std::max(data->m_targetMinRadius, data->m_noTargetsScatterMinRadius), data->m_noTargetsScatterRadius);
 
 		Real scatterAngleRadian;
 		if (data->m_noTargetsScatterMaxAngle > 0) {

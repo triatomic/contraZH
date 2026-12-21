@@ -2062,7 +2062,7 @@ void W3DVolumetricShadow::updateMeshVolume(Int meshIndex, Int lightIndex, const 
 			groundHeight = TheTerrainLogic->getGroundHeight(pos.X, pos.Y);	//logic knows about bridges so use if available.
 		else
 			groundHeight = TheTerrainRenderObject->getHeightMapHeight(pos.X, pos.Y, NULL);
-		Real objHeight = MIN(AIRBORNE_ELEVATION_MAX_HEIGHT, MAX(AIRBORNE_ELEVATION_MIN_HEIGHT, fabs(pos.Z - groundHeight)));
+		Real objHeight = std::min(std::max(fabs(pos.Z - groundHeight), AIRBORNE_ELEVATION_MIN_HEIGHT), AIRBORNE_ELEVATION_MAX_HEIGHT);
 		Real factor = (objHeight - AIRBORNE_ELEVATION_MIN_HEIGHT) / (AIRBORNE_ELEVATION_MAX_HEIGHT - AIRBORNE_ELEVATION_MIN_HEIGHT);
 		Real sunElevationAngleTan = tan(m_decalSizeX / 180.0f * PI) * (1.0f-factor) + AIRBORNE_ELEVATION_TAN * factor;
 		//DEBUG_LOG((">>> UPDATE shadow length: objHeight = %f, factor = %f, sunElevationAngleTan = %f", objHeight, factor, sunElevationAngleTan));

@@ -51,6 +51,8 @@
 #include "GameLogic/Module/ShipSlowDeathBehavior.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 
+#include <Utility/algorithm_adapter.h>
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // Helicopter slow death update module data ///////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -568,9 +570,9 @@ inline Real getDelta(Real angle, Real delta) {
 	if (angle == 0 || delta == 0)
 		return 0.0f;
 	if (angle < 0)
-		return MIN(-angle, delta);
+		return std::min(delta, -angle);
 	else
-		return -MIN(angle, delta);
+		return -std::min(delta, angle);
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -48,6 +48,8 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/Module/DynamicGeometryClientUpdate.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 ChronoDeathBehaviorModuleData::ChronoDeathBehaviorModuleData()
 {
@@ -208,7 +210,7 @@ void ChronoDeathBehavior::beginChronoDeath(const DamageInfo* damageInfo)
 
 					// DEBUG_LOG((">>> CDB - objRadius = %f", objRadius));
 
-					objRadius = MAX(10.0, MIN(objRadius, 100.0));
+					objRadius = std::max<double>(std::min<double>(100.0, objRadius), 10.0);
 					update->setScaleMultiplier(objRadius / d->m_oclScaleFactor);
 				}
 			}

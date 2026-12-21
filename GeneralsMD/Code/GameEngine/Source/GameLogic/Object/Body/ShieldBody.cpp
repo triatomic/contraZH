@@ -39,6 +39,8 @@
 #include "GameLogic/GameLogic.h"
 #include "Common/Player.h"
 
+#include <Utility/algorithm_adapter.h>
+
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
 
 //-------------------------------------------------------------------------------------------------
@@ -131,7 +133,7 @@ Bool ShieldBody::rechargeShieldHealth(Real amount)
 	// state before recharge
 	Bool shieldWasUp = m_currentShieldHealth > 0;
 
-	m_currentShieldHealth = MIN(data->m_shieldMaxHealth, m_currentShieldHealth + amount);
+	m_currentShieldHealth = std::min(m_currentShieldHealth + amount, data->m_shieldMaxHealth);
 
 	//DEBUG_LOG((">>> ShieldBody::rechargeShieldHealth -  m_currentShieldHealth = %f", m_currentShieldHealth));
 
@@ -309,10 +311,10 @@ void ShieldBody::attemptDamage(DamageInfo* damageInfo)
 
 		shieldStillUp = remainingShieldHealth > 0;
 
-		m_currentShieldHealth = MAX(0, remainingShieldHealth);
+		m_currentShieldHealth = std::max<Real>(remainingShieldHealth, 0);
 
 		// Apply  Damage to shield and Stop shield recharge - Notify shield behavior
-		m_shieldBehaviorModule->applyDamage(MAX(0, damageToShield));
+		m_shieldBehaviorModule->applyDamage(std::max<Real>(damageToShield, 0));
 		//DEBUG_LOG(("ShieldBody::attemptDamage - m_currentShieldHealth = %f.", m_currentShieldHealth));
 
 		  //If the shield is at 0, we still need to disable it

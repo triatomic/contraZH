@@ -42,6 +42,8 @@
 #include "WWMath/vector2i.h"
 #include "colorspace.h"
 
+#include <Utility/algorithm_adapter.h>
+
 void Convert_Pixel(Vector3 &rgb, const SurfaceClass::SurfaceDescription &sd, const unsigned char * pixel)
 {
 	const float scale=1/255.0f;
@@ -519,10 +521,10 @@ void SurfaceClass::FindBB(Vector2i *min,Vector2i*max)
 			unsigned char myalpha=alpha[size-1];
 			myalpha=(myalpha>>(8-alphabits)) & mask;
 			if (myalpha) {
-				realmin.I = MIN(realmin.I, x);
-				realmax.I = MAX(realmax.I, x);
-				realmin.J = MIN(realmin.J, y);
-				realmax.J = MAX(realmax.J, y);
+				realmin.I = std::min(x, realmin.I);
+				realmax.I = std::max(x, realmax.I);
+				realmin.J = std::min(y, realmin.J);
+				realmax.J = std::max(y, realmax.J);
 			}
 		}
 	}

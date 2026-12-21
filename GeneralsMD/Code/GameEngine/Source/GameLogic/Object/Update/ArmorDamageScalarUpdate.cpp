@@ -68,6 +68,8 @@
 #include "GameClient/ParticleSys.h"
 #include "GameClient/TintStatus.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-----------------------------------------------------------------------------
 ArmorDamageScalarUpdateModuleData::ArmorDamageScalarUpdateModuleData()
 {
@@ -267,8 +269,8 @@ void ArmorDamageScalarUpdate::applyEffectToObject(Object *obj) {
 					Real z = obj->getGeometryInfo().getMaxHeightAbovePosition() * 0.5;
 					sys->setEmissionBoxHalfSize(x, y, z);
 					Real size = x * y;
-					sys->setBurstCountMultiplier(MAX(1.0, sqrt(size * 0.02f))); // these are somewhat tweaked right now
-					sys->setBurstDelayMultiplier(MIN(5.0, sqrt(500.0f / size)));
+					sys->setBurstCountMultiplier(std::max<double>(sqrt(size * 0.02f), 1.0)); // these are somewhat tweaked right now
+					sys->setBurstDelayMultiplier(std::min<double>(sqrt(500.0f / size), 5.0));
 
 					//DEBUG_LOG((">>>ADSU: attach particles to %s: with size (%f, %f, %f) countMultiplier = %f, delayMultiplier = %f \n",
 					//	obj->getTemplate()->getName().str(), x, y, z, sys->getBurstCountMultiplier(), sys->getBurstDelayMultiplier()));

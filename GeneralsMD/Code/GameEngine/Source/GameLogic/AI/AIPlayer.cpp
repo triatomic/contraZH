@@ -67,6 +67,8 @@
 #include "GameLogic/Module/SupplyWarehouseDockUpdate.h"
 #include "GameLogic/PartitionManager.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 #define SUPPLY_CENTER_CLOSE_DIST (20*PATHFIND_CELL_SIZE_F)
 
@@ -222,7 +224,7 @@ void AIPlayer::checkForSupplyCenter( BuildListInfo *info, Object *bldg )
 			}
 			resInfo = resInfo->m_next;
 		}
-		info->setDesiredGatherers(MAX(0, desiredGatherers));
+		info->setDesiredGatherers(std::max(desiredGatherers, 0));
 	}
 }
 
