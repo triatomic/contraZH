@@ -17,7 +17,7 @@
 */
 
 // FILE: W3DDayNightCycle.h ////////////////////////////////////////////////////////////////////////
-// The Day and Night lobby rule runs the map through whole days. The sun crosses the sky on a real
+// The Dynamic Time lobby rule runs the map through whole days. The sun crosses the sky on a real
 // path, a full moon lights the night, and the light fades between the map's four time of day
 // lightings through the global lighting modifier. The map's time of day follows the hour, which
 // swaps the sky, clouds, team colours and night models; the simulation reads some of those, so the

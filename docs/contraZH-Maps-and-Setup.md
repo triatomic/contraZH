@@ -448,9 +448,9 @@ play its replays, but games with the rule off are unaffected.
 * Save games keep the rule.
 * Changes the simulation; affects replays.
 
-### Day and Night
+### Dynamic Time
 
-* The Skirmish, LAN and Generals Online lobbies get a **Day and Night** checkbox on the Rules page,
+* The Skirmish, LAN and Generals Online lobbies get a **Dynamic Time** checkbox on the Rules page,
 off by default. Only the host can change it.
 * With the rule on, the map runs through whole days. The sun rises, crosses the sky and sets on the
 path of a spring day at 35 degrees north. A full moon opposite the sun lights the night, and in

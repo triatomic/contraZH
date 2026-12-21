@@ -675,7 +675,7 @@ public:
 	UnsignedInt m_antiAliasLevel;          ///< value of selected antialias level in the game options
 	Bool m_smaa;                           ///< Options.ini SMAA: smooths the finished 3D scene's edges, see W3DSmaa
 	Int m_superSampling;                   ///< Options.ini SuperSampling: the world's render size as a percent of the screen's, 100 to 200; 16K lives here for one run and is never saved
-	Int m_dayNightCycleMinutes;            ///< GameData.ini: real minutes of one game day under the Day and Night lobby rule
+	Int m_dayNightCycleMinutes;            ///< GameData.ini: real minutes of one game day under the Dynamic Time lobby rule
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
