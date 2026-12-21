@@ -496,7 +496,7 @@ public:
 	Real m_getHealedAnimationZRisePerSecond;					///< rise animation up while playing
 
 	TimeOfDay	m_timeOfDay;
-	Int m_nightModelHolders;			///< TimeOfDayOverrideUpdate dimmings at full dark and the day and night cycle's night, holding night models without a switch
+	Int m_nightModelHolders;			///< TimeOfDayOverrideUpdate dimmings at full dark, holding night models without a switch
 	Weather m_weather;
 	Bool m_makeTrackMarks;
 	Bool m_hideGarrisonFlags;

@@ -21,9 +21,11 @@
 // height scaled so that it passes through the map's own sun at the cycle's starting hour, which
 // makes the first frame look exactly like the map.
 //
-// While the cycle runs, the lighting tables of the map's time of day hold the brightest of its
-// four lightings with the moving sun, and the modifier dims that toward the hour's lighting. The
-// modifier only darkens the terrain, so the tables keep the brightest set.
+// The time of day follows the hour: night while the sun is down, then morning, afternoon and
+// evening between the colour keys. While the cycle runs, the lighting tables of the current time of
+// day hold the brightest of the map's four lightings with the moving sun, and the modifier dims
+// that toward the hour's lighting. The modifier only darkens the terrain, so the tables keep the
+// brightest set.
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #include <math.h>
@@ -31,7 +33,6 @@
 #include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
 #include "GameClient/Display.h"
-#include "GameClient/Drawable.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GlobalLightingModifier.h"
 #include "GameLogic/GameLogic.h"
@@ -44,7 +45,7 @@ namespace
 	const Real LATITUDE = DEG_TO_RADF( 35.0f );
 	const Real DECLINATION = DEG_TO_RADF( 10.0f );
 	const Real TWILIGHT = DEG_TO_RADF( 6.0f );				///< the light leaves the sun this far above the horizon and reaches the moon as far below
-	const Real NIGHT_MODELS_BELOW = DEG_TO_RADF( -4.0f );
+	const Real NIGHT_BELOW = DEG_TO_RADF( -4.0f );			///< the time of day turns to night when the sun sinks this far
 	const Real MIN_ELEVATION = DEG_TO_RADF( 12.0f );		///< a lower light makes endless shadows and black slopes
 	const Real RELIGHT_ANGLE = DEG_TO_RADF( 1.0f );
 	const Real HOUR_STEP = 0.05f;
@@ -164,7 +165,7 @@ namespace
 	class DayNightCycle : public LightingModifierContributor
 	{
 	public:
-		DayNightCycle() : m_running( FALSE ), m_nightModels( FALSE )
+		DayNightCycle() : m_running( FALSE )
 		{
 			m_mul.red = m_mul.green = m_mul.blue = 1.0f;
 		}
@@ -182,15 +183,17 @@ namespace
 		void pickStartHour();
 		Coord3D mapLightAt( Real hour ) const;
 		void bakeLight( const Coord3D& toLight );
-		void setNightModels( Bool on );
+		void holdBase( TimeOfDay tod );
+		void restoreSaved( TimeOfDay tod );
+		TimeOfDay timeOfDayAt( Real hour ) const;
 		RGBColor lightAtHour( Real hour ) const;
 		Real hourAtFrame( UnsignedInt frame ) const;
 
 		Bool m_running;
-		Bool m_nightModels;
-		TimeOfDay m_timeOfDay;																	///< the map's time of day, whose tables the cycle drives
-		GlobalData::TerrainLighting m_savedTerrain[MAX_GLOBAL_LIGHTS];
-		GlobalData::TerrainLighting m_savedObjects[MAX_GLOBAL_LIGHTS];
+		TimeOfDay m_mapTimeOfDay;
+		TimeOfDay m_timeOfDay;																	///< the time of day the cycle last set, whose tables it drives
+		GlobalData::TerrainLighting m_savedTerrain[TIME_OF_DAY_COUNT][MAX_GLOBAL_LIGHTS];
+		GlobalData::TerrainLighting m_savedObjects[TIME_OF_DAY_COUNT][MAX_GLOBAL_LIGHTS];
 		TimeOfDay m_baseSet;																		///< the brightest lighting, held in the tables
 		RGBColor m_setLight[TIME_OF_DAY_COUNT];
 		Real m_keyHours[KEY_COUNT];
@@ -264,18 +267,18 @@ namespace
 	//-------------------------------------------------------------------------------------------------
 	void DayNightCycle::start()
 	{
-		m_timeOfDay = TheGlobalData->m_timeOfDay;
-
-		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
-		{
-			m_savedTerrain[i] = TheGlobalData->m_terrainLighting[ m_timeOfDay ][i];
-			m_savedObjects[i] = TheGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][i];
-		}
+		m_mapTimeOfDay = TheGlobalData->m_timeOfDay;
+		m_timeOfDay = m_mapTimeOfDay;
 
 		m_baseSet = m_timeOfDay;
 		Real brightest = -1.0f;
 		for( Int tod = TIME_OF_DAY_FIRST; tod < TIME_OF_DAY_COUNT; ++tod )
 		{
+			for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
+			{
+				m_savedTerrain[tod][i] = TheGlobalData->m_terrainLighting[tod][i];
+				m_savedObjects[tod][i] = TheGlobalData->m_terrainObjectsLighting[tod][i];
+			}
 			m_setLight[tod] = lightSum( TheGlobalData->m_terrainLighting[tod][0] );
 			const Real luminance = 0.299f * m_setLight[tod].red + 0.587f * m_setLight[tod].green + 0.114f * m_setLight[tod].blue;
 			if( luminance > brightest )
@@ -286,13 +289,7 @@ namespace
 		}
 
 		pickStartHour();
-
-		// The tables take the brightest lighting; the sun keeps the map's own direction until it moves.
-		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
-		{
-			TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][i] = TheGlobalData->m_terrainLighting[ m_baseSet ][i];
-			TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][i] = TheGlobalData->m_terrainObjectsLighting[ m_baseSet ][i];
-		}
+		holdBase( m_timeOfDay );
 
 		// Every player and a loaded save see the hour the match has reached.
 		m_startHour = m_hour;
@@ -308,7 +305,6 @@ namespace
 	void DayNightCycle::stop( Bool restoreTables )
 	{
 		GlobalLightingModifierManager::get().unregisterContributor( this );
-		setNightModels( FALSE );
 		m_running = FALSE;
 
 		if( !restoreTables || TheWritableGlobalData == nullptr )
@@ -316,12 +312,7 @@ namespace
 			return;
 		}
 
-		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
-		{
-			TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][i] = m_savedTerrain[i];
-			TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][i] = m_savedObjects[i];
-		}
-
+		restoreSaved( m_timeOfDay );
 		if( TheGlobalData->m_timeOfDay == m_timeOfDay )
 		{
 			relight( m_timeOfDay );
@@ -329,8 +320,48 @@ namespace
 	}
 
 	//-------------------------------------------------------------------------------------------------
-	/** Every machine runs this after the same logic frames, catch-up frames included, so the night
-		* models every player's weapons fire from change on the same frame. */
+	/** The tables take the brightest lighting with the cycle's sun. */
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::holdBase( TimeOfDay tod )
+	{
+		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
+		{
+			TheWritableGlobalData->m_terrainLighting[tod][i] = m_savedTerrain[ m_baseSet ][i];
+			TheWritableGlobalData->m_terrainObjectsLighting[tod][i] = m_savedObjects[ m_baseSet ][i];
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::restoreSaved( TimeOfDay tod )
+	{
+		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
+		{
+			TheWritableGlobalData->m_terrainLighting[tod][i] = m_savedTerrain[tod][i];
+			TheWritableGlobalData->m_terrainObjectsLighting[tod][i] = m_savedObjects[tod][i];
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	TimeOfDay DayNightCycle::timeOfDayAt( Real hour ) const
+	{
+		if( elevationOf( sunAt( hour ) ) < NIGHT_BELOW )
+		{
+			return TIME_OF_DAY_NIGHT;
+		}
+		if( hour < ( m_keyHours[KEY_MORNING] + m_keyHours[KEY_AFTERNOON] ) * 0.5f )
+		{
+			return TIME_OF_DAY_MORNING;
+		}
+		if( hour < ( m_keyHours[KEY_AFTERNOON] + m_keyHours[KEY_EVENING] ) * 0.5f )
+		{
+			return TIME_OF_DAY_AFTERNOON;
+		}
+		return TIME_OF_DAY_EVENING;
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	/** Every machine runs this after the same logic frames, catch-up frames included, so the time of
+		* day, which picks the night models weapons fire from, changes on the same frame everywhere. */
 	//-------------------------------------------------------------------------------------------------
 	void DayNightCycle::step()
 	{
@@ -343,8 +374,29 @@ namespace
 			return;
 		}
 
-		const Real hour = hourAtFrame( TheGameLogic->getFrame() );
-		setNightModels( TheGlobalData->m_timeOfDay == m_timeOfDay && elevationOf( sunAt( hour ) ) < NIGHT_MODELS_BELOW );
+		// A script or power that really switches the time of day takes over until it switches back.
+		const TimeOfDay tod = timeOfDayAt( hourAtFrame( TheGameLogic->getFrame() ) );
+		if( TheGlobalData->m_timeOfDay != m_timeOfDay || tod == m_timeOfDay )
+		{
+			return;
+		}
+
+		restoreSaved( m_timeOfDay );
+		m_timeOfDay = tod;
+		holdBase( m_timeOfDay );
+		Coord3D lightPos;
+		lightPos.x = -m_bakedLight.x;
+		lightPos.y = -m_bakedLight.y;
+		lightPos.z = -m_bakedLight.z;
+		TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][0].lightPos = lightPos;
+		TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][0].lightPos = lightPos;
+
+		// This relights everything, swaps the sky and water, and refreshes night models and team colours.
+		TheGameClient->switchTimeOfDay( m_timeOfDay );
+		if( TheW3DShadowManager )
+		{
+			TheW3DShadowManager->invalidateCachedLightPositions();
+		}
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -363,9 +415,9 @@ namespace
 	void DayNightCycle::pickStartHour()
 	{
 		Coord3D mapLight;
-		mapLight.x = -m_savedTerrain[0].lightPos.x;
-		mapLight.y = -m_savedTerrain[0].lightPos.y;
-		mapLight.z = -m_savedTerrain[0].lightPos.z;
+		mapLight.x = -m_savedTerrain[ m_mapTimeOfDay ][0].lightPos.x;
+		mapLight.y = -m_savedTerrain[ m_mapTimeOfDay ][0].lightPos.y;
+		mapLight.z = -m_savedTerrain[ m_mapTimeOfDay ][0].lightPos.z;
 		normalize( mapLight );
 		const Real mapElevation = elevationOf( mapLight );
 
@@ -471,22 +523,6 @@ namespace
 		TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][0].lightPos = lightPos;
 		TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][0].lightPos = lightPos;
 		relight( m_timeOfDay );
-	}
-
-	//-------------------------------------------------------------------------------------------------
-	void DayNightCycle::setNightModels( Bool on )
-	{
-		if( m_nightModels == on )
-		{
-			return;
-		}
-
-		m_nightModels = on;
-		TheWritableGlobalData->m_nightModelHolders = __max( TheGlobalData->m_nightModelHolders + ( on ? 1 : -1 ), 0 );
-		if( TheGlobalData->m_nightModelHolders == ( on ? 1 : 0 ) )
-		{
-			TimeOfDayOverrideUpdate::refreshNightModels();
-		}
 	}
 
 	//-------------------------------------------------------------------------------------------------

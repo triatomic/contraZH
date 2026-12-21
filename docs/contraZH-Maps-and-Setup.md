@@ -474,9 +474,10 @@ adds it to Skirmish and LAN, and `build/add_genonline_rules_tab_wnd.py` to Gener
 play its replays, but games with the rule off are unaffected.
 * The hour follows the match's game time, so every player sees the same hour, the cycle pauses
 with the game, and a save game resumes at the hour it was saved.
-* Objects show their night models after sunset. Night models can move weapon bones, so every
-player swaps them on the same logic frame.
-* The sky box, water colours and ambient sounds keep the map's time of day.
+* The map's time of day follows the hour: Night while the sun is below the horizon, then Morning,
+Afternoon and Evening. Each switch swaps the sky, water, cloud shadows, team colours and night
+models, on night maps too. Night models can move weapon bones, so every player switches on the
+same logic frame.
 * A script or power that switches the time of day takes over until it switches back. A
 `TimeOfDayOverrideUpdate` with `FadeTime` dims from the cycle's light to its own target.
 * The sun moves in steps of 1 degree at most twice a second, because each step relights the
