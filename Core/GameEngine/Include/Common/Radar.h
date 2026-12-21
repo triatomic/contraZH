@@ -42,6 +42,13 @@ class Object;
 class Player;
 class TerrainLogic;
 
+#if defined(RTS_ZEROHOUR)
+class ThingTemplate;
+class Image;
+const Image *getMinimapTemplateImage(const ThingTemplate *tmpl);
+const Image *getMinimapObjectImage(const Object *obj);
+#endif
+
 // GLOBAL /////////////////////////////////////////////////////////////////////////////////////////
 //
 // the following is used for the resolution of the radar "cells" ... this is how accurate
