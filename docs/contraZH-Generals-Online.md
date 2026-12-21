@@ -236,7 +236,9 @@ version", and only the service's operators can change that.
 Options > Network gets a **Generals Online** group in the online build with one row,
 **Chat filter** - Off, Extreme only, Standard or Strict. It hides words in other players' text.
 
-The server and proxy are set in the sign-in window, before signing in:
+The server and proxy are set on the sign-in window's **Connection** page. Opened from the list of
+saved accounts, it shows the proxy only, because the saved accounts can be on different servers. Opened
+while signing in, it shows both:
 
 * **Server** and **Server address** - Automatic uses the Generals Online servers, Custom uses your own.
 * **Proxy** and **Proxy address** - Automatic follows the Windows proxy settings, Disabled connects
