@@ -496,6 +496,7 @@ public:
 	Real m_getHealedAnimationZRisePerSecond;					///< rise animation up while playing
 
 	TimeOfDay	m_timeOfDay;
+	TimeOfDay m_mapTimeOfDay;				///< the time of day the map file sets, before any override
 	Int m_nightModelHolders;			///< TimeOfDayOverrideUpdate dimmings at full dark, holding night models without a switch
 	Weather m_weather;
 	Bool m_makeTrackMarks;

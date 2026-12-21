@@ -185,6 +185,8 @@ namespace
 		void bakeLight( const Coord3D& toLight );
 		void holdBase( TimeOfDay tod );
 		void restoreSaved( TimeOfDay tod );
+		void moveTo( TimeOfDay tod );
+		void writeSun( const Coord3D& toLight );
 		TimeOfDay timeOfDayAt( Real hour ) const;
 		RGBColor lightAtHour( Real hour ) const;
 		Real hourAtFrame( UnsignedInt frame ) const;
@@ -267,7 +269,8 @@ namespace
 	//-------------------------------------------------------------------------------------------------
 	void DayNightCycle::start()
 	{
-		m_mapTimeOfDay = TheGlobalData->m_timeOfDay;
+		// A loaded save can bring an override back before the cycle starts, so the map file says where the day starts.
+		m_mapTimeOfDay = TheGlobalData->m_mapTimeOfDay;
 		m_timeOfDay = m_mapTimeOfDay;
 
 		m_baseSet = m_timeOfDay;
@@ -342,6 +345,28 @@ namespace
 	}
 
 	//-------------------------------------------------------------------------------------------------
+	/** The cycle's light moves from the tables of the old time of day to those of the new one. */
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::moveTo( TimeOfDay tod )
+	{
+		restoreSaved( m_timeOfDay );
+		m_timeOfDay = tod;
+		holdBase( m_timeOfDay );
+		writeSun( m_bakedLight );
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::writeSun( const Coord3D& toLight )
+	{
+		Coord3D lightPos;
+		lightPos.x = -toLight.x;
+		lightPos.y = -toLight.y;
+		lightPos.z = -toLight.z;
+		TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][0].lightPos = lightPos;
+		TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][0].lightPos = lightPos;
+	}
+
+	//-------------------------------------------------------------------------------------------------
 	TimeOfDay DayNightCycle::timeOfDayAt( Real hour ) const
 	{
 		if( elevationOf( sunAt( hour ) ) < NIGHT_BELOW )
@@ -374,22 +399,25 @@ namespace
 			return;
 		}
 
-		// A script or power that really switches the time of day takes over until it switches back.
-		const TimeOfDay tod = timeOfDayAt( hourAtFrame( TheGameLogic->getFrame() ) );
-		if( TheGlobalData->m_timeOfDay != m_timeOfDay || tod == m_timeOfDay )
+		// An override holding the world pauses the cycle; anything else that moved it, the cycle takes back.
+		// The check walks every object, so it runs once a second.
+		const UnsignedInt frame = TheGameLogic->getFrame();
+		if( TheGlobalData->m_timeOfDay != m_timeOfDay )
+		{
+			if( frame % LOGICFRAMES_PER_SECOND != 0 || TimeOfDayOverrideUpdate::isHoldingTimeOfDay() )
+			{
+				return;
+			}
+			moveTo( TheGlobalData->m_timeOfDay );
+			relight( m_timeOfDay );
+		}
+
+		const TimeOfDay tod = timeOfDayAt( hourAtFrame( frame ) );
+		if( tod == m_timeOfDay )
 		{
 			return;
 		}
-
-		restoreSaved( m_timeOfDay );
-		m_timeOfDay = tod;
-		holdBase( m_timeOfDay );
-		Coord3D lightPos;
-		lightPos.x = -m_bakedLight.x;
-		lightPos.y = -m_bakedLight.y;
-		lightPos.z = -m_bakedLight.z;
-		TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][0].lightPos = lightPos;
-		TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][0].lightPos = lightPos;
+		moveTo( tod );
 
 		// This relights everything, swaps the sky and water, and refreshes night models and team colours.
 		TheGameClient->switchTimeOfDay( m_timeOfDay );
@@ -515,14 +543,11 @@ namespace
 	void DayNightCycle::bakeLight( const Coord3D& toLight )
 	{
 		m_bakedLight = toLight;
-
-		Coord3D lightPos;
-		lightPos.x = -toLight.x;
-		lightPos.y = -toLight.y;
-		lightPos.z = -toLight.z;
-		TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][0].lightPos = lightPos;
-		TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][0].lightPos = lightPos;
-		relight( m_timeOfDay );
+		writeSun( toLight );
+		if( TheGlobalData->m_timeOfDay == m_timeOfDay )
+		{
+			relight( m_timeOfDay );
+		}
 	}
 
 	//-------------------------------------------------------------------------------------------------

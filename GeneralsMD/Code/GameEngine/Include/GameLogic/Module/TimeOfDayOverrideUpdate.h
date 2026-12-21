@@ -108,6 +108,9 @@ public:
 	/// How far the strongest FadeTime dimming has gone, 0 to 1.
 	static Real getStrongestLightWeight();
 
+	/// Does an override hold the world at the current time of day? Walks every object.
+	static Bool isHoldingTimeOfDay();
+
 private:
 
 	void activateOverride();

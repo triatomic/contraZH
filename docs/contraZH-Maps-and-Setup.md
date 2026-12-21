@@ -478,8 +478,10 @@ with the game, and a save game resumes at the hour it was saved.
 Afternoon and Evening. Each switch swaps the sky, water, cloud shadows, team colours and night
 models, on night maps too. Night models can move weapon bones, so every player switches on the
 same logic frame.
-* A script or power that switches the time of day takes over until it switches back. A
-`TimeOfDayOverrideUpdate` with `FadeTime` dims from the cycle's light to its own target.
+* A `TimeOfDayOverrideUpdate` that switches the time of day pauses the cycle while it holds, also
+after a save is loaded. Anything else that switches it, like the time of day cheat, is taken back
+within a second. A `TimeOfDayOverrideUpdate` with `FadeTime` dims from the cycle's light to its own
+target.
 * The sun moves in steps of 1 degree at most twice a second, because each step relights the
 terrain.
 * Changes the simulation through the night models; a replay carries the rule and plays the same.

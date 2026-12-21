@@ -818,6 +818,9 @@ Bool WorldHeightMap::ParseWorldDictDataChunk(DataChunkInput &file, DataChunkInfo
 Bool WorldHeightMap::ParseLightingDataChunk(DataChunkInput &file, DataChunkInfo *info, void *userData)
 {
 		TheWritableGlobalData->m_timeOfDay = (TimeOfDay)file.readInt();
+#if defined(RTS_ZEROHOUR)
+		TheWritableGlobalData->m_mapTimeOfDay = TheGlobalData->m_timeOfDay;
+#endif
 		Int i;
 		GlobalData::TerrainLighting	initLightValues	= { { 0,0,0},{0,0,0},{0,0,-1.0f}};
 

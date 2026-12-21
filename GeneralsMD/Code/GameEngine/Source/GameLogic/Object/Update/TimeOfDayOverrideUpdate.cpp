@@ -353,6 +353,12 @@ Real TimeOfDayOverrideUpdate::getStrongestLightWeight()
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool TimeOfDayOverrideUpdate::isHoldingTimeOfDay()
+{
+	return findOtherHolder( nullptr, TheGlobalData->m_timeOfDay, nullptr ) != nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
 void TimeOfDayOverrideUpdate::setNightModels( Bool on )
 {
 	if( m_nightModels == on || getTimeOfDayOverrideUpdateModuleData()->m_targetTimeOfDay != TIME_OF_DAY_NIGHT )
