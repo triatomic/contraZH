@@ -77,7 +77,7 @@ namespace
 		WATER_REAL("ShaderWaterFoamStrength", m_shaderWaterFoamStrength, 0.0f, 2.0f, 0.05f, 0,
 			"Brightness of the foam. 0 turns it off."),
 		WATER_BOOL("ShaderWaterAutoMeasure", m_shaderWaterAutoMeasure, 0,
-			"Calms water by its distance from shore, so ponds, harbours and rivers are calmer than open sea."),
+			"Calms ponds, lakes and rivers enclosed by land by their distance from shore. Water reaching the map's edge is open sea."),
 		WATER_REAL("ShaderWaterEnclosedCalm", m_shaderWaterEnclosedCalm, 0.0f, 1.0f, 0.01f, 0,
 			"How much calmer enclosed water is than open water, 0 to 1: smaller waves and less swell."),
 		WATER_BOOL("ShaderWaterZoomCompensation", m_shaderWaterZoomCompensation, 0,

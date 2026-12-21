@@ -2214,6 +2214,39 @@ TextureClass *WaterRenderObjClass::updateOpenWater()
 		}
 	}
 
+	// Water connected to the map's edge is open sea, so only water enclosed by land keeps its distance from shore.
+	Int *pending = NEW Int[width * height];
+	Int pendingCount = 0;
+	for (Int y=0; y<height; y++)
+	{
+		for (Int x=0; x<width; x++)
+		{
+			const Int cell = y * width + x;
+			if ((x == 0 || y == 0 || x == width - 1 || y == height - 1) && distance[cell] != 0 && distance[cell] != unreached)
+			{
+				distance[cell] = unreached;
+				pending[pendingCount++] = cell;
+			}
+		}
+	}
+	while (pendingCount > 0)
+	{
+		const Int cell = pending[--pendingCount];
+		const Int x = cell % width;
+		const Int y = cell / width;
+		const Int neighbours[4] = { x > 0 ? cell - 1 : -1, x < width - 1 ? cell + 1 : -1, y > 0 ? cell - width : -1, y < height - 1 ? cell + width : -1 };
+		for (Int n=0; n<4; n++)
+		{
+			const Int next = neighbours[n];
+			if (next >= 0 && distance[next] != 0 && distance[next] != unreached)
+			{
+				distance[next] = unreached;
+				pending[pendingCount++] = next;
+			}
+		}
+	}
+	delete [] pending;
+
 	// A byte of cells reaches 2550 world units, past which all water is open.
 	SurfaceClass *surface = m_openWaterTexture->Get_Surface_Level(0);
 	int pitch;

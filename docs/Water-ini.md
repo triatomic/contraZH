@@ -57,8 +57,8 @@ they cover all the water in every view, and about the same number show at any
 * `ShaderWaterSwellHeight = 0.0` - (Height of the vertex waves that lift lakes and seas, in world
 units. 0 turns them off. Needs a shader model 3 card.)
 * `ShaderWaterFoamStrength = 0.15` - (Brightness of the foam. 1 is full white web, 0 turns foam off.)
-* `ShaderWaterAutoMeasure = No` - (Yes calms water by its distance from shore, so ponds, harbours and
-rivers are calmer than open sea. See [Open water](#open-water).)
+* `ShaderWaterAutoMeasure = No` - (Yes calms ponds, lakes and rivers enclosed by land by their distance
+from shore. Water reaching the map's edge is open sea. See [Open water](#open-water).)
 * `ShaderWaterEnclosedCalm = 0.8` - (How much calmer enclosed water is, 0 to 1. At 1 it keeps 40% of
 the wave strength and 20% of the swell. Needs `ShaderWaterAutoMeasure = Yes`.)
 * `ShaderWaterZoomCompensation = No` - (Keeps the fine ripples and sun specks as they look up close
@@ -123,9 +123,10 @@ the shore. Two layers of fine ripples ride on them and give the sun its glint an
 
 ### Open water
 
-Waves grow with the open water the wind crosses, so ponds lie glassy, harbours stay small and
-choppy, and open sea rolls. With `ShaderWaterAutoMeasure` the game measures every map cell's
-distance to dry ground and calms the water near shore by `ShaderWaterEnclosedCalm`. The other keys
+Waves grow with the open water the wind crosses, so ponds lie glassy and open sea rolls. With
+`ShaderWaterAutoMeasure` the game measures every map cell's distance to dry ground and calms water
+enclosed by land near its shore by `ShaderWaterEnclosedCalm`, sway included. Water connected to the
+map's edge is open sea everywhere, harbours included. The other keys
 set the open sea's look. Rivers count as enclosed. The distances are measured again when scripts
 raise or lower water or the terrain changes. Shader model 3 only, and the distance reading needs
 vertex texture support.

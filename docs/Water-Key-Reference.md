@@ -30,7 +30,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterReflection` | number | `1.0` | `0` - `10` | `0` turns the sky reflection off. Reflection is capped at 80% **(hard)**, so higher values only spread that cap to steeper views. |
 | `ShaderWaterSwellHeight` | number | `0.0` | `0` - `10` | Height of the vertex waves in world units. `0` turns them off. Waves shrink in water shallower than twice this. Above `10` they cut into hulls. |
 | `ShaderWaterFoamStrength` | number | `0.15` | `0` **(hard)** - `2` | Brightness of the foam. `0` turns it off. |
-| `ShaderWaterAutoMeasure` | Yes/No | `No` | - | `Yes` calms water by its distance from shore. `No` gives all water the open look. Shader model 3 only. |
+| `ShaderWaterAutoMeasure` | Yes/No | `No` | - | `Yes` calms water enclosed by land by its distance from shore. Water reaching the map's edge stays open. `No` gives all water the open look. Shader model 3 only. |
 | `ShaderWaterEnclosedCalm` | number | `0.8` | `0` - `1` **(hard)** | How much calmer enclosed water is. `0` gives it the open look. Needs `ShaderWaterAutoMeasure = Yes`. |
 | `ShaderWaterZoomCompensation` | Yes/No | `No` | - | Keeps the ripples and sun specks as they look up close at any zoom and camera pitch. Shader model 3 only. |
 
