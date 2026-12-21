@@ -315,8 +315,95 @@ bool IsLoopbackDestination(const std::string& destination)
 }
 
 #if defined(_WIN32)
+// The proxy resolver API is Windows 8+, so it is looked up at run time and Windows 7 keeps the synchronous lookup
+struct ProxyResolverApi
+{
+	decltype(&WinHttpCreateProxyResolver) create = nullptr;
+	decltype(&WinHttpGetProxyForUrlEx) getProxyForUrl = nullptr;
+	decltype(&WinHttpGetProxyResult) getResult = nullptr;
+	decltype(&WinHttpFreeProxyResult) freeResult = nullptr;
+	bool Available() const
+	{
+		return create && getProxyForUrl && getResult && freeResult;
+	}
+};
+
+const ProxyResolverApi& ResolverApi()
+{
+	static const ProxyResolverApi api = []
+	{
+		ProxyResolverApi found;
+		const HMODULE winhttp = GetModuleHandleW(L"winhttp.dll");
+		if (winhttp)
+		{
+			found.create = reinterpret_cast<decltype(found.create)>(GetProcAddress(winhttp, "WinHttpCreateProxyResolver"));
+			found.getProxyForUrl = reinterpret_cast<decltype(found.getProxyForUrl)>(GetProcAddress(winhttp, "WinHttpGetProxyForUrlEx"));
+			found.getResult = reinterpret_cast<decltype(found.getResult)>(GetProcAddress(winhttp, "WinHttpGetProxyResult"));
+			found.freeResult = reinterpret_cast<decltype(found.freeResult)>(GetProcAddress(winhttp, "WinHttpFreeProxyResult"));
+		}
+		return found;
+	}();
+	return api;
+}
+
+void FinishAutoProxy(ResolvedProxyPolicy& result, DWORD status, const WINHTTP_AUTOPROXY_OPTIONS& options)
+{
+	result.nativeError = status;
+	if (status)
+		result.error = "Windows proxy resolution failed (" + std::to_string(status) + "). Check system proxy settings.";
+	if (result.routes.empty() && result.error.empty())
+		result.error = "Windows returned no permitted proxy route.";
+	if (!result.error.empty())
+	{
+		result.routes.clear();
+		result.failurePhase = status == ERROR_TIMEOUT || status == ERROR_WINHTTP_TIMEOUT ? "proxy-timeout" :
+			(options.dwFlags & WINHTTP_AUTOPROXY_CONFIG_URL) ? "proxy-pac" : "proxy-discovery";
+	}
+}
+
+ResolvedProxyPolicy AutoProxySynchronous(const std::wstring& destination, WINHTTP_AUTOPROXY_OPTIONS& options)
+{
+	ResolvedProxyPolicy result;
+	DWORD status = ERROR_SUCCESS;
+	HINTERNET session = WinHttpOpen(L"GenOnline", WINHTTP_ACCESS_TYPE_NO_PROXY, nullptr, nullptr, 0);
+	if (!session)
+	{
+		status = GetLastError();
+	}
+	else
+	{
+		WinHttpSetTimeouts(session, 5000, 5000, 5000, 5000);
+		WINHTTP_PROXY_INFO info{};
+		if (!WinHttpGetProxyForUrl(session, destination.c_str(), &options, &info))
+		{
+			status = GetLastError();
+		}
+		else
+		{
+			if (info.dwAccessType == WINHTTP_ACCESS_TYPE_NAMED_PROXY && info.lpszProxy)
+			{
+				StaticProxy(info.lpszProxy, info.lpszProxyBypass ? info.lpszProxyBypass : L"", UTF8(destination), result);
+			}
+			else
+			{
+				result.routes.push_back({});
+			}
+			GlobalFree(info.lpszProxy);
+			GlobalFree(info.lpszProxyBypass);
+		}
+		WinHttpCloseHandle(session);
+	}
+	FinishAutoProxy(result, status, options);
+	return result;
+}
+
 ResolvedProxyPolicy AutoProxy(const std::wstring& destination, WINHTTP_AUTOPROXY_OPTIONS& options)
 {
+	const ProxyResolverApi& api = ResolverApi();
+	if (!api.Available())
+	{
+		return AutoProxySynchronous(destination, options);
+	}
 	ResolvedProxyPolicy result;
 	HINTERNET session = WinHttpOpen(L"GenOnline", WINHTTP_ACCESS_TYPE_NO_PROXY, nullptr, nullptr, WINHTTP_FLAG_ASYNC);
 	if (!session)
@@ -333,7 +420,7 @@ ResolvedProxyPolicy AutoProxy(const std::wstring& destination, WINHTTP_AUTOPROXY
 		WINHTTP_CALLBACK_FLAG_GETPROXYFORURL_COMPLETE | WINHTTP_CALLBACK_FLAG_HANDLES, 0) == WINHTTP_INVALID_STATUS_CALLBACK)
 		status = GetLastError();
 	if (!status)
-		status = WinHttpCreateProxyResolver(session, &resolver);
+		status = api.create(session, &resolver);
 	auto* context = new ResolverContext;
 	bool callbackOwnsReference = false;
 	if (!context->completed || !context->closing)
@@ -351,7 +438,7 @@ ResolvedProxyPolicy AutoProxy(const std::wstring& destination, WINHTTP_AUTOPROXY
 	}
 	if (!status)
 	{
-		status = WinHttpGetProxyForUrlEx(resolver, destination.c_str(), &options, reinterpret_cast<DWORD_PTR>(context));
+		status = api.getProxyForUrl(resolver, destination.c_str(), &options, reinterpret_cast<DWORD_PTR>(context));
 		if (status == ERROR_IO_PENDING)
 		{
 			const DWORD wait = WaitForSingleObject(context->completed, 5000);
@@ -361,7 +448,7 @@ ResolvedProxyPolicy AutoProxy(const std::wstring& destination, WINHTTP_AUTOPROXY
 	if (!status)
 	{
 		WINHTTP_PROXY_RESULT proxies{};
-		status = WinHttpGetProxyResult(resolver, &proxies);
+		status = api.getResult(resolver, &proxies);
 		if (!status)
 		{
 			for (DWORD i = 0; i < proxies.cEntries; ++i)
@@ -390,7 +477,7 @@ ResolvedProxyPolicy AutoProxy(const std::wstring& destination, WINHTTP_AUTOPROXY
 					break;
 				result.routes.push_back({canonical, false, canonical.find("socks5h://") != 0});
 			}
-			WinHttpFreeProxyResult(&proxies);
+			api.freeResult(&proxies);
 		}
 	}
 	if (resolver)
@@ -401,17 +488,7 @@ ResolvedProxyPolicy AutoProxy(const std::wstring& destination, WINHTTP_AUTOPROXY
 	WinHttpCloseHandle(session);
 	// the callback owns the second reference, so a late or missed callback never frees a live context
 	context->Release();
-	result.nativeError = status;
-	if (status)
-		result.error = "Windows proxy resolution failed (" + std::to_string(status) + "). Check system proxy settings.";
-	if (result.routes.empty() && result.error.empty())
-		result.error = "Windows returned no permitted proxy route.";
-	if (!result.error.empty())
-	{
-		result.routes.clear();
-		result.failurePhase = status == ERROR_TIMEOUT || status == ERROR_WINHTTP_TIMEOUT ? "proxy-timeout" :
-			(options.dwFlags & WINHTTP_AUTOPROXY_CONFIG_URL) ? "proxy-pac" : "proxy-discovery";
-	}
+	FinishAutoProxy(result, status, options);
 	return result;
 }
 

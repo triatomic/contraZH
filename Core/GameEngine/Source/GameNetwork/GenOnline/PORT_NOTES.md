@@ -220,6 +220,7 @@ Adapted to the fork's code:
 | `GenOnline/cmake/version-info.cmake`, `resources/gitinfo/git_watcher.cmake` | read the release tag from `GenOnline/cmake/fork-release-tag.txt` when git reaches no `v` tag |
 | `GenOnlineMapArchive.cpp` | calls the fork's `FileSystem::clearExistenceCache`; GenOnline's `clearFileExistCache` was the same function |
 | `GenOnlineFeedback.h` | `FactionOfSide` also takes `USA`, the base side of Contra's American armies |
+| `ServiceConnectionPolicy.cpp` | `AutoProxy` looks up the Windows 8+ proxy resolver functions at run time and falls back to `WinHttpGetProxyForUrl`, so the exe starts on Windows 7 |
 | `GameClient/MapCacheJson.cpp` | `roundPosition` writes a NaN or infinite coordinate as 0, because nlohmann writes it as `null` and the reader then drops `mapcache.json` and re-parses every user map on each launch |
 
 ## Open
