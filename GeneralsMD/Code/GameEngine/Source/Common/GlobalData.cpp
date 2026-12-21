@@ -61,6 +61,9 @@
 
 #include "GameClient/Color.h"
 #include "GameClient/Display.h"
+#if defined(GENONLINE)
+#include "GameClient/MapLighting.h"
+#endif
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/TintStatus.h"
 
@@ -1655,6 +1658,8 @@ GlobalData::GlobalData()
 	m_allowMoneyPerMinuteForPlayer = FALSE;
 
 #if defined(GENONLINE)
+	m_shroudInterpolation = FALSE;
+
 	m_gameWindowTransitionSpeedMultiplier = 2.5f;
 #else
 	m_gameWindowTransitionSpeedMultiplier = 1.0f;
@@ -1916,10 +1921,21 @@ Bool GlobalData::setTimeOfDay( TimeOfDay tod )
 	}
 
 	m_timeOfDay = tod;
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The current terrain lights carry the local view's lighting adjustment, the map's own lighting stays as loaded.
+	TerrainLighting adjusted[MAX_GLOBAL_LIGHTS];
+	MapLightingApply(m_terrainLighting[ tod ], adjusted, MAX_GLOBAL_LIGHTS);
+#endif
 	for (Int i=0; i<MAX_GLOBAL_LIGHTS; i++)
+#if defined(GENONLINE)
+	{	m_terrainAmbient[i] = adjusted[i].ambient;
+		m_terrainDiffuse[i] = adjusted[i].diffuse;
+		m_terrainLightPos[i] = adjusted[i].lightPos;
+#else
 	{	m_terrainAmbient[i] = m_terrainLighting[ tod ][i].ambient;
 		m_terrainDiffuse[i] = m_terrainLighting[ tod ][i].diffuse;
 		m_terrainLightPos[i] = m_terrainLighting[ tod ][i].lightPos;
+#endif
 	}
 
 	return TRUE;
@@ -2241,6 +2257,9 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_gameTimeFontSize = optionPref.getGameTimeFontSize();
 	TheWritableGlobalData->m_playerInfoListFontSize = optionPref.getPlayerInfoListFontSize();
 	TheWritableGlobalData->m_showMoneyPerMinute = optionPref.getShowMoneyPerMinute();
+#if defined(GENONLINE)
+	TheWritableGlobalData->m_shroudInterpolation = optionPref.getShroudInterpolation();
+#endif
 	TheWritableGlobalData->m_gameWindowTransitionSpeedMultiplier = optionPref.getGameWindowTransitionSpeedMultiplier();
 #if defined(GENONLINE)
 #if defined(GENONLINE)

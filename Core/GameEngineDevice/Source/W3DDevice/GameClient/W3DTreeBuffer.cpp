@@ -73,6 +73,9 @@ enum
 #include "GameLogic/PartitionManager.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/FXList.h"
+#if defined(GENONLINE)
+#include "GameClient/MapLighting.h"
+#endif
 #include "W3DDevice/GameClient/TerrainTex.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
@@ -713,7 +716,12 @@ void W3DTreeBuffer::loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *p
 	m_anythingChanged = false;
 	Int curTree=0;
 	Int bNdx;
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The object lights carry the local view's lighting adjustment.
+	const GlobalData::TerrainLighting *objectLighting = MapLightingObjects(TheGlobalData->m_timeOfDay);
+#else
 	const GlobalData::TerrainLighting *objectLighting = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay];
+#endif
 	for (bNdx=0; bNdx<MAX_BUFFERS; bNdx++) {
 		m_curNumTreeVertices[bNdx] = 0;
 		m_curNumTreeIndices[bNdx] = 0;

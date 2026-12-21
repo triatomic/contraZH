@@ -3,6 +3,7 @@
 
 #include "Common/AdaptiveQualityModel.h"
 #include "Common/AdaptiveQualityPower.h"
+#include "Common/LogicCapacityModel.h"
 
 struct AdaptiveQualityOverlay
 {
@@ -30,6 +31,7 @@ struct AdaptiveQualityOverlay
 	Int catchUpFrames;			// logic frames the current level lets the game fall behind and make up in one drawn frame
 	Int catchUpPerSec;			// extra logic frames run in the last second
 	float catchUpMs;			// logic time those frames took in the last second
+	Int logicCapacity;			// logic frames per second this machine can run, 0 before the first measurement
 };
 
 class AdaptiveQuality
@@ -41,8 +43,14 @@ public:
 	void frameEnd();
 	// own cost: game logic, client update and client step in QPC ticks
 	void addOwn(long long ticks) { m_ownTicks += ticks; }
+	// the main logic frame of a drawn frame, part of the own cost
+	void addLogic(long long ticks) { m_ownTicks += ticks; m_frameLogicTicks += ticks; ++m_frameLogicFrames; }
 	// extra logic frames the catch-up loop ran, kept out of the frame cost so catching up never lowers the quality by itself
-	void addCatchUp(long long ticks, Int frames) { m_catchUpTicks += ticks; m_catchUpFrames += frames; }
+	void addCatchUp(long long ticks, Int frames) { m_catchUpTicks += ticks; m_catchUpFrames += frames; m_frameLogicTicks += ticks; m_frameLogicFrames += frames; }
+	// the update of this drawn frame is done and the frame limiter wait follows
+	void workEnd();
+	// logic frames per second this machine can run in a network game, LogicCapacityModel::UNKNOWN before the first measurement
+	Int logicCapacity() const { return m_capacity.capacity(); }
 	// logic frames the game may fall behind before the lost time is dropped, and the most one drawn frame runs to make them up
 	// it is the full quality value with dynamic details off
 	Int catchUpFrames() const;
@@ -77,6 +85,11 @@ private:
 	enum { BINS = 2000 };
 
 	AdaptiveQualityModel m_model;
+	LogicCapacityModel m_capacity;
+	long long m_frameBeginTicks;
+	long long m_frameLogicTicks;
+	Int m_frameLogicFrames;
+	long long m_capacityWindowStart;
 	double m_matchSeconds;
 	float m_lastP50Ms;
 	float m_lastP95Ms;

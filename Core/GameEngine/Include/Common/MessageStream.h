@@ -821,6 +821,12 @@ public:
 	 * Return the given argument union.
 	 */
 	UnsignedByte getArgumentCount() const { return static_cast<UnsignedByte>(m_argList.size()); }
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 20/12/2026 The argument count travels as one byte, so a longer message is split before it leaves the client.
+	static constexpr size_t MAX_ARGUMENTS = 255;
+	size_t getFullArgumentCount() const { return m_argList.size(); }
+	void moveArgumentsFrom(size_t first, GameMessage *dest);
+#endif
 	const GameMessageArgumentType *getArgument( Int argIndex ) const;
 	GameMessageArgumentDataType getArgumentDataType( Int argIndex ) const;
 
@@ -930,6 +936,9 @@ public:
 protected:
 
 	Bool isRedundantNetworkMessage(const GameMessage *msg) const;
+#if defined(GENONLINE)
+	void splitOversizeSelectionMessages();
+#endif
 
 	struct TranslatorData
 	{

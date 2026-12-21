@@ -226,7 +226,7 @@ void WebSocket::DisconnectPeer(int64_t lobbyID, int64_t userID)
 	pMesh->DisconnectUser(userID);
 }
 
-void WebSocket::CollectMeshConnectivity(std::vector<int64_t>& connected, std::vector<int64_t>& connecting)
+void WebSocket::CollectMeshConnectivity(std::vector<int64_t>& connected, std::vector<int64_t>& connecting, std::vector<int64_t>& keyed)
 {
 	NetworkMesh* pMesh = nullptr;
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
@@ -256,6 +256,7 @@ void WebSocket::CollectMeshConnectivity(std::vector<int64_t>& connected, std::ve
 				connecting.push_back(userID);
 			}
 		}
+		keyed = pMesh->GetKeyedPeers();
 	}
 }
 
@@ -320,7 +321,7 @@ void WebSocket::RegisterPeerHandlers()
 			MeshCheckResponseRequest response;
 			response.mesh_check_id = event.mesh_check_id;
 			response.attempt = event.attempt;
-			CollectMeshConnectivity(response.connected, response.connecting);
+			CollectMeshConnectivity(response.connected, response.connecting, response.keyed);
 			FireHub(response);
 		});
 	m_pHubSession->On<MeshCheckResultEvent>([](const MeshCheckResultEvent& event)
@@ -459,7 +460,11 @@ void WebSocket::SendPeerTransports(bool bForce)
 	}
 	const std::vector<std::string> offered = FilterOfferedTransports(available, g_transportOverride);
 	const std::string transport = offered.empty() ? std::string() : offered.front();
-	if (!bForce && m_lastPeerTransports.has_value() && *m_lastPeerTransports == transport)
+	// The service checks bridged frames against the match key of each player, so a new lobby key goes out like a changed transport.
+	NetworkMesh* pMesh = GenOnlineServicesManager::GetNetworkMesh();
+	const std::vector<uint8_t> publicKey = pMesh != nullptr ? pMesh->GetMatchPublicKey() : std::vector<uint8_t>();
+	const std::string matchPublicKey = publicKey.empty() ? std::string() : GenOnlineRealtime::EncodePeerPayload(publicKey);
+	if (!bForce && m_lastPeerTransports.has_value() && *m_lastPeerTransports == transport && m_lastMatchPublicKey == matchPublicKey)
 	{
 		return;
 	}
@@ -473,9 +478,14 @@ void WebSocket::SendPeerTransports(bool bForce)
 	{
 		request.transports.push_back(transport);
 	}
+	if (!matchPublicKey.empty())
+	{
+		request.matchPublicKey = matchPublicKey;
+	}
 	if (FireHub(request))
 	{
 		m_lastPeerTransports = transport;
+		m_lastMatchPublicKey = matchPublicKey;
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Realtime] SetPeerTransports [%s]", transport.c_str());
 	}
 }
@@ -1956,9 +1966,12 @@ void GenOnlineRoomsInterface::ShowRoomChatLine(const GenOnlineRealtime::ChannelC
 	// A deleted message keeps its line and shows a placeholder instead of the content, and a translated one its English text.
 	if (message.IsDeleted() || line.translated)
 	{
-		// The translated icon draws in the indent at the start of the line.
-		UnicodeString shownStr = line.translated ? GenOnlineTranslatedLineIndent() : UnicodeString::TheEmptyString;
-		shownStr.concat(unicodeStr);
+		// The translated icon draws in the room the mark keeps at the end of the line.
+		UnicodeString shownStr = unicodeStr;
+		if (line.translated)
+		{
+			shownStr.concat(GenOnlineTranslatedLineMark());
+		}
 		if (m_OnChatMessageReplacedCallback != nullptr)
 		{
 			m_OnChatMessageReplacedCallback(shownStr, color, line.key);

@@ -261,6 +261,18 @@ static void drawHiliteBar( const Image *left, const Image *right,
 //=============================================================================
 #if defined(GENONLINE)
 // GenOnline @tweak arcticdolphin 09/12/2026 Text wider than its column of a multi column list ends in an ellipsis and keeps a gap to the next column.
+// GenOnline @feature arcticdolphin 19/12/2026 A text cell set to the centre or the right moves its one line there, keeping the text margin.
+static Int alignedTextX( DisplayString *string, const ListEntryCell &cell, Int columnX, Int columnWidth, Int textOffsetX )
+{
+	if( cell.align != LISTBOX_ALIGN_CENTER && cell.align != LISTBOX_ALIGN_RIGHT )
+		return columnX + textOffsetX;
+	Int textWidth = 0;
+	Int textHeight = 0;
+	string->getSize( &textWidth, &textHeight );
+	const Int room = columnWidth - textWidth;
+	return columnX + (std::max)( textOffsetX, cell.align == LISTBOX_ALIGN_CENTER ? room / 2 : room - textOffsetX );
+}
+
 static void drawKitCellText( DisplayString *string, Bool ellipsis, IRegion2D region, Int x, Int y, Color color, Color dropColor )
 {
 	Int textWidth = 0;
@@ -601,7 +613,7 @@ static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 						// draw this text after setting the clip region for it
 						string->setClipRegion( &columnRegion );
 #if defined(GENONLINE)
-						drawKitCellText( string, list->columns > 1, columnRegion, columnX + textOffsetX,
+						drawKitCellText( string, list->columns > 1, columnRegion, alignedTextX( string, cells[j], columnX, list->columnWidth[j], textOffsetX ),
 														 rowDrawY - textTrim, textColor, dropColor );
 #else
 						string->draw( columnX + TEXT_X_OFFSET,
@@ -621,7 +633,7 @@ static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 						// set clip region and draw
 						string->setClipRegion( &columnRegion );
 #if defined(GENONLINE)
-						drawKitCellText( string, list->columns > 1, columnRegion, columnX + textOffsetX,
+						drawKitCellText( string, list->columns > 1, columnRegion, alignedTextX( string, cells[j], columnX, list->columnWidth[j], textOffsetX ),
 														 rowDrawY - textTrim, textColor, dropColor );
 #else
 						string->draw( columnX + TEXT_X_OFFSET,
@@ -649,6 +661,13 @@ static void drawListBoxText( GameWindow *window, WinInstanceData *instData,
 						offsetX = columnX + ((list->columnWidth[j] - width) / 2);
 					else
 						offsetX = columnX;
+#if defined(GENONLINE)
+					// GenOnline @feature arcticdolphin 19/12/2026 An image can sit at the text margin of either side of its column.
+					if( width < list->columnWidth[j] && cells[j].align == LISTBOX_ALIGN_LEFT )
+						offsetX = columnX + (std::min)( textOffsetX, list->columnWidth[j] - width );
+					else if( width < list->columnWidth[j] && cells[j].align == LISTBOX_ALIGN_RIGHT )
+						offsetX = columnX + (std::max)( list->columnWidth[j] - width - textOffsetX, 0 );
+#endif
 					if(height < list->listData[i].height)
 						offsetY = rowDrawY + ((list->listData[i].height - height) / 2);
 					else

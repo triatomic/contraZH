@@ -38,6 +38,7 @@
 //#include "simplevec.h"
 #include "WWLib/Vector.h"
 #include "WWMath/vector2.h"
+#include "WWMath/vector4.h"
 
 #include "WW3D2/shader.h"
 #include "WWLib/widestring.h"
@@ -153,6 +154,13 @@ public:
 
 	int	Get_Vertex_Count() const	{ return Vertices.Count(); }
 
+	// Images draw Catmull-Rom filtered through these shader handles; zero leaves the fixed-function path
+	static void	Set_Image_Filter_Shaders( unsigned long vertex_shader, unsigned long pixel_shader, unsigned long gray_pixel_shader );
+	static bool	Image_Filter_Active()		{ return ImagePixelShader != 0; }
+
+	// Keeps the filter's taps inside this uv rect for every vertex added since the last call
+	void	Add_Image_Rect( const RectClass & uv );
+
 	// statics to access the Screen Resolution in Pixels
 	static void	Set_Screen_Resolution( const RectClass & screen );
 	static const RectClass & Get_Screen_Resolution()			{ return ScreenResolution; }
@@ -171,11 +179,18 @@ protected:
 	Vector2										PreAllocatedUVCoordinates[60];
 	DynamicVectorClass<unsigned long>		Colors;
 	unsigned long								PreAllocatedColors[60];
+	DynamicVectorClass<Vector4>				ImageRects;
 	bool											IsHidden;
 	bool											IsGrayScale;
 	float											ZValue;
 
 	static RectClass							ScreenResolution;
+	static unsigned long						ImageVertexShader;
+	static unsigned long						ImagePixelShader;
+	static unsigned long						ImageGrayPixelShader;
+
+	bool	Begin_Image_Filter();
+	void	End_Image_Filter();
 
 	Vector2 Convert_Vert( const Vector2 & v );
 	void	  Convert_Vert( Vector2 & vert_out, const Vector2 & vert_in );
@@ -190,7 +205,7 @@ protected:
 	void	Internal_Add_Quad_HColors( unsigned long color1, unsigned long color2 );
 #if defined(GENONLINE)
 	void	Internal_Flush_If_Full( int vertex_count, int index_count );
-	void	Internal_Add_Quad_Indicies( bool backfaced = false );
+	void	Internal_Add_Quad_Indices( bool backfaced = false );
 #else
 	void	Internal_Add_Quad_Indicies( int start_vert_index, bool backfaced = false );
 #endif

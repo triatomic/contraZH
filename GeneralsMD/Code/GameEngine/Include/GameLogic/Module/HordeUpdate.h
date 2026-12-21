@@ -60,10 +60,14 @@ enum HordeActionType CPP_11(: Int)
 
 	HORDEACTION_COUNT,
 
+#if defined(GENONLINE)
+	HORDEACTION_DEFAULT, ///< Becomes the classic or the fixed action of the match when it is used.
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_PERPETUAL_HORDE_BONUS
 	HORDEACTION_DEFAULT = HORDEACTION_HORDE,
 #else
 	HORDEACTION_DEFAULT = HORDEACTION_HORDE_FIXED, ///< Does not change unmodified retail game behavior, because all its horde update modules explicitly set Action = HORDE.
+#endif
 #endif
 };
 
@@ -93,6 +97,10 @@ public:
 	Bool											m_allowedNationalism; ///< Nationalism is hard coded.  Yeah!  Add to the goodness with this flag instead of rewriting after Alpha.
 	std::vector<AsciiString>	m_flagSubObjNames;		///< name(s) of the flag sub obj
 
+#if defined(GENONLINE)
+	HordeActionType getAction() const;
+
+#endif
 	HordeUpdateModuleData();
 	static void buildFieldParse(MultiIniFieldParse& p);
 
@@ -131,7 +139,11 @@ public:
 	virtual Bool hasFlag() const override { return m_hasFlag; }
 	virtual Bool isTrueHordeMember() const override { return m_trueHordeMember && m_inHorde; }
 	virtual Bool isAllowedNationalism() const override;
+#if defined(GENONLINE)
+	virtual HordeActionType getHordeActionType() const override { return getHordeUpdateModuleData()->getAction(); };
+#else
 	virtual HordeActionType getHordeActionType() const override { return getHordeUpdateModuleData()->m_action; };
+#endif
 
 protected:
 

@@ -28,6 +28,7 @@
 namespace GenOnlineRealtime
 {
 
+inline constexpr const char* PERMISSION_WARN = "moderation.warn";
 inline constexpr const char* PERMISSION_KICK = "moderation.kick";
 inline constexpr const char* PERMISSION_MUTE = "moderation.mute";
 inline constexpr const char* PERMISSION_BAN = "moderation.ban";
@@ -49,7 +50,7 @@ inline bool ShowsUserIDOnPersona(int64_t personaUserID, int64_t localUserID, boo
 // The service refuses a longer reason with moderation.reason_too_long.
 inline constexpr size_t SANCTION_REASON_MAX = 512;
 
-enum class SanctionType { Kick, Mute, Ban };
+enum class SanctionType { Kick, Mute, Ban, Warn };
 
 inline const char* SanctionTypeName(SanctionType type)
 {
@@ -57,27 +58,30 @@ inline const char* SanctionTypeName(SanctionType type)
 	{
 	case SanctionType::Mute: return "mute";
 	case SanctionType::Ban: return "ban";
+	case SanctionType::Warn: return "warn";
 	default: return "kick";
 	}
 }
 
 struct StaffMenu
 {
+	bool warn = false;
 	bool kick = false;
 	bool mute = false;
 	bool ban = false;
 
-	bool Any() const { return kick || mute || ban; }
+	bool Any() const { return warn || kick || mute || ban; }
 };
 
 // Each staff action shows for the permission that allows it, never on the local player nor on a target of equal or higher rank.
-inline StaffMenu StaffMenuFor(int64_t targetID, int64_t localUserID, bool canKick, bool canMute, bool canBan, bool mayModerateTarget = true)
+inline StaffMenu StaffMenuFor(int64_t targetID, int64_t localUserID, bool canKick, bool canMute, bool canBan, bool mayModerateTarget = true, bool canWarn = false)
 {
 	StaffMenu menu;
 	if (targetID <= 0 || targetID == localUserID || !mayModerateTarget)
 	{
 		return menu;
 	}
+	menu.warn = canWarn;
 	menu.kick = canKick;
 	menu.mute = canMute;
 	menu.ban = canBan;
@@ -213,13 +217,13 @@ inline std::string SanctionDurationChoiceLabel(const SanctionDuration& duration)
 	return duration.label != nullptr ? std::string(duration.label) : SanctionDurationLabel(duration.seconds);
 }
 
-// A ban needs a reason, as the service requires. A kick takes no duration, a mute and a ban take one of their choices.
+// A ban and a warning need a reason, as the service requires. A kick and a warning take no duration, a mute and a ban take one of their choices.
 // SANCTION_CUSTOM_DURATION takes customSeconds, which must be a duration the service takes.
 inline SanctionInput BuildSanctionBody(SanctionType type, int durationIndex, const std::string& reason, const std::optional<SanctionContext>& context, SanctionBody& body,
 	int64_t customSeconds = -1)
 {
 	const std::string trimmed = TrimmedReason(reason);
-	if (type == SanctionType::Ban && trimmed.empty())
+	if ((type == SanctionType::Ban || type == SanctionType::Warn) && trimmed.empty())
 	{
 		return SanctionInput::ReasonRequired;
 	}
@@ -319,6 +323,8 @@ inline std::string SanctionDoneText(SanctionType type, int durationIndex, const 
 			return name + " is banned permanently.";
 		}
 		return name + " is banned for " + SanctionDurationChoiceLabel(SanctionDurationChoice(type, durationIndex, customSeconds)) + ".";
+	case SanctionType::Warn:
+		return name + " is warned.";
 	default:
 		return name + " is kicked.";
 	}

@@ -86,8 +86,10 @@ Bool g_useStringFile = TRUE;
 #define CSF_STRINGWITHWAVE ( ('S'<<24) | ('T'<<16) | ('R'<<8) | ('W') )
 #define CSF_VERSION 3
 
+#if !defined(GENONLINE)
 #define STRING_FILE 0
 #define CSF_FILE 1
+#endif
 #define MAX_UITEXT_LENGTH (10*1024)
 //----------------------------------------------------------------------------
 //         Private Types
@@ -110,6 +112,30 @@ struct StringLookUp
 	StringInfo		*info;
 };
 
+#if defined(GENONLINE)
+typedef std::vector<StringInfo> StringInfoVec;
+typedef std::set<AsciiString, rts::less_than_nocase<AsciiString> > LabelSet;
+
+// Name order, .str before .csf of the same name.
+struct StringFileOrder
+{
+	Bool operator()( const AsciiString& a, const AsciiString& b ) const
+	{
+		const char *extA = a.reverseFind( '.' );
+		const char *extB = b.reverseFind( '.' );
+		const Int lenA = extA ? (Int)(extA - a.str()) : a.getLength();
+		const Int lenB = extB ? (Int)(extB - b.str()) : b.getLength();
+		const Int cmp = _strnicmp( a.str(), b.str(), lenA < lenB ? lenA : lenB );
+		if ( cmp != 0 )
+			return cmp < 0;
+		if ( lenA != lenB )
+			return lenA < lenB;
+		return extA && extB && stricmp( extA, ".str" ) == 0 && stricmp( extB, ".str" ) != 0;
+	}
+};
+typedef std::set<AsciiString, StringFileOrder> StringFileList;
+
+#endif
 //===============================
 // CSFHeader
 //===============================
@@ -195,16 +221,31 @@ class GameTextManager : public GameTextInterface
 
 		void						stripSpaces ( WideChar *string );
 		void						removeLeadingAndTrailing ( Char *m_buffer );
+#if defined(GENONLINE)
+		Bool						readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen );
+#else
 		void						readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen );
+#endif
 		void						reverseWord ( Char *file, Char *lp );
 		void						translateCopy( WideChar *outbuf, Char *inbuf, Int codePage );
+#if defined(GENONLINE)
+		Bool						getCSFInfo( const Char *filename, LanguageID& language );
+		Bool						parseCSF( const Char *filename, StringInfoVec& out, Bool strictCounts );
+		Bool						parseStringFile( const char *filename, StringInfoVec& out, Bool isMapFile, Bool optional );
+#else
 		Bool						getStringCount( const Char *filename, Int& textCount );
 		Bool						getCSFInfo ( const Char *filename );
 		Bool						parseCSF(  const Char *filename );
 		Bool						parseStringFile( const char *filename );
 		Bool						parseMapStringFile( const char *filename );
+#endif
 		Bool						readLine( char *buffer, Int max, File *file, Int *codePage = nullptr );
 		Int							readChar( File *file );
+#if defined(GENONLINE)
+
+		void						collectStringFiles( const AsciiString& directory, StringFileList& files );
+		Bool						mergeStringFile( const AsciiString& filename, StringInfoVec& merged, LabelSet& labels, Bool optional = FALSE );
+#endif
 };
 
 static int __cdecl			compareLUT ( const void *,  const void*);
@@ -296,7 +337,9 @@ void GameTextManager::init()
 {
 	AsciiString csfFile;
 	csfFile.format(g_csfFile, GetRegistryLanguage().str());
+#if !defined(GENONLINE)
 	Int format;
+#endif
 
 	if ( m_initialized )
 	{
@@ -314,19 +357,65 @@ void GameTextManager::init()
 	}
 #endif
 
+#if defined(GENONLINE)
+	// TheSuperHackers @feature arcticdolphin 27/09/2026 Load every *.str and *.csf in data\<Language>\ and data\ before the string file. The first file to define a label wins.
+	StringInfoVec merged;
+	LabelSet labels;
+
+	AsciiString languageDir;
+	languageDir.format( "data\\%s\\", GetRegistryLanguage().str() );
+	StringFileList languageFiles, neutralFiles;
+	collectStringFiles( languageDir, languageFiles );
+	collectStringFiles( "data\\", neutralFiles );
+	languageFiles.erase( csfFile );
+	neutralFiles.erase( AsciiString( g_strFile ) );
+
+	StringFileList::const_iterator it;
+	for ( it = languageFiles.begin(); it != languageFiles.end(); ++it )
+#else
 	if ( m_useStringFile && getStringCount( g_strFile, m_textCount ) )
+#endif
 	{
+#if defined(GENONLINE)
+		mergeStringFile( *it, merged, labels, TRUE );
+#else
 		format = STRING_FILE;
+#endif
 	}
+#if defined(GENONLINE)
+	for ( it = neutralFiles.begin(); it != neutralFiles.end(); ++it )
+#else
 	else if ( getCSFInfo ( csfFile.str() ) )
+#endif
 	{
+#if defined(GENONLINE)
+		mergeStringFile( *it, merged, labels, TRUE );
+#else
 		format = CSF_FILE;
+#endif
 	}
+#if defined(GENONLINE)
+
+	// Generals.str replaces generals.csf if it loads.
+	if ( !m_useStringFile || !mergeStringFile( AsciiString( g_strFile ), merged, labels ) )
+#else
 	else
+#endif
 	{
+#if defined(GENONLINE)
+		if ( !getCSFInfo( csfFile.str(), m_language ) || !mergeStringFile( csfFile, merged, labels ) )
+		{
+			return;
+		}
+#else
 		return;
+#endif
 	}
 
+#if defined(GENONLINE)
+	m_textCount = (Int)merged.size();
+
+#endif
 	if( m_textCount == 0 )
 	{
 		return;
@@ -342,6 +431,9 @@ void GameTextManager::init()
 		return;
 	}
 
+#if defined(GENONLINE)
+	std::copy( merged.begin(), merged.end(), m_stringInfo );
+#else
 	if ( format == STRING_FILE )
 	{
 		if( parseStringFile( g_strFile ) == FALSE )
@@ -358,6 +450,7 @@ void GameTextManager::init()
 			return;
 		}
 	}
+#endif
 
 	m_stringLUT = NEW StringLookUp[m_textCount];
 
@@ -376,6 +469,52 @@ void GameTextManager::init()
 
 }
 
+#if defined(GENONLINE)
+void GameTextManager::collectStringFiles( const AsciiString& directory, StringFileList& files )
+{
+	FilenameList found;
+	TheFileSystem->getFileListInDirectory( directory, "*.str", found, FALSE );
+	TheFileSystem->getFileListInDirectory( directory, "*.csf", found, FALSE );
+	files.insert( found.begin(), found.end() );
+}
+
+Bool GameTextManager::mergeStringFile( const AsciiString& filename, StringInfoVec& merged, LabelSet& labels, Bool optional )
+{
+	const char *ext = filename.reverseFind('.');
+	Bool isStr = ext && stricmp( ext, ".str" ) == 0;
+
+	if ( !TheFileSystem->doesFileExist( filename.str() ) )
+	{
+		DEBUG_LOG(("GameText: String file '%s' not found", filename.str()));
+		return FALSE;
+	}
+
+	StringInfoVec parsed;
+	Bool ok = isStr ? parseStringFile( filename.str(), parsed, FALSE, optional )
+					: parseCSF( filename.str(), parsed, optional );
+
+	if ( !ok )
+	{
+		DEBUG_LOG(("GameText: Failed to parse string file '%s', skipping", filename.str()));
+		return FALSE;
+	}
+
+	Int skippedCount = 0;
+	for ( StringInfoVec::const_iterator it = parsed.begin(); it != parsed.end(); ++it )
+	{
+		if ( !labels.insert( it->label ).second )
+		{
+			skippedCount++;
+			continue;
+		}
+		merged.push_back( *it );
+	}
+
+	DEBUG_LOG(("GameText: Loaded string file '%s' (%d entries, %d already defined)", filename.str(), (Int)parsed.size(), skippedCount));
+	return TRUE;
+}
+
+#endif
 //============================================================================
 // GameTextManager::deinit
 //============================================================================
@@ -504,7 +643,11 @@ void GameTextManager::removeLeadingAndTrailing ( Char *buffer )
 // GameTextManager::readToEndOfQuote
 //============================================================================
 
+#if defined(GENONLINE)
+Bool GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen )
+#else
 void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *wavefile, Int maxBufLen )
+#endif
 {
 	Int slash = FALSE;
 	Int state = 0;
@@ -513,8 +656,17 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 	Int ccount = 0;
 	Int len = 0;
 	Int done = FALSE;
+#if defined(GENONLINE)
+	Bool closed = FALSE;
+	// Room for the 'e' suffix and the terminator.
+	const Int maxWaveLen = maxBufLen - 2;
+#endif
 
+#if defined(GENONLINE)
+	while ( maxBufLen > 1 )
+#else
 	while ( maxBufLen )
+#endif
 	{
 		// get next Char
 
@@ -533,7 +685,13 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 
 		if ( ch == EOF )
 		{
+#if defined(GENONLINE)
+			*out = 0;
+			*wavefile = 0;
+			return FALSE;
+#else
 			break;
+#endif
 		}
 
 		if ( ch == '\n' )
@@ -553,6 +711,9 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 		}
 		else if ( ch == '"' && !slash )
 		{
+#if defined(GENONLINE)
+			closed = TRUE;
+#endif
 			break; // done
 		}
 		else
@@ -571,6 +732,14 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 
 	*out = 0;
 
+#if defined(GENONLINE)
+	if ( !closed )
+	{
+		*wavefile = 0;
+		return FALSE;
+	}
+
+#endif
 	while ( !done )
 	{
 		// get next Char
@@ -607,6 +776,13 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 			case 1:
 				if ( ( ch >= 'a' && ch <= 'z') || ( ch >= 'A' && ch <='Z') || (ch >= '0' && ch <= '9') || ch == '_' )
 				{
+#if defined(GENONLINE)
+					if ( len >= maxWaveLen )
+					{
+						*wavefile = 0;
+						return FALSE;
+					}
+#endif
 					*wavefile++ = (Char)ch;
 					len++;
 					break;
@@ -629,6 +805,9 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 		}
 	}
 
+#if defined(GENONLINE)
+	return TRUE;
+#endif
 }
 
 
@@ -818,6 +997,7 @@ void GameTextManager::translateCopy( WideChar *outbuf, Char *inbuf, Int codePage
 	*outbuf = 0;
 }
 
+#if !defined(GENONLINE)
 //============================================================================
 // GameTextManager::getStringCount
 //============================================================================
@@ -863,11 +1043,16 @@ Bool GameTextManager::getStringCount( const char *filename, Int& textCount )
 	return TRUE;
 }
 
+#endif
 //============================================================================
 // GameTextManager::getCSFInfo
 //============================================================================
 
+#if defined(GENONLINE)
+Bool GameTextManager::getCSFInfo( const Char *filename, LanguageID& language )
+#else
 Bool GameTextManager::getCSFInfo ( const Char *filename )
+#endif
 {
 	CSFHeader header;
 	Bool ok = FALSE;
@@ -880,15 +1065,25 @@ Bool GameTextManager::getCSFInfo ( const Char *filename )
 		{
 			if ( header.id == CSF_ID )
 			{
+#if !defined(GENONLINE)
 				m_textCount = header.num_labels;
 
+#endif
 				if ( header.version >= 2 )
 				{
+#if defined(GENONLINE)
+					language = (LanguageID) header.langid;
+#else
 					m_language = (LanguageID) header.langid;
+#endif
 				}
 				else
 				{
+#if defined(GENONLINE)
+					language = LANGUAGE_ID_US;
+#else
 					m_language = LANGUAGE_ID_US;
+#endif
 				}
 
 				ok = TRUE;
@@ -906,13 +1101,23 @@ Bool GameTextManager::getCSFInfo ( const Char *filename )
 // GameTextManager::parseCSF
 //============================================================================
 
+#if defined(GENONLINE)
+Bool GameTextManager::parseCSF( const Char *filename, StringInfoVec& out, Bool strictCounts )
+#else
 Bool GameTextManager::parseCSF( const Char *filename )
+#endif
 {
 	File *file;
 	Int id;
 	Int len;
 	Int listCount = 0;
+#if defined(GENONLINE)
+	Int stringCount = 0;
+#endif
 	Bool ok = FALSE;
+#if defined(GENONLINE)
+	Bool headerCountsValid;
+#endif
 	CSFHeader header;
 
 	file = TheFileSystem->openFile(filename, File::READ | File::BINARY);
@@ -924,32 +1129,95 @@ Bool GameTextManager::parseCSF( const Char *filename )
 
 	if (  file->read ( &header, sizeof ( CSFHeader)) != sizeof ( CSFHeader) )
 	{
+#if defined(GENONLINE)
+		goto quit;
+#else
 		return FALSE;
+#endif
 	}
 
+#if defined(GENONLINE)
+	// A label record is at least 12 bytes.
+	headerCountsValid = header.num_labels >= 0 && header.num_labels <= file->size() / 12 && header.num_strings >= 0;
+
+	// The game's own string file only needs readable records, because the original game never checked the header counts.
+	if ( header.id != CSF_ID || ( strictCounts && !headerCountsValid ) )
+#else
 	while( file->read ( &id, sizeof (id)) == sizeof ( id) )
+#endif
 	{
+#if defined(GENONLINE)
+		goto quit;
+	}
+
+	if ( headerCountsValid )
+	{
+		out.reserve( header.num_labels );
+	}
+
+	while ( TRUE )
+	{
+		Int bytesRead = file->read( &id, sizeof(id) );
+		if ( bytesRead == 0 )
+			break;
+		if ( bytesRead != sizeof(id) )
+			goto quit;
+#endif
 		Int num;
 		Int num_strings;
+#if defined(GENONLINE)
+		StringInfo info;
+#endif
 
 		if ( id != CSF_LABEL )
 		{
 			goto quit;
 		}
 
+#if defined(GENONLINE)
+		if ( file->read ( &num_strings, sizeof ( Int ) ) != (Int)(sizeof ( Int )) ||
+			num_strings < 0 || ( strictCounts && num_strings > header.num_strings - stringCount ) )
+		{
+			goto quit;
+		}
+#else
 		file->read ( &num_strings, sizeof ( Int ));
+#endif
 
+#if defined(GENONLINE)
+		if ( file->read ( &len, sizeof ( Int ) ) != (Int)(sizeof ( Int )) )
+		{
+			goto quit;
+		}
+
+		if ( len < 0 || len >= MAX_UITEXT_LENGTH )
+		{
+			goto quit;
+		}
+#else
 		file->read ( &len, sizeof ( Int ) );
+#endif
 
 		if ( len )
 		{
+#if defined(GENONLINE)
+			if ( file->read ( m_buffer, len ) != (Int)(len) )
+			{
+				goto quit;
+			}
+#else
 			file->read ( m_buffer, len );
+#endif
 		}
 
 		m_buffer[len] = 0;
 
+#if defined(GENONLINE)
+		info.label = m_buffer;
+#else
 		m_stringInfo[listCount].label = m_buffer;
 
+#endif
 
 		if ( len > m_maxLabelLen )
 		{
@@ -960,25 +1228,50 @@ Bool GameTextManager::parseCSF( const Char *filename )
 
 		while ( num < num_strings )
 		{
+#if defined(GENONLINE)
+			if ( file->read ( &id, sizeof ( Int ) ) != (Int)(sizeof ( Int )) )
+			{
+				goto quit;
+			}
+#else
 		 	file->read ( &id, sizeof ( Int ) );
+#endif
 
 			if ( id != CSF_STRING && id != CSF_STRINGWITHWAVE )
 			{
 				goto quit;
 			}
 
+#if defined(GENONLINE)
+			if ( file->read ( &len, sizeof ( Int ) ) != (Int)(sizeof ( Int )) )
+			{
+				goto quit;
+			}
+
+			if ( len < 0 || len >= MAX_UITEXT_LENGTH*2 )
+			{
+				goto quit;
+			}
+#else
 		 	file->read ( &len, sizeof ( Int ) );
+#endif
 
 			if ( len )
 			{
 #if defined(GENONLINE)
 #ifdef _WIN32
-				file->read ( m_tbuffer, len*sizeof(WideChar) );
+				if ( file->read ( m_tbuffer, len*sizeof(WideChar) ) != (Int)(len*sizeof(WideChar)) )
+				{
+					goto quit;
+				}
 #else
 				for (Int i = 0; i < len; ++i)
 				{
 					UnsignedShort ch = 0;
-					file->read(&ch, sizeof(ch));
+					if (file->read(&ch, sizeof(ch)) != (Int)sizeof(ch))
+					{
+						goto quit;
+					}
 					m_tbuffer[i] = static_cast<WideChar>(ch);
 				}
 #endif
@@ -1013,22 +1306,48 @@ Bool GameTextManager::parseCSF( const Char *filename )
 				}
 
 				stripSpaces ( m_tbuffer );
+#if defined(GENONLINE)
+				info.text = m_tbuffer;
+#else
 				m_stringInfo[listCount].text = m_tbuffer;
+#endif
 			}
 
 			if ( id == CSF_STRINGWITHWAVE )
 			{
+#if defined(GENONLINE)
+				if ( file->read ( &len, sizeof ( Int ) ) != (Int)(sizeof ( Int )) )
+				{
+					goto quit;
+				}
+				if ( len < 0 || len >= MAX_UITEXT_LENGTH )
+				{
+					goto quit;
+				}
+#else
 			 	file->read ( &len, sizeof ( Int ) );
+#endif
 				if ( len )
 				{
+#if defined(GENONLINE)
+					if ( file->read ( m_buffer, len ) != (Int)(len) )
+					{
+						goto quit;
+					}
+#else
 					file->read ( m_buffer, len );
+#endif
 				}
 				m_buffer[len] = 0;
 
 				if ( num == 0 && len )
 				{
 					// only use the first string found
+#if defined(GENONLINE)
+					info.speech = m_buffer;
+#else
 					m_stringInfo[listCount].speech = m_buffer;
+#endif
 				}
 
 			}
@@ -1036,10 +1355,24 @@ Bool GameTextManager::parseCSF( const Char *filename )
 			num++;
 		}
 
+#if defined(GENONLINE)
+		out.push_back( info );
+#endif
 		listCount++;
+#if defined(GENONLINE)
+		stringCount += num_strings;
+#endif
 	}
 
 	ok = TRUE;
+#if defined(GENONLINE)
+	if ( listCount != (Int)header.num_labels || stringCount != header.num_strings )
+	{
+		DEBUG_LOG(("GameText: '%s' header says %d labels and %d strings, file has %d and %d",
+			filename, (Int)header.num_labels, (Int)header.num_strings, listCount, stringCount));
+		ok = !strictCounts;
+	}
+#endif
 
 quit:
 
@@ -1054,11 +1387,20 @@ quit:
 // GameTextManager::parseStringFile
 //============================================================================
 
+#if defined(GENONLINE)
+Bool GameTextManager::parseStringFile( const char *filename, StringInfoVec& out, Bool isMapFile, Bool optional )
+#else
 Bool GameTextManager::parseStringFile( const char *filename )
+#endif
 {
+#if !defined(GENONLINE)
 	Int listCount = 0;
+#endif
 	Bool ok = TRUE;
 	Int codePage = -1;
+#if defined(GENONLINE)
+	LabelSet mapLabels;
+#endif
 
 	File *file = TheFileSystem->openFile(filename, File::READ | File::TEXT);
 
@@ -1070,27 +1412,54 @@ Bool GameTextManager::parseStringFile( const char *filename )
 	while( ok )
 	{
 		Int len;
+#if defined(GENONLINE)
+		StringInfo info;
+
+		if( !readLine( m_buffer, sizeof(m_buffer)-1, file, &codePage ))
+#else
 		if( !readLine( m_buffer, MAX_UITEXT_LENGTH, file, &codePage ))
+#endif
 		{
 			break;
 		}
 
+#if defined(GENONLINE)
+		if ( strlen( m_buffer ) >= sizeof(m_buffer)-1 )
+		{
+			ok = FALSE;
+			goto quit;
+		}
+
+#endif
 		removeLeadingAndTrailing ( m_buffer );
 
 		if( ( *(unsigned short *)m_buffer == 0x2F2F) || !m_buffer[0])			//	0x2F2F is Hex for //
 			continue;
 
+#if defined(GENONLINE)
+		// Map strings bypass mergeStringFile, which handles duplicates for global strings.
+		if ( isMapFile && mapLabels.find( m_buffer ) != mapLabels.end() )
+#else
 		// make sure label is unique
 
 		for ( Int i = 0; i < listCount; i++ )
+#endif
 		{
+#if defined(GENONLINE)
+			DEBUG_CRASH ( ("String label '%s' multiply defined!", m_buffer ));
+#else
 			if ( stricmp ( m_stringInfo[i].label.str(), m_buffer ) == 0)
 			{
 				DEBUG_CRASH ( ("String label '%s' multiply defined!", m_buffer ));
 			}
+#endif
 		}
 
+#if defined(GENONLINE)
+		info.label = m_buffer;
+#else
 		m_stringInfo[listCount].label = m_buffer;
+#endif
 		len = strlen ( m_buffer );
 
 
@@ -1102,9 +1471,25 @@ Bool GameTextManager::parseStringFile( const char *filename )
 		Bool readString = FALSE;
 		while( ok )
 		{
-			if (!readLine ( m_buffer, sizeof(m_buffer)-1, file ))
+#if defined(GENONLINE)
+			if (!readLine ( m_buffer, sizeof(m_buffer)-2, file ))
 			{
+				if ( !optional )
+				{
+					DEBUG_CRASH (("Unexpected end of string file"));
+				}
+				ok = FALSE;
+				goto quit;
+			}
+
+			if ( strlen( m_buffer ) >= sizeof(m_buffer)-2 )
+#else
+			if (!readLine ( m_buffer, sizeof(m_buffer)-1, file ))
+#endif
+			{
+#if !defined(GENONLINE)
 				DEBUG_CRASH (("Unexpected end of string file"));
+#endif
 				ok = FALSE;
 				goto quit;
 			}
@@ -1116,13 +1501,30 @@ Bool GameTextManager::parseStringFile( const char *filename )
 				len = strlen(m_buffer);
 				m_buffer[ len ] = '\n';
 				m_buffer[ len+1] = 0;
+#if defined(GENONLINE)
+				if ( !readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH ) )
+				{
+					ok = FALSE;
+					goto quit;
+				}
+#else
 				readToEndOfQuote( file, &m_buffer[1], m_buffer2, m_buffer3, MAX_UITEXT_LENGTH );
 
+#endif
 
 				if ( readString )
 				{
+#if defined(GENONLINE)
+					if ( optional )
+					{
+						ok = FALSE;
+						goto quit;
+					}
+					DEBUG_CRASH ( ("String label '%s' has more than one string defined!", info.label.str()));
+#else
 					// only one string per label allows
 						DEBUG_CRASH ( ("String label '%s' has more than one string defined!", m_stringInfo[listCount].label.str()));
+#endif
 				}
 				else
 				{
@@ -1130,8 +1532,18 @@ Bool GameTextManager::parseStringFile( const char *filename )
 					translateCopy( m_tbuffer, m_buffer2, codePage );
 					stripSpaces ( m_tbuffer );
 
+#if defined(GENONLINE)
+					UnicodeString text = UnicodeString(m_tbuffer);
+					// GenOnline @feature arcticdolphin 28/11/2026 Map strings follow the chat filter option of the player.
+					if ( isMapFile )
+						FilterInboundChat(text, false);
+
+					info.text = text;
+					info.speech = m_buffer3;
+#else
 					m_stringInfo[listCount].text = m_tbuffer ;
 					m_stringInfo[listCount].speech = m_buffer3;
+#endif
 					readString = TRUE;
 				}
 			}
@@ -1141,7 +1553,19 @@ Bool GameTextManager::parseStringFile( const char *filename )
 			}
 		}
 
+#if defined(GENONLINE)
+		if ( !readString )
+		{
+			DEBUG_LOG(("String label '%s' has no string, skipping", info.label.str()));
+			continue;
+		}
+
+		if ( isMapFile )
+			mapLabels.insert( info.label );
+		out.push_back( info );
+#else
 		listCount++;
+#endif
 	}
 
 quit:
@@ -1158,12 +1582,27 @@ quit:
 
 void GameTextManager::initMapStringFile( const AsciiString& filename )
 {
+#if defined(GENONLINE)
+	StringInfoVec parsed;
+	if ( !parseStringFile( filename.str(), parsed, TRUE, FALSE ) )
+	{
+		parsed.clear();
+	}
+#else
 	m_mapTextCount = 0;
 	getStringCount( filename.str(), m_mapTextCount );
+#endif
 
+#if defined(GENONLINE)
+	m_mapTextCount = (Int)parsed.size();
+#endif
 	m_mapStringInfo = NEW StringInfo[m_mapTextCount];
+#if defined(GENONLINE)
+	std::copy( parsed.begin(), parsed.end(), m_mapStringInfo );
+#else
 
 	parseMapStringFile( filename.str() );
+#endif
 
 	m_mapStringLUT = NEW StringLookUp[m_mapTextCount];
 
@@ -1181,6 +1620,7 @@ void GameTextManager::initMapStringFile( const AsciiString& filename )
 	qsort( m_mapStringLUT, m_mapTextCount, sizeof(StringLookUp), compareLUT  );
 }
 
+#if !defined(GENONLINE)
 //============================================================================
 // GameTextManager::parseMapStringFile
 //============================================================================
@@ -1263,13 +1703,8 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 					stripSpaces ( m_tbuffer );
 
 					UnicodeString text = UnicodeString(m_tbuffer);
-#if defined(GENONLINE)
-					// GenOnline @feature arcticdolphin 28/11/2026 Map strings follow the chat filter option of the player.
-					FilterInboundChat(text, false);
-#else
 					if (TheLanguageFilter)
 						TheLanguageFilter->filterLine(text);
-#endif
 
 					m_mapStringInfo[listCount].text = text;
 					m_mapStringInfo[listCount].speech = m_buffer3;
@@ -1292,6 +1727,7 @@ quit:
 
 	return ok;
 }
+#endif
 
 //============================================================================
 // *GameTextManager::fetch

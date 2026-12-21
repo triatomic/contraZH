@@ -21,6 +21,9 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
+#include "GameNetwork/GenOnline/GenOnlineReferee.h"
+#include "GameNetwork/GenOnline/GenOnlineBridge.h"
+#include "GameNetwork/GenOnline/NetworkMesh.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeMatchmaking.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeBadges.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeNoticeText.h"
@@ -32,7 +35,6 @@
 #include "GameClient/GenOnlineMenus.h"
 #include "GameClient/GenOnlineChatWrap.h"
 #include "Common/GOUIColors.h"
-#include "GameNetwork/GenOnline/CredentialStore.h"
 #include "GameNetwork/GenOnline/GenOnlinePermissionTicket.h"
 #include "GameLogic/GameLogic.h"
 
@@ -192,7 +194,7 @@ namespace
 		{
 			s_ticketLoaded = true;
 			std::string text;
-			if (ServiceConnection::LoadPermissionTicket(GenOnlineAuthInterface::CredentialServerKey(), text))
+			if (GenOnlineAuthInterface::LoadSavedPermissionTicket(text))
 			{
 				AcceptTicket(text, "saved", -1);
 			}
@@ -247,7 +249,7 @@ void FetchPermissionTicket()
 			if (AcceptTicket(text, "new", userID))
 			{
 				s_ticketLoaded = true;
-				ServiceConnection::SavePermissionTicket(GenOnlineAuthInterface::CredentialServerKey(), text);
+				GenOnlineAuthInterface::SavePermissionTicket(text);
 			}
 		});
 }
@@ -257,7 +259,7 @@ void ForgetPermissionTicket()
 	++s_ticketGeneration;
 	s_hasTicket = false;
 	s_ticketLoaded = true;
-	ServiceConnection::DeletePermissionTicket(GenOnlineAuthInterface::CredentialServerKey());
+	GenOnlineAuthInterface::DeleteSavedPermissionTicket();
 }
 
 namespace
@@ -670,6 +672,10 @@ void OnReady(const ReadyEvent& ready, bool bFirstReady)
 		RememberMember(ready.user);
 	}
 	GenOnlineSocialInterface* pSocial = GenOnlineServicesManager::GetInterface<GenOnlineSocialInterface>();
+	if (pSocial != nullptr)
+	{
+		pSocial->OnRealtimeUndercover(ready.undercover.value_or(false));
+	}
 	if (pSocial != nullptr && bFirstReady)
 	{
 		pSocial->ExpectRealtimeWelcome();
@@ -1109,6 +1115,68 @@ void RegisterHandlers(HubSession& session)
 	session.On<LobbyMemberMuteEvent>([](const LobbyMemberMuteEvent& event)
 		{
 			SetMemberChatMute(event.user_id, event.muted_until);
+		});
+	session.On<MatchRefereeEvent>([](const MatchRefereeEvent& event)
+		{
+			auto* lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+			if (lobby != nullptr && lobby->GetCurrentMatchID() == event.matchId)
+			{
+				GenOnlineReferee::Orders().Apply(event.matchId, event.removed, GenOnlineReferee::NowMs());
+				if (event.proveFrame.has_value())
+					GenOnlineBridge::Proofs().Request(event.matchId, event.proveFrame->accuser, event.proveFrame->frame);
+				if (!event.bridges.has_value() || !event.bridgeRevision.has_value())
+					return;
+				auto* mesh = GenOnlineServicesManager::GetNetworkMesh();
+				if (mesh == nullptr && !event.bridges->empty())
+					return;
+				std::vector<GenOnlineBridge::Route> routes;
+				for (const auto& bridge : *event.bridges)
+				{
+					bool known = false;
+					for (Int slot = 0; slot < MAX_SLOTS; ++slot)
+						known = known || (TheGenOnlineGame != nullptr && TheGenOnlineGame->getUserOfSlot(slot) == bridge.peerId);
+					if (!known)
+						return;
+					routes.push_back({ bridge.peerId, bridge.attempt });
+				}
+				auto& book = GenOnlineBridge::Book();
+				book.Begin(event.matchId);
+				std::vector<GenOnlineBridge::Route> started, ended;
+				if (!book.Replace(event.matchId, *event.bridgeRevision, routes, started, ended))
+					return;
+				if (mesh != nullptr)
+				{
+					for (const auto& route : ended)
+						mesh->EndBridgeRecovery(route.peer, route.attempt);
+					for (const auto& route : started)
+						mesh->BeginBridgeRecovery(route.peer, route.attempt);
+				}
+			}
+		});
+	session.On<BridgePacketEvent>([](const BridgePacketEvent& event)
+		{
+			auto* lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+			if (lobby == nullptr || lobby->GetCurrentMatchID() != event.matchId ||
+				event.payload.size() > ((GenOnlineBridge::MaxPacketBytes + 2) / 3) * 4)
+				return;
+			auto& book = GenOnlineBridge::Book();
+			if (book.Attempt(event.matchId, event.fromUser) != event.attempt || event.attempt <= 0)
+				return;
+			std::vector<uint8_t> payload;
+			if (DecodePeerPayload(event.payload, payload))
+				book.Receive(event.matchId, event.fromUser, event.attempt, std::move(payload));
+			if (event.frameProof.has_value() && event.frameProof->signedBytes.size() <= ((GenOnlineBridge::MaxPacketBytes + 2) / 3) * 4)
+			{
+				GenOnlineBridge::FrameProof proof;
+				std::vector<uint8_t> signature;
+				proof.frame = event.frameProof->frame;
+				if (DecodePeerPayload(event.frameProof->signedBytes, proof.signedBytes) && DecodePeerPayload(event.frameProof->signature, signature)
+					&& signature.size() == GenOnlineBridge::FrameSignatureBytes)
+				{
+					std::copy(signature.begin(), signature.end(), proof.signature.begin());
+					GenOnlineBridge::Proofs().Receive(event.matchId, event.fromUser, std::move(proof));
+				}
+			}
 		});
 	session.On<LobbyHealthEvent>([](const LobbyHealthEvent& event)
 		{

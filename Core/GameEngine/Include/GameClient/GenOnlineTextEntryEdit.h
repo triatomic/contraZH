@@ -4,6 +4,7 @@
 #include "Common/UnicodeString.h"
 #include "GameClient/GameWindowManager.h"
 
+class DisplayString;
 class GameWindow;
 
 // These functions give the single line text entries a caret the player can move: the insert position, the word jumps, the
@@ -56,3 +57,18 @@ Bool GenOnlineTextEntryMouseUp( GameWindow *window );
 
 // Forgets a field that is destroyed, so a new window at the same address does not lose its first key or mouse release.
 void GenOnlineTextEntryForget( GameWindow *window );
+
+// The drawing state of a field shown as a box of wrapped lines, and the hint the empty field shows.
+struct GenOnlineWrappedEntry
+{
+	DisplayString *text = nullptr;
+	UnicodeString shown;
+	UnicodeString hint;
+};
+
+// Draws the field as a box with its text wrapped over the lines of the box, the caret where the next character goes, and the last
+// lines of a text longer than the box.
+void GenOnlineTextEntryDrawWrapped( GameWindow *window, GenOnlineWrappedEntry &state );
+
+// Frees the display string of a wrapped field, for a dialog that closes.
+void GenOnlineTextEntryReleaseWrapped( GenOnlineWrappedEntry &state );

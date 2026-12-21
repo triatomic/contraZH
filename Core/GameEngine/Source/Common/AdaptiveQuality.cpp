@@ -3,6 +3,7 @@
 #include "Common/AdaptiveQuality.h"
 
 #include "Common/FramePacer.h"
+#include "Common/GameEngine.h"
 #include "Common/GameLOD.h"
 #include "Common/GlobalData.h"
 #include "GameClient/GameText.h"
@@ -10,6 +11,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/GenOnline/GenOnlineLobbyInterface.h"
 #include "GameNetwork/GenOnline/GenOnlineForkMatchSettings.h"
+#include "GameNetwork/NetworkInterface.h"
 
 #include <algorithm>
 
@@ -65,6 +67,10 @@ AdaptiveQuality::AdaptiveQuality()
 	m_freq = f.QuadPart;
 	m_ownTicks = 0;
 	m_presentTicks = 0;
+	m_frameBeginTicks = 0;
+	m_frameLogicTicks = 0;
+	m_frameLogicFrames = 0;
+	m_capacityWindowStart = 0;
 	m_secondStart = 0;
 	m_matchStart = 0;
 	m_networkWait = FALSE;
@@ -112,19 +118,7 @@ long long AdaptiveQuality::now()
 
 Int AdaptiveQuality::catchUpFrames() const
 {
-	// With a render cap below 1.5 times the logic rate a drawn frame that runs no logic frame is followed by one that runs two, which the camera and the units show as a jump.
-	// shortcut: an uncapped machine that only reaches the logic rate keeps catch-up, measure its real frame rate if that shows.
-	if (!m_inMatch || m_model.level() == 0)
-	{
-		if (TheFramePacer != nullptr && TheFramePacer->isActualFramesPerSecondLimitEnabled())
-		{
-			const Int logicFps = TheFramePacer->getActualLogicTimeScaleFps(FramePacer::IgnoreFrozenTime | FramePacer::IgnoreHaltedGame);
-			if (logicFps > 0 && TheFramePacer->getActualFramesPerSecondLimit() * 2 < logicFps * 3)
-			{
-				return 1;
-			}
-		}
-	}
+	// GenOnline @bugfix arcticdolphin 19/12/2026 Every render cap catches up, so the logic keeps real time even if a drawn frame runs two logic frames.
 	const Int levelFrames = AdaptiveQualityLevels::catchUpFrames(m_inMatch ? m_model.level() : 0);
 	const Int maxFrames = AdaptiveQualityTuning::values().catchUpFrames;
 	return std::max<Int>(1, std::min<Int>(levelFrames, maxFrames));
@@ -141,6 +135,39 @@ void AdaptiveQuality::frameBegin()
 	m_ownTicks = 0;
 	m_presentTicks = 0;
 	m_networkWait = FALSE;
+	m_frameBeginTicks = now();
+	m_frameLogicTicks = 0;
+	m_frameLogicFrames = 0;
+}
+
+void AdaptiveQuality::workEnd()
+{
+	// The capacity counts in network games only, where the network frame rate follows the slowest player.
+	if (TheNetwork == nullptr || TheGameLogic == nullptr || !TheGameLogic->isInGame())
+	{
+		m_capacity.reset();
+		m_capacityWindowStart = 0;
+		return;
+	}
+	// A paused game runs no logic frames and says nothing about the capacity.
+	if (TheGameLogic->isGamePaused() || m_frameBeginTicks == 0)
+	{
+		return;
+	}
+
+	const long long t = now();
+	const double toMs = 1000.0 / (double)m_freq;
+	m_capacity.addFrame((double)(t - m_frameBeginTicks) * toMs, (double)m_frameLogicTicks * toMs, m_frameLogicFrames);
+	if (m_capacityWindowStart == 0)
+	{
+		m_capacityWindowStart = t;
+	}
+	else if (t - m_capacityWindowStart >= m_freq)
+	{
+		// The fork runs catch-up frames in online matches only, so the measure divides by what the engine really runs.
+		m_capacity.closeWindow(TheGameEngine->getCatchUpFrames());
+		m_capacityWindowStart = t;
+	}
 }
 
 Bool AdaptiveQuality::shouldSkipRender()
@@ -523,5 +550,6 @@ Bool AdaptiveQuality::getOverlay(AdaptiveQualityOverlay& out) const
 	out.catchUpFrames = catchUpFrames();
 	out.catchUpPerSec = m_lastCatchUpFrames;
 	out.catchUpMs = (float)m_lastCatchUpMs;
+	out.logicCapacity = m_capacity.capacity();
 	return TRUE;
 }

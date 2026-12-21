@@ -402,6 +402,9 @@ rts_add_shader("${RTS_SHADER_DIR}/storm.hlsl"          ps_3_0 mainPS stormgrain.
 # The grade runs past ps_2_0's 64 arithmetic slots.
 rts_add_shader("${RTS_SHADER_DIR}/colorlut.hlsl"       ps_2_a main colorlut.pso                 LUT=1)
 rts_add_shader("${RTS_SHADER_DIR}/colorlut.hlsl"       ps_2_a main colorgrade.pso               LUT=0)
+rts_add_shader("${RTS_SHADER_DIR}/uiimage.hlsl"        vs_2_0 mainVS uiimage.vso)
+rts_add_shader("${RTS_SHADER_DIR}/uiimage.hlsl"        ps_2_0 mainPS uiimage.pso                GRAY=0)
+rts_add_shader("${RTS_SHADER_DIR}/uiimage.hlsl"        ps_2_0 mainPS uiimagegray.pso            GRAY=1)
 # The fluid field outgrows ps_2_0, and the surface reads its textures with tex2Dlod, which needs shader model 3.
 rts_add_shader("${RTS_SHADER_DIR}/fluid.hlsl"          ps_2_a main fluidfield.pso               PASS=0)
 rts_add_shader("${RTS_SHADER_DIR}/fluid.hlsl"          vs_3_0 mainVS fluidsurface.vso           PASS=1)

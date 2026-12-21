@@ -84,6 +84,9 @@
 #include "GameClient/Water.h"
 #include "GameClient/CampaignManager.h"
 #include "GameClient/GameWindowTransitions.h"
+#if defined(GENONLINE)
+#include "GameClient/GenOnlineAssetWarmer.h"
+#endif
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIMatch.h"
@@ -124,6 +127,7 @@
 #include "GameNetwork/LANAPICallbacks.h"
 #include "GameNetwork/NetworkInterface.h"
 #if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
 #include "GameNetwork/GenOnline/GenOnlineMapArchive.h"
 #endif
 #include "GameNetwork/GameSpy/PersistentStorageThread.h"
@@ -634,6 +638,9 @@ void GameLogic::init()
 //-------------------------------------------------------------------------------------------------
 void GameLogic::reset()
 {
+#if defined(GENONLINE)
+	GenOnlineGameplayFixesReset();
+#endif
 	m_thingTemplateBuildableOverrides.clear();
 	m_controlBarOverrides.clear();
 
@@ -2828,6 +2835,9 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 			TheGameClient->preloadAssets( TheGlobalData->m_timeOfDay );
 		}
 	}
+#if defined(GENONLINE)
+	GenOnlineAssetWarmer::startGame();
+#endif
 
 	//put this here somewhat randomly.
 	TheControlBar->hideCommunicator( FALSE );

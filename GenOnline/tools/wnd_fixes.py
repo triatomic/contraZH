@@ -202,10 +202,10 @@ def _communicator_rects():
 
 
 def _staff_rows(menu, left, right, top, frame):
-    """The Kick, Mute and Ban rows the generator adds under the retail rows of a player menu, and the menu frame grown to hold them."""
+    """The Warn, Kick, Mute and Ban rows the generator adds under the retail rows of a player menu, and the menu frame grown to hold them."""
     p = menu + ".wnd:"
-    rects = {p + "ParentRightClick": (frame[0], frame[1], frame[2], top + 3 * 24 + 4)}
-    for i, button in enumerate(("ButtonKick", "ButtonMute", "ButtonBan")):
+    rects = {p + "ParentRightClick": (frame[0], frame[1], frame[2], top + 4 * 24 + 4)}
+    for i, button in enumerate(("ButtonWarn", "ButtonKick", "ButtonMute", "ButtonBan")):
         rects[p + button] = (left, top + i * 24, right, top + i * 24 + 20)
     return rects
 
@@ -399,7 +399,7 @@ DIALOG_WIDTHS = {
     "Window/Menus/PopupHostGame.wnd": ("ParentHostPopUp", 300),
     "Window/Menus/PopupJoinGame.wnd": ("ParentJoinPopUp", 300),
     "Window/Menus/PopupLocaleSelect.wnd": ("ParentLocaleSelect", 288),
-    "Window/Menus/GOSignInDialog.wnd": ("GOSignInDialogParent", 288),
+    "Window/Menus/GOSignInDialog.wnd": ("GOSignInDialogParent", 440),
     "Window/Menus/GenOnlineSanctionDialog.wnd": ("SanctionDialogParent", 288),
     "Window/Menus/GenOnlineMyReportsDialog.wnd": ("MyReportsDialogParent", 340),
 }

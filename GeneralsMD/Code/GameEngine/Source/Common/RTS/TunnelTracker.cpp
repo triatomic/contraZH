@@ -45,6 +45,9 @@
 
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/TunnelContain.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 // ------------------------------------------------------------------------
@@ -496,6 +499,23 @@ void TunnelTracker::destroyObject( Object *obj, void * )
 
 // ------------------------------------------------------------------------
 	// heal all the objects within the tunnel system using the iterateContained function
+#if defined(GENONLINE)
+void TunnelTracker::healObjects(Real frames)
+{
+	iterateContained(healObject, &frames, FALSE);
+}
+
+void TunnelTracker::healObjects()
+{
+	if (m_needsFullHealTimeUpdate)
+	{
+		updateFullHealTime();
+		m_needsFullHealTimeUpdate = false;
+	}
+
+	iterateContained(healObject, &m_framesForFullHeal, FALSE);
+}
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_TUNNEL_HEAL_STACKING
 void TunnelTracker::healObjects(Real frames)
 {
@@ -513,6 +533,7 @@ void TunnelTracker::healObjects()
 	iterateContained(healObject, &m_framesForFullHeal, FALSE);
 }
 #endif
+#endif
 
 // ------------------------------------------------------------------------
 	// heal one object within the tunnel network system
@@ -520,10 +541,17 @@ void TunnelTracker::healObject( Object *obj, void *frames)
 {
 
 	//get the number of frames to heal
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	const Bool originalFrames = GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_TunnelHealStacking);
+	const Real originalFramesForFullHeal = originalFrames ? *(Real*)frames : 0.0f;
+	const UnsignedInt fixedFramesForFullHeal = originalFrames ? 0 : *(UnsignedInt*)frames;
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_TUNNEL_HEAL_STACKING
 	Real *framesForFullHeal = (Real*)frames;
 #else
 	UnsignedInt* framesForFullHeal = (UnsignedInt*)frames;
+#endif
 #endif
 
 	// setup the healing damageInfo structure with all but the amount
@@ -536,7 +564,14 @@ void TunnelTracker::healObject( Object *obj, void *frames)
 	BodyModuleInterface *body = obj->getBodyModule();
 
 	// if we've been in here long enough ... set our health to max
+#if defined(GENONLINE)
+	const Bool fullyHealed = originalFrames
+		? (TheGameLogic->getFrame() - obj->getContainedByFrame() >= originalFramesForFullHeal)
+		: (TheGameLogic->getFrame() - obj->getContainedByFrame() >= fixedFramesForFullHeal);
+	if( fullyHealed )
+#else
 	if( TheGameLogic->getFrame() - obj->getContainedByFrame() >= *framesForFullHeal )
+#endif
 	{
 
 		// set the amount to max just to be sure we're at the top
@@ -553,7 +588,11 @@ void TunnelTracker::healObject( Object *obj, void *frames)
 		// object is at zero health ... and give it a sliver of health as if it were at 0 health
 		// and would be fully healed at 'framesForFullHeal'
 		//
+#if defined(GENONLINE)
+		healInfo.in.m_amount = body->getMaxHealth() / (originalFrames ? originalFramesForFullHeal : (Real)fixedFramesForFullHeal);
+#else
 		healInfo.in.m_amount = body->getMaxHealth() / *framesForFullHeal;
+#endif
 
 		// do the healing
 		body->attemptHealing( &healInfo );

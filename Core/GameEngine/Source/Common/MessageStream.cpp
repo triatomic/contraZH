@@ -1247,6 +1247,10 @@ void MessageStream::propagateMessages()
 		}
 	}
 
+#if defined(GENONLINE)
+	splitOversizeSelectionMessages();
+
+#endif
 	// Transfer all messages that reached the end of the stream to TheCommandList.
 	// Note that the client translators above can also create game messages.
 	TheCommandList->appendMessageList( m_firstMessage );
@@ -1267,6 +1271,32 @@ void MessageStream::propagateMessages()
 
 }
 
+#if defined(GENONLINE)
+// GenOnline @bugfix arcticdolphin 20/12/2026 Selections above 254 objects continue in follow up messages that add to the new group instead of losing the overflow.
+void MessageStream::splitOversizeSelectionMessages()
+{
+	for (GameMessage *msg = m_firstMessage; msg; msg = msg->next())
+	{
+		const GameMessage::Type type = msg->getType();
+		const Bool isCreate = type == GameMessage::MSG_CREATE_SELECTED_GROUP || type == GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND;
+		if ((!isCreate && type != GameMessage::MSG_REMOVE_FROM_SELECTED_GROUP) || msg->getFullArgumentCount() <= GameMessage::MAX_ARGUMENTS)
+			continue;
+
+		GameMessage *rest = insertMessage(isCreate ? GameMessage::MSG_CREATE_SELECTED_GROUP_NO_SOUND : type, msg);
+		if (isCreate)
+			rest->appendBooleanArgument(FALSE);
+		msg->moveArgumentsFrom(GameMessage::MAX_ARGUMENTS, rest);
+		DEBUG_ASSERTCRASH(msg->getFullArgumentCount() == GameMessage::MAX_ARGUMENTS, ("Selection message split left %d arguments.", (Int)msg->getFullArgumentCount()));
+	}
+}
+
+void GameMessage::moveArgumentsFrom(size_t first, GameMessage *dest)
+{
+	dest->m_argList.insert(dest->m_argList.end(), m_argList.begin() + first, m_argList.end());
+	m_argList.resize(first);
+}
+
+#endif
 Bool MessageStream::isRedundantNetworkMessage(const GameMessage *msg) const
 {
 	switch (msg->getType())

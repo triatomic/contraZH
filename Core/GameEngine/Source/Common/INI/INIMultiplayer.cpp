@@ -77,8 +77,17 @@ void INI::parseMultiplayerColorDefinition( INI* ini )
 	multiplayerColorDefinition = TheMultiplayerSettings->findMultiplayerColorDefinitionByName( name );
 #endif
 	if( multiplayerColorDefinition == nullptr )
+#if defined(GENONLINE)
+	{
+#endif
 		multiplayerColorDefinition = TheMultiplayerSettings->newMultiplayerColorDefinition( name );
 #if defined(GENONLINE)
+	}
+	else
+	{
+		// GenOnline @bugfix arcticdolphin 20/12/2026 A colour that is already loaded keeps its wide slots flag, so a mod colour with a GenOnline tooltip name stays in 8 slot games.
+		parsed.setWideSlotsOnly( multiplayerColorDefinition->isWideSlotsOnly() );
+	}
 	*multiplayerColorDefinition = parsed;
 #else
 

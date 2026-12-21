@@ -10,6 +10,7 @@
 #include "GameNetwork/GameSpy/MainMenuUtils.h"
 #include "GameNetwork/GenOnline/GenOnlineMainMenuUtils.h"
 #include "GameClient/GameText.h"
+#include "GameClient/GenOnlineAppealDialog.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/GenOnlineMenus.h"
 #include "GameClient/InGameUI.h"
@@ -21,6 +22,7 @@
 #include "GameNetwork/GenOnline/GenOnlineClientFile.h"
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameLogic/GameLogic.h"
+#include "GameNetwork/GenOnline/Realtime/RealtimeAppeals.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeModerationWarning.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeNoticeText.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeObserverChat.h"
@@ -28,6 +30,7 @@
 #include "GameNetwork/GenOnline/Realtime/RealtimeChatTranslations.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
+#include "GameNetwork/GenOnline/ServiceEndpointPolicy.h"
 #include "GameNetwork/LANAPICallbacks.h"
 
 #include <chrono>
@@ -116,13 +119,49 @@ namespace
 			closeCallback);
 	}
 
+	// The message box takes plain callbacks, so the appeal of the shown ban waits here.
+	std::string s_appealToken;
+	std::string s_appealPage;
+	bool s_bAppealLeavesLogin = false;
+
+	void AppealClosed()
+	{
+		if (s_bAppealLeavesLogin)
+		{
+			LeaveLoginScreen();
+		}
+	}
+
+	void Appeal()
+	{
+		// A session that ended took the HTTP manager with it, so the appeal page takes the appeal instead.
+		GenOnlineServicesManager* manager = GenOnlineServicesManager::GetInstance();
+		if (s_appealToken.empty() || manager == nullptr || manager->GetHTTPManager() == nullptr)
+		{
+			GenOnlineOpenAppealPage(s_appealPage);
+			AppealClosed();
+			return;
+		}
+		GenOnlineOpenAppealDialog(s_appealToken, s_appealPage, AppealClosed);
+	}
+
 	void ShowBanDialog(const OnlineBanDetails& ban, EModerationDialogContext context)
 	{
-		ShowModerationDialog(
+		std::wstring message = from_utf8(GenOnlineRealtime::BanDialogText(ban.expiresAt, ban.bKnown, GenOnlineLocalTimeText));
+		AppendReason(message, ban.reason);
+
+		const std::string origin = GenOnlineAuthInterface::ServiceOrigin();
+		s_appealToken = ban.sessionToken;
+		s_appealPage = origin.empty() ? std::string() : GenOnlineRealtime::AppealPageUrl(ServiceConnection::SignInIssuer(origin));
+		s_bAppealLeavesLogin = context == EModerationDialogContext::LOGIN;
+
+		GSMessageBoxOkCancelWithLabels(
 			UnicodeString(L"Banned"),
-			from_utf8(GenOnlineRealtime::BanDialogText(ban.expiresAt, ban.bKnown, GenOnlineLocalTimeText)),
-			ban.reason,
-			context);
+			UnicodeString(message.c_str()),
+			UnicodeString(L"Appeal"),
+			UnicodeString(L"Close"),
+			Appeal,
+			s_bAppealLeavesLogin ? LeaveLoginScreen : nullptr);
 	}
 }
 
@@ -487,8 +526,8 @@ bool MatchChatTranslatedLine(const UnicodeString& shownLine, UnicodeString& tran
 		return false;
 	}
 	const std::wstring line = shown.substr(0, shown.size() - written.size()) + from_utf8(GenOnlineRealtime::ChatTranslationStore::Plain(*translation));
-	translatedLine = GenOnlineTranslatedLineIndent();
-	translatedLine.concat(UnicodeString(line.c_str()));
+	translatedLine = UnicodeString(line.c_str());
+	translatedLine.concat(GenOnlineTranslatedLineMark());
 	return true;
 }
 

@@ -110,6 +110,9 @@
 #include "GameLogic/VictoryConditions.h"
 
 #include "GameNetwork/GameInfo.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 #include <Utility/algorithm_adapter.h>
 
@@ -789,12 +792,24 @@ void Player::update()
 		}
 	}
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	if (!GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_TunnelHealStacking))
+	{
+	// TheSuperHackers @bugfix Stubbjax 26/09/2025 The Tunnel System now heals
+	// all units once per frame instead of once per frame per Tunnel Network.
+	TunnelTracker* tunnelSystem = getTunnelSystem();
+	if (tunnelSystem)
+		tunnelSystem->healObjects();
+	}
+#else
 #if !(RETAIL_COMPATIBLE_CRC || PRESERVE_TUNNEL_HEAL_STACKING)
 	// TheSuperHackers @bugfix Stubbjax 26/09/2025 The Tunnel System now heals
 	// all units once per frame instead of once per frame per Tunnel Network.
 	TunnelTracker* tunnelSystem = getTunnelSystem();
 	if (tunnelSystem)
 		tunnelSystem->healObjects();
+#endif
 #endif
 
 	m_money.updateIncomeBucket();

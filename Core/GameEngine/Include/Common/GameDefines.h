@@ -260,6 +260,13 @@
 
 // NON-TWEAKABLE DEFINES ARE DOWN HERE
 
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+// The speed scaling code is always built and the speed switches of the match decide when it runs.
+#define USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY() (0)
+#define USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE() (1)
+#define USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS() (PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS)
+#else
 // Whether the retail forward speed is used unconditionally, for every object at all times.
 #define USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY() \
 	(PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY || RETAIL_COMPATIBLE_CRC)
@@ -272,3 +279,4 @@
 // Is only meaningful when the retail forward speed discrepancy is not preserved and the forward speed is scaled.
 #define USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS() \
 	(PRESERVE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY_IN_CINEMATICS && !USE_RETAIL_PHYSICS_FORWARD_SPEED_DISCREPANCY() && USE_RETAIL_PHYSICS_FORWARD_SPEED_AVERAGE())
+#endif

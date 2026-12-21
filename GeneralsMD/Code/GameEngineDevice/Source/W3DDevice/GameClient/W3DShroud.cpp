@@ -89,6 +89,13 @@ W3DShroud::W3DShroud()
 	m_cheatShroudSuppressed = FALSE;
 	m_cheatSavedBorderLevel = m_boderShroudLevel;
 #endif
+#if defined(GENONLINE)
+	m_shroudDirty = TRUE;
+	m_fogSnapRequested = TRUE;
+	m_fogFading = FALSE;
+	m_fogPrevTime = timeGetTime();
+	m_fogRemainder = 0.0f;
+#endif
 
 	m_cellWidth=DEFAULT_SHROUD_CELL_SIZE;
 	m_cellHeight=DEFAULT_SHROUD_CELL_SIZE;
@@ -151,6 +158,7 @@ void W3DShroud::init(WorldHeightMap *pMap, Real worldCellSizeX, Real worldCellSi
 	srcWidth=m_numCellsX;
 	srcHeight=m_numCellsY;
 
+#if !defined(GENONLINE)
 #ifdef DO_FOG_INTERPOLATION
 	m_finalFogData = new W3DShroudLevel[srcWidth*srcHeight];
 	m_currentFogData = new W3DShroudLevel[srcWidth*srcHeight];
@@ -159,6 +167,7 @@ void W3DShroud::init(WorldHeightMap *pMap, Real worldCellSizeX, Real worldCellSi
  	memset(m_finalFogData,0,srcWidth*srcHeight);
 #endif
 
+#endif
 	// both shroud formats use 16 bit pixels
 	if (srcWidth != 0 && srcHeight != 0)
 	{
@@ -166,8 +175,24 @@ void W3DShroud::init(WorldHeightMap *pMap, Real worldCellSizeX, Real worldCellSi
 
 		//clear entire texture to black
 		memset(m_shroudData,0,srcWidth*srcHeight*sizeof(UnsignedShort));
+#if defined(GENONLINE)
+
+		m_finalFogData = new W3DShroudLevel[srcWidth*srcHeight];
+		m_currentFogData = new W3DShroudLevel[srcWidth*srcHeight];
+		//Clear the fog to black
+		memset(m_currentFogData,0,srcWidth*srcHeight);
+		memset(m_finalFogData,0,srcWidth*srcHeight);
+#endif
 	}
 
+#if defined(GENONLINE)
+	m_shroudDirty = TRUE;
+	m_fogSnapRequested = TRUE;
+	m_fogFading = FALSE;
+	m_fogPrevTime = timeGetTime();
+	m_fogRemainder = 0.0f;
+
+#endif
 #if defined(RTS_DEBUG)
 	if (TheGlobalData && TheGlobalData->m_fogOfWarOn)
 		fillShroudData(TheGlobalData->m_shroudAlpha);	//initialize shroud to a known value
@@ -210,6 +235,13 @@ void W3DShroud::reset()
 	// outlives the match, so the flag must die with the map.
 	m_cheatShroudSuppressed = FALSE;
 #endif
+#if defined(GENONLINE)
+	m_shroudDirty = TRUE;
+	m_fogSnapRequested = TRUE;
+	m_fogFading = FALSE;
+	m_fogPrevTime = timeGetTime();
+	m_fogRemainder = 0.0f;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -251,6 +283,9 @@ Bool W3DShroud::ReAcquireResources()
 		m_pDstTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 		m_pDstTexture->Get_Filter().Set_Mip_Mapping(TextureFilterClass::FILTER_TYPE_NONE);
 		m_clearDstTexture = TRUE;	//force clearing of destination texture first time it's used.
+#if defined(GENONLINE)
+		m_shroudDirty = TRUE;
+#endif
 
 		return TRUE;
 }
@@ -295,6 +330,27 @@ void W3DShroud::setShroudLevel(Int x, Int y, W3DShroudLevel level, Bool textureO
 		if (level < TheGlobalData->m_shroudAlpha)
 			level = TheGlobalData->m_shroudAlpha;
 
+#if defined(GENONLINE)
+		const Int index = x + y*m_numCellsX;
+
+		// With interpolation only the fade step writes the texture
+		if (!textureOnly)
+		{
+			m_finalFogData[index] = level;
+			if (TheGlobalData->m_shroudInterpolation)
+			{
+				if (m_currentFogData[index] != level)
+				{
+					m_fogFading = TRUE;
+				}
+				return;
+			}
+			m_currentFogData[index] = level;
+		}
+
+		m_shroudDirty = TRUE;
+
+#endif
 #if defined(RTS_DEBUG)
 		if (TheGlobalData && TheGlobalData->m_fogOfWarOn)
 		{
@@ -313,6 +369,12 @@ void W3DShroud::setShroudLevel(Int x, Int y, W3DShroudLevel level, Bool textureO
 		else
 #endif
 		{
+#if defined(GENONLINE)
+			const UnsignedInt shroudColor = TheGlobalData->m_shroudColor.getAsInt();
+			UnsignedInt bluepixel = (UnsignedInt)((Real)level*((Real)(shroudColor&0xff)/255.0f));
+			UnsignedInt greenpixel = (UnsignedInt)((Real)level*((Real)((shroudColor&0xff00)>>8)/255.0f));
+			UnsignedInt redpixel = (UnsignedInt)((Real)level*((Real)((shroudColor&0xff0000)>>16)/255.0f));
+#else
 #ifdef DO_FOG_INTERPOLATION
 			if (!textureOnly)
 				m_finalFogData[x+y*m_numCellsX]=level;
@@ -320,6 +382,7 @@ void W3DShroud::setShroudLevel(Int x, Int y, W3DShroudLevel level, Bool textureO
 			UnsignedInt bluepixel = (UnsignedInt)((Real)level*((Real)(TheGlobalData->m_shroudColor.getAsInt()&0xff)/255.0f));
 			UnsignedInt greenpixel = (UnsignedInt)((Real)level*((Real)((TheGlobalData->m_shroudColor.getAsInt()&0xff00)>>8)/255.0f));
 			UnsignedInt redpixel = (UnsignedInt)((Real)level*((Real)((TheGlobalData->m_shroudColor.getAsInt()&0xff0000)>>16)/255.0f));
+#endif
 //			UnsignedInt bluepixel = (UnsignedInt)((Real)level*((Real)(SHROUD_COLOR&0xff)/255.0f));
 //			UnsignedInt greenpixel = (UnsignedInt)((Real)level*((Real)((SHROUD_COLOR&0xff00)>>8)/255.0f));
 //			UnsignedInt redpixel = (UnsignedInt)((Real)level*((Real)((SHROUD_COLOR&0xff0000)>>16)/255.0f));
@@ -331,7 +394,11 @@ void W3DShroud::setShroudLevel(Int x, Int y, W3DShroudLevel level, Bool textureO
 				bluepixel = 255;
 			}
 
+#if defined(GENONLINE)
+			UnsignedShort *texel = &m_shroudData[index];
+#else
 			UnsignedShort *texel = &m_shroudData[x + y*m_numCellsX];
+#endif
 
 //      For those interested, MLorenzen has this bock commented out until he gets back on Mon, Sept. 30 2002
 			// If this code is still here by mid october, nuke it!
@@ -402,6 +469,11 @@ void W3DShroud::fillShroudData(W3DShroudLevel level)
 			*ptr++=pixel;
 	}
 
+#if defined(GENONLINE)
+	memset(m_finalFogData,level,m_numCellsX*m_numCellsY);
+	memset(m_currentFogData,level,m_numCellsX*m_numCellsY);
+	m_shroudDirty = TRUE;
+#else
 #ifdef DO_FOG_INTERPOLATION
 	//Set the final shroud state.  May differe from current state because of time interpolation.
 	for (y=0; y<m_numCellsY; y++)
@@ -409,6 +481,7 @@ void W3DShroud::fillShroudData(W3DShroudLevel level)
 		for (x=0; x<m_numCellsX; x++)
 			m_finalFogData[x+y*m_numCellsX]=level;
 	}
+#endif
 #endif
 }
 
@@ -649,6 +722,22 @@ void W3DShroud::render(CameraClass *cam)
 		m_pDstTexture->Get_Filter().Set_Min_Filter(m_shroudFilter);
 	}
 
+#if defined(GENONLINE)
+	if (m_fogSnapRequested || (m_fogFading && !TheGlobalData->m_shroudInterpolation))
+	{
+		applyFogSnap();
+	}
+	else if (TheGlobalData->m_shroudInterpolation)
+	{
+		interpolateFogLevels();
+	}
+
+	if (!m_shroudDirty && !m_clearDstTexture)
+	{
+		return;	//texture is up to date
+	}
+
+#endif
 	//Update video memory texture with sysmem copy
 	SurfaceClass* pDestSurface;
 	{
@@ -663,16 +752,21 @@ void W3DShroud::render(CameraClass *cam)
 	srcRect.right=visEndX;
 	srcRect.bottom=visEndY;
 
+#if !defined(GENONLINE)
 #ifdef DO_FOG_INTERPOLATION
 	//interpolate current shroud state to the final one
 	interpolateFogLevels(&srcRect);
 #endif
 
+#endif
 	if (m_clearDstTexture)
 	{
 		//we need to clear unused parts of the destination texture to a known
 		//color in order to keep map border in the state we want.
 		m_clearDstTexture=FALSE;
+#if defined(GENONLINE)
+		m_shroudDirty=TRUE;	//clearing also overwrote the interior
+#endif
 
 		fillBorderShroudData(m_boderShroudLevel, pDestSurface);
 	}
@@ -693,6 +787,9 @@ void W3DShroud::render(CameraClass *cam)
 				src += m_numCellsX;
 			}
 			pDestSurface->Unlock();
+#if defined(GENONLINE)
+			m_shroudDirty = FALSE;
+#endif
 		}
 	}
 
@@ -701,21 +798,109 @@ void W3DShroud::render(CameraClass *cam)
 
 #define FOG_INTERPOLATION_RATE	(255.0f/1000.0f)	//take one second to go from black to fully lit.
 //-----------------------------------------------------------------------------
+#if defined(GENONLINE)
+void W3DShroud::interpolateFogLevels()
+#else
 void W3DShroud::interpolateFogLevels(RECT *rect)
+#endif
 {
+#if defined(GENONLINE)
+	const UnsignedInt now = timeGetTime();
+	const UnsignedInt timeDiff = now - m_fogPrevTime;
+	m_fogPrevTime = now;
+#else
 	static UnsignedInt prevTime = timeGetTime();
+#endif
 
+#if defined(GENONLINE)
+	if (!m_fogFading)
+	{
+		m_fogRemainder = 0.0f;
+		return;	//nothing to fade
+	}
+#else
 	UnsignedInt timeDiff=timeGetTime()-prevTime;
+#endif
 
+#if defined(GENONLINE)
+	Real change = FOG_INTERPOLATION_RATE * (Real)timeDiff + m_fogRemainder;
+	if (change > 255.0f)
+	{
+		change = 255.0f;
+	}
+	const Int levelDelta = (Int)change;
+	m_fogRemainder = change - (Real)levelDelta;
+#else
 	if (!timeDiff)
 		return;	//no time has elapsed
+#endif
 
+#if defined(GENONLINE)
+	if (levelDelta == 0)
+	{
+		return;
+	}
+#else
 	prevTime +=timeDiff;	//update for next frame
+#endif
 
+#if defined(GENONLINE)
+	Bool stillFading = FALSE;
+	W3DShroudLevel *startLevel=m_currentFogData;
+	W3DShroudLevel *finalLevel=m_finalFogData;
+
+	for (Int j=0; j<m_numCellsY; j++)
+	{
+		for (Int i=0; i<m_numCellsX; i++,startLevel++,finalLevel++)
+		{
+			if (*startLevel == *finalLevel)
+			{
+				continue;
+			}
+
+			const Int remaining = (Int)*finalLevel - (Int)*startLevel;
+			if (remaining > levelDelta)
+			{
+				*startLevel = (W3DShroudLevel)(*startLevel + levelDelta);
+			}
+			else if (remaining < -levelDelta)
+			{
+				*startLevel = (W3DShroudLevel)(*startLevel - levelDelta);
+			}
+			else
+			{
+				*startLevel = *finalLevel;	//change too large so clamp to final value.
+			}
+
+			if (*startLevel != *finalLevel)
+			{
+				stillFading = TRUE;
+			}
+			setShroudLevel(i,j,*startLevel,TRUE);
+		}
+	}
+
+	m_fogFading = stillFading;
+}
+
+//-----------------------------------------------------------------------------
+void W3DShroud::applyFogSnap()
+{
+	m_fogSnapRequested = FALSE;
+	m_fogPrevTime = timeGetTime();
+	m_fogRemainder = 0.0f;
+
+	if (!m_fogFading)
+	{
+		return;
+	}
+	m_fogFading = FALSE;
+#else
 	Int maxFogChange=FOG_INTERPOLATION_RATE * (Real)timeDiff;	//maximum amount of fog change allowed in frame.
 	if (maxFogChange > 255)
 		maxFogChange = 255;
 	W3DShroudLevel levelDelta = maxFogChange;
+#endif
 
 	W3DShroudLevel *startLevel=m_currentFogData;
 	W3DShroudLevel *finalLevel=m_finalFogData;
@@ -723,8 +908,14 @@ void W3DShroud::interpolateFogLevels(RECT *rect)
 	for (Int j=0; j<m_numCellsY; j++)
 	{
 		for (Int i=0; i<m_numCellsX; i++,startLevel++,finalLevel++)
+#if defined(GENONLINE)
+		{
+#endif
 			if (*startLevel != *finalLevel)
 			{
+#if defined(GENONLINE)
+				*startLevel = *finalLevel;
+#else
 				//fog needs fading.
 				if (*startLevel == *finalLevel)
 					continue;
@@ -744,11 +935,62 @@ void W3DShroud::interpolateFogLevels(RECT *rect)
 					else
 						*startLevel += levelDelta;
 				}
+#endif
 				setShroudLevel(i,j,*startLevel,TRUE);
 			}
+#if defined(GENONLINE)
+		}
+#endif
 	}
 }
 
+#if defined(GENONLINE)
+//-----------------------------------------------------------------------------
+Bool W3DShroud::isClearAt(Real worldX, Real worldY, Real radius) const
+{
+	if (!m_currentFogData)
+	{
+		return TRUE;
+	}
+
+	const W3DShroudLevel clearLevel = (W3DShroudLevel)TheGlobalData->m_clearAlpha;
+
+	const Real margin = m_shroudFilter == TextureFilterClass::FILTER_TYPE_NONE ? 0.0f : 0.5f;
+	Int minX = REAL_TO_INT_FLOOR((worldX - radius) / m_cellWidth - margin);
+	Int minY = REAL_TO_INT_FLOOR((worldY - radius) / m_cellHeight - margin);
+	Int maxX = REAL_TO_INT_FLOOR((worldX + radius) / m_cellWidth + margin);
+	Int maxY = REAL_TO_INT_FLOOR((worldY + radius) / m_cellHeight + margin);
+
+	if (margin > 0.0f && m_boderShroudLevel < clearLevel &&
+		(minX < 0 || minY < 0 || maxX >= m_numCellsX || maxY >= m_numCellsY))
+	{
+		return FALSE;
+	}
+
+	if (minX < 0)
+		minX = 0;
+	if (minY < 0)
+		minY = 0;
+	if (maxX >= m_numCellsX)
+		maxX = m_numCellsX - 1;
+	if (maxY >= m_numCellsY)
+		maxY = m_numCellsY - 1;
+
+	for (Int y = minY; y <= maxY; ++y)
+	{
+		const Int row = y*m_numCellsX;
+		for (Int x = minX; x <= maxX; ++x)
+		{
+			if (m_currentFogData[row + x] < clearLevel)
+			{
+				return FALSE;
+			}
+		}
+	}
+	return TRUE;
+}
+
+#endif
 //-----------------------------------------------------------------------------
 void W3DShroud::setShroudFilter(Bool enable)
 {

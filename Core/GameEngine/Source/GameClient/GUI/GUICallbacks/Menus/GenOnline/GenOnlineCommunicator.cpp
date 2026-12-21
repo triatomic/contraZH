@@ -133,6 +133,7 @@ enum ButtonAction
 	BUTTON_PROFILE,
 	BUTTON_REMOVE,
 	BUTTON_BLOCK,
+	BUTTON_WARN,
 	BUTTON_KICK,
 	BUTTON_MUTE,
 	BUTTON_BAN,
@@ -588,6 +589,7 @@ UnicodeString buttonLabel(ButtonAction action, int64_t user)
 		return social != nullptr && social->IsUserFriend(user) ? UnicodeString(L"Remove friend") : TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOAddFriend", L"Add friend");
 	case BUTTON_BLOCK:
 		return UnicodeString(social != nullptr && social->IsUserIgnored(user) ? L"Unblock" : L"Block");
+	case BUTTON_WARN: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOWarn", L"Warn");
 	case BUTTON_KICK: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOKick", L"Kick");
 	case BUTTON_MUTE: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOMute", L"Mute");
 	case BUTTON_BAN: return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOBan", L"Ban");
@@ -627,7 +629,7 @@ UnicodeString buttonLabel(ButtonAction action, int64_t user)
 // Removing a friend and blocking take something away, so their buttons read as destructive.
 Bool isStaffAction(ButtonAction action)
 {
-	return action == BUTTON_KICK || action == BUTTON_MUTE || action == BUTTON_BAN;
+	return action == BUTTON_WARN || action == BUTTON_KICK || action == BUTTON_MUTE || action == BUTTON_BAN;
 }
 
 Bool isGroupAction(ButtonAction action)
@@ -1591,11 +1593,13 @@ void runButton(ButtonAction action, int64_t user, int64_t lobby)
 		}
 		GenOnlinePopulateLobbyPlayerListbox();
 		return;
+	case BUTTON_WARN:
 	case BUTTON_KICK:
 	case BUTTON_MUTE:
 	case BUTTON_BAN:
 	{
-		const GenOnlineRealtime::SanctionType type = action == BUTTON_KICK ? GenOnlineRealtime::SanctionType::Kick
+		const GenOnlineRealtime::SanctionType type = action == BUTTON_WARN ? GenOnlineRealtime::SanctionType::Warn
+			: action == BUTTON_KICK ? GenOnlineRealtime::SanctionType::Kick
 			: action == BUTTON_MUTE ? GenOnlineRealtime::SanctionType::Mute : GenOnlineRealtime::SanctionType::Ban;
 		GenOnlineOpenPlaceSanctionDialog(type, user, UnicodeString(playerName(user).c_str()));
 		return;
@@ -1679,7 +1683,7 @@ void createTypedClan()
 	}
 	if (!GenOnlineRealtime::ClanTagLooksValid(tag))
 	{
-		showNotice(L"A clan tag has 2 to 5 letters or digits.");
+		showNotice(L"A clan tag has 2 to 5 characters and no spaces.");
 		return;
 	}
 	social->CreateClan(to_utf8(name), tag);
@@ -2985,6 +2989,10 @@ std::vector<ButtonAction> menuActions(int64_t user)
 		actions.push_back(BUTTON_BLOCK);
 	}
 	const GenOnlineRealtime::StaffMenu staff = GenOnlineStaffMenuFor(user);
+	if (staff.warn)
+	{
+		actions.push_back(BUTTON_WARN);
+	}
 	if (staff.kick)
 	{
 		actions.push_back(BUTTON_KICK);

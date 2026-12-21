@@ -598,6 +598,56 @@ void NetworkMesh::ClearHeldACMessages(int64_t userID)
 	m_heldACMessages.Clear(userID);
 }
 
+void NetworkMesh::BeginBridgeRecovery(int64_t userID, int bridgeAttempt)
+{
+	if (bridgeAttempt <= 0) return;
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	auto existing = m_bridgeRecoveries.find(userID);
+	if (existing != m_bridgeRecoveries.end() && existing->second.attempt >= bridgeAttempt) return;
+
+	m_bridgeRecoveries[userID] = BridgeRecovery();
+	m_bridgeRecoveries[userID].attempt = bridgeAttempt;
+	m_qualityAttempts.erase(userID);
+	StopBridgeLinks(userID);
+}
+
+void NetworkMesh::StopBridgeLinks(int64_t userID)
+{
+	DropCandidate(userID);
+	m_pairRaces.erase(userID);
+	auto link = m_mapConnections.find(userID);
+	if (link == m_mapConnections.end()) return;
+
+	if (link->second.GetState() != EConnectionState::NOT_CONNECTED || link->second.CanSend())
+	{
+		HoldUndeliveredAC(link->second);
+		const bool plugin = link->second.UsesPluginTransport();
+		link->second.CloseTransport(k_szRestartCloseReason);
+		link->second.ForgetTransport();
+		link->second.m_State = EConnectionState::NOT_CONNECTED;
+		if (plugin) DropPendingStateUpdates(userID);
+	}
+}
+
+void NetworkMesh::EndBridgeRecovery(int64_t userID, int bridgeAttempt)
+{
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	auto it = m_bridgeRecoveries.find(userID);
+	if (it != m_bridgeRecoveries.end() && it->second.attempt == bridgeAttempt)
+	{
+		it->second.active = false;
+		it->second.ready = false;
+		m_qualityAttempts.erase(userID);
+	}
+}
+
+bool NetworkMesh::IsBridgeRouteReady(int64_t userID, int bridgeAttempt) const
+{
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	auto it = m_bridgeRecoveries.find(userID);
+	return it != m_bridgeRecoveries.end() && it->second.active && it->second.attempt == bridgeAttempt && it->second.ready;
+}
+
 GnsIncomingSetup NetworkMesh::GetIncomingSetup(int64_t userID)
 {
 	GnsIncomingSetup setup;
@@ -606,7 +656,8 @@ GnsIncomingSetup NetworkMesh::GetIncomingSetup(int64_t userID)
 		|| (TheGameLogic != nullptr && TheGameLogic->isInInternetGame());
 
 	// A direct step of the pair takes the TURN servers of the listen socket away, unless relay only makes it a relayed step.
-	if (pLink != nullptr && pLink->m_step.IsValid() && !m_gns.GetConfig().StepUsesTurn(pLink->m_step.relay))
+	if (pLink != nullptr && pLink->m_step.IsValid() &&
+		!(pLink->m_step.bridgeAttempt > 0 || pLink->m_step.timeoutS > 0 ? pLink->m_step.relay : m_gns.GetConfig().StepUsesTurn(pLink->m_step.relay)))
 	{
 		setup.directOnly = true;
 		setup.stepAttempt = pLink->m_step.attempt;
@@ -619,6 +670,14 @@ void NetworkMesh::StartConnectionSignalling(const char* szMiddlewareID, int64_t 
 {
 	// Thread safety: Lock connection map during access
 	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+
+	if (!step.IsValid()) return;
+	auto bridge = m_bridgeRecoveries.find(remoteUserID);
+	if (bridge != m_bridgeRecoveries.end() &&
+		((step.bridgeAttempt == 0 && bridge->second.active) ||
+		(step.bridgeAttempt > 0 && (step.bridgeAttempt < bridge->second.attempt ||
+			(step.bridgeAttempt == bridge->second.attempt && !bridge->second.active))))) return;
+
 
 	// The service numbers the attempts of a pair upwards, an older attempt changes nothing.
 	int currentAttempt = m_agreements[remoteUserID].Attempt();
@@ -637,13 +696,28 @@ void NetworkMesh::StartConnectionSignalling(const char* szMiddlewareID, int64_t 
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[SIGNAL] Ignoring attempt %d with %lld, attempt %d is current", step.attempt, remoteUserID, currentAttempt);
 		return;
 	}
+	if (step.bridgeAttempt > 0) BeginBridgeRecovery(remoteUserID, step.bridgeAttempt);
 
+	auto quality = m_qualityAttempts.find(remoteUserID);
+	if (step.bridgeAttempt > 0 && quality != m_qualityAttempts.end() &&
+		quality->second.attempt == step.attempt && quality->second.bridgeAttempt == step.bridgeAttempt) return;
+
+	if (step.bridgeAttempt > 0)
+	{
+		StopBridgeLinks(remoteUserID);
+		auto recovery = m_bridgeRecoveries.find(remoteUserID);
+		if (recovery != m_bridgeRecoveries.end())
+		{
+			recovery->second.ready = false;
+			recovery->second.stability = MeshRaceQuality::StableRoute();
+		}
+	}
 	DropPendingStateUpdates(remoteUserID);
 	const std::string ownTransport = GenOnlinePluginHost::Transport::GetName();
 
 	// A match keeps a working link and builds the new links beside it, the first link that delivers wins.
 	const bool bInMatch = TheGameLogic != nullptr && TheGameLogic->isInInternetGame();
-	if (bInMatch && current != m_mapConnections.end() && current->second.GetState() == EConnectionState::CONNECTED_DIRECT && current->second.CanSend())
+	if (step.bridgeAttempt == 0 && bInMatch && current != m_mapConnections.end() && current->second.GetState() == EConnectionState::CONNECTED_DIRECT && current->second.CanSend())
 	{
 		const std::vector<GenOnlineRealtime::ConnectionStep> repairSteps = MeshReconnectPolicy::CandidateSteps(step, ownTransport, current->second.GetLinkKind());
 		DropCandidate(remoteUserID);
@@ -663,6 +737,14 @@ void NetworkMesh::StartConnectionSignalling(const char* szMiddlewareID, int64_t 
 	m_pairRaces.erase(remoteUserID);
 
 	const std::vector<GenOnlineRealtime::ConnectionStep> raceSteps = MeshReconnectPolicy::CandidateSteps(step, ownTransport, std::nullopt);
+	if (step.bridgeAttempt > 0 || (step.timeoutS > 0 && !step.relay))
+	{
+		m_qualityAttempts[remoteUserID] = { step.attempt, step.bridgeAttempt, NowSteadyMs(), 0, raceSteps.size() < 2, step.relay };
+	}
+	else
+	{
+		m_qualityAttempts.erase(remoteUserID);
+	}
 	StartLink(szMiddlewareID, remoteUserID, preferredPort, raceSteps.front());
 	m_agreements[remoteUserID].Begin(step.attempt);
 	if (raceSteps.size() < 2)
@@ -730,7 +812,7 @@ void NetworkMesh::StartLink(const char* szMiddlewareID, int64_t remoteUserID, ui
 	else
 	{
         // no relay without our TURN credentials
-        const bool bRelay = m_gns.GetConfig().StepUsesTurn(step.relay);
+        const bool bRelay = step.bridgeAttempt > 0 || step.timeoutS > 0 ? step.relay : m_gns.GetConfig().StepUsesTurn(step.relay);
         if (m_bAwaitingTurnCredentials && bRelay)
         {
             NetworkLog(ELogVerbosity::LOG_RELEASE, "[SIGNAL] Holding signalling with %lld until our TURN credentials arrive", remoteUserID);
@@ -838,23 +920,44 @@ bool NetworkMesh::BeginLobbyKeys()
 
 void NetworkMesh::TickLobbyKeys(int64_t nowMs)
 {
-	// once a match is bound its keys are done, the roster does not change
-	if (!m_matchKeys.HasLocalKey() || m_matchKeys.IsActive())
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	if (!m_matchKeys.HasLocalKey())
 	{
 		return;
 	}
 
-	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
-
-	// the key of a peer that is gone is dropped, it announces again when it is back
-	for (int64_t userID : m_matchKeys.GetPeerKeyUsers())
+	const bool bound = m_matchKeys.IsActive();
+	if (bound)
 	{
-		auto it = m_mapConnections.find(userID);
-		if (it == m_mapConnections.end() || !it->second.IsValid())
+		if (nowMs >= m_quickMatchKeyDeadlineMs)
 		{
-			m_matchKeys.DropPeer(userID);
-			m_keySync.erase(userID);
-			NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] Dropped the key of user %lld, it is no longer connected", static_cast<long long>(userID));
+			return;
+		}
+		auto* lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
+		if (!lobby || lobby->GetNetworkMeshForLobby() != this || lobby->GetLobbyJoinGeneration() != m_quickMatchKeyGeneration
+			|| lobby->GetCurrentLobby().lobbyID != m_quickMatchKeyLobbyID || lobby->GetCurrentMatchID() != m_matchKeys.GetMatchID())
+		{
+			m_quickMatchKeyDeadlineMs = 0;
+			return;
+		}
+	}
+	else
+	{
+		// An outcome unbinds the keys before the Quickmatch lobby is destroyed.
+		if (TheGenOnlineGame && TheGenOnlineGame->isQMGame() && TheGenOnlineGame->isGameInProgress())
+		{
+			return;
+		}
+		// the key of a peer that is gone is dropped, it announces again when it is back
+		for (int64_t userID : m_matchKeys.GetPeerKeyUsers())
+		{
+			auto it = m_mapConnections.find(userID);
+			if (it == m_mapConnections.end() || !it->second.IsValid())
+			{
+				m_matchKeys.DropPeer(userID);
+				m_keySync.erase(userID);
+				NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] Dropped the key of user %lld, it is no longer connected", static_cast<long long>(userID));
+			}
 		}
 	}
 
@@ -863,15 +966,28 @@ void NetworkMesh::TickLobbyKeys(int64_t nowMs)
 	const std::vector<uint8_t> status = m_matchKeys.BuildStatus();
 	for (auto& entry : m_mapConnections)
 	{
+		if (bound && !m_matchKeys.ExpectsPeer(entry.first))
+		{
+			continue;
+		}
 		PlayerConnection& connection = entry.second;
 		if (connection.GetState() != EConnectionState::CONNECTED_DIRECT || !connection.CanSend())
 		{
-			m_keySync.erase(entry.first);
+			if (bound)
+			{
+				m_keySync[entry.first].retryAnnouncement = true;
+			}
+			else
+			{
+				m_keySync.erase(entry.first);
+			}
 			continue;
 		}
 
 		KeySync& sync = m_keySync[entry.first];
-		const bool announce = nowMs >= sync.nextAnnounceMs && !m_matchKeys.PeerHoldsAll(entry.first, self);
+		// A peer can lose the local key on a reconnect after its last acknowledgement.
+		const bool finalAnnouncement = bound && (sync.nextAnnounceMs == 0 || sync.retryAnnouncement);
+		const bool announce = nowMs >= sync.nextAnnounceMs && (finalAnnouncement || !m_matchKeys.PeerHoldsAll(entry.first, self));
 		const bool report = nowMs >= sync.nextStatusMs || status != sync.lastStatus;
 		if (!announce && !report)
 		{
@@ -889,6 +1005,10 @@ void NetworkMesh::TickLobbyKeys(int64_t nowMs)
 			packet[0] = static_cast<BYTE>(ENetworkChannel::NETWORK_CHANNEL_KEYS);
 			memcpy(packet.data() + sizeof(ENetworkChannel), body.data(), body.size());
 			const EResult result = static_cast<EResult>(connection.SendFramed(packet.data(), packet.size(), k_nSteamNetworkingSend_ReliableNoNagle));
+			if (bound && pass == 0)
+			{
+				sync.retryAnnouncement = result != k_EResultOK;
+			}
 			if (result != k_EResultOK)
 			{
 				NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] Could not send to user %lld, error %d", static_cast<long long>(entry.first), static_cast<int>(result));
@@ -949,6 +1069,44 @@ bool NetworkMesh::BeginMatchKeys()
 		return false;
 	}
 
+	// The service copy of each key binds it, so the referee checks bridged frames against the same keys the peers use.
+	std::map<int64_t, std::array<uint8_t, MatchKeys::PUBLIC_KEY_SIZE>> serviceKeys;
+	if (lobby->GetCurrentMatchKeys().has_value())
+	{
+		for (const auto& entry : *lobby->GetCurrentMatchKeys())
+		{
+			char* end = nullptr;
+			const long long userID = strtoll(entry.first.c_str(), &end, 10);
+			std::vector<uint8_t> raw;
+			if (end == entry.first.c_str() || *end != '\0' || !GenOnlineRealtime::DecodePeerPayload(entry.second, raw) || raw.size() != MatchKeys::PUBLIC_KEY_SIZE)
+			{
+				NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] Ignored a malformed service key entry");
+				continue;
+			}
+			std::array<uint8_t, MatchKeys::PUBLIC_KEY_SIZE> key;
+			memcpy(key.data(), raw.data(), raw.size());
+			serviceKeys[(int64_t)userID] = key;
+		}
+	}
+	m_matchKeys.SetServiceKeys(serviceKeys);
+	// Every peer checks the local frames against the service copy, so a stale copy would get this client stalled and removed. Leaving the start tells the player now and the resent key serves the next start.
+	if (m_matchKeys.LocalKeyDiffersFromService())
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] The service holds another key for the local user, the key is sent again and the start is left");
+		std::shared_ptr<WebSocket> ws = GenOnlineServicesManager::GetWebSocket();
+		if (ws != nullptr)
+		{
+			ws->SendPeerTransports(true);
+		}
+		EndMatchKeys();
+		return false;
+	}
+	// The service copy wins over an announced key, so a peer that announced another key fails verification everywhere and leaves by the normal rules.
+	for (int64_t userID : m_matchKeys.AdoptServiceKeys(peers))
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] The key user %lld announced differs from the one the service registered, the service copy is used", static_cast<long long>(userID));
+	}
+
 	// the keys came in while the lobby was open, a launch never waits for one
 	for (int64_t userID : peers)
 	{
@@ -960,17 +1118,52 @@ bool NetworkMesh::BeginMatchKeys()
 		}
 	}
 
+	for (int64_t userID : peers)
+	{
+		if (!m_matchKeys.HasServiceKey(userID))
+		{
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] The service holds no key of user %lld, its bridged frames are no referee evidence", static_cast<long long>(userID));
+		}
+	}
+
 	if (!m_matchKeys.BeginMatch(lobby->GetCurrentMatchID(), peers))
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] Could not bind the keys to the match");
 		return false;
 	}
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[KEYS] Keys bound to match %llu with %zu peers", static_cast<unsigned long long>(lobby->GetCurrentMatchID()), peers.size());
+	if (lobby->GetCurrentLobby().lobby_type == ELobbyType::QuickMatch)
+	{
+		// The other player may still be waiting for the local key when the loading screen opens.
+		const int64_t nowMs = NowSteadyMs();
+		m_quickMatchKeyDeadlineMs = nowMs + 5000;
+		m_quickMatchKeyLobbyID = lobby->GetCurrentLobby().lobbyID;
+		m_quickMatchKeyGeneration = lobby->GetLobbyJoinGeneration();
+		m_keySync.clear();
+		TickLobbyKeys(nowMs);
+	}
 	return true;
+}
+
+std::vector<int64_t> NetworkMesh::GetKeyedPeers() const
+{
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	return m_matchKeys.GetKeyedPeers();
+}
+
+std::vector<uint8_t> NetworkMesh::GetMatchPublicKey() const
+{
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	if (!m_matchKeys.HasLocalKey())
+	{
+		return {};
+	}
+	return std::vector<uint8_t>(m_matchKeys.GetPublicKey().begin(), m_matchKeys.GetPublicKey().end());
 }
 
 void NetworkMesh::EndMatchKeys()
 {
+	m_quickMatchKeyDeadlineMs = 0;
 	m_matchKeys.EndMatch();
 }
 
@@ -1014,7 +1207,7 @@ void NetworkMesh::GetLobbyStartBlockers(std::vector<LobbyStartBlocker>& blockers
 			continue;
 		}
 		const PlayerConnection* connection = GetConnectionForUser(userID);
-		if (connection == nullptr || connection->GetState() != EConnectionState::CONNECTED_DIRECT)
+		if (connection == nullptr || connection->GetState() != EConnectionState::CONNECTED_DIRECT || m_qualityAttempts.contains(userID))
 		{
 			blockers.push_back({ userID, true });
 		}
@@ -1879,7 +2072,7 @@ bool NetworkMesh::StartCandidate(const char* szMiddlewareID, int64_t remoteUserI
 	}
 	else
 	{
-		const bool bRelay = m_gns.GetConfig().StepUsesTurn(step.relay);
+		const bool bRelay = step.bridgeAttempt > 0 || step.timeoutS > 0 ? step.relay : m_gns.GetConfig().StepUsesTurn(step.relay);
 		if (bRelay && m_bAwaitingTurnCredentials)
 		{
 			return false;
@@ -2023,6 +2216,8 @@ void NetworkMesh::TickRaces(int64_t nowMs)
 		PlayerConnection* pMain = mainIt != m_mapConnections.end() ? &mainIt->second : nullptr;
 		const CandidateView mainView = pMain != nullptr ? pMain->GetRaceView() : CandidateView();
 		const CandidateView candidateView = candidateIt->second.GetRaceView();
+		auto quality = m_qualityAttempts.find(userID);
+		const bool bQualityRace = quality != m_qualityAttempts.end() && !race.repair;
 		LinkAgreement& agreement = m_agreements[userID];
 
 		std::optional<LinkKind> picked;
@@ -2039,6 +2234,25 @@ void NetworkMesh::TickRaces(int64_t nowMs)
 				picked = pick == ReplacePick::Old ? mainView.kind : candidateView.kind;
 			}
 		}
+		else if (bQualityRace)
+		{
+			const MeshRaceQuality::Sample first = pMain != nullptr ? pMain->GetRaceQuality() : MeshRaceQuality::Sample();
+			const MeshRaceQuality::Sample second = candidateIt->second.GetRaceQuality();
+			const MeshRaceQuality::Decision pick = MeshRaceQuality::Choose(first, second, nowMs, quality->second.beganMs);
+			bAllFailed = pick == MeshRaceQuality::Decision::Failed;
+			if (race.decider)
+			{
+				if (pick == MeshRaceQuality::Decision::First) picked = mainView.kind;
+				if (pick == MeshRaceQuality::Decision::Second) picked = candidateView.kind;
+			}
+			else
+			{
+				const std::optional<LinkKind> selected = agreement.Selected();
+				if (selected == mainView.kind && MeshRaceQuality::Acceptable(first, nowMs)) picked = mainView.kind;
+				if (selected == candidateView.kind && MeshRaceQuality::Acceptable(second, nowMs)) picked = candidateView.kind;
+				if (!picked.has_value()) bAllFailed = nowMs - quality->second.beganMs >= MeshRaceQuality::WindowMs;
+			}
+		}
 		else
 		{
 			const RacePick pick = PickWinner(mainView, candidateView, nowMs);
@@ -2050,7 +2264,8 @@ void NetworkMesh::TickRaces(int64_t nowMs)
 		}
 
 		// The other side follows the SELECT of the decider and keeps the link that can send when the selected link never can.
-		const std::optional<LinkKind> winner = race.decider ? picked : race.followerWait.Winner(agreement.Selected(), mainView, candidateView, nowMs);
+		const std::optional<LinkKind> winner = bQualityRace ? picked :
+			(race.decider ? picked : race.followerWait.Winner(agreement.Selected(), mainView, candidateView, nowMs));
 		if (!race.decider && winner.has_value() && winner != agreement.Selected())
 		{
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "[RACE] The selected link of %lld cannot send after %lld ms, keeping the link that can", userID, static_cast<long long>(FollowerSelectWaitMs));
@@ -2062,6 +2277,13 @@ void NetworkMesh::TickRaces(int64_t nowMs)
 			const bool bRepair = race.repair;
 			raceIt = m_pairRaces.erase(raceIt);
 			PlayerConnection& failed = bRepair || pMain == nullptr ? candidateIt->second : *pMain;
+			if (bQualityRace)
+			{
+				const bool plugin = failed.UsesPluginTransport();
+				failed.CloseTransport(k_szRestartCloseReason);
+				failed.ForgetTransport();
+				if (plugin) DropPendingStateUpdates(userID);
+			}
 			ReportStepFailed(failed);
 			DropCandidate(userID);
 			if (bRepair && TheNetwork != nullptr)
@@ -2082,7 +2304,7 @@ void NetworkMesh::TickRaces(int64_t nowMs)
 		if (!winner.has_value())
 		{
 			// Until the race settles, the pair sends over a link that can send.
-			if (!IsUsable(mainView) && IsUsable(candidateView))
+			if (!bQualityRace && !IsUsable(mainView) && IsUsable(candidateView))
 			{
 				if (race.repair && pMain != nullptr)
 				{
@@ -2094,6 +2316,7 @@ void NetworkMesh::TickRaces(int64_t nowMs)
 			continue;
 		}
 
+		if (bQualityRace) quality->second.settled = true;
 		const bool bOldWins = race.repair && *winner == mainView.kind;
 		if (candidateIt->second.GetLinkKind() == *winner)
 		{
@@ -2136,6 +2359,104 @@ void NetworkMesh::TickRaces(int64_t nowMs)
 	}
 }
 
+void NetworkMesh::TickQualityAttempts(int64_t nowMs)
+{
+	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
+	for (auto it = m_qualityAttempts.begin(); it != m_qualityAttempts.end(); )
+	{
+		const int64_t userID = it->first;
+		QualityAttempt& attempt = it->second;
+		if (attempt.failurePending)
+		{
+			if (!MeshRaceQuality::FailureReportDue(attempt.beganMs, nowMs))
+			{
+				++it;
+				continue;
+			}
+			const int failedAttempt = attempt.attempt;
+			it = m_qualityAttempts.erase(it);
+			auto failedLink = m_mapConnections.find(userID);
+			if (failedLink != m_mapConnections.end() && failedLink->second.m_step.attempt == failedAttempt)
+			{
+				ReportStepFailed(failedLink->second);
+			}
+			else if (auto ws = GenOnlineServicesManager::GetWebSocket())
+			{
+				ws->SendData_RequestSignalling(userID, failedAttempt);
+			}
+			continue;
+		}
+		if (IsRaceOpen(userID))
+		{
+			++it;
+			continue;
+		}
+		auto link = m_mapConnections.find(userID);
+		const bool matching = link != m_mapConnections.end() && link->second.m_step.attempt == attempt.attempt &&
+			link->second.m_step.bridgeAttempt == attempt.bridgeAttempt;
+		const MeshRaceQuality::Sample sample = matching ? link->second.GetRaceQuality() : MeshRaceQuality::Sample();
+		const bool good = MeshRaceQuality::Acceptable(sample, nowMs);
+		if (!attempt.settled && good && matching)
+		{
+			// A locally unavailable second link still needs the peer to agree on the surviving kind.
+			MeshReconnectPolicy::LinkAgreement& agreement = m_agreements[userID];
+			const auto kind = link->second.GetLinkKind();
+			if (MeshReconnectPolicy::DecidesLink(GetLocalUserID(), userID))
+			{
+				if (agreement.Decide(kind)) link->second.SendSelect(kind, agreement.Attempt());
+				attempt.settled = agreement.Selected() == kind;
+			}
+			else
+			{
+				attempt.settled = agreement.Selected() == kind;
+			}
+		}
+		auto bridge = m_bridgeRecoveries.find(userID);
+		if (bridge != m_bridgeRecoveries.end() && bridge->second.active && bridge->second.attempt == attempt.bridgeAttempt)
+		{
+			bridge->second.ready = bridge->second.stability.Observe(attempt.settled && good, nowMs);
+		}
+		if (attempt.turn && attempt.bridgeAttempt > 0 &&
+			(!matching || link->second.GetState() == EConnectionState::NOT_CONNECTED ||
+			link->second.GetState() == EConnectionState::CONNECTION_DISCONNECTED) &&
+			nowMs - attempt.beganMs >= MeshRaceQuality::StableMs &&
+			(nowMs - attempt.lastRetryMs >= MeshRaceQuality::StableMs))
+		{
+			if (auto ws = GenOnlineServicesManager::GetWebSocket())
+			{
+				ws->SendData_RequestSignalling(userID);
+				attempt.lastRetryMs = nowMs;
+			}
+		}
+		if (attempt.settled && good) attempt.lastGoodMs = nowMs;
+		if (attempt.settled && good && attempt.bridgeAttempt == 0)
+		{
+			it = m_qualityAttempts.erase(it);
+			continue;
+		}
+		if ((!attempt.settled || !good) && !attempt.turn &&
+			MeshRaceQuality::QualityWindowExpired(attempt.beganMs, attempt.lastGoodMs, nowMs))
+		{
+			const int failedAttempt = attempt.attempt;
+			it = m_qualityAttempts.erase(it);
+			if (matching)
+			{
+				const bool plugin = link->second.UsesPluginTransport();
+				link->second.CloseTransport(k_szRestartCloseReason);
+				link->second.ForgetTransport();
+				if (plugin) DropPendingStateUpdates(userID);
+				ReportStepFailed(link->second);
+			}
+			else if (auto ws = GenOnlineServicesManager::GetWebSocket())
+			{
+				ws->SendData_RequestSignalling(userID, failedAttempt);
+			}
+			continue;
+		}
+		++it;
+	}
+}
+
 void NetworkMesh::HoldUndeliveredAC(PlayerConnection& oldLink)
 {
 	std::vector<std::vector<uint8_t>> messages = oldLink.m_sentAC.TakeUndelivered(oldLink.m_lastPacketMs, oldLink.GetPendingReliableBytes());
@@ -2160,6 +2481,7 @@ void NetworkMesh::HoldUndeliveredAC(PlayerConnection& oldLink)
 
 void NetworkMesh::MarkMatchStartDone(int64_t nowMs)
 {
+	m_quickMatchKeyDeadlineMs = 0;
 	m_matchStartDoneMs = nowMs;
 	GenOnlineLobbyInterface* pLobbyInterface = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
 	m_matchStartMatchID = pLobbyInterface != nullptr ? pLobbyInterface->GetCurrentMatchID() : 0;
@@ -2170,6 +2492,12 @@ void NetworkMesh::EndMatchSilence()
 	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
 	m_matchStartDoneMs = 0;
 	m_matchStartMatchID = 0;
+	m_bridgeRecoveries.clear();
+	for (auto it = m_qualityAttempts.begin(); it != m_qualityAttempts.end(); )
+	{
+		if (it->second.bridgeAttempt > 0) it = m_qualityAttempts.erase(it);
+		else ++it;
+	}
 	for (auto& kvPair : m_mapConnections)
 	{
 		kvPair.second.m_receivedGamePackets = false;
@@ -2220,6 +2548,26 @@ bool NetworkMesh::HandleLinkEndedDuringRace(PlayerConnection& link, bool bClosed
 {
 	const int64_t userID = link.m_userID;
 	auto race = m_pairRaces.find(userID);
+	auto bridge = m_bridgeRecoveries.find(userID);
+	if (!link.m_isCandidate && bridge != m_bridgeRecoveries.end() && bridge->second.active &&
+		link.m_step.bridgeAttempt == bridge->second.attempt &&
+		(race == m_pairRaces.end() || race->second.drain.IsActive()))
+	{
+		bridge->second.ready = false;
+		bridge->second.stability = MeshRaceQuality::StableRoute();
+		link.ForgetTransport();
+		link.m_State = EConnectionState::NOT_CONNECTED;
+		if (!bClosedOnPurpose)
+		{
+			if (auto ws = GenOnlineServicesManager::GetWebSocket())
+			{
+				ws->SendData_RequestSignalling(userID);
+			}
+			auto quality = m_qualityAttempts.find(userID);
+			if (quality != m_qualityAttempts.end()) quality->second.lastRetryMs = NowSteadyMs();
+		}
+		return true;
+	}
 	if (link.m_isCandidate)
 	{
 		// A waiting link never reaches the disconnect handling of the pair.
@@ -2278,6 +2626,24 @@ void NetworkMesh::OnSelectFrame(int64_t userID, const uint8_t* data, size_t len)
 
 void NetworkMesh::ReportStepFailed(PlayerConnection& connection)
 {
+	const int64_t nowMs = NowSteadyMs();
+	auto quality = m_qualityAttempts.find(connection.m_userID);
+	if (quality != m_qualityAttempts.end() && quality->second.bridgeAttempt > 0)
+	{
+		if (quality->second.turn)
+		{
+			quality->second.lastRetryMs = nowMs;
+			connection.m_State = EConnectionState::NOT_CONNECTED;
+			return;
+		}
+		if (!MeshRaceQuality::FailureReportDue(quality->second.beganMs, nowMs))
+		{
+			quality->second.failurePending = true;
+			connection.m_State = EConnectionState::NOT_CONNECTED;
+			return;
+		}
+	}
+	if (quality != m_qualityAttempts.end()) m_qualityAttempts.erase(quality);
 	// The connection report of the attempt says it failed, the user interface keeps waiting for the next step.
 	connection.m_State = EConnectionState::CONNECTION_FAILED;
 	connection.m_timeline.Add(connection.m_State, false, NowSteadyMs() - connection.m_connectStartedMs);
@@ -2295,6 +2661,8 @@ void NetworkMesh::RemoveConnection(int64_t userID)
 {
 	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
 
+	m_qualityAttempts.erase(userID);
+	m_bridgeRecoveries.erase(userID);
 	DropCandidate(userID);
 	m_pairRaces.erase(userID);
 	m_agreements.erase(userID);
@@ -2328,6 +2696,8 @@ void NetworkMesh::DisconnectUser(int64_t remoteUserID)
 	std::lock_guard<std::recursive_mutex> lock(m_mapConnectionsMutex);
 	
 	m_heldACMessages.Clear(remoteUserID);
+	m_qualityAttempts.erase(remoteUserID);
+	m_bridgeRecoveries.erase(remoteUserID);
 	DropCandidate(remoteUserID);
 	m_pairRaces.erase(remoteUserID);
 	m_agreements.erase(remoteUserID);
@@ -2399,6 +2769,8 @@ void NetworkMesh::Disconnect()
 		candidate.second.CloseTransport("Client Disconnecting Gracefully");
 	}
 	m_mapCandidates.clear();
+	m_qualityAttempts.clear();
+	m_bridgeRecoveries.clear();
 	m_pairRaces.clear();
 	m_agreements.clear();
 	{
@@ -2515,6 +2887,7 @@ void NetworkMesh::Tick()
 	}
 
 	TickRaces(nowMs);
+	TickQualityAttempts(nowMs);
 	TickMatchSilence(nowMs);
 	TickLinkHealth(nowMs);
 
@@ -2680,6 +3053,7 @@ void PlayerConnection::ResetProbe()
 		probe = OutstandingProbe();
 	}
 	m_nextProbeSeq = 0;
+	m_lastProbeAckMs = 0;
 	m_lastPeerSeq = k_noProbeSeq;
 	m_lastPeerSeqRecvMs = 0;
 	m_nextProbeMs = 0;
@@ -2801,6 +3175,7 @@ void PlayerConnection::HandleProbe(const uint8_t* payload, size_t len, int64_t a
 
 	const int64_t rttMs = (std::max)(static_cast<int64_t>(0), nowMs - acked.sendTimeMs - echoHoldMs);
 	m_probeStats.noteAcked(static_cast<Real>(rttMs), static_cast<time_t>(nowMs));
+	m_lastProbeAckMs = nowMs;
 	acked.seq = k_noProbeSeq;
 
 	// older un-echoed probes are dropped, not lost: packet feedback measures the loss
@@ -3231,6 +3606,42 @@ MeshReconnectPolicy::CandidateView PlayerConnection::GetRaceView() const
 	view.connectedMs = m_connectedMs;
 	view.medianRttMs = m_probeStats.getSampleCount() > 0 ? static_cast<int>(m_probeStats.getLatencyPercentile(50) + 0.5f) : -1;
 	return view;
+}
+
+MeshRaceQuality::Sample PlayerConnection::GetRaceQuality()
+{
+	MeshRaceQuality::Sample sample;
+	sample.present = true;
+	sample.failed = m_raceFailed || m_State == EConnectionState::CONNECTION_FAILED || m_State == EConnectionState::CONNECTION_DISCONNECTED;
+	const PeerRoute route = m_transport->GetRoute(true);
+	sample.connected = m_State == EConnectionState::CONNECTED_DIRECT && CanSend() &&
+		(route == PeerRoute::Direct || route == PeerRoute::Relayed);
+	sample.direct = route == PeerRoute::Direct;
+	if (!sample.connected || GenOnlineServicesManager::GetInstance() == nullptr) return sample;
+
+	const int64_t nowMs = NowSteadyMs();
+	sample.probes = m_probeStats.getSampleCountSince(static_cast<time_t>(nowMs - MeshRaceQuality::WindowMs));
+	sample.lastRoundTripMs = (std::min)(m_lastProbeAckMs, m_lastPeerSeqRecvMs);
+	PacketFeedback::Summary incoming, outgoing;
+	GetIncomingLoss(static_cast<int>(MeshRaceQuality::WindowMs), incoming);
+	GetOutgoingLoss(static_cast<int>(MeshRaceQuality::WindowMs), outgoing);
+	sample.incomingReports = incoming.samples;
+	sample.outgoingReports = outgoing.samples;
+	if (incoming.samples < MeshRaceQuality::MinReports || outgoing.samples < MeshRaceQuality::MinReports) return sample;
+	sample.lossPercent = (std::max)(incoming.lossPercent, outgoing.lossPercent);
+
+	const ServiceConfig& config = GenOnlineServicesManager::GetInstance()->GetServiceConfig();
+	ConnectionManager* manager = TheNetwork != nullptr ? TheNetwork->GetConnectionManager() : nullptr;
+	const NetworkSettings::Send& send = manager != nullptr ? manager->getNetworkSettings().send : config.send;
+	const NetworkSettings::InputDelay& delay = manager != nullptr ? manager->getNetworkSettings().input_delay : config.input_delay;
+	const Bool oneWay = manager != nullptr ? manager->usesOneWayRunAheadForUser(m_userID)
+		: config.input_delay.controller && config.send.direct && m_State == EConnectionState::CONNECTED_DIRECT;
+	const Real rtt = m_probeStats.getLatencyPercentile(75);
+	const ConnectionRating::Inputs inputs = ConnectionRating::InputsFromProbe(m_probeStats, sample.lossPercent,
+		ConnectionManager::estimateRunAheadMs(rtt, send, delay, oneWay));
+	sample.predictedStalls = inputs.stallsPerMinute;
+	sample.delayMs = inputs.delayMs;
+	return sample;
 }
 
 void PlayerConnection::SendSelect(MeshReconnectPolicy::LinkKind kind, int attempt)

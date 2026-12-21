@@ -80,9 +80,7 @@ struct Dialog
 
 Dialog s_dialog;
 // The description is typed in a one line field and drawn as a box of wrapped lines in which Enter starts a new line.
-DisplayString *s_descriptionText = nullptr;
-UnicodeString s_descriptionShown;
-UnicodeString s_descriptionHint;
+GenOnlineWrappedEntry s_description;
 // A reply that arrives after its dialog closed is shown as a game message instead.
 unsigned s_generation = 0;
 
@@ -163,92 +161,16 @@ GenOnlineFeedback::Report readContext(Bool afterMatch)
 	return report;
 }
 
-void releaseDescriptionText()
-{
-	if (s_descriptionText != nullptr && TheDisplayStringManager != nullptr)
-	{
-		TheDisplayStringManager->freeDisplayString(s_descriptionText);
-	}
-	s_descriptionText = nullptr;
-	s_descriptionShown.clear();
-}
-
 // Draws the description box with its text wrapped over the lines of the box. The caret shows where the next character goes,
 // and a text longer than the box shows its last lines.
 void drawDescription(GameWindow *window, WinInstanceData *instData)
 {
-	Int x, y, width, height;
-	window->winGetScreenPosition(&x, &y);
-	window->winGetSize(&width, &height);
-	const Bool focused = TheWindowManager->winGetFocus() == window;
-	TheDisplay->drawFillRect(x, y, width, height, GOUIColor(GOUICOLOR_FIELD_FILL, GameMakeColor(6, 8, 18, 255)));
-	// The frame keeps the look of the fields around it in every state, since the caret already marks the focus.
-	const Color edge = GOUIColor(GOUICOLOR_LINE_HILITE, GameMakeColor(40, 96, 220, 255));
-	const Int frame = GadgetListBoxGetKitScrollLineWidth();
-	if (frame > 0)
-	{
-		GadgetListBoxDrawKitFrame(edge, x, y, width, height);
-	}
-	else
-	{
-		TheDisplay->drawOpenRect(x, y, width, height, 1.0f, edge);
-	}
-	const Int inset = (std::max)(1, frame);
-
-	if (s_descriptionText == nullptr && TheDisplayStringManager != nullptr)
-	{
-		s_descriptionText = TheDisplayStringManager->newDisplayString();
-	}
-	if (s_descriptionText == nullptr)
-	{
-		return;
-	}
-	UnicodeString text = GadgetTextEntryGetText(window);
-	Color color = window->winGetEnabledTextColor();
-	if (text.isEmpty() && !focused)
-	{
-		text = s_descriptionHint;
-		color = GOUIColor(GOUICOLOR_DISABLED, GameMakeColor(96, 100, 120, 255));
-	}
-	else if (focused)
-	{
-		const EntryData *entry = (const EntryData *)window->winGetUserData();
-		const Int caret = entry != nullptr ? (std::min)((Int)entry->charPos, text.getLength()) : text.getLength();
-		UnicodeString withCaret(text.str(), caret);
-		withCaret.concat((WideChar)'|');
-		withCaret.concat(text.str() + caret);
-		text = withCaret;
-	}
-	const Int pad = GameWindowManager::winScaleLayoutSize(6);
-	if (s_descriptionText->getFont() != window->winGetFont())
-	{
-		s_descriptionText->setFont(window->winGetFont());
-	}
-	s_descriptionText->setWordWrap(width - 2 * pad);
-	if (text.compare(s_descriptionShown) != 0)
-	{
-		s_descriptionShown = text;
-		s_descriptionText->setText(text);
-	}
-	IRegion2D clip;
-	clip.lo.x = x + inset;
-	clip.lo.y = y + inset;
-	clip.hi.x = x + width - inset;
-	clip.hi.y = y + height - inset;
-	s_descriptionText->setClipRegion(&clip);
-	Int textWidth, textHeight;
-	s_descriptionText->getSize(&textWidth, &textHeight);
-	Int top = y + pad;
-	if (textHeight > height - 2 * pad)
-	{
-		top = y + height - pad - textHeight;
-	}
-	s_descriptionText->draw(x + pad, top, color, GameMakeColor(0, 0, 0, 255));
+	GenOnlineTextEntryDrawWrapped(window, s_description);
 }
 
 void finish()
 {
-	releaseDescriptionText();
+	GenOnlineTextEntryReleaseWrapped(s_description);
 	if (s_dialog.layout == nullptr)
 	{
 		return;
@@ -491,7 +413,7 @@ void GenOnlineOpenFeedbackDialog(Bool afterMatch)
 	GadgetButtonSetText(s_dialog.factions[GenOnlineFeedback::FACTION_CHINA], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFeedbackChina", L"China"));
 	GadgetButtonSetText(s_dialog.factions[GenOnlineFeedback::FACTION_GLA], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFeedbackGLA", L"GLA"));
 	GadgetButtonSetText(s_dialog.factions[GenOnlineFeedback::FACTION_NONE], TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFeedbackAnyFaction", L"Not specific"));
-	s_descriptionHint = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFeedbackHint", L"What happened, and what did you expect?");
+	s_description.hint = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFeedbackHint", L"What happened, and what did you expect?");
 	s_dialog.description->winSetDrawFunc(drawDescription);
 	GadgetButtonSetText(s_dialog.send, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOFeedbackSend", L"Send report"));
 	GadgetButtonSetText(s_dialog.cancel, TheGameText->fetch("GUI:Cancel"));

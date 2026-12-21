@@ -42,6 +42,9 @@
 #include "GameLogic/Module/TunnelContain.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -569,12 +572,21 @@ UpdateSleepTime TunnelContain::update()
 	if (controllingPlayer)
 	{
 		TunnelTracker *tunnelSystem = controllingPlayer->getTunnelSystem();
+#if defined(GENONLINE)
+		// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+		if (tunnelSystem && GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_TunnelHealStacking))
+		{
+			const TunnelContainModuleData* modData = getTunnelContainModuleData();
+			tunnelSystem->healObjects(modData->m_framesForFullHeal);
+		}
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_TUNNEL_HEAL_STACKING
 		if (tunnelSystem)
 		{
 			const TunnelContainModuleData* modData = getTunnelContainModuleData();
 			tunnelSystem->healObjects(modData->m_framesForFullHeal);
 		}
+#endif
 #endif
 
 		if (tunnelSystem)

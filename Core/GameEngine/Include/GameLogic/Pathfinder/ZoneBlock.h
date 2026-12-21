@@ -19,6 +19,9 @@
 #pragma once
 
 #include "GameLogic/LocomotorSet.h"
+#if defined(GENONLINE)
+#include "GameLogic/Pathfinder/PathfindZoneRelabel.h"
+#endif
 
 class PathfindCell;
 class PathfindLayer;
@@ -50,7 +53,11 @@ public:
 	static void __fastcall resolveBlockZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
 	static void __fastcall resolveZones(Int srcZone, Int targetZone, zoneStorageType* zoneEquivalency, Int sizeOfZE);
 	static void flattenZones(zoneStorageType* zoneArray, zoneStorageType* zoneHierarchical, Int sizeOfZones);
+#if defined(GENONLINE)
+	static void applyZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, PathfindZoneRelabel<zoneStorageType>& relabel);
+#else
 	static void applyZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, Int sizeOfZE);
+#endif
 	static void applyBlockZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, Int firstZone, Int sizeOfZE);
 
 protected:

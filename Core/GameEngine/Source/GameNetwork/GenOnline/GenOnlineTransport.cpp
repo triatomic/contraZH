@@ -7,6 +7,8 @@
 
 #include "GameNetwork/GenOnline/GenOnlineInclude.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
+#include "GameNetwork/GenOnline/GenOnlineBridge.h"
+#include "GameNetwork/GenOnline/GenOnlineReferee.h"
 #include <steam/steamnetworkingtypes.h>
 #include "GameNetwork/GenOnline/Provider/GenOnlinePluginHost.h"
 
@@ -66,6 +68,7 @@ void GenOnlineTransport::reset(void)
     for (int i = 0; i < MAX_MESSAGES; ++i)
     {
         m_outPacketState[i].retryCount = 0;
+        m_outBridgeAttempt[i] = 0;
         m_inBufferOccupied[i] = false;  // Mark all incoming slots as empty
     }
 }
@@ -121,6 +124,20 @@ Bool GenOnlineTransport::doRecv(void)
     {
         NetworkLog(ELogVerbosity::LOG_DEBUG, "Game Packet Recv: No network mesh");
         return FALSE;
+    }
+
+    // The authenticated service identifies the sender and the current bridge attempt.
+    const uint64_t match = pLobbyInterface->GetCurrentMatchID();
+    auto& bridges = GenOnlineBridge::Book();
+    bridges.Begin(match);
+    for (auto& packet : bridges.Take(countFreeInSlots()))
+    {
+        if (packet.match == match && bridges.Attempt(match, packet.peer) == packet.attempt &&
+            storeGamePacket(packet.peer, packet.payload.data(), packet.payload.size(), TRUE))
+        {
+            ++numRead;
+            bRet = TRUE;
+        }
     }
 
     // The peer may still send on the waiting link of a pair until its race settles.
@@ -238,6 +255,12 @@ Bool GenOnlineTransport::dispatchFrame(PlayerConnection& connection, const uint8
     packetSize -= envelopeSize;
     connection.m_receivedGamePackets = true;
 
+    return storeGamePacket(userID, pPacket, packetSize);
+}
+
+Bool GenOnlineTransport::storeGamePacket(int64_t senderUserID, const uint8_t* pPacket, size_t packetSize, Bool bridged)
+{
+    const long long userID = static_cast<long long>(senderUserID);
     // Must at least contain the header
     if (packetSize < sizeof(TransportMessageHeader))
     {
@@ -364,7 +387,8 @@ Bool GenOnlineTransport::dispatchFrame(PlayerConnection& connection, const uint8
 
         // the connection the packet arrived on says which user sent it
         m_inBuffer[i].senderKnown = true;
-        m_inBuffer[i].senderUserID = static_cast<Int64>(connection.m_userID);
+        m_inBuffer[i].senderUserID = static_cast<Int64>(senderUserID);
+		m_inBufferBridged[i] = bridged;
 
         // Copy header
         m_inBuffer[i].header = incomingMessage.header;
@@ -520,11 +544,54 @@ Bool GenOnlineTransport::sendQueued()
                        m_outBuffer[i].data,
                        m_outBuffer[i].length);
 
-            int sendResult =
-                pMesh->SendGamePacket(
-                    packetData.data(),  // Send only header + data, NOT entire struct
-                    totalLen,
-                    pSlot->m_userID);
+            int sendResult = -1;
+            const uint64_t match = pLobbyInterface->GetCurrentMatchID();
+            auto& bridges = GenOnlineBridge::Book();
+            const int attempt = bridges.Attempt(match, pSlot->m_userID);
+            if (m_outBridgeAttempt[i] != attempt)
+            {
+                m_outBridgeAttempt[i] = attempt;
+                m_outPacketState[i].retryCount = 0;
+            }
+            if (attempt > 0)
+            {
+                if (!bridges.CanSend(match, pSlot->m_userID, attempt, packetData.size(), GenOnlineReferee::NowMs()))
+                {
+                    retval = FALSE;
+                    continue;
+                }
+                auto ws = GenOnlineServicesManager::GetWebSocket();
+                if (ws != nullptr)
+                {
+                    GenOnlineRealtime::BridgePacketRequest request;
+                    request.matchId = match;
+                    request.to = pSlot->m_userID;
+                    request.attempt = attempt;
+                    request.payload = GenOnlineRealtime::EncodePeerPayload(packetData);
+                    GenOnlineBridge::FrameProof proof;
+                    if (GenOnlineBridge::Proofs().Next(match, pSlot->m_userID, proof))
+                    {
+                        GenOnlineRealtime::BridgeFrameProof frameProof;
+                        frameProof.frame = proof.frame;
+                        frameProof.signedBytes = GenOnlineRealtime::EncodePeerPayload(proof.signedBytes);
+                        frameProof.signature = GenOnlineRealtime::EncodePeerPayload(std::vector<uint8_t>(proof.signature.begin(), proof.signature.end()));
+                        request.frameProof = frameProof;
+                    }
+                    if (GenOnlineBridge::Proofs().NextCounter(match, pSlot->m_userID, proof))
+                    {
+                        GenOnlineRealtime::BridgeFrameProof counterProof;
+                        counterProof.frame = proof.frame;
+                        counterProof.signedBytes = GenOnlineRealtime::EncodePeerPayload(proof.signedBytes);
+                        counterProof.signature = GenOnlineRealtime::EncodePeerPayload(std::vector<uint8_t>(proof.signature.begin(), proof.signature.end()));
+                        request.counterProof = counterProof;
+                    }
+                    sendResult = ws->FireHub(request) ? 0 : -1;
+                }
+            }
+            else
+            {
+                sendResult = pMesh->SendGamePacket(packetData.data(), totalLen, pSlot->m_userID);
+            }
 
             if (sendResult >= 0)
             {
@@ -622,6 +689,8 @@ Bool GenOnlineTransport::queueSend(UnsignedInt addr,
         }
 
         // Insert data here
+        m_outBridgeAttempt[i] = 0;
+        m_outPacketState[i].retryCount = 0;
         std::memset(&m_outBuffer[i], 0, sizeof(m_outBuffer[i]));
 
         m_outBuffer[i].length = len;

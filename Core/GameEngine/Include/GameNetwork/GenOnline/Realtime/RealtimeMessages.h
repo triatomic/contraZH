@@ -596,6 +596,9 @@ struct LobbySlot : WireObject
 // The start data of GameStart, so a client that reconnects after the start still starts.
 struct LobbyStart : WireObject
 {
+	std::optional<std::vector<int64_t>> referee_order;
+	// User id as a decimal string to the base64 Ed25519 match public key the service registered for that user.
+	std::optional<std::map<std::string, std::string>> matchKeys;
 	int64_t match_id = 0;
 	int64_t rng_seed = 0;
 	Nullable<std::string> screenshot_url;
@@ -605,6 +608,8 @@ struct LobbyStart : WireObject
 		v("match_id", match_id);
 		v("rng_seed", rng_seed);
 		v("screenshot_url", screenshot_url);
+		v("referee_order", referee_order);
+		v("matchKeys", matchKeys);
 	}
 };
 
@@ -1323,6 +1328,142 @@ inline bool IsPluginTransportName(const std::string& name)
 	return true;
 }
 
+struct MatchPeerHealth : WireObject
+{
+	int64_t userId = 0;
+	int silentMs = 0;
+	bool linkDown = false;
+	int bridgeAttempt = 0;
+	bool routeReady = false;
+
+	template <class V> void Fields(V& v)
+	{
+		v("userId", userId);
+		v("silentMs", silentMs);
+		v("linkDown", linkDown);
+		v("bridgeAttempt", bridgeAttempt);
+		v("routeReady", routeReady);
+	}
+};
+
+struct ReportMatchHealthRequest : WireObject
+{
+	static constexpr const char* METHOD = "ReportMatchHealth";
+	static constexpr bool EXPECTS_RESULT = false;
+	uint64_t matchId = 0;
+	uint32_t frame = 0;
+	std::vector<MatchPeerHealth> peers;
+
+	template <class V> void Fields(V& v)
+	{
+		v("matchId", matchId);
+		v("frame", frame);
+		v("peers", peers);
+	}
+};
+
+struct MatchBridge : WireObject
+{
+	int64_t peerId = 0;
+	int attempt = 0;
+
+	template <class V> void Fields(V& v)
+	{
+		v("peerId", peerId);
+		v("attempt", attempt);
+	}
+};
+
+// The proof of a frame the sender signed: the signed bytes and the Ed25519 signature, both base64.
+struct BridgeFrameProof : WireObject
+{
+	uint32_t frame = 0;
+	std::string signedBytes;
+	std::string signature;
+
+	template <class V> void Fields(V& v)
+	{
+		v("frame", frame);
+		v("signed", signedBytes);
+		v("signature", signature);
+	}
+};
+
+struct BridgePacketRequest : WireObject
+{
+	static constexpr const char* METHOD = "BridgePacket";
+	static constexpr bool EXPECTS_RESULT = false;
+	uint64_t matchId = 0;
+	int64_t to = 0;
+	int attempt = 0;
+	std::string payload;
+	std::optional<BridgeFrameProof> frameProof;
+	// A frame the receiver itself signed, sent back when the requested frame cannot be proven or along with its proof.
+	std::optional<BridgeFrameProof> counterProof;
+
+	template <class V> void Fields(V& v)
+	{
+		v("matchId", matchId);
+		v("to", to);
+		v("attempt", attempt);
+		v("payload", payload);
+		v("frameProof", frameProof);
+		v("counterProof", counterProof);
+	}
+};
+
+struct BridgePacketEvent : WireObject
+{
+	static constexpr const char* EVENT = "BridgePacket";
+	uint64_t matchId = 0;
+	int64_t fromUser = 0;
+	int attempt = 0;
+	std::string payload;
+	// Set when the service verified the proof the sender attached for a frame it was asked to prove.
+	std::optional<BridgeFrameProof> frameProof;
+
+	template <class V> void Fields(V& v)
+	{
+		v("matchId", matchId);
+		v("from", fromUser);
+		v("attempt", attempt);
+		v("payload", payload);
+		v("frameProof", frameProof);
+	}
+};
+
+// The service asks the local player to prove one of its frames to the accuser over the bridge.
+struct ProveFrameRequest : WireObject
+{
+	int64_t accuser = 0;
+	uint32_t frame = 0;
+
+	template <class V> void Fields(V& v)
+	{
+		v("accuser", accuser);
+		v("frame", frame);
+	}
+};
+
+struct MatchRefereeEvent : WireObject
+{
+	static constexpr const char* EVENT = "MatchReferee";
+	uint64_t matchId = 0;
+	std::vector<int64_t> removed;
+	std::optional<int64_t> bridgeRevision;
+	std::optional<std::vector<MatchBridge>> bridges;
+	std::optional<ProveFrameRequest> proveFrame;
+
+	template <class V> void Fields(V& v)
+	{
+		v("matchId", matchId);
+		v("removed", removed);
+		v("bridgeRevision", bridgeRevision);
+		v("bridges", bridges);
+		v("proveFrame", proveFrame);
+	}
+};
+
 struct SetPeerTransportsRequest : WireObject
 {
 	static constexpr const char* METHOD = "SetPeerTransports";
@@ -1330,10 +1471,15 @@ struct SetPeerTransportsRequest : WireObject
 
 	// The plugin transports this client can use for peers: the provider names its plugins report, empty for none.
 	std::vector<std::string> transports;
+	std::optional<int> refereeVersion = 2;
+	// The base64 of the 32 byte Ed25519 match public key of the current lobby, left out before there is one.
+	std::optional<std::string> matchPublicKey;
 
 	template <class V> void Fields(V& v)
 	{
 		v("transports", transports);
+		v("refereeVersion", refereeVersion);
+		v("matchPublicKey", matchPublicKey);
 	}
 };
 
@@ -1460,6 +1606,8 @@ struct MeshCheckResponseRequest : WireObject
 	int attempt = 0;
 	std::vector<int64_t> connected;
 	std::vector<int64_t> connecting;
+	// The peers that this client and the peer each hold the key of, which a service gating the start on keys counts as connected.
+	std::vector<int64_t> keyed;
 
 	template <class V> void Fields(V& v)
 	{
@@ -1467,6 +1615,7 @@ struct MeshCheckResponseRequest : WireObject
 		v("attempt", attempt);
 		v("connected", connected);
 		v("connecting", connecting);
+		v("keyed", keyed);
 	}
 };
 
@@ -1617,6 +1766,8 @@ struct ReadyEvent : WireObject
 	std::optional<std::string> chat_filter_revision;
 	// The beacons the client pings. An empty list or an older service that leaves it out means no measurement.
 	std::optional<std::vector<PingBeacon> > ping_beacons;
+	// True while the player hides the clan tag and the role badges from everyone. A service that leaves it out means off.
+	std::optional<bool> undercover;
 	BadgeMap badges;
 	std::vector<ChannelInfo> channels;
 	SessionLimits limits;
@@ -1630,6 +1781,7 @@ struct ReadyEvent : WireObject
 		v("features", features);
 		v("chat_filter_revision", chat_filter_revision);
 		v("ping_beacons", ping_beacons);
+		v("undercover", undercover);
 		v("badges", badges);
 		v("channels", channels);
 		v("limits", limits);
@@ -2221,6 +2373,8 @@ struct GameStartEvent : WireObject
 	int64_t match_id = 0;
 	int64_t rng_seed = 0;
 	Nullable<std::string> screenshot_url;
+	std::optional<std::vector<int64_t>> referee_order;
+	std::optional<std::map<std::string, std::string>> matchKeys;
 
 	template <class V> void Fields(V& v)
 	{
@@ -2228,6 +2382,8 @@ struct GameStartEvent : WireObject
 		v("match_id", match_id);
 		v("rng_seed", rng_seed);
 		v("screenshot_url", screenshot_url);
+		v("referee_order", referee_order);
+		v("matchKeys", matchKeys);
 	}
 };
 
@@ -2450,6 +2606,31 @@ struct SetPresenceStatusRequest : WireObject
 	}
 };
 
+// Hides the clan tag and the role badges of the player from everyone, themself included. The service keeps the choice.
+struct SetUndercoverRequest : WireObject
+{
+	static constexpr const char* METHOD = "SetUndercover";
+	static constexpr bool EXPECTS_RESULT = true;
+
+	bool enabled = false;
+
+	template <class V> void Fields(V& v)
+	{
+		v("enabled", enabled);
+	}
+};
+
+// The answer to SetUndercoverRequest, the choice the service stored.
+struct UndercoverState : WireObject
+{
+	bool enabled = false;
+
+	template <class V> void Fields(V& v)
+	{
+		v("enabled", enabled);
+	}
+};
+
 
 // One link a pair races in a step of the connection order.
 struct SignallingCandidate : WireObject
@@ -2470,6 +2651,7 @@ struct StartSignallingEvent : WireObject
 
 	int64_t lobby_id = 0;
 	int64_t user_id = 0;
+	std::optional<int> bridgeAttempt;
 	int preferred_port = 0;
 	std::string middleware_id;
 	// The step of the connection order, see section 6.6 of the protocol. Every StartSignalling carries all four.
@@ -2487,6 +2669,7 @@ struct StartSignallingEvent : WireObject
 	{
 		v("lobby_id", lobby_id);
 		v("user_id", user_id);
+		v("bridgeAttempt", bridgeAttempt);
 		v("preferred_port", preferred_port);
 		v("middleware_id", middleware_id);
 		v("attempt", attempt);
@@ -2502,6 +2685,7 @@ struct ConnectionStep
 {
 	// 0 for an invalid step, which a client treats as a malformed StartSignalling.
 	int attempt = 0;
+	int bridgeAttempt = 0;
 	// "gns" or the provider name of a plugin transport.
 	std::string transport;
 	bool relay = false;
@@ -2529,6 +2713,7 @@ inline ConnectionStep ConnectionStepOf(const StartSignallingEvent& event)
 		return step;
 	}
 	step.attempt = event.attempt;
+	step.bridgeAttempt = event.bridgeAttempt.value_or(0);
 	step.transport = event.transport;
 	step.relay = event.relay;
 	step.timeoutS = event.timeout_s > 0 ? event.timeout_s : 0;

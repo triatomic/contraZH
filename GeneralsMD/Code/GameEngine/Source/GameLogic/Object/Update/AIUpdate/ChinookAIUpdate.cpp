@@ -50,6 +50,9 @@
 #include "GameLogic/Module/ChinookAIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/PartitionManager.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 const Real BIGNUM = 99999.0f;
 
@@ -1364,12 +1367,18 @@ void ChinookAIUpdate::aiDoCommand(const AICommandParms* parms)
 		{
 			const Real THRESH = 3.0f;
 			const Real THRESH_SQR = THRESH*THRESH;
+#if defined(GENONLINE)
+			// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+			const ContainModuleInterface* contain = getObject()->getContain();
+			const bool allowExit = GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_ChinookPassengerDumping) || (contain && contain->hasObjectsWantingToEnterOrExit());
+#else
 #if RETAIL_COMPATIBLE_CRC || PRESERVE_CHINOOK_PASSENGER_DUMPING
 			const bool allowExit = true;
 #else
 			// TheSuperHackers @bugfix Stubbjax 04/11/2025 Passengers are no longer all dumped in a single frame.
 			const ContainModuleInterface* contain = getObject()->getContain();
 			const bool allowExit = contain && contain->hasObjectsWantingToEnterOrExit();
+#endif
 #endif
 
 			if (calcDistSqr(*getObject()->getPosition(), parms->m_pos) > THRESH_SQR &&

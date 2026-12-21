@@ -334,6 +334,8 @@ public:
 	void setStallMs(Int ms) { m_stallMs = ms; }
 	Bool getScreenshot() const { return m_screenshot; }
 	void setScreenshot(Bool screenshot) { m_screenshot = screenshot; }
+	Int getLogicCapacity() const { return m_logicCapacity; }
+	void setLogicCapacity(Int capacity) { m_logicCapacity = capacity; }
 #endif
 
 #endif
@@ -347,6 +349,7 @@ protected:
 	Int m_late[MAX_SLOTS];		///< per sender, commands that arrived late since the last metrics message
 	Int m_stallMs;				///< ms spent waiting for commands since the last metrics message
 	Bool m_screenshot;			///< the player captured a screenshot on its main thread during this report, its stall is not the network's
+	Int m_logicCapacity;		///< logic frames per second the player can run, 0 before its first measurement
 #endif
 };
 

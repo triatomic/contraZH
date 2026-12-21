@@ -42,6 +42,9 @@
 #include "GameClient/KeyDefs.h"
 // TheSuperHackers @feature for the EasyMilitaryDrag ctrl override
 #include "GameClient/Keyboard.h"
+#if defined(GENONLINE)
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
+#endif
 
 
 //-------------------------------------------------------------------------------------------------
@@ -423,6 +426,25 @@ Bool addDrawableToList( Drawable *draw, void *userData )
 	if (!pds->drawableListToFill)
 		return FALSE;
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	const Bool preserveOccupantDetection = GenOnlineGameplayFixOriginal(GenOnlineGameplayFix_OccupantDetectionViaDragSelection);
+#if RTS_GENERALS
+	const Bool checkVisibility = !preserveOccupantDetection;
+	const Bool checkOccupants = FALSE;
+#else
+	const Bool checkVisibility = TRUE;
+	const Bool checkOccupants = preserveOccupantDetection;
+#endif
+	if (checkVisibility)
+	{
+	if (draw->getFullyObscuredByShroud())
+		return FALSE;
+
+	if (draw->isDrawableEffectivelyHidden())
+		return FALSE;
+	}
+#else
 #if !RTS_GENERALS || !PRESERVE_OCCUPANT_DETECTION_VIA_DRAG_SELECTION
 	// TheSuperHackers @info
 	// In retail, drag-selecting allows the player to select stealthed objects and objects through the
@@ -433,6 +455,7 @@ Bool addDrawableToList( Drawable *draw, void *userData )
 
 	if (draw->isDrawableEffectivelyHidden())
 		return FALSE;
+#endif
 #endif
 
 	if (!draw->getTemplate()->isAnyKindOf(pds->kindofsToMatch))
@@ -473,6 +496,19 @@ Bool addDrawableToList( Drawable *draw, void *userData )
       return FALSE;
   }
 
+#if defined(GENONLINE)
+	if (checkOccupants)
+	{
+	if (!pds->isPointSelection)
+	{
+		const Object *obj = draw->getObject();
+		if (obj)
+			if (!obj->isLocallyControlled())
+				if (obj->getContain() && draw->getObject()->getContain()->getContainCount() > 0)
+					return FALSE;
+	}
+	}
+#else
 #if !RTS_GENERALS && PRESERVE_OCCUPANT_DETECTION_VIA_DRAG_SELECTION
 	// TheSuperHackers @info
 	// In retail, hidden objects such as passengers are included here when drag-selected, which causes
@@ -487,6 +523,7 @@ Bool addDrawableToList( Drawable *draw, void *userData )
 				if (obj->getContain() && draw->getObject()->getContain()->getContainCount() > 0)
 					return FALSE;
 	}
+#endif
 #endif
 
 	pds->drawableListToFill->push_back(draw);

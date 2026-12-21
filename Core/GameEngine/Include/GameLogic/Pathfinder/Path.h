@@ -117,4 +117,21 @@ protected:
 	TeamRouteThreats m_teamRouteThreats;
 #endif
 	UnsignedShort m_moveUnderBridges; // 16bit -> use as bitset for PATHFIND LAYER ENUMS (2-14 for bridges)
+#if defined(GENONLINE)
+	struct GenOnlineLineCheck
+	{
+		Bool valid;
+		Bool passable;
+		UnsignedInt frame;
+		ICoord2D fromCell;
+		ICoord2D toCell;
+		PathfindLayerEnum layer;
+		LocomotorSurfaceTypeMask surfaces;
+		Int requiredWaterLevel;
+	};
+	enum { GENONLINE_LINE_CHECK_SLOTS = 3 };
+	GenOnlineLineCheck m_genOnlineLineChecks[GENONLINE_LINE_CHECK_SLOTS];
+	Bool genOnlineIsLinePassable(Int slot, const Object *obj, LocomotorSurfaceTypeMask surfaces, PathfindLayerEnum layer,
+		const Coord3D &from, const Coord3D &to, Int requiredWaterLevel);
+#endif
 };

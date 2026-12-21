@@ -44,7 +44,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 
 Tools and logs are under `build/genonline-port/` (gitignored); `PLAN.md` there has the full record.
 
-The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `guard_merge.py`). A later sync merges only GenOnline's delta, as `rc2/resync.py` did for rc.2, `rc3/resync.py` for rc.3, `2026.12.1/resync.py` for v2026.12.1, `2026.12.3-rc.1/resync.py` for v2026.12.3-rc.1, `2026.12.3/resync.py` for v2026.12.3 and `2026.12.5/resync.py` for v2026.12.5:
+The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `guard_merge.py`). A later sync merges only GenOnline's delta, as `rc2/resync.py` did for rc.2, `rc3/resync.py` for rc.3, `2026.12.1/resync.py` for v2026.12.1, `2026.12.3-rc.1/resync.py` for v2026.12.3-rc.1, `2026.12.3/resync.py` for v2026.12.3, `2026.12.5/resync.py` for v2026.12.5 and `2026.12.6/resync.py` for GenOnline's `release/2026.12.6` branch:
 
 1. Per engine file, build the guarded form of the old pair (old TheSuperHackers base, old tip) and of the new pair, both from the tip resolved with `GENONLINE` defined, because GenOnline guards its own edits since rc.2. Three-way merge old guarded to new guarded into our file.
 2. GenOnline's own files are copied when ours equals the old tip and three-way merged when it carries a fork edit.
@@ -52,7 +52,7 @@ The first import stripped and rebuilt every guard (`helpers/strip_tree.py`, `gua
 4. Regenerate the Contra overlay: `python GenOnline/tools/genonline_ui_kit.py --theme contra`, `python build/add_genonline_rules_tab_wnd.py`, `python build/genonline-port/make_contra_welcome_wnd.py`, then repack.
 5. `Tests/`, `.github/` and `AGENTS.md` are not imported.
 
-A tag that holds commits the fork leaves out goes through a stack. `2026.12.3-rc.1/stack.py` cherry-picks the wanted commits onto the old tip with `git merge-tree --write-tree --merge-base=<c>^ <tip> <c>` and `git commit-tree`, with no checkout, and `resync.py` takes the stack as its new tip. Its `SKIP` list names the commits left out. The stack is the local branch `genonline-sync/v2026.12.5`; the next re-sync extends it and uses it as the old tip. A pick that conflicts on the stack because of a skipped commit gets a hand-made tree (`2026.12.3/fix_tree.py`, `stack.py --resolved`). Commits picked between tags go the same way.
+A tag that holds commits the fork leaves out goes through a stack. `2026.12.3-rc.1/stack.py` cherry-picks the wanted commits onto the old tip with `git merge-tree --write-tree --merge-base=<c>^ <tip> <c>` and `git commit-tree`, with no checkout, and `resync.py` takes the stack as its new tip. Its `SKIP` list names the commits left out. The stack is the local branch `genonline-sync/v2026.12.6`; the next re-sync extends it and uses it as the old tip. A pick that conflicts on the stack because of a skipped commit gets a hand-made tree (`2026.12.3/fix_tree.py`, `stack.py --resolved`). Commits picked between tags go the same way.
 
 ## Fork policy
 
@@ -93,6 +93,20 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 Stacked on `genonline-sync/v2026.12.3-rc.1`, so the next re-sync counts them as taken.
 
 - `04244c0407` reverts `d1362f0aa5`. A hijacked Overlord no longer ejects the Battle Bunker's passengers, and `TransportContain.cpp` is the fork's file again.
+
+## Not taken from release/2026.12.6
+
+GenOnline's `release/2026.12.6` at `6b27198c02` (untagged; `v2026.12.6-rc.1` is the newest tag) is v2026.12.5 plus 145 commits. 111 are on the stack. Left out: the bottom-up ASLR commit `f546adf5b7` (user's call), 8 bgfx, 17 web build, 3 CI and 5 macOS plugin platform commits. `build/genonline-port/2026.12.6/REPORT.md` lists every commit and how each conflict was resolved.
+
+- Terrain block culling and the camera height draw window (`e825540247`, `334dbf9e7a`, `fc601ac01f`). The fork culls terrain per tile with its own lights and seabed, and sizes the draw window from the camera's ground footprint.
+- The LAN half of the ready field lock (`088d0c1e7a`). LAN keeps the fork's Unready button.
+- The focus cap outside a match (`2e2d67c64f`), by the fork's frame cap policy.
+
+Adapted to the fork's code:
+
+- The emissive scale of `09339d57e4` multiplies the material in `dx8wrapper.cpp` and the GPU skinning constants in `dx8skinning.cpp`; instancing leaves a dimmed mesh to the fixed function path, since its material constants cover a whole batch.
+- GenOnline's pathfinder (`c6787c7dc8`, `e76e87a940`, `af34875e93`, `ff94ff392c`) keeps the fork's water level argument, corner-cutting threat check and rubble zone tables on the `GENONLINE` side.
+- The string file reader tests `EOF` in both builds (`2b6818a297`), because the fork's reader returns it.
 
 ## Not taken from v2026.12.5
 
@@ -182,6 +196,7 @@ Adapted to the fork's code:
 | `Menus/GenOnline/GenOnlinePopupHostGame.cpp` | `ForkIniCheckPopupInit` and `ForkIniCheckPopupLock` calls, the include, and a new lobby's `limitArmies` reads the Allow INI differences box in place of the saved army limit |
 | `Menus/GenOnline/GenOnlineLobbyMenu.cpp` | `JoinListedLobby` tests `ForkLobbyBuildDiffers`, and its `iniMismatch` is false when the lobby allows INI differences; the include |
 | `GenOnlineGame.cpp` | `SyncWithLobby` sets `oldFactionsOnly` to FALSE whatever `vanilla_teams` says |
+| `GenOnlineGame.cpp` | `GenOnlineReadyFieldLockMs` returns -1 for a LAN game, so LAN keeps the Unready button |
 | `Common/LocalApiLive.cpp` | the lobby message always reports `vanilla_teams` as false |
 | `GenOnlineGame.cpp` | `UpdateSlotsFromCurrentLobby` takes a slot's colour from `ForkLobbyColorOf`; the include |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | both colour updates send what `ForkLobbyColorPick` returns, and the menu update calls `ForkLobbyColorsUpdate`; the include |
@@ -191,14 +206,14 @@ Adapted to the fork's code:
 | `Common/LocalApiLive.cpp` | `predictLobby` draws the random teams, and gives no start positions for an online lobby that has some |
 | `Common/LocalApiLobby.cpp`, `Common/LocalApi.proto`, `GenOnline/docs/local-api.md` | `changeTeam` takes -2 for Random, and the team fields document it |
 | `GenOnlineLobbyInterface.{h,cpp}` | `UpdateCurrentLobby_AITeams` sets the drawn teams of all AI slots in one `UpdateSlots` request |
-| `Common/AdaptiveQuality.cpp` | acts in an online match only |
+| `Common/AdaptiveQuality.cpp` | acts in an online match only; the logic capacity measure divides by `GameEngine::getCatchUpFrames`, so a LAN game, which runs no catch-up frames, reports its real capacity |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
-| `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game; `GenOnlineHostSlotCount` returns 8 |
+| `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game, which leaves `NarrowColorCount` unused; `GenOnlineHostSlotCount` returns 8 |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser); with `GENONLINE_FORK_QUICKMATCH` 0 the Quickmatch button stays disabled |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; channel `0xC8` goes to `ForkLobbyColorsReceive` and `0xC9` to `ForkLobbyTeamsReceive`; the includes |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
-| `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box; `optionPagesLoaded` gates and the Online and LAN tab code (`forkNetwork*`); no `keepPlayerFramesPerSecondLimit` call |
+| `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box; `optionPagesLoaded` gates and the Online and LAN tab code (`forkNetwork*`); no `keepPlayerFramesPerSecondLimit` call; the combo gate returns FALSE while the pages are not loaded, since the server and proxy code moved to the sign-in dialog |
 | `Menus/GenOnline/GenOnlineInGamePanel.cpp` | the Options tooltip names Shift+Insert |
 | `GenOnline/docs/local-api.md`, `Dependencies/ICU/README.md` | say that the Java client library and the ICU tests are not in this repository |
 | `GenOnline/cmake/third-party-notices.cmake` | no d3d8to9 notice, no MD5 notice since `WWLib/md5.cpp` is gone |

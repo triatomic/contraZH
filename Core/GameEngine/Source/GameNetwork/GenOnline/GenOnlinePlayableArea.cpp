@@ -1,6 +1,7 @@
 #include "PreRTS.h"
 
 #include "GameNetwork/GenOnline/GenOnlinePlayableArea.h"
+#include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
 
 #include <cmath>
 #include <set>
@@ -105,6 +106,12 @@ void GenOnlinePlayableArea::load()
 	s_corners.clear();
 	s_lastSeen = INVALID_ID;
 	s_free.clear();
+
+	// GenOnline @feature arcticdolphin 18/12/2026 The gameplay fixes of the match choose between the original and the fixed behavior.
+	if( GenOnlineGameplayFixOriginal( GenOnlineGameplayFix_PlayableAreaRestriction ) )
+	{
+		return;
+	}
 
 	for( const PolygonTrigger *trigger = PolygonTrigger::getFirstPolygonTrigger(); trigger != nullptr; trigger = trigger->getNext() )
 	{

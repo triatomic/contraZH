@@ -300,6 +300,12 @@ void DX8SkinningClass::Apply_Draw_Constants()
 		return;
 	}
 
+#if defined(GENONLINE)
+	const float emissiveScale = CurrentLights->Get_Emissive_Scale();
+	constants[DX8VertexShadingClass::CONSTANT_MATERIAL_EMISSIVE].X *= emissiveScale;
+	constants[DX8VertexShadingClass::CONSTANT_MATERIAL_EMISSIVE].Y *= emissiveScale;
+	constants[DX8VertexShadingClass::CONSTANT_MATERIAL_EMISSIVE].Z *= emissiveScale;
+#endif
 	constants[DX8VertexShadingClass::CONSTANT_SKIN_AMBIENT].Set(CurrentAmbient.X, CurrentAmbient.Y, CurrentAmbient.Z, 0.0f);
 	constants[DX8VertexShadingClass::CONSTANT_SKIN_AMBIENT + 1].Set(0.0f, 0.0f, 0.0f, 0.0f);
 	constants[DX8VertexShadingClass::CONSTANT_SKIN_AMBIENT + 2].Set(0.0f, 0.0f, 0.0f, 0.0f);

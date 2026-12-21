@@ -166,6 +166,18 @@ extern void GadgetListBoxReset( GameWindow *listbox );
 extern void GadgetListBoxBeginBatchAdd( GameWindow *listbox );
 extern void GadgetListBoxEndBatchAdd( GameWindow *listbox );
 
+#if defined(GENONLINE)
+// Places an image or a line of text narrower than its column with a ListboxAlign.
+extern void GadgetListBoxSetEntryAlign( GameWindow *listbox, Int row, Int column, Int align );
+// Marks a row that takes a click, so a list of text shows the Hand cursor over it.
+extern void GadgetListBoxSetEntryClickable( GameWindow *listbox, Int row, Bool clickable );
+extern Bool GadgetListBoxIsEntryClickable( GameWindow *listbox, Int row );
+// Marks a one line text row of which only the shown characters from to before to take a click.
+extern void GadgetListBoxSetEntryClickableSpan( GameWindow *listbox, Int row, Int from, Int to );
+// True when the row takes a click at the screen x, on its clickable text when it has a span.
+extern Bool GadgetListBoxIsEntryClickableAt( GameWindow *listbox, Int row, Int screenX );
+
+#endif
 // RAII Begin/End pair.
 class GadgetListBoxBatchAddScope
 {

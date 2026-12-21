@@ -356,12 +356,12 @@ Bool GameWindowManager::isHandCursorWindow(GameWindow* window, Int mouseX, Int m
 
 		// chat and info lists only show text, all of them have Chat or Info in their window name
 		const char* name = window->winGetInstanceData()->m_decoratedNameString.str();
-		if (strstr(name, "Chat") != NULL || strstr(name, "Info") != NULL)
-			return FALSE;
+		const Bool textOnly = strstr(name, "Chat") != NULL || strstr(name, "Info") != NULL;
 
+		// GenOnline @feature arcticdolphin 19/12/2026 A row of a text list that takes a click, such as a link of the message of the day, shows the Hand.
 		Int row = -1;
 		Int column = -1;
-		return GadgetListBoxGetEntryBasedOnXY(window, mouseX, mouseY, row, column) >= 0;
+		return GadgetListBoxGetEntryBasedOnXY(window, mouseX, mouseY, row, column) >= 0 && (!textOnly || GadgetListBoxIsEntryClickableAt(window, row, mouseX));
 	}
 
 	if (BitIsSet(style, GWS_TAB_CONTROL))

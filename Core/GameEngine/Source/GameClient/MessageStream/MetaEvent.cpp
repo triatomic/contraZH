@@ -552,6 +552,11 @@ static Bool isMessageUsable(CommandUsableInType usableIn, GameMessage::Type type
 	return false;
 }
 
+#if defined(GENONLINE)
+extern void GenOnlineClickPingWheel();
+static Bool s_pingWheelClickHeld = FALSE;
+
+#endif
 //-------------------------------------------------------------------------------------------------
 Bool MetaEventTranslator::isDebugCheatKey(Int systemKey, Int systemKeyState)
 {
@@ -579,6 +584,23 @@ GameMessageDisposition MetaEventTranslator::translateGameMessage(const GameMessa
 	GameMessageDisposition disp = KEEP_MESSAGE;
 	const GameMessage::Type t = msg->getType();
 
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 20/12/2026 A left click on the shown ping wheel belongs to the wheel and gives no order, up to its release.
+	if ((t == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN || t == GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK)
+		&& TheInGameUI != nullptr && TheInGameUI->isPingWheelVisible())
+	{
+		GenOnlineClickPingWheel();
+		s_pingWheelClickHeld = TRUE;
+		return DESTROY_MESSAGE;
+	}
+	if (s_pingWheelClickHeld && (t == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP || t == GameMessage::MSG_RAW_MOUSE_LEFT_DRAG))
+	{
+		if (t == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP)
+			s_pingWheelClickHeld = FALSE;
+		return DESTROY_MESSAGE;
+	}
+
+#endif
 	if (t == GameMessage::MSG_RAW_KEY_DOWN || t == GameMessage::MSG_RAW_KEY_UP)
 	{
 		onKeyEvent(msg, disp);

@@ -18,6 +18,8 @@ struct OnlineBanDetails
 	std::optional<std::string> expiresAt;
 	// False when the service sent no ban body, then the dialog does not say how long the ban lasts.
 	bool bKnown = true;
+	// The access token of a refused sign-in, which the service still takes for the appeal. Empty once the session has ended.
+	std::string sessionToken;
 };
 
 void ShowLoginBanDialog(const OnlineBanDetails& ban);

@@ -47,6 +47,7 @@ public:
 private:
 	// Dispatches one packet of a peer by its channel byte, the same for every transport. TRUE when it stored a game packet.
 	Bool dispatchFrame(PlayerConnection& connection, const uint8_t* data, uint32_t len, int64_t arrivalMs);
+	Bool storeGamePacket(int64_t senderUserID, const uint8_t* data, size_t len, Bool bridged = FALSE);
 	Bool sendQueued();	///< Hands the queued packets to the peer connections.
 	Int countFreeInSlots() const;	///< The m_inBuffer slots that can take a packet.
 
@@ -54,6 +55,7 @@ private:
 	UnsignedInt m_nextSendFailLogMs = 0;
 	Int m_skippedSendFailLogs = 0;
 	OutgoingPacketState m_outPacketState[MAX_MESSAGES];
+	int m_outBridgeAttempt[MAX_MESSAGES];
 	// Track which incoming buffer slots are occupied (handles zero-length packets)
 	bool m_inBufferOccupied[MAX_MESSAGES];
 };

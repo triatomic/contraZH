@@ -31,6 +31,9 @@ class PathfindCell;
 class PathfindCellInfo
 {
 	friend class PathfindCell;
+#if defined(GENONLINE)
+	friend struct PathfindOpenTraits;
+#endif
 public:
 #if RETAIL_COMPATIBLE_PATHFINDING
 	static void forceCleanPathFindCellInfos();
@@ -82,6 +85,11 @@ protected:
 	// switch changes nothing in this tree.
 	UnsignedInt m_totalCost, m_costSoFar;	///< cost estimates for A* search
 
+#if defined(GENONLINE)
+	Int m_openHeapIndex;	///< slot in the open list heap, -1 when not on it
+	UnsignedInt m_openSeq;	///< open list insertion order, breaks priority ties like the old sorted list
+
+#endif
 	/// have to include cell's coordinates, since cells are often accessed via pointer only
 	ICoord2D m_pos;
 

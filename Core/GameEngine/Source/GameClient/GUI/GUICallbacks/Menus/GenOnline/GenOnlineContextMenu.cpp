@@ -58,7 +58,7 @@ Bool isDestructive(GameWindow *button)
 {
 	WinInstanceData *data = button->winGetInstanceData();
 	const AsciiString &name = data->m_decoratedNameString;
-	if (endsWith(name, ":ButtonDelete") || endsWith(name, ":ButtonReport") || endsWith(name, ":ButtonKick") || endsWith(name, ":ButtonMute") || endsWith(name, ":ButtonBan"))
+	if (endsWith(name, ":ButtonDelete") || endsWith(name, ":ButtonReport") || endsWith(name, ":ButtonWarn") || endsWith(name, ":ButtonKick") || endsWith(name, ":ButtonMute") || endsWith(name, ":ButtonBan"))
 	{
 		return TRUE;
 	}

@@ -14,7 +14,7 @@ namespace AdaptiveQualityTuning
 		double overFrameMs = 15.0;			// a frame missed its deadline when it took longer than this, or than the period of a lower fps cap
 		double stepDownOverFraction = 0.10;	// step down when this share of frames is over ...
 		int stepDownOverSeconds = 3;			// ... for this many counted seconds in a row
-		double stepDownP50Ms = 13.3;			// or when the median frame cost is above this ...
+		double stepDownP50Ms = 1000.0 / 60.0;	// or when the median frame cost is above this, or above a later frame deadline ...
 		int stepDownP50Seconds = 2;			// ... for this many counted seconds in a row
 		double cooldownSeconds = 3.0;		// wait after any step
 		double stepUpOverFraction = 0.02;	// step up needs fewer than this share of frames over ...
@@ -25,8 +25,8 @@ namespace AdaptiveQualityTuning
 		double stepUpAfterUpSeconds = 30.0;	// counted seconds measured at the new level before another step up
 		double stepUpUnlearnedP95Ms = 10.0;	// p95 limit for a step up when the saving of the level was never learned
 		double stepUpMaxSavingMs = 4.0;		// the most a learned saving counts against a step up, as a drop in load during the measurement inflates it
-		double stepUpRetrySeconds = 120.0;	// quiet seconds at a lowered level after which a step up is tried whatever the saving says
-		double stepUpRetryMaxSeconds = 600.0;	// a retry that bounced doubles the wait up to this
+		double stepUpRetrySeconds = 60.0;	// quiet seconds at a lowered level after which a step up is tried whatever the saving says
+		double stepUpRetryMaxSeconds = 180.0;	// a retry that bounced doubles the wait up to this
 		double maxSavingMs = 20.0;
 		double minUsefulSavingMs = 0.3;		// a level that saved less than this is skipped on the way down
 		double warmupSeconds = 10.0;			// seconds at the start of a match that do not count
@@ -67,11 +67,10 @@ namespace AdaptiveQualityTuning
 		return period > values().overFrameMs ? DEADLINE_CAP : DEADLINE_FLOOR;
 	}
 
-	// the median limit grows with a deadline that a fps cap or a synced display set above the floor, so a frame that keeps up never counts
+	// the median limit is the frame deadline that a fps cap or a synced display set, so a median that keeps up never counts
 	inline double stepDownP50LimitMs(double deadlineMs)
 	{
-		const double floor = values().overFrameMs;
-		return values().stepDownP50Ms * (deadlineMs > floor ? deadlineMs / floor : 1.0);
+		return (std::max)(deadlineMs, values().stepDownP50Ms);
 	}
 
 	// the median above which a step need not wait for the saving of the last one, scaled like the limit
@@ -178,8 +177,8 @@ public:
 		const bool headroom = m_deltaLearned[m_level] ? s.p95Ms + saving < values().stepUpP95Ms * scale : s.p95Ms < values().stepUpUnlearnedP95Ms * scale;
 		const bool calm = over < values().stepUpOverFraction && headroom;
 		m_calmSeconds = (calm && !wantDown && m_level > 0) ? m_calmSeconds + 1 : 0;
-		// quiet is weaker than calm: frames on time and no step down pending, whatever the learned saving says
-		const bool quiet = over < values().stepUpOverFraction && m_overStreak == 0 && m_p50Streak == 0;
+		// quiet is weaker than calm: no step down pending, whatever the learned saving and the late frames under the step down share say
+		const bool quiet = m_overStreak == 0 && m_p50Streak == 0;
 		m_quietSeconds = (quiet && !wantDown && m_level > 0) ? m_quietSeconds + 1 : 0;
 
 		if (now < m_cooldownUntil)

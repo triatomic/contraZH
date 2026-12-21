@@ -457,6 +457,7 @@ NetRunAheadMetricsCommandMsg::NetRunAheadMetricsCommandMsg() {
 	}
 	m_stallMs = 0;
 	m_screenshot = FALSE;
+	m_logicCapacity = 0;
 #endif
 	m_commandType = NETCOMMANDTYPE_RUNAHEADMETRICS;
 }

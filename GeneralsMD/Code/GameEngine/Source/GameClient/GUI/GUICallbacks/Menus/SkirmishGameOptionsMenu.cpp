@@ -874,7 +874,13 @@ void positionStartSpots( AsciiString mapName, GameWindow *buttonMapStartPosition
 
 		AsciiString waypointName;
 		Int i = 0;
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 20/12/2026 A map shows no more start markers than the screen has or the game offers slots, so a stale map cache or an 8 slot lobby leaves the extra ones hidden.
+		const Int shownSpots = GenOnlineStartSpotCount(mmd.m_numPlayers, GenOnlineStartSpotLimit());
+		for(; i < shownSpots && mmd.m_isMultiplayer; ++i )
+#else
 		for(; i < mmd.m_numPlayers && mmd.m_isMultiplayer; ++i )
+#endif
 		{
 			waypointName.format("Player_%d_Start", i+1); // start pos waypoints are 1-based
 			WaypointMap::iterator wmIt = mmd.m_waypoints.find(waypointName);
@@ -1634,13 +1640,16 @@ void SkirmishGameOptionsMenuInit( WindowLayout *layout, void *userData )
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 11/12/2026 The game has the slots of the layout the shell opened.
 	const Int layoutSlots = GenOnlineLayoutSlotCount(layout->getFilename().str());
-	TheSkirmishGameInfo->setSlotCount(layoutSlots);
 	s_skirmishLayout = layout;
 #endif
   Int localIP = TheSkirmishGameInfo->getSlot(0)->getIP();
 	TheSkirmishGameInfo->setLocalIP(localIP);
 
   TheSkirmishGameInfo->enterGame();
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 16/12/2026 The slot count is set after entering the game, whose reset sets it back to 8.
+	TheSkirmishGameInfo->setSlotCount(layoutSlots);
+#endif
 
   EnableSlotListUpdates(FALSE);
 	//initialize the gadgets

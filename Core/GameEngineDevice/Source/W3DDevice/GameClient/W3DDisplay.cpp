@@ -50,6 +50,9 @@ static void drawFramerateBar();
 #endif
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
+#if defined(GENONLINE)
+#include "GameClient/MapLighting.h"
+#endif
 #include "Common/PerfTimer.h"
 #include "Common/FileSystem.h"
 #include "Common/LocalFileSystem.h"
@@ -119,6 +122,9 @@ static void drawFramerateBar();
 #include "WW3D2/meshmatdesc.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rddesc.h"
+#if defined(GENONLINE)
+#include "W3DDevice/GameClient/GenOnlineW3DAssetFiles.h"
+#endif
 #include "WWLib/TARGA.h"
 
 #include "GameLogic/ScriptEngine.h"		// For TheScriptEngine - jkmcd
@@ -507,6 +513,55 @@ W3DDisplay::W3DDisplay()
 #endif
 }
 
+#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+static DWORD ImageFilterVertexShader = 0;
+static DWORD ImageFilterPixelShader = 0;
+static DWORD ImageFilterGrayPixelShader = 0;
+
+static void releaseImageFilter()
+{
+	Render2DClass::Set_Image_Filter_Shaders(0, 0, 0);
+	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+	if (device != nullptr)
+	{
+		DX8_DELETE_VERTEX_SHADER(device, ImageFilterVertexShader);
+		DX8_DELETE_PIXEL_SHADER(device, ImageFilterPixelShader);
+		DX8_DELETE_PIXEL_SHADER(device, ImageFilterGrayPixelShader);
+	}
+	ImageFilterVertexShader = 0;
+	ImageFilterPixelShader = 0;
+	ImageFilterGrayPixelShader = 0;
+}
+
+// CONTRA_IMAGEFILTER=0 keeps images bilinear
+static void loadImageFilter()
+{
+	const char *setting = getenv("CONTRA_IMAGEFILTER");
+	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
+	if ((setting != nullptr && atoi(setting) == 0) || caps == nullptr ||
+		caps->Get_Vertex_Shader_Major_Version() < 2 || caps->Get_Pixel_Shader_Major_Version() < 2)
+	{
+		return;
+	}
+
+	// The 2D vertex buffer keeps its FVF bound, so the declaration only has to be valid.
+	DWORD declaration[] =
+	{
+		D3DVSD_STREAM(0),
+		D3DVSD_REG(0, D3DVSDT_FLOAT3),
+		D3DVSD_END()
+	};
+	if (FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\uiimage.vso", declaration, 0, true, &ImageFilterVertexShader)) ||
+		FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\uiimage.pso", nullptr, 0, false, &ImageFilterPixelShader)) ||
+		FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\uiimagegray.pso", nullptr, 0, false, &ImageFilterGrayPixelShader)))
+	{
+		releaseImageFilter();
+		return;
+	}
+	Render2DClass::Set_Image_Filter_Shaders(ImageFilterVertexShader, ImageFilterPixelShader, ImageFilterGrayPixelShader);
+}
+#endif
+
 // W3DDisplay::~W3DDisplay ====================================================
 /** */
 //=============================================================================
@@ -552,6 +607,9 @@ W3DDisplay::~W3DDisplay()
 	}
 
 	releaseImageTextures();
+#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+	releaseImageFilter();
+#endif
 
 	// delete 2D renderer
 	if( m_2DRender )
@@ -725,6 +783,23 @@ static void fitCaptionedWindow( Int &xres, Int &yres )
 	yres = (Int)(yres * scale);
 }
 
+#if defined(GENONLINE)
+UnsignedInt W3DDisplay::getMaxAntiAliasLevel(Bool windowed)
+{
+	return DX8Wrapper::Get_GenOnline_Max_MSAA(windowed != FALSE);
+}
+
+UnsignedInt W3DDisplay::getMaxAnisotropy()
+{
+	return DX8Wrapper::Get_GenOnline_Max_Anisotropy();
+}
+
+Bool W3DDisplay::presentsThroughShader()
+{
+	return FALSE;
+}
+
+#endif
 /** Set resolution of display */
 //=============================================================================
 Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed )
@@ -982,6 +1057,9 @@ void W3DDisplay::init()
 
 	// init the Westwood math library
 	WWMath::Init();
+#if defined(GENONLINE)
+	GenOnlineRegisterW3DAssetFiles();
+#endif
 
 	if (!TheGlobalData->m_headless)
 	{
@@ -1189,6 +1267,9 @@ void W3DDisplay::init()
 			return;
 		}
 		WW3D::Set_Texture_Bitdepth(getBitDepth());
+#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+		loadImageFilter();
+#endif
 		clock.mark("render device");
 
 		// The recommendation needs the device, so -forceBenchmark only clears it and the device saves it here
@@ -3056,7 +3137,13 @@ void W3DDisplay::enableLetterBox(Bool enable)
 //=============================================================================
 void W3DDisplay::setTimeOfDay( TimeOfDay tod )
 {
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The object lights carry the local view's lighting adjustment.
+	const GlobalData::TerrainLighting *objectLighting = MapLightingObjects(tod);
+	const GlobalData::TerrainLighting *ol=&objectLighting[0];
+#else
 	const GlobalData::TerrainLighting *ol=&TheGlobalData->m_terrainObjectsLighting[tod][0];
+#endif
 
 	if( m_3DScene )
 	{
@@ -3067,7 +3154,11 @@ void W3DDisplay::setTimeOfDay( TimeOfDay tod )
 	{
 		if( m_myLight[i] )
 		{
+#if defined(GENONLINE)
+			ol=&objectLighting[i];
+#else
 			ol=&TheGlobalData->m_terrainObjectsLighting[tod][i];
+#endif
 
 			m_myLight[i]->Set_Ambient( Vector3( 0.0f, 0.0f, 0.0f ) );
 			m_myLight[i]->Set_Diffuse( Vector3(ol->diffuse.red, ol->diffuse.green, ol->diffuse.blue ) );
@@ -3601,13 +3692,19 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 	const Bool stretchedY = endY - startY != imageHeight;
 	const Int texelsU = rotated ? imageHeight : imageWidth;
 	const Int texelsV = rotated ? imageWidth : imageHeight;
-	if ((rotated ? stretchedY : stretchedX) && texelsU > 1)
+#if RTS_ZEROHOUR
+	// The image filter clamps its taps to the rect itself, so the inset would only crop the image
+	const Bool inset = !Render2DClass::Image_Filter_Active();
+#else
+	const Bool inset = TRUE;
+#endif
+	if (inset && (rotated ? stretchedY : stretchedX) && texelsU > 1)
 	{
 		const Real insetU = 0.5f * uv_rect.Width() / (Real)texelsU;
 		uv_rect.Left += insetU;
 		uv_rect.Right -= insetU;
 	}
-	if ((rotated ? stretchedX : stretchedY) && texelsV > 1)
+	if (inset && (rotated ? stretchedX : stretchedY) && texelsV > 1)
 	{
 		const Real insetV = 0.5f * uv_rect.Height() / (Real)texelsV;
 		uv_rect.Top += insetV;
@@ -3694,6 +3791,11 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 		}
 	}
 
+#if RTS_ZEROHOUR
+	// The filter's taps stay inside the image's whole rect, whatever clipping or the inset leave of it
+	const RectClass image_rect(uv->lo.x, uv->lo.y, uv->hi.x, uv->hi.y);
+
+#endif
 	// if rotated 90 degrees clockwise we have to adjust the uv coords
 #if defined(GENONLINE)
 	if( rotated )
@@ -3709,6 +3811,12 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 												 Vector2( uv_rect.Left, uv_rect.Top),
 												 Vector2( uv_rect.Right, uv_rect.Bottom ),
 												 color );
+#if RTS_ZEROHOUR
+		if (tex != nullptr)
+		{
+			m_2DRender->Add_Image_Rect(image_rect);
+		}
+#endif
 
 		m_2DRender->Add_Tri( Vector2( screen_rect.Right, screen_rect.Bottom ),
 												 Vector2( screen_rect.Right, screen_rect.Top ),
@@ -3726,6 +3834,12 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 		m_2DRender->Add_Quad( screen_rect, uv_rect, color );
 
 	}
+#if RTS_ZEROHOUR
+	if (tex != nullptr)
+	{
+		m_2DRender->Add_Image_Rect(image_rect);
+	}
+#endif
 
 	if (!m_isBatching)
 	{
@@ -3867,7 +3981,15 @@ void W3DDisplay::setClipRegion( IRegion2D *region )
 */
 void W3DDisplay::clearShroud()
 {
+#if defined(GENONLINE)
+	// The rewritten cells must not fade in
+	if (TheTerrainRenderObject && TheTerrainRenderObject->getShroud())
+	{
+		TheTerrainRenderObject->getShroud()->requestFogSnap();
+	}
+#else
 	// nothing
+#endif
 }
 
 //=============================================================================

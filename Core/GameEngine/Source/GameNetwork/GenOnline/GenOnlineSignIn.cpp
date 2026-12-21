@@ -24,6 +24,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <bcrypt.h>
+#include "GameNetwork/GenOnline/Provider/GenOnlinePluginPlatform.h"
 #include <shellapi.h>
 #else
 #include <winsock.h>
@@ -117,7 +118,13 @@ std::vector<uint8_t> Sha256(const std::string& data)
 #if !defined(_WIN32)
 	SHA256(reinterpret_cast<const unsigned char*>(data.data()), data.size(), digest.data());
 #else
-	if (!BCRYPT_SUCCESS(BCryptHash(BCRYPT_SHA256_ALG_HANDLE, nullptr, 0, (PUCHAR)data.data(), static_cast<ULONG>(data.size()), digest.data(), static_cast<ULONG>(digest.size()))))
+	// BCryptHash needs Windows 10, the platform hash runs on Windows 7.
+	std::array<uint8_t, 32> hash;
+	if (GenOnlinePluginPlatform::ComputeSha256OfData(data.data(), data.size(), hash))
+	{
+		digest.assign(hash.begin(), hash.end());
+	}
+	else
 	{
 		digest.clear();
 	}
@@ -305,6 +312,18 @@ void GenOnlineSignIn::Start(const std::string& origin, DoneFn done, bool promptL
 		});
 }
 
+void GenOnlineSignIn::StartOnDevice(const std::string& origin, DeviceCodeFn codeReady, DoneFn done)
+{
+	Cancel();
+	const int attempt = m_attempt;
+	m_done = done;
+	m_viaBrowser = false;
+	WithDiscovery(origin, attempt, [this, attempt, codeReady]()
+		{
+			RequestDeviceCode(attempt, codeReady);
+		});
+}
+
 void GenOnlineSignIn::Refresh(const std::string& origin, const std::string& refreshToken, DoneFn done)
 {
 	Cancel();
@@ -365,10 +384,15 @@ void GenOnlineSignIn::Cancel()
 	m_browserDeadline = -1;
 	m_state.clear();
 	m_codeVerifier.clear();
+	m_deviceCode.clear();
+	m_deviceNextPoll = -1;
+	m_deviceDeadline = -1;
+	m_devicePollInFlight = false;
 }
 
 void GenOnlineSignIn::Tick()
 {
+	TickDevice();
 	if (m_listener == nullptr)
 	{
 		return;
@@ -416,32 +440,45 @@ void GenOnlineSignIn::WithDiscovery(const std::string& origin, int attempt, std:
 		return;
 	}
 
-	const std::string url = ServiceConnection::SignInDiscoveryURL(origin);
+	Discover(origin, ServiceConnection::SignInHosts(origin), 0, attempt, next);
+}
+
+void GenOnlineSignIn::Discover(const std::string& origin, const std::vector<std::string>& hosts, size_t index, int attempt, std::function<void()> next)
+{
+	const std::string host = hosts[index];
+	const std::string url = ServiceConnection::SignInDiscoveryURL(host);
 	std::map<std::string, std::string> headers;
 	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendGETRequest(url.c_str(), EIPProtocolVersion::DONT_CARE, headers,
-		[this, attempt, origin, next](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+		[this, attempt, origin, hosts, index, host, next](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
 		{
 			if (attempt != m_attempt)
 			{
 				return;
 			}
 			Result result;
+			const std::string issuer = ServiceConnection::SignInIssuer(origin);
+			OpenIdConfiguration configuration;
 			if (!bSuccess || statusCode != 200)
 			{
-				result.error = "the discovery document answered " + std::to_string(statusCode);
-				Finish(attempt, result);
-				return;
+				result.error = "the discovery document on " + host + " answered " + std::to_string(statusCode);
 			}
-			OpenIdConfiguration configuration;
-			const std::string issuer = ServiceConnection::SignInIssuer(origin);
-			if (!ParseOpenIdConfiguration(strBody, issuer, issuer, configuration, result.error))
+			else if (ParseOpenIdConfiguration(strBody, issuer, issuer, configuration, result.error))
 			{
-				Finish(attempt, result);
+				// Only the game calls through the base that answered, the browser keeps the issuer host where the providers send the player back.
+				configuration.token_endpoint = ServiceConnection::ThroughSignInHost(configuration.token_endpoint, issuer, host);
+				configuration.revocation_endpoint = ServiceConnection::ThroughSignInHost(configuration.revocation_endpoint, issuer, host);
+				configuration.device_authorization_endpoint = ServiceConnection::ThroughSignInHost(configuration.device_authorization_endpoint, issuer, host);
+				m_discovery = configuration;
+				m_discoveredOrigin = origin;
+				next();
 				return;
 			}
-			m_discovery = configuration;
-			m_discoveredOrigin = origin;
-			next();
+			if (index + 1 < hosts.size())
+			{
+				Discover(origin, hosts, index + 1, attempt, next);
+				return;
+			}
+			Finish(attempt, result);
 		});
 }
 
@@ -503,6 +540,137 @@ void GenOnlineSignIn::OpenBrowser(int attempt)
 #else
 	ShellExecuteA(NULL, "open", url.c_str(), NULL, NULL, SW_SHOWNORMAL);
 #endif
+}
+
+void GenOnlineSignIn::RequestDeviceCode(int attempt, DeviceCodeFn codeReady)
+{
+	if (attempt != m_attempt)
+	{
+		return;
+	}
+	if (m_discovery.device_authorization_endpoint.empty())
+	{
+		Result result;
+		result.outcome = Outcome::Unsupported;
+		result.error = "the server offers no sign-in on another device";
+		Finish(attempt, result);
+		return;
+	}
+	std::map<std::string, std::string> headers;
+	headers["Content-Type"] = "application/x-www-form-urlencoded";
+	const std::string body = EncodeForm(DeviceAuthorizationForm(GENONLINE_CLIENT_ID));
+	const std::string origin = m_discoveredOrigin;
+	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendPOSTRequest(m_discovery.device_authorization_endpoint.c_str(), EIPProtocolVersion::DONT_CARE, headers, body.c_str(),
+		[this, attempt, codeReady, origin](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+		{
+			if (attempt != m_attempt)
+			{
+				return;
+			}
+			Result result;
+			DeviceAuthorization authorization;
+			if (!bSuccess || statusCode != 200)
+			{
+				OAuthError error;
+				try
+				{
+					error = nlohmann::json::parse(strBody).get<OAuthError>();
+				}
+				catch (const std::exception&)
+				{
+				}
+				// A client the server has not allowed the grant for answers unauthorized_client.
+				result.outcome = error.error == "unauthorized_client" || error.error == "unsupported_grant_type" ? Outcome::Unsupported : Outcome::Failed;
+				result.error = "the device authorization endpoint answered " + std::to_string(statusCode) + (error.error.empty() ? std::string() : " " + error.error);
+				Finish(attempt, result);
+				return;
+			}
+			if (!ParseDeviceAuthorization(strBody, origin, authorization, result.error))
+			{
+				Finish(attempt, result);
+				return;
+			}
+			m_deviceCode = authorization.device_code;
+			m_deviceIntervalSeconds = authorization.interval;
+			m_deviceDeadline = SignInNowMs() + authorization.expires_in * 1000;
+			m_deviceNextPoll = SignInNowMs() + m_deviceIntervalSeconds * 1000;
+			m_devicePollInFlight = false;
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[SignIn] Waiting for the sign-in on another device, polling every %d s for %lld s", m_deviceIntervalSeconds, (long long)authorization.expires_in);
+
+			DeviceCode code;
+			code.userCode = authorization.user_code;
+			code.verificationUri = authorization.verification_uri;
+			code.verificationUriComplete = authorization.verification_uri_complete.empty() ? authorization.verification_uri : authorization.verification_uri_complete;
+			code.expiresInSeconds = authorization.expires_in;
+			if (codeReady != nullptr)
+			{
+				codeReady(code);
+			}
+		}, nullptr, -1, true);
+}
+
+void GenOnlineSignIn::TickDevice()
+{
+	if (m_deviceNextPoll == -1 || m_devicePollInFlight)
+	{
+		return;
+	}
+	const int attempt = m_attempt;
+	const int64_t now = SignInNowMs();
+	if (now >= m_deviceDeadline)
+	{
+		Result result;
+		result.outcome = Outcome::Expired;
+		result.error = "the code for the other device ran out";
+		Finish(attempt, result);
+		return;
+	}
+	if (now >= m_deviceNextPoll)
+	{
+		PollDevice(attempt);
+	}
+}
+
+void GenOnlineSignIn::PollDevice(int attempt)
+{
+	m_devicePollInFlight = true;
+	std::map<std::string, std::string> headers;
+	headers["Content-Type"] = "application/x-www-form-urlencoded";
+	const std::string body = EncodeForm(DeviceCodeTokenForm(GENONLINE_CLIENT_ID, m_deviceCode));
+	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendPOSTRequest(m_discovery.token_endpoint.c_str(), EIPProtocolVersion::DONT_CARE, headers, body.c_str(),
+		[this, attempt](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+		{
+			if (attempt != m_attempt)
+			{
+				return;
+			}
+			m_devicePollInFlight = false;
+			const DevicePollResult poll = DecideDevicePoll(bSuccess, statusCode, strBody);
+			Result result;
+			result.error = poll.error;
+			switch (poll.action)
+			{
+			case DevicePollAction::Wait:
+			case DevicePollAction::SlowDown:
+				m_deviceIntervalSeconds = NextDeviceInterval(m_deviceIntervalSeconds, poll.action);
+				m_deviceNextPoll = SignInNowMs() + m_deviceIntervalSeconds * 1000;
+				return;
+			case DevicePollAction::Succeeded:
+				result.outcome = Outcome::Succeeded;
+				result.tokens = poll.tokens;
+				break;
+			case DevicePollAction::Denied:
+				result.outcome = Outcome::Denied;
+				break;
+			case DevicePollAction::Expired:
+				result.outcome = Outcome::Expired;
+				break;
+			case DevicePollAction::Failed:
+				result.outcome = Outcome::Failed;
+				break;
+			}
+			Finish(attempt, result);
+		}, nullptr, -1, true);
 }
 
 void GenOnlineSignIn::ExchangeCode(const std::string& code, int attempt)
@@ -580,6 +748,10 @@ void GenOnlineSignIn::Finish(int attempt, const Result& result)
 	m_browserDeadline = -1;
 	m_codeVerifier.clear();
 	m_state.clear();
+	m_deviceCode.clear();
+	m_deviceNextPoll = -1;
+	m_deviceDeadline = -1;
+	m_devicePollInFlight = false;
 	DoneFn done = m_done;
 	m_done = nullptr;
 	if (result.outcome != Outcome::Succeeded)

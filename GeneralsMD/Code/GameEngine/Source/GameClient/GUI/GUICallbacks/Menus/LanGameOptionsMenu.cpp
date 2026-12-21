@@ -513,6 +513,15 @@ void LANEnableStartButton(Bool enabled)
 	buttonSelectMap->winEnable(enabled);
 }
 
+#if defined(GENONLINE)
+// GenOnline @feature arcticdolphin 20/12/2026 A player who left the last LAN game as an observer starts the next game as an observer again when that game allows observers.
+static Bool savedObserver(LANPreferences &pref)
+{
+	LANPreferences::const_iterator saved = pref.find("PlayerTemplate");
+	return saved != pref.end() && atoi(saved->second.str()) == PLAYERTEMPLATE_OBSERVER;
+}
+
+#endif
 static void handleColorSelection(int index)
 {
 	GameWindow *combo = comboBoxColor[index];
@@ -1399,6 +1408,15 @@ void LanGameOptionsMenuInit( WindowLayout *layout, void *userData )
 		LANPreferences pref;
 		slot->setColor( pref.getPreferredColor() );
 		slot->setPlayerTemplate( pref.getPreferredFaction() );
+#if defined(GENONLINE)
+		if (game->getAllowObservers() && savedObserver(pref))
+		{
+			slot->setPlayerTemplate(PLAYERTEMPLATE_OBSERVER);
+			slot->setColor(-1);
+			slot->setStartPos(-1);
+			slot->setTeamNumber(-1);
+		}
+#endif
 		slot->setNATBehavior(FirewallHelperClass::FIREWALL_TYPE_SIMPLE);
 		AsciiString mapName = pref.getPreferredMap();
 		const MapMetaData *mapData = TheMapCache->findMap(mapName);
@@ -1445,6 +1463,19 @@ void LanGameOptionsMenuInit( WindowLayout *layout, void *userData )
 		TheLAN->GetMyGame()->setMapCRC( TheLAN->GetMyGame()->getMapCRC() );		// force a recheck
 		TheLAN->GetMyGame()->setMapSize( TheLAN->GetMyGame()->getMapSize() ); // of if we have the map
 		TheLAN->RequestHasMap();
+#if defined(GENONLINE)
+		{
+			LANPreferences pref;
+			LANGameInfo *game = TheLAN->GetMyGame();
+			const Int localNum = game->getLocalSlotNum();
+			if (localNum >= 0 && game->getAllowObservers() && game->getLANSlot(localNum)->getPlayerTemplate() != PLAYERTEMPLATE_OBSERVER && savedObserver(pref))
+			{
+				AsciiString options;
+				options.format("PlayerTemplate=%d", PLAYERTEMPLATE_OBSERVER);
+				TheLAN->RequestGameOptions(options, true);
+			}
+		}
+#endif
 		lanUpdateSlotList();
 		updateGameOptions();
 	}

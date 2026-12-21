@@ -208,6 +208,10 @@ void LANAPI::OnHasMap( UnsignedInt playerIP, Bool status )
 void LANAPI::OnGameStartTimer( Int seconds )
 {
 	m_lastStartTimerHeard = timeGetTime();
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 20/12/2026 A client notes the start timer so the own fields stay locked until the countdown ends.
+	m_startTimerHeard = timeGetTime();
+#endif
 	UnicodeString text;
 	if (seconds == 1)
 		text.format(TheGameText->fetch("LAN:GameStartTimerSingular"), seconds);

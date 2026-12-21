@@ -321,19 +321,32 @@ void ZoneBlock::flattenZones(zoneStorageType* zoneArray, zoneStorageType* zoneHi
 	}
 #if 1
 
+#if defined(GENONLINE)
+	// Same results as resolveZones' full scans, see PathfindZoneRelabel.h.
+	static PathfindZoneRelabel<zoneStorageType> relabel;
+	relabel.build(zoneArray, sizeOfZones, sizeOfZones);
+#endif
 	for (i = 0; i < sizeOfZones; i++)
 	{
 		Int zone1 = zoneArray[i];
 		Int zone2 = zoneHierarchical[i];
 		if (zone1 != zone2)
 		{
+#if defined(GENONLINE)
+			relabel.resolve(zone1, zone2, zoneArray);
+#else
 			resolveZones(zone1, zone2, zoneArray, sizeOfZones);
+#endif
 		}
 	}
 #endif
 }
 
+#if defined(GENONLINE)
+void ZoneBlock::applyZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, PathfindZoneRelabel<zoneStorageType>& relabel)
+#else
 void ZoneBlock::applyZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, Int sizeOfZE)
+#endif
 {
 	DEBUG_ASSERTCRASH(sourceCell.getZone() != 0, ("Unset source zone."));
 	Int srcZone = zoneEquivalency[sourceCell.getZone()];
@@ -348,7 +361,11 @@ void ZoneBlock::applyZone(PathfindCell& targetCell, const PathfindCell& sourceCe
 	{
 		return;    // already match.
 	}
+#if defined(GENONLINE)
+	relabel.resolve(srcZone, targetZone, zoneEquivalency);
+#else
 	resolveZones(srcZone, targetZone, zoneEquivalency, sizeOfZE);
+#endif
 }
 
 void ZoneBlock::applyBlockZone(PathfindCell& targetCell, const PathfindCell& sourceCell, zoneStorageType* zoneEquivalency, Int firstZone, Int sizeOfZE)

@@ -127,6 +127,9 @@ struct FindPositionOptions
 	FindPositionOptions()
 	{
 		flags									= FPF_NONE;
+#if defined(GENONLINE)
+		ignoreKindOfMask      = KINDOFMASK_NONE;
+#endif
 		minRadius							= 0.0f;
 		maxRadius							= 0.0f;
 		startAngle						= RANDOM_START_ANGLE;
@@ -137,6 +140,9 @@ struct FindPositionOptions
 		relationshipObject		= nullptr;
 	};
 	FindPositionFlags flags;					///< flags for finding the legal position
+#if defined(GENONLINE)
+	KindOfMaskType ignoreKindOfMask;  ///< types of objects to ignore
+#endif
 	Real minRadius;										///< min radius to search around
 	Real maxRadius;										///< max radius to search around
 	Real startAngle;									///< use this angle to start the search at
@@ -361,7 +367,11 @@ public:
 	#endif
 
 	// intended only for CellAndObjectIntersection.
+#if defined(GENONLINE)
+	void friend_addToCellList(CellAndObjectIntersection *coi, Int moduleSlot);
+#else
 	void friend_addToCellList(CellAndObjectIntersection *coi);
+#endif
 
 	// intended only for CellAndObjectIntersection.
 	void friend_removeFromCellList(CellAndObjectIntersection *coi);
@@ -397,6 +407,9 @@ private:
 	Int													m_coiInUseCount;					///< number of COIs that are actually in use
 	CellAndObjectIntersection		*m_coiArray;							///< The array of COIs
 	Int													m_doneFlag;
+#if defined(GENONLINE)
+	Int													m_slot;										///< index into the partition manager's slot tables, -1 if none
+#endif
 	DirtyStatus									m_dirtyStatus;
 	ObjectShroudStatus					m_shroudedness[MAX_PLAYER_COUNT];
 	ObjectShroudStatus					m_shroudednessPrevious[MAX_PLAYER_COUNT];	///<previous frames value of m_shroudedness
@@ -560,6 +573,9 @@ public:
 	// (note, if we ever use other bits in this, smarten this up...)
 	Int friend_getDoneFlag() { return m_doneFlag; }
 	void friend_setDoneFlag(Int i) { m_doneFlag = i; }
+#if defined(GENONLINE)
+	Int friend_getSlot();	///< allocated on first use.
+#endif
 
 	Bool isInListDirtyModules(PartitionData* const* pListHead) const
 	{
@@ -1241,10 +1257,37 @@ class PartitionManager : public SubsystemInterface, public Snapshot
 private:
 
 #ifdef FASTER_GCO
+#if defined(GENONLINE)
+	// A row of cell offsets, x0..x1 inclusive.
+	struct CellSpan
+	{
+		Int y;
+		Int x0;
+		Int x1;
+	};
+	typedef std::vector<CellSpan>		SpanVec;
+	typedef std::vector<SpanVec>		RadiusVec;
+#else
 	typedef std::vector<ICoord2D>		OffsetVec;
 	typedef std::vector<OffsetVec>	RadiusVec;
 #endif
+#endif
 
+#if defined(GENONLINE)
+	// Contiguous copy of a cell's COI list, oldest first. The COI list itself is newest first.
+	struct CellEntry
+	{
+		Int moduleSlot;										///< index into m_slotModule and m_slotDoneFlag
+		CellAndObjectIntersection* coi;		///< the COI this entry mirrors
+	};
+	struct CellEntryList
+	{
+		CellEntry* entries;
+		UnsignedShort count;
+		UnsignedShort capacity;
+	};
+
+#endif
 	PartitionData		*m_moduleList;		///< master partition module list
 
 	Region3D				m_worldExtents;		///< should be same as TheTerrainLogic->getExtents()
@@ -1254,6 +1297,12 @@ private:
 	Int							m_cellCountY;			///< number of cells, y
 	Int							m_totalCellCount;	///< x * y
 	PartitionCell*	m_cells;					///< array of cells
+#if defined(GENONLINE)
+	std::vector<CellEntryList>	m_cellEntries;	///< per-cell entry lists, parallel to m_cells
+	std::vector<PartitionData*>	m_slotModule;		///< module owning each slot, null if free
+	std::vector<Int>						m_slotDoneFlag;	///< per-slot visited marker for getClosestObjects
+	std::vector<Int>						m_freeSlots;
+#endif
 	PartitionData*	m_dirtyModules;
 	Bool						m_updatedSinceLastReset;	///< Used to force a return of OBJECTSHROUD_INVALID before update has been called.
 
@@ -1351,6 +1400,16 @@ public:
 	PartitionCell *getCellAt(Int x, Int y);
 	const PartitionCell *getCellAt(Int x, Int y) const;
 
+#if defined(GENONLINE)
+	/// to be used only by PartitionCell when a COI is added to or removed from its list.
+	void friend_addCellEntry(Int x, Int y, Int moduleSlot, CellAndObjectIntersection* coi);
+	void friend_removeCellEntry(Int x, Int y, CellAndObjectIntersection* coi);
+
+	/// to be used only by PartitionData.
+	Int friend_allocModuleSlot(PartitionData* module);
+	void friend_releaseModuleSlot(Int slot);
+
+#endif
 	/// A convenience function to reveal shroud at some location
 	// Queuing does not give you control of the timestamp to enforce the queue.  I own the delay, you don't.
 	void doShroudReveal( Real centerX, Real centerY, Real radius, PlayerMaskType playerMask);

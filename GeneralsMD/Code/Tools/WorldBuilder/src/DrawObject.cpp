@@ -3693,22 +3693,41 @@ if (_skip_drawobject_render) {
 				}
 	
 			}	else {
+#if defined(GENONLINE)
+				Bool addedLines = false;
+#endif
 				// MLL C&C3
 				if (pMapObj->isSelected()) {
 					if (doArrow && m_drawBoundingBoxes) {
+#if defined(GENONLINE)
+						addedLines = true;
+#else
 						linesToRender = true;
+#endif
 						updateVBWithBoundingBox(pMapObj, &rinfo.Camera);
 					}
 					if (doArrow && m_drawSightRanges) {
+#if defined(GENONLINE)
+						addedLines = true;
+#else
 						linesToRender = true;
+#endif
 						updateVBWithSightRange(pMapObj, &rinfo.Camera);
 					}
 					if (doArrow && m_drawWeaponRanges) {
+#if defined(GENONLINE)
+						addedLines = true;
+#else
 						linesToRender = true;
+#endif
 						updateVBWithWeaponRange(pMapObj, &rinfo.Camera);
 					}
 					if (doArrow && m_drawSoundRanges) {
+#if defined(GENONLINE)
+						addedLines = true;
+#else
 						linesToRender = true;
+#endif
 						updateVBWithSoundRanges(pMapObj, &rinfo.Camera); 
 					}
 				} 
@@ -3716,14 +3735,33 @@ if (_skip_drawobject_render) {
 				// see every sound Listen To Map currently has audible, not just the selected one.
 				// isListenSoundPlaying is false for everything unless a listen mode is running.
 				if (pPlayingSoundView && pPlayingSoundView->isListenSoundPlaying(pMapObj)) {
+#if defined(GENONLINE)
+					addedLines = true;
+#else
 					linesToRender = true;
+#endif
 					updateVBWithSoundRanges(pMapObj, &rinfo.Camera);
 				}
 				// Force draw arrow triggering test art highlight by mistake
 				if (doArrow && m_drawTestArtHighlight && !m_forceDrawArrow) {
+#if defined(GENONLINE)
+					addedLines = true;
+#else
 					linesToRender = true;
+#endif
 					updateVBWithTestArtHighlight(pMapObj, &rinfo.Camera);
 				}
+#if defined(GENONLINE)
+				if (addedLines) {
+					linesToRender = true;
+					// TheSuperHackers @fix arcticdolphin 20/12/2026 Restore the marker state, since adding lines can flush the line renderer.
+					Renderer::Set_Material(m_vertexMaterialClass);
+					Renderer::Set_Shader(m_shaderClass);
+					Renderer::Set_Texture(0, nullptr);
+					Renderer::Set_Index_Buffer(m_indexBuffer,0);
+				}
+
+#endif
 				if (!m_drawObjects && !pMapObj->isSelected()) {
 					continue;
 				}

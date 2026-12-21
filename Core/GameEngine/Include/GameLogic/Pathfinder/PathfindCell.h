@@ -19,9 +19,18 @@
 #pragma once
 
 #include "PathfindCellInfo.h"
+#if defined(GENONLINE)
+#include "PathfindOpenHeap.h"
+#endif
 
 class Object;
+#if defined(GENONLINE)
+class PathfindCell;
+#endif
 class PathfindCellList;
+#if defined(GENONLINE)
+struct PathfindOpenTraits;
+#endif
 
 typedef UnsignedShort zoneStorageType;
 
@@ -29,6 +38,15 @@ typedef UnsignedShort zoneStorageType;
 #undef RETAIL_COMPATIBLE_PATHFINDING_ALLOCATION
 #endif
 
+#if defined(GENONLINE)
+#if RETAIL_COMPATIBLE_PATHFINDING
+typedef PathfindCellList PathfindOpenList;
+#else
+// The A* open list: a heap with the pop order of the sorted list it replaced, see PathfindOpenHeap.h.
+typedef PathfindOpenHeap<PathfindCell, PathfindOpenTraits> PathfindOpenList;
+#endif
+
+#endif
 /**
  * This represents one cell in the pathfinding grid.
  * These cells categorize the world into idealized cellular states,
@@ -89,6 +107,21 @@ public:
 
 	UnsignedInt costSoFar( PathfindCell *parent );
 
+#if defined(GENONLINE)
+#if RETAIL_COMPATIBLE_PATHFINDING
+	// Forward insertion sort that is 100% retail compatible
+	void forwardInsertionSortRetailCompatible(PathfindCellList& list);
+
+	// Forward insertion sort, in ascending cost order
+	void forwardInsertionSort(PathfindCellList& list);
+
+	// Reverse insertion sort, in ascending cost order
+	void reverseInsertionSort(PathfindCellList& list);
+#endif
+
+	/// put self on "open" list in ascending cost order
+	void putOnSortedOpenList( PathfindOpenList &list );
+#else
 #if RETAIL_COMPATIBLE_PATHFINDING
 	// Forward insertion sort with the retail crash guards; its order matches retail in vanilla Generals only
 	void forwardInsertionSortRetailCompatible(PathfindCellList& list, Bool breakTies);
@@ -102,9 +135,14 @@ public:
 
 	/// put self on "open" list in ascending cost order; pass breakTies false when total cost is not cost so far plus an estimate
 	void putOnSortedOpenList( PathfindCellList &list, Bool breakTies = true );
+#endif
 
 	/// remove self from "open" list
+#if defined(GENONLINE)
+	void removeFromOpenList( PathfindOpenList &list );
+#else
 	void removeFromOpenList( PathfindCellList &list );
+#endif
 
 	/// put self on "closed" list, return new list
 	void putOnClosedList( PathfindCellList &list );
@@ -115,8 +153,13 @@ public:
 	/// remove all cells from closed list.
 	static Int releaseClosedList( PathfindCellList &list );
 
+#if defined(GENONLINE)
+	/// remove all cells from open list.
+	static Int releaseOpenList( PathfindOpenList &list );
+#else
 	/// remove all cells from closed list.
 	static Int releaseOpenList( PathfindCellList &list );
+#endif
 
 	PathfindCell *getNextOpen() {return m_info->m_nextOpen?m_info->m_nextOpen->m_cell: nullptr;}
 	PathfindCell *getPrevOpen() {return m_info->m_prevOpen?m_info->m_prevOpen->m_cell: nullptr;}
@@ -192,6 +235,8 @@ private:
 	static Int octileDistance( PathfindCell *start, PathfindCell *finish );
 
 #if defined(GENONLINE)
+	friend struct PathfindOpenTraits;
+
 	// TheSuperHackers @fix Mauller 20/11/2026 Prefer greater cost-so-far when total path costs are tied.
 	// Equal total and cost-so-far values retain insertion order.
 	static Bool hasHigherPriority(const PathfindCellInfo* a, const PathfindCellInfo* b)
@@ -228,3 +273,13 @@ private:
 };
 
 typedef PathfindCell *PathfindCellP;
+#if defined(GENONLINE)
+
+// Open list heap access to a cell's search info (cells on the open list always have one).
+struct PathfindOpenTraits
+{
+	static Bool higherPriority(const PathfindCell *a, const PathfindCell *b) { return PathfindCell::hasHigherPriority(a->m_info, b->m_info); }
+	static UnsignedInt &seq(PathfindCell *c) { return c->m_info->m_openSeq; }
+	static Int &index(PathfindCell *c) { return c->m_info->m_openHeapIndex; }
+};
+#endif

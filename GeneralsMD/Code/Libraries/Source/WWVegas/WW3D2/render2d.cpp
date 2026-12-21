@@ -59,6 +59,9 @@
 #include "statistics.h"
 
 RectClass							Render2DClass::ScreenResolution( 0,0,0,0 );
+unsigned long						Render2DClass::ImageVertexShader = 0;
+unsigned long						Render2DClass::ImagePixelShader = 0;
+unsigned long						Render2DClass::ImageGrayPixelShader = 0;
 
 
 /*
@@ -119,8 +122,26 @@ void	Render2DClass::Reset()
 	UVCoordinates.Reset_Active();
 	Colors.Reset_Active();
 	Indices.Reset_Active();
+	ImageRects.Reset_Active();
 
 	Update_Bias(); // Keep the bias updated
+}
+
+void Render2DClass::Set_Image_Filter_Shaders( unsigned long vertex_shader, unsigned long pixel_shader, unsigned long gray_pixel_shader )
+{
+	ImageVertexShader = vertex_shader;
+	ImagePixelShader = pixel_shader;
+	ImageGrayPixelShader = gray_pixel_shader;
+}
+
+void Render2DClass::Add_Image_Rect( const RectClass & uv )
+{
+	// Flipped images, such as the radar's, give their corners in reverse
+	const Vector4 rect( WWMath::Min( uv.Left, uv.Right ), WWMath::Min( uv.Top, uv.Bottom ),
+		WWMath::Max( uv.Left, uv.Right ), WWMath::Max( uv.Top, uv.Bottom ) );
+	while ( ImageRects.Count() < Vertices.Count() ) {
+		ImageRects.Add( rect );
+	}
 }
 
 void Render2DClass::Set_Texture(TextureClass* tex)
@@ -372,11 +393,6 @@ void	Render2DClass::Internal_Add_Quad_HColors( unsigned long color1, unsigned lo
 
 
 #if defined(GENONLINE)
-static const int QUAD_VERTEX_COUNT = 4;
-static const int QUAD_INDEX_COUNT = 6;
-static const int TRI_VERTEX_COUNT = 3;
-static const int TRI_INDEX_COUNT = 3;
-
 // TheSuperHackers @fix arcticdolphin 12/10/2026 Render and reset when the next primitive would overflow the dynamic buffers.
 void	Render2DClass::Internal_Flush_If_Full( int vertex_count, int index_count )
 #else
@@ -391,9 +407,9 @@ void	Render2DClass::Internal_Add_Quad_Indicies( int start_vert_index, bool backf
 	}
 }
 
-void	Render2DClass::Internal_Add_Quad_Indicies( bool backfaced )
+void	Render2DClass::Internal_Add_Quad_Indices( bool backfaced )
 {
-	Internal_Flush_If_Full( QUAD_VERTEX_COUNT, QUAD_INDEX_COUNT );
+	Internal_Flush_If_Full( 4, 6 );
 
 	int start_vert_index = Vertices.Count();
 
@@ -436,7 +452,7 @@ void	Render2DClass::Internal_Add_Quad_Indicies( bool backfaced )
 void	Render2DClass::Add_Quad( const Vector2 & v0, const Vector2 & v1, const Vector2 & v2, const Vector2 & v3, const RectClass & uv, unsigned long color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -448,7 +464,7 @@ void	Render2DClass::Add_Quad( const Vector2 & v0, const Vector2 & v1, const Vect
 void	Render2DClass::Add_Quad_Backfaced( const Vector2 & v0, const Vector2 & v1, const Vector2 & v2, const Vector2 & v3, const RectClass & uv, unsigned long color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies( true );
+	Internal_Add_Quad_Indices( true );
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count(), true );
 #endif
@@ -460,7 +476,7 @@ void	Render2DClass::Add_Quad_Backfaced( const Vector2 & v0, const Vector2 & v1, 
 void	Render2DClass::Add_Quad_VGradient( const Vector2 & v0, const Vector2 & v1, const Vector2 & v2, const Vector2 & v3, const RectClass & uv, unsigned long top_color, unsigned long bottom_color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -472,7 +488,7 @@ void	Render2DClass::Add_Quad_VGradient( const Vector2 & v0, const Vector2 & v1, 
 void	Render2DClass::Add_Quad_HGradient( const Vector2 & v0, const Vector2 & v1, const Vector2 & v2, const Vector2 & v3, const RectClass & uv, unsigned long left_color, unsigned long right_color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -485,7 +501,7 @@ void	Render2DClass::Add_Quad_HGradient( const Vector2 & v0, const Vector2 & v1, 
 void	Render2DClass::Add_Quad_VGradient( const RectClass & screen, unsigned long top_color, unsigned long bottom_color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -497,7 +513,7 @@ void	Render2DClass::Add_Quad_VGradient( const RectClass & screen, unsigned long 
 void	Render2DClass::Add_Quad_HGradient( const RectClass & screen, unsigned long left_color, unsigned long right_color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -510,7 +526,7 @@ void	Render2DClass::Add_Quad_HGradient( const RectClass & screen, unsigned long 
 void	Render2DClass::Add_Quad( const RectClass & screen, const RectClass & uv, unsigned long color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -522,7 +538,7 @@ void	Render2DClass::Add_Quad( const RectClass & screen, const RectClass & uv, un
 void	Render2DClass::Add_Quad( const Vector2 & v0, const Vector2 & v1, const Vector2 & v2, const Vector2 & v3, unsigned long color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -534,7 +550,7 @@ void	Render2DClass::Add_Quad( const Vector2 & v0, const Vector2 & v1, const Vect
 void	Render2DClass::Add_Quad( const RectClass & screen, unsigned long color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -549,7 +565,7 @@ void	Render2DClass::Add_Quad( const RectClass & screen, unsigned long color )
 void	Render2DClass::Add_Tri( const Vector2 & v0, const Vector2 & v1, const Vector2 & v2, const Vector2 & uv0, const Vector2 & uv1, const Vector2 & uv2, unsigned long color )
 {
 #if defined(GENONLINE)
-	Internal_Flush_If_Full( TRI_VERTEX_COUNT, TRI_INDEX_COUNT );
+	Internal_Flush_If_Full( 3, 3 );
 
 #endif
 	int old_vert_count = Vertices.Count();
@@ -717,6 +733,10 @@ void Render2DClass::Render()
 	Renderer::Set_View_Identity();
 	Renderer::Set_Transform(RenderTransform_Projection,identity);
 
+	// Every vertex of an image batch carries its image's rect
+	const bool filtered = ImagePixelShader != 0 && Texture != nullptr && Shader.Get_Texturing() == ShaderClass::TEXTURING_ENABLE &&
+		ImageRects.Count() == Vertices.Count();
+
 	DynamicVBAccessClass vb(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,Vertices.Count());
 	{
 		DynamicVBAccessClass::WriteLockClass Lock(&vb);
@@ -730,6 +750,13 @@ void Render2DClass::Render()
 			*(Vector3*)(va+fi.Get_Location_Offset())=temp;
 			*(unsigned int*)(va+fi.Get_Diffuse_Offset())=Colors[i];
 			*(Vector2*)(va+fi.Get_Tex_Offset(0))=UVCoordinates[i];
+			if (filtered)
+			{
+				// The fixed-function path leaves the normal and the second uv unused, so they carry the rect
+				const Vector4 &rect = ImageRects[i];
+				*(Vector3*)(va+fi.Get_Normal_Offset())=Vector3(rect.Z,rect.W,0.0f);
+				*(Vector2*)(va+fi.Get_Tex_Offset(1))=Vector2(rect.X,rect.Y);
+			}
 			va+=fi.Get_FVF_Size();
 		}
 	}
@@ -777,7 +804,12 @@ void Render2DClass::Render()
 	}
 	else
 		Renderer::Set_Shader(Shader);
+	const bool image_filter = filtered && Begin_Image_Filter();
 	Renderer::Draw_Triangles(0,Indices.Count()/3,0,Vertices.Count());
+	if (image_filter)
+	{
+		End_Image_Filter();
+	}
 	Debug_Statistics::Record_2D_Draw();
 
 	Renderer::Set_Transform(RenderTransform_View,view);
@@ -785,6 +817,45 @@ void Render2DClass::Render()
 	if (IsGrayScale)
 		ShaderClass::Invalidate();	//force both stages to be reset.
 
+}
+
+bool Render2DClass::Begin_Image_Filter()
+{
+#if defined(BUILD_WITH_D3D9)
+	// Applied first, so the vertex buffer's FVF is bound for the vertex shader to read through
+	Renderer::Apply_Render_State_Changes();
+
+	IDirect3DTexture8 *texture = Texture->Peek_D3D_Texture();
+	D3DSURFACE_DESC desc;
+	if (texture == nullptr || FAILED(texture->GetLevelDesc(0, &desc)) || desc.Width == 0 || desc.Height == 0)
+	{
+		return false;
+	}
+
+	const Vector4 size((float)desc.Width, (float)desc.Height, 1.0f / desc.Width, 1.0f / desc.Height);
+	DX8Wrapper::Set_Vertex_Shader_Constant(0, &size, 1);
+	DX8Wrapper::Set_Pixel_Shader_Constant(0, &size, 1);
+
+	// The kernel's taps rely on bilinear reads of the top level
+	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+
+	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(ImageVertexShader));
+	DX8Wrapper::Set_Pixel_Shader(IsGrayScale ? ImageGrayPixelShader : ImagePixelShader);
+	return true;
+#else
+	return false;
+#endif
+}
+
+void Render2DClass::End_Image_Filter()
+{
+#if defined(BUILD_WITH_D3D9)
+	DX8Wrapper::Bind_Vertex_Shader(nullptr);
+	DX8Wrapper::Set_Pixel_Shader(0);
+	Texture->Get_Filter().Apply(0);
+#endif
 }
 
 
@@ -861,7 +932,7 @@ void	Render2DTextClass::Draw_Char( WCHAR ch, unsigned long color )
 		RectClass screen( Cursor.X, Cursor.Y, Cursor.X + Font->Char_Width(ch), Cursor.Y + char_height );
 
 #if defined(GENONLINE)
-		Internal_Add_Quad_Indicies();
+		Internal_Add_Quad_Indices();
 #else
 		Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif
@@ -923,7 +994,7 @@ void	Render2DTextClass::Draw_Text( const WCHAR * text, unsigned long color )
 void	Render2DTextClass::Draw_Block( const RectClass & screen, unsigned long color )
 {
 #if defined(GENONLINE)
-	Internal_Add_Quad_Indicies();
+	Internal_Add_Quad_Indices();
 #else
 	Internal_Add_Quad_Indicies( Vertices.Count() );
 #endif

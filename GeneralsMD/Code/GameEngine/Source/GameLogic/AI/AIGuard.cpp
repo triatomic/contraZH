@@ -251,6 +251,14 @@ Bool AIGuardMachine::lookForInnerTarget()
 	PartitionFilter *filters[16];
 	Int count = 0;
 
+#if defined(GENONLINE)
+	// TheSuperHackers @performance arcticdolphin 13/10/2026 Test the area first, it is cheap and rejects nearly everything.
+	if (area)
+	{
+		filters[count++] = &f3;
+	}
+
+#endif
 	// Enter Guard state
 	if (owner->getTemplate()->isEnterGuard())
 	{
@@ -288,7 +296,9 @@ Bool AIGuardMachine::lookForInnerTarget()
 		if (TheGameLogic->getFrame()>checkFrame) {
 			return false;
 		}
+#if !defined(GENONLINE)
 		filters[count++] = &f3;
+#endif
 		visionRange = area->getRadius();
 		area->getCenterPoint(&pos);
 	}

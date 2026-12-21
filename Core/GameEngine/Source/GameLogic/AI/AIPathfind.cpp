@@ -518,9 +518,29 @@ Pathfinder::~Pathfinder()
 	freeClearance();
 }
 
+#if defined(GENONLINE)
+struct MoveCheckCacheEntry
+{
+	UnsignedInt generation;
+	ObjectID obj;
+	Int x, y, radius;
+	Int layer;
+	LocomotorSurfaceTypeMask acceptableSurfaces;
+	Bool centerInCell, considerTransient;
+	Bool result, enemyFixed, allyMoving, allyGoal;
+	Int allyFixedCount;
+};
+enum { MOVE_CHECK_CACHE_SIZE = 16384 }; // power of two
+static MoveCheckCacheEntry s_moveCheckCache[MOVE_CHECK_CACHE_SIZE];
+
+#endif
 void Pathfinder::reset()
 {
 	frameToShowObstacles = 0;
+#if defined(GENONLINE)
+	// A new Pathfinder or map starts its open list generations over, so forget the old answers.
+	memset(s_moveCheckCache, 0, sizeof(s_moveCheckCache));
+#endif
 	DEBUG_LOG(("Pathfind cell is %d bytes, PathfindCellInfo is %d bytes", sizeof(PathfindCell), sizeof(PathfindCellInfo)));
 
 	delete [] m_blockOfMapCells;
@@ -1716,8 +1736,19 @@ void Pathfinder::debugShowSearch(  Bool pathFound  )
 		addIcon(nullptr, 0, 0, color);	 // erase.
 	}
 
+#if defined(GENONLINE)
+#if RETAIL_COMPATIBLE_PATHFINDING
 	for( s = m_openList.getHead(); s; s=s->getNextOpen() )
 	{
+#else
+	for( Int openNdx = 0; openNdx < m_openList.size(); ++openNdx )
+	{
+		s = m_openList.at(openNdx);
+#endif
+#else
+	for( s = m_openList.getHead(); s; s=s->getNextOpen() )
+	{
+#endif
 		// create objects to show path - they decay
 		RGBColor color;
 		color.red = color.green = 0;
@@ -2104,6 +2135,17 @@ Bool Pathfinder::checkDestination(const Object *obj, Int cellX, Int cellY, Pathf
  * Assumes your locomotor already said you can go there.
  */
 Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
+#if defined(GENONLINE)
+{
+	// GenOnline @performance arcticdolphin 18/12/2026 The cell scan takes explicit bounds so a line check can scan only the cells its window gains.
+	Int numCellsAbove = info.radius;
+	if (info.centerInCell) numCellsAbove++;
+	return genOnlineCheckForMovementInCells(obj, info, info.cell.x-info.radius, info.cell.x+numCellsAbove,
+		info.cell.y-info.radius, info.cell.y+numCellsAbove);
+}
+
+Bool Pathfinder::genOnlineCheckForMovementInCells(const Object *obj, TCheckMovementInfo &info, Int loX, Int hiX, Int loY, Int hiY)
+#endif
 {
 	info.allyFixedCount = 0;
 	info.allyMoving = false;
@@ -2123,12 +2165,19 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 		ignoreId =  obj->getAIUpdateInterface()->getIgnoredObstacleID();
 	}
 
+#if !defined(GENONLINE)
 	Int numCellsAbove = info.radius;
 	if (info.centerInCell) numCellsAbove++;
+#endif
 	Int i, j;
+#if defined(GENONLINE)
+	for (i=loX; i<hiX; i++) {
+		for (j=loY; j<hiY; j++) {
+#else
 //	Bool isInfantry = obj->isKindOf(KINDOF_INFANTRY);
 	for (i=info.cell.x-info.radius; i<info.cell.x+numCellsAbove; i++) {
 		for (j=info.cell.y-info.radius; j<info.cell.y+numCellsAbove; j++) {
+#endif
 			PathfindCell	*cell = getCell(info.layer,i, j);
 			if (!cell) {
 				return false; // off the map, so can't move here.
@@ -2226,6 +2275,56 @@ Bool Pathfinder::checkForMovement(const Object *obj, TCheckMovementInfo &info)
 	return true;
 }
 
+#if defined(GENONLINE)
+// One search expands each cell many times over (every expansion also walks the line to the goal), and
+// checkForMovement only reads what stays fixed until the search ends: unit positions and goals in the
+// cells, relationships. So its answer is remembered per search. Both callers run inside
+// examineNeighboringCells (examineCellsCallback's only use is its iterateCellsAlongLine call), so every
+// lookup happens inside a search, and the open list generation changes at the start and end of each
+// search (each one resets the open list). The key holds
+// every input checkForMovement reads, plus the surface mask for safety. A collision only evicts, it never
+// returns another key's answer, so the results are exactly checkForMovement's.
+
+Bool Pathfinder::checkForMovementInSearch(const Object *obj, TCheckMovementInfo &info)
+{
+#if RETAIL_COMPATIBLE_PATHFINDING
+	return checkForMovement(obj, info);
+#else
+	if (!obj) {
+		return checkForMovement(obj, info);
+	}
+	const UnsignedInt generation = m_openList.getGeneration();
+	const UnsignedInt h = ((UnsignedInt)info.cell.x * 73856093u) ^ ((UnsignedInt)info.cell.y * 19349663u) ^ ((UnsignedInt)info.layer * 83492791u) ^ ((UnsignedInt)info.radius * 2654435761u);
+	MoveCheckCacheEntry &e = s_moveCheckCache[h & (MOVE_CHECK_CACHE_SIZE - 1)];
+	if (e.generation == generation && generation != 0 && e.obj == obj->getID() && e.x == info.cell.x && e.y == info.cell.y
+		&& e.layer == (Int)info.layer && e.radius == info.radius && e.acceptableSurfaces == info.acceptableSurfaces
+		&& e.centerInCell == info.centerInCell && e.considerTransient == info.considerTransient) {
+		info.allyFixedCount = e.allyFixedCount;
+		info.enemyFixed = e.enemyFixed;
+		info.allyMoving = e.allyMoving;
+		info.allyGoal = e.allyGoal;
+		return e.result;
+	}
+	const Bool result = checkForMovement(obj, info);
+	e.generation = generation;
+	e.obj = obj->getID();
+	e.x = info.cell.x;
+	e.y = info.cell.y;
+	e.layer = (Int)info.layer;
+	e.radius = info.radius;
+	e.acceptableSurfaces = info.acceptableSurfaces;
+	e.centerInCell = info.centerInCell;
+	e.considerTransient = info.considerTransient;
+	e.result = result;
+	e.enemyFixed = info.enemyFixed;
+	e.allyMoving = info.allyMoving;
+	e.allyGoal = info.allyGoal;
+	e.allyFixedCount = info.allyFixedCount;
+	return result;
+#endif
+}
+
+#endif
 /**
  * Adjusts a coordinate to the center of it's cell.
  */
@@ -3506,7 +3605,11 @@ struct ExamineCellsStruct
 			info.radius = d->radius;
 			info.considerTransient = false;
 			info.acceptableSurfaces = d->theLoco->getValidSurfaces();
+#if defined(GENONLINE)
+			if (!pathfinder->checkForMovementInSearch(d->obj, info)) {
+#else
 			if (!pathfinder->checkForMovement(d->obj, info)) {
+#endif
 				return 1; //abort.
 			}
 
@@ -3752,7 +3855,11 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 			if (dy<0) dy = -dy;
 			if (dx>1+radius) info.considerTransient = false;
 			if (dy>1+radius) info.considerTransient = false;
+#if defined(GENONLINE)
+			if (!checkForMovementInSearch(obj, info) || info.enemyFixed) {
+#else
 			if (!checkForMovement(obj, info) || info.enemyFixed) {
+#endif
 				if (!m_isTunneling) {
 					continue;
 				}
@@ -3881,7 +3988,11 @@ Int Pathfinder::examineNeighboringCells(PathfindCell *parentCell, PathfindCell *
 				newCell->removeFromOpenList( m_openList );
 
 			// insert newCell in open list such that open list is sorted, smallest total path cost first
+#if defined(GENONLINE)
+			newCell->putOnSortedOpenList( m_openList );
+#else
 			newCell->putOnSortedOpenList( m_openList, !m_isTunneling );
+#endif
 		}
 	return freeCellsAtStart - PathfindCellInfo::getFreeCount();
 }
@@ -5446,6 +5557,78 @@ Path *Pathfinder::findClosestHierarchicalPath( Bool isHuman, const LocomotorSet&
 
 
 
+#if defined(GENONLINE)
+// TheSuperHackers @bugfix Mauller 20/11/2026 Restore hierarchical pathfinding so the coarse route constrains the fine search.
+// Fix boundary scanning and locomotor connectivity, select crossings per neighbouring zone, and correct bridge costs and failure cleanup.
+namespace
+{
+	// Remembers the lowest cost so far at which a coarse search expanded each zone of each zone block, cleared by a new generation number.
+	struct GenOnlineExpandedBlockZones
+	{
+		enum { ZONES_PER_BLOCK = 4 };
+		std::vector<UnsignedInt> generation;
+		std::vector<zoneStorageType> zones;
+		std::vector<UnsignedInt> costs;
+		std::vector<UnsignedByte> count;
+		UnsignedInt current = 0;
+		Int width = 0;
+
+		void begin(const ICoord2D &extent)
+		{
+			const size_t blocks = (size_t)std::max(extent.x, 0) * (size_t)std::max(extent.y, 0);
+			if (generation.size() < blocks)
+			{
+				generation.assign(blocks, 0);
+				zones.assign(blocks * ZONES_PER_BLOCK, 0);
+				costs.assign(blocks * ZONES_PER_BLOCK, 0);
+				count.assign(blocks, 0);
+			}
+			width = extent.x;
+			if (++current == 0)
+			{
+				std::fill(generation.begin(), generation.end(), 0u);
+				current = 1;
+			}
+		}
+
+		// Returns true when the zone of this block was expanded before at no higher cost and records the cost otherwise.
+		Bool testAndMark(Int blockX, Int blockY, zoneStorageType zone, UnsignedInt costSoFar)
+		{
+			if (blockX < 0 || blockY < 0 || blockX >= width)
+				return false;
+			const size_t block = (size_t)blockY * (size_t)width + (size_t)blockX;
+			if (block >= generation.size())
+				return false;
+			if (generation[block] != current)
+			{
+				generation[block] = current;
+				count[block] = 0;
+			}
+			zoneStorageType *blockZones = &zones[block * ZONES_PER_BLOCK];
+			UnsignedInt *blockCosts = &costs[block * ZONES_PER_BLOCK];
+			for (Int i = 0; i < count[block]; ++i)
+			{
+				if (blockZones[i] == zone)
+				{
+					if (costSoFar >= blockCosts[i])
+						return true;
+					blockCosts[i] = costSoFar;
+					return false;
+				}
+			}
+			if (count[block] < ZONES_PER_BLOCK)
+			{
+				blockCosts[count[block]] = costSoFar;
+				blockZones[count[block]++] = zone;
+			}
+			return false;
+		}
+	};
+
+	GenOnlineExpandedBlockZones s_genOnlineExpandedBlockZones;
+}
+
+#endif
 /**
  * Find a short, valid path between given locations.
  * Uses A* algorithm.
@@ -5618,7 +5801,11 @@ Path *Pathfinder::internal_findHierarchicalPathImpl( Bool isHuman, const Locomot
 #endif
 			startCell->setParentCellHierarchical(parentCell);
 			// insert newCell in open list such that open list is sorted, smallest total path cost first
+#if defined(GENONLINE)
+			startCell->putOnSortedOpenList( m_openList );
+#else
 			startCell->putOnSortedOpenList( m_openList, false );
+#endif
 
 			cellCount++;
 			if(!cell->allocateInfo(toNdx)) {
@@ -5655,13 +5842,25 @@ Path *Pathfinder::internal_findHierarchicalPathImpl( Bool isHuman, const Locomot
 #endif
 			cell->setParentCellHierarchical(parentCell);
 			// insert newCell in open list such that open list is sorted, smallest total path cost first
+#if defined(GENONLINE)
+			cell->putOnSortedOpenList( m_openList );
+#else
 			cell->putOnSortedOpenList( m_openList, false );
+#endif
 		}
 	}
 
 	PathfindCell *closestCell = nullptr;
 	Real closestDistSqr = sqr(HUGE_DIST);
 
+#if defined(GENONLINE)
+	{
+		ICoord2D genOnlineBlockExtent;
+		m_zoneManager.getExtent(genOnlineBlockExtent);
+		s_genOnlineExpandedBlockZones.begin(genOnlineBlockExtent);
+	}
+
+#endif
 	//
 	// Continue search until "open" list is empty, or
 	// until goal is found.
@@ -5700,6 +5899,22 @@ Path *Pathfinder::internal_findHierarchicalPathImpl( Bool isHuman, const Locomot
 		ICoord2D zoneBlockExtent;
 		m_zoneManager.getExtent(zoneBlockExtent);
 
+#if defined(GENONLINE)
+		// GenOnline @performance arcticdolphin 17/12/2026 Every entry cell of a zone block was expanded again, so long coarse searches repeated their work about ten times unless the entry is cheaper.
+		if (!reachedGoal && s_genOnlineExpandedBlockZones.testAndMark(blockX, blockY, parentZone, parentCell->getCostSoFar()))
+		{
+			const Real repeatDx = IABS(goalCell->getXIndex()-parentCell->getXIndex());
+			const Real repeatDy = IABS(goalCell->getYIndex()-parentCell->getYIndex());
+			const Real repeatDistSqr = repeatDx*repeatDx+repeatDy*repeatDy;
+			if (repeatDistSqr < closestDistSqr) {
+				closestCell = parentCell;
+				closestDistSqr = repeatDistSqr;
+			}
+			parentCell->putOnClosedList( m_closedList );
+			continue;
+		}
+
+#endif
 		if (!reachedGoal && m_zoneManager.interactsWithBridge(parentCell->getXIndex(), parentCell->getYIndex())) {
 			Int i;
 			for (i=0; i<=LAYER_LAST; i++) {
@@ -8166,11 +8381,21 @@ struct LinePassableStruct
 	Bool allowPinched;
 	Int requiredWaterDepth; //Added for ships to not be able to get too close to coast
 	Bool isCrusher;
+#if defined(GENONLINE)
+	Bool hasPrevCell;
+	Int prevX;
+	Int prevY;
+	PathfindLayerEnum prevLayer;
+#endif
 };
 
 /*static*/ Int Pathfinder::linePassableCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData)
 {
+#if defined(GENONLINE)
+	LinePassableStruct* d = (LinePassableStruct*)userData;
+#else
 	const LinePassableStruct* d = (const LinePassableStruct*)userData;
+#endif
 
 	Short requiredBridgeHeight = d->obj ? d->obj->getRequiredBridgeHeight() : 0;
 	TCheckMovementInfo info;
@@ -8181,10 +8406,40 @@ struct LinePassableStruct
 	info.radius = d->radius;
 	info.considerTransient = d->blocked;
 	info.acceptableSurfaces = d->acceptableSurfaces;
+#if defined(GENONLINE)
+	// GenOnline @performance arcticdolphin 18/12/2026 Consecutive line cells are edge neighbours and the previous window passed, so only the row or column the window gains can block.
+	Int numCellsAbove = d->radius;
+	if (d->centerInCell) numCellsAbove++;
+	Int loX = to_x - d->radius;
+	Int hiX = to_x + numCellsAbove;
+	Int loY = to_y - d->radius;
+	Int hiY = to_y + numCellsAbove;
+	if (d->hasPrevCell && d->prevLayer == info.layer)
+	{
+		const Int dx = to_x - d->prevX;
+		const Int dy = to_y - d->prevY;
+		if (dy == 0 && dx == 1)
+			loX = hiX - 1;
+		else if (dy == 0 && dx == -1)
+			hiX = loX + 1;
+		else if (dx == 0 && dy == 1)
+			loY = hiY - 1;
+		else if (dx == 0 && dy == -1)
+			hiY = loY + 1;
+	}
+	if (!pathfinder->genOnlineCheckForMovementInCells(d->obj, info, loX, hiX, loY, hiY))
+#else
 	if (!pathfinder->checkForMovement(d->obj, info))
+#endif
 	{
 		return 1;	// bail out
 	}
+#if defined(GENONLINE)
+	d->hasPrevCell = true;
+	d->prevX = to_x;
+	d->prevY = to_y;
+	d->prevLayer = info.layer;
+#endif
 
 	if (info.allyFixedCount || info.enemyFixed)
 	{
@@ -8278,6 +8533,9 @@ Bool Pathfinder::isLinePassable( const Object *obj, LocomotorSurfaceTypeMask acc
 	info.allowPinched = allowPinched;
 	info.requiredWaterDepth = requiredWaterDepth;
 	info.isCrusher = obj ? obj->getCrusherLevel() > 0 : false;
+#if defined(GENONLINE)
+	info.hasPrevCell = false;
+#endif
 
 	Int ret = iterateCellsAlongLine(startWorld, endWorld, layer, linePassableCallback, (void*)&info);
 	return ret == 0;

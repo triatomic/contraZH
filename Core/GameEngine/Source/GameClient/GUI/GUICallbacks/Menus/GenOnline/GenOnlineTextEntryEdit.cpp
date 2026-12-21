@@ -2,7 +2,11 @@
 
 #include "GameClient/GenOnlineTextEntryEdit.h"
 
+#include "Common/GOUIColors.h"
+#include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
+#include "GameClient/DisplayStringManager.h"
+#include "GameClient/GadgetListBox.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetTextEntry.h"
 #include "GameClient/GenOnlineChatWrap.h"
@@ -604,4 +608,85 @@ void GenOnlineTextEntryForget(GameWindow *window)
 	{
 		s_pressedWindow = nullptr;
 	}
+}
+
+void GenOnlineTextEntryReleaseWrapped( GenOnlineWrappedEntry &state )
+{
+	if (state.text != nullptr && TheDisplayStringManager != nullptr)
+	{
+		TheDisplayStringManager->freeDisplayString(state.text);
+	}
+	state.text = nullptr;
+	state.shown.clear();
+}
+
+void GenOnlineTextEntryDrawWrapped( GameWindow *window, GenOnlineWrappedEntry &state )
+{
+	Int x, y, width, height;
+	window->winGetScreenPosition(&x, &y);
+	window->winGetSize(&width, &height);
+	const Bool focused = TheWindowManager->winGetFocus() == window;
+	TheDisplay->drawFillRect(x, y, width, height, GOUIColor(GOUICOLOR_FIELD_FILL, GameMakeColor(6, 8, 18, 255)));
+	// The frame keeps the look of the fields around it in every state, since the caret already marks the focus.
+	const Color edge = GOUIColor(GOUICOLOR_LINE_HILITE, GameMakeColor(40, 96, 220, 255));
+	const Int frame = GadgetListBoxGetKitScrollLineWidth();
+	if (frame > 0)
+	{
+		GadgetListBoxDrawKitFrame(edge, x, y, width, height);
+	}
+	else
+	{
+		TheDisplay->drawOpenRect(x, y, width, height, 1.0f, edge);
+	}
+	const Int inset = (std::max)(1, frame);
+
+	if (state.text == nullptr && TheDisplayStringManager != nullptr)
+	{
+		state.text = TheDisplayStringManager->newDisplayString();
+	}
+	if (state.text == nullptr)
+	{
+		return;
+	}
+	UnicodeString text = GadgetTextEntryGetText(window);
+	Color color = window->winGetEnabledTextColor();
+	if (text.isEmpty() && !focused)
+	{
+		text = state.hint;
+		color = GOUIColor(GOUICOLOR_DISABLED, GameMakeColor(96, 100, 120, 255));
+	}
+	else if (focused)
+	{
+		const EntryData *entry = (const EntryData *)window->winGetUserData();
+		const Int caret = entry != nullptr ? (std::min)((Int)entry->charPos, text.getLength()) : text.getLength();
+		UnicodeString withCaret(text.str(), caret);
+		withCaret.concat((WideChar)'|');
+		withCaret.concat(text.str() + caret);
+		text = withCaret;
+	}
+	const Int pad = GameWindowManager::winScaleLayoutSize(6);
+	if (state.text->getFont() != window->winGetFont())
+	{
+		state.text->setFont(window->winGetFont());
+	}
+	state.text->setWordWrap(width - 2 * pad);
+	if (text.compare(state.shown) != 0)
+	{
+		state.shown = text;
+		state.text->setText(text);
+	}
+	IRegion2D clip;
+	clip.lo.x = x + inset;
+	clip.lo.y = y + inset;
+	clip.hi.x = x + width - inset;
+	clip.hi.y = y + height - inset;
+	state.text->setClipRegion(&clip);
+	Int textWidth, textHeight;
+	state.text->getSize(&textWidth, &textHeight);
+	Int top = y + pad;
+	if (textHeight > height - 2 * pad)
+	{
+		top = y + height - pad - textHeight;
+	}
+	state.text->draw(x + pad, top, color, GameMakeColor(0, 0, 0, 255));
 }

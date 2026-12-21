@@ -814,6 +814,9 @@ public:
 	void attachToObject( const Object *obj );									///< attach this particle system to an Object
 
 	virtual Bool update( Int localPlayerIndex );								///< update this particle system, return false if dead
+#if defined(GENONLINE)
+	void updateHalfStep(); ///< move an attached trail to its parent and emit the first half of its next burst at the logic frame between two particle steps
+#endif
 	void updateWindMotion();							///< update wind motion
 
 	void draw( Real timeScale ); ///< render update
@@ -972,6 +975,10 @@ protected:
 	VisibilityState updateVisibility( Int localPlayerIndex );
 
 	const ParticleInfo *generateParticleInfo( Int particleNum, Int particleCount );	///< generate a new, random set of ParticleInfo
+#if defined(GENONLINE)
+	void emitParticleBurst( Int count, ParticlePriorityType priority );	///< create count particles with their attached and slave particles
+	Bool emitsOnHalfSteps() const;
+#endif
 	const Coord3D *computeParticlePosition();		///< compute a position based on emission properties
 	const Coord3D *computeParticleVelocity( const Coord3D *pos );	///< compute a velocity vector based on emission properties
 	const Coord3D *computePointOnUnitSphere();	///< compute a random point on a unit sphere
@@ -1038,6 +1045,10 @@ protected:
 	Bool							m_laserAuto;													///< the laser Auto answer
 	Bool							m_cryoKnown;													///< the cryo Auto answer is worked out
 	Bool							m_cryoAuto;														///< the cryo Auto answer
+#if defined(GENONLINE)
+	Bool m_emittedHalfStep; ///< the half step emitted the first half of the next burst
+	Bool m_isShroudedAtStep; ///< shroud state of the last particle step, which the half step reuses
+#endif
 
 
 	// the actual particle system data is inherited from ParticleSystemInfo
@@ -1168,6 +1179,7 @@ protected:
 	UnsignedInt m_particleBaseFrame; ///< logic base frame of the last particle step
 	UnsignedInt m_skippedBaseFrames; ///< base frames the logic ran ahead without a particle step
 	Bool m_hasParticleBaseFrame;
+	Bool m_tookHalfStep; ///< the half step of the current base frame has run
 #endif
 
 private:

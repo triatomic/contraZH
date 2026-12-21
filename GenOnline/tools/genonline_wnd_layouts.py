@@ -160,7 +160,7 @@ ZERO_HOUR_DATA = DATA / "zerohour"
 # rects, images and callbacks in Zero Hour and Generals. Every other layout is a Zero Hour retail layout or a GenOnline copy of
 # a retail layout that differs between the games, so it belongs to the Zero Hour folder and has a Generals version.
 CORE_LAYOUTS = {
-    "GenOnlineRCMessageMenu.wnd", "GenOnlineRCRemoveMenu.wnd", "GenOnlineRCReportMenu.wnd", "GenOnlineSanctionDialog.wnd", "GenOnlineMyReportsDialog.wnd", "GenOnlineFeedbackDialog.wnd", "MainMenuVersion.wnd", "ProxyLogin.wnd",
+    "GenOnlineRCMessageMenu.wnd", "GenOnlineRCRemoveMenu.wnd", "GenOnlineRCReportMenu.wnd", "GenOnlineSanctionDialog.wnd", "GenOnlineMyReportsDialog.wnd", "GenOnlineFeedbackDialog.wnd", "GenOnlineAppealDialog.wnd", "MainMenuVersion.wnd", "ProxyLogin.wnd",
     "GenOnlineMapSelectMenu.wnd",
     "GenOnlineCustomLobby.wnd",
     "GenOnlineLoginProfile.wnd",
@@ -249,7 +249,7 @@ MIN_HEIGHT = 18            # a stack gap never shrinks a control below this heig
 # closed menu combo box and entry field height, the edit box draws its text 5 units below its top (W3DTextEntry), so 22
 # keeps the descenders of the 10 pt GO font off the bottom line at every resolution
 COMBO_HEIGHT = 22
-MULTILINE_FIELDS = {"FeedbackDialog.wnd:TextEntryDescription"}  # entry fields drawn as boxes of wrapped lines keep their height
+MULTILINE_FIELDS = {"FeedbackDialog.wnd:TextEntryDescription", "AppealDialog.wnd:TextEntryAppeal", "GOSignInDialog.wnd:TextEntryServerAddress", "GOSignInDialog.wnd:TextEntryProxyAddress"}  # entry fields that keep their height: boxes of wrapped lines, and the sign-in address fields sized to the combo boxes above them
 COMBO_FONT = 10            # combos with a larger font keep their height
 COLUMN_REACH = 8           # neighbouring columns of one row are at most this far apart
 # list header cells: the engine sizes list columns from the width less the kit scroll bar column
@@ -534,7 +534,7 @@ SETUP_ADDED_WINDOWS = {
     ),
     # the staff rows of the player menus, the menu code shows each for the permissions of the local player
     **{f"Window/Menus/{menu}.wnd": tuple((button, "ButtonStats", "ENABLED+IMAGE+HIDDEN", [(r'^([ \t]*TEXT[ \t]*=[ \t]*)"GUI:Stats";', r'\g<1>"";')])
-                                       for button in ("ButtonKick", "ButtonMute", "ButtonBan"))
+                                       for button in ("ButtonWarn", "ButtonKick", "ButtonMute", "ButtonBan"))
        for menu in ("RCBuddiesMenu", "RCNonBuddiesMenu")},
     # the My reports row of the menu of the local player
     "Window/Menus/RCLocalPlayerMenu.wnd": (

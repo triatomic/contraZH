@@ -54,6 +54,9 @@
 #include "Common/PerfTimer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#if defined(GENONLINE)
+#include "GameClient/MapLighting.h"
+#endif
 #include "WW3D2/camera.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/light.h"
@@ -328,7 +331,12 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 	if (m_doCull) {
 		cull(&rinfo.Camera);
 	}
+#if defined(GENONLINE)
+	// GenOnline @feature arcticdolphin 18/12/2026 The object lights carry the local view's lighting adjustment.
+	const GlobalData::TerrainLighting *objectLighting = MapLightingObjects(TheGlobalData->m_timeOfDay);
+#else
 	const GlobalData::TerrainLighting *objectLighting = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay];
+#endif
 
 	LightEnvironmentClass lightEnv;
 	Vector3 center(0,0,0); // arbitrary center point. [6/6/2003]
@@ -377,7 +385,16 @@ void W3DPropBuffer::drawProps(RenderInfoClass &rinfo)
 		if (m_props[i].ss <= OBJECTSHROUD_INVALID) {
 			continue;
 		}
+#if defined(GENONLINE)
+		const W3DShroud *shroud = TheTerrainRenderObject->getShroud();
+		Bool partlyShrouded = FALSE;
+		if (shroud && m_props[i].ss == OBJECTSHROUD_CLEAR) {
+			partlyShrouded = !shroud->isClearAt(m_props[i].bounds.Center.X, m_props[i].bounds.Center.Y, m_props[i].bounds.Radius);
+		}
+		if (shroud && (m_props[i].ss != OBJECTSHROUD_CLEAR || partlyShrouded)) {
+#else
 		if (TheTerrainRenderObject->getShroud() && m_props[i].ss != CELLSHROUD_CLEAR) {
+#endif
 			rinfo.Push_Material_Pass(m_propShroudMaterialPass);
 			m_props[i].m_robj->Render(rinfo);
 			rinfo.Pop_Material_Pass();

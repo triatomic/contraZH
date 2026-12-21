@@ -491,6 +491,280 @@ Bool PathfindCell::removeObstacle( Object *obstacle )
 	return true;
 }
 
+#if defined(GENONLINE)
+#if RETAIL_COMPATIBLE_PATHFINDING
+// Retail compatible insertion sort
+void PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list)
+{
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+	DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == FALSE, ("Serious error - Invalid flags. jba"));
+
+	// mark the newCell as being on the open list
+	m_info->m_open = true;
+	m_info->m_closed = false;
+
+	if (list.m_head == nullptr)
+	{
+		list.m_head = this;
+		m_info->m_prevOpen = nullptr;
+		m_info->m_nextOpen = nullptr;
+		return;
+	}
+
+	// insertion sort
+	PathfindCell* currentCell = list.m_head;
+	PathfindCell* previousCell = nullptr;
+	UnsignedInt cellCount = 0;
+	while (currentCell && cellCount < PATHFIND_CELLS_PER_FRAME && currentCell->m_info->m_totalCost <= m_info->m_totalCost)
+	{
+		// Prevent a retail crash where a pathfindCell has an m_info with a dangling nextOpen pointer
+		if (currentCell->m_info->m_nextOpen && !currentCell->m_info->m_nextOpen->m_cell->m_info)
+		{
+			currentCell->m_info->m_nextOpen->m_cell = nullptr;
+			currentCell->m_info->m_nextOpen = nullptr;
+		}
+
+		cellCount++;
+		previousCell = currentCell;
+		currentCell = currentCell->getNextOpen();
+	}
+
+	if (currentCell)
+	{
+		// insert just before "currentCell"
+		if (currentCell->m_info->m_prevOpen)
+			currentCell->m_info->m_prevOpen->m_nextOpen = this->m_info;
+		else
+			list.m_head = this;
+
+		m_info->m_prevOpen = currentCell->m_info->m_prevOpen;
+		currentCell->m_info->m_prevOpen = this->m_info;
+
+		m_info->m_nextOpen = currentCell->m_info;
+
+	}
+	else
+	{
+		// append after "previousCell" - we are at the end of the list
+		previousCell->m_info->m_nextOpen = this->m_info;
+		m_info->m_prevOpen = previousCell->m_info;
+		m_info->m_nextOpen = nullptr;
+	}
+}
+
+// Forward insertion sort, returns early if the list is being initialized or we are prepending the list
+void PathfindCell::forwardInsertionSort(PathfindCellList& list)
+{
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+	DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == FALSE, ("Serious error - Invalid flags. jba"));
+
+	// mark the new cell as being on the open list
+	m_info->m_open = true;
+	m_info->m_closed = false;
+
+	if (list.m_head == nullptr) {
+		m_info->m_prevOpen = nullptr;
+		m_info->m_nextOpen = nullptr;
+		list.m_head = this;
+		list.m_tail = this;
+		return;
+	}
+
+	// If the node needs inserting before the current list head
+	if (hasHigherPriority(m_info, list.m_head->m_info)) {
+		m_info->m_prevOpen = nullptr;
+		list.m_head->m_info->m_prevOpen = this->m_info;
+		m_info->m_nextOpen = list.m_head->m_info;
+		list.m_head = this;
+		return;
+	}
+
+	// Traverse the list to find correct position
+	PathfindCell* current = list.m_head;
+	while (current->m_info->m_nextOpen && !hasHigherPriority(m_info, current->m_info->m_nextOpen)) {
+		current = current->getNextOpen();
+	}
+
+	// Insert the new node in the correct position
+	m_info->m_nextOpen = current->m_info->m_nextOpen;
+	if (current->m_info->m_nextOpen != nullptr) {
+		current->m_info->m_nextOpen->m_prevOpen = this->m_info;
+	}
+	else {
+		list.m_tail = this;
+	}
+
+	current->m_info->m_nextOpen = this->m_info;
+	m_info->m_prevOpen = current->m_info;
+}
+
+// Reverse insertion sort, returns early if the list is being initialized or we are appending the list
+void PathfindCell::reverseInsertionSort(PathfindCellList& list)
+{
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+	DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == FALSE, ("Serious error - Invalid flags. jba"));
+
+	// mark the new cell as being on the open list
+	m_info->m_open = true;
+	m_info->m_closed = false;
+
+	if (list.m_tail == nullptr) {
+		m_info->m_prevOpen = nullptr;
+		m_info->m_nextOpen = nullptr;
+		list.m_tail = this;
+		list.m_head = this;
+		return;
+	}
+
+	// If the node needs inserting after the current list tail
+	if (!hasHigherPriority(m_info, list.m_tail->m_info)) {
+		m_info->m_prevOpen = list.m_tail->m_info;
+		list.m_tail->m_info->m_nextOpen = this->m_info;
+		m_info->m_nextOpen = nullptr;
+		list.m_tail = this;
+		return;
+	}
+
+	// Traverse the list to find correct position
+	PathfindCell* current = list.m_tail;
+	while (current->m_info->m_prevOpen && hasHigherPriority(m_info, current->m_info->m_prevOpen)) {
+		current = current->getPrevOpen();
+	}
+
+	// Insert the new node in the correct position
+	m_info->m_prevOpen = current->m_info->m_prevOpen;
+	if (current->m_info->m_prevOpen != nullptr) {
+		current->m_info->m_prevOpen->m_nextOpen = this->m_info;
+	}
+	else {
+		list.m_head = this;
+	}
+
+	current->m_info->m_prevOpen = this->m_info;
+	m_info->m_nextOpen = current->m_info;
+}
+
+/// put self on "open" list in ascending cost order, return new list
+void PathfindCell::putOnSortedOpenList( PathfindCellList &list )
+{
+#if RETAIL_COMPATIBLE_PATHFINDING
+	if (!s_useFixedPathfinding) {
+		forwardInsertionSortRetailCompatible(list);
+		return;
+	}
+#endif
+
+	// TheSuperHackers @performance Mauller 20/03/2026 Implement reverse insertion sorting.
+	// Long and complex paths often append PathfindCell's, with high total path costs, to the open list.
+	// Appending and reverse traversal allow faster insertion of these cells, reducing pathfinding overhead by 50 - 66%.
+	if (list.canReverseSort(*this)) {
+		reverseInsertionSort(list);
+	}
+	else {
+		forwardInsertionSort(list);
+	}
+}
+
+/// remove self from "open" list
+void PathfindCell::removeFromOpenList( PathfindCellList &list )
+{
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+	DEBUG_ASSERTCRASH(m_info->m_closed==FALSE && m_info->m_open==TRUE, ("Serious error - Invalid flags. jba"));
+	if (m_info->m_nextOpen)
+		m_info->m_nextOpen->m_prevOpen = m_info->m_prevOpen;
+	else {
+		list.m_tail = getPrevOpen();
+	}
+
+	if (m_info->m_prevOpen)
+		m_info->m_prevOpen->m_nextOpen = m_info->m_nextOpen;
+	else
+		list.m_head = getNextOpen();
+
+	m_info->m_open = false;
+	m_info->m_nextOpen = nullptr;
+	m_info->m_prevOpen = nullptr;
+
+}
+
+/// remove all cells from "open" list
+Int PathfindCell::releaseOpenList( PathfindCellList &list )
+{
+	Int count = 0;
+	while (list.m_head) {
+		count++;
+		DEBUG_ASSERTCRASH(list.m_head->m_info, ("Has to have info."));
+		DEBUG_ASSERTCRASH(list.m_head->m_info->m_closed==FALSE && list.m_head->m_info->m_open==TRUE, ("Serious error - Invalid flags. jba"));
+		PathfindCell *cur = list.m_head;
+		PathfindCellInfo *curInfo = list.m_head->m_info;
+
+#if RETAIL_COMPATIBLE_PATHFINDING
+		// TheSuperHackers @info This is only here to catch a crash point in the retail compatible pathfinding
+		// One crash mode is where a cell has no PathfindCellInfo, resulting in a nullptr access and a crash.
+		// Therefore we signal that we need to clean the maps cells and the PathfindCellInfos
+		if(!curInfo && !s_useFixedPathfinding) {
+			s_useFixedPathfinding = true;
+			s_forceCleanCells = true;
+			return count;
+		}
+#endif
+
+		if (curInfo->m_nextOpen) {
+			list.m_head = curInfo->m_nextOpen->m_cell;
+		} else {
+			list.reset();
+		}
+		DEBUG_ASSERTCRASH(cur == curInfo->m_cell, ("Bad backpointer in PathfindCellInfo"));
+		curInfo->m_nextOpen = nullptr;
+		curInfo->m_prevOpen = nullptr;
+		curInfo->m_open = FALSE;
+		cur->releaseInfo();
+	}
+	return count;
+}
+#else
+
+/// put self on "open" list in ascending cost order
+void PathfindCell::putOnSortedOpenList( PathfindOpenList &list )
+{
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+	DEBUG_ASSERTCRASH(m_info->m_closed == FALSE && m_info->m_open == FALSE, ("Serious error - Invalid flags. jba"));
+
+	// mark the new cell as being on the open list
+	m_info->m_open = true;
+	m_info->m_closed = false;
+	list.push(this);
+}
+
+/// remove self from "open" list
+void PathfindCell::removeFromOpenList( PathfindOpenList &list )
+{
+	DEBUG_ASSERTCRASH(m_info, ("Has to have info."));
+	DEBUG_ASSERTCRASH(m_info->m_closed==FALSE && m_info->m_open==TRUE, ("Serious error - Invalid flags. jba"));
+	list.remove(this);
+	m_info->m_open = false;
+}
+
+/// remove all cells from "open" list
+Int PathfindCell::releaseOpenList( PathfindOpenList &list )
+{
+	Int count = 0;
+	// Release in pop order, as the sorted list did, so the cell info free list ends up the same.
+	while (!list.empty()) {
+		count++;
+		PathfindCell *cur = list.getHead();
+		PathfindCellInfo *curInfo = cur->m_info;
+		DEBUG_ASSERTCRASH(curInfo->m_closed==FALSE && curInfo->m_open==TRUE, ("Serious error - Invalid flags. jba"));
+		list.remove(cur);
+		DEBUG_ASSERTCRASH(cur == curInfo->m_cell, ("Bad backpointer in PathfindCellInfo"));
+		curInfo->m_open = FALSE;
+		cur->releaseInfo();
+	}
+	list.reset();
+	return count;
+}
+#endif
+#else
 #if RETAIL_COMPATIBLE_PATHFINDING
 // Insertion sort with the retail crash guards
 void PathfindCell::forwardInsertionSortRetailCompatible(PathfindCellList& list, Bool breakTies)
@@ -571,11 +845,7 @@ void PathfindCell::forwardInsertionSort(PathfindCellList& list, Bool breakTies)
 	}
 
 	// If the node needs inserting before the current list head
-#if defined(GENONLINE)
-	if (hasHigherPriority(m_info, list.m_head->m_info)) {
-#else
 	if (m_info->sortsBefore(*list.m_head->m_info, breakTies)) {
-#endif
 		m_info->m_prevOpen = nullptr;
 		list.m_head->m_info->m_prevOpen = this->m_info;
 		m_info->m_nextOpen = list.m_head->m_info;
@@ -585,11 +855,7 @@ void PathfindCell::forwardInsertionSort(PathfindCellList& list, Bool breakTies)
 
 	// Traverse the list to find correct position
 	PathfindCell* current = list.m_head;
-#if defined(GENONLINE)
-	while (current->m_info->m_nextOpen && !hasHigherPriority(m_info, current->m_info->m_nextOpen)) {
-#else
 	while (current->m_info->m_nextOpen && !m_info->sortsBefore(*current->m_info->m_nextOpen, breakTies)) {
-#endif
 		current = current->getNextOpen();
 	}
 
@@ -625,11 +891,7 @@ void PathfindCell::reverseInsertionSort(PathfindCellList& list, Bool breakTies)
 	}
 
 	// If the node needs inserting after the current list tail
-#if defined(GENONLINE)
-	if (!hasHigherPriority(m_info, list.m_tail->m_info)) {
-#else
 	if (!m_info->sortsBefore(*list.m_tail->m_info, breakTies)) {
-#endif
 		m_info->m_prevOpen = list.m_tail->m_info;
 		list.m_tail->m_info->m_nextOpen = this->m_info;
 		m_info->m_nextOpen = nullptr;
@@ -639,11 +901,7 @@ void PathfindCell::reverseInsertionSort(PathfindCellList& list, Bool breakTies)
 
 	// Traverse the list to find correct position
 	PathfindCell* current = list.m_tail;
-#if defined(GENONLINE)
-	while (current->m_info->m_prevOpen && hasHigherPriority(m_info, current->m_info->m_prevOpen)) {
-#else
 	while (current->m_info->m_prevOpen && m_info->sortsBefore(*current->m_info->m_prevOpen, breakTies)) {
-#endif
 		current = current->getPrevOpen();
 	}
 
@@ -738,6 +996,7 @@ Int PathfindCell::releaseOpenList( PathfindCellList &list )
 	}
 	return count;
 }
+#endif
 
 /// remove all cells from "closed" list
 Int PathfindCell::releaseClosedList( PathfindCellList &list )
