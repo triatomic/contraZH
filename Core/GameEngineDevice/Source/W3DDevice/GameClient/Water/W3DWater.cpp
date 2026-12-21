@@ -2215,6 +2215,7 @@ TextureClass *WaterRenderObjClass::updateOpenWater()
 	}
 
 	// Water connected to the map's edge is open sea, so only water enclosed by land keeps its distance from shore.
+	// Rivers reach over their banks and drain lakes off the map, so the sea never spreads through them.
 	Int *pending = NEW Int[width * height];
 	Int pendingCount = 0;
 	for (Int y=0; y<height; y++)
@@ -2222,7 +2223,7 @@ TextureClass *WaterRenderObjClass::updateOpenWater()
 		for (Int x=0; x<width; x++)
 		{
 			const Int cell = y * width + x;
-			if ((x == 0 || y == 0 || x == width - 1 || y == height - 1) && distance[cell] != 0 && distance[cell] != unreached)
+			if ((x == 0 || y == 0 || x == width - 1 || y == height - 1) && distance[cell] != 0 && distance[cell] != unreached && m_waterCells[cell] != 1)
 			{
 				distance[cell] = unreached;
 				pending[pendingCount++] = cell;
@@ -2238,7 +2239,7 @@ TextureClass *WaterRenderObjClass::updateOpenWater()
 		for (Int n=0; n<4; n++)
 		{
 			const Int next = neighbours[n];
-			if (next >= 0 && distance[next] != 0 && distance[next] != unreached)
+			if (next >= 0 && distance[next] != 0 && distance[next] != unreached && m_waterCells[next] != 1)
 			{
 				distance[next] = unreached;
 				pending[pendingCount++] = next;

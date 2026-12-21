@@ -57,7 +57,7 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterVirtualSun` | Yes/No | `Yes` | - | `Yes` glints off a sun ahead of the camera at the map sun's height, so the glint shows from every view. |
 | `ShaderWaterRefraction` | number | `0.015` | `0` - `0.1` | Fraction of the screen the waves bend the seabed by. `0` turns it off, though on shader model 3 cards the seabed still sways with `ShaderWaterWaveStrength`. Above `0.05` smears. |
 | `ShaderWaterWaveShading` | number | `1.15` | `0` **(hard)** - `3` | How much the waves light and shade the water's colour. `0` leaves it flat. Shader model 3 only. |
-| `ShaderWaterOpenReach` | number | `371` | `1` **(hard)** - `2550` | World units from shore at which water counts as open. Distances past `2550` count as `2550`. |
+| `ShaderWaterOpenReach` | number | `371` | `1` **(hard)** - `2550` | World units from shore at which water enclosed by land counts as open. Distances past `2550` count as `2550`. |
 | `ShaderWaterStochasticSize` | number | `502` | `0`, or `30` - `1000` | World units between the cells that shift the patterns to hide their tiling. `0` turns it off. Below `30` the patterns blur, above `1000` the pattern shows within a cell. |
 | `ShaderWaterStochasticSeabed` | Yes/No | `Yes` | - | `Yes` also hex-tiles the terrain under standing water. Needs pixel shader 2.0a. |
 | `ShaderWaterSwellScale` | number | `700` | `1` **(hard)** - `3000` | World units one swell pattern covers. Below `200` the swell looks choppy, above `3000` it is too broad to see. |

@@ -114,7 +114,7 @@ namespace
 		WATER_BOOL("ShaderWaterFullDepthColor", m_shaderWaterFullDepthColor, 1,
 			"Yes runs the shallow colour into the deep colour evenly, from the shore down to the map's deepest water."),
 		WATER_REAL("ShaderWaterOpenReach", m_shaderWaterOpenReach, 1.0f, 2550.0f, 10.0f, 1,
-			"World units from shore at which water counts as fully open. The enclosed look fades into the open look over this distance."),
+			"World units from shore at which water enclosed by land counts as fully open. The enclosed look fades into the open look over this distance."),
 		WATER_REAL("ShaderWaterStochasticSize", m_shaderWaterStochasticSize, 0.0f, 1000.0f, 1.0f, 1,
 			"World units between the cells that shift the textures to hide tiling. 0 turns it off."),
 		WATER_BOOL("ShaderWaterStochasticSeabed", m_shaderWaterStochasticSeabed, 1,

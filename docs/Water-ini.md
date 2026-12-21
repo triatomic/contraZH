@@ -126,13 +126,13 @@ the shore. Two layers of fine ripples ride on them and give the sun its glint an
 Waves grow with the open water the wind crosses, so ponds lie glassy and open sea rolls. With
 `ShaderWaterAutoMeasure` the game measures every map cell's distance to dry ground and calms water
 enclosed by land near its shore by `ShaderWaterEnclosedCalm`, sway included. Water connected to the
-map's edge is open sea everywhere, harbours included. The other keys
-set the open sea's look. Rivers count as enclosed. The distances are measured again when scripts
+map's edge is open sea everywhere, harbours included, but a river does not connect a lake to it.
+The other keys set the open sea's look. Rivers count as enclosed. The distances are measured again when scripts
 raise or lower water or the terrain changes. Shader model 3 only, and the distance reading needs
 vertex texture support.
 
-* `ShaderWaterOpenReach = 371` - (World units from shore at which water counts as fully open. The
-enclosed look fades into the open look over this distance. Distances stop at 2550.)
+* `ShaderWaterOpenReach = 371` - (World units from shore at which water enclosed by land counts as fully
+open. The enclosed look fades into the open look over this distance. Distances stop at 2550.)
 
 ### Tiling
 
