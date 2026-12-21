@@ -342,6 +342,17 @@ void TimeOfDayOverrideUpdate::getLightingContribution( RGBColor& outMul, RGBColo
 }
 
 //-------------------------------------------------------------------------------------------------
+Real TimeOfDayOverrideUpdate::getStrongestLightWeight()
+{
+	Real weight = 0.0f;
+	for( std::vector<const TimeOfDayOverrideUpdate*>::const_iterator it = s_lightHolders.begin(); it != s_lightHolders.end(); ++it )
+	{
+		weight = __max( weight, (*it)->m_lightWeight );
+	}
+	return weight;
+}
+
+//-------------------------------------------------------------------------------------------------
 void TimeOfDayOverrideUpdate::setNightModels( Bool on )
 {
 	if( m_nightModels == on || getTimeOfDayOverrideUpdateModuleData()->m_targetTimeOfDay != TIME_OF_DAY_NIGHT )

@@ -100,6 +100,11 @@ Int OptionPreferences::getSuperSampling() const
 	return 100;
 }
 
+Int OptionPreferences::getDayNightCycleMinutes() const
+{
+	return clamp(0, getInt("DayNightCycle", 0), 240);
+}
+
 TextureFilterClass::TextureFilterMode OptionPreferences::getTextureFilterMode() const
 {
 	OptionPreferences::const_iterator it = find("TextureFilter");

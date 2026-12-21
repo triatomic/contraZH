@@ -228,6 +228,7 @@ static GameWindow *   comboBoxTextureFilter       = nullptr;
 static GameWindow *   comboBoxAnisotropy          = nullptr;
 static GameWindow *   comboBoxRenderFPSLimit      = nullptr;
 static GameWindow *   comboBoxCursorCapture       = nullptr;
+static GameWindow *   comboBoxDayNightCycle       = nullptr;
 static GameWindow *   checkScreenEdgeScrollWindowed = nullptr;
 static GameWindow *   sliderMoneyVolume           = nullptr;
 static GameWindow *   sliderSystemTimeFontSize    = nullptr;
@@ -313,6 +314,7 @@ static const Int ShadowMapResolutions[] = { 512, 1024, 2048, 4096 };
 static const Int SuperSamplingPercents[] = { 100, 150, 200, WW3D::SUPER_SAMPLING_16K };
 static const char *const PathTracingModeNames[] = { "Off", "Quality", "Fast" };
 static const Int RenderFPSLimits[] = { 30, 60, 120, 240, 0 };
+static const Int DayNightCycleMinutes[] = { 0, 10, 20, 40, 60 };
 // Combo order None, In game, Always, Auto
 static const CursorCaptureMode CursorCapturePresets[] =
 {
@@ -767,6 +769,19 @@ static Int cursorCaptureIndex( CursorCaptureMode mode )
 	return -1;
 }
 
+// A length the combo does not offer selects nothing and is kept on save
+static Int dayNightCycleIndex( Int minutes )
+{
+	for (Int i = 0; i < ARRAY_SIZE(DayNightCycleMinutes); ++i)
+	{
+		if (DayNightCycleMinutes[i] == minutes)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
 // A tabbed layout spreads the Game Options and Shaders controls over its pages
 static Bool hasGameOptions()
 {
@@ -865,6 +880,7 @@ static void populateGameOptions()
 	setIntControl( controlBloomSize, bloomPercent( pref->getBloomSize() ) );
 
 	setComboPos( comboBoxCursorCapture, cursorCaptureIndex( pref->getCursorCaptureMode() ) );
+	setComboPos( comboBoxDayNightCycle, dayNightCycleIndex( pref->getDayNightCycleMinutes() ) );
 	setCheck( checkScreenEdgeScrollWindowed, (pref->getScreenEdgeScrollMode() & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
 	if (sliderMoneyVolume)
 	{
@@ -936,6 +952,7 @@ static void setGameOptionsDefaults()
 	setIntControl( controlBloomSize, 100 );
 
 	setComboPos( comboBoxCursorCapture, cursorCaptureIndex( CursorCaptureMode_Default ) );
+	setComboPos( comboBoxDayNightCycle, 0 );
 	setCheck( checkScreenEdgeScrollWindowed, (ScreenEdgeScrollMode_Default & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
 	if (sliderMoneyVolume)
 	{
@@ -1398,6 +1415,19 @@ static void saveOptions()
 		(*pref)["CursorCaptureEnabledInFullscreenGame"] = (mode & CursorCaptureMode_EnabledInFullscreenGame) ? "yes" : "no";
 		(*pref)["CursorCaptureEnabledInFullscreenMenu"] = (mode & CursorCaptureMode_EnabledInFullscreenMenu) ? "yes" : "no";
 		TheMouse->setCursorCaptureMode(mode);
+	}
+
+	{
+		Int minutes = pref->getDayNightCycleMinutes();
+		const Int preset = getComboPos( comboBoxDayNightCycle, -1 );
+		if (preset >= 0 && preset < ARRAY_SIZE(DayNightCycleMinutes))
+		{
+			minutes = DayNightCycleMinutes[preset];
+		}
+		AsciiString prefString;
+		prefString.format( "%d", minutes );
+		(*pref)["DayNightCycle"] = minutes > 0 ? prefString : AsciiString( "Off" );
+		GlobalData::setInAllOverrides( &GlobalData::m_dayNightCycleMinutes, minutes );
 	}
 
 	// TheSuperHackers @todo Add combo box ?
@@ -2360,6 +2390,7 @@ static void initGameOptionsWindows()
 	checkLowLatency = findOptionsWindow( "OptionsMenu.wnd:CheckLowLatency" );
 	checkSmoothUnitMotion = findOptionsWindow( "OptionsMenu.wnd:CheckSmoothUnitMotion" );
 	comboBoxCursorCapture = findOptionsWindow( "OptionsMenu.wnd:ComboBoxCursorCapture" );
+	comboBoxDayNightCycle = findOptionsWindow( "OptionsMenu.wnd:ComboBoxDayNightCycle" );
 	checkScreenEdgeScrollWindowed = findOptionsWindow( "OptionsMenu.wnd:CheckScreenEdgeScrollWindowed" );
 	sliderMoneyVolume = findOptionsWindow( "OptionsMenu.wnd:SliderMoneyVolume" );
 	sliderSystemTimeFontSize = findOptionsWindow( "OptionsMenu.wnd:SliderSystemTimeFontSize" );
@@ -2455,6 +2486,7 @@ static void initGameOptionsWindows()
 	setTooltip( comboBoxTextureFilter, "TOOLTIP:TextureFilter" );
 	setTooltip( comboBoxAnisotropy, "TOOLTIP:Anisotropy" );
 	setTooltip( comboBoxCursorCapture, "TOOLTIP:CursorCapture" );
+	setTooltip( comboBoxDayNightCycle, "TOOLTIP:DayNightCycle" );
 	setTooltip( sliderMoneyVolume, "TOOLTIP:MoneyVolume" );
 	setTooltip( sliderSystemTimeFontSize, "TOOLTIP:SystemTimeFontSize" );
 	setTooltip( sliderGameTimeFontSize, "TOOLTIP:GameTimeFontSize" );
@@ -2483,6 +2515,7 @@ static void initGameOptionsWindows()
 	addComboEntries( comboBoxTextureFilter, "GUI:TextureFilter", TextureFilterClass::TEXTURE_FILTER_COUNT );
 	addComboEntries( comboBoxAnisotropy, "GUI:Anisotropy", ARRAY_SIZE(AnisotropyLevels) );
 	addComboEntries( comboBoxCursorCapture, "GUI:CursorCapture", ARRAY_SIZE(CursorCapturePresets) );
+	addComboEntries( comboBoxDayNightCycle, "GUI:DayNightCycle", ARRAY_SIZE(DayNightCycleMinutes) );
 	if (comboBoxGridHotkeyLayout)
 	{
 		GadgetComboBoxReset( comboBoxGridHotkeyLayout );

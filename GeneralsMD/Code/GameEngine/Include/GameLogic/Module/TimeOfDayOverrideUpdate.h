@@ -105,6 +105,11 @@ public:
 	// LightingModifierContributor
 	virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
 
+	/// How far the strongest FadeTime dimming has gone, 0 to 1.
+	static Real getStrongestLightWeight();
+
+	/// Shows night or day models on every object as GlobalData::useNightModels says.
+	static void refreshNightModels();
 
 private:
 
@@ -125,7 +130,6 @@ private:
 	void beginLightFadeOut();
 	void stopLight();
 	void setNightModels( Bool on );
-	static void refreshNightModels();
 
 	static TimeOfDayOverrideUpdate *findOtherHolder( const TimeOfDayOverrideUpdate *exclude, TimeOfDay heldTimeOfDay, Int *count );
 

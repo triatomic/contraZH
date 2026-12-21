@@ -1617,6 +1617,7 @@ GlobalData::GlobalData()
 	m_antiAliasLevel = WW3D::MultiSampleModeEnum::MULTISAMPLE_MODE_NONE;
 	m_smaa = FALSE;
 	m_superSampling = 100;
+	m_dayNightCycleMinutes = 0;
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
@@ -2272,6 +2273,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_antiAliasLevel = optionPref.getAntiAliasing();
 	TheWritableGlobalData->m_smaa = optionPref.getSmaaEnabled();
 	TheWritableGlobalData->m_superSampling = optionPref.getSuperSampling();
+	TheWritableGlobalData->m_dayNightCycleMinutes = optionPref.getDayNightCycleMinutes();
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)

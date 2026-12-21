@@ -49,6 +49,7 @@
 #include "GameClient/ParticleSys.h"
 #include "GameClient/RayEffect.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
+#include "W3DDevice/GameClient/W3DDayNightCycle.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/W3DStatusCircle.h"
 #include "W3DDevice/GameClient/W3DScene.h"
@@ -93,6 +94,8 @@ void W3DGameClient::update()
 	// call base
 	GameClient::update();
 
+	W3DDayNightCycleUpdate();
+
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -101,6 +104,9 @@ void W3DGameClient::update()
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::reset()
 {
+
+	// the cycle's lighting must not leak into the next map
+	W3DDayNightCycleReset();
 
 	// call base class
 	GameClient::reset();

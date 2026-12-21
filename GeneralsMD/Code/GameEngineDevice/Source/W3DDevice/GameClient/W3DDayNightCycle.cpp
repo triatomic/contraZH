@@ -1,0 +1,532 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 Electronic Arts Inc.
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// FILE: W3DDayNightCycle.cpp //////////////////////////////////////////////////////////////////////
+// The sun follows the sky path of a spring day at 35 degrees north. The path is turned and its
+// height scaled so that it passes through the map's own sun at the cycle's starting hour, which
+// makes the first frame look exactly like the map.
+//
+// While the cycle runs, the lighting tables of the map's time of day hold the brightest of its
+// four lightings with the moving sun, and the modifier dims that toward the hour's lighting. The
+// modifier only darkens the terrain, so the tables keep the brightest set.
+///////////////////////////////////////////////////////////////////////////////////////////////////
+
+#include <math.h>
+
+#include "Common/GameCommon.h"
+#include "Common/GlobalData.h"
+#include "GameClient/Display.h"
+#include "GameClient/Drawable.h"
+#include "GameClient/GameClient.h"
+#include "GameClient/GlobalLightingModifier.h"
+#include "GameLogic/GameLogic.h"
+#include "GameLogic/Module/TimeOfDayOverrideUpdate.h"
+#include "W3DDevice/GameClient/W3DDayNightCycle.h"
+#include "W3DDevice/GameClient/W3DShadow.h"
+
+namespace
+{
+	const Real LATITUDE = DEG_TO_RADF( 35.0f );
+	const Real DECLINATION = DEG_TO_RADF( 10.0f );
+	const Real TWILIGHT = DEG_TO_RADF( 6.0f );				///< the light leaves the sun this far above the horizon and reaches the moon as far below
+	const Real NIGHT_MODELS_BELOW = DEG_TO_RADF( -4.0f );
+	const Real MIN_ELEVATION = DEG_TO_RADF( 12.0f );		///< a lower light makes endless shadows and black slopes
+	const Real RELIGHT_ANGLE = DEG_TO_RADF( 1.0f );
+	const Real HOUR_STEP = 0.05f;
+
+	enum ColorKey
+	{
+		KEY_DAWN,
+		KEY_MORNING,
+		KEY_AFTERNOON,
+		KEY_EVENING,
+		KEY_DUSK,
+		KEY_COUNT
+	};
+
+	const Real DefaultKeyHours[KEY_COUNT] = { 4.5f, 8.0f, 13.0f, 17.5f, 20.5f };
+	const TimeOfDay KeyTimeOfDay[KEY_COUNT] = { TIME_OF_DAY_NIGHT, TIME_OF_DAY_MORNING, TIME_OF_DAY_AFTERNOON, TIME_OF_DAY_EVENING, TIME_OF_DAY_NIGHT };
+
+	Real wrapHour( Real hour )
+	{
+		hour = fmod( hour, 24.0f );
+		return hour < 0.0f ? hour + 24.0f : hour;
+	}
+
+	Real elevationOf( const Coord3D& v )
+	{
+		return (Real)atan2( v.z, sqrt( v.x * v.x + v.y * v.y ) );
+	}
+
+	void normalize( Coord3D& v )
+	{
+		const Real len = (Real)sqrt( v.x * v.x + v.y * v.y + v.z * v.z );
+		if( len > 0.0001f )
+		{
+			v.x /= len;
+			v.y /= len;
+			v.z /= len;
+		}
+	}
+
+	/// Unit vector toward the sun at a solar hour, x east, y north, z up.
+	Coord3D sunAt( Real hour )
+	{
+		const Real h = DEG_TO_RADF( ( hour - 12.0f ) * 15.0f );
+		Coord3D s;
+		s.x = -(Real)( cos( DECLINATION ) * sin( h ) );
+		s.y = (Real)( cos( LATITUDE ) * sin( DECLINATION ) - sin( LATITUDE ) * cos( DECLINATION ) * cos( h ) );
+		s.z = (Real)( sin( LATITUDE ) * sin( DECLINATION ) + cos( LATITUDE ) * cos( DECLINATION ) * cos( h ) );
+		return s;
+	}
+
+	/// Toward whatever lights the map: the sun by day, the full moon opposite it by night, and in twilight a swing over the zenith from one to the other.
+	Coord3D lightAt( Real hour )
+	{
+		const Coord3D sun = sunAt( hour );
+		const Real elevation = elevationOf( sun );
+
+		if( elevation >= TWILIGHT )
+		{
+			return sun;
+		}
+
+		Coord3D moon;
+		moon.x = -sun.x;
+		moon.y = -sun.y;
+		moon.z = -sun.z;
+
+		if( elevation <= -TWILIGHT )
+		{
+			return moon;
+		}
+
+		const Real t = ( TWILIGHT - elevation ) / ( 2.0f * TWILIGHT );
+		const Coord3D &from = t < 0.5f ? sun : moon;
+		const Real w = t < 0.5f ? 2.0f * t : 2.0f - 2.0f * t;
+		Coord3D v;
+		v.x = from.x * ( 1.0f - w );
+		v.y = from.y * ( 1.0f - w );
+		v.z = from.z * ( 1.0f - w ) + w;
+		normalize( v );
+		return v;
+	}
+
+	/// The global copy feeds the terrain bake, the display the scene lights, and shadows keep a sun of their own.
+	void relight( TimeOfDay tod )
+	{
+		TheWritableGlobalData->setTimeOfDay( tod );
+		if( TheDisplay )
+		{
+			TheDisplay->setTimeOfDay( tod );
+		}
+		if( TheW3DShadowManager )
+		{
+			TheW3DShadowManager->setTimeOfDay( tod );
+			TheW3DShadowManager->invalidateCachedLightPositions();
+		}
+	}
+
+	RGBColor lightSum( const GlobalData::TerrainLighting& light )
+	{
+		RGBColor c;
+		c.red = light.ambient.red + light.diffuse.red;
+		c.green = light.ambient.green + light.diffuse.green;
+		c.blue = light.ambient.blue + light.diffuse.blue;
+		return c;
+	}
+
+	Real ratio( Real to, Real from )
+	{
+		if( from < 0.01f )
+		{
+			return 1.0f;
+		}
+		return __min( __max( to / from, 0.0f ), 2.0f );
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	class DayNightCycle : public LightingModifierContributor
+	{
+	public:
+		DayNightCycle() : m_running( FALSE ), m_nightModels( FALSE )
+		{
+			m_mul.red = m_mul.green = m_mul.blue = 1.0f;
+		}
+
+		void update();
+		void reset();
+
+		virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
+
+	private:
+		Bool wanted() const;
+		void start();
+		void stop( Bool restoreTables );
+		void pickStartHour();
+		Coord3D mapLightAt( Real hour ) const;
+		void bakeLight( const Coord3D& toLight );
+		void setNightModels( Bool on );
+		RGBColor lightAtHour( Real hour ) const;
+
+		Bool m_running;
+		Bool m_nightModels;
+		TimeOfDay m_timeOfDay;																	///< the map's time of day, whose tables the cycle drives
+		GlobalData::TerrainLighting m_savedTerrain[MAX_GLOBAL_LIGHTS];
+		GlobalData::TerrainLighting m_savedObjects[MAX_GLOBAL_LIGHTS];
+		TimeOfDay m_baseSet;																		///< the brightest lighting, held in the tables
+		RGBColor m_setLight[TIME_OF_DAY_COUNT];
+		Real m_keyHours[KEY_COUNT];
+		Real m_hour;
+		UnsignedInt m_lastFrame;
+		UnsignedInt m_lastBakeFrame;
+		Coord3D m_bakedLight;
+		Real m_rotation;																				///< turns the sky path onto the map's compass
+		Real m_heightScale;																			///< scales the path's height to the map's sun
+		Real m_minElevation;
+		RGBColor m_mul;
+	};
+
+	DayNightCycle s_cycle;
+
+	//-------------------------------------------------------------------------------------------------
+	Bool DayNightCycle::wanted() const
+	{
+		return TheGlobalData->m_dayNightCycleMinutes > 0
+			&& TheGameLogic != nullptr
+			&& TheGameLogic->isInGame()
+			&& !TheGameLogic->isInShellGame()
+			&& !TheGameLogic->isLoadingMap()
+			&& !TheGameLogic->isLoadingSave();
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::update()
+	{
+		if( !m_running )
+		{
+			if( wanted() && TheGlobalData->m_timeOfDay >= TIME_OF_DAY_FIRST && TheGlobalData->m_timeOfDay < TIME_OF_DAY_COUNT )
+			{
+				start();
+			}
+			return;
+		}
+
+		if( !wanted() )
+		{
+			stop( TRUE );
+			return;
+		}
+
+		const UnsignedInt frame = TheGameLogic->getFrame();
+		const Real framesPerDay = (Real)TheGlobalData->m_dayNightCycleMinutes * 60.0f * (Real)LOGICFRAMES_PER_SECOND;
+		if( frame > m_lastFrame )
+		{
+			m_hour = wrapHour( m_hour + 24.0f * (Real)( frame - m_lastFrame ) / framesPerDay );
+		}
+		m_lastFrame = frame;
+
+		// A script or power that really switches the time of day takes over until it switches back.
+		if( TheGlobalData->m_timeOfDay != m_timeOfDay )
+		{
+			GlobalLightingModifierManager::get().unregisterContributor( this );
+			setNightModels( FALSE );
+			return;
+		}
+
+		GlobalLightingModifierManager::get().registerContributor( this );
+
+		const RGBColor target = lightAtHour( m_hour );
+		const RGBColor &base = m_setLight[ m_baseSet ];
+		m_mul.red = ratio( target.red, base.red );
+		m_mul.green = ratio( target.green, base.green );
+		m_mul.blue = ratio( target.blue, base.blue );
+
+		setNightModels( elevationOf( sunAt( m_hour ) ) < NIGHT_MODELS_BELOW );
+
+		// Each move relights the terrain, trees and roads, so the sun steps a little at a time.
+		const Coord3D toLight = mapLightAt( m_hour );
+		const Real dot = toLight.x * m_bakedLight.x + toLight.y * m_bakedLight.y + toLight.z * m_bakedLight.z;
+		const Real angle = (Real)acos( __min( __max( dot, -1.0f ), 1.0f ) );
+		if( angle >= RELIGHT_ANGLE && frame >= m_lastBakeFrame + LOGICFRAMES_PER_SECOND / 2 )
+		{
+			bakeLight( toLight );
+			m_lastBakeFrame = frame;
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::start()
+	{
+		m_timeOfDay = TheGlobalData->m_timeOfDay;
+
+		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
+		{
+			m_savedTerrain[i] = TheGlobalData->m_terrainLighting[ m_timeOfDay ][i];
+			m_savedObjects[i] = TheGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][i];
+		}
+
+		m_baseSet = m_timeOfDay;
+		Real brightest = -1.0f;
+		for( Int tod = TIME_OF_DAY_FIRST; tod < TIME_OF_DAY_COUNT; ++tod )
+		{
+			m_setLight[tod] = lightSum( TheGlobalData->m_terrainLighting[tod][0] );
+			const Real luminance = 0.299f * m_setLight[tod].red + 0.587f * m_setLight[tod].green + 0.114f * m_setLight[tod].blue;
+			if( luminance > brightest )
+			{
+				brightest = luminance;
+				m_baseSet = (TimeOfDay)tod;
+			}
+		}
+
+		pickStartHour();
+
+		// The tables take the brightest lighting; the sun keeps the map's own direction until it moves.
+		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
+		{
+			TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][i] = TheGlobalData->m_terrainLighting[ m_baseSet ][i];
+			TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][i] = TheGlobalData->m_terrainObjectsLighting[ m_baseSet ][i];
+		}
+
+		m_running = TRUE;
+		m_lastFrame = TheGameLogic->getFrame();
+		m_lastBakeFrame = m_lastFrame;
+		bakeLight( mapLightAt( m_hour ) );
+		update();
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::stop( Bool restoreTables )
+	{
+		GlobalLightingModifierManager::get().unregisterContributor( this );
+		setNightModels( FALSE );
+		m_running = FALSE;
+
+		if( !restoreTables || TheWritableGlobalData == nullptr )
+		{
+			return;
+		}
+
+		for( Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i )
+		{
+			TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][i] = m_savedTerrain[i];
+			TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][i] = m_savedObjects[i];
+		}
+
+		if( TheGlobalData->m_timeOfDay == m_timeOfDay )
+		{
+			relight( m_timeOfDay );
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::reset()
+	{
+		if( m_running )
+		{
+			stop( TRUE );
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	/** Starts the day on the side of noon (or midnight) that the map's time of day names, at the hour
+		* whose light stands as high as the map's sun, and fits the path's compass and height to it. */
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::pickStartHour()
+	{
+		Coord3D mapLight;
+		mapLight.x = -m_savedTerrain[0].lightPos.x;
+		mapLight.y = -m_savedTerrain[0].lightPos.y;
+		mapLight.z = -m_savedTerrain[0].lightPos.z;
+		normalize( mapLight );
+		const Real mapElevation = elevationOf( mapLight );
+
+		Real from = 5.0f;
+		Real to = 12.0f;
+		if( m_timeOfDay == TIME_OF_DAY_AFTERNOON )
+		{
+			from = 12.0f;
+			to = 17.0f;
+		}
+		else if( m_timeOfDay == TIME_OF_DAY_EVENING )
+		{
+			from = 14.0f;
+			to = 20.0f;
+		}
+		else if( m_timeOfDay == TIME_OF_DAY_NIGHT )
+		{
+			from = 20.5f;
+			to = 24.0f;
+		}
+
+		const Bool night = m_timeOfDay == TIME_OF_DAY_NIGHT;
+		Real bestHour = from;
+		Real bestError = 1000.0f;
+		for( Real hour = from; hour <= to; hour += HOUR_STEP )
+		{
+			const Real sunElevation = elevationOf( sunAt( hour ) );
+			if( night ? sunElevation > -TWILIGHT : sunElevation < TWILIGHT )
+			{
+				continue;
+			}
+			const Real error = (Real)fabs( elevationOf( lightAt( hour ) ) - mapElevation );
+			if( error < bestError )
+			{
+				bestError = error;
+				bestHour = hour;
+			}
+		}
+		m_hour = wrapHour( bestHour );
+
+		const Coord3D pathLight = lightAt( m_hour );
+		const Real pathElevation = elevationOf( pathLight );
+		m_heightScale = 1.0f;
+		if( pathElevation > 0.01f && mapElevation > 0.01f )
+		{
+			m_heightScale = __min( __max( (Real)( tan( mapElevation ) / tan( pathElevation ) ), 0.5f ), 2.0f );
+		}
+		m_rotation = (Real)( atan2( mapLight.x, mapLight.y ) - atan2( pathLight.x, pathLight.y ) );
+		m_minElevation = __max( __min( MIN_ELEVATION, mapElevation ), DEG_TO_RADF( 3.0f ) );
+
+		for( Int i = 0; i < KEY_COUNT; ++i )
+		{
+			m_keyHours[i] = DefaultKeyHours[i];
+		}
+		if( m_timeOfDay == TIME_OF_DAY_MORNING )
+		{
+			m_keyHours[KEY_MORNING] = __min( __max( m_hour, m_keyHours[KEY_DAWN] + 0.5f ), m_keyHours[KEY_AFTERNOON] - 0.5f );
+		}
+		else if( m_timeOfDay == TIME_OF_DAY_AFTERNOON )
+		{
+			m_keyHours[KEY_AFTERNOON] = __min( __max( m_hour, m_keyHours[KEY_MORNING] + 0.5f ), m_keyHours[KEY_EVENING] - 0.5f );
+		}
+		else if( m_timeOfDay == TIME_OF_DAY_EVENING )
+		{
+			m_keyHours[KEY_EVENING] = __min( __max( m_hour, m_keyHours[KEY_AFTERNOON] + 0.5f ), m_keyHours[KEY_DUSK] - 0.5f );
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	Coord3D DayNightCycle::mapLightAt( Real hour ) const
+	{
+		Coord3D v = lightAt( hour );
+		v.z *= m_heightScale;
+		normalize( v );
+
+		const Real c = (Real)cos( m_rotation );
+		const Real s = (Real)sin( m_rotation );
+		Coord3D turned;
+		turned.x = v.x * c + v.y * s;
+		turned.y = -v.x * s + v.y * c;
+		turned.z = v.z;
+
+		if( elevationOf( turned ) < m_minElevation )
+		{
+			const Real horizontal = (Real)sqrt( turned.x * turned.x + turned.y * turned.y );
+			const Real keep = horizontal > 0.0001f ? (Real)cos( m_minElevation ) / horizontal : 0.0f;
+			turned.x *= keep;
+			turned.y *= keep;
+			turned.z = (Real)sin( m_minElevation );
+		}
+		return turned;
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::bakeLight( const Coord3D& toLight )
+	{
+		m_bakedLight = toLight;
+
+		Coord3D lightPos;
+		lightPos.x = -toLight.x;
+		lightPos.y = -toLight.y;
+		lightPos.z = -toLight.z;
+		TheWritableGlobalData->m_terrainLighting[ m_timeOfDay ][0].lightPos = lightPos;
+		TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][0].lightPos = lightPos;
+		relight( m_timeOfDay );
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	/** Night models change what a unit's bones are made of, which the simulation reads, so a
+		* multiplayer match keeps the models the other players see. */
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::setNightModels( Bool on )
+	{
+		if( on && TheGameLogic->isInMultiplayerGame() )
+		{
+			on = FALSE;
+		}
+		if( m_nightModels == on )
+		{
+			return;
+		}
+
+		m_nightModels = on;
+		TheWritableGlobalData->m_nightModelHolders = __max( TheGlobalData->m_nightModelHolders + ( on ? 1 : -1 ), 0 );
+		if( TheGlobalData->m_nightModelHolders == ( on ? 1 : 0 ) )
+		{
+			TimeOfDayOverrideUpdate::refreshNightModels();
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	RGBColor DayNightCycle::lightAtHour( Real hour ) const
+	{
+		if( hour <= m_keyHours[KEY_DAWN] || hour >= m_keyHours[KEY_DUSK] )
+		{
+			return m_setLight[ TIME_OF_DAY_NIGHT ];
+		}
+
+		Int key = KEY_DAWN;
+		while( key + 1 < KEY_DUSK && hour > m_keyHours[ key + 1 ] )
+		{
+			++key;
+		}
+
+		const RGBColor &a = m_setLight[ KeyTimeOfDay[key] ];
+		const RGBColor &b = m_setLight[ KeyTimeOfDay[ key + 1 ] ];
+		const Real t = ( hour - m_keyHours[key] ) / ( m_keyHours[ key + 1 ] - m_keyHours[key] );
+		RGBColor c;
+		c.red = a.red + ( b.red - a.red ) * t;
+		c.green = a.green + ( b.green - a.green ) * t;
+		c.blue = a.blue + ( b.blue - a.blue ) * t;
+		return c;
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const
+	{
+		// A fading TimeOfDayOverrideUpdate dims from the tables toward its own target, so the cycle yields to it.
+		const Real yield = TimeOfDayOverrideUpdate::getStrongestLightWeight();
+		outMul.red = m_mul.red + ( 1.0f - m_mul.red ) * yield;
+		outMul.green = m_mul.green + ( 1.0f - m_mul.green ) * yield;
+		outMul.blue = m_mul.blue + ( 1.0f - m_mul.blue ) * yield;
+		outAdd.red = outAdd.green = outAdd.blue = 0.0f;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DDayNightCycleUpdate()
+{
+	s_cycle.update();
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DDayNightCycleReset()
+{
+	s_cycle.reset();
+}

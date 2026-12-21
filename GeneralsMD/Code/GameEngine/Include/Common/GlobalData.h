@@ -496,7 +496,7 @@ public:
 	Real m_getHealedAnimationZRisePerSecond;					///< rise animation up while playing
 
 	TimeOfDay	m_timeOfDay;
-	Int m_nightModelHolders;			///< TimeOfDayOverrideUpdate dimmings at full dark, holding night models without a switch
+	Int m_nightModelHolders;			///< TimeOfDayOverrideUpdate dimmings at full dark and the day and night cycle's night, holding night models without a switch
 	Weather m_weather;
 	Bool m_makeTrackMarks;
 	Bool m_hideGarrisonFlags;
@@ -674,6 +674,7 @@ public:
 	UnsignedInt m_antiAliasLevel;          ///< value of selected antialias level in the game options
 	Bool m_smaa;                           ///< Options.ini SMAA: smooths the finished 3D scene's edges, see W3DSmaa
 	Int m_superSampling;                   ///< Options.ini SuperSampling: the world's render size as a percent of the screen's, 100 to 200; 16K lives here for one run and is never saved
+	Int m_dayNightCycleMinutes;            ///< Options.ini DayNightCycle: real minutes of one game day in the local view, 0 for the map's fixed time of day
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)

@@ -169,6 +169,8 @@ public:
 	Bool getSmaaEnabled() const;
 	// Options.ini: SuperSampling = 150 or 200 renders the world that percent of the screen's size each way, 100 for off
 	Int getSuperSampling() const;
+	// Options.ini: DayNightCycle = 20 runs a game day in that many real minutes, Off keeps the map's time of day
+	Int getDayNightCycleMinutes() const;
 	TextureFilterClass::TextureFilterMode getTextureFilterMode() const;
 	TextureFilterClass::AnisotropicFilterMode getTextureAnisotropyLevel() const;
 	UnsignedInt getLANIPAddress();
