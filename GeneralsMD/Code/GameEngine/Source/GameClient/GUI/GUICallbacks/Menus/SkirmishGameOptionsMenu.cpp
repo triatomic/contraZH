@@ -148,6 +148,7 @@ static NameKeyType checkDiplomacyRuleID = NAMEKEY_INVALID;
 static NameKeyType checkFreeRadarID = NAMEKEY_INVALID;
 static NameKeyType checkRevealMapID = NAMEKEY_INVALID;
 static NameKeyType checkAutoQueueID = NAMEKEY_INVALID;
+static NameKeyType checkDayNightID = NAMEKEY_INVALID;
 
 // Window Pointers ------------------------------------------------------------------------
 static GameWindow *staticTextGameSpeed = nullptr;
@@ -172,6 +173,7 @@ static GameWindow *checkDiplomacyRule = nullptr;
 static GameWindow *checkFreeRadar = nullptr;
 static GameWindow *checkRevealMap = nullptr;
 static GameWindow *checkAutoQueue = nullptr;
+static GameWindow *checkDayNight = nullptr;
 static LobbyTabs lobbyTabs;
 #if defined(GENONLINE)
 static GameWindow *checkBoxLimitArmies = nullptr;
@@ -1293,6 +1295,7 @@ void InitSkirmishGameGadgets()
   checkFreeRadarID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckFreeRadar" );
   checkRevealMapID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckRevealMap" );
   checkAutoQueueID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckAutoQueue" );
+  checkDayNightID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckDayNightCycle" );
 
 	// Initialize the pointers to our gadgets
 #if defined(GENONLINE)
@@ -1342,6 +1345,8 @@ void InitSkirmishGameGadgets()
 	SetLobbyRuleCaption( checkRevealMap, LOBBY_RULE_REVEAL_MAP );
 	checkAutoQueue = TheWindowManager->winGetWindowFromId( parentSkirmishGameOptions, checkAutoQueueID );
 	SetLobbyRuleCaption( checkAutoQueue, LOBBY_RULE_AUTO_QUEUE );
+	checkDayNight = TheWindowManager->winGetWindowFromId( parentSkirmishGameOptions, checkDayNightID );
+	SetLobbyRuleCaption( checkDayNight, LOBBY_RULE_DAY_NIGHT );
 
 	InitLobbyTabs( lobbyTabs, parentSkirmishGameOptions, "SkirmishGameOptionsMenu.wnd" );
 
@@ -1581,6 +1586,10 @@ void updateSkirmishGameOptions()
   if (checkAutoQueue)
   {
     GadgetCheckBoxSetChecked( checkAutoQueue, TheSkirmishGameInfo->getAutoQueue() );
+  }
+  if (checkDayNight)
+  {
+    GadgetCheckBoxSetChecked( checkDayNight, TheSkirmishGameInfo->getDayNight() );
   }
 #if defined(GENONLINE)
   if ( TheWindowManager->winGetFocus() != GadgetComboBoxGetEditBox(comboBoxStartingCash) )
@@ -2090,6 +2099,10 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
         else if ( controlID == checkAutoQueueID )
         {
           setSkirmishRule( checkAutoQueue, &GameInfo::setAutoQueue );
+        }
+        else if ( controlID == checkDayNightID )
+        {
+          setSkirmishRule( checkDayNight, &GameInfo::setDayNight );
         }
         else if ( controlID == lobbyTabs.buttonGameID )
         {

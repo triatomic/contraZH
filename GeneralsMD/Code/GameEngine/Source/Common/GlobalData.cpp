@@ -616,6 +616,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "HideGarrisonFlags",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_hideGarrisonFlags ) },
 	{ "ForceModelsToFollowTimeOfDay",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowTimeOfDay ) },
 	{ "ForceModelsToFollowWeather",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowWeather ) },
+	{ "DayNightCycleMinutes",						INI::parseInt,				nullptr,			offsetof( GlobalData, m_dayNightCycleMinutes ) },
 
 	{ "LevelGainAnimationName",		INI::parseAsciiString,	nullptr,	offsetof( GlobalData, m_levelGainAnimationName ) },
 	{ "LevelGainAnimationTime",		INI::parseReal,					nullptr, offsetof( GlobalData, m_levelGainAnimationDisplayTimeInSeconds ) },
@@ -1617,7 +1618,7 @@ GlobalData::GlobalData()
 	m_antiAliasLevel = WW3D::MultiSampleModeEnum::MULTISAMPLE_MODE_NONE;
 	m_smaa = FALSE;
 	m_superSampling = 100;
-	m_dayNightCycleMinutes = 0;
+	m_dayNightCycleMinutes = 20;
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
@@ -2273,7 +2274,6 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_antiAliasLevel = optionPref.getAntiAliasing();
 	TheWritableGlobalData->m_smaa = optionPref.getSmaaEnabled();
 	TheWritableGlobalData->m_superSampling = optionPref.getSuperSampling();
-	TheWritableGlobalData->m_dayNightCycleMinutes = optionPref.getDayNightCycleMinutes();
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)

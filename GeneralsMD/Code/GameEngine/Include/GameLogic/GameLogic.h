@@ -261,6 +261,7 @@ public:
   Bool isDiplomacyParticipant(const Player *player) const; ///< May this player take or receive a Diplomacy stance
   Bool isFreeRadar() const { return m_freeRadar; } ///< Does every player have radar without a radar source
   Bool isAutoQueue() const { return m_autoQueue; } ///< May players have producers build a unit whenever their queue is empty
+  Bool isDayNight() const { return m_dayNight; } ///< Does the map run through whole days with a moving sun
 #if defined(GENONLINE)
   void sendPendingLobbyRules(); ///< The Generals Online host turns its rules on once the match runs
 #endif
@@ -497,6 +498,7 @@ private:
   Bool m_freeRadar;
   Bool m_revealMap;
   Bool m_autoQueue;
+  Bool m_dayNight;
 #if defined(GENONLINE)
   UnsignedInt m_pendingLobbyRules; ///< LobbyRule bits the host has yet to send
 #endif

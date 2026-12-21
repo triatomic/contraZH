@@ -7,7 +7,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * [Gameplay Fixes](contraZH-Gameplay-Fixes.md) are always on and fix retail simulation bugs.
 * A few simulation rules are read from the mod's `GameData.ini`; each states its default.
 * The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.
-* The [day and night cycle](contraZH-Options.md#day-and-night-cycle) (`DayNightCycle`) runs a map through whole days in 10 to 60 real minutes. The sun crosses the sky, a full moon lights the night, and shadows follow the light. Only your view changes.
+* The [Day and Night](contraZH-Maps-and-Setup.md#day-and-night) lobby rule runs a map through whole days. The sun crosses the sky, a full moon lights the night, and shadows follow the light.
 * NVIDIA cards now load DXT1 textures natively, as AMD and Intel cards do. This halves their memory use and makes one-bit alpha visible.
 * DDS textures whose size is not a power of two, such as 510 x 510 or 600 x 600, now load every mip level correctly. Their lower mips drew as coloured block noise from a distance.
 * With [Path tracing](contraZH-Options.md#path-tracing) on `Quality`, nearby copies of a building or vehicle under lamp light draw together again, each mesh piece with only the lights reaching it. Each additional light batch on a model now holds twelve lights instead of eight. A base full of lit buildings takes fewer draw calls, and the lighting is unchanged.

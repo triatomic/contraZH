@@ -448,6 +448,40 @@ play its replays, but games with the rule off are unaffected.
 * Save games keep the rule.
 * Changes the simulation; affects replays.
 
+### Day and Night
+
+* The Skirmish, LAN and Generals Online lobbies get a **Day and Night** checkbox on the Rules page,
+off by default. Only the host can change it.
+* With the rule on, the map runs through whole days. The sun rises, crosses the sky and sets on the
+path of a spring day at 35 degrees north. A full moon opposite the sun lights the night, and in
+twilight the light swings over the sky from one to the other. Shadows, terrain, trees, roads and
+units follow the light.
+* The day starts at the map's own time of day. The path is turned and its height scaled to pass
+through the map's own sun, so the first frame looks like the map.
+* The light fades between the map's four lightings: night, morning from dawn, afternoon around
+noon, evening toward sunset, and night again after dusk. The fading uses upstream's global
+lighting modifier, the one the tornado's `MapLight` uses.
+* One day lasts `DayNightCycleMinutes` real minutes, a `GameData.ini` key (default `20`).
+
+Notes:
+* Labels are `GUI:DayNightCycle`, `TOOLTIP:DayNightCycle` and `GUI:DayNightCycleEnabled`.
+`GUI:DayNightCycleEnabled` takes one `%ls` player name.
+* The checkbox comes from `CheckDayNightCycle` in the lobby layouts. `build/add_game_rules_wnd.py`
+adds it to Skirmish and LAN, and `build/add_genonline_rules_tab_wnd.py` to Generals Online.
+* Generals Online has no lobby field for the rule. Its host ticks it on the Rules tab or types
+`/daynight` in lobby chat, and the host's game turns the rule on in the first frames of the match.
+* The options string carries `DN=1` only when the rule is on. Older exes can't join such a lobby or
+play its replays, but games with the rule off are unaffected.
+* The hour follows the match's game time, so every player sees the same hour, the cycle pauses
+with the game, and a save game resumes at the hour it was saved.
+* Objects show their night models after sunset.
+* The sky box, water colours and ambient sounds keep the map's time of day.
+* A script or power that switches the time of day takes over until it switches back. A
+`TimeOfDayOverrideUpdate` with `FadeTime` dims from the cycle's light to its own target.
+* The sun moves in steps of 1 degree at most twice a second, because each step relights the
+terrain.
+* The simulation is unchanged; a replay carries the rule and shows the cycle.
+
 ### Host camera height
 
 * The LAN host gets a `Max Camera Height` checkbox and field (210 to 1000) that overrides everyone's

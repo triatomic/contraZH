@@ -183,6 +183,7 @@ namespace
 		void bakeLight( const Coord3D& toLight );
 		void setNightModels( Bool on );
 		RGBColor lightAtHour( Real hour ) const;
+		Real hourAtFrame( UnsignedInt frame ) const;
 
 		Bool m_running;
 		Bool m_nightModels;
@@ -192,8 +193,8 @@ namespace
 		TimeOfDay m_baseSet;																		///< the brightest lighting, held in the tables
 		RGBColor m_setLight[TIME_OF_DAY_COUNT];
 		Real m_keyHours[KEY_COUNT];
+		Real m_startHour;															///< the hour of logic frame 0
 		Real m_hour;
-		UnsignedInt m_lastFrame;
 		UnsignedInt m_lastBakeFrame;
 		Coord3D m_bakedLight;
 		Real m_rotation;																				///< turns the sky path onto the map's compass
@@ -209,6 +210,7 @@ namespace
 	{
 		return TheGlobalData->m_dayNightCycleMinutes > 0
 			&& TheGameLogic != nullptr
+			&& TheGameLogic->isDayNight()
 			&& TheGameLogic->isInGame()
 			&& !TheGameLogic->isInShellGame()
 			&& !TheGameLogic->isLoadingMap()
@@ -234,12 +236,7 @@ namespace
 		}
 
 		const UnsignedInt frame = TheGameLogic->getFrame();
-		const Real framesPerDay = (Real)TheGlobalData->m_dayNightCycleMinutes * 60.0f * (Real)LOGICFRAMES_PER_SECOND;
-		if( frame > m_lastFrame )
-		{
-			m_hour = wrapHour( m_hour + 24.0f * (Real)( frame - m_lastFrame ) / framesPerDay );
-		}
-		m_lastFrame = frame;
+		m_hour = hourAtFrame( frame );
 
 		// A script or power that really switches the time of day takes over until it switches back.
 		if( TheGlobalData->m_timeOfDay != m_timeOfDay )
@@ -303,9 +300,12 @@ namespace
 			TheWritableGlobalData->m_terrainObjectsLighting[ m_timeOfDay ][i] = TheGlobalData->m_terrainObjectsLighting[ m_baseSet ][i];
 		}
 
+		// Every player and a loaded save see the hour the match has reached.
+		m_startHour = m_hour;
+		m_hour = hourAtFrame( TheGameLogic->getFrame() );
+
 		m_running = TRUE;
-		m_lastFrame = TheGameLogic->getFrame();
-		m_lastBakeFrame = m_lastFrame;
+		m_lastBakeFrame = TheGameLogic->getFrame();
 		bakeLight( mapLightAt( m_hour ) );
 		update();
 	}
@@ -461,15 +461,8 @@ namespace
 	}
 
 	//-------------------------------------------------------------------------------------------------
-	/** Night models change what a unit's bones are made of, which the simulation reads, so a
-		* multiplayer match keeps the models the other players see. */
-	//-------------------------------------------------------------------------------------------------
 	void DayNightCycle::setNightModels( Bool on )
 	{
-		if( on && TheGameLogic->isInMultiplayerGame() )
-		{
-			on = FALSE;
-		}
 		if( m_nightModels == on )
 		{
 			return;
@@ -481,6 +474,13 @@ namespace
 		{
 			TimeOfDayOverrideUpdate::refreshNightModels();
 		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	Real DayNightCycle::hourAtFrame( UnsignedInt frame ) const
+	{
+		const Real framesPerDay = (Real)TheGlobalData->m_dayNightCycleMinutes * 60.0f * (Real)LOGICFRAMES_PER_SECOND;
+		return wrapHour( m_startHour + 24.0f * (Real)( frame % (UnsignedInt)framesPerDay ) / framesPerDay );
 	}
 
 	//-------------------------------------------------------------------------------------------------

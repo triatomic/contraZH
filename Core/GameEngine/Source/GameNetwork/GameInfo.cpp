@@ -482,6 +482,7 @@ void GameInfo::reset()
   m_freeRadar = FALSE;
   m_revealMap = FALSE;
   m_autoQueue = FALSE;
+  m_dayNight = FALSE;
 
 	for (Int i=0; i<MAX_SLOTS; ++i)
 	{
@@ -1263,6 +1264,10 @@ static AsciiString buildGameInfoAsciiString(const GameInfo& game, const AsciiStr
 	{
 		optionsString.concat("AQ=1;");
 	}
+	if (game.getDayNight())
+	{
+		optionsString.concat("DN=1;");
+	}
 #endif
 
 #if defined(GENONLINE)
@@ -1446,6 +1451,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
   Bool freeRadar = FALSE;
   Bool revealMap = FALSE;
   Bool autoQueue = FALSE;
+  Bool dayNight = FALSE;
 
 	Bool sawMap = FALSE;
 	Bool sawMapCRC = FALSE;
@@ -1599,6 +1605,10 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
     else if (key.compare("AQ") == 0 )
     {
       autoQueue = atoi( val.str() ) != 0;
+    }
+    else if (key.compare("DN") == 0 )
+    {
+      dayNight = atoi( val.str() ) != 0;
     }
 #if defined(GENONLINE)
 		else if (key.compare("AO") == 0)
@@ -2019,6 +2029,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
 		game->setFreeRadar(freeRadar);
 		game->setRevealMap(revealMap);
 		game->setAutoQueue(autoQueue);
+		game->setDayNight(dayNight);
 #if defined(GENONLINE)
 		game->setAllowObservers(allowObservers);
 		game->setGameplayFixes(GenOnlineGameplayFixesKnownBy(gameplayFixes, gameplayFixCount));
@@ -2052,14 +2063,14 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
 #if RTS_GENERALS
 	const XferVersion currentVersion = 2;
 #else
-	const XferVersion currentVersion = 7;
+	const XferVersion currentVersion = 8;
 #endif
 	XferVersion version = currentVersion;
 #if !RTS_GENERALS
-	// Versions 5 to 7 only add rules, so a save with them off stays readable by older exes
-	if (xfer->getXferMode() == XFER_SAVE && !m_autoQueue)
+	// Versions 5 to 8 only add rules, so a save with them off stays readable by older exes
+	if (xfer->getXferMode() == XFER_SAVE && !m_dayNight)
 	{
-		version = ( m_freeRadar || m_revealMap ) ? 6 : ( m_quickGame ? 5 : 4 );
+		version = m_autoQueue ? 7 : ( ( m_freeRadar || m_revealMap ) ? 6 : ( m_quickGame ? 5 : 4 ) );
 	}
 #endif
 	xfer->xferVersion( &version, currentVersion );
@@ -2204,6 +2215,15 @@ void SkirmishGameInfo::xfer( Xfer *xfer )
   else if ( xfer->getXferMode() == XFER_LOAD )
   {
     m_autoQueue = FALSE;
+  }
+
+  if ( version >= 8 )
+  {
+    xfer->xferBool( &m_dayNight );
+  }
+  else if ( xfer->getXferMode() == XFER_LOAD )
+  {
+    m_dayNight = FALSE;
   }
 
 }

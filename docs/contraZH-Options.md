@@ -784,31 +784,6 @@ light by texture alpha, so transparent texels emit no light. These changes affec
 pools of liquid. `No` restores their original sprites. The setting requires D3D9 and shader
 model 3. See [Fluid shading](contraZH-ParticleSystems.md#fluid-shading) for the keys.
 
-### Day and night cycle
-
-`DayNightCycle = Off` - (`Off` | `10` | `20` | `40` | `60`, the real minutes of one game day.
-**Display > Day and night** in the Options menu. Other values up to `240` work but show no
-selection in the menu.)
-
-The map runs through whole days. The sun rises, crosses the sky and sets on the path of a spring
-day at 35 degrees north. A full moon opposite the sun lights the night, and in twilight the light
-swings over the sky from one to the other. Shadows, terrain, trees, roads and units follow the
-light.
-
-* The day starts at the map's own time of day. The path is turned and its height scaled to pass
-  through the map's own sun, so the first frame looks like the map.
-* The light fades between the map's four lightings: night, morning from dawn, afternoon around
-  noon, evening toward sunset, and night again after dusk. The fading uses upstream's global
-  lighting modifier, the one the tornado's `MapLight` uses.
-* Objects show their night models after sunset, except in multiplayer matches. Night models can
-  move weapon bones, and the simulation reads them.
-* The sky box, water colours and ambient sounds keep the map's time of day.
-* A script or power that switches the time of day takes over until it switches back. A
-  `TimeOfDayOverrideUpdate` with `FadeTime` dims from the cycle's light to its own target.
-* Only this client's view changes. The cycle follows game time, so it pauses with the game.
-* The sun moves in steps of 1 degree at most twice a second, because each step relights the
-  terrain.
-
 ### Smooth unit motion
 
 The game logic runs 30 times a second. Above that frame rate, units, projectiles and turrets draw

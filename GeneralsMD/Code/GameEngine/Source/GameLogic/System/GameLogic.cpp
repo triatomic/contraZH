@@ -309,6 +309,7 @@ GameLogic::GameLogic()
 	m_freeRadar = FALSE;
 	m_revealMap = FALSE;
 	m_autoQueue = FALSE;
+	m_dayNight = FALSE;
 #if defined(GENONLINE)
 	m_pendingLobbyRules = 0;
 #endif
@@ -1817,6 +1818,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 	// Saved too, because producers save the unit they auto queue
 	m_autoQueue = TheGameInfo != nullptr && TheGameInfo->getAutoQueue();
+	m_dayNight = TheGameInfo != nullptr && TheGameInfo->getDayNight();
 #if defined(GENONLINE)
 	m_pendingLobbyRules = 0;
 	if (!loadingSaveGame && TheGenOnlineGame != nullptr && TheGameInfo == TheGenOnlineGame && !TheRecorder->isPlaybackMode())
@@ -6977,6 +6979,7 @@ bool GameLogic::onEnableLobbyRule(GameMessage *msg)
 		{ &GameLogic::m_coopBuildings, "GUI:CoopBuildingsEnabled" },
 		{ &GameLogic::m_quickGame, "GUI:QuickGameEnabled" },
 		{ &GameLogic::m_autoQueue, "GUI:AutoQueueEnabled" },
+		{ &GameLogic::m_dayNight, "GUI:DayNightCycleEnabled" },
 	};
 
 	// The host sends them on the first frames; a late one would change the rules mid-match

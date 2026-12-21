@@ -36,6 +36,8 @@ static LobbyRuleControl s_lobbyRules[LOBBY_RULE_COUNT] =
 		"quickgame", L"/quickgame - Lift the rank requirements on advanced units and structures (host only).", NAMEKEY_INVALID, nullptr },
 	{ "CheckAutoQueue", L" is ON: right click a unit to build it whenever the queue is empty.",
 		"autoqueue", L"/autoqueue - Let players right click a unit to build it whenever the queue is empty (host only).", NAMEKEY_INVALID, nullptr },
+	{ "CheckDayNightCycle", L" is ON: the map runs through whole days and nights.",
+		"daynight", L"/daynight - Run the map through whole days and nights with a moving sun (host only).", NAMEKEY_INVALID, nullptr },
 };
 
 // A hidden announcement carrying one digit per rule, in table order

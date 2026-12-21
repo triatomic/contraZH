@@ -174,8 +174,8 @@ when recording stops.
 
 ### Lobby rules
 
-The lobby gets a **Rules** tab with Diplomacy, Free Radar, Reveal Map, Coop Buildings, Quick Game
-and Military Auto Queue. The service has no field for them, so the host's client keeps the state,
+The lobby gets a **Rules** tab with Diplomacy, Free Radar, Reveal Map, Coop Buildings, Quick Game,
+Military Auto Queue and Day and Night. The service has no field for them, so the host's client keeps the state,
 shows it on everyone's Rules tab through a hidden lobby announcement, and switches each rule on in
 the first frames of the match. Only the host can tick them; a host change turns them all off. The
 chat commands still work:
@@ -192,6 +192,8 @@ chat commands still work:
 [Quick Game](contraZH-Maps-and-Setup.md#quick-game).
 * `/autoqueue` lets players right click a unit to build it whenever the queue is empty. See
 [Military Auto Queue](contraZH-Maps-and-Setup.md#military-auto-queue).
+* `/daynight` runs the map through whole days and nights with a moving sun. See
+[Day and Night](contraZH-Maps-and-Setup.md#day-and-night).
 
 The tab is in the data pack's `GenOnlineGameOptionsMenu.wnd` and `GenOnlineGameOptionsMenu12.wnd` (the 12 slot lobby), written by
 `build/add_genonline_rules_tab_wnd.py`, a local script that is not in the repository.

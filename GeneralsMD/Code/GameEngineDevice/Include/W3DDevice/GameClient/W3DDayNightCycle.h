@@ -17,9 +17,9 @@
 */
 
 // FILE: W3DDayNightCycle.h ////////////////////////////////////////////////////////////////////////
-// Options.ini DayNightCycle: the local view runs the map through whole days. The sun crosses the sky
-// on a real path, a full moon lights the night, and the light fades between the map's four time of
-// day lightings through the global lighting modifier. The simulation never sees any of it.
+// The Day and Night lobby rule runs the map through whole days. The sun crosses the sky on a real
+// path, a full moon lights the night, and the light fades between the map's four time of day
+// lightings through the global lighting modifier. The simulation never sees any of it.
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 #pragma once

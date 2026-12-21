@@ -280,6 +280,8 @@ public:
   inline void setRevealMap( Bool revealMap );
   inline Bool getAutoQueue() const;
   inline void setAutoQueue( Bool autoQueue );
+  inline Bool getDayNight() const;
+  inline void setDayNight( Bool dayNight );
 
 protected:
 	Int m_preorderMask;
@@ -312,6 +314,7 @@ protected:
   Bool m_freeRadar; // Every player has radar without a radar source
   Bool m_revealMap; // Every player sees the whole map from the start
   Bool m_autoQueue; // Players may have producers build a unit whenever their queue is empty
+  Bool m_dayNight; // The map runs through whole days with a moving sun
 #if defined(GENONLINE)
 	Bool m_allowObservers;
 	Int m_twelveSlotLobby; ///< 1 when the game offers its slots past the retail eight, 0 when not, -1 when an older service does not say
@@ -352,6 +355,8 @@ Bool        GameInfo::getRevealMap() const              { return m_revealMap; }
 void        GameInfo::setRevealMap( Bool revealMap )     { m_revealMap = revealMap; }
 Bool        GameInfo::getAutoQueue() const              { return m_autoQueue; }
 void        GameInfo::setAutoQueue( Bool autoQueue )     { m_autoQueue = autoQueue; }
+Bool        GameInfo::getDayNight() const               { return m_dayNight; }
+void        GameInfo::setDayNight( Bool dayNight )       { m_dayNight = dayNight; }
 
 AsciiString GameInfoToAsciiString( const GameInfo *game );
 #if defined(GENONLINE)
