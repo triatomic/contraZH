@@ -57,9 +57,9 @@ they cover all the water in every view, and about the same number show at any
 * `ShaderWaterSwellHeight = 0.0` - (Height of the vertex waves that lift lakes and seas, in world
 units. 0 turns them off. Needs a shader model 3 card.)
 * `ShaderWaterFoamStrength = 0.15` - (Brightness of the foam. 1 is full white web, 0 turns foam off.)
-* `ShaderWaterAutoMeasure = No` - (Yes calms ponds, lakes and rivers enclosed by land by their distance
+* `ShaderWaterAutoMeasure = Yes` - (Yes calms ponds, lakes and rivers enclosed by land by their distance
 from shore. Water reaching the map's edge is open sea. See [Open water](#open-water).)
-* `ShaderWaterEnclosedCalm = 0.8` - (How much calmer enclosed water is, 0 to 1. At 1 it keeps 40% of
+* `ShaderWaterEnclosedCalm = 1` - (How much calmer enclosed water is, 0 to 1. At 1 it keeps 40% of
 the wave strength and 20% of the swell. Needs `ShaderWaterAutoMeasure = Yes`.)
 * `ShaderWaterZoomCompensation = No` - (Keeps the fine ripples and sun specks as they look up close
 at any zoom. Zoomed out, the fine ripples double in size each time a pixel covers twice the ground,
