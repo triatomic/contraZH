@@ -35,6 +35,7 @@ struct RadarTerrainSamples
 	Real cellHeight;
 	std::vector<RGBColor> color;				///< terrain texture color
 	std::vector<Real> groundZ;
+	std::vector<Real> cliff;						///< how much of the cell is too steep to drive on, 0 to 1
 	std::vector<Real> water;						///< 1 under water
 	std::vector<Real> road;							///< how much of the cell a road covers, 0 to 1
 	std::vector<Real> bridge;						///< 1 under a standing bridge
@@ -47,6 +48,9 @@ struct RadarTerrainSamples
 
 Bool isManMadeTerrainColor( const RGBColor *color );	///< does this sample read as man made
 Bool isSandTerrainColor( const RGBColor *color );	///< does this sample read as desert sand
+
+/// Texels the painted terrain has per radar cell along each axis
+Int getRadarTerrainScale( RadarLayout layout );
 
 void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, std::vector<RGBColor> &out );
 

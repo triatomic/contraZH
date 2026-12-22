@@ -118,6 +118,7 @@ protected:
 	void worldToPixel( const Coord3D *world, ICoord2D *pixel, Int pixelX, Int pixelY, Int width, Int height ) const;
 	Bool isLayoutPainted() const;					///< is the radar in one of the W3DRadarArt looks
 	void updateLayout();										///< repaint the radar when Options.ini RadarLayout changed
+	void createTerrainTexture();						///< (re)create the terrain texture in the size the layout needs
 	void buildLayoutTerrain( TerrainLogic *terrain );
 	void createAtlas();
 	void setShroudShades();									///< colors of the shroud in the current layout
@@ -148,6 +149,7 @@ protected:
 	WW3DFormat m_terrainTextureFormat;						///< format to use for terrain texture
 	Image *m_terrainImage;												///< terrain image abstraction for drawing
 	TextureClass *m_terrainTexture;								///< terrain background texture
+	Int m_terrainScale;														///< texels of the terrain texture per radar cell along each axis
 
 	WW3DFormat m_overlayTextureFormat;						///< format to use for overlay texture
 	Image *m_overlayImage;												///< overlay image abstraction for drawing
@@ -170,8 +172,8 @@ protected:
 	Image *m_spriteOutlineImages[ RADAR_SPRITE_COUNT ];
 	Image *m_ringImages[ RADAR_RING_COUNT ];
 
-	Int m_textureWidth;														///< width for all radar textures
-	Int m_textureHeight;													///< height for all radar textures
+	Int m_textureWidth;														///< width of the radar in cells
+	Int m_textureHeight;													///< height of the radar in cells
 
 	// TheSuperHackers @feature cached Options.ini NewRadar, so the drawing code does not have
 	// to reach through TheGlobalData for every blip and every terrain cell.

@@ -125,6 +125,8 @@ struct Ground
 	Plane water;
 	Plane waterWide;
 	Plane waterEdge;
+	Plane cliffDistance;	///< texels to the edge of a cliff face, negative on the face
+	Plane cliffTop;				///< 1 on the high side of a cliff, 0 at its foot
 };
 
 void findTones( const RadarTerrainSamples &samples, Ground &ground, Real sigma )
@@ -229,6 +231,113 @@ void findWater( const RadarTerrainSamples &samples, Ground &ground )
 	blur( ground.waterWide, ground.width, ground.height, 5.0f );
 }
 
+/// Sample the plane between its cells to give it scale times as many along each axis
+void enlarge( Plane &plane, Int width, Int height, Int scale )
+{
+	const Plane cells = plane;
+	const Int newWidth = width * scale;
+	const Int newHeight = height * scale;
+	plane.resize( newWidth * newHeight );
+	for( Int y = 0; y < newHeight; ++y )
+	{
+		const Real cellY = clamp( 0.0f, (y + 0.5f) / scale - 0.5f, (Real)(height - 1) );
+		const Int loY = REAL_TO_INT( cellY );
+		const Real *lower = &cells[ loY * width ];
+		const Real *upper = &cells[ std::min( loY + 1, height - 1 ) * width ];
+		const Real ty = cellY - loY;
+		for( Int x = 0; x < newWidth; ++x )
+		{
+			const Real cellX = clamp( 0.0f, (x + 0.5f) / scale - 0.5f, (Real)(width - 1) );
+			const Int left = REAL_TO_INT( cellX );
+			const Int right = std::min( left + 1, width - 1 );
+			const Real tx = cellX - left;
+			const Real low = lower[ left ] + (lower[ right ] - lower[ left ]) * tx;
+			const Real high = upper[ left ] + (upper[ right ] - upper[ left ]) * tx;
+			plane[ y * newWidth + x ] = low + (high - low) * ty;
+		}
+	}
+}
+
+/// Outline the cliff faces, dropping any too thin to draw
+void findCliffs( const RadarTerrainSamples &samples, Ground &ground, Int scale )
+{
+	const Real faceEdge = 0.25f;	// share of cliff around a texel that makes it part of a face
+	const Int margin = 1;				// texels a face reaches past its core
+	const Int reach = 4;				// texels from the core that the distance is measured over
+
+	Plane faceShare = samples.cliff;
+	Plane faceHeight = samples.cliff;
+	for( size_t i = 0; i < faceHeight.size(); ++i )
+	{
+		faceHeight[ i ] *= samples.groundZ[ i ];
+	}
+	blur( faceShare, ground.width, ground.height, 3.0f );
+	blur( faceHeight, ground.width, ground.height, 3.0f );
+	ground.cliffTop.assign( faceShare.size(), 0.0f );
+	for( size_t i = 0; i < faceShare.size(); ++i )
+	{
+		if( faceShare[ i ] > 0.01f )
+		{
+			ground.cliffTop[ i ] = smoothStep( -0.5f, 0.8f, samples.groundZ[ i ] - faceHeight[ i ] / faceShare[ i ] );
+		}
+	}
+	enlarge( ground.cliffTop, ground.width, ground.height, scale );
+
+	Plane face = samples.cliff;
+	blur( face, ground.width, ground.height, 1.0f );
+	enlarge( face, ground.width, ground.height, scale );
+	const Int width = ground.width * scale;
+	const Int height = ground.height * scale;
+	std::vector<Bool> core( face.size(), FALSE );
+	for( Int y = margin; y < height - margin; ++y )
+	{
+		for( Int x = margin; x < width - margin; ++x )
+		{
+			Bool isCore = TRUE;
+			for( Int dy = -margin; dy <= margin && isCore; ++dy )
+			{
+				for( Int dx = -margin; dx <= margin && isCore; ++dx )
+				{
+					isCore = face[ (y + dy) * width + x + dx ] > faceEdge;
+				}
+			}
+			core[ y * width + x ] = isCore;
+		}
+	}
+
+	Plane &distance = ground.cliffDistance;
+	distance.assign( face.size(), (Real)reach );
+	for( Int y = 0; y < height; ++y )
+	{
+		for( Int x = 0; x < width; ++x )
+		{
+			const Int i = y * width + x;
+			if( !core[ i ] )
+			{
+				continue;
+			}
+			distance[ i ] = 0.0f;
+			if( core[ i - 1 ] && core[ i + 1 ] && core[ i - width ] && core[ i + width ] )
+			{
+				continue;
+			}
+			for( Int ny = std::max( y - reach, 0 ); ny <= std::min( y + reach, height - 1 ); ++ny )
+			{
+				for( Int nx = std::max( x - reach, 0 ); nx <= std::min( x + reach, width - 1 ); ++nx )
+				{
+					Real &nearest = distance[ ny * width + nx ];
+					nearest = std::min( nearest, sqrtf( (Real)((nx - x) * (nx - x) + (ny - y) * (ny - y)) ) );
+				}
+			}
+		}
+	}
+	for( size_t i = 0; i < distance.size(); ++i )
+	{
+		distance[ i ] -= margin + 0.5f;
+	}
+	blur( distance, width, height, 1.0f );
+}
+
 RGBColor averageColor( const std::vector<RGBColor> &colors )
 {
 	RGBColor sum = makeColor( 0.0f, 0.0f, 0.0f );
@@ -279,14 +388,12 @@ RGBColor realGround( const Ground &ground, size_t i, const RGBColor &texture, co
 
 RGBColor tacticalGround( const Ground &ground, size_t i, Real road, const Palette &palette )
 {
-	const Real bands = 6.0f;
-	const Real band = ground.level[ i ] * bands;
-	const Real step = (floorf( band ) + smoothStep( 0.80f, 1.0f, band - floorf( band ) )) / bands;
-	RGBColor color = mix( makeColor( 0.20f, 0.235f, 0.26f ), makeColor( 0.35f, 0.405f, 0.445f ), step );
+	RGBColor color = mix( makeColor( 0.20f, 0.235f, 0.26f ), makeColor( 0.35f, 0.405f, 0.445f ), ground.level[ i ] );
 	const RGBColor tint = toneAt( ground, i, makeColor( 0.97f, 1.0f, 1.02f ), makeColor( 1.14f, 1.0f, 0.84f ), makeColor( 1.04f, 1.02f, 1.0f ) );
 	color = makeColor( color.red * tint.red, color.green * tint.green, color.blue * tint.blue );
-	color = scale( color, ground.relief[ i ] );
-	color = mix( color, makeColor( 0.055f, 0.075f, 0.085f ), smoothStep( 0.55f, 1.1f, ground.slope[ i ] ) * 0.6f );
+	color = mix( color, makeColor( 0.105f, 0.125f, 0.145f ), saturate( 0.5f - ground.cliffDistance[ i ] ) * 0.92f );
+	const Real edge = saturate( 1.0f - fabsf( ground.cliffDistance[ i ] ) / 1.4f );
+	color = mix( color, makeColor( 0.66f, 0.74f, 0.80f ), edge * ground.cliffTop[ i ] * 0.85f );
 	return mix( color, palette.road, road * palette.roadAmount );
 }
 
@@ -297,7 +404,7 @@ const Palette &getPalette( RadarLayout layout )
 	static const Palette real = { { 0.17f, 0.40f, 0.44f }, { 0.04f, 0.13f, 0.22f }, { 0.75f, 0.80f, 0.72f }, 0.30f,
 		{ 0.62f, 0.60f, 0.55f }, { 0.30f, 0.29f, 0.27f }, 0.75f, 0.5f, 1.9f, 0.30f, 1.60f };
 	static const Palette tactical = { { 0.07f, 0.20f, 0.30f }, { 0.04f, 0.11f, 0.18f }, { 0.42f, 0.74f, 0.84f }, 0.75f,
-		{ 0.68f, 0.71f, 0.75f }, { 0.60f, 0.62f, 0.66f }, 0.45f, 1.0f, 1.0f, 0.10f, 1.60f };
+		{ 0.68f, 0.71f, 0.75f }, { 0.60f, 0.62f, 0.66f }, 0.45f };
 
 	switch( layout )
 	{
@@ -433,6 +540,7 @@ void RadarTerrainSamples::resize( Int newWidth, Int newHeight )
 	height = newHeight;
 	color.resize( count );
 	groundZ.assign( count, 0.0f );
+	cliff.assign( count, 0.0f );
 	water.assign( count, 0.0f );
 	road.assign( count, 0.0f );
 	bridge.assign( count, 0.0f );
@@ -477,6 +585,11 @@ void RadarTerrainSamples::addTree( Real x, Real y )
 	}
 }
 
+Int getRadarTerrainScale( RadarLayout layout )
+{
+	return layout == RadarLayout_Tactical ? 2 : 1;
+}
+
 void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, std::vector<RGBColor> &out )
 {
 	const Palette &palette = getPalette( layout );
@@ -487,7 +600,10 @@ void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, 
 	Ground ground;
 	ground.width = width;
 	ground.height = height;
-	findRelief( samples, ground, palette );
+	if( layout != RadarLayout_Tactical )
+	{
+		findRelief( samples, ground, palette );
+	}
 	findWater( samples, ground );
 
 	std::vector<RGBColor> texture;
@@ -521,12 +637,24 @@ void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, 
 	blur( trees, width, height, layout == RadarLayout_RealGround ? 1.0f : 1.6f );
 	Plane bridge = samples.bridge;
 	blur( bridge, width, height, 0.4f );
+	Plane roads = samples.road;
 
-	out.resize( count );
-	for( size_t i = 0; i < count; ++i )
+	const Int scale = getRadarTerrainScale( layout );
+	if( layout == RadarLayout_Tactical )
+	{
+		findCliffs( samples, ground, scale );
+		Plane *const planes[] = { &ground.grey, &ground.sand, &ground.level, &ground.water, &ground.waterWide, &ground.waterEdge, &trees, &bridge, &roads };
+		for( size_t p = 0; p < ARRAY_SIZE( planes ); ++p )
+		{
+			enlarge( *planes[ p ], width, height, scale );
+		}
+	}
+
+	out.resize( count * scale * scale );
+	for( size_t i = 0; i < out.size(); ++i )
 	{
 		const Real treeCover = saturate( trees[ i ] * 7.0f );
-		const Real road = samples.road[ i ];
+		const Real road = roads[ i ];
 		RGBColor color;
 		if( layout == RadarLayout_RealGround )
 		{

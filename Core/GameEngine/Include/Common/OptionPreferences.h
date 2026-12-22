@@ -94,7 +94,7 @@ enum RadarLayout CPP_11(: Int)
 	RadarLayout_Standard = 0,	///< three flat ground tones and square blips
 	RadarLayout_Relief,				///< the ground tones with hill shading
 	RadarLayout_RealGround,		///< the map's own ground colors, trees and roads
-	RadarLayout_Tactical,			///< dark ground in height steps with bright coastlines
+	RadarLayout_Tactical,			///< dark ground with outlined cliffs and bright coastlines
 
 	RadarLayout_Count,
 	RadarLayout_Default = RadarLayout_Standard

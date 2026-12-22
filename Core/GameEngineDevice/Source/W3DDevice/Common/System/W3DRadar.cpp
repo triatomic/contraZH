@@ -1249,6 +1249,7 @@ W3DRadar::W3DRadar()
 	m_terrainTextureFormat = WW3D_FORMAT_UNKNOWN;
 	m_terrainImage = nullptr;
 	m_terrainTexture = nullptr;
+	m_terrainScale = 1;
 
 	m_overlayTextureFormat = WW3D_FORMAT_UNKNOWN;
 	m_overlayImage = nullptr;
@@ -1331,11 +1332,7 @@ void W3DRadar::init()
 	// gather specific texture format information
 	initializeTextureFormats();
 
-	// allocate our terrain texture
-	// poolify
-	m_terrainTexture = MSGNEW("TextureClass") TextureClass( m_textureWidth, m_textureHeight,
-																			 m_terrainTextureFormat, MIP_LEVELS_1 );
-	DEBUG_ASSERTCRASH( m_terrainTexture, ("W3DRadar: Unable to allocate terrain texture") );
+	createTerrainTexture();
 
 	// allocate our overlay texture
 	m_overlayTexture = MSGNEW("TextureClass") TextureClass( m_textureWidth, m_textureHeight,
@@ -1365,7 +1362,6 @@ void W3DRadar::init()
 	uv.lo.y = 1.0f;
 	uv.hi.x = 1.0f;
 	uv.hi.y = 0.0f;
-	m_terrainImage = createTextureImage( m_terrainTexture, uv, m_textureWidth, m_textureHeight );
 	m_overlayImage = createTextureImage( m_overlayTexture, uv, m_textureWidth, m_textureHeight );
 
 }
@@ -1839,6 +1835,33 @@ void W3DRadar::buildTerrainTexture( TerrainLogic *terrain )
 }
 
 //-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::createTerrainTexture()
+{
+	const Int scale = isLayoutPainted() ? getRadarTerrainScale( m_layout ) : 1;
+	if( m_terrainTexture != nullptr && scale == m_terrainScale )
+	{
+		return;
+	}
+
+	REF_PTR_RELEASE(m_terrainTexture);
+	deleteImage( m_terrainImage );
+	m_terrainScale = scale;
+	const Int width = m_textureWidth * scale;
+	const Int height = m_textureHeight * scale;
+	m_terrainTexture = MSGNEW("TextureClass") TextureClass( width, height, m_terrainTextureFormat, MIP_LEVELS_1 );
+	DEBUG_ASSERTCRASH( m_terrainTexture, ("W3DRadar: Unable to allocate terrain texture") );
+
+	// row 0 of the texture is the south edge of the map
+	Region2D uv;
+	uv.lo.x = 0.0f;
+	uv.lo.y = 1.0f;
+	uv.hi.x = 1.0f;
+	uv.hi.y = 0.0f;
+	m_terrainImage = createTextureImage( m_terrainTexture, uv, width, height );
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Sample the map once per radar cell and paint it in the current layout */
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::buildLayoutTerrain( TerrainLogic *terrain )
@@ -1864,6 +1887,14 @@ void W3DRadar::buildLayoutTerrain( TerrainLogic *terrain )
 			if( terrain->isUnderwater( worldPoint.x, worldPoint.y ) )
 			{
 				samples.water[ i ] = 1.0f;
+			}
+
+			// a radar cell can span more than one map cell
+			for( Int part = 0; part < 4; ++part )
+			{
+				const Real partX = worldPoint.x + (part % 2) * samples.cellWidth * 0.5f;
+				const Real partY = worldPoint.y + (part / 2) * samples.cellHeight * 0.5f;
+				samples.cliff[ i ] += terrain->isCliffCell( partX, partY ) ? 0.25f : 0.0f;
 			}
 
 			Bridge *bridge = TheTerrainLogic->findBridgeAt( &worldPoint );
@@ -1905,11 +1936,13 @@ void W3DRadar::buildLayoutTerrain( TerrainLogic *terrain )
 	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel( surfaceDesc.Format );
 	int pitch;
 	void *pBits = surface->Lock( &pitch );
-	for( Int y = 0; y < m_textureHeight; ++y )
+	const Int width = m_textureWidth * m_terrainScale;
+	const Int height = m_textureHeight * m_terrainScale;
+	for( Int y = 0; y < height; ++y )
 	{
-		for( Int x = 0; x < m_textureWidth; ++x )
+		for( Int x = 0; x < width; ++x )
 		{
-			const RGBColor &color = colors[ y * m_textureWidth + x ];
+			const RGBColor &color = colors[ y * width + x ];
 			const Color argbColor = GameMakeColor( color.red * 255, color.green * 255, color.blue * 255, 255 );
 			surface->Draw_Pixel( x, y, ARGB_Color_To_WW3D_Color( surfaceDesc.Format, argbColor ), bytesPerPixel, pBits, pitch );
 		}
@@ -1937,6 +1970,7 @@ void W3DRadar::updateLayout()
 
 	m_layout = layout;
 	setShroudShades();
+	createTerrainTexture();
 	buildTerrainTexture( TheTerrainLogic );
 }
 
@@ -2343,7 +2377,7 @@ Bool W3DRadar::getTerrainImageForStats( UnsignedByte *rgba, UnsignedInt capacity
 	{
 		for( Int x = 0; x < m_textureWidth; x++ )
 		{
-			const UnsignedByte *src = bits + y * pitch + x * bytesPerPixel;
+			const UnsignedByte *src = bits + y * m_terrainScale * pitch + x * m_terrainScale * bytesPerPixel;
 			UnsignedByte *dst = rgba + ( y * m_textureWidth + x ) * 4;
 			UnsignedInt r, g, b;
 
