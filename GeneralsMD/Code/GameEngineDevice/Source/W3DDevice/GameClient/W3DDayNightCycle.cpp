@@ -180,6 +180,7 @@ namespace
 		void update();
 		void step();
 		void reset();
+		Bool getHour( Real *hour, Bool *isNight ) const;
 
 		virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
 
@@ -456,6 +457,18 @@ namespace
 	}
 
 	//-------------------------------------------------------------------------------------------------
+	Bool DayNightCycle::getHour( Real *hour, Bool *isNight ) const
+	{
+		if( !m_running )
+		{
+			return FALSE;
+		}
+		*hour = m_hour;
+		*isNight = TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT;
+		return TRUE;
+	}
+
+	//-------------------------------------------------------------------------------------------------
 	/** Starts the day on the side of noon (or midnight) that the map's time of day names, at the hour
 		* whose light stands as high as the map's sun, and fits the path's compass and height to it. */
 	//-------------------------------------------------------------------------------------------------
@@ -641,4 +654,10 @@ void W3DDayNightCycleStep()
 void W3DDayNightCycleReset()
 {
 	s_cycle.reset();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool W3DDayNightCycleGetHour( Real *hour, Bool *isNight )
+{
+	return s_cycle.getHour( hour, isNight );
 }

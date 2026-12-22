@@ -457,6 +457,34 @@ void paintShape( std::vector<UnsignedByte> &alpha, const RadarAtlasRect &rect, c
 	}
 }
 
+inline Real length( Real x, Real y )
+{
+	return sqrtf( x * x + y * y );
+}
+
+/// Distance from a disc ringed by eight rays, negative inside
+Real sunDistance( Real x, Real y, Real radius )
+{
+	Real nearest = length( x, y ) - radius * 0.55f;
+	for( Int i = 0; i < 8; ++i )
+	{
+		const Real angle = i * PI / 4.0f;
+		const Real dirX = cosf( angle );
+		const Real dirY = sinf( angle );
+		const Real along = clamp( radius * 0.76f, x * dirX + y * dirY, radius );
+		nearest = std::min( nearest, length( x - dirX * along, y - dirY * along ) - radius * 0.09f );
+	}
+	return nearest;
+}
+
+/// Distance from a crescent, a disc with another cut out of its upper right, negative inside
+Real moonDistance( Real x, Real y, Real radius )
+{
+	const Real disc = length( x, y ) - radius * 0.85f;
+	const Real cut = length( x - radius * 0.55f, y + radius * 0.32f ) - radius * 0.80f;
+	return std::max( disc, -cut );
+}
+
 /// Points on alternating radii, so equal radii give a regular polygon and unequal ones a star
 Int makeStar( Coord2D *points, Int count, Real outer, Real inner )
 {
@@ -768,6 +796,12 @@ RadarAtlasRect getRadarRingRect( Int ring )
 	return rects[ ring ];
 }
 
+RadarAtlasRect getRadarClockIconRect( RadarClockIcon icon )
+{
+	const RadarAtlasRect rect = { 128 + icon * RADAR_CLOCK_ICON_SIZE, 96, RADAR_CLOCK_ICON_SIZE };
+	return rect;
+}
+
 void paintRadarAtlas( Int unitSize, Int structureSize, std::vector<UnsignedByte> &alpha )
 {
 	alpha.assign( RADAR_ATLAS_WIDTH * RADAR_ATLAS_HEIGHT, 0 );
@@ -811,6 +845,21 @@ void paintRadarAtlas( Int unitSize, Int structureSize, std::vector<UnsignedByte>
 			{
 				const Real distance = sqrtf( (x - centre) * (x - centre) + (y - centre) * (y - centre) );
 				alpha[ (rect.y + y) * RADAR_ATLAS_WIDTH + rect.x + x ] = coverage( fabsf( distance - radius ) - ringHalfWidth );
+			}
+		}
+	}
+
+	for( Int icon = 0; icon < RADAR_CLOCK_ICON_COUNT; ++icon )
+	{
+		const RadarAtlasRect rect = getRadarClockIconRect( (RadarClockIcon)icon );
+		const Real centre = (rect.size - 1) * 0.5f;
+		const Real radius = rect.size * 0.35f;
+		for( Int y = 0; y < rect.size; ++y )
+		{
+			for( Int x = 0; x < rect.size; ++x )
+			{
+				const Real distance = icon == RADAR_CLOCK_MOON ? moonDistance( x - centre, y - centre, radius ) : sunDistance( x - centre, y - centre, radius );
+				alpha[ (rect.y + y) * RADAR_ATLAS_WIDTH + rect.x + x ] = coverage( distance );
 			}
 		}
 	}

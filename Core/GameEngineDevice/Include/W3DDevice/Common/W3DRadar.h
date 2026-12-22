@@ -41,6 +41,7 @@
 class TextureClass;
 class SurfaceClass;
 class TerrainLogic;
+class DisplayString;
 
 // PROTOTYPES /////////////////////////////////////////////////////////////////////////////////////
 //-------------------------------------------------------------------------------------------------
@@ -121,6 +122,8 @@ protected:
 	void createTerrainTexture();						///< (re)create the terrain texture in the size the layout needs
 	void buildLayoutTerrain( TerrainLogic *terrain );
 	void createAtlas();
+	void drawClock( Int pixelX, Int pixelY, Int width );	///< the hour of a map that runs through whole days
+	void freeClockText();
 	void setShroudShades();									///< colors of the shroud in the current layout
 	Bool updateShroudTexture();							///< upload the shroud rows that changed, FALSE when there is no shroud to draw
 	void buildTerrainTexture( TerrainLogic *terrain );	 ///< create the terrain texture of the radar
@@ -167,10 +170,15 @@ protected:
 	Int m_shroudDirtyHi;
 	UnsignedInt m_shroudShades[ RADAR_SHROUD_SHADES ];	///< in the shroud texture's format
 
-	TextureClass *m_atlasTexture;									///< blip shapes and event rings
+	TextureClass *m_atlasTexture;									///< blip shapes, event rings and clock icons
 	Image *m_spriteImages[ RADAR_SPRITE_COUNT ];
 	Image *m_spriteOutlineImages[ RADAR_SPRITE_COUNT ];
 	Image *m_ringImages[ RADAR_RING_COUNT ];
+	Image *m_clockImages[ RADAR_CLOCK_ICON_COUNT ];
+
+	DisplayString *m_clockText;
+	Int m_clockMinutes;														///< minutes since midnight that m_clockText shows
+	Int m_clockFontSize;
 
 	Int m_textureWidth;														///< width of the radar in cells
 	Int m_textureHeight;													///< height of the radar in cells

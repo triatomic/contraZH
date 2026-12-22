@@ -462,6 +462,8 @@ through the map's own sun, so the first frame looks like the map.
 noon, evening toward sunset, and night again after dusk. The fading uses upstream's global
 lighting modifier, the one the tornado's `MapLight` uses.
 * One day lasts `DayNightCycleMinutes` real minutes, a `GameData.ini` key (default `20`).
+* The top right corner of the radar shows the hour on a 24-hour clock in steps of five minutes, with
+a sun by day and a moon by night. Every radar look has it, and maps without the rule do not.
 
 Notes:
 * Labels are `GUI:DayNightCycle`, `TOOLTIP:DayNightCycle` and `GUI:DayNightCycleEnabled`.

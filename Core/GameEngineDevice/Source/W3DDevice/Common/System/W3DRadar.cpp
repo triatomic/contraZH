@@ -49,13 +49,20 @@
 #include "GameClient/ControlBar.h"
 #endif
 #include "GameClient/Display.h"
+#include "GameClient/DisplayString.h"
+#include "GameClient/DisplayStringManager.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/GameWindow.h"
+#include "GameClient/GameWindowManager.h"
+#include "GameClient/GlobalLanguage.h"
 #include "GameClient/Image.h"
 #include "GameClient/Line2D.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/Water.h"
 #include "W3DDevice/Common/W3DRadar.h"
+#if RTS_ZEROHOUR
+#include "W3DDevice/GameClient/W3DDayNightCycle.h"
+#endif
 #include "WW3D2/texture.h"
 #include "WW3D2/Renderer.h"
 #include "WWMath/vector2i.h"
@@ -245,6 +252,10 @@ void W3DRadar::deleteResources()
 	for( Int ring = 0; ring < RADAR_RING_COUNT; ++ring )
 	{
 		deleteImage( m_ringImages[ ring ] );
+	}
+	for( Int icon = 0; icon < RADAR_CLOCK_ICON_COUNT; ++icon )
+	{
+		deleteImage( m_clockImages[ icon ] );
 	}
 
 }
@@ -1270,6 +1281,11 @@ W3DRadar::W3DRadar()
 	memset( m_spriteImages, 0, sizeof(m_spriteImages) );
 	memset( m_spriteOutlineImages, 0, sizeof(m_spriteOutlineImages) );
 	memset( m_ringImages, 0, sizeof(m_ringImages) );
+	memset( m_clockImages, 0, sizeof(m_clockImages) );
+
+	m_clockText = nullptr;
+	m_clockMinutes = -1;
+	m_clockFontSize = 0;
 
 	m_textureWidth = getCellWidth();
 	m_textureHeight = getCellHeight();
@@ -1344,10 +1360,7 @@ void W3DRadar::init()
 //	m_overlayTexture->Set_Mag_Filter( TextureFilterClass::FILTER_TYPE_NONE );
 
 	setShroudShades();
-	if( m_newRadar )
-	{
-		createAtlas();
-	}
+	createAtlas();
 
 	//
 	// create images used for rendering and set them up with the textures
@@ -1374,6 +1387,8 @@ void W3DRadar::reset()
 
 	// extending functionality, call base class
 	Radar::reset();
+
+	freeClockText();
 
 	// clear our texture data, but do not delete the resources
 	SurfaceClass *surface;
@@ -2021,6 +2036,79 @@ void W3DRadar::createAtlas()
 		const RadarAtlasRect rect = getRadarRingRect( ring );
 		m_ringImages[ ring ] = createTextureImage( m_atlasTexture, getAtlasUV( rect ), rect.size, rect.size );
 	}
+	for( Int icon = 0; icon < RADAR_CLOCK_ICON_COUNT; ++icon )
+	{
+		const RadarAtlasRect rect = getRadarClockIconRect( (RadarClockIcon)icon );
+		m_clockImages[ icon ] = createTextureImage( m_atlasTexture, getAtlasUV( rect ), rect.size, rect.size );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::freeClockText()
+{
+	if( m_clockText != nullptr )
+	{
+		TheDisplayStringManager->freeDisplayString( m_clockText );
+	}
+	m_clockText = nullptr;
+	m_clockMinutes = -1;
+	m_clockFontSize = 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::drawClock( Int pixelX, Int pixelY, Int width )
+{
+#if RTS_ZEROHOUR
+	Real hour;
+	Bool isNight;
+	if( !W3DDayNightCycleGetHour( &hour, &isNight ) )
+	{
+		return;
+	}
+
+	if( m_clockText == nullptr )
+	{
+		m_clockText = TheDisplayStringManager->newDisplayString();
+	}
+	const Int minFontSize = 7;
+	const Int fontSize = std::max( minFontSize, TheGlobalLanguageData->adjustFontSize( 5 ) );
+	if( fontSize != m_clockFontSize )
+	{
+		m_clockFontSize = fontSize;
+		m_clockText->setFont( TheWindowManager->winFindFont( "Arial", fontSize, TRUE ) );
+	}
+
+	// a game minute can pass in under a second, so the clock moves in steps
+	const Int minuteStep = 5;
+	const Int minutes = REAL_TO_INT( hour * 60.0f ) / minuteStep * minuteStep;
+	if( minutes != m_clockMinutes )
+	{
+		m_clockMinutes = minutes;
+		UnicodeString text;
+		text.format( L"%02d:%02d", minutes / 60, minutes % 60 );
+		m_clockText->setText( text );
+	}
+
+	Int textWidth, textHeight;
+	m_clockText->getSize( &textWidth, &textHeight );
+	const Int chipHeight = textHeight + 2;
+	const Int gap = chipHeight / 4;
+	const Int chipWidth = chipHeight + textWidth + gap;
+	const Int chipX = pixelX + width - chipWidth - gap;
+	const Int chipY = pixelY + gap;
+
+	// the first and last row are shorter to round the corners
+	const Color chipColor = GameMakeColor( 6, 9, 12, 150 );
+	TheDisplay->drawFillRect( chipX + 1, chipY, chipWidth - 2, 1, chipColor );
+	TheDisplay->drawFillRect( chipX, chipY + 1, chipWidth, chipHeight - 2, chipColor );
+	TheDisplay->drawFillRect( chipX + 1, chipY + chipHeight - 1, chipWidth - 2, 1, chipColor );
+
+	const Color iconColor = isNight ? GameMakeColor( 176, 200, 238, 235 ) : GameMakeColor( 255, 205, 96, 235 );
+	TheDisplay->drawImage( m_clockImages[ isNight ? RADAR_CLOCK_MOON : RADAR_CLOCK_SUN ], chipX, chipY, chipX + chipHeight, chipY + chipHeight, iconColor );
+	m_clockText->draw( chipX + chipHeight, chipY + 1, GameMakeColor( 214, 220, 226, 225 ), GameMakeColor( 0, 0, 0, 120 ) );
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2324,6 +2412,8 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 
 	// draw the view region on top of the radar reconstructing if necessary
 	drawViewBox( ul.x, ul.y, scaledWidth, scaledHeight );
+
+	drawClock( pixelX, pixelY, width );
 
 }
 

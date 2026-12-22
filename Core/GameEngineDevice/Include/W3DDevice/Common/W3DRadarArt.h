@@ -84,11 +84,20 @@ enum RadarSprite CPP_11(: Int)
 	RADAR_SPRITE_COUNT
 };
 
+enum RadarClockIcon CPP_11(: Int)
+{
+	RADAR_CLOCK_SUN = 0,
+	RADAR_CLOCK_MOON,
+
+	RADAR_CLOCK_ICON_COUNT
+};
+
 enum
 {
 	RADAR_ATLAS_WIDTH = 256,
 	RADAR_ATLAS_HEIGHT = 128,
 	RADAR_SPRITE_SIZE = 16,							///< the shape is centred on pixel 7
+	RADAR_CLOCK_ICON_SIZE = 32,					///< twice its size on a 1080p screen
 	RADAR_RING_COUNT = 3								///< 128, 64 and 32 pixels, so a small ring is never shrunk far
 };
 
@@ -101,6 +110,7 @@ struct RadarAtlasRect
 
 RadarAtlasRect getRadarSpriteRect( RadarSprite sprite, Bool outline );
 RadarAtlasRect getRadarRingRect( Int ring );
+RadarAtlasRect getRadarClockIconRect( RadarClockIcon icon );
 
-/// Coverage of every sprite and ring, RADAR_ATLAS_WIDTH by RADAR_ATLAS_HEIGHT.
+/// Coverage of every sprite, ring and clock icon, RADAR_ATLAS_WIDTH by RADAR_ATLAS_HEIGHT.
 void paintRadarAtlas( Int unitSize, Int structureSize, std::vector<UnsignedByte> &alpha );
