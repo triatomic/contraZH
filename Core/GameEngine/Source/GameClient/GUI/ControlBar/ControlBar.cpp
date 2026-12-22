@@ -1271,6 +1271,7 @@ ControlBar::~ControlBar()
 		m_commandSets = set;
 
 	}
+	m_commandSetsByName.clear();
 
 	// destroy all our command button definitions
 	CommandButton *button;
@@ -1318,6 +1319,7 @@ void ControlBar::adoptFrom( ControlBar *from )
 	m_commandSets = from->m_commandSets;
 	from->m_commandButtons = nullptr;
 	from->m_commandSets = nullptr;
+	m_commandSetsByName.swap( from->m_commandSetsByName );
 
 	// the flash counts live on the adopted buttons
 	m_commandFlashTimeAccumulator = from->m_commandFlashTimeAccumulator;
@@ -1692,7 +1694,11 @@ void ControlBar::reset()
 			possibleAdjustment = TRUE;
 		}
 
+		const AsciiString setName = set->getName();
 		Overridable *stillValid = set->deleteOverrides();
+		if (stillValid == nullptr) {
+			m_commandSetsByName.erase(setName);
+		}
 		if (stillValid == nullptr && possibleAdjustment) {
 			m_commandSets = nextSet;
 		}
@@ -2422,11 +2428,11 @@ CommandButton *ControlBar::newCommandButtonOverride( CommandButton *buttonToOver
 //-------------------------------------------------------------------------------------------------
 CommandSet* ControlBar::findNonConstCommandSet( const AsciiString& name )
 {
-	CommandSet* set;
-
-	for( set = m_commandSets; set != nullptr; set = set->friend_getNext() )
-		if( set->getName() == name )
-			return const_cast<CommandSet*>((const CommandSet *) set);
+	CommandSetMap::const_iterator it = m_commandSetsByName.find( name );
+	if( it != m_commandSetsByName.end() )
+	{
+		return it->second;
+	}
 
 	return nullptr;  // set not found
 
@@ -2464,6 +2470,7 @@ CommandSet *ControlBar::newCommandSet( const AsciiString& name )
 	CommandSet* set = newInstance(CommandSet)(name);
 	// add it to the list.
 	set->friend_addToList(&m_commandSets);
+	m_commandSetsByName[name] = set;
 	// return the newly created set
 	return set;
 

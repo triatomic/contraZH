@@ -129,6 +129,12 @@ public:
 	///when marked dirty.  DON'T USE THIS UNLESS YOU HAVE A GOOD REASON! -MW
 	void							Friend_Set_Hierarchy_Valid(bool onoff) const  	{ IsTreeValid = onoff; }
 
+	// Whether several objects may evaluate their animations on different threads at once.
+	virtual bool					Is_Animation_Thread_Safe() const;
+
+	// Brings the sub-object transforms up to the current animation frame, as Render does.
+	void							Update_Animation();
+
 protected:
 
 	// internally used to compute the current frame if the object is in ANIM_MODE_MANUAL

@@ -1068,7 +1068,7 @@ void CMainFrame::OnUpdateQtTheme(CCmdUI *pCmdUI)
 }
 #endif
 
-void CMainFrame::OnTimer(UINT nIDEvent) 
+void CMainFrame::OnTimer(UINT_PTR nIDEvent) 
 {
     if (nIDEvent == ADJUST_VIEW_TIMER)
     {

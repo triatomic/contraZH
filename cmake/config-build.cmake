@@ -17,7 +17,7 @@ set_property(CACHE RTS_D3D_BACKEND PROPERTY STRINGS "D3D8" "D3D9")
 
 # Experimental: build WorldBuilder (Zero Hour) with an embedded Qt event loop that
 # coexists with MFC (Phase 1 of an incremental MFC -> Qt migration). OFF leaves the
-# normal MFC build completely unchanged. Requires a 32-bit Qt5 (-DCMAKE_PREFIX_PATH).
+# normal MFC build completely unchanged. Requires a Qt5 of the same architecture (-DCMAKE_PREFIX_PATH).
 option(RTS_ENABLE_WORLDBUILDER_QT "Build WorldBuilder with an embedded Qt event loop (experimental Phase 1 Qt migration)." OFF)
 option(RTS_BUILD_OPTION_GAME_MCP "Build the game with the MCP bridge that tools can drive it through (-mcp)." ON)
 option(RTS_BUILD_OPTION_VOICE_CHAT "Build peer to peer voice chat for LAN and online games (fetches Opus)." ON)
@@ -42,6 +42,12 @@ if(RTS_BUILD_GENERALS_ONLINE)
     if(RTS_GENERALS_ONLINE_DETERMINISTIC_MATH)
         add_compile_definitions(USE_DETERMINISTIC_MATH=1)
     endif()
+elseif(RTS_BUILD_64BIT)
+    set(RTS_SOURCE_URL "https://github.com/triatomic/contraZH" CACHE STRING "Public repository of this source that the audio library notice names as the source of the build.")
+    list(APPEND CMAKE_MODULE_PATH "${CMAKE_SOURCE_DIR}/GenOnline/cmake")
+    include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/config-build.cmake)
+    # The OpenAL backend locks a std::mutex, which crashes on a msvcp140.dll older than VS 2022 17.10 without this.
+    add_compile_definitions(_DISABLE_CONSTEXPR_MUTEX_CONSTRUCTOR)
 endif()
 add_feature_info(WorldBuilderQt RTS_ENABLE_WORLDBUILDER_QT "Building WorldBuilder with an embedded Qt event loop (experimental)")
 add_feature_info(Vc6FullDebug RTS_BUILD_OPTION_VC6_FULL_DEBUG "Building VC6 with full debug info")

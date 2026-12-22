@@ -97,7 +97,11 @@
 
 #include "W3DDevice/Common/W3DModuleFactory.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
+#if defined(RTS_HAS_MODERN_MEDIA)
+#include "OpenALAudioDevice/OpenALAudioManager.h"
+#else
 #include "MilesAudioDevice/MilesAudioManager.h"
+#endif
 
 #include <io.h>
 #include "Win32Device/GameClient/Win32Mouse.h"
@@ -513,7 +517,11 @@ BOOL CWorldBuilderApp::InitInstance()
 	//  [2/11/2003]
 	ini.loadFileDirectory( "Data\\Scripts\\Scripts", INI_LOAD_OVERWRITE, nullptr );
 
+#if defined(RTS_HAS_MODERN_MEDIA)
+	initSubsystem(TheAudio, (AudioManager*)new OpenALAudioManager());
+#else
 	initSubsystem(TheAudio, (AudioManager*)new MilesAudioManager());
+#endif
 	initSubsystem(TheVideoPlayer, (VideoPlayerInterface*)(new NullVideoPlayer()));
 	initSubsystem(TheModuleFactory, (ModuleFactory*)(new W3DModuleFactory()));
 	initSubsystem(TheSidesList, new SidesList());
@@ -711,13 +719,22 @@ BOOL CWorldBuilderApp::InitInstance()
 	// WB_BUILD_COMMIT is the short git hash stamped into WBBuildStamp.h at build time (included at
 	// the top of this file; see CMakeLists.txt / GitCommitStamp.cmake). The message is HTML so the
 	// report link is clickable in the Qt message box (WBQtMessageBox enables rich-text link handling).
+#ifdef RTS_HAS_QT
+#define NOTICE_BREAK "<br>"
+#define NOTICE_LINK(url, text) "<a href=\"" url "\">" text "</a>"
+#else
+#define NOTICE_BREAK "\n"
+#define NOTICE_LINK(url, text) text " (" url ")"
+#endif
 	AfxMessageBox(
-		"WARNING: This build of WorldBuilder is a work in progress.<br><br>"
-		"This version is still in testing and may corrupt or break your map, so please make a backup before using it.<br><br>"
-		"Build Version: <a href=\"https://github.com/triatomic/worldbuilderQT/commit/" WB_BUILD_COMMIT "\">" WB_BUILD_COMMIT "</a><br>"
-		"If you find a bug or want to suggest a feature, please report it on our <a href=\"https://github.com/triatomic/worldbuilderQT/issues\">GitHub</a><br>",
+		"WARNING: This build of WorldBuilder is a work in progress." NOTICE_BREAK NOTICE_BREAK
+		"This version is still in testing and may corrupt or break your map, so please make a backup before using it." NOTICE_BREAK NOTICE_BREAK
+		"Build Version: " NOTICE_LINK("https://github.com/triatomic/worldbuilderQT/commit/" WB_BUILD_COMMIT, WB_BUILD_COMMIT) NOTICE_BREAK
+		"If you find a bug or want to suggest a feature, please report it on our " NOTICE_LINK("https://github.com/triatomic/worldbuilderQT/issues", "GitHub") NOTICE_BREAK,
 		MB_ICONEXCLAMATION | MB_OK
 	);
+#undef NOTICE_LINK
+#undef NOTICE_BREAK
 
 	if (WBQtObject_GetTutorialPrompts())
 	{
@@ -1148,8 +1165,8 @@ BOOL CAboutDlg::OnInitDialog()
     // Load the icon for the app about
     HWND hWnd = GetSafeHwnd();
     HICON hIcon = LoadIcon(AfxGetInstanceHandle(), MAKEINTRESOURCE(IDR_MAINFRAME));
-    SetClassLong(hWnd, GCL_HICON, (LONG)hIcon);
-    SetClassLong(hWnd, GCL_HICONSM, (LONG)hIcon);
+    SetClassLongPtr(hWnd, GCLP_HICON, (LONG_PTR)hIcon);
+    SetClassLongPtr(hWnd, GCLP_HICONSM, (LONG_PTR)hIcon);
 	
 	OnRefreshQueryObject();
 	OnRefreshQueryWaypoint();

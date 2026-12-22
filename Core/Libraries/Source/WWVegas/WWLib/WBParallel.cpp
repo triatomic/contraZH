@@ -24,6 +24,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdlib>
+#include <float.h>
 #include <exception>
 #include <mutex>
 #include <thread>
@@ -55,16 +56,21 @@ int workerCount()
 
 // --- the pool ----------------------------------------------------------------
 //
-// A fixed set of (workerCount()-1) worker threads. The calling thread always
-// runs one band itself, so the workers cover the remaining bands -- meaning a
-// 4-wide split uses 3 workers + the caller. Workers park on a condition
-// variable between calls (no per-call thread creation).
-//
-// Each parallelFor bumps a generation counter and publishes the band function;
-// workers wake, run their assigned band, and decrement a "remaining" counter.
-// The caller runs band (count-1) inline, then waits for remaining==0.
+// A fixed set of (workerCount()-1) worker threads, which wait on a condition
+// variable between calls. Each parallelFor publishes a job; the caller and every
+// worker that wakes claim bands from it until none are left. The caller then
+// waits only for the workers that joined, so one that wakes late costs nothing.
 
 namespace {
+
+// Set on a thread while it runs bands, so a nested parallelFor stays inline.
+thread_local bool t_inBand = false;
+
+#if defined(_M_IX86)
+const unsigned int FP_MASK = _MCW_DN | _MCW_RC | _MCW_PC;
+#else
+const unsigned int FP_MASK = _MCW_DN | _MCW_RC;
+#endif
 
 struct Pool
 {
@@ -73,68 +79,61 @@ struct Pool
 	std::condition_variable             wake;		// workers wait here for work
 	std::condition_variable             done;		// caller waits here for completion
 
-	const std::function<void(int,int)> *body = nullptr;	// current call's body (not owned)
+	// The job. Written under mtx while no worker is active.
+	const std::function<void(int,int)> *body = nullptr;	// not owned, null when no job is open
 	int                                 begin = 0;
 	int                                 end = 0;
-	int                                 bands = 0;		// total bands this call
+	int                                 bands = 0;
+	unsigned int                        fpControl = 0;	// the caller's rounding and denormal mode
 	unsigned long long                  generation = 0;	// bumped per parallelFor
 	std::atomic<int>                    nextBand{0};	// bands claimed so far
-	std::atomic<int>                    remaining{0};	// worker bands still running
+	int                                 active = 0;		// workers inside the job, guarded by mtx
 	std::exception_ptr                  error;			// first exception from any band
 	bool                                stopping = false;
 
 	~Pool() { stop(); }
 
-	// Compute band b's [lo,hi) sub-range of [begin,end) for `bands` even-ish splits.
-	void bandRange(int b, int &lo, int &hi) const
+	void runBands()
 	{
-		const int total = end - begin;
-		lo = begin + (int)((long long)total * b / bands);
-		hi = begin + (int)((long long)total * (b + 1) / bands);
-	}
-
-	void runBand(int b)
-	{
-		int lo, hi;
-		bandRange(b, lo, hi);
-		if (lo >= hi) return;
-		try {
-			(*body)(lo, hi);
-		} catch (...) {
-			// Record the first error; the caller rethrows after join.
-			std::lock_guard<std::mutex> lk(mtx);
-			if (!error) error = std::current_exception();
+		t_inBand = true;
+		for (;;) {
+			const int b = nextBand.fetch_add(1);
+			if (b >= bands) break;
+			const int total = end - begin;
+			const int lo = begin + (int)((long long)total * b / bands);
+			const int hi = begin + (int)((long long)total * (b + 1) / bands);
+			try {
+				(*body)(lo, hi);
+			} catch (...) {
+				// Record the first error; the caller rethrows after join.
+				std::lock_guard<std::mutex> lk(mtx);
+				if (!error) error = std::current_exception();
+			}
 		}
+		t_inBand = false;
 	}
 
 	void workerLoop()
 	{
 		unsigned long long seen = 0;
+		std::unique_lock<std::mutex> lk(mtx);
 		for (;;) {
-			{
-				std::unique_lock<std::mutex> lk(mtx);
-				wake.wait(lk, [&]{ return stopping || generation != seen; });
-				if (stopping) return;
-				seen = generation;
-			}
-			// Claim and run bands until the worker bands are exhausted. Band
-			// (bands-1) is reserved for the calling thread, so workers take
-			// [0 .. bands-2].
-			for (;;) {
-				int b = nextBand.fetch_add(1);
-				if (b >= bands - 1) break;
-				runBand(b);
-				if (remaining.fetch_sub(1) == 1) {
-					std::lock_guard<std::mutex> lk(mtx);
-					done.notify_one();
-				}
-			}
+			wake.wait(lk, [&]{ return stopping || (body != nullptr && generation != seen); });
+			if (stopping) return;
+			seen = generation;
+			++active;
+			const unsigned int control = fpControl;
+			lk.unlock();
+			_controlfp(control, FP_MASK);
+			runBands();
+			lk.lock();
+			if (--active == 0) done.notify_one();
 		}
 	}
 
 	void ensureStarted(int workers)
 	{
-		if (!threads.empty()) return;
+		if (!threads.empty() || stopping) return;
 		for (int i = 0; i < workers; ++i)
 			threads.emplace_back([this]{ workerLoop(); });
 	}
@@ -163,30 +162,31 @@ Pool &pool()
 
 // --- parallelFor -------------------------------------------------------------
 
-void parallelFor(int begin, int end, const std::function<void(int,int)>& body)
+void parallelFor(int begin, int end, const std::function<void(int,int)>& body, int minPerBand)
 {
 	if (begin >= end) return;
 
 	const int n = end - begin;
-	const int bands = workerCount();
+	const int count = workerCount();
 
-	// Serial fast path: single band, or a range too small to be worth waking
-	// threads for. Avoids all synchronization overhead.
-	const int kMinPerBand = 64;
-	if (bands <= 1 || n < bands * kMinPerBand) {
+	// A few bands per thread, so one slow band does not hold up the rest.
+	const int bands = std::min(n / std::max(minPerBand, 1), count * 4);
+
+	// Serial fast path: one thread, a range too small to be worth waking
+	// threads for, or a call from inside a band.
+	if (count <= 1 || bands <= 1 || t_inBand) {
 		body(begin, end);
 		return;
 	}
 
 	Pool &p = pool();
-	const int workers = bands - 1;					// caller runs the last band
 
 	// Only one parallelFor runs at a time (all callers are the UI thread, but
 	// be explicit). Hold the dispatch lock for the whole call.
 	static std::mutex s_dispatch;
 	std::lock_guard<std::mutex> dispatch(s_dispatch);
 
-	p.ensureStarted(workers);
+	p.ensureStarted(count - 1);
 
 	{
 		std::lock_guard<std::mutex> lk(p.mtx);
@@ -194,28 +194,28 @@ void parallelFor(int begin, int end, const std::function<void(int,int)>& body)
 		p.begin = begin;
 		p.end = end;
 		p.bands = bands;
+		p.fpControl = _controlfp(0, 0);
 		p.error = nullptr;
 		p.nextBand.store(0);
-		p.remaining.store(workers);					// worker bands [0 .. bands-2]
 		++p.generation;
 	}
-	p.wake.notify_all();
-
-	// Caller runs the final band inline.
-	p.runBand(bands - 1);
-
-	// Wait for all worker bands to finish.
-	{
-		std::unique_lock<std::mutex> lk(p.mtx);
-		p.done.wait(lk, [&]{ return p.remaining.load() == 0; });
+	if (bands >= count) {
+		p.wake.notify_all();
+	} else {
+		for (int i = 1; i < bands; ++i)
+			p.wake.notify_one();
 	}
 
-	// Surface the first worker exception, if any.
+	p.runBands();
+
+	// Close the job, so a worker that wakes from here on finds nothing to join.
 	std::exception_ptr err;
 	{
-		std::lock_guard<std::mutex> lk(p.mtx);
-		err = p.error;
+		std::unique_lock<std::mutex> lk(p.mtx);
+		p.done.wait(lk, [&]{ return p.active == 0; });
 		p.body = nullptr;
+		err = p.error;
+		p.error = nullptr;
 	}
 	if (err) std::rethrow_exception(err);
 }

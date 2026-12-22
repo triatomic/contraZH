@@ -78,9 +78,11 @@
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/colorspace.h"
 #include "WW3D2/assetmgr.h"
+#include "WW3D2/hlod.h"
 #include "WW3D2/mapper.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/vertmaterial.h"
+#include "WWLib/WBParallel.h"
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
 #endif
@@ -1263,6 +1265,7 @@ void RTS3DScene::Flush(RenderInfoClass & rinfo)
 		SortingRendererClass::Flush();	//draw sorted translucent polygons like particles.
 	}
 	TheDX8MeshRenderer.Clear_Pending_Delete_Lists();
+	HLodClass::End_Prepared_View(HLodClass::PREPARED_VIEW_SCENE);
 
 	if (TheW3DPlanarMirrors != nullptr)
 	{
@@ -1566,6 +1569,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 	// The terrain's vertex lighting reads the choice as it updates below.
 	if (!ShaderClass::Is_Backface_Culling_Inverted())
 	{
+		updateAnimations(rinfo);
 		updatePixelLights(rinfo.Camera);
 	}
 
@@ -2377,6 +2381,50 @@ namespace
 	}
 }
 
+// The lights, the shadow map and the main pass all read the skeletons, and find them done. The rest update as they draw.
+void RTS3DScene::updateAnimations(RenderInfoClass &rinfo)
+{
+	CameraClass &camera = rinfo.Camera;
+	static std::vector<HLodClass *> objects;
+	objects.clear();
+
+	RefRenderObjListIterator it(&RenderList);
+	for (it.First(); !it.Is_Done(); it.Next())
+	{
+		RenderObjClass *object = it.Peek_Obj();
+		if (object->Class_ID() != RenderObjClass::CLASSID_HLOD || !object->Is_Not_Hidden_At_All())
+		{
+			continue;
+		}
+		const SphereClass &bounds = object->Get_Bounding_Sphere();
+		if (!camera.Cull_Sphere(SphereClass(bounds.Center, bounds.Radius + 120.0f)))
+		{
+			objects.push_back((HLodClass *)object);
+		}
+	}
+
+	// An object writes only its own skeleton and sub-objects.
+	HLodClass::Begin_Prepared_View(HLodClass::PREPARED_VIEW_SCENE, camera);
+	WBParallel::parallelFor(0, (Int)objects.size(), [&rinfo](int begin, int end)
+	{
+		for (Int i = begin; i < end; ++i)
+		{
+			if (!objects[i]->Is_Animation_Thread_Safe())
+			{
+				continue;
+			}
+			if (objects[i]->Is_Really_Visible())
+			{
+				objects[i]->Prepare_View(HLodClass::PREPARED_VIEW_SCENE, rinfo);
+			}
+			else
+			{
+				objects[i]->Update_Animation();
+			}
+		}
+	}, 8);
+}
+
 void RTS3DScene::updatePixelLights(CameraClass &camera)
 {
 	static std::vector<PixelLightCandidate> candidates;
@@ -2438,6 +2486,8 @@ void RTS3DScene::updatePixelLights(CameraClass &camera)
 		m_customPassMode == SCENE_PASS_DEFAULT && !m_drawTerrainOnly)
 	{
 		m_emissiveLights.begin(camera);
+		static std::vector<W3DEmissiveLights::Source> lightSources;
+		lightSources.clear();
 		const Int localPlayerIndex = rts::getObservedOrLocalPlayerIndex_Safe();
 		RefRenderObjListIterator objects(&RenderList);
 		for (objects.First(); !objects.Is_Done(); objects.Next())
@@ -2446,7 +2496,7 @@ void RTS3DScene::updatePixelLights(CameraClass &camera)
 			DrawableInfo *info = (DrawableInfo *)object->Get_User_Data();
 			Drawable *draw = info != nullptr ? info->m_drawable : nullptr;
 			if ((draw == nullptr && (!TheGlobalData->m_isWorldBuilder || info != nullptr)) ||
-				(draw != nullptr && (draw->testDrawableStatus(DRAWABLE_STATUS_NO_SHADERS) || draw->areLightsDisabled() ||
+				(draw != nullptr && (draw->testDrawableStatus(DRAWABLE_STATUS_NO_SHADERS) ||
 				draw->isDrawableEffectivelyHidden() || draw->getFullyObscuredByShroud() ||
 				(draw->getObject() != nullptr && draw->getObject()->getShroudedStatus(localPlayerIndex) >= OBJECTSHROUD_FOGGED))))
 			{
@@ -2455,9 +2505,13 @@ void RTS3DScene::updatePixelLights(CameraClass &camera)
 			const SphereClass &bounds = object->Get_Bounding_Sphere();
 			if (!camera.Cull_Sphere(SphereClass(bounds.Center, bounds.Radius + 120.0f)))
 			{
-				m_emissiveLights.addObject(*object, draw != nullptr ? draw->getEffectiveOpacity() : 1.0f);
+				W3DEmissiveLights::Source source;
+				source.object = object;
+				source.drawable = draw;
+				lightSources.push_back(source);
 			}
 		}
+		m_emissiveLights.addSources(camera, lightSources);
 		const std::vector<W3DShaderManager::PixelLight> &emissive = m_emissiveLights.finish(camera);
 		std::vector<W3DShaderManager::PixelLight> sources(emissive);
 		if (TheW3DLaserGlow != nullptr)

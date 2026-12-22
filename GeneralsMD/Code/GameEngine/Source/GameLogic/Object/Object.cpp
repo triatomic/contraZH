@@ -242,6 +242,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	m_ai(nullptr),
 	m_physics(nullptr),
 	m_production(nullptr),
+	m_stickyBomb(nullptr),
 	m_geometryInfo(tt->getTemplateGeometryInfo()),
 	m_containedBy(nullptr),
 	m_xferContainedByID(INVALID_ID),
@@ -557,6 +558,12 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		{
 			m_production = newMod->getProductionUpdateInterface();
 		}
+
+		static NameKeyType key_StickyBombUpdate = NAMEKEY("StickyBombUpdate");
+		if (m_stickyBomb == nullptr && newMod->getModuleNameKey() == key_StickyBombUpdate)
+		{
+			m_stickyBomb = (StickyBombUpdate*)newMod;
+		}
 	}
 
 	if (m_ai && !m_tempWeaponBonusHelper)
@@ -765,6 +772,7 @@ Object::~Object()
 	m_ai = nullptr;
 	m_physics = nullptr;
 	m_production = nullptr;
+	m_stickyBomb = nullptr;
 
 	// delete any modules present
 	for (BehaviorModule** b = m_behaviors; *b; ++b)

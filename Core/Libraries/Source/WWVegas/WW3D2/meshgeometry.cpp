@@ -47,6 +47,7 @@
 #include "w3d_file.h"
 #include "WWMath/vp.h"
 #include "htree.h"
+#include <mutex>
 
 
 #if (OPTIMIZE_PLANEEQ_RAM)
@@ -1062,13 +1063,12 @@ static const int FACING_MAX_POLYGONS = 64;
 // How far a polygon may lean from the shared direction, as the length of the difference of unit normals.
 static const float FACING_MAX_TILT = 0.05f;
 
-void MeshGeometryClass::compute_facing()
+int MeshGeometryClass::compute_facing()
 {
-	FacingState = FACING_NONE;
 	if (PolyCount <= 0 || PolyCount > FACING_MAX_POLYGONS || Poly == nullptr || Vertex == nullptr ||
 		Get_Flag(SKIN) || Get_Flag(ALIGNED) || Get_Flag(ORIENTED) || Get_Flag(TWO_SIDED))
 	{
-		return;
+		return FACING_NONE;
 	}
 
 	const TriIndex * polys = Poly->Get_Array();
@@ -1088,13 +1088,13 @@ void MeshGeometryClass::compute_facing()
 		if (normals == nullptr || Vector3::Dot_Product(plane.N,normals[polys[i].I]) <= 0.0f ||
 			Vector3::Dot_Product(plane.N,normals[polys[i].J]) <= 0.0f || Vector3::Dot_Product(plane.N,normals[polys[i].K]) <= 0.0f)
 		{
-			return;
+			return FACING_NONE;
 		}
 		sum += plane.N;
 	}
 	if (sum.Length2() < 1.0e-6f)
 	{
-		return;
+		return FACING_NONE;
 	}
 	sum.Normalize();
 
@@ -1110,7 +1110,7 @@ void MeshGeometryClass::compute_facing()
 	}
 	if (tilt > FACING_MAX_TILT)
 	{
-		return;
+		return FACING_NONE;
 	}
 
 	float nearest = Vector3::Dot_Product(sum,verts[0]);
@@ -1122,7 +1122,7 @@ void MeshGeometryClass::compute_facing()
 	FacingNormal = sum;
 	FacingNearest = nearest;
 	FacingTilt = tilt;
-	FacingState = FACING_PLANE;
+	return FACING_PLANE;
 }
 
 // A polygon faces the point when its normal and the way to the point agree. Each normal is within FacingTilt of
@@ -1131,7 +1131,13 @@ bool MeshGeometryClass::Faces_Away_From(const Vector3 & point)
 {
 	if (FacingState == FACING_UNKNOWN)
 	{
-		compute_facing();
+		// Meshes on several threads can share this geometry.
+		static std::mutex mutex;
+		std::lock_guard<std::mutex> lock(mutex);
+		if (FacingState == FACING_UNKNOWN)
+		{
+			FacingState = compute_facing();
+		}
 	}
 	if (FacingState != FACING_PLANE)
 	{

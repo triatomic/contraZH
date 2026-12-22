@@ -38,7 +38,11 @@
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/NetworkInterface.h"
 #if !defined(GENONLINE)
+#if defined(RTS_HAS_MODERN_MEDIA)
+#include "OpenALAudioDevice/OpenALAudioManager.h"
+#else
 #include "MilesAudioDevice/MilesAudioManager.h"
+#endif
 #endif
 #include "Win32Device/Common/Win32LocalFileSystem.h"
 #include "W3DDevice/Common/W3DModuleFactory.h"
@@ -106,7 +110,7 @@ inline ModuleFactory *Win32GameEngine::createModuleFactory() { return NEW W3DMod
 inline ThingFactory *Win32GameEngine::createThingFactory() { return NEW W3DThingFactory; }
 inline FunctionLexicon *Win32GameEngine::createFunctionLexicon() { return NEW W3DFunctionLexicon; }
 inline LocalFileSystem *Win32GameEngine::createLocalFileSystem() { return NEW Win32LocalFileSystem(TRUE); }
-inline ArchiveFileSystem *Win32GameEngine::createArchiveFileSystem() { return NEW BIGFileSystem; }
+inline ArchiveFileSystem *Win32GameEngine::createArchiveFileSystem() { return NEW BIGFileSystem(TRUE); }
 inline ParticleSystemManager* Win32GameEngine::createParticleSystemManager(Bool dummy)
 {
 	if (dummy)
@@ -124,8 +128,12 @@ inline Radar *Win32GameEngine::createRadar(Bool dummy)
 #if !defined(GENONLINE)
 inline AudioManager *Win32GameEngine::createAudioManager(Bool dummy)
 {
+#if defined(RTS_HAS_MODERN_MEDIA)
+	return NEW OpenALAudioManager(dummy);
+#else
 	if (dummy)
 		return NEW MilesAudioManagerDummy;
 	return NEW MilesAudioManager;
+#endif
 }
 #endif

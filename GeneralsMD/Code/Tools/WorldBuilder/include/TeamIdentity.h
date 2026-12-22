@@ -92,7 +92,7 @@ protected:
 	afx_msg void OnKillfocusTeamName();
 	afx_msg void OnSelendokTeamowner();
 	afx_msg void OnChangeTeamBuildFrames();
-	afx_msg void OnTimer(UINT nIDEvent);
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 };

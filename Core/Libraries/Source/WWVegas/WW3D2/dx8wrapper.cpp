@@ -68,6 +68,7 @@
 #include "render2d.h"
 #include "sortingrenderer.h"
 #include "shaderdrawcounter.h"
+#include "renderthread.h"
 #include "vramtracker.h"
 #include "shattersystem.h"
 #include "light.h"
@@ -229,6 +230,8 @@ bool							DX8Wrapper::SceneResolved								= false;
 IDirect3DSurface8 *			DX8Wrapper::SceneResolveSteps[MAX_SCENE_RESOLVE_STEPS]	= { nullptr };
 IDirect3DSurface8 *			DX8Wrapper::SceneDepthBuffer							= nullptr;
 IDirect3DTexture8 *			DX8Wrapper::SceneDepthTexture							= nullptr;
+unsigned					DX8Wrapper::SceneDepthWidth								= 0;
+unsigned					DX8Wrapper::SceneDepthHeight							= 0;
 
 #if defined(BUILD_WITH_D3D9)
 // {5B1A4E0C-7C2D-4F3B-9A61-2E8D3C4B7F10}
@@ -283,8 +286,17 @@ static HRESULT Create_D3D_Device(UINT adapter, HWND hwnd, DWORD behavior, D3DPRE
 	{
 		D3DDISPLAYMODEEX mode;
 		IDirect3DDevice9Ex* device_ex = nullptr;
+		const bool threaded = RenderThreadClass::Is_Enabled();
+		if (threaded)
+		{
+			behavior |= D3DCREATE_MULTITHREADED;
+		}
 		HRESULT hr = static_cast<IDirect3D9Ex*>(DX8Wrapper::_Get_D3D8())->CreateDeviceEx(
 			adapter, WW3D_DEVTYPE, hwnd, behavior, &params, Get_Fullscreen_Mode(params, mode), &device_ex);
+		if (threaded && SUCCEEDED(hr))
+		{
+			device_ex = RenderThreadClass::Wrap_Device(device_ex);
+		}
 		*device = device_ex;
 		return hr;
 	}
@@ -458,11 +470,7 @@ void DX8Wrapper::Shutdown()
 {
 	for (size_t i = 0; i < ARRAY_SIZE(Textures); ++i)
 	{
-		if (Textures[i])
-		{
-			Textures[i]->Release();
-			Textures[i] = nullptr;
-		}
+		Set_Cached_Texture(i, nullptr);
 	}
 
 	if (D3DDevice) {
@@ -583,10 +591,7 @@ void DX8Wrapper::Invalidate_Cached_Render_States()
 		if (_Get_D3D_Device8())
 			_Get_D3D_Device8()->SetTexture(a,nullptr);
 #endif
-		if (Textures[a] != nullptr) {
-			Textures[a]->Release();
-		}
-		Textures[a]=nullptr;
+		Set_Cached_Texture(a, nullptr);
 	}
 
 	ShaderClass::Invalidate();
@@ -1004,6 +1009,10 @@ void DX8Wrapper::Release_Device()
 		Do_Onetime_Device_Dependent_Shutdowns();
 		Release_Scene_Target();
 		Release_Frame_Query();
+		for (int stage = 0; stage < MAX_TEXTURE_STAGES; ++stage)
+		{
+			Set_Cached_Texture(stage, nullptr);
+		}
 
 		/*
 		** Release the device
@@ -3342,6 +3351,10 @@ void DX8Wrapper::Create_Scene_Depth_Texture(unsigned width, unsigned height)
 	if (SUCCEEDED(hr))
 	{
 		VramTrackerClass::Set_Label(SceneDepthTexture, "scene depth");
+		D3DSURFACE_DESC depth_desc;
+		SceneDepthTexture->GetLevelDesc(0, &depth_desc);
+		SceneDepthWidth = depth_desc.Width;
+		SceneDepthHeight = depth_desc.Height;
 		hr = SceneDepthTexture->GetSurfaceLevel(0, &SceneDepthBuffer);
 	}
 	if (FAILED(hr))
@@ -3436,10 +3449,10 @@ void DX8Wrapper::Release_Scene_Target()
 	}
 }
 
-IDirect3DBaseTexture8* DX8Wrapper::_Peek_Lockable_Texture(IDirect3DBaseTexture8* texture)
+static IDirect3DBaseTexture8* Peek_Lockable_Copy(IDirect3DBaseTexture8* texture)
 {
 #if defined(BUILD_WITH_D3D9)
-	if (IsEx && texture != nullptr)
+	if (DX8Wrapper::Is_Ex() && texture != nullptr)
 	{
 		IUnknown* copy = nullptr;
 		DWORD size = sizeof(copy);
@@ -3454,10 +3467,16 @@ IDirect3DBaseTexture8* DX8Wrapper::_Peek_Lockable_Texture(IDirect3DBaseTexture8*
 	return texture;
 }
 
+IDirect3DBaseTexture8* DX8Wrapper::_Peek_Lockable_Texture(IDirect3DBaseTexture8* texture)
+{
+	RenderThreadClass::Wait_For_Uploads();
+	return Peek_Lockable_Copy(texture);
+}
+
 void DX8Wrapper::_Upload_Lockable_Texture(IDirect3DBaseTexture8* texture, bool whole_texture)
 {
 #if defined(BUILD_WITH_D3D9)
-	IDirect3DBaseTexture8* copy = _Peek_Lockable_Texture(texture);
+	IDirect3DBaseTexture8* copy = Peek_Lockable_Copy(texture);
 	if (copy == texture)
 	{
 		return;

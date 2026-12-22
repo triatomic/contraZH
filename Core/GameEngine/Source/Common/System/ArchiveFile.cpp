@@ -263,14 +263,16 @@ File* ArchiveFile::openFile( const Char *filename, Int access )
 	}
 
 	RAMFile *ramFile = nullptr;
+	const Bool streaming = BitIsSet(access, File::STREAMING);
 
-	if (BitIsSet(access, File::STREAMING))
+	if (streaming)
 		ramFile = newInstance( StreamingArchiveFile );
 	else
 		ramFile = newInstance( RAMFile );
 
 	ramFile->deleteOnClose();
-	if (ramFile->openFromArchive(m_file, fileInfo->m_filename, fileInfo->m_offset, fileInfo->m_size) == FALSE) {
+	const Bool mapped = !streaming && ramFile->openFromMapping(m_mapping, fileInfo->m_filename, fileInfo->m_offset, fileInfo->m_size);
+	if (!mapped && ramFile->openFromArchive(m_file, fileInfo->m_filename, fileInfo->m_offset, fileInfo->m_size) == FALSE) {
 		ramFile->close();
 		ramFile = nullptr;
 		return nullptr;

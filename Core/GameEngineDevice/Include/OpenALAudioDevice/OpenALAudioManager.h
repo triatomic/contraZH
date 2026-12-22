@@ -50,7 +50,7 @@ public:
     void pauseAmbient(Bool pause) override;
     void killAudioEventImmediately(AudioHandle handle) override;
     Bool isCurrentlyPlaying(AudioHandle handle) override;
-    void notifyOfAudioCompletion(UnsignedInt handle, UnsignedInt flags) override;
+    void notifyOfAudioCompletion(UnsignedInt handle, UnsignedInt flags, bool isEarlyStop = false) override;
     AsciiString nextMusicTrack() override;
     AsciiString prevMusicTrack() override;
     Bool isMusicPlaying() const override;

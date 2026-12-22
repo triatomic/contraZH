@@ -43,6 +43,7 @@
 #endif
 #include "Common/PerfTimer.h"
 #include "GameClient/GameText.h"
+#include "WW3D2/renderthread.h"
 #if defined(GENONLINE)
 #include "Common/FramePacer.h"
 #include "Common/MessageStream.h"
@@ -286,6 +287,9 @@ void Win32GameEngine::update()
 //-------------------------------------------------------------------------------------------------
 void Win32GameEngine::serviceWindowsOS()
 {
+	// The messages carry the mouse, so they are collected only after the wait.
+	RenderThreadClass::Wait_Before_Input();
+
 	MSG msg;
 #if defined(GENONLINE)
 

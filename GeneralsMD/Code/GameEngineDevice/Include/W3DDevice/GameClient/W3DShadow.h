@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include <functional>
 #include "WWMath/matrix4.h"
 #include "GameClient/Shadow.h"
 
@@ -69,8 +70,14 @@ protected:
 
 extern W3DShadowManager *TheW3DShadowManager;
 
-/// true if robj should be drawn into the shadow map this frame.
-Bool IsShadowMapCaster(RenderObjClass *robj, Bool shadowEnabled);
+struct ShadowMapCaster
+{
+	RenderObjClass *object;
+	Bool enabled;
+};
+
+/// Draws the casters that reach the shadow map this frame, in order, and returns their number. The threads call getCaster.
+Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)> &getCaster, RenderInfoClass &rinfo);
 
 /// true while the shadow map replaces the volume and decal shadows.
 Bool IsShadowMapActive();

@@ -72,14 +72,33 @@ private:
 
 	enum { MAX_POINTS_PER_GROUP = 512 };
 
+	/// What drawing reads of a particle in view.
+	struct VisibleParticle
+	{
+		Vector3 pos;
+		Vector4 color;										///< with the alpha in W
+		Real size;
+		UnsignedInt personality;
+		uint8 angle;
+	};
+
 	struct DrawEntry
 	{
 		ParticleSystem *sys;
+		const std::vector<VisibleParticle> *particles;	///< in the system's order, empty for smudges
 		Real depth;												///< view space Z of the visible particles' mean, only filled when ordering back to front
 		RefCountPtr<TextureClass> texture;		///< the particle texture, null for smudges
 		Bool pooled;											///< the fluid pools draw it in place of the main pass
 	};
 	static Bool isFarther(const DrawEntry &a, const DrawEntry &b);
+
+	struct SystemVisibility
+	{
+		ParticleSystem *sys;
+		UnsignedInt particleCount;				///< particles in view
+		Vector3 sum;											///< sum of their positions
+		std::vector<VisibleParticle> particles;	///< the same particles, empty for smudges
+	};
 
 	struct SmudgeSprite
 	{
@@ -91,6 +110,7 @@ private:
 	// TheSuperHackers @feature renders ground aligned particles as terrain conforming meshes
 	class W3DTerrainParticles *m_terrainParticles;
 	std::vector<DrawEntry> m_drawOrder;			///< visible systems in the order they draw this frame
+	std::vector<SystemVisibility> m_visibility;	///< every system in list order, kept to reuse the storage
 	std::vector<ParticleSystem *> m_smudgeSystems;	///< visible heat systems in list order, which is the order retail drew them in
 	std::vector<SmudgeSprite> m_smudgeSprites;	///< this frame's heat sprites, kept to reuse the storage
 	RefCountPtr<TextureClass> m_batchTexture;		///< the texture used as the drawing surface for batched particle draws

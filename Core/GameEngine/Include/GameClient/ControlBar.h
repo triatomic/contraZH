@@ -35,6 +35,7 @@
 #include "Common/Overridable.h"
 #include "Common/Science.h"
 #include "Common/SciencePurchaseSlots.h"
+#include "Common/STLTypedefs.h"
 #include "GameClient/Color.h"
 #include "GameClient/GameWindow.h"
 #include "GameLogic/Module/ProductionUpdate.h"
@@ -1098,6 +1099,10 @@ protected:
 
 	CommandButton *m_commandButtons;							///< list of possible commands to have
 	CommandSet *m_commandSets;										///< list of all command sets defined
+
+	typedef std::hash_map<AsciiString, CommandSet*, rts::hash<AsciiString>, rts::equal_to<AsciiString>/**/> CommandSetMap;
+	CommandSetMap m_commandSetsByName;						///< the sets in m_commandSets, without their overrides
+
 	ControlBarSchemeManager *m_controlBarSchemeManager;		///< The Scheme singleton
 
 	GameWindow *m_contextParent[ NUM_CONTEXT_PARENTS ];		///< "parent" window for buttons that are part of the context sensitive interface

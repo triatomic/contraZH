@@ -30,6 +30,7 @@
 
 #include "Common/AsciiString.h"
 #include "Common/ArchiveFileSystem.h"
+#include "Common/ArchiveMapping.h"
 
 class File;
 
@@ -57,6 +58,7 @@ public:
 	void					setSearchPriority( Int new_priority );	///< Set this archive file's search priority
 	void					close();													///< Close this archive file
 	void									attachFile(File *file);
+	void									setMapping(const std::shared_ptr<ArchiveMapping>& mapping) { m_mapping = mapping; }	///< entries open in place from this mapping, null reads them from the file
 #if defined(GENONLINE)
 	void									setPriority(Int priority) { m_priority = priority; }
 	Int										getPriority() const { return m_priority; }
@@ -80,6 +82,7 @@ protected:
 #endif
 	File *m_file; ///< file pointer to the archive file on disk.  Kept open so we don't have to continuously open and close the file all the time.
 	FileInfo m_fileInfo; ///< file info of the archive file on disk.
+	std::shared_ptr<ArchiveMapping> m_mapping; ///< the archive file in memory, or null
 	AsciiString m_name; ///< archive file name
 	AsciiString m_path; ///< archive file path
 

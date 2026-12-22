@@ -160,3 +160,23 @@ Notes:
 * Terrain and tree textures ignore the texture reduction setting.
 * The `-d3d9` command-line option, or the `CONTRA_D3D9EX` environment variable set to `0`, returns to a plain Direct3D 9 device.
 
+# Threads
+
+The game spreads part of each frame over several processor cores.
+
+* Direct3D 9Ex builds make their Direct3D calls on a render thread. The game records each call and
+goes on, and the thread runs the calls in order. The game waits only when a call has to answer, or
+when the thread is a whole frame behind.
+* With `LowLatency = yes` the game also waits for the frame it just drew before it reads the mouse
+and keyboard for the next one, so the thread adds no delay between input and picture. The simulation
+runs while that frame is shown.
+* Particles, the lights that units, buildings and effects cast, and the skeletons of units and
+buildings near the view update on several threads.
+* The same threads find which model pieces the camera and the shadow map can see, so the game only
+draws the lists they return.
+* The simulation still runs on one thread, except that map-wide searches for a target measure their
+distances on several. Their results come back in the same order, so replays and network matches do
+not change.
+* Processors with fewer than four threads, plain Direct3D 9 devices (`-d3d9`) and Direct3D 8 builds
+have no render thread.
+* `CONTRA_RENDERTHREAD=0` turns the render thread off for one run, and `WB_PARALLEL=0` the rest.

@@ -5,6 +5,12 @@ W3DView is the model viewer. The contraZH build carries the
 [contraZH Changes](contraZH-Changes.md), and it can be driven by an AI assistant through a Model
 Context Protocol (MCP) server.
 
+## 64-bit build
+
+The CMake option `RTS_BUILD_64BIT` builds W3DView as the 64-bit `W3DViewZH_x64.exe`, which can load
+models past the memory limit of a 32-bit program. It plays no sound, because `mss32.dll` is 32-bit.
+The build steps are on the [WorldBuilder page](WorldBuilder-Qt.md#64-bit-build).
+
 ## Asset filter
 
 The **Filter assets** box on the toolbar narrows the asset tree to the names that hold the typed
@@ -92,7 +98,7 @@ screenshot. It puts the camera back.
 
 | Need | Detail |
 |---|---|
-| W3DView | A contraZH build of `W3DViewZH.exe`, running. |
+| W3DView | A contraZH build of `W3DViewZH.exe` or `W3DViewZH_x64.exe`, running. |
 | Python | Python 3 on Windows. The server uses the standard library only, so there is nothing to install. |
 | Repository | A checkout of contraZH, because the server runs from `tools/w3dview_mcp`. |
 | MCP client | Any client that starts stdio servers. |

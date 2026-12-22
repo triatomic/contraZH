@@ -255,6 +255,38 @@ add_library(corei_gameenginedevice_private INTERFACE)
 add_library(corei_gameenginedevice_public INTERFACE)
 if(RTS_BUILD_GENERALS_ONLINE)
     include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/core-gameenginedevice.cmake)
+elseif(RTS_BUILD_64BIT AND RTS_BUILD_OPTION_MODERN_MEDIA)
+    list(REMOVE_ITEM GAMEENGINEDEVICE_SRC
+        Include/MilesAudioDevice/MilesAudioManager.h
+        Include/VideoDevice/Bink/BinkVideoPlayer.h
+        Source/MilesAudioDevice/MilesAudioManager.cpp
+        Source/VideoDevice/Bink/BinkVideoPlayer.cpp
+    )
+    list(APPEND GAMEENGINEDEVICE_SRC
+        Include/OpenALAudioDevice/MediaBackend.h
+        Include/OpenALAudioDevice/OpenALAudioCache.h
+        Include/OpenALAudioDevice/OpenALAudioManager.h
+        Include/OpenALAudioDevice/OpenALAudioProducer.h
+        Include/OpenALAudioDevice/OpenALDevice.h
+        Include/OpenALAudioDevice/OpenALMovieVoice.h
+        Include/OpenALAudioDevice/OpenALPcmStream.h
+        Include/VideoDevice/FFmpeg/FFmpegAudioFile.h
+        Include/VideoDevice/FFmpeg/FFmpegAudioMetadata.h
+        Include/VideoDevice/FFmpeg/FFmpegPcmConverter.h
+        Source/OpenALAudioDevice/OpenALAudioCache.cpp
+        Source/OpenALAudioDevice/OpenALAudioManager.cpp
+        Source/OpenALAudioDevice/OpenALAudioProducer.cpp
+        Source/OpenALAudioDevice/OpenALDevice.cpp
+        Source/OpenALAudioDevice/OpenALMovieVoice.cpp
+        Source/OpenALAudioDevice/OpenALPcmStream.cpp
+        Source/VideoDevice/FFmpeg/FFmpegAudioFile.cpp
+        Source/VideoDevice/FFmpeg/FFmpegAudioMetadata.cpp
+        Source/VideoDevice/FFmpeg/FFmpegPcmConverter.cpp
+    )
+    # A static OpenAL Soft export links Threads::Threads.
+    find_package(Threads REQUIRED)
+    find_package(OpenAL CONFIG REQUIRED)
+    target_link_libraries(corei_gameenginedevice_private INTERFACE OpenAL::OpenAL)
 endif()
 
 target_sources(corei_gameenginedevice_private INTERFACE ${GAMEENGINEDEVICE_SRC})

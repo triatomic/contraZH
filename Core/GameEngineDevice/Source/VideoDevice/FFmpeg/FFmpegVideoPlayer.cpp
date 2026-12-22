@@ -46,7 +46,7 @@ extern "C" {
 	#include <libswscale/swscale.h>
 }
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #include "VideoDevice/FFmpeg/FFmpegPcmConverter.h"
 #ifdef RTS_HAS_MODERN_MEDIA
 #include "OpenALAudioDevice/OpenALAudioManager.h"
@@ -60,7 +60,7 @@ extern "C" {
 #endif
 
 #include <chrono>
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -69,6 +69,7 @@ extern "C" {
 #include <limits>
 extern "C" {
 #include <libavutil/buffer.h>
+#include <libavutil/pixdesc.h>
 }
 #endif
 
@@ -115,7 +116,7 @@ extern "C" {
 //         Private Functions
 //----------------------------------------------------------------------------
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #ifdef RTS_HAS_MODERN_MEDIA
 // Bink steps the speech volume to 1 to 81 percent of 32768, and a volume of zero mutes.
 static float movieAudioGain(Real volume)
@@ -162,7 +163,7 @@ void	FFmpegVideoPlayer::init()
 	// Need to load the stuff from the ini file.
 	VideoPlayer::init();
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (TheAudio != nullptr)
         m_volume = TheAudio->getVolume(AudioAffect_Speech);
 #else
@@ -176,7 +177,7 @@ void	FFmpegVideoPlayer::init()
 
 void FFmpegVideoPlayer::deinit()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	closeAllStreams();
 #else
 	TheAudio->releaseHandleForBink();
@@ -207,13 +208,13 @@ void	FFmpegVideoPlayer::update()
 // FFmpegVideoPlayer::loseFocus
 //============================================================================
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 std::shared_ptr<OpenALMovieVoice> FFmpegVideoPlayer::createAudioVoice()
 #else
 void	FFmpegVideoPlayer::loseFocus()
 #endif
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #if defined(RTS_HAS_MODERN_MEDIA)
     if (TheAudio != nullptr)
         return static_cast<OpenALAudioManager *>(TheAudio)->createMovieVoice();
@@ -239,7 +240,7 @@ void	FFmpegVideoPlayer::regainFocus()
 
 VideoStreamInterface* FFmpegVideoPlayer::createStream( File* file )
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     if (file == nullptr)
         return nullptr;
     auto *decoder = NEW FFmpegFile();
@@ -262,7 +263,7 @@ VideoStreamInterface* FFmpegVideoPlayer::createStream( File* file )
 }
 #endif
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 void FFmpegVideoPlayer::setVolume(Real volume)
 {
     if (!std::isfinite(volume) || volume < 0)
@@ -359,7 +360,7 @@ VideoStreamInterface*	FFmpegVideoPlayer::load( AsciiString movieTitle )
 
 //============================================================================
 //============================================================================
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 void FFmpegVideoPlayer::notifyVideoPlayerOfNewProvider(Bool) {}
 #else
 void FFmpegVideoPlayer::notifyVideoPlayerOfNewProvider( Bool nowHasValid )
@@ -373,7 +374,7 @@ void FFmpegVideoPlayer::notifyVideoPlayerOfNewProvider( Bool nowHasValid )
 }
 #endif
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 struct FFmpegVideoStream::State
 #else
 //============================================================================
@@ -381,7 +382,7 @@ struct FFmpegVideoStream::State
 void FFmpegVideoPlayer::initializeBinkWithMiles()
 #endif
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     using Clock = std::chrono::steady_clock;
     struct Frame { AVFrame *frame; Int64 timeUS; size_t bytes; };
     std::deque<Frame> frames;
@@ -587,7 +588,7 @@ void FFmpegVideoPlayer::initializeBinkWithMiles()
 // FFmpegVideoStream::FFmpegVideoStream
 //============================================================================
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 FFmpegVideoStream::FFmpegVideoStream(FFmpegFile *file, std::shared_ptr<OpenALMovieVoice> audio, Real volume, size_t queueByteLimit)
     : m_state(new State), m_ffmpegFile(file)
 #else
@@ -595,7 +596,7 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file)
 : m_ffmpegFile(file)
 #endif
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     m_state->queueByteLimit = queueByteLimit;
     m_state->totalFrames = file->getNumFrames();
     m_state->audio = std::move(audio);
@@ -618,7 +619,7 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file)
 	audioStream->reset();
 #endif
 #endif
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     if (file->hasAudio() && m_state->audio == nullptr)
         m_state->disableAudio();
     m_state->pending.reserve(65536 * 2);
@@ -665,7 +666,7 @@ FFmpegVideoStream::FFmpegVideoStream(FFmpegFile* file)
 
 FFmpegVideoStream::~FFmpegVideoStream()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #ifdef RTS_HAS_MODERN_MEDIA
     if (m_state->audio != nullptr)
         m_state->audio->close();
@@ -736,14 +737,14 @@ void FFmpegVideoStream::onFrame(AVFrame *frame, int stream_idx, int stream_type,
 	}
 #endif
 #endif
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     av_frame_free(&m_frame);
     sws_freeContext(m_swsContext);
     delete m_ffmpegFile;
 #endif
 }
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 bool FFmpegVideoStream::valid() const { return !m_state->failed && m_state->totalFrames > 0; }
 
 void FFmpegVideoStream::onFrame(AVFrame *frame, int stream, int type, void *user)
@@ -929,7 +930,7 @@ void FFmpegVideoStream::pump()
 
 void FFmpegVideoStream::update()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #ifdef RTS_HAS_MODERN_MEDIA
     if (m_state->audio != nullptr) {
         m_state->audio->update();
@@ -943,7 +944,7 @@ void FFmpegVideoStream::update()
 	audioStream->play();
 #endif
 #endif
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     pump();
     selectFrame();
     m_state->playbackUS();
@@ -958,7 +959,7 @@ void FFmpegVideoStream::update()
 
 Bool FFmpegVideoStream::isFrameReady()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     update();
     return !m_state->failed && !m_state->paused && m_frame != nullptr &&
         m_state->seekUS + m_state->playbackUS() >= m_state->currentUS;
@@ -973,7 +974,7 @@ Bool FFmpegVideoStream::isFrameReady()
 
 Bool FFmpegVideoStream::isPlaybackComplete()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     update();
     if (m_state->failed)
         return true;
@@ -994,7 +995,7 @@ Bool FFmpegVideoStream::isPlaybackComplete()
 #endif
 }
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 
 void FFmpegVideoStream::setVolume(Real volume)
 {
@@ -1084,7 +1085,7 @@ void FFmpegVideoStream::frameRender( VideoBuffer *buffer )
 
 	switch (buffer->format()) {
 		case VideoBuffer::TYPE_R8G8B8:
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 			// GenOnline @bugfix bobtista 03/12/2026 An R8G8B8 surface stores blue, green and red in memory order, which FFmpeg names BGR24.
 			dst_pix_fmt = AV_PIX_FMT_BGR24;
 #else
@@ -1104,7 +1105,7 @@ void FFmpegVideoStream::frameRender( VideoBuffer *buffer )
 			return;
 	}
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	m_swsContext = sws_getCachedContext(m_swsContext,
 		frame_width,
 		frame_height,
@@ -1157,7 +1158,7 @@ void FFmpegVideoStream::frameRender( VideoBuffer *buffer )
 
 void FFmpegVideoStream::frameNext()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     if (m_state->failed || m_frame == nullptr)
         return;
     m_state->videoEndUS = m_state->currentUS + m_ffmpegFile->getVideoFrameTimeUS(1);
@@ -1180,7 +1181,7 @@ void FFmpegVideoStream::frameNext()
 
 Int FFmpegVideoStream::frameIndex()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     return std::min(m_state->index, std::max(0, frameCount() - 1));
 #else
 	return m_ffmpegFile->getCurrentFrame();
@@ -1195,7 +1196,7 @@ Int	FFmpegVideoStream::frameCount()
 	return m_ffmpegFile->getNumFrames();
 #endif
 }
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 Int FFmpegVideoStream::frameCount() { return m_state->totalFrames; }
 #endif
 
@@ -1205,7 +1206,7 @@ Int FFmpegVideoStream::frameCount() { return m_state->totalFrames; }
 
 void FFmpegVideoStream::frameGoto( Int index )
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
     index = std::max(0, std::min(index, frameCount() - 1));
     m_state->clearFrames();
     av_frame_free(&m_frame);

@@ -17,7 +17,7 @@ target_link_libraries(z_w3dview PRIVATE
 if(WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows")
     target_compile_definitions(z_w3dview PRIVATE _AFXDLL)
     set_target_properties(z_w3dview PROPERTIES
-        OUTPUT_NAME "W3DViewZH${RTS_BUILD_OUTPUT_SUFFIX}"
+        OUTPUT_NAME "W3DViewZH${RTS_BUILD_OUTPUT_SUFFIX}${RTS_ARCH_SUFFIX}"
         # TheSuperHackers @build Disable linker auto-manifest; manifest is embedded via RC file instead
         LINK_FLAGS "/MANIFEST:NO"
     )
@@ -45,8 +45,8 @@ endif()
 # TheSuperHackers @feature W3DView material viewer Qt panel: deploy the Qt
 # runtime (core DLLs + windows platform plugin) next to the exe. The imported
 # Qt5 targets are directory-scoped, so repeat the (cached) find_package here.
-if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-    find_package(Qt5 QUIET COMPONENTS Widgets HINTS "C:/Qt/5.15.2/msvc2019")
+if(WIN32)
+    find_package(Qt5 QUIET COMPONENTS Widgets HINTS "${RTS_QT5_HINT}")
 endif()
 # A static Qt is linked into the exe and has no runtime to copy.
 set(_w3dview_qt_shared FALSE)

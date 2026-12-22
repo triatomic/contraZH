@@ -3898,7 +3898,7 @@ void InGameUI::update()
 		if ( m_videoStream->isFrameReady())
 		{
 			m_videoStream->frameDecompress();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 			m_videoStream->frameRender(m_videoBuffer);
 			if (!m_videoStream->isPlaybackComplete())
 				m_videoStream->frameNext();
@@ -3911,7 +3911,7 @@ void InGameUI::update()
 			}
 #endif
 		}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		if (m_videoStream->isPlaybackComplete())
 			stopMovie();
 #endif
@@ -3922,7 +3922,7 @@ void InGameUI::update()
 		if ( m_cameoVideoStream->isFrameReady())
 		{
 			m_cameoVideoStream->frameDecompress();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 			m_cameoVideoStream->frameRender(m_cameoVideoBuffer);
 			if (!m_cameoVideoStream->isPlaybackComplete())
 				m_cameoVideoStream->frameNext();
@@ -3939,7 +3939,7 @@ void InGameUI::update()
 //			}
 #endif
 		}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		if (m_cameoVideoStream->isPlaybackComplete())
 			m_cameoVideoStream->frameGoto(0);
 #endif

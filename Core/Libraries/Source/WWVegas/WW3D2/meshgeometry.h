@@ -36,6 +36,7 @@
 
 #pragma once
 
+#include <atomic>
 #include "WWLib/always.h"
 #include "WWLib/bittype.h"
 #include "WWLib/simplevec.h"
@@ -207,7 +208,7 @@ protected:
 	virtual void				Compute_Bounds(Vector3 * verts);
 	void							Generate_Culling_Tree();
 	void							build_missing_cull_tree();
-	void							compute_facing();
+	int							compute_facing();
 
 	// W3D chunk reading
 	WW3DErrorType				read_chunks(ChunkLoadClass & cload);
@@ -251,7 +252,7 @@ protected:
 
 	// The direction every polygon faces within FacingTilt, and the least distance of a vertex along it.
 	enum { FACING_UNKNOWN, FACING_NONE, FACING_PLANE };
-	int														FacingState;
+	std::atomic<int>										FacingState;	// set last, since threads read the values below
 	Vector3													FacingNormal;
 	float														FacingNearest;
 	float														FacingTilt;

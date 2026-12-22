@@ -418,7 +418,7 @@ static UnsignedInt computeSelectionSignature()
 	UnsignedInt sig = 2166136261u;	// FNV-1a offset basis
 	for (MapObject *pObj = MapObject::getFirstMapObject(); pObj; pObj = pObj->getNext())
 		if (pObj->isSelected())
-			sig = (sig ^ (UnsignedInt)pObj) * 16777619u;	// Win32: MapObject* fits in 32-bit
+			sig = (sig ^ (UnsignedInt)(uintptr_t)pObj) * 16777619u;	// low bits are enough for a change check
 	return sig;
 }
 

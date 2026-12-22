@@ -16,6 +16,7 @@ if(RTS_DEBUG_CHEATS)
 else()
     set(rts_output_name generalszh)
 endif()
+string(APPEND rts_output_name "${RTS_ARCH_SUFFIX}")
 set_target_file_info(z_generals
     OUTPUT_NAME ${rts_output_name}
     OUTPUT_SUFFIX
@@ -36,6 +37,8 @@ if(RTS_BUILD_GENERALS_ONLINE)
         function(genonline_vcruntime_check_link target)
         endfunction()
     endif()
+elseif(RTS_BUILD_64BIT)
+    rts_copy_modern_media_files(z_generals)
 endif()
 
 target_link_libraries(z_generals PRIVATE

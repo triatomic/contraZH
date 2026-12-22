@@ -153,7 +153,7 @@ protected:
 	afx_msg void maxRangeToDict(void);
 	afx_msg void priorityToDict(void);
 	afx_msg void OnPlaySound(void);
-	afx_msg void OnTimer(UINT nIDEvent);
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	afx_msg void OnDestroy();
 		//}}AFX_MSG
 

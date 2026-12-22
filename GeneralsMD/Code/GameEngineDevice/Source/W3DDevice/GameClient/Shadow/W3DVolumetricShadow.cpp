@@ -3754,16 +3754,21 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 //-------------------------------------------------------------------------------------------------
 Int W3DVolumetricShadowManager::renderShadowMapCasters( RenderInfoClass &rinfo )
 {
-	Int count = 0;
-	for( W3DVolumetricShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next )
+	if (m_castersChanged)
 	{
-		if (IsShadowMapCaster(shadow->m_robj, shadow->m_isEnabled && !shadow->m_isInvisibleEnabled))
+		m_castersChanged = FALSE;
+		m_casters.clear();
+		for( W3DVolumetricShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next )
 		{
-			shadow->m_robj->Render( rinfo );
-			++count;
+			m_casters.push_back(shadow);
 		}
 	}
-	return count;
+	return RenderShadowMapCasters((Int)m_casters.size(), [this](Int i)
+	{
+		const W3DVolumetricShadow *shadow = m_casters[i];
+		const ShadowMapCaster caster = { shadow->m_robj, shadow->m_isEnabled && !shadow->m_isInvisibleEnabled };
+		return caster;
+	}, rinfo);
 }
 
 /** This class will manage shadow geometry for each render object.  Shadow geometry may
@@ -3998,6 +4003,7 @@ W3DVolumetricShadow* W3DVolumetricShadowManager::addShadow(RenderObjClass *robj,
 	// add to our shadow list through the shadow next links
 	shadow->m_next = m_shadowList;
 	m_shadowList = shadow;
+	m_castersChanged = TRUE;
 	return shadow;
 }
 
@@ -4021,6 +4027,7 @@ void W3DVolumetricShadowManager::removeShadow(W3DVolumetricShadow *shadow)
 			else
 				m_shadowList=shadow->m_next;
 
+			m_castersChanged = TRUE;
 			delete shadow;
 			break;
 		}
@@ -4037,6 +4044,7 @@ void W3DVolumetricShadowManager::removeAllShadows()
 	W3DVolumetricShadow *cur_shadow=nullptr;
 	W3DVolumetricShadow *next_shadow=m_shadowList;
 	m_shadowList = nullptr;
+	m_castersChanged = TRUE;
 
 	//search for this shadow
 	for( cur_shadow = next_shadow; cur_shadow; cur_shadow = next_shadow )

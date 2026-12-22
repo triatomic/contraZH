@@ -329,7 +329,7 @@ target_link_libraries(z_worldbuilder PRIVATE
 )
 
 if(WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows")
-    # /LARGEADDRESSAWARE lets this 32-bit exe use up to 4GB of address space on
+    # /LARGEADDRESSAWARE lets a 32-bit exe use up to 4GB of address space on
     # 64-bit Windows (instead of the default 2GB), giving big maps more RAM headroom.
     #
     # /PDBALTPATH:%_PDB% embeds only the PDB *filename* in the exe (not the absolute
@@ -348,9 +348,9 @@ if(WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows")
     if(RTS_ENABLE_WORLDBUILDER_QT AND RTS_D3D_BACKEND STREQUAL "D3D9")
         # The D3D9 build ships side by side with the D3D8 one.
         set_target_properties(z_worldbuilder PROPERTIES
-            OUTPUT_NAME WorldBuilderZH_Qt_D3D9
-            OUTPUT_NAME_DEBUG WorldBuilderZH_Qt_D3D9_d
-            OUTPUT_NAME_RELEASE WorldBuilderZH_Qt_D3D9)
+            OUTPUT_NAME WorldBuilderZH_Qt_D3D9${RTS_ARCH_SUFFIX}
+            OUTPUT_NAME_DEBUG WorldBuilderZH_Qt_D3D9_d${RTS_ARCH_SUFFIX}
+            OUTPUT_NAME_RELEASE WorldBuilderZH_Qt_D3D9${RTS_ARCH_SUFFIX})
     elseif(RTS_ENABLE_WORLDBUILDER_QT)
         set_target_properties(z_worldbuilder PROPERTIES
             OUTPUT_NAME WorldBuilderZH_Qt
@@ -358,19 +358,24 @@ if(WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows")
             OUTPUT_NAME_RELEASE WorldBuilderZH_Qt)
     else()
         set_target_properties(z_worldbuilder PROPERTIES
-            OUTPUT_NAME "WorldBuilderZH${RTS_BUILD_OUTPUT_SUFFIX}"
-            OUTPUT_NAME_DEBUG "WorldBuilderZH_d${RTS_BUILD_OUTPUT_SUFFIX}"
-            OUTPUT_NAME_RELEASE "WorldBuilderZH_r${RTS_BUILD_OUTPUT_SUFFIX}")
+            OUTPUT_NAME "WorldBuilderZH${RTS_BUILD_OUTPUT_SUFFIX}${RTS_ARCH_SUFFIX}"
+            OUTPUT_NAME_DEBUG "WorldBuilderZH_d${RTS_BUILD_OUTPUT_SUFFIX}${RTS_ARCH_SUFFIX}"
+            OUTPUT_NAME_RELEASE "WorldBuilderZH_r${RTS_BUILD_OUTPUT_SUFFIX}${RTS_ARCH_SUFFIX}")
     endif()
 else()
     set_target_properties(z_worldbuilder PROPERTIES OUTPUT_NAME "worldbuilderzh${RTS_BUILD_OUTPUT_SUFFIX}")
+endif()
+
+if(RTS_BUILD_64BIT)
+    rts_copy_modern_media_files(z_worldbuilder)
 endif()
 
 # --- Experimental Qt coexistence (Phase 1 of MFC -> Qt migration) ----------------
 # OFF by default; when OFF nothing below runs and z_worldbuilder is byte-for-byte the
 # normal MFC build. When ON, all Qt code lives in a SEPARATE static lib so AUTOMOC
 # only scans the handful of Qt files (never the big hand-maintained MFC source list).
-# Configure with a 32-bit Qt5, e.g. -DCMAKE_PREFIX_PATH=C:/Qt/5.15.2/msvc2019.
+# Configure with a Qt5 of the same architecture, e.g. -DCMAKE_PREFIX_PATH=C:/Qt/5.15.2/msvc2019
+# or, with RTS_BUILD_64BIT, C:/Qt/5.15.2/msvc2019_64.
 if(RTS_ENABLE_WORLDBUILDER_QT)
     find_package(Qt5 COMPONENTS Widgets REQUIRED)
 

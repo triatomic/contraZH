@@ -51,6 +51,7 @@
 #include "WWMath/vector4.h"
 #include "WWLib/cpudetect.h"
 #include "dx8caps.h"
+#include "renderthread.h"
 
 #include "texture.h"
 #include "dx8vertexbuffer.h"
@@ -508,6 +509,8 @@ public:
 
 	// The scene's depth as a readable INTZ texture, and its surface, or null when the scene has none
 	static IDirect3DTexture8 * Peek_Scene_Depth_Texture() { return SceneDepthTexture; }
+	static unsigned Get_Scene_Depth_Width() { return SceneDepthWidth; }
+	static unsigned Get_Scene_Depth_Height() { return SceneDepthHeight; }
 	static IDirect3DSurface8 * Peek_Scene_Depth_Surface() { return SceneDepthTexture != nullptr ? SceneDepthBuffer : nullptr; }
 
 	/// Filters the supersampled scene down to the back buffer and binds the back buffer, so what follows draws at the screen's size.
@@ -848,6 +851,7 @@ protected:
 	static bool								BindFilter;
 #endif
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
+	static void Set_Cached_Texture(unsigned int stage, IDirect3DBaseTexture8* texture);
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
 
 	// Setting a render target or resetting the device resets the viewport, so both invalidate this.
@@ -878,6 +882,8 @@ protected:
 	static IDirect3DSurface8 *			SceneDepthBuffer;
 	// Without MSAA the scene's depth is an INTZ texture where the driver offers one, so shaders can read it
 	static IDirect3DTexture8 *			SceneDepthTexture;
+	static unsigned						SceneDepthWidth;
+	static unsigned						SceneDepthHeight;
 	// The device's own depth buffer, which the UI draws with once a supersampled scene is resolved
 	static IDirect3DSurface8 *			DeviceDepthBuffer;
 	// True from the resolve to the next frame's start, while the back buffer is the target
@@ -1336,6 +1342,20 @@ WWINLINE unsigned DX8Wrapper::Filter_To_D3D9(unsigned value)
 }
 #endif
 
+WWINLINE void DX8Wrapper::Set_Cached_Texture(unsigned int stage, IDirect3DBaseTexture8* texture)
+{
+#if defined(BUILD_WITH_D3D9)
+	if (RenderThreadClass::Hold_Cached_Texture(stage, texture))
+	{
+		Textures[stage] = texture;
+		return;
+	}
+#endif
+	if (Textures[stage]) Textures[stage]->Release();
+	Textures[stage] = texture;
+	if (Textures[stage]) Textures[stage]->AddRef();
+}
+
 WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTexture8* texture)
 {
   	if (stage >= MAX_TEXTURE_STAGES)
@@ -1347,9 +1367,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
 
 	SNAPSHOT_SAY(("DX8 - SetTexture(%x) ",texture));
 
-	if (Textures[stage]) Textures[stage]->Release();
-	Textures[stage] = texture;
-	if (Textures[stage]) Textures[stage]->AddRef();
+	Set_Cached_Texture(stage, texture);
 	DX8CALL(SetTexture(stage, texture));
 	DX8_RECORD_TEXTURE_CHANGE();
 }

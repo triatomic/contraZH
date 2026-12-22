@@ -2188,6 +2188,7 @@ W3DModelDraw::W3DModelDraw(Thing *thing, const ModuleData* moduleData) : DrawMod
 	{
 		m_weaponRecoilInfoVec[i].clear();
 	}
+	memset(m_projectileClips, 0, sizeof(m_projectileClips));
 	m_needRecalcBoneParticleSystems = false;
 #if RTS_ZEROHOUR
 	m_useModelTransformForParticles = false;
@@ -3254,6 +3255,8 @@ void ModelConditionInfo::WeaponBarrelInfo::setMuzzleFlashHidden(RenderObjClass *
 //-------------------------------------------------------------------------------------------------
 void W3DModelDraw::doHideShowSubObjs(const std::vector<ModelConditionInfo::HideShowSubObjInfo>* vec)
 {
+	memset(m_projectileClips, 0, sizeof(m_projectileClips));
+
 	if (!m_renderObject)
 		return;
 
@@ -3390,14 +3393,20 @@ void W3DModelDraw::computeDrawnTurretAngles(Real* angles, Real* pitches)
 {
 	const Object *obj = getDrawable()->getObject();
 	const AIUpdateInterface* ai = obj ? obj->getAIUpdateInterface() : nullptr;
+	Int turretCount = 0;
 	for (Int i = 0; i < MAX_TURRETS; ++i)
 	{
 		angles[i] = 0;
 		pitches[i] = 0;
-		if (ai)
+		if (ai && ai->getTurretRotAndPitch((WhichTurretType)i, &angles[i], &pitches[i]))
 		{
-			ai->getTurretRotAndPitch((WhichTurretType)i, &angles[i], &pitches[i]);
+			turretCount = i + 1;
 		}
+	}
+
+	if (turretCount == 0)
+	{
+		return;
 	}
 
 #if RTS_ZEROHOUR
@@ -3413,7 +3422,7 @@ void W3DModelDraw::computeDrawnTurretAngles(Real* angles, Real* pitches)
 	const Bool advance = m_drawnTurretValid && frame > m_drawnTurretFrame && frame - m_drawnTurretFrame <= max(1u, TheGameEngine->getLogicFramesStepped());
 	const Bool snap = !advance && !(m_drawnTurretValid && frame == m_drawnTurretFrame);
 
-	for (Int i = 0; i < MAX_TURRETS; ++i)
+	for (Int i = 0; i < turretCount; ++i)
 	{
 		if (snap)
 		{
@@ -3520,6 +3529,23 @@ void W3DModelDraw::handleClientTurretPositioning()
 //}
 
 //-------------------------------------------------------------------------------------------------
+typedef std::vector<std::pair<Int, Real> > BoneValues;
+
+/** The value stored for the bone, added as 0 if there is none. */
+static Real& getBoneValue(BoneValues& values, Int bone)
+{
+	for (BoneValues::iterator it = values.begin(); it != values.end(); ++it)
+	{
+		if (it->first == bone)
+		{
+			return it->second;
+		}
+	}
+	values.push_back(std::make_pair(bone, 0.0f));
+	return values.back().second;
+}
+
+//-------------------------------------------------------------------------------------------------
 /*
 	Note that, strictly speaking this code is WRONG, since it assumes it will get called every frame,
 	but in fact, will only get called every frame that it is visible. In practice, this isn't a big problem,
@@ -3548,8 +3574,11 @@ void W3DModelDraw::handleClientRecoil()
 	// clobber the others, so a shared muzzle flash / recoil only ever shows for the last slot.
 	// Instead, aggregate across all slots that share a bone: the muzzle flash is visible if ANY
 	// sharing slot just fired, and the recoil bone uses the LARGEST shift among sharing slots.
-	std::map<Int, Bool> muzzleFlashVisible;	// muzzle-flash bone -> any sharing slot wants flash shown
-	std::map<Int, Real> recoilShift;		// recoil bone -> max shift among sharing slots
+	// The vectors keep their memory between calls, because this runs for every model in view.
+	static BoneValues muzzleFlashVisible;	// muzzle-flash bone -> 1 if any sharing slot wants flash shown
+	static BoneValues recoilShift;		// recoil bone -> max shift among sharing slots
+	muzzleFlashVisible.clear();
+	recoilShift.clear();
 
 	const Real TINY_RECOIL = 0.01f;
 
@@ -3569,10 +3598,13 @@ void W3DModelDraw::handleClientRecoil()
 		{
 			if (barrels[i].m_muzzleFlashBone != 0)
 			{
-				// operator[] inserts a default (hidden) entry, so bones whose slots are all idle
+				// A new entry starts hidden, so bones whose slots are all idle
 				// still get hidden in pass 2; OR-accumulate so any firing slot shows the flash.
-				Bool& visible = muzzleFlashVisible[barrels[i].m_muzzleFlashBone];
-				visible = visible || (recoils[i].m_state == WeaponRecoilInfo::RECOIL_START);
+				Real& visible = getBoneValue(muzzleFlashVisible, barrels[i].m_muzzleFlashBone);
+				if (recoils[i].m_state == WeaponRecoilInfo::RECOIL_START)
+				{
+					visible = 1.0f;
+				}
 			}
 
 			if (barrels[i].m_recoilBone != 0)
@@ -3616,8 +3648,8 @@ void W3DModelDraw::handleClientRecoil()
 						break;
 				}
 
-				// keep the largest shift among slots sharing this bone (operator[] inserts 0.0f).
-				Real& shift = recoilShift[barrels[i].m_recoilBone];
+				// keep the largest shift among slots sharing this bone (a new entry starts at 0.0f).
+				Real& shift = getBoneValue(recoilShift, barrels[i].m_recoilBone);
 				if (recoils[i].m_shift > shift)
 					shift = recoils[i].m_shift;
 			}
@@ -3642,11 +3674,11 @@ void W3DModelDraw::handleClientRecoil()
 			for (ModelConditionInfo::WeaponBarrelInfoVec::const_iterator it = barrels.begin(); it != barrels.end(); ++it)
 			{
 				if (it->m_muzzleFlashBone != 0)
-					it->setMuzzleFlashHidden(m_renderObject, !muzzleFlashVisible[it->m_muzzleFlashBone]);
+					it->setMuzzleFlashHidden(m_renderObject, getBoneValue(muzzleFlashVisible, it->m_muzzleFlashBone) == 0.0f);
 			}
 		}
 
-		for (std::map<Int, Real>::const_iterator it = recoilShift.begin(); it != recoilShift.end(); ++it)
+		for (BoneValues::const_iterator it = recoilShift.begin(); it != recoilShift.end(); ++it)
 		{
 			Matrix3D gunXfrm;
 			gunXfrm.Make_Identity();
@@ -5980,6 +6012,10 @@ void W3DModelDraw::doHideShowProjectileObjects( UnsignedInt showCount, UnsignedI
 		DEBUG_CRASH(("Someone is trying to show more projectiles than they have.") );
 		return;
 	}
+	if (m_projectileClips[slot].applied && m_projectileClips[slot].showCount == showCount && m_projectileClips[slot].maxCount == maxCount)
+	{
+		return;
+	}
 	Int hideCount = maxCount - showCount;
 
 	std::vector<ModelConditionInfo::HideShowSubObjInfo> showHideVector;
@@ -6001,12 +6037,21 @@ void W3DModelDraw::doHideShowProjectileObjects( UnsignedInt showCount, UnsignedI
 	}
 
 	// Rather than duplicate recursive utility stuff, I will build a vector like those used by the main ShowHide setting
+	// The slots are updated in order, so the ones after this slot have to go over its meshes again.
+	ProjectileClip clips[WEAPONSLOT_COUNT];
+	memcpy(clips, m_projectileClips, sizeof(clips));
 	doHideShowSubObjs(&showHideVector);
+	memcpy(m_projectileClips, clips, slot * sizeof(ProjectileClip));
+	m_projectileClips[slot].showCount = showCount;
+	m_projectileClips[slot].maxCount = maxCount;
+	m_projectileClips[slot].applied = TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
 void W3DModelDraw::updateSubObjects()
 {
+	memset(m_projectileClips, 0, sizeof(m_projectileClips));
+
 	if (!m_renderObject)
 		return;
 

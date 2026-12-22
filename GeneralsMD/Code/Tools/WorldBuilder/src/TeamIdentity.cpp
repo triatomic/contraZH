@@ -296,7 +296,7 @@ void TeamIdentity::LoadAllUnitsInfo()
     }
 }
 
-void TeamIdentity::OnTimer(UINT nIDEvent)
+void TeamIdentity::OnTimer(UINT_PTR nIDEvent)
 {
     if (nIDEvent == UNIT_LOAD_TIMER)
     {

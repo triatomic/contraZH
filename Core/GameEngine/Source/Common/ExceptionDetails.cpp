@@ -97,13 +97,13 @@ void copyTypeName(const EXCEPTION_RECORD *record, char *out)
 // Follows the frame chain from the throw within the stack of the thread. A frame built without a frame pointer ends the walk early.
 int walkFrames(const CONTEXT *context, void **frames)
 {
-	const NT_TIB *tib = reinterpret_cast<const NT_TIB *>(NtCurrentTeb());
-	const ULONG_PTR low = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
-	const ULONG_PTR high = reinterpret_cast<ULONG_PTR>(tib->StackBase);
 #if defined(_WIN64)
 	frames[0] = reinterpret_cast<void *>(context->Rip);
 	return 1;
 #else
+	const NT_TIB *tib = reinterpret_cast<const NT_TIB *>(NtCurrentTeb());
+	const ULONG_PTR low = reinterpret_cast<ULONG_PTR>(tib->StackLimit);
+	const ULONG_PTR high = reinterpret_cast<ULONG_PTR>(tib->StackBase);
 	int count = 0;
 	frames[count++] = reinterpret_cast<void *>(context->Eip);
 	ULONG_PTR frame = context->Ebp;

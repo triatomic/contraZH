@@ -3,6 +3,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/ActionManager.h
     Include/Common/AddonCompat.h
     Include/Common/ArchiveFile.h
+    Include/Common/ArchiveMapping.h
     Include/Common/ArchiveFileSystem.h
     Include/Common/AsciiString.h
     Include/Common/AudioAffect.h
@@ -679,6 +680,7 @@ set(GAMEENGINE_SRC
 #    Source/Common/StateMachine.cpp
 #    Source/Common/StatsCollector.cpp
     Source/Common/System/ArchiveFile.cpp
+    Source/Common/System/ArchiveMapping.cpp
     Source/Common/System/ArchiveFileSystem.cpp
     Source/Common/System/AsciiString.cpp
     Source/Common/System/BIGFileSystem.cpp

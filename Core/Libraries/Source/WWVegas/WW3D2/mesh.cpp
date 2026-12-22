@@ -432,7 +432,28 @@ int MeshClass::Get_Num_Polys() const
 }
 
 
+static bool Is_In_View(MeshClass & mesh, MeshModelClass * model, RenderInfoClass & rinfo)
+{
+	return model->Get_Flag(MeshGeometryClass::SKIN) ||
+		(CollisionMath::Overlap_Test(rinfo.Camera.Get_Frustum(),mesh.Get_Bounding_Box())!=CollisionMath::OUTSIDE && !Is_Unseen(mesh,model,rinfo));
+}
+
+bool MeshClass::Is_Drawn_In_View(RenderInfoClass & rinfo)
+{
+	if (!Is_Not_Hidden_At_All())
+	{
+		return false;
+	}
+	const bool static_sorted = WW3D::Are_Static_Sort_Lists_Enabled() && Model->Get_Sort_Level() != SORT_LEVEL_NONE;
+	return static_sorted || Is_In_View(*this,Model,rinfo);
+}
+
 void MeshClass::Render(RenderInfoClass & rinfo)
+{
+	Render(rinfo,false);
+}
+
+void MeshClass::Render(RenderInfoClass & rinfo, bool in_view)
 {
 	WWPROFILE("Mesh::Render");
 	if (Is_Not_Hidden_At_All() == false) {
@@ -470,10 +491,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 //			Set_Lighting_Environment(rinfo.light_environment);
 //		}
 
-		const FrustumClass & frustum=rinfo.Camera.Get_Frustum();
-
-		if (	Model->Get_Flag(MeshGeometryClass::SKIN) ||
-				(CollisionMath::Overlap_Test(frustum,Get_Bounding_Box())!=CollisionMath::OUTSIDE && !Is_Unseen(*this,Model,rinfo)) )
+		if (in_view || Is_In_View(*this,Model,rinfo))
 		{
 			bool rendered_something = false;
 

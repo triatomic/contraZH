@@ -2315,7 +2315,7 @@ void MapObjectProps::stopSoundPreview(void)
     SetDlgItemText( IDC_PLAY_SOUND_BUTTON, "Listen" );
 }
 
-void MapObjectProps::OnTimer(UINT nIDEvent)
+void MapObjectProps::OnTimer(UINT_PTR nIDEvent)
 {
   if ( nIDEvent == SOUND_PREVIEW_TIMER_ID )
   {

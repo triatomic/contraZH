@@ -41,6 +41,7 @@
 #include "dx8wrapper.h"
 #include "dx8fvf.h"
 #include "dx8caps.h"
+#include "renderthread.h"
 #include "WWLib/thread.h"
 #include "WWDebug/wwmemlog.h"
 
@@ -444,6 +445,12 @@ void DX8VertexBufferClass::Upload_Shadow(unsigned first_byte, unsigned byte_coun
 		return;
 	}
 	DX8_Assert();
+#if defined(BUILD_WITH_D3D9)
+	if (RenderThreadClass::Upload_Buffer(VertexBuffer, first_byte, Shadow + first_byte, byte_count))
+	{
+		return;
+	}
+#endif
 	void *data = nullptr;
 	DX8_ErrorCode(VertexBuffer->Lock(first_byte, byte_count, (DX8LockPointer)&data, 0));
 	memcpy(data, Shadow + first_byte, byte_count);

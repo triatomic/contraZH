@@ -33,11 +33,22 @@
 
 #include "DbgHelpLoader.h"
 
+#include <tlhelp32.h>
+
 //*****************************************************************************
 //	Prototypes
 //*****************************************************************************
 BOOL InitSymbolInfo();
-void MakeStackTrace(DWORD myeip,DWORD myesp,DWORD myebp, int skipFrames, void (*callback)(const char*));
+void MakeStackTrace(DWORD_PTR myeip,DWORD_PTR myesp,DWORD_PTR myebp, int skipFrames, void (*callback)(const char*), const CONTEXT *context = nullptr);
+
+// The x64 unwinder needs the full register context.
+#ifdef _WIN64
+#define STACKWALK_MACHINE IMAGE_FILE_MACHINE_AMD64
+#define STACKWALK_CONTEXT &gsContext
+#else
+#define STACKWALK_MACHINE IMAGE_FILE_MACHINE_I386
+#define STACKWALK_CONTEXT nullptr
+#endif
 void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* linenumber, unsigned int* address);
 void WriteStackLine(void*address, void (*callback)(const char*));
 
@@ -67,6 +78,11 @@ void StackDump(void (*callback)(const char*))
 	if (!InitSymbolInfo())
 		return;
 
+#ifdef _WIN64
+	CONTEXT here;
+	RtlCaptureContext(&here);
+	MakeStackTrace(here.Rip, here.Rsp, here.Rbp, 2, callback, &here);
+#else
 	DWORD myeip,myesp,myebp;
 
 #if defined(_MSC_VER)
@@ -97,12 +113,13 @@ MYEIP1:
 
 
 	MakeStackTrace(myeip,myesp,myebp, 2, callback);
+#endif
 }
 
 
 //*****************************************************************************
 //*****************************************************************************
-void StackDumpFromContext(DWORD eip,DWORD esp,DWORD ebp, void (*callback)(const char*))
+void StackDumpFromContext(DWORD_PTR eip,DWORD_PTR esp,DWORD_PTR ebp, void (*callback)(const char*), const CONTEXT *context)
 {
 	if (callback == nullptr)
 	{
@@ -112,7 +129,7 @@ void StackDumpFromContext(DWORD eip,DWORD esp,DWORD ebp, void (*callback)(const 
 	if (!InitSymbolInfo())
 		return;
 
-	MakeStackTrace(eip,esp,ebp, 0,  callback);
+	MakeStackTrace(eip,esp,ebp, 0,  callback, context);
 }
 
 
@@ -120,7 +137,10 @@ void StackDumpFromContext(DWORD eip,DWORD esp,DWORD ebp, void (*callback)(const 
 //*****************************************************************************
 BOOL InitSymbolInfo()
 {
-	if (DbgHelpLoader::isLoaded())
+	// The minidumper can load the library first, without initializing the symbols.
+	static Bool symbolsInitialized = FALSE;
+
+	if (symbolsInitialized && DbgHelpLoader::isLoaded())
 		return TRUE;
 
 	if (DbgHelpLoader::isFailed())
@@ -151,16 +171,25 @@ BOOL InitSymbolInfo()
 	// append the current directory to build a search path for SymInit
 	::lstrcat(pathname, ";.;");
 
-	if(DbgHelp::SymInitialize(process, pathname, FALSE))
+	// The graphics driver can initialize the symbols first, and then only a call without the invade flag succeeds.
+	if (DbgHelp::SymInitialize(process, pathname, FALSE))
 	{
-		// regenerate the name of the app
-		::GetModuleFileName(nullptr, pathname, _MAX_PATH);
-		if(DbgHelp::SymLoadModule(process, nullptr, pathname, nullptr, 0, 0))
+		// The stack walk needs every module at its relocated address.
+		HANDLE snapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+		if (snapshot != INVALID_HANDLE_VALUE)
 		{
-				//Load any other relevant modules (ie dlls) here
-				atexit(DbgHelpLoader::unload);
-				return TRUE;
+			MODULEENTRY32 module;
+			module.dwSize = sizeof(module);
+			for (BOOL found = ::Module32First(snapshot, &module); found; found = ::Module32Next(snapshot, &module))
+			{
+				DbgHelp::SymLoadModule(process, nullptr, module.szExePath, nullptr, (DWORD_PTR)module.modBaseAddr, module.modBaseSize);
+			}
+			::CloseHandle(snapshot);
 		}
+
+		atexit(DbgHelpLoader::unload);
+		symbolsInitialized = TRUE;
+		return TRUE;
 	}
 
 	DbgHelpLoader::unload();
@@ -170,7 +199,7 @@ BOOL InitSymbolInfo()
 
 //*****************************************************************************
 //*****************************************************************************
-void MakeStackTrace(DWORD myeip,DWORD myesp,DWORD myebp, int skipFrames, void (*callback)(const char*))
+void MakeStackTrace(DWORD_PTR myeip,DWORD_PTR myesp,DWORD_PTR myebp, int skipFrames, void (*callback)(const char*), const CONTEXT *context)
 {
 STACKFRAME      stack_frame;
 BOOL            b_ret = TRUE;
@@ -180,6 +209,10 @@ HANDLE process = GetCurrentProcess();
 
 memset(&gsContext, 0, sizeof(CONTEXT));
 gsContext.ContextFlags = CONTEXT_FULL;
+if (context != nullptr)
+{
+	gsContext = *context;
+}
 
 memset(&stack_frame, 0, sizeof(STACKFRAME));
 stack_frame.AddrPC.Mode = AddrModeFlat;
@@ -208,11 +241,11 @@ stack_frame.AddrFrame.Offset = myebp;
 			unsigned int skip = skipFrames;
 			while (b_ret&&skip)
 			{
-					b_ret = DbgHelp::StackWalk(      IMAGE_FILE_MACHINE_I386,
+					b_ret = DbgHelp::StackWalk(      STACKWALK_MACHINE,
 											process,
 											thread,
 											&stack_frame,
-											nullptr, //&gsContext,
+											STACKWALK_CONTEXT,
 											nullptr,
 											DbgHelp::SymFunctionTableAccess,
 											DbgHelp::SymGetModuleBase,
@@ -224,11 +257,11 @@ stack_frame.AddrFrame.Offset = myebp;
 			while(b_ret&&skip)
 			{
 
-					b_ret = DbgHelp::StackWalk(      IMAGE_FILE_MACHINE_I386,
+					b_ret = DbgHelp::StackWalk(      STACKWALK_MACHINE,
 											process,
 											thread,
 											&stack_frame,
-											nullptr, //&gsContext,
+											STACKWALK_CONTEXT,
 											nullptr,
 											DbgHelp::SymFunctionTableAccess,
 											DbgHelp::SymGetModuleBase,
@@ -267,7 +300,8 @@ void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* l
 		*address = 0xFFFFFFFF;
 	}
 
-	ULONG displacement = 0;
+	DWORD_PTR displacement = 0;
+	DWORD lineDisplacement = 0;
 
     HANDLE process = ::GetCurrentProcess();
 
@@ -275,10 +309,10 @@ void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* l
     memset(symbol_buffer, 0, sizeof(symbol_buffer));
 
     PIMAGEHLP_SYMBOL psymbol = (PIMAGEHLP_SYMBOL)symbol_buffer;
-    psymbol->SizeOfStruct = sizeof(symbol_buffer);
+    psymbol->SizeOfStruct = sizeof(IMAGEHLP_SYMBOL);
     psymbol->MaxNameLength = 512;
 
-	if (DbgHelp::SymGetSymFromAddr(process, (DWORD) pointer, &displacement, psymbol))
+	if (DbgHelp::SymGetSymFromAddr(process, (DWORD_PTR) pointer, &displacement, psymbol))
 	{
 		if (name)
 		{
@@ -292,7 +326,7 @@ void GetFunctionDetails(void *pointer, char*name, char*filename, unsigned int* l
 		memset(&line,0,sizeof(line));
 		line.SizeOfStruct = sizeof(line);
 
-		if (DbgHelp::SymGetLineFromAddr(process, (DWORD) pointer, &displacement, &line))
+		if (DbgHelp::SymGetLineFromAddr(process, (DWORD_PTR) pointer, &lineDisplacement, &line))
 		{
 			if (filename)
 			{
@@ -328,8 +362,13 @@ void FillStackAddresses(void**addresses, unsigned int count, unsigned int skip)
     memset(&gsContext, 0, sizeof(CONTEXT));
     gsContext.ContextFlags = CONTEXT_FULL;
 
-	DWORD myeip,myesp,myebp;
-#if defined(_MSC_VER)
+	DWORD_PTR myeip,myesp,myebp;
+#if defined(_WIN64)
+	RtlCaptureContext(&gsContext);
+	myeip = gsContext.Rip;
+	myesp = gsContext.Rsp;
+	myebp = gsContext.Rbp;
+#elif defined(_MSC_VER)
 __asm
 {
 MYEIP2:
@@ -383,11 +422,11 @@ stack_frame.AddrFrame.Offset = myebp;
 		// Skip some?
 		while (stillgoing&&skip)
 		{
-			stillgoing = DbgHelp::StackWalk(IMAGE_FILE_MACHINE_I386,
+			stillgoing = DbgHelp::StackWalk(STACKWALK_MACHINE,
 								process,
 								thread,
 								&stack_frame,
-								nullptr,	//&gsContext,
+								STACKWALK_CONTEXT,
 								nullptr,
 								DbgHelp::SymFunctionTableAccess,
 								DbgHelp::SymGetModuleBase,
@@ -397,11 +436,11 @@ stack_frame.AddrFrame.Offset = myebp;
 
 		while(stillgoing&&count)
 		{
-			stillgoing = DbgHelp::StackWalk(IMAGE_FILE_MACHINE_I386,
+			stillgoing = DbgHelp::StackWalk(STACKWALK_MACHINE,
 								process,
 								thread,
 								&stack_frame,
-								nullptr, //&gsContext,
+								STACKWALK_CONTEXT,
 								nullptr,
 								DbgHelp::SymFunctionTableAccess,
 								DbgHelp::SymGetModuleBase,
@@ -546,7 +585,7 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 	** The following are set for access violation only
 	*/
 	int access_read_write=-1;
-	unsigned long access_address = 0;
+	ULONG_PTR access_address = 0;
 	AsciiString msg;
 
 // DOUBLE_DEBUG does a DEBUG_LOG, and concats to g_LastErrorDump.  jba.
@@ -563,7 +602,7 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 		DOUBLE_DEBUG (("Exception code is %x", e_info->ExceptionRecord->ExceptionCode));
 	}
 	Int *winMainAddr = (Int *)WinMain;
-	DOUBLE_DEBUG(("WinMain at %x", winMainAddr));
+	DOUBLE_DEBUG(("WinMain at %p", winMainAddr));
 	/*
 	** Match the exception type with the error string and print it out
 	*/
@@ -583,16 +622,20 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 	{
 		if ( access_read_write )
 		{
-			DOUBLE_DEBUG( ("Access address:%08X was written to.", access_address));
+			DOUBLE_DEBUG( ("Access address:%p was written to.", (void *)access_address));
 		}
 		else
 		{
-			DOUBLE_DEBUG( ("Access address:%08X was read from.", access_address));
+			DOUBLE_DEBUG( ("Access address:%p was read from.", (void *)access_address));
 		}
 	}
 
 	DOUBLE_DEBUG (("\nStack Dump:"));
+#ifdef _WIN64
+	StackDumpFromContext(context->Rip, context->Rsp, context->Rbp, nullptr, context);
+#else
 	StackDumpFromContext(context->Eip, context->Esp, context->Ebp, nullptr);
+#endif
 
 	DOUBLE_DEBUG (("\nDetails:"));
 
@@ -601,9 +644,19 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 	/*
 	** Dump the registers.
 	*/
+#ifdef _WIN64
+	DOUBLE_DEBUG ( ( "Rip:%016llX\tRsp:%016llX\tRbp:%016llX", context->Rip, context->Rsp, context->Rbp));
+	DOUBLE_DEBUG ( ( "Rax:%016llX\tRbx:%016llX\tRcx:%016llX", context->Rax, context->Rbx, context->Rcx));
+	DOUBLE_DEBUG ( ( "Rdx:%016llX\tRsi:%016llX\tRdi:%016llX", context->Rdx, context->Rsi, context->Rdi));
+	DOUBLE_DEBUG ( ( "R8:%016llX\tR9:%016llX\tR10:%016llX\tR11:%016llX", context->R8, context->R9, context->R10, context->R11));
+	DOUBLE_DEBUG ( ( "R12:%016llX\tR13:%016llX\tR14:%016llX\tR15:%016llX", context->R12, context->R13, context->R14, context->R15));
+	unsigned char *eip_ptr = (unsigned char *) (context->Rip);
+#else
 	DOUBLE_DEBUG ( ( "Eip:%08X\tEsp:%08X\tEbp:%08X", context->Eip, context->Esp, context->Ebp));
 	DOUBLE_DEBUG ( ( "Eax:%08X\tEbx:%08X\tEcx:%08X", context->Eax, context->Ebx, context->Ecx));
 	DOUBLE_DEBUG ( ( "Edx:%08X\tEsi:%08X\tEdi:%08X", context->Edx, context->Esi, context->Edi));
+	unsigned char *eip_ptr = (unsigned char *) (context->Eip);
+#endif
 	DOUBLE_DEBUG ( ( "EFlags:%08X ", context->EFlags));
 	DOUBLE_DEBUG ( ( "CS:%04x  SS:%04x  DS:%04x  ES:%04x  FS:%04x  GS:%04x", context->SegCs, context->SegSs, context->SegDs, context->SegEs, context->SegFs, context->SegGs));
 
@@ -616,9 +669,8 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 	char scrap[512];
 #endif
 	DOUBLE_DEBUG ( ("EIP bytes dump..."));
-	wsprintf (scrap, "\nBytes at CS:EIP (%08X)  : ", context->Eip);
+	wsprintf (scrap, "\nBytes at CS:EIP (%p)  : ", eip_ptr);
 
-	unsigned char *eip_ptr = (unsigned char *) (context->Eip);
 	char bytestr[32];
 
 	for (int c = 0 ; c < 32 ; c++)

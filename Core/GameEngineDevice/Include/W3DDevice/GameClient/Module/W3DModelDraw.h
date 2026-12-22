@@ -458,6 +458,9 @@ public:
 		, Matrix3D* turretAxes = nullptr
 #endif
 	) const override;
+#if RTS_ZEROHOUR
+	virtual UnsignedInt getClipStatusSlots() const override { return getW3DModelDrawModuleData()->m_projectileBoneFeedbackEnabledSlots; }
+#endif
 	virtual void updateProjectileClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot ) override; ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
 	virtual void updateDrawModuleSupplyStatus( Int maxSupply, Int currentSupply ) override; ///< This will do visual feedback on Supplies carried
 	virtual void notifyDrawModuleDependencyCleared() override {}///< if you were waiting for something before you drew, it's ready now
@@ -705,6 +708,15 @@ private:
 	void applyCorrectModelStateAnimation();
 	const ModelConditionInfo* findTransitionForSig(TransitionSig sig) const;
 	void rebuildWeaponRecoilInfo(const ModelConditionInfo* state, bool clear = TRUE);
+	// The projectile meshes a weapon slot shows. Reset when anything else hides or shows meshes.
+	struct ProjectileClip
+	{
+		UnsignedInt showCount;
+		UnsignedInt maxCount;
+		Bool applied;
+	};
+	ProjectileClip								m_projectileClips[WEAPONSLOT_COUNT];
+
 	void doHideShowProjectileObjects( UnsignedInt showCount, UnsignedInt maxCount, WeaponSlotType slot );///< Means effectively, show m of n.
 	void nukeCurrentRender(Matrix3D* xform);
 	void rebuildRenderObject(); ///< recreate the render object, picking up the current house color

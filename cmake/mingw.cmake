@@ -7,6 +7,9 @@ if(MINGW)
     if(CMAKE_SIZEOF_VOID_P EQUAL 4)
         set(IS_MINGW32 TRUE)
         message(STATUS "MinGW-w64 32-bit (i686) detected")
+    elseif(RTS_BUILD_64BIT)
+        set(IS_MINGW32 FALSE)
+        message(STATUS "MinGW-w64 64-bit (x86_64) detected")
     else()
         message(FATAL_ERROR "MinGW-w64 64-bit (x86_64) detected, but this project only supports 32-bit builds. Use the i686-w64-mingw32 toolchain.")
     endif()
@@ -74,7 +77,7 @@ if(MINGW)
     # The min-dx8-sdk (dx8.cmake) handles this correctly via d3d8lib interface target,
     # but for compatibility with direct library references in main executables,
     # we create an alias so that linking to d3dx8 automatically uses d3dx8d
-    if(NOT TARGET d3dx8)
+    if(NOT TARGET d3dx8 AND NOT RTS_D3D_BACKEND STREQUAL "D3D9")
         add_library(d3dx8 INTERFACE IMPORTED GLOBAL)
         set_target_properties(d3dx8 PROPERTIES
             INTERFACE_LINK_LIBRARIES "d3dx8d"

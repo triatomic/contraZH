@@ -33,6 +33,8 @@
 
 #pragma once
 
+#include <vector>
+
 #include "GameClient/Shadow.h"
 #include "WW3D2/dx8compat.h"
 
@@ -89,6 +91,8 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 
 	private:
 		W3DProjectedShadow *m_shadowList;
+		std::vector<W3DProjectedShadow *> m_casters;	///<the shadow list in order, for the shadow map's threads.
+		Bool m_castersChanged = TRUE;	///<the shadow list changed since m_casters was filled.
 		W3DProjectedShadow *m_decalList;
 		Bool m_markersWaiting;		///<renderShadows left markers for renderDecals to draw after the water.
 		IDirect3DTexture8 *m_sceneCopy;	///<the scene under the markers, which sets how bright they draw.

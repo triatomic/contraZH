@@ -67,7 +67,9 @@ file_auto_ptr::file_auto_ptr(FileFactoryClass *fac, const char *filename) :
 
 file_auto_ptr::~file_auto_ptr()
 {
-	_Fac->Return_File(_Ptr);
+	if ( _Ptr != nullptr ) {
+		_Fac->Return_File(_Ptr);
+	}
 }
 
 

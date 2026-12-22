@@ -4593,6 +4593,9 @@ public:
 		return !target->getContainedBy() && (target->isKindOf(KINDOF_VEHICLE) ||
 			target->isKindOf(KINDOF_INFANTRY) || target->isKindOf(KINDOF_AIRCRAFT));
 	}
+#if defined(RTS_DEBUG)
+	const char* debugGetName() override { return "DefensiveButtonTargetFilter"; }
+#endif
 };
 
 static void useSkirmishRouteOrDefenseButton(Player *player, const ThingTemplate *type, const CommandButton *button,

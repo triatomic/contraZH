@@ -1,7 +1,8 @@
 # Requirements
 
 What the GenOnline build (`RTS_BUILD_GENERALS_ONLINE=ON`) needs beside the game. This covers
-`generalszh.exe` and the cheats build `generalszh_c.exe`. Both are 32-bit.
+`generalszh.exe` and the cheats build `generalszh_c.exe`, both 32-bit, and their 64-bit builds
+`generalszh_x64.exe` and `generalszh_c_x64.exe`.
 
 ## Shipped with the exe
 
@@ -12,11 +13,11 @@ see [Generals Online](contraZH-Generals-Online.md).
 | File | Needed | Without it |
 |---|---|---|
 | `genonline_zerohour@2026.12.5.gpk` | Yes | GenOnline menus and art missing |
-| `discord-rpc.dll` | Optional | No Discord rich presence |
+| `discord-rpc.dll`, for a 64-bit exe `discord-rpc_x64.dll` | Optional | No Discord rich presence |
 | `CrashReportHandler.exe` | Only with `GENONLINE_SENTRY_DSN` set | No crash reports. Contra's builds leave the DSN empty, so they never use it |
 
-`steam_api.dll` is not shipped. The exe loads it only when the game folder already has one, and
-runs without Steam otherwise.
+`steam_api.dll` (`steam_api64.dll` for a 64-bit exe) is not shipped. The exe loads it only when the
+game folder already has one, and runs without Steam otherwise.
 
 ## Built into the exe
 

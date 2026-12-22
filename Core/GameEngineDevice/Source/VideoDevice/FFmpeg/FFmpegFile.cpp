@@ -27,7 +27,7 @@
 /////////////////////////////////////////////////
 
 #include "VideoDevice/FFmpeg/FFmpegFile.h"
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #include <limits>
 // GenOnline @fix bobtista 03/12/2026 The header is file.h, which a case sensitive file system finds only by its exact name.
 #include "Common/file.h"
@@ -41,7 +41,7 @@ extern "C" {
 }
 
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 void FFmpegFile::logError(const char *operation, Int error)
 {
     if (!m_errorLogging)
@@ -66,7 +66,7 @@ FFmpegFile::~FFmpegFile()
 
 Bool FFmpegFile::open(File *file)
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (file != nullptr && file == m_file)
 		return false;
 	close();
@@ -84,14 +84,14 @@ Bool FFmpegFile::open(File *file)
 
 #endif
 	m_file = file;
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (m_file == nullptr)
 		return false;
 #endif
 
 	// FFmpeg setup
 	m_fmtCtx = avformat_alloc_context();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (m_fmtCtx == nullptr) {
 #else
 	if (!m_fmtCtx) {
@@ -100,7 +100,7 @@ Bool FFmpegFile::open(File *file)
 		close();
 		return false;
 	}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	const Int bufferSize = 0x10000;
 	UnsignedByte *buffer = static_cast<UnsignedByte *>(av_malloc(bufferSize));
 #else
@@ -109,20 +109,20 @@ Bool FFmpegFile::open(File *file)
 	uint8_t *buffer = static_cast<uint8_t *>(av_malloc(avio_ctx_buffer_size));
 #endif
 	if (buffer == nullptr) {
-#if !defined(GENONLINE)
+#if !defined(GENONLINE) && !defined(RTS_HAS_MODERN_MEDIA)
 		DEBUG_LOG(("Failed to alloc AVIOContextBuffer"));
 #endif
 		close();
 		return false;
 	}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	m_avioCtx = avio_alloc_context(buffer, bufferSize, 0, file, &readPacket, nullptr, &seekPacket);
 #else
 
 	m_avioCtx = avio_alloc_context(buffer, avio_ctx_buffer_size, 0, file, &readPacket, nullptr, nullptr);
 #endif
 	if (m_avioCtx == nullptr) {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		av_free(buffer);
 #else
 		DEBUG_LOG(("Failed to alloc AVIOContext"));
@@ -133,14 +133,14 @@ Bool FFmpegFile::open(File *file)
 
 	m_fmtCtx->pb = m_avioCtx;
 	m_fmtCtx->flags |= AVFMT_FLAG_CUSTOM_IO;
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	Int result = avformat_open_input(&m_fmtCtx, nullptr, nullptr, nullptr);
 #else
 
 	int result = avformat_open_input(&m_fmtCtx, nullptr, nullptr, nullptr);
 #endif
 	if (result < 0) {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		logError("open input", result);
 #else
 		char error_buffer[1024];
@@ -153,7 +153,7 @@ Bool FFmpegFile::open(File *file)
 
 	result = avformat_find_stream_info(m_fmtCtx, nullptr);
 	if (result < 0) {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		logError("read stream metadata", result);
 #else
 		char error_buffer[1024];
@@ -165,7 +165,7 @@ Bool FFmpegFile::open(File *file)
 	}
 
 	m_streams.resize(m_fmtCtx->nb_streams);
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	for (unsigned int i = 0; i < m_fmtCtx->nb_streams; ++i) {
 		AVStream *input = m_fmtCtx->streams[i];
 		FFmpegStream &stream = m_streams[i];
@@ -196,7 +196,7 @@ Bool FFmpegFile::open(File *file)
 			close();
 			return false;
 		}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		result = avcodec_parameters_to_context(stream.codec_ctx, input->codecpar);
 		if (result >= 0)
 			result = avcodec_open2(stream.codec_ctx, stream.codec, nullptr);
@@ -212,7 +212,7 @@ Bool FFmpegFile::open(File *file)
 		result = avcodec_parameters_to_context(codec_ctx, av_stream->codecpar);
 #endif
 		if (result < 0) {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 			logError("initialize decoder", result);
 #else
 			char error_buffer[1024];
@@ -222,7 +222,7 @@ Bool FFmpegFile::open(File *file)
 			close();
 			return false;
 		}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		stream.stream_type = stream.codec->type;
 		stream.stream_idx = i;
 #else
@@ -246,7 +246,7 @@ Bool FFmpegFile::open(File *file)
 	}
 
 	m_packet = av_packet_alloc();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (m_packet == nullptr) {
 		close();
 		return false;
@@ -257,7 +257,7 @@ Bool FFmpegFile::open(File *file)
 	return true;
 }
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 Int FFmpegFile::readPacket(void *opaque, UnsignedByte *buffer, Int size)
 {
 	const Int count = static_cast<File *>(opaque)->read(buffer, size);
@@ -277,7 +277,7 @@ int FFmpegFile::readPacket(void *opaque, uint8_t *buf, int buf_size)
 #endif
 {
 	File *file = static_cast<File *>(opaque);
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	const Int size = file->size();
 	if (size < 0)
 		return AVERROR(EIO);
@@ -317,7 +317,7 @@ int FFmpegFile::readPacket(void *opaque, uint8_t *buf, int buf_size)
  */
 void FFmpegFile::close()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	avformat_close_input(&m_fmtCtx);
 #else
 	if (m_fmtCtx != nullptr) {
@@ -326,7 +326,7 @@ void FFmpegFile::close()
 
 #endif
 	for (auto &stream : m_streams) {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		avcodec_free_context(&stream.codec_ctx);
 		av_frame_free(&stream.frame);
 #else
@@ -342,7 +342,7 @@ void FFmpegFile::close()
 		av_freep(&m_avioCtx->buffer);
 		avio_context_free(&m_avioCtx);
 	}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	av_packet_free(&m_packet);
 #else
 
@@ -355,7 +355,7 @@ void FFmpegFile::close()
 		m_file->close();
 		m_file = nullptr;
 	}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	m_endOfInput = false;
 	m_decodeFailed = false;
 }
@@ -398,7 +398,7 @@ Bool FFmpegFile::submitPacket(FFmpegStream &stream, const AVPacket *packet, Bool
 
 Bool FFmpegFile::decodePacket()
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (m_fmtCtx == nullptr || m_packet == nullptr || m_endOfInput || m_decodeFailed)
 #else
 	DEBUG_ASSERTCRASH(m_fmtCtx != nullptr, ("null format context"));
@@ -408,7 +408,7 @@ Bool FFmpegFile::decodePacket()
 	if (result == AVERROR_EOF)
 #endif
 		return false;
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	Bool produced = false;
 	Int result = av_read_frame(m_fmtCtx, m_packet);
 	if (result == AVERROR_EOF && m_avioCtx->error < 0 && m_avioCtx->error != AVERROR_EOF) {
@@ -445,7 +445,7 @@ Bool FFmpegFile::decodePacket()
 #endif
 		return false;
 	}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (result == AVERROR_EOF) {
 		m_endOfInput = true;
 		for (auto &stream : m_streams) {
@@ -469,7 +469,7 @@ Bool FFmpegFile::decodePacket()
 	m_decodeFailed = !submitPacket(stream, m_packet, produced);
 #endif
 	av_packet_unref(m_packet);
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (m_decodeFailed)
 		return false;
 #else
@@ -504,13 +504,13 @@ Bool FFmpegFile::decodePacket()
 	return true;
 }
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 Bool FFmpegFile::seek(Int streamIndex, Int64 timestamp)
 #else
 void FFmpegFile::seekFrame(int frame_idx)
 #endif
 {
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (m_fmtCtx == nullptr)
 		return false;
 	const Int result = av_seek_frame(m_fmtCtx, streamIndex, timestamp, AVSEEK_FLAG_BACKWARD);
@@ -530,7 +530,7 @@ void FFmpegFile::seekFrame(int frame_idx)
 		}
 #endif
 	}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	m_avioCtx->error = 0;
 	av_packet_unref(m_packet);
 	for (auto &stream : m_streams) {
@@ -675,7 +675,7 @@ Int FFmpegFile::getNumFrames() const
 	if (m_fmtCtx == nullptr || stream == nullptr || m_fmtCtx->streams[stream->stream_idx] == nullptr)
 		return 0;
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	const AVStream *video = m_fmtCtx->streams[stream->stream_idx];
     if (video->nb_frames > 0 && video->nb_frames <= std::numeric_limits<Int>::max())
         return static_cast<Int>(video->nb_frames);
@@ -695,7 +695,7 @@ Int FFmpegFile::getCurrentFrame() const
 	const FFmpegStream *stream = findMatch(AVMEDIA_TYPE_VIDEO);
 	if (stream == nullptr)
 		return 0;
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	// GenOnline @fix bobtista 03/12/2026 FFmpeg 6.0 renamed frame_number to frame_num, and Linux distributions still ship FFmpeg 5.
 #if LIBAVCODEC_VERSION_MAJOR >= 60
 	return stream->codec_ctx->frame_num;

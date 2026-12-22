@@ -665,6 +665,7 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatusBits statu
 		*m++ = TheModuleFactory->newModule(this, drawMI.getNthName(modIdx), newModData, MODULETYPE_DRAW);
 	}
 	*m = nullptr;
+	refreshClipStatusSlots();
 
 	const ModuleInfo& cuMI = thingTemplate->getClientUpdateModuleInfo();
 	if (cuMI.getCount())
@@ -908,7 +909,7 @@ Bool Drawable::areLightsDisabled() const
 
 	static const NameKeyType poweredBehaviorKey = NAMEKEY("PoweredBehavior");
 	const Player *player = obj->getControllingPlayer();
-	return player && (obj->isKindOf(KINDOF_POWERED) || obj->findUpdateModule(poweredBehaviorKey)) && !player->getEnergy()->hasSufficientPower();
+	return player && !player->getEnergy()->hasSufficientPower() && (obj->isKindOf(KINDOF_POWERED) || obj->findUpdateModule(poweredBehaviorKey));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5412,8 +5413,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 	//
 	// Bombed?
 	//
-	static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-	StickyBombUpdate *update = (StickyBombUpdate*)obj->findUpdateModule( key_StickyBombUpdate );
+	StickyBombUpdate *update = obj->getStickyBombUpdate();
 	if( update )
 	{
 
@@ -7043,8 +7043,27 @@ void Drawable::setKeepParticlesWhenHidden( Bool keep )
 }
 
 //-------------------------------------------------------------------------------------------------
+void Drawable::refreshClipStatusSlots()
+{
+	m_clipStatusSlots = 0;
+	for (DrawModule** dm = getDrawModulesNonDirty(); *dm; ++dm)
+	{
+		ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
+		if (di)
+		{
+			m_clipStatusSlots |= di->getClipStatusSlots();
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void Drawable::updateDrawableClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot )
 {
+	if ((m_clipStatusSlots & (1 << slot)) == 0)
+	{
+		return;
+	}
+
 	for (DrawModule** dm = getDrawModulesNonDirty(); *dm; ++dm)
 	{
 		ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();

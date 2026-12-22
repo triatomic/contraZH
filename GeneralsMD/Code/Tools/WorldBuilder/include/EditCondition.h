@@ -80,7 +80,7 @@ protected:
 	//{{AFX_MSG(EditCondition)
 	virtual BOOL OnInitDialog() override;
 	afx_msg void OnSelchangeConditionType();
-	afx_msg void OnTimer(UINT nIDEvent);
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
 
 	afx_msg void OnCompress();
 	afx_msg void OnSearch();

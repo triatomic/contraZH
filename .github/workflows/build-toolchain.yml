@@ -113,8 +113,14 @@ jobs:
         with:
           arch: x86
 
+      - name: Set Up VC2022 x64 Environment
+        if: startsWith(inputs.preset, 'win64')
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
       - name: Compute vcpkg cache key parts
-        if: contains(inputs.preset, 'vcpkg')
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
         id: vcpkg_key
         shell: pwsh
         run: |
@@ -122,6 +128,7 @@ jobs:
 
           $triplet = "x86-windows"
           if ("${{ inputs.preset }}" -like "x64*") { $triplet = "x64-windows" }
+          if ("${{ inputs.preset }}" -like "win64*") { $triplet = "x64-windows-static-md" }
 
           "baseline=$baseline" >> $env:GITHUB_OUTPUT
           "triplet=$triplet" >> $env:GITHUB_OUTPUT
@@ -129,25 +136,25 @@ jobs:
           Write-Host "vcpkg cache key parts: baseline=$baseline, triplet=$triplet"
 
       - name: Restore vcpkg binary cache
-        if: contains(inputs.preset, 'vcpkg')
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
         id: vcpkg_cache
         uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-${{ steps.vcpkg_key.outputs.triplet }}-${{ hashFiles('triplets/*.cmake') }}
+          key: vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-${{ steps.vcpkg_key.outputs.triplet }}-${{ hashFiles('triplets/*.cmake', 'GenOnline/cmake/ports/**') }}
           restore-keys: |
             vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-
             vcpkg-bincache-v3-${{ runner.os }}-
 
       - name: Setup vcpkg
-        if: contains(inputs.preset, 'vcpkg')
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
         uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
         with:
           runVcpkgInstall: false
           doNotCache: false
 
       - name: Configure vcpkg to use cached directory
-        if: contains(inputs.preset, 'vcpkg')
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
         shell: pwsh
         run: |
           $cacheDir = "${{ github.workspace }}\vcpkg-bincache"
@@ -192,11 +199,11 @@ jobs:
 
       - name: Save vcpkg binary cache
         # Only one job should save to avoid "Unable to reserve cache" conflicts.
-        if: ${{ contains(inputs.preset, 'vcpkg') && steps.vcpkg_cache.outputs.cache-hit != 'true' && inputs.game == 'Generals' && inputs.preset == 'win32-vcpkg-debug' }}
+        if: ${{ (contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')) && steps.vcpkg_cache.outputs.cache-hit != 'true' && ((inputs.game == 'Generals' && inputs.preset == 'win32-vcpkg-debug') || inputs.preset == 'win64') }}
         uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: ${{ github.workspace }}\vcpkg-bincache
-          key: vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-${{ steps.vcpkg_key.outputs.triplet }}-${{ hashFiles('triplets/*.cmake') }}
+          key: vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-${{ steps.vcpkg_key.outputs.triplet }}-${{ hashFiles('triplets/*.cmake', 'GenOnline/cmake/ports/**') }}
 
       - name: Collect ${{ inputs.game }} ${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }} Artifact
         shell: pwsh
@@ -204,9 +211,11 @@ jobs:
           $buildDir = "build\${{ inputs.preset }}"
           $artifactsDir = New-Item -ItemType Directory -Force -Path "$buildDir\${{ inputs.game }}\artifacts" -Verbose
 
-          if ("${{ inputs.preset }}" -like "win32*") {
+          if ("${{ inputs.preset }}" -match "^win(32|64)") {
             $configToUse = if ("${{ inputs.preset }}" -match "debug") { "Debug" } else { "Release" }
-            $files = Get-ChildItem -Path "$buildDir\Core\$configToUse","$buildDir\${{ inputs.game }}\$configToUse" -File |
+            # A 64-bit build makes no Core tools, so its Core folder can be missing.
+            $dirs = @("$buildDir\Core\$configToUse","$buildDir\${{ inputs.game }}\$configToUse") | Where-Object { Test-Path $_ }
+            $files = Get-ChildItem -Path $dirs -File |
               Where-Object { $_.Extension -in @(".exe", ".dll", ".pdb") } -Verbose
           } else {
             $files = Get-ChildItem -Path "$buildDir\Core","$buildDir\${{ inputs.game }}" -File |

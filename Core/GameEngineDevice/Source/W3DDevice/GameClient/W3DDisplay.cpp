@@ -122,6 +122,7 @@ static void drawFramerateBar();
 #include "WW3D2/meshmatdesc.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rddesc.h"
+#include "WW3D2/renderthread.h"
 #if defined(GENONLINE)
 #include "W3DDevice/GameClient/GenOnlineW3DAssetFiles.h"
 #endif
@@ -1201,6 +1202,8 @@ void W3DDisplay::init()
 				break;
 			}
 			}
+
+			RenderThreadClass::Set_Enabled(true);
 
 			// TheSuperHackers @feature Mauller 13/03/2026 Add native MSAA support, must be set before creating render device
 #if defined(GENONLINE)

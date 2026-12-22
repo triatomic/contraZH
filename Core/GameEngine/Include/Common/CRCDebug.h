@@ -46,16 +46,18 @@
 #include <Utility/bit_adapter.h>
 
 	#define AS_INT(x) (std::bit_cast<Int>(x))
+	// The arguments are only worked out while CRC logging is on.
+	#define CRCDEBUG_CALL(x) do { if (TheCRCFirstFrameToLog >= 0) { x; } } while (0)
 	#define DUMPVEL DUMPCOORD3DNAMED(&m_vel, "m_vel")
 	#define DUMPACCEL DUMPCOORD3DNAMED(&m_accel, "m_accel")
 	#define DUMPVECTOR3(x) DUMPVECTOR3NAMED(x, #x)
-	#define DUMPVECTOR3NAMED(x, y) dumpVector3(x, y, __FILE__, __LINE__)
+	#define DUMPVECTOR3NAMED(x, y) CRCDEBUG_CALL(dumpVector3(x, y, __FILE__, __LINE__))
 	#define DUMPCOORD3D(x) DUMPCOORD3DNAMED(x, #x)
-	#define DUMPCOORD3DNAMED(x, y) dumpCoord3D(x, y, __FILE__, __LINE__)
+	#define DUMPCOORD3DNAMED(x, y) CRCDEBUG_CALL(dumpCoord3D(x, y, __FILE__, __LINE__))
 	#define DUMPMATRIX3D(x) DUMPMATRIX3DNAMED(x, #x)
-	#define DUMPMATRIX3DNAMED(x, y) dumpMatrix3D(x, y, __FILE__, __LINE__)
+	#define DUMPMATRIX3DNAMED(x, y) CRCDEBUG_CALL(dumpMatrix3D(x, y, __FILE__, __LINE__))
 	#define DUMPREAL(x) DUMPREALNAMED(x, #x)
-	#define DUMPREALNAMED(x, y) dumpReal(x, y, __FILE__, __LINE__)
+	#define DUMPREALNAMED(x, y) CRCDEBUG_CALL(dumpReal(x, y, __FILE__, __LINE__))
 
 	extern Int TheCRCFirstFrameToLog;
 	extern UnsignedInt TheCRCLastFrameToLog;
@@ -73,9 +75,9 @@
 	void addCRCDebugLineNoCounter(const char *fmt, ...);
 	void addCRCDumpLine(const char *fmt, ...);
 	void addCRCGenLine(const char *fmt, ...);
-	#define CRCDEBUG_LOG(x) addCRCDebugLine x
+	#define CRCDEBUG_LOG(x) CRCDEBUG_CALL(addCRCDebugLine x)
 	#define CRCDUMP_LOG(x) addCRCDumpLine x
-	#define CRCGEN_LOG(x) addCRCGenLine x
+	#define CRCGEN_LOG(x) CRCDEBUG_CALL(addCRCGenLine x)
 
 	class CRCVerification
 	{

@@ -205,7 +205,7 @@ protected:
 	afx_msg void OnMcpServerEnabled();
 	afx_msg void OnUpdateMcpServerEnabled(CCmdUI *pCmdUI);
 	afx_msg void OnMcpServerInformation();
-	afx_msg void OnTimer(UINT nIDEvent);
+	afx_msg void OnTimer(UINT_PTR nIDEvent);
 	afx_msg void OnEditCameraoptions();
 	afx_msg void OnViewAnimScrubber();
 	afx_msg void OnUpdateViewAnimScrubber(CCmdUI* pCmdUI);

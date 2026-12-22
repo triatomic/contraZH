@@ -30,12 +30,16 @@ if (CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
     message(FATAL_ERROR "Building in-source is not supported! Create a build dir and remove ${CMAKE_SOURCE_DIR}/CMakeCache.txt")
 endif()
 
+# Defines RTS_BUILD_64BIT, which has to select the platform before the project block
+include(cmake/config-arch.cmake)
+
 # Define VCPKG feature before the project block
 # since they need to be initialized before the toolchain is
 include(cmake/config-vcpkg.cmake)
 
 # Top level project, doesn't really affect anything.
 project(genzh LANGUAGES C CXX)
+rts_check_arch()
 
 # This file handles extra settings wanted/needed for different compilers.
 include(cmake/compilers.cmake)
@@ -52,7 +56,7 @@ endif()
 
 # Find/Add build dependencies and stubs shared by all projects
 set(RTS_EMBEDDED_SHADERS_SOURCE "${CMAKE_BINARY_DIR}/generated/EmbeddedShaders.cpp")
-if((WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows") AND ${CMAKE_SIZEOF_VOID_P} EQUAL 4)
+if((WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows") AND (${CMAKE_SIZEOF_VOID_P} EQUAL 4 OR RTS_BUILD_64BIT))
     if(RTS_D3D_BACKEND STREQUAL "D3D9")
         include(cmake/dx9.cmake)
         # Shadow mapping needs shaders, which only the D3D9 backend can use
@@ -112,6 +116,11 @@ endif()
 
 if(RTS_BUILD_GENERALS)
     add_subdirectory(Generals)
+endif()
+
+# Built on request, by naming a test target
+if(RTS_BUILD_ZEROHOUR AND NOT IS_VS6_BUILD)
+    add_subdirectory(tests EXCLUDE_FROM_ALL)
 endif()
 
 feature_summary(WHAT ENABLED_FEATURES DESCRIPTION "Enabled features:")

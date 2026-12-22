@@ -308,6 +308,16 @@ private:
 	void pauseGameMusic(Bool paused);
 	void pauseGameInput(Bool paused);
 
+	// The priority is a copy, so that sorting does not have to load every module.
+	struct SleepyUpdate
+	{
+		explicit SleepyUpdate(UpdateModulePtr u);
+		UpdateModulePtr module;
+		UnsignedInt priority;
+	};
+	static Bool isLowerPriority(const SleepyUpdate& a, const SleepyUpdate& b);
+
+	void setSleepyUpdateFrame(UpdateModulePtr u, UnsignedInt frame);
 	void pushSleepyUpdate(UpdateModulePtr u);
 	UpdateModulePtr peekSleepyUpdate() const;
 	void popSleepyUpdate();
@@ -463,7 +473,7 @@ private:
 	// never modify it directly; please use the proper access methods.
 	// (for an excellent discussion of priority queues, please see:
 	// http://dogma.net/markn/articles/pq_stl/priority.htm)
-	std::vector<UpdateModulePtr> m_sleepyUpdates;
+	std::vector<SleepyUpdate> m_sleepyUpdates;
 
 #ifdef ALLOW_NONSLEEPY_UPDATES
 	// this is a plain old list, not a pq.

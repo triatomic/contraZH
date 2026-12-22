@@ -44,6 +44,9 @@
 #include <WWLib/win.h>
 #include "WWMath/sphere.h"
 #include "boxrobj.h"
+#include "camera.h"
+#include "mesh.h"
+#include "ww3d.h"
 
 
 /*
@@ -1508,6 +1511,14 @@ void HLodClass::Render(RenderInfoClass & rinfo)
 		return;
 	}
 
+	const std::vector<MeshClass *> * prepared = Peek_Prepared_Meshes(rinfo);
+	if (prepared != nullptr) {
+		for (size_t mesh = 0; mesh < prepared->size(); mesh++) {
+			(*prepared)[mesh]->Render(rinfo, true);
+		}
+		return;
+	}
+
 	Animatable3DObjClass::Render(rinfo);
 
 	for (i = 0; i < Lod[CurLod].Count(); i++) {
@@ -1525,6 +1536,127 @@ void HLodClass::Render(RenderInfoClass & rinfo)
 			AdditionalModels[i].Model->Render(rinfo);
 		}
 	}
+}
+
+
+// A sub object that does more with a transform than store it stays with the main thread.
+static bool Is_Sub_Object_Thread_Safe(const RenderObjClass * robj)
+{
+	switch (robj->Class_ID()) {
+		case RenderObjClass::CLASSID_MESH:
+		case RenderObjClass::CLASSID_OBBOX:
+		case RenderObjClass::CLASSID_AABOX:
+			return true;
+		case RenderObjClass::CLASSID_HLOD:
+			return static_cast<const HLodClass *>(robj)->Is_Animation_Thread_Safe();
+		default:
+			return false;
+	}
+}
+
+bool HLodClass::Is_Animation_Thread_Safe() const
+{
+	if (!Animatable3DObjClass::Is_Animation_Thread_Safe()) {
+		return false;
+	}
+	for (int lod = 0; lod < LodCount; lod++) {
+		for (int model = 0; model < Lod[lod].Count(); model++) {
+			if (!Is_Sub_Object_Thread_Safe(Lod[lod][model].Model)) {
+				return false;
+			}
+		}
+	}
+	for (int model = 0; model < AdditionalModels.Count(); model++) {
+		if (!Is_Sub_Object_Thread_Safe(AdditionalModels[model].Model)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
+static CameraClass * PreparedCameras[HLodClass::PREPARED_VIEW_COUNT];
+static unsigned PreparedPasses[HLodClass::PREPARED_VIEW_COUNT];
+
+void HLodClass::Begin_Prepared_View(PreparedViewType type, CameraClass & camera)
+{
+	// The frustum updates on first use, so it is made ready before the threads read it.
+	camera.Get_Frustum();
+	PreparedCameras[type] = &camera;
+	if (++PreparedPasses[type] == 0) {
+		PreparedPasses[type] = 1;
+	}
+}
+
+void HLodClass::End_Prepared_View(PreparedViewType type)
+{
+	PreparedCameras[type] = nullptr;
+}
+
+void HLodClass::Prepare_View(PreparedViewType type, RenderInfoClass & rinfo)
+{
+	PreparedViewStruct & view = PreparedViews[type];
+	view.Meshes.clear();
+	// Collision boxes draw only for debugging, and are not in the lists.
+	view.Pass = (WW3D::Get_Collision_Box_Display_Mask() == 0 && Collect_Meshes(rinfo, view.Meshes)) ? PreparedPasses[type] : 0;
+}
+
+// Lists what Render would draw, in its order. Returns false for an object that has to draw itself.
+bool HLodClass::Collect_Meshes(RenderInfoClass & rinfo, std::vector<MeshClass *> & meshes)
+{
+	if (!Is_Not_Hidden_At_All()) {
+		return true;
+	}
+	if (Is_Sub_Objects_Match_LOD_Enabled()) {
+		return false;
+	}
+	Update_Animation();
+	for (int i = 0; i < Lod[CurLod].Count(); i++) {
+		if (!Collect_Sub_Object(Lod[CurLod][i].Model, rinfo, meshes)) {
+			return false;
+		}
+	}
+	for (int i = 0; i < AdditionalModels.Count(); i++) {
+		if (!Collect_Sub_Object(AdditionalModels[i].Model, rinfo, meshes)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+bool HLodClass::Collect_Sub_Object(RenderObjClass * robj, RenderInfoClass & rinfo, std::vector<MeshClass *> & meshes)
+{
+	switch (robj->Class_ID()) {
+		case CLASSID_MESH: {
+			MeshClass * mesh = static_cast<MeshClass *>(robj);
+			if (mesh->Is_Drawn_In_View(rinfo)) {
+				meshes.push_back(mesh);
+			}
+			return true;
+		}
+		case CLASSID_HLOD:
+			return static_cast<HLodClass *>(robj)->Collect_Meshes(rinfo, meshes);
+		case CLASSID_OBBOX:
+		case CLASSID_AABOX:
+			return true;
+		default:
+			return false;
+	}
+}
+
+const std::vector<MeshClass *> * HLodClass::Peek_Prepared_Meshes(RenderInfoClass & rinfo)
+{
+	// The lists leave out pieces that face away, which a projected shadow still needs.
+	if ((rinfo.Current_Override_Flags() & RenderInfoClass::RINFO_OVERRIDE_SHADOW_RENDERING) != 0 ||
+		!Is_Hierarchy_Valid() || Are_Sub_Object_Transforms_Dirty()) {
+		return nullptr;
+	}
+	for (int type = 0; type < PREPARED_VIEW_COUNT; type++) {
+		if (PreparedCameras[type] == &rinfo.Camera && PreparedViews[type].Pass == PreparedPasses[type]) {
+			return &PreparedViews[type].Meshes;
+		}
+	}
+	return nullptr;
 }
 
 

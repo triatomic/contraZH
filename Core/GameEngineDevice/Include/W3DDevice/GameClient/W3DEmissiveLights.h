@@ -1,12 +1,15 @@
 #pragma once
 
 #if defined(RTS_ZEROHOUR)
+#include "Common/AsciiString.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "WWMath/matrix3d.h"
 #include <map>
 #include <vector>
 
 class CameraClass;
+class Drawable;
+class ParticleSystem;
 class RenderObjClass;
 class MeshClass;
 class MeshModelClass;
@@ -15,11 +18,17 @@ class Vector2;
 class W3DEmissiveLights
 {
 public:
+	/// An object that may cast light, with its drawable or null.
+	struct Source
+	{
+		RenderObjClass *object;
+		const Drawable *drawable;
+	};
 	W3DEmissiveLights();
 	~W3DEmissiveLights();
 	void reset();
 	void begin(CameraClass &camera);
-	void addObject(RenderObjClass &object, Real opacity);
+	void addSources(CameraClass &camera, const std::vector<Source> &sources);	///< also adds the particles found by begin
 	const std::vector<W3DShaderManager::PixelLight> &finish(CameraClass &camera);
 
 private:
@@ -104,13 +113,33 @@ private:
 		Bool refit;			///< it moved since its fits and waits for its turn or the frame's budget
 		std::vector<GroundFit> fits;	///< one a group
 	};
+
+	/// A part of an object that only the main thread may add.
+	struct Pending
+	{
+		RenderObjClass *object;
+		RenderObjClass *root;
+		Real opacity;
+	};
+
+	/// What one thread gathers.
+	struct Gather
+	{
+		ClusterMap clusters;
+		ClusterMap objectClusters;	///< one mesh's clusters while they are rebuilt
+		std::vector<Vector3> groundOffsets;
+		std::vector<Pending> pending;
+		std::vector<ParticleSystem *> pendingSystems;	///< their texture has no tint yet
+	};
 	TextureSamples *textureSamples(TextureClass *texture);
 	static Vector3 sampleTexture(const TextureSamples *texture, const Vector2 &uv, Bool useAlpha = FALSE);
 	Bool sampleModel(MeshModelClass &model, std::vector<Sample> &samples, std::vector<Group> &groups);
 	static void add(ClusterMap &clusters, const Vector3 &position, const Vector3 &color, Real area, Real radius);
 	static void add(ClusterMap &clusters, const Vector3 &position, const Vector3 &color, Real area, Real radius,
 		const Vector3 &groundPosition, const GroundFit &fit);
-	void addObject(RenderObjClass &object, Real opacity, RenderObjClass &root);
+	static void merge(Cluster &cluster, const Cluster &added, Real opacity);
+	void addParticles(CameraClass &camera, ParticleSystem &system, Gather &gather, Bool threaded);
+	void addObject(RenderObjClass &object, Real opacity, RenderObjClass &root, Gather &gather, Bool threaded);
 	void gatherBlockers(RenderObjClass &object);
 	Bool isBlocked(const Vector3 &from, const Vector3 &to) const;
 	void fitGround(RenderObjClass &root, const ModelSamples &model, const Matrix3D &transform, std::vector<GroundFit> &fits);
@@ -120,10 +149,11 @@ private:
 	std::map<ModelKey, ModelSamples> m_models;
 	std::map<RenderObjClass *, ObjectLights> m_objects;
 	ClusterMap m_clusters;
-	ClusterMap m_objectClusters;	///< one mesh's clusters while they are rebuilt
+	std::vector<ParticleSystem *> m_particleSystems;	///< every system of the frame
+	std::map<AsciiString, Vector3> m_tints;	///< a particle texture's mean colour by its name
+	std::vector<Gather> m_gathers;	///< one a thread, kept to reuse the storage
 	std::vector<Blocker> m_blockers;
 	RenderObjClass *m_blockerRoot;	///< the object m_blockers came from this frame
-	std::vector<Vector3> m_groundOffsets;
 	Int m_fitBudget;	///< the groups this frame may still fit
 	std::vector<W3DShaderManager::PixelLight> m_lights;
 	UnsignedInt m_frame;

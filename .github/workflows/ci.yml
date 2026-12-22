@@ -44,6 +44,9 @@ jobs:
               - 'cmake/**'
               - 'Core/**'
               - 'Dependencies/**'
+              - 'GenOnline/**'
+              - 'triplets/**'
+              - 'vcpkg.json'
 
       - name: Changes Summary
         run: |
@@ -67,6 +70,9 @@ jobs:
           - preset: "win32-debug"
             tools: true
             extras: true
+          - preset: "win64"
+            tools: true
+            extras: false
           #- preset: "win32-vcpkg"
           #  tools: true
           #  extras: true

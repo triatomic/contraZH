@@ -1738,16 +1738,21 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 //-------------------------------------------------------------------------------------------------
 Int W3DProjectedShadowManager::renderShadowMapCasters(RenderInfoClass & rinfo)
 {
-	Int count = 0;
-	for( W3DProjectedShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next )
+	if (m_castersChanged)
 	{
-		if (IsShadowMapCaster(shadow->m_robj, shadow->m_isEnabled && !shadow->m_isInvisibleEnabled))
+		m_castersChanged = FALSE;
+		m_casters.clear();
+		for( W3DProjectedShadow *shadow = m_shadowList; shadow; shadow = shadow->m_next )
 		{
-			shadow->m_robj->Render( rinfo );
-			++count;
+			m_casters.push_back(shadow);
 		}
 	}
-	return count;
+	return RenderShadowMapCasters((Int)m_casters.size(), [this](Int i)
+	{
+		const W3DProjectedShadow *shadow = m_casters[i];
+		const ShadowMapCaster caster = { shadow->m_robj, shadow->m_isEnabled && !shadow->m_isInvisibleEnabled };
+		return caster;
+	}, rinfo);
 }
 
 // A marker built from an object's shadow decal multiplies what lies under it, so over water it would take the water's colour.
@@ -2350,6 +2355,7 @@ W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, S
 		shadow->m_next = m_shadowList;
 		m_shadowList = shadow;
 	}
+	m_castersChanged = TRUE;
 
 	updateShadowNumbers(shadow->m_type, +1);
 	return shadow;
@@ -2490,6 +2496,7 @@ void W3DProjectedShadowManager::removeShadow (W3DProjectedShadow *shadow)
 			else
 				m_shadowList=shadow->m_next;
 
+			m_castersChanged = TRUE;
 			updateShadowNumbers(shadow->m_type, -1);
 			delete shadow;
 			return;
@@ -2503,6 +2510,7 @@ void W3DProjectedShadowManager::removeAllShadows()
 	W3DProjectedShadow *cur_shadow=nullptr;
 	W3DProjectedShadow *next_shadow=m_shadowList;
 	m_shadowList = nullptr;
+	m_castersChanged = TRUE;
 	m_numDecalShadows  = 0;
 	m_numProjectionShadows = 0;
 

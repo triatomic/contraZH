@@ -48,6 +48,7 @@
 //----------------------------------------------------------------------------
 
 #include "Common/file.h"
+#include "Common/ArchiveMapping.h"
 
 //----------------------------------------------------------------------------
 //           Forward References
@@ -78,6 +79,7 @@ class RAMFile : public File
 		File				*m_archiveFile;								///< archive this data came from, or null
 		Int					m_archiveOffset;							///< entry offset in that archive
 		UnsignedInt	m_archiveEpoch;								///< archive epoch when opened
+		std::shared_ptr<ArchiveMapping> m_mapping;	///< archive mapping that owns m_data, or null if this file owns it
 
 	public:
 
@@ -105,6 +107,8 @@ class RAMFile : public File
 
 		virtual Bool	open( File *file );																	///< Open file for fast RAM access
 		virtual Bool	openFromArchive(File *archiveFile, const AsciiString& filename, Int offset, Int size); ///< copy file data from the given file at the given offset for the given size.
+		Bool					openFromMapping(const std::shared_ptr<ArchiveMapping>& mapping, const AsciiString& filename, UnsignedInt offset, UnsignedInt size); ///< use the file data in place, false if it has to be read
+		virtual const void*	peekData(Int pos, Int bytes) const override;	///< See File::peekData
 		virtual Bool	copyDataToFile(File *localFile);										///< write the contents of the RAM file to the given local file.  This could be REALLY slow.
 		static void		forgetArchiveData();																///< drop the kept archive entry; any archive closing calls this
 
