@@ -167,8 +167,9 @@ The game spreads part of each frame over several processor cores.
 * Direct3D 9Ex builds make their Direct3D calls on a render thread. The game records each call and
 goes on, and the thread runs the calls in order. The game waits only when a call has to answer, or
 when the thread is a whole frame behind.
-* With `LowLatency = yes` the game also waits for the frame it just drew, so the thread adds no
-delay between input and picture.
+* With `LowLatency = yes` the game also waits for the frame it just drew before it reads the mouse
+and keyboard for the next one, so the thread adds no delay between input and picture. The simulation
+runs while that frame is shown.
 * Particles, the lights that units, buildings and effects cast, and the skeletons of units and
 buildings near the view update on several threads.
 * The same threads find which model pieces the camera and the shadow map can see, so the game only

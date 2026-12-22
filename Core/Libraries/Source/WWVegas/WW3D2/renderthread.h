@@ -47,6 +47,9 @@ public:
 	// Waits for the texture uploads recorded so far, before their system memory source is written again.
 	static void Wait_For_Uploads();
 
+	// In low latency mode, waits until the last frame is presented. Call it right before reading the input for the next one.
+	static void Wait_Before_Input();
+
 private:
 	static bool Enabled;
 };

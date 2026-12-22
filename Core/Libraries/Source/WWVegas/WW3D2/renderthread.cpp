@@ -267,6 +267,14 @@ public:
 		Ring.Wait_For(LastUpload);
 	}
 
+	void Wait_Before_Input()
+	{
+		if (LowLatency)
+		{
+			Ring.Wait_For(LastPresent);
+		}
+	}
+
 	bool Hold_Cached_Texture(unsigned stage, IDirect3DBaseTexture9 * texture)
 	{
 		WWASSERT(stage < CACHED_COUNT);
@@ -423,10 +431,6 @@ public:
 		Ring.Publish();
 		Ring.Wait_For(LastPresent);
 		LastPresent = Ring.Get_Position();
-		if (LowLatency)
-		{
-			Sync();
-		}
 		if (Kept.End_Frame())
 		{
 			Release_Unused();
@@ -1057,6 +1061,14 @@ void RenderThreadClass::Wait_For_Uploads()
 	}
 }
 
+void RenderThreadClass::Wait_Before_Input()
+{
+	if (CurrentDevice != nullptr)
+	{
+		CurrentDevice->Wait_Before_Input();
+	}
+}
+
 static bool Write_Dynamic_Texture(IDirect3DTexture9 * texture, const void * data, unsigned row_size, unsigned rows)
 {
 	D3DLOCKED_RECT locked;
@@ -1089,6 +1101,10 @@ bool Update_Dynamic_Texture(IDirect3DTexture9 * texture, const void * data, unsi
 #else
 
 void RenderThreadClass::Wait_For_Uploads()
+{
+}
+
+void RenderThreadClass::Wait_Before_Input()
 {
 }
 
