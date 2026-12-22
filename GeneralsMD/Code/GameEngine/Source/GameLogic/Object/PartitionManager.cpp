@@ -1175,11 +1175,7 @@ void CellAndObjectIntersection::addCoverage(PartitionCell *cell, PartitionData *
 	}
 
 	if (m_cell == nullptr)
-#if defined(GENONLINE)
 		cell->friend_addToCellList(this, module->friend_getSlot());
-#else
-		cell->friend_addToCellList(this);
-#endif
 
 	m_cell = cell;
 	m_module = module;
@@ -1439,19 +1435,13 @@ void PartitionCell::removeCashValue( Int playerIndex, UnsignedInt cashValue )
 }
 
 //-----------------------------------------------------------------------------
-#if defined(GENONLINE)
 void PartitionCell::friend_addToCellList(CellAndObjectIntersection *coi, Int moduleSlot)
-#else
-void PartitionCell::friend_addToCellList(CellAndObjectIntersection *coi)
-#endif
 {
 	if (coi)
 	{
 		coi->friend_addToCellList(&m_firstCoiInCell);
 		++m_coiCount;
-#if defined(GENONLINE)
 		ThePartitionManager->friend_addCellEntry(m_cellX, m_cellY, moduleSlot, coi);
-#endif
 	}
 }
 
@@ -1462,9 +1452,7 @@ void PartitionCell::friend_removeFromCellList(CellAndObjectIntersection *coi)
 	{
 		coi->friend_removeFromCellList(&m_firstCoiInCell);
 		--m_coiCount;
-#if defined(GENONLINE)
 		ThePartitionManager->friend_removeCellEntry(m_cellX, m_cellY, coi);
-#endif
 	}
 }
 
@@ -1544,9 +1532,7 @@ PartitionData::PartitionData()
 	m_coiArray = nullptr;
 	m_coiInUseCount = 0;
 	m_doneFlag = 0;
-#if defined(GENONLINE)
 	m_slot = -1;
-#endif
 	m_dirtyStatus = NOT_DIRTY;
 	m_lastCell = nullptr;
 	for (int i = 0; i < MAX_PLAYER_COUNT; ++i)
@@ -1564,13 +1550,11 @@ PartitionData::~PartitionData()
 	removeAllTouchedCells();
 	freeCoiArray();
 	DEBUG_ASSERTCRASH(ThePartitionManager, ("ThePartitionManager is null"));
-#if defined(GENONLINE)
 	if (ThePartitionManager && m_slot >= 0)
 	{
 		ThePartitionManager->friend_releaseModuleSlot(m_slot);
 		m_slot = -1;
 	}
-#endif
 	if (ThePartitionManager && ThePartitionManager->isInListDirtyModules(this))
 	{
 		//DEBUG_LOG(("remove pd %08lx from dirty list (%08lx %08lx)",this,m_prevDirty,m_nextDirty));
@@ -1579,7 +1563,6 @@ PartitionData::~PartitionData()
 	}
 }
 
-#if defined(GENONLINE)
 //-----------------------------------------------------------------------------
 Int PartitionData::friend_getSlot()
 {
@@ -1588,7 +1571,6 @@ Int PartitionData::friend_getSlot()
 	return m_slot;
 }
 
-#endif
 //-----------------------------------------------------------------------------
 Int PartitionData::getControllingPlayerIndex() const
 {
@@ -2716,13 +2698,11 @@ void PartitionManager::init()
 		m_cellCountY = REAL_TO_INT_CEIL(m_worldExtents.height() * m_cellSizeInv);
 		m_totalCellCount = m_cellCountX * m_cellCountY;
 		m_cells = MSGNEW("PartitionManager_Cells") PartitionCell[m_totalCellCount];
-#if defined(GENONLINE)
 		CellEntryList emptyEntryList;
 		emptyEntryList.entries = nullptr;
 		emptyEntryList.count = 0;
 		emptyEntryList.capacity = 0;
 		m_cellEntries.assign(m_totalCellCount, emptyEntryList);
-#endif
 		for (Int x = 0; x < m_cellCountX; x++)
 		{
 			for (Int y = 0; y < m_cellCountY; y++)
@@ -2785,7 +2765,6 @@ void PartitionManager::reset()
 	//init();
 }
 
-#if defined(GENONLINE)
 //-----------------------------------------------------------------------------
 void PartitionManager::friend_addCellEntry(Int x, Int y, Int moduleSlot, CellAndObjectIntersection* coi)
 {
@@ -2856,7 +2835,6 @@ void PartitionManager::friend_releaseModuleSlot(Int slot)
 	m_freeSlots.push_back(slot);
 }
 
-#endif
 //-----------------------------------------------------------------------------
 void PartitionManager::shutdown()
 {
@@ -2883,13 +2861,11 @@ void PartitionManager::shutdown()
 
 	delete [] m_cells;
 	m_cells = nullptr;
-#if defined(GENONLINE)
 	for (std::vector<CellEntryList>::iterator entryList = m_cellEntries.begin(); entryList != m_cellEntries.end(); ++entryList)
 	{
 		delete [] entryList->entries;
 	}
 	m_cellEntries.clear();
-#endif
 
 	m_cellSize = m_cellSizeInv = 0.0f;
 	m_cellCountX = 0;
@@ -3369,11 +3345,7 @@ void PartitionManager::calcRadiusVec()
 	m_maxGcoRadius = REAL_TO_INT_CEIL(maxPossibleDist / cellSize);
 
 	m_radiusVec.clear();
-#if defined(GENONLINE)
 	m_radiusVec.resize(m_maxGcoRadius+1, SpanVec());
-#else
-	m_radiusVec.resize(m_maxGcoRadius+1, OffsetVec());
-#endif
 
 	ICoord2D cur;
 	for (cur.y = -cy+1; cur.y < cy; ++cur.y)
@@ -3387,7 +3359,6 @@ void PartitionManager::calcRadiusVec()
 			Int curRadius = calcMinRadius(cur);
 			DEBUG_ASSERTCRASH(curRadius <= m_maxGcoRadius, ("expected max of %d but got %d",m_maxGcoRadius,curRadius));
 			if (curRadius <= m_maxGcoRadius)
-#if defined(GENONLINE)
 			{
 				SpanVec& spans = m_radiusVec[curRadius];
 				if (!spans.empty() && spans.back().y == cur.y && spans.back().x1 == cur.x - 1)
@@ -3403,9 +3374,6 @@ void PartitionManager::calcRadiusVec()
 					spans.push_back(span);
 				}
 			}
-#else
-				m_radiusVec[curRadius].push_back(cur);
-#endif
 		}
 	}
 
@@ -3413,13 +3381,8 @@ void PartitionManager::calcRadiusVec()
 	Int total = 0;
 	for (Int i = 0; i <= m_maxGcoRadius; ++i)
 	{
-#if defined(GENONLINE)
 		for (SpanVec::const_iterator it = m_radiusVec[i].begin(); it != m_radiusVec[i].end(); ++it)
 			total += it->x1 - it->x0 + 1;
-#else
-		total += m_radiusVec[i].size();
-		//DEBUG_LOG(("radius %d has %d entries",i,m_radiusVec[i].size()));
-#endif
 	}
 	DEBUG_ASSERTCRASH(total == (cx*2-1)*(cy*2-1),("expected %d, got %d",(cx*2-1)*(cy*2-1),total));
 #endif
@@ -3514,7 +3477,6 @@ Object *PartitionManager::getClosestObjects(
 	static Int theIterFlag = 1;	// nonzero, thanks
 	++theIterFlag;
 
-#if defined(GENONLINE)
 	// same math as distCalcProc_CenterAndCenter_2D/3D, without the indirect call.
 	const Bool isCenter2D = (dc == FROM_CENTER_2D);
 	const Bool isCenter3D = (dc == FROM_CENTER_3D);
@@ -3522,37 +3484,21 @@ Object *PartitionManager::getClosestObjects(
 	Int* const slotDoneFlag = m_slotDoneFlag.empty() ? nullptr : &m_slotDoneFlag[0];
 	PartitionData* const* const slotModule = m_slotModule.empty() ? nullptr : &m_slotModule[0];
 
-#endif
 	/*
 		m_radiusVec[curRadius] contains a list of the cells (foo) that could
 		contain objects that are <= (curRadius * cellSize) distance away from cell (0,0).
 	*/
   for (Int curRadius = 0; curRadius <= maxRadiusLimit; ++curRadius)
   {
-#if defined(GENONLINE)
     const SpanVec& spans = m_radiusVec[curRadius];
 		if (spans.empty())
-#else
-    const OffsetVec& offsets = m_radiusVec[curRadius];
-		if (offsets.empty())
-#endif
 			continue;
-#if defined(GENONLINE)
     for (SpanVec::const_iterator it = spans.begin(); it != spans.end(); ++it)
-#else
-    for (OffsetVec::const_iterator it = offsets.begin(); it != offsets.end(); ++it)
-#endif
 		{
-#if defined(GENONLINE)
 			// clamp the row to the map.
 			const Int cellY = cellCenterY + it->y;
 			if (cellY < 0 || cellY >= m_cellCountY)
-#else
-			PartitionCell* thisCell = getCellAt(cellCenterX + it->x, cellCenterY + it->y);
-			if (thisCell == nullptr)
-#endif
 				continue;
-#if defined(GENONLINE)
 			Int cellX0 = cellCenterX + it->x0;
 			Int cellX1 = cellCenterX + it->x1;
 			if (cellX0 < 0)
@@ -3563,66 +3509,19 @@ Object *PartitionManager::getClosestObjects(
 				continue;
 			const CellEntryList* entryList = &m_cellEntries[cellY * m_cellCountX + cellX0];
 			for (Int cellX = cellX0; cellX <= cellX1; ++cellX, ++entryList)
-#else
-
-			for (CellAndObjectIntersection *thisCoi = thisCell->getFirstCoiInCell(); thisCoi; thisCoi = thisCoi->getNextCoi())
-#endif
 			{
-#if defined(GENONLINE)
 				if (entryList->count == 0)
-#else
-				PartitionData *thisMod = thisCoi->getModule();
-				Object *thisObj = thisMod->getObject();
-
-				// never compare against ourself.
-				if (thisObj == obj || thisObj == nullptr)
-#endif
 					continue;
-#if defined(GENONLINE)
 				// newest first, same order as the COI list.
 				const CellEntry* const firstEntry = entryList->entries;
 				for (const CellEntry* entry = firstEntry + entryList->count - 1; entry >= firstEntry; --entry)
-#else
-
-				// since an object can exist in multiple COIs, we use this to avoid processing
-				// the same one more than once.
-				if (thisMod->friend_getDoneFlag() == theIterFlag)
-					continue;
-				thisMod->friend_setDoneFlag(theIterFlag);
-
-				Real thisDistSqr;
-				Coord3D distVec;
-				if (!(*distProc)(objPos, objToUse, thisObj->getPosition(), thisObj, thisDistSqr, distVec, closestDistSqr))
-					continue;
-
-				if (!filtersAllow(filters, thisObj))
-					continue;
-
-				// ok, this is within the range, and the filters allow it.
-				// add it to the iter, if we have one....
-				if (iterArg)
-#endif
 				{
-#if defined(GENONLINE)
 					// since an object can exist in multiple COIs, we use this to avoid processing
 					// the same one more than once.
 					Int& doneFlag = slotDoneFlag[entry->moduleSlot];
 					if (doneFlag == theIterFlag)
 						continue;
-#else
-					iterArg->insert(thisObj, thisDistSqr);
-				}
-				else
-				{
-					// hey, this is the new closest object! cool.
-					// (note that we can't break out now 'cuz we have to finish examining the
-					// rest of curRadius)
-					closestObj = thisObj;
-					closestDistSqr = thisDistSqr;
-					closestVec = distVec;
-#endif
 
-#if defined(GENONLINE)
 					Object *thisObj = slotModule[entry->moduleSlot]->getObject();
 
 					// never compare against ourself.
@@ -3634,11 +3533,7 @@ Object *PartitionManager::getClosestObjects(
 					Real thisDistSqr;
 					Coord3D distVec;
 					if (isCenter2D)
-#else
-					if (!foundAny)
-#endif
 					{
-#if defined(GENONLINE)
 						const Coord3D* thisPos = thisObj->getPosition();
 						distVec.x = thisPos->x - objPos->x;
 						distVec.y = thisPos->y - objPos->y;
@@ -3660,17 +3555,8 @@ Object *PartitionManager::getClosestObjects(
 					else if (!(*distProc)(objPos, objToUse, thisObj->getPosition(), thisObj, thisDistSqr, distVec, closestDistSqr))
 					{
 						continue;
-#else
-						// if not adding to iterArg, we want to stop once we have the closest object.
-						maxRadiusLimit = curRadius;
-#endif
 					}
-#if !defined(GENONLINE)
-					foundAny = true;
-				}
-#endif
 
-#if defined(GENONLINE)
 					if (!filtersAllow(filters, thisObj))
 						continue;
 
@@ -3698,7 +3584,6 @@ Object *PartitionManager::getClosestObjects(
 					}
 
 				}
-#endif
 			}
 		}
   }
