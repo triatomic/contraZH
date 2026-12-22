@@ -28,6 +28,7 @@
 #include <GenOnlinePluginApi.h>
 #include "GameNetwork/GenOnline/AntiCheat/GenOnlineAntiCheat.h"
 #include "GameNetwork/GenOnline/GenOnlineBotRunner.h"
+#include "GameNetwork/GenOnline/GenOnlineForkPolicy.h"
 #include "GameNetwork/GenOnline/GenOnlineInclude.h"
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 #include "GameNetwork/GenOnline/GenOnlinePluginRoles.h"
@@ -667,7 +668,19 @@ void GenOnlinePluginHost::LoadPlugin(const std::vector<GenOnlinePluginRoles::Plu
 
 	LoadBuiltInAnticheat();
 
-	const GenOnlinePluginRoles::Selection selection = GenOnlinePluginRoles::Select(plugins);
+	std::vector<GenOnlinePluginRoles::PluginEntry> allowedPlugins = plugins;
+#if !GENONLINE_FORK_PLUGIN_ANTICHEAT
+	for (GenOnlinePluginRoles::PluginEntry& entry : allowedPlugins)
+	{
+		if (entry.bAnticheat)
+		{
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Ignoring the anticheat role of %s, this build uses %s", entry.name.c_str(), GENONLINE_ANTICHEAT_PLUGIN_NAME);
+			entry.bAnticheat = false;
+		}
+	}
+#endif
+
+	const GenOnlinePluginRoles::Selection selection = GenOnlinePluginRoles::Select(allowedPlugins);
 	const std::string& pluginName = selection.pluginName;
 	s_pluginName = pluginName;
 	s_pluginSettingsJson = selection.settingsJson;

@@ -13,3 +13,6 @@
 
 // 1 enables the Quickmatch button of the welcome screen
 #define GENONLINE_FORK_QUICKMATCH 0
+
+// 1 lets a plugin of settings.client.json be the anticheat, which needs an exe started through Easy Anti-Cheat
+#define GENONLINE_FORK_PLUGIN_ANTICHEAT 0

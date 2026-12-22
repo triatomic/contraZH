@@ -66,6 +66,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | Send machine GUID, MAC, volume serial; list loaded modules | `GENONLINE_FORK_HW_FINGERPRINT` | 0, fields sent empty |
 | Ignore Options.ini texture filter and anisotropy | `GENONLINE_FORK_NO_TEXTURE_FILTER_OPTIONS` | 0 |
 | Quickmatch button of the welcome screen | `GENONLINE_FORK_QUICKMATCH` | 0, button disabled |
+| A plugin as the anti-cheat (Easy Anti-Cheat) | `GENONLINE_FORK_PLUGIN_ANTICHEAT` | 0, the built-in one always serves |
 | Crash reports to GenOnline's server | cache `GENONLINE_SENTRY_DSN` | empty, reporting off |
 | VC++ runtime check that can download the redistributable | option `GENONLINE_FORK_VCRUNTIME_CHECK` | OFF |
 | GameMath deterministic math | option `RTS_GENERALS_ONLINE_DETERMINISTIC_MATH` | OFF, CPU float math |
@@ -219,6 +220,7 @@ Adapted to the fork's code:
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
 | `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game, which leaves `NarrowColorCount` unused; `GenOnlineHostSlotCount` returns 8 |
 | `Menus/GenOnline/GenOnlineWelcomeMenu.cpp` | `WebBrowser.h` include and the unreachable browser branches removed (TSH #3691 deleted the embedded browser); with `GENONLINE_FORK_QUICKMATCH` 0 the Quickmatch button stays disabled |
+| `Provider/GenOnlinePluginHost.cpp` | with `GENONLINE_FORK_PLUGIN_ANTICHEAT` 0 `LoadPlugin` clears the anticheat role of every plugin, because the official launcher lists `genonline_eos` in the shared `settings.client.json` and Easy Anti-Cheat never runs beside Contra's exe; a transport role still loads; the include |
 | `NetworkMesh.cpp` | `DispatchControlFrame` hands channel `0xC7` to `GenOnlineForkVoiceReceive`; channel `0xC8` goes to `ForkLobbyColorsReceive` and `0xC9` to `ForkLobbyTeamsReceive`; the includes |
 | `Menus/GenOnline/GenOnlineGameSetupMenu.cpp` | one `CreateVoiceMuteButton` call per player name box; the include |
 | `Menus/GenOnline/GenOnlineOptionsMenu.cpp` | the network defaults button no longer masks the LAN IP box; `optionPagesLoaded` gates and the Online and LAN tab code (`forkNetwork*`); no `keepPlayerFramesPerSecondLimit` call; the combo gate returns FALSE while the pages are not loaded, since the server and proxy code moved to the sign-in dialog |
@@ -236,7 +238,7 @@ Adapted to the fork's code:
 - Never run. Sign-in, lobby and match against the live service are untested.
 - Random teams: if the log says "The drawn team kept the ready state", the service keeps it and `restoreReady`, `s_readyTeam` and `READY_WAIT_MS` in `GenOnlineForkLobbyTeams.cpp` can go.
 - The client signs in as `genonline_zerohour`, version `2026.12.5`, with the fork's exe CRC and Contra's INI CRC. Whether the service admits it is unknown.
-- The service can require anti-cheat per lobby; the built-in one is a stub that reports identifier 0.
+- The service can require anti-cheat per lobby; the built-in one is a stub that reports identifier 0. No plugin can be the anti-cheat, so lobbies that require Easy Anti-Cheat stay closed.
 - The data pack replaces the mod's shell menus with GenOnline's, except the four in `OVERLAY_OMITS` of `pack_genonline_data.py` (main, options, skirmish and LAN options), which the Contra pack leaves to the mod's BIGs. A mod menu that gains fork controls later joins that list.
 - `OVERLAY_OMITS` also leaves out `ZZ_GenOnline_MainMenuRuler.INI` and its texture, the wide blue ruler v2026.12.1 puts behind every Zero Hour menu, so the mod's `MainMenuRuler` stays (user, 2026-12-08). GenOnline's Zero Hour layouts are framed on the wide ruler's box (30, 41, 770, 560); the mod's ruler draws its line at 41 and 759, so GenOnline's screens reach 11 units past it on each side.
 - On the `GENONLINE` side `BIGFileSystem.cpp` finds the Generals folder with `GenOnlineGameFolder::FindGeneralsFolderForZeroHour`, which wants `INI.big`, `Textures.big`, `W3D.big`, `Terrain.big` and `Maps.big` there and no Zero Hour archives. Not checked against a Contra install.

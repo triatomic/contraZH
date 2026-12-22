@@ -16,6 +16,7 @@ GameNetworkingSockets.
 Notes:
 * Untested against the live service. The service checks the exe and INI checksums, and whether it admits Contra's is unknown.
 * Contra's builds do not update themselves, send no hardware fingerprint and send no crash reports. The anti-cheat check is a stub.
+* Contra's builds never use Easy Anti-Cheat, even when the official launcher has turned it on in the shared `settings.client.json`. They cannot join a lobby that requires it. The official client keeps its setting.
 * See `PORT_NOTES.md` beside the sources in `Core/GameEngine/Source/GameNetwork/GenOnline/` for details and deviations.
 
 ## Build options
@@ -43,7 +44,6 @@ cmake --build build/win64-genonline --config Release --target z_generals
 
 * The exe is `generalszh_x64.exe`, or `generalszh_c_x64.exe` with cheats. It can sit in the same game folder as the 32-bit exe and uses the same data pack, login and settings.
 * 64-bit and 32-bit players cannot share a match, because the two builds run it differently after a while. Each build sees the other's lobbies as a different version and cannot join them.
-* It cannot load the 32-bit anti-cheat plugins, so it cannot join a lobby that asks for one.
 * Sound comes from OpenAL Soft and movies from FFmpeg, as in the [64-bit offline build](WorldBuilder-Qt.md#64-bit-build).
 * WorldBuilder and W3DView are built by the offline `win64` presets only.
 
