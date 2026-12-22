@@ -6,6 +6,16 @@ rts_add_license_files(z_generals)
 include(${CMAKE_CURRENT_LIST_DIR}/version-info.cmake)
 genonline_version_info(z_generals zerohour "Generals Online client for Zero Hour")
 
+# The DLL of the vendor folder is 32-bit, vcpkg builds the 64-bit one. Its name differs, so both fit in one game folder.
+macro(genonline_discord_rpc_dll)
+    set(GENONLINE_DISCORD_RPC_NAME "discord-rpc${RTS_ARCH_SUFFIX}.dll")
+    if(RTS_BUILD_64BIT)
+        set(GENONLINE_DISCORD_RPC_DLL "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/bin/discord-rpc.dll")
+    else()
+        set(GENONLINE_DISCORD_RPC_DLL "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameNetwork/GenOnline/Vendor/DiscordRPC/discord-rpc.dll")
+    endif()
+endmacro()
+
 macro(genonline_zerohour_main_targets)
     set_target_properties(z_generals PROPERTIES OUTPUT_NAME "genonline_zerohour${RTS_BUILD_OUTPUT_SUFFIX}")
     if(MSVC)
@@ -14,10 +24,11 @@ macro(genonline_zerohour_main_targets)
     endif()
 
     if(WIN32)
+        genonline_discord_rpc_dll()
         add_custom_command(TARGET z_generals POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameNetwork/GenOnline/Vendor/DiscordRPC/discord-rpc.dll"
-                "$<TARGET_FILE_DIR:z_generals>/discord-rpc.dll"
+                "${GENONLINE_DISCORD_RPC_DLL}"
+                "$<TARGET_FILE_DIR:z_generals>/${GENONLINE_DISCORD_RPC_NAME}"
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameNetwork/GenOnline/Vendor/DiscordRPC/LICENSE.txt"
                 "$<TARGET_FILE_DIR:z_generals>/discord-rpc-LICENSE.txt"
@@ -45,9 +56,10 @@ macro(genonline_zerohour_install)
                 DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" RENAME CrashReportHandler.exe)
         endif()
         if(WIN32)
+            genonline_discord_rpc_dll()
             # discord-rpc.dll is copied next to the build output by the post build step above.
             set(DISCORD_RPC_DIR "${CMAKE_SOURCE_DIR}/Core/GameEngine/Source/GameNetwork/GenOnline/Vendor/DiscordRPC")
-            install(FILES "${DISCORD_RPC_DIR}/discord-rpc.dll" DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}")
+            install(FILES "${GENONLINE_DISCORD_RPC_DLL}" DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" RENAME "${GENONLINE_DISCORD_RPC_NAME}")
             install(FILES "${DISCORD_RPC_DIR}/LICENSE.txt" DESTINATION "${RTS_INSTALL_PREFIX_ZEROHOUR}" RENAME discord-rpc-LICENSE.txt)
         endif()
     endif()

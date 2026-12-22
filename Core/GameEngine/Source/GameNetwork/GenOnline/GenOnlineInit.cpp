@@ -850,11 +850,16 @@ void GenOnlineServicesManager::AttemptLoadSteam()
     SetEnvironmentVariableA("SteamAppId", "2229870");
 #endif
 
-    // load steam 32bit dll from local dir if present
-    HMODULE steamDll = LoadLibraryA("steam_api.dll");	
+    // load the steam dll of this architecture from local dir if present
+#if defined(_WIN64)
+    const char* steamDllName = "steam_api64.dll";
+#else
+    const char* steamDllName = "steam_api.dll";
+#endif
+    HMODULE steamDll = LoadLibraryA(steamDllName);
     if (!steamDll)
 	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "steam_api.dll not found. Running without Steam.");
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "%s not found. Running without Steam.", steamDllName);
         return;
     }
 

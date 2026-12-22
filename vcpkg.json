@@ -16,6 +16,7 @@
       "dependencies": [
         "genonline-plugin-sdk",
         "protobuf",
+        { "name": "discord-rpc", "platform": "windows & x64" },
         {
           "name": "curl",
           "default-features": false,

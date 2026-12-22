@@ -26,8 +26,9 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 ## Build
 
 - ON tree: `build/win32-genonline`, configured by `build/genonline-port/configure_on.bat`. It needs the vcpkg toolchain, triplet `x86-windows-static-md` (in `triplets/`), and the overlay ports in `GenOnline/cmake/ports`, which `cmake/config-vcpkg.cmake` adds only when the option is ON.
+- The 64-bit ON trees are `build/win64-genonline` and `build/win64-genonline-nocheats` (`RTS_BUILD_64BIT`, preset `win64`, triplet `x64-windows-static-md`). They always use OpenAL and FFmpeg and build no tools, see `cmake/config-arch.cmake`. Their exe CRC differs from the 32-bit one, which keeps the two out of each other's lobbies. The anti-cheat plugins are 32-bit DLLs and do not load.
 - `vcpkg.json` holds GenOnline's dependencies in the `genonline` feature and uses GenOnline's baseline, so the vcpkg checkout must be at or past 2026-09-23.
-- Configured with `RTS_BUILD_OPTION_MODERN_MEDIA=OFF`: Miles and Bink only, no OpenAL or FFmpeg.
+- The 32-bit trees are configured with `RTS_BUILD_OPTION_MODERN_MEDIA=OFF`: Miles and Bink only, no OpenAL or FFmpeg.
 - Configured with `GENONLINE_ENVIRONMENT=test`, so the client uses `https://api-test.generals.online`. Left empty, GenOnline picks the service from the git tag: test for a `vYYYY.MM.N-rc.N` tag, live (`https://api.generals.online`) for anything else, which is what the fork's tags give. `network.environment` in `settings.client.json` overrides both.
 - Configured with `RTS_DEBUG_MULTI_INSTANCE=ON`, so a second copy of the game can start for testing a lobby on one PC. Each extra instance keeps its own options, stats, replays and login (`credentials_env_test_Instance02.json`), so it signs in to its own account.
 - `.gitattributes` keeps the overlay port patches LF; `git apply` rejects them as CRLF.
@@ -188,6 +189,9 @@ Adapted to the fork's code:
 | `GenOnlineDefines.h` | includes `GenOnlineForkPolicy.h`; texture filter switch |
 | `GenOnlineMainMenuUtils.cpp` | self-update switch; with it off the "Update Required" stop is skipped and sign-in goes on |
 | `GenOnlineInit.cpp` | screenshot capture reads the frame through `DX8Wrapper`'s surface helpers, which also serve D3D9 |
+| `GenOnlineInit.cpp` | a 64-bit build loads `steam_api64.dll` |
+| `DiscordRichPresence.cpp`, `GenOnline/cmake/zerohour-main.cmake` | a 64-bit build ships and loads `discord-rpc_x64.dll`, which vcpkg builds |
+| `Common/ExceptionDetails.cpp` | the stack limits are read only where the 32-bit frame walk uses them |
 | `GenOnlineAuth.cpp`, `GenOnlineRoomsInterface.cpp` | fingerprint switch |
 | `GenOnlineAuth.cpp` | login file per extra game instance |
 | `GenOnlineGame.cpp` | saves the fork's render settings at match launch; the match hint names Shift+Insert |
@@ -208,7 +212,7 @@ Adapted to the fork's code:
 | `Common/LocalApiLobby.cpp`, `Common/LocalApi.proto`, `GenOnline/docs/local-api.md` | `changeTeam` takes -2 for Random, and the team fields document it |
 | `GenOnlineLobbyInterface.{h,cpp}` | `UpdateCurrentLobby_AITeams` sets the drawn teams of all AI slots in one `UpdateSlots` request |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only; the logic capacity measure divides by `GameEngine::getCatchUpFrames`, so a LAN game, which runs no catch-up frames, reports its real capacity |
-| `GenOnline/cmake/ports/ffmpeg` | the port also builds for x64 |
+| `GenOnline/cmake/ports/ffmpeg`, `GenOnline/cmake/ports/genonline-plugin-sdk` | the ports also build for x64 |
 | `OpenALAudioManager.{h,cpp}` | `notifyOfAudioCompletion` takes the fork's `isEarlyStop`; `AC_STOPEARLY` sounds jump to their decay; `processRequestList` calls `trimAudioRequests` |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |

@@ -11,6 +11,7 @@ GameNetworkingSockets.
   file, `-DVCPKG_TARGET_TRIPLET=x86-windows-static-md` and the repository's `triplets` folder as
   `VCPKG_OVERLAY_TRIPLETS`. Online opens GenOnline's sign-in and menus. LAN and skirmish keep working.
 * The exe keeps Contra's names, `generalszh.exe` and `generalszh_c.exe` with cheats.
+* It builds as a 64-bit program too, see [64-bit build](#64-bit-build).
 
 Notes:
 * Untested against the live service. The service checks the exe and INI checksums, and whether it admits Contra's is unknown.
@@ -29,6 +30,22 @@ Contra's trees set these CMake options:
 * `GENONLINE_SENTRY_DSN` empty - a crash report address. Empty turns crash reports off.
 
 `network.environment` in `settings.client.json` overrides `GENONLINE_ENVIRONMENT`.
+
+## 64-bit build
+
+Run inside an x64 MSVC environment. The `win64` preset brings its own vcpkg toolchain and triplet:
+
+```
+set VCPKG_ROOT=C:\vcpkg
+cmake --preset win64 -B build/win64-genonline -DRTS_BUILD_GENERALS_ONLINE=ON
+cmake --build build/win64-genonline --config Release --target z_generals
+```
+
+* The exe is `generalszh_x64.exe`, or `generalszh_c_x64.exe` with cheats. It can sit in the same game folder as the 32-bit exe and uses the same data pack, login and settings.
+* 64-bit and 32-bit players cannot share a match, because the two builds run it differently after a while. Each build sees the other's lobbies as a different version and cannot join them.
+* It cannot load the 32-bit anti-cheat plugins, so it cannot join a lobby that asks for one.
+* Sound comes from OpenAL Soft and movies from FFmpeg, as in the [64-bit offline build](WorldBuilder-Qt.md#64-bit-build).
+* WorldBuilder and W3DView are built by the offline `win64` presets only.
 
 ## Data pack and menus
 

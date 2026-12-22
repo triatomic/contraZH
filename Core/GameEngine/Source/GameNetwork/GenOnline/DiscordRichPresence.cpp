@@ -115,7 +115,11 @@ bool GenOnlineDiscordRPC::Initialize() {
   }
 
   std::filesystem::path libraryPath(executablePath);
+#if defined(_WIN64)
+  libraryPath.replace_filename("discord-rpc_x64.dll");
+#else
   libraryPath.replace_filename("discord-rpc.dll");
+#endif
 
   HMODULE module = LoadLibraryA(libraryPath.string().c_str());
   if (module == nullptr) {
