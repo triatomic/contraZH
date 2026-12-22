@@ -2,7 +2,7 @@
 
 This repo is the **full MFC->Qt inversion** of the Zero Hour WorldBuilder map editor. The Qt
 build is **off by default** -- a plain configure gives you the classic MFC WorldBuilder. To get
-the Qt version you must install a 32-bit Qt5 and turn the option on.
+the Qt version you must install a Qt5 of the same architecture and turn the option on.
 
 > For the base game/tools prerequisites (DirectX SDK, STLport, Miles, Bink, GameSpy, ZLib, etc.)
 > and the general Win32 build, see **[README.md](../../../../../README.md)** first. This document only covers the
@@ -10,8 +10,9 @@ the Qt version you must install a 32-bit Qt5 and turn the option on.
 
 ## Prerequisites (Qt-specific)
 
-- **Visual Studio 2022** with the **MSVC v14x x86 (32-bit)** toolset. WorldBuilder is a 32-bit app.
-- **Qt 5.15.2, 32-bit (`msvc2019` build)**. The 64-bit Qt will NOT link -- it must be the x86 build.
+- **Visual Studio 2022** with the **MSVC v14x x86 (32-bit)** toolset, or the x64 toolset for the
+  [64-bit build](#64-bit-build).
+- **Qt 5.15.2, 32-bit (`msvc2019` build)**. The 32-bit build does not link against the 64-bit Qt.
   - Install via the Qt Online Installer (pick "MSVC 2019 32-bit" under Qt 5.15.2), or `aqtinstall`:
     ```
     pip install aqtinstall
@@ -117,6 +118,24 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A Win32 ^
 cmake --build build --target z_worldbuilder --config Release
 ```
 
+## 64-bit build
+
+The `win64-qt` preset sets `RTS_BUILD_64BIT=ON`. Run it inside an **x64** MSVC environment
+(`vcvarsall.bat x64`) with the 64-bit Qt:
+
+```
+aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt
+
+cmake --preset win64-qt -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019_64"
+
+cmake --build --preset win64-qt --target z_worldbuilder
+```
+
+Output: `build/win64-qt/GeneralsMD/Release/WorldBuilderZH_Qt_D3D9_x64.exe`
+
+- It always uses the D3D9 backend.
+- It has no Miles audio and no Bink video, because those DLLs are 32-bit.
+
 ## Debugging the Qt inversion
 
 Keyboard / focus routing under the inversion (which HWND owns focus, whether a key was posted
@@ -139,6 +158,6 @@ The macro (`WBQT_DBGLOG`, in `qt/WBQtDebug.h`) is reusable across the Qt sources
   Qt dependency -- the Qt code is entirely `#ifdef RTS_HAS_QT`-guarded, so the OFF binary is
   byte-identical to the pre-Qt build. Leave it OFF if you don't want Qt.
 - If CMake can't find Qt (`Could NOT find Qt5`), your `CMAKE_PREFIX_PATH` is wrong or points at a
-  64-bit Qt. It must be the **32-bit** `msvc2019` Qt 5.15.2 directory.
+  Qt of the other architecture. Use `msvc2019` for the 32-bit build and `msvc2019_64` for the 64-bit one.
 - To run WorldBuilder it must sit beside the game data (it `SetCurrentDirectory`s to its own exe
   folder at startup), so deploy the exe + the auto-copied Qt DLLs into a Zero Hour install.
