@@ -274,6 +274,10 @@ void setFPMode()
 #else
 	_controlfp(newVal, _MCW_PC | _MCW_RC);
 #endif
+#if defined(_MSC_VER) && defined(_M_X64)
+	// asinf, acosf and cosf return other bits on CPUs with FMA3, which would desync them from CPUs without it.
+	_set_FMA3_enable(0);
+#endif
 #if defined(GENONLINE)
 
 	unsigned int cw;
