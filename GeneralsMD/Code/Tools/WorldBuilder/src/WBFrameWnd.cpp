@@ -339,7 +339,7 @@ void CWB3dFrameWnd::OnSize(UINT nType, int cx, int cy)
 	// DEBUG_LOG(("OnSize Height: %d\n", m_newHeight));
 }
 
-void CWB3dFrameWnd::OnTimer(UINT nIDEvent)
+void CWB3dFrameWnd::OnTimer(UINT_PTR nIDEvent)
 {
 	// if (nIDEvent == 2)
 	// {

@@ -1148,8 +1148,8 @@ BOOL CAboutDlg::OnInitDialog()
     // Load the icon for the app about
     HWND hWnd = GetSafeHwnd();
     HICON hIcon = LoadIcon(AfxGetInstanceHandle(), MAKEINTRESOURCE(IDR_MAINFRAME));
-    SetClassLong(hWnd, GCL_HICON, (LONG)hIcon);
-    SetClassLong(hWnd, GCL_HICONSM, (LONG)hIcon);
+    SetClassLongPtr(hWnd, GCLP_HICON, (LONG_PTR)hIcon);
+    SetClassLongPtr(hWnd, GCLP_HICONSM, (LONG_PTR)hIcon);
 	
 	OnRefreshQueryObject();
 	OnRefreshQueryWaypoint();

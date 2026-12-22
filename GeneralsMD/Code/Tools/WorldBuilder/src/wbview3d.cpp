@@ -7827,7 +7827,7 @@ void WbView3d::OnUpdateFpsCap(CCmdUI* pCmdUI)
 	pCmdUI->SetCheck(m_fpsCap == cap);
 }
 
-void WbView3d::OnTimer(UINT nIDEvent)
+void WbView3d::OnTimer(UINT_PTR nIDEvent)
 {
 	if (nIDEvent == WB_FPSCAP_TIMER) {
 		KillTimer(WB_FPSCAP_TIMER);

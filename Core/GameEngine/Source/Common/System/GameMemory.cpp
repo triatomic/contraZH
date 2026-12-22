@@ -138,7 +138,11 @@ DECLARE_PERF_TIMER(MemoryPoolInitFilling)
 
 #ifdef MEMORYPOOL_BOUNDINGWALL
 
+#ifdef _WIN64
+	#define WALLCOUNT (4)	// a wall has to be a multiple of MEM_BOUND_ALIGNMENT
+#else
 	#define WALLCOUNT (2)	// default setting of 8 requires 4*4*2==32 extra bytes PER BLOCK
+#endif
 	#define WALLSIZE	(WALLCOUNT * sizeof(Int))
 
 #endif
@@ -203,7 +207,12 @@ static Bool theMainInitFlag = false;
 // PRIVATE PROTOTYPES
 // ----------------------------------------------------------------------------
 
+// The compiler expects operator new to return 16 byte aligned memory on x64.
+#ifdef _WIN64
+#define MEM_BOUND_ALIGNMENT 16
+#else
 #define MEM_BOUND_ALIGNMENT 8
+#endif
 static_assert((MEM_BOUND_ALIGNMENT & (MEM_BOUND_ALIGNMENT-1)) == 0, "MEM_BOUND_ALIGNMENT must be a power of two");
 #ifdef MEMORYPOOL_BOUNDINGWALL
 static_assert(WALLSIZE % MEM_BOUND_ALIGNMENT == 0, "WALLSIZE must keep user data aligned");

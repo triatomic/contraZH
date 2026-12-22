@@ -153,7 +153,7 @@ TextureMgrDialogClass::Fill_List_Ctrl_With_Meshes ()
 			m_ListCtrl.SetItemText (list_index, COL_TEXTURES, texture_string);
 
 			// Associate the node with the list entry
-			m_ListCtrl.SetItemData (list_index, (DWORD)pnode);
+			m_ListCtrl.SetItemData (list_index, (DWORD_PTR)pnode);
 		}
 	}
 
@@ -679,7 +679,7 @@ TextureMgrDialogClass::Insert_Texture_Details
 		m_ListCtrl.SetItemText (index, COL_TEXTURE_TYPE, type_string);
 
 		// Associate the node with the list entry
-		m_ListCtrl.SetItemData (index, (DWORD)pnode);
+		m_ListCtrl.SetItemData (index, (DWORD_PTR)pnode);
 	}
 }
 

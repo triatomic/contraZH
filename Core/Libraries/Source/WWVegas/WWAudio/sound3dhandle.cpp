@@ -289,7 +289,7 @@ void
 Sound3DHandleClass::Set_Sample_User_Data (S32 i, void *val)
 {
 	if (SampleHandle != (H3DSAMPLE)INVALID_MILES_HANDLE) {
-		::AIL_set_3D_object_user_data (SampleHandle, i, (S32)val);
+		::AIL_set_3D_object_user_data (SampleHandle, i, (S32)(intptr_t)val);
 	}
 }
 
