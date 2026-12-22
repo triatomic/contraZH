@@ -241,6 +241,18 @@ RGBColor averageColor( const std::vector<RGBColor> &colors )
 	return scale( sum, 1.0f / std::max<size_t>( colors.size(), 1 ) );
 }
 
+/// Ease a color brighter than the knee towards the limit, which it never passes
+RGBColor limitBrightness( const RGBColor &color, Real knee, Real limit )
+{
+	const Real peak = std::max( color.red, std::max( color.green, color.blue ) );
+	if( peak <= knee )
+	{
+		return color;
+	}
+	const Real range = limit - knee;
+	return scale( color, (knee + range * (1.0f - expf( (knee - peak) / range ))) / peak );
+}
+
 RGBColor reliefGround( const Ground &ground, size_t i, Real trees, Real road, const Palette &palette )
 {
 	RGBColor color = toneAt( ground, i, makeColor( 0.40f, 0.43f, 0.25f ), makeColor( 0.70f, 0.59f, 0.39f ), makeColor( 0.66f, 0.67f, 0.66f ) );
@@ -248,7 +260,8 @@ RGBColor reliefGround( const Ground &ground, size_t i, Real trees, Real road, co
 	color = mix( color, makeColor( 0.20f, 0.28f, 0.14f ), trees * 0.55f );
 	color = mix( color, palette.road, road * palette.roadAmount );
 	color = scale( color, ground.relief[ i ] );
-	return scale( color, 1.0f - 0.45f * smoothStep( 0.55f, 1.3f, ground.slope[ i ] ) );
+	color = scale( color, 1.0f - 0.45f * smoothStep( 0.55f, 1.3f, ground.slope[ i ] ) );
+	return limitBrightness( color, 0.42f, 0.62f );
 }
 
 RGBColor realGround( const Ground &ground, size_t i, const RGBColor &texture, const RGBColor &average, Real trees, Real road, const Palette &palette )
@@ -269,11 +282,11 @@ RGBColor tacticalGround( const Ground &ground, size_t i, Real road, const Palett
 	const Real bands = 6.0f;
 	const Real band = ground.level[ i ] * bands;
 	const Real step = (floorf( band ) + smoothStep( 0.80f, 1.0f, band - floorf( band ) )) / bands;
-	RGBColor color = mix( makeColor( 0.20f, 0.245f, 0.26f ), makeColor( 0.56f, 0.62f, 0.62f ), step );
-	const RGBColor tint = toneAt( ground, i, makeColor( 0.92f, 1.06f, 0.92f ), makeColor( 1.14f, 1.02f, 0.84f ), makeColor( 1.0f, 1.0f, 1.04f ) );
+	RGBColor color = mix( makeColor( 0.20f, 0.235f, 0.26f ), makeColor( 0.35f, 0.405f, 0.445f ), step );
+	const RGBColor tint = toneAt( ground, i, makeColor( 0.97f, 1.0f, 1.02f ), makeColor( 1.14f, 1.0f, 0.84f ), makeColor( 1.04f, 1.02f, 1.0f ) );
 	color = makeColor( color.red * tint.red, color.green * tint.green, color.blue * tint.blue );
 	color = scale( color, ground.relief[ i ] );
-	color = mix( color, makeColor( 0.055f, 0.075f, 0.085f ), smoothStep( 0.55f, 1.1f, ground.slope[ i ] ) * 0.8f );
+	color = mix( color, makeColor( 0.055f, 0.075f, 0.085f ), smoothStep( 0.55f, 1.1f, ground.slope[ i ] ) * 0.6f );
 	return mix( color, palette.road, road * palette.roadAmount );
 }
 
@@ -284,7 +297,7 @@ const Palette &getPalette( RadarLayout layout )
 	static const Palette real = { { 0.17f, 0.40f, 0.44f }, { 0.04f, 0.13f, 0.22f }, { 0.75f, 0.80f, 0.72f }, 0.30f,
 		{ 0.62f, 0.60f, 0.55f }, { 0.30f, 0.29f, 0.27f }, 0.75f, 0.5f, 1.9f, 0.30f, 1.60f };
 	static const Palette tactical = { { 0.07f, 0.20f, 0.30f }, { 0.04f, 0.11f, 0.18f }, { 0.42f, 0.74f, 0.84f }, 0.75f,
-		{ 0.66f, 0.70f, 0.68f }, { 0.56f, 0.60f, 0.58f }, 0.45f, 1.0f, 1.0f, 0.10f, 1.60f };
+		{ 0.68f, 0.71f, 0.75f }, { 0.60f, 0.62f, 0.66f }, 0.45f, 1.0f, 1.0f, 0.10f, 1.60f };
 
 	switch( layout )
 	{
