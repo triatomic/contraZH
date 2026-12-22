@@ -129,7 +129,7 @@ struct Ground
 	Plane cliffTop;				///< 1 on the high side of a cliff, 0 at its foot
 };
 
-void findTones( const RadarTerrainSamples &samples, Ground &ground, Real sigma )
+void findTones( const RadarTerrainSamples &samples, Ground &ground )
 {
 	const size_t count = samples.color.size();
 	ground.grey.assign( count, 0.0f );
@@ -145,8 +145,8 @@ void findTones( const RadarTerrainSamples &samples, Ground &ground, Real sigma )
 			ground.sand[ i ] = 1.0f;
 		}
 	}
-	blur( ground.grey, ground.width, ground.height, sigma );
-	blur( ground.sand, ground.width, ground.height, sigma );
+	blur( ground.grey, ground.width, ground.height, 1.0f );
+	blur( ground.sand, ground.width, ground.height, 1.0f );
 }
 
 inline RGBColor toneAt( const Ground &ground, size_t i, const RGBColor &natural, const RGBColor &sand, const RGBColor &grey )
@@ -388,9 +388,7 @@ RGBColor realGround( const Ground &ground, size_t i, const RGBColor &texture, co
 
 RGBColor tacticalGround( const Ground &ground, size_t i, Real road, const Palette &palette )
 {
-	RGBColor color = mix( makeColor( 0.20f, 0.235f, 0.26f ), makeColor( 0.35f, 0.405f, 0.445f ), ground.level[ i ] );
-	const RGBColor tint = toneAt( ground, i, makeColor( 0.97f, 1.0f, 1.02f ), makeColor( 1.14f, 1.0f, 0.84f ), makeColor( 1.04f, 1.02f, 1.0f ) );
-	color = makeColor( color.red * tint.red, color.green * tint.green, color.blue * tint.blue );
+	RGBColor color = mix( makeColor( 0.194f, 0.235f, 0.265f ), makeColor( 0.34f, 0.405f, 0.454f ), ground.level[ i ] );
 	color = mix( color, makeColor( 0.105f, 0.125f, 0.145f ), saturate( 0.5f - ground.cliffDistance[ i ] ) * 0.92f );
 	const Real edge = saturate( 1.0f - fabsf( ground.cliffDistance[ i ] ) / 1.4f );
 	color = mix( color, makeColor( 0.66f, 0.74f, 0.80f ), edge * ground.cliffTop[ i ] * 0.85f );
@@ -657,7 +655,10 @@ void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, 
 	}
 	else
 	{
-		findTones( samples, ground, layout == RadarLayout_Tactical ? 1.5f : 1.0f );
+		if( layout == RadarLayout_Relief )
+		{
+			findTones( samples, ground );
+		}
 		findLevels( samples, ground );
 	}
 
@@ -671,7 +672,7 @@ void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, 
 	if( layout == RadarLayout_Tactical )
 	{
 		findCliffs( samples, ground, scale );
-		Plane *const planes[] = { &ground.grey, &ground.sand, &ground.level, &ground.water, &ground.waterWide, &ground.waterEdge, &trees, &bridge, &roads };
+		Plane *const planes[] = { &ground.level, &ground.water, &ground.waterWide, &ground.waterEdge, &trees, &bridge, &roads };
 		for( size_t p = 0; p < ARRAY_SIZE( planes ); ++p )
 		{
 			enlarge( *planes[ p ], width, height, scale );
