@@ -81,6 +81,8 @@ static HMODULE st_DebugDLL;
 #include "Common/MapObject.h"
 #include "WW3D2/assetmgr.h"
 
+#include <Utility/algorithm_adapter.h>
+
 static void _addUpdatedParticleSystem( AsciiString particleSystemName );
 static void _appendAllParticleSystems();
 static void _appendAllThingTemplates();
@@ -6909,7 +6911,7 @@ void ScriptEngine::refreshBreeze()
 	m_breezeInfo.m_directionVec.y = Cos(m_breezeInfo.m_direction);
 	m_breezeInfo.m_intensity = TheGlobalData->m_treeSwayAngle;
 	m_breezeInfo.m_lean = TheGlobalData->m_treeSwayLean;
-	m_breezeInfo.m_breezePeriod = (Short)clamp<UnsignedInt>(1, TheGlobalData->m_treeSwayTime, 32767);
+	m_breezeInfo.m_breezePeriod = (Short)std::clamp<UnsignedInt>(TheGlobalData->m_treeSwayTime, 1, 32767);
 	m_breezeInfo.m_randomness = TheGlobalData->m_treeSwayRandomness;
 }
 

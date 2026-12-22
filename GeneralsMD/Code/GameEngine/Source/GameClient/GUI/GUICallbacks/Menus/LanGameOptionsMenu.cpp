@@ -1049,7 +1049,7 @@ static void commitLanMaxCameraHeight()
 	{
 		AsciiString text;
 		text.translate(GadgetTextEntryGetText(textEntryMaxCameraHeight));
-		value = clamp((Int)OptionPreferences::MaxCameraHeightMin, atoi(text.str()), (Int)OptionPreferences::MaxCameraHeightMax);
+		value = std::clamp(atoi(text.str()), (Int)OptionPreferences::MaxCameraHeightMin, (Int)OptionPreferences::MaxCameraHeightMax);
 	}
 	showLanMaxCameraHeight(value, TRUE);
 

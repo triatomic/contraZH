@@ -2572,7 +2572,7 @@ WindowMsgHandledType shaderPanelInput(GameWindow *window, UnsignedInt msg, Windo
 		{
 			const ShaderDebugValue &option = ShaderDebugValues[(y - SHADER_PANEL_VALUE_TOP) / SHADER_PANEL_ROW_HEIGHT];
 			Real &value = TheWritableGlobalData->*option.field;
-			value = clamp(option.minimum, value + (x < SHADER_PANEL_WIDTH - 36 ? -option.step : option.step), option.maximum);
+			value = clampLowFirst(value + (x < SHADER_PANEL_WIDTH - 36 ? -option.step : option.step), option.minimum, option.maximum);
 		}
 	}
 	// The window manager closes dropdowns when a parent consumes their hover events.

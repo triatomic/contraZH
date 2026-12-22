@@ -1100,7 +1100,7 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 			step = true;
 		}
 
-		m_logicFrameProgress = clamp(0.0f, m_logicTimeAccumulator / targetFrameTime, 1.0f);
+		m_logicFrameProgress = std::clamp(m_logicTimeAccumulator / targetFrameTime, 0.0f, 1.0f);
 		return step;
 	}
 }
@@ -1148,7 +1148,7 @@ Bool GameEngine::canUpdateGameLogicFromBacklog()
 				// The drawn frame blends towards the last frame the catch-up runs.
 				if (m_logicDecoupled)
 				{
-					m_logicFrameProgress = clamp(0.0f, m_logicTimeAccumulator / targetFrameTime, 1.0f);
+					m_logicFrameProgress = std::clamp(m_logicTimeAccumulator / targetFrameTime, 0.0f, 1.0f);
 				}
 			}
 		}

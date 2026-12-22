@@ -74,6 +74,8 @@
 #include "WW3D2/vramtracker.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 
+#include <Utility/algorithm_adapter.h>
+
 #define MIPMAP_BUMP_TEXTURE
 
 // DEFINES ////////////////////////////////////////////////////////////////////////////////////////
@@ -3870,7 +3872,7 @@ void WaterRenderObjClass::update()
 	const Int animationFps = TheWaterTransparency->m_waterAnimationFps;
 	if (animationFps > 0)
 	{
-		const Real interval = 1.0f / (Real)clamp(animationFps, 30, 60);
+		const Real interval = 1.0f / (Real)std::clamp(animationFps, 30, 60);
 		m_animationPendingStep += timeScale;
 		m_animationPendingTime += TheFramePacer->getUpdateTime();
 		if (m_animationPendingTime < interval)

@@ -260,7 +260,7 @@ static void show( Int index )
 	{
 		return;
 	}
-	index = clamp( 0, index, s_tabCount - 1 );
+	index = clampLowFirst( index, 0, s_tabCount - 1 );
 	if( s_tabs[index].page == nullptr )
 	{
 		return;

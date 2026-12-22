@@ -35,6 +35,8 @@
 #include "GameClient/Keyboard.h"
 #include "GameClient/KeyDefs.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 // PUBLIC DATA ////////////////////////////////////////////////////////////////////////////////////
 Keyboard *TheKeyboard = nullptr;
@@ -347,11 +349,11 @@ void Keyboard::readRepeatTiming()
 	int speed = 0;
 	if( SystemParametersInfo( SPI_GETKEYBOARDDELAY, 0, &delay, 0 ) )
 	{
-		m_repeatDelayMsec = 250 * (clamp( 0, delay, 3 ) + 1);
+		m_repeatDelayMsec = 250 * (std::clamp( delay, 0, 3 ) + 1);
 	}
 	if( SystemParametersInfo( SPI_GETKEYBOARDSPEED, 0, &speed, 0 ) )
 	{
-		m_repeatIntervalMsec = (UnsignedInt)(1000.0f / (2.5f + clamp( 0, speed, 31 ) * (27.5f / 31.0f)));
+		m_repeatIntervalMsec = (UnsignedInt)(1000.0f / (2.5f + std::clamp( speed, 0, 31 ) * (27.5f / 31.0f)));
 	}
 }
 

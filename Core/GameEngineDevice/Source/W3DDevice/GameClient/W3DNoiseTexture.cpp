@@ -32,6 +32,8 @@
 #include <math.h>
 #include <vector>
 
+#include <Utility/algorithm_adapter.h>
+
 static UnsignedInt Hash_Lattice(Int x, Int y, Int seed)
 {
 	UnsignedInt h = (UnsignedInt)x * 374761393u + (UnsignedInt)y * 668265263u + (UnsignedInt)seed * 2246822519u;
@@ -130,7 +132,7 @@ void W3DNoiseTexture::buildLayer(Real *field, Int size, Int cells, Int octaves, 
 
 UnsignedInt W3DNoiseTexture::toByte(Real value)
 {
-	return (UnsignedInt)(clamp(0.0f, value, 1.0f) * 255.0f + 0.5f);
+	return (UnsignedInt)(std::clamp(value, 0.0f, 1.0f) * 255.0f + 0.5f);
 }
 
 TextureClass *W3DNoiseTexture::wrapTexture(IDirect3DTexture8 *texture)

@@ -6225,7 +6225,7 @@ void Object::notifyJammingDamage( Real amount )
 		Real maxHealth = body->getMaxHealth();
 		Real intensity = 0.0f;
 		if( maxHealth > 0.0f )
-			intensity = clamp( 0.0f, body->getCurrentJammingDamageAmount() / maxHealth, 1.0f );
+			intensity = std::clamp( body->getCurrentJammingDamageAmount() / maxHealth, 0.0f, 1.0f );
 
 		draw->setJammingOverlayIntensity( intensity );
 	}
@@ -6244,7 +6244,7 @@ void Object::notifyFrozenDamage( Real amount )
 		Real maxHealth = body->getMaxHealth();
 		Real intensity = 0.0f;
 		if( maxHealth > 0.0f )
-			intensity = clamp( 0.0f, body->getCurrentFrozenDamageAmount() / maxHealth, 1.0f );
+			intensity = std::clamp( body->getCurrentFrozenDamageAmount() / maxHealth, 0.0f, 1.0f );
 
 		draw->setFrozenOverlayIntensity( intensity );
 	}

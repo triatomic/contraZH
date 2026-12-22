@@ -2795,7 +2795,7 @@ TextureClass *WorldHeightMap::getStochasticTexture(Real plainExponent)
 				UnsignedByte strength, seed, rate;
 				getStochastic(min(i, m_width - 1), y, strength, seed, rate);
 				const Real exponent = (strength != 0) ? STOCHASTIC_MAX_EXPONENT - (STOCHASTIC_MAX_EXPONENT - 1.0f) * rate / 255.0f : plainExponent;
-				const UnsignedInt blue = (UnsignedInt)clamp(0.0f, exponent / STOCHASTIC_MAX_EXPONENT * 255.0f + 0.5f, 255.0f);
+				const UnsignedInt blue = (UnsignedInt)std::clamp(exponent / STOCHASTIC_MAX_EXPONENT * 255.0f + 0.5f, 0.0f, 255.0f);
 				row[i] = ((UnsignedInt)strength << 16) | ((UnsignedInt)seed << 8) | blue;
 			}
 		}
@@ -2813,7 +2813,7 @@ TextureClass *WorldHeightMap::getStochasticTexture(Real plainExponent)
 
 static UnsignedInt Glint_Byte(Real value, Real scale)
 {
-	return (UnsignedInt)clamp(0.0f, value / scale * 255.0f + 0.5f, 255.0f);
+	return (UnsignedInt)std::clamp(value / scale * 255.0f + 0.5f, 0.0f, 255.0f);
 }
 
 // Red holds each texture's strength and green its gloss, over the scales, across every slot of its block.
@@ -3042,8 +3042,8 @@ WorldHeightMap::DrawArea WorldHeightMap::createDrawArea(Int xOrg, Int yOrg)
 	DrawArea area;
 	area.sizeX = std::min(m_drawWidthX, m_width);
 	area.sizeY = std::min(m_drawHeightY, m_height);
-	area.originX = clamp(0, xOrg, m_width - area.sizeX);
-	area.originY = clamp(0, yOrg, m_height - area.sizeY);
+	area.originX = std::clamp(xOrg, 0, m_width - area.sizeX);
+	area.originY = std::clamp(yOrg, 0, m_height - area.sizeY);
 
 	return area;
 }

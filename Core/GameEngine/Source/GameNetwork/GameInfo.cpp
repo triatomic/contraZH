@@ -46,6 +46,8 @@
 #include "GameNetwork/LANAPICallbacks.h"	// for testing packet size
 #include "WWLib/strtok_r.h"
 #include "ICU/utf8.h"
+
+#include <Utility/algorithm_adapter.h>
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
 #include "GameNetwork/GenOnline/GenOnlineGameplayFixes.h"
@@ -1560,7 +1562,7 @@ Bool ParseAsciiStringToGameInfo(GameInfo *game, AsciiString options)
       maxCameraHeight = atoi( val.str() );
       if (maxCameraHeight != 0)
       {
-        maxCameraHeight = clamp( (Int)OptionPreferences::MaxCameraHeightMin, maxCameraHeight, (Int)OptionPreferences::MaxCameraHeightMax );
+        maxCameraHeight = std::clamp( maxCameraHeight, (Int)OptionPreferences::MaxCameraHeightMin, (Int)OptionPreferences::MaxCameraHeightMax );
       }
     }
     else if (key.compare("O") == 0 )

@@ -541,7 +541,7 @@ void W3DRadar::drawEventRings( const RadarEvent &event, Int pixelX, Int pixelY, 
 	Real fade = 1.0f;
 	if( currentFrame > event.fadeFrame && event.dieFrame > event.fadeFrame )
 	{
-		fade = clamp( 0.0f, 1.0f - (Real)(currentFrame - event.fadeFrame) / (Real)(event.dieFrame - event.fadeFrame), 1.0f );
+		fade = std::clamp( 1.0f - (Real)(currentFrame - event.fadeFrame) / (Real)(event.dieFrame - event.fadeFrame), 0.0f, 1.0f );
 	}
 
 	const Int red = (event.color1.red + event.color2.red) / 2;
@@ -1164,8 +1164,8 @@ void W3DRadar::getTerrainTone( RGBColor *color, Real manMadeFraction, Real sandF
 	const RGBColor sandTone = { 0.66f, 0.56f, 0.36f };			///< tan for desert sand
 	const RGBColor structureTone = { 0.72f, 0.73f, 0.72f };	///< pale grey for rock and concrete
 
-	manMadeFraction = clamp( 0.0f, manMadeFraction, 1.0f );
-	sandFraction = clamp( 0.0f, sandFraction, 1.0f - manMadeFraction );
+	manMadeFraction = std::clamp( manMadeFraction, 0.0f, 1.0f );
+	sandFraction = clampLowFirst( sandFraction, 0.0f, 1.0f - manMadeFraction );
 
 	color->red = groundTone.red + (structureTone.red - groundTone.red) * manMadeFraction
 														 + (sandTone.red - groundTone.red) * sandFraction;

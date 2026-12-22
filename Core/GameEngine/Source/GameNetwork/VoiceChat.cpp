@@ -2,6 +2,8 @@
 
 #include "GameNetwork/VoiceChat.h"
 
+#include <Utility/algorithm_adapter.h>
+
 VoiceChat *TheVoiceChat = nullptr;
 
 #if defined(RTS_VOICE_CHAT) && RTS_ZEROHOUR
@@ -666,7 +668,7 @@ static void playTestFrame(VoiceChatState &s, const UnsignedByte *payload, Int le
 	const Int volume = s.receivePercent;
 	for (Int k = 0; k < FRAME_SAMPLES; ++k)
 	{
-		pcm[k] = (Short)clamp(-32768, pcm[k] * volume / 100, 32767);
+		pcm[k] = (Short)std::clamp(pcm[k] * volume / 100, -32768, 32767);
 	}
 	writePlayFrame(s, pcm);
 }
@@ -678,14 +680,14 @@ static void sendCapturedFrame(VoiceChatState &s, Short *pcm, Bool openMic, Bool 
 	{
 		if (gain != 100)
 		{
-			pcm[i] = (Short)clamp(-32768, pcm[i] * gain / 100, 32767);
+			pcm[i] = (Short)std::clamp(pcm[i] * gain / 100, -32768, 32767);
 		}
 	}
 	const Real rms = frameRms(pcm);
 
 	// The meter covers the 60 dB below full scale and falls slowly, so short peaks stay readable.
 	const Real decibels = rms > 1.0f ? 20.0f * log10f(rms / 32768.0f) : -100.0f;
-	const Int level = (Int)(clamp(0.0f, (decibels + 60.0f) / 60.0f, 1.0f) * (Real)LEVEL_FULL);
+	const Int level = (Int)(std::clamp((decibels + 60.0f) / 60.0f, 0.0f, 1.0f) * (Real)LEVEL_FULL);
 	InterlockedExchange(&s.micLevel, max(level, (Int)s.micLevel - LEVEL_FALL));
 
 	if (test)
@@ -894,7 +896,7 @@ static void updatePlayback(VoiceChatState &s, UnsignedInt now)
 		const Int volume = s.receivePercent;
 		for (Int k = 0; k < FRAME_SAMPLES; ++k)
 		{
-			out[k] = (Short)clamp(-32768, mix[k] * volume / 100, 32767);
+			out[k] = (Short)std::clamp(mix[k] * volume / 100, -32768, 32767);
 		}
 		writePlayFrame(s, out);
 		++queued;
@@ -1533,8 +1535,8 @@ void VoiceChat::onPacket(VoicePeerID sender, const UnsignedByte *data, Int len)
 void VoiceChat::setLevels(Int receivePercent, Int transmitPercent, Bool micBoost)
 {
 	VoiceChatState &s = *m_state;
-	InterlockedExchange(&s.receivePercent, clamp(0, receivePercent, 200));
-	InterlockedExchange(&s.transmitPercent, clamp(0, transmitPercent, 200) * (micBoost ? MIC_BOOST : 1));
+	InterlockedExchange(&s.receivePercent, std::clamp(receivePercent, 0, 200));
+	InterlockedExchange(&s.transmitPercent, std::clamp(transmitPercent, 0, 200) * (micBoost ? MIC_BOOST : 1));
 }
 
 void VoiceChat::reloadLevels()

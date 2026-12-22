@@ -868,10 +868,10 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 			if (premultipliedAlpha)
 			{
 				// clamped first, as the vertex colour is clamped before the fixed-function blend weighs it by alpha
-				const Real alpha = clamp(0.0f, RGBAArray[pointCount].W, 1.0f);
-				RGBAArray[pointCount].X = clamp(0.0f, RGBAArray[pointCount].X, 1.0f) * alpha;
-				RGBAArray[pointCount].Y = clamp(0.0f, RGBAArray[pointCount].Y, 1.0f) * alpha;
-				RGBAArray[pointCount].Z = clamp(0.0f, RGBAArray[pointCount].Z, 1.0f) * alpha;
+				const Real alpha = std::clamp(RGBAArray[pointCount].W, 0.0f, 1.0f);
+				RGBAArray[pointCount].X = std::clamp(RGBAArray[pointCount].X, 0.0f, 1.0f) * alpha;
+				RGBAArray[pointCount].Y = std::clamp(RGBAArray[pointCount].Y, 0.0f, 1.0f) * alpha;
+				RGBAArray[pointCount].Z = std::clamp(RGBAArray[pointCount].Z, 0.0f, 1.0f) * alpha;
 			}
 			else if (premultipliedAdditive)
 			{

@@ -386,7 +386,7 @@ void W3DView::buildCameraPosition( Vector3& sourcePos, Vector3& targetPos )
 	// set position of camera itself
 	if (m_useRealZoomCam) //WST 10/10/2002 Real Zoom using FOV
 	{
-		Real cappedZoom = clamp(MIN_CAPPED_ZOOM, zoom, 1.0f);
+		Real cappedZoom = std::clamp(zoom, MIN_CAPPED_ZOOM, 1.0f);
 		m_FOV = DEG_TO_RADF(50.0f) * cappedZoom * cappedZoom;
 	}
 	else
@@ -439,7 +439,7 @@ void W3DView::buildCameraPosition( Vector3& sourcePos, Vector3& targetPos )
 
 		if (!TheDisplay->isLetterBoxed())
 		{
-			Real cappedZoom = clamp(MIN_CAPPED_ZOOM, zoom, 1.0f);
+			Real cappedZoom = std::clamp(zoom, MIN_CAPPED_ZOOM, 1.0f);
 			sourcePos.Z = sourcePos.Z * (0.5f + cappedZoom * 0.5f); // move camera down physically
 			pitchAdjust = cappedZoom; // adjust camera to pitch up
 		}
@@ -718,8 +718,8 @@ void W3DView::clipCameraIntoAreaConstraints()
 {
 	constexpr const Real eps = 0.1f;
 	Coord2D pos = getPosition2D();
-	pos.x = clamp(m_cameraAreaConstraints.lo.x + eps, pos.x, m_cameraAreaConstraints.hi.x - eps);
-	pos.y = clamp(m_cameraAreaConstraints.lo.y + eps, pos.y, m_cameraAreaConstraints.hi.y - eps);
+	pos.x = clampLowFirst(pos.x, m_cameraAreaConstraints.lo.x + eps, m_cameraAreaConstraints.hi.x - eps);
+	pos.y = clampLowFirst(pos.y, m_cameraAreaConstraints.lo.y + eps, m_cameraAreaConstraints.hi.y - eps);
 	setPosition2D(pos);
 }
 
@@ -1622,7 +1622,7 @@ void W3DView::update()
 			m_pos.y = ridePos->y;
 			m_pos.z = ridePos->z + rideObj->getGeometryInfo().getMaxHeightAbovePosition() + 2.0f;
 			m_angle = DEG_TO_RADF(90.0f) - rideObj->getOrientation() + m_perspYawOffset;
-			m_pitch = clamp(DEG_TO_RADF(-89.0f), m_perspPitchOffset, DEG_TO_RADF(89.0f));
+			m_pitch = std::clamp(m_perspPitchOffset, DEG_TO_RADF(-89.0f), DEG_TO_RADF(89.0f));
 
 			// The ridden model would fill the view from inside; hide it, but never one the game
 			// itself is hiding, and put it back the moment the mode ends.
@@ -2533,7 +2533,7 @@ void W3DView::cycleCameraMode( ObjectID focusCandidate )
 		{
 			m_angle = atan2(cameraDir.x, cameraDir.y);
 		}
-		m_pitch = clamp(DEG_TO_RADF(-89.0f), atan2(-cameraDir.z, horizontalDir), DEG_TO_RADF(89.0f));
+		m_pitch = std::clamp(atan2(-cameraDir.z, horizontalDir), DEG_TO_RADF(-89.0f), DEG_TO_RADF(89.0f));
 
 		// The pivot machinery must not fight the free camera: no zoom driven height, no terrain
 		// height adjustment, no scripted camera motion left running.
@@ -2614,7 +2614,7 @@ void W3DView::cycleCameraMode( ObjectID focusCandidate )
 			// this starts the camera directly behind the object, facing the way it faces.
 			m_focusYaw = DEG_TO_RADF(90.0f) - focusObj->getOrientation();
 			m_focusPitch = DEG_TO_RADF(20.0f);
-			m_focusDistance = clamp(35.0f, focusObj->getGeometryInfo().getBoundingSphereRadius() * 4.5f, 200.0f);
+			m_focusDistance = std::clamp(focusObj->getGeometryInfo().getBoundingSphereRadius() * 4.5f, 35.0f, 200.0f);
 			m_focusOffset.x = 0.0f;
 			m_focusOffset.y = 0.0f;
 			m_cameraCheatMode = CAMERA_CHEAT_FOCUS;
@@ -2698,7 +2698,7 @@ void W3DView::cameraCheatZoomBy( Real spin )
 
 	// A proportional step feels even across the whole range: fine when close, fast when far.
 	const Real step = max(5.0f, m_focusDistance * 0.15f);
-	m_focusDistance = clamp(10.0f, m_focusDistance - spin * step, 400.0f);
+	m_focusDistance = std::clamp(m_focusDistance - spin * step, 10.0f, 400.0f);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2771,11 +2771,11 @@ void W3DView::updateCameraCheatMouseLook( Real *yaw, Real *pitch )
 					// stay out of the frequent gestures; intensity, the rare one, takes Ctrl.
 					if (ctrlHeld)
 					{
-						m_sunIntensity = clamp(0.05f, m_sunIntensity * (1.0f - dy * 0.0015f * accelY * sunRate), 3.0f);
+						m_sunIntensity = std::clamp(m_sunIntensity * (1.0f - dy * 0.0015f * accelY * sunRate), 0.05f, 3.0f);
 					}
 					else if (altHeld)
 					{
-						m_sunElevation = clamp(DEG_TO_RADF(5.0f), m_sunElevation - dy * 0.003f * accelY * sunRate, DEG_TO_RADF(90.0f));
+						m_sunElevation = std::clamp(m_sunElevation - dy * 0.003f * accelY * sunRate, DEG_TO_RADF(5.0f), DEG_TO_RADF(90.0f));
 					}
 					else
 					{
@@ -2795,25 +2795,24 @@ void W3DView::updateCameraCheatMouseLook( Real *yaw, Real *pitch )
 					// Dolly zoom, the vertigo shot: the field of view drags while the spring arm
 					// compensates, keeping the chased object the same size on screen.
 					const Real oldFOV = m_FOV;
-					m_FOV = clamp(DEG_TO_RADF(10.0f), m_FOV + dy * 0.002f, DEG_TO_RADF(120.0f));
-					m_focusDistance = clamp(10.0f,
-							m_focusDistance * tan(oldFOV * 0.5f) / tan(m_FOV * 0.5f), 400.0f);
+					m_FOV = std::clamp(m_FOV + dy * 0.002f, DEG_TO_RADF(10.0f), DEG_TO_RADF(120.0f));
+					m_focusDistance = std::clamp(m_focusDistance * tan(oldFOV * 0.5f) / tan(m_FOV * 0.5f), 10.0f, 400.0f);
 				}
 				else if (altHeld && m_cameraCheatMode == CAMERA_CHEAT_ORTHO)
 				{
 					// Ortho has no field of view; Alt scales the view volume instead. Down widens.
-					m_orthoViewHeight = clamp(20.0f, m_orthoViewHeight * (1.0f + dy * 0.002f), 4000.0f);
+					m_orthoViewHeight = std::clamp(m_orthoViewHeight * (1.0f + dy * 0.002f), 20.0f, 4000.0f);
 				}
 				else if (altHeld)
 				{
 					// 3ds Max style: Alt with the right button drags the field of view. Down
 					// widens, up narrows.
-					m_FOV = clamp(DEG_TO_RADF(10.0f), m_FOV + dy * 0.002f, DEG_TO_RADF(120.0f));
+					m_FOV = std::clamp(m_FOV + dy * 0.002f, DEG_TO_RADF(10.0f), DEG_TO_RADF(120.0f));
 				}
 				else if (ctrlHeld)
 				{
 					// Ctrl with the right button banks the camera, a dutch angle.
-					m_camCheatRoll = clamp(DEG_TO_RADF(-180.0f), m_camCheatRoll + dx * 0.003f, DEG_TO_RADF(180.0f));
+					m_camCheatRoll = std::clamp(m_camCheatRoll + dx * 0.003f, DEG_TO_RADF(-180.0f), DEG_TO_RADF(180.0f));
 				}
 				else
 				{
@@ -2822,7 +2821,7 @@ void W3DView::updateCameraCheatMouseLook( Real *yaw, Real *pitch )
 					*pitch += dy * rotateSpeed;
 
 					// Clamp pitch to avoid gimbal flip. Negative looks up, positive looks down.
-					*pitch = clamp(DEG_TO_RADF(-89.0f), *pitch, DEG_TO_RADF(89.0f));
+					*pitch = std::clamp(*pitch, DEG_TO_RADF(-89.0f), DEG_TO_RADF(89.0f));
 				}
 
 				// Lock the cursor back to the centre so it never reaches the screen edges.
@@ -2886,11 +2885,11 @@ void W3DView::updateCameraCheatSharedInput()
 			}
 			if (pressed & 4)
 			{
-				m_sunElevation = clamp(DEG_TO_RADF(5.0f), m_sunElevation + DEG_TO_RADF(5.0f), DEG_TO_RADF(90.0f));
+				m_sunElevation = std::clamp(m_sunElevation + DEG_TO_RADF(5.0f), DEG_TO_RADF(5.0f), DEG_TO_RADF(90.0f));
 			}
 			if (pressed & 8)
 			{
-				m_sunElevation = clamp(DEG_TO_RADF(5.0f), m_sunElevation - DEG_TO_RADF(5.0f), DEG_TO_RADF(90.0f));
+				m_sunElevation = std::clamp(m_sunElevation - DEG_TO_RADF(5.0f), DEG_TO_RADF(5.0f), DEG_TO_RADF(90.0f));
 			}
 			applyCheatSun();
 			showCheatSunReadout();
@@ -2919,7 +2918,7 @@ void W3DView::updateCameraCheatSharedInput()
 					m_focusObjectID = m_pickedFocusID;
 					m_focusYaw = DEG_TO_RADF(90.0f) - pickedObj->getOrientation();
 					m_focusPitch = DEG_TO_RADF(20.0f);
-					m_focusDistance = clamp(35.0f, pickedObj->getGeometryInfo().getBoundingSphereRadius() * 4.5f, 200.0f);
+					m_focusDistance = std::clamp(pickedObj->getGeometryInfo().getBoundingSphereRadius() * 4.5f, 35.0f, 200.0f);
 					m_focusOffset.x = 0.0f;
 					m_focusOffset.y = 0.0f;
 				}
@@ -2990,7 +2989,7 @@ void W3DView::grabCheatSunIfNeeded()
 	const Coord3D &p = tl.lightPos;
 	const Real horiz = sqrt(p.x * p.x + p.y * p.y);
 	m_sunAzimuth = (horiz > 0.0001f) ? (Real)atan2(p.x, p.y) : 0.0f;
-	m_sunElevation = clamp(DEG_TO_RADF(5.0f), (Real)atan2(-p.z, horiz), DEG_TO_RADF(90.0f));
+	m_sunElevation = std::clamp((Real)atan2(-p.z, horiz), DEG_TO_RADF(5.0f), DEG_TO_RADF(90.0f));
 	m_sunIntensity = 1.0f;
 	m_sunMoved = TRUE;
 }
@@ -3012,12 +3011,12 @@ void W3DView::applyCheatSun()
 	GlobalData::TerrainLighting &ol = TheWritableGlobalData->m_terrainObjectsLighting[tod][0];
 	tl.lightPos = dir;
 	ol.lightPos = dir;
-	tl.diffuse.red = clamp(0.0f, m_sunSavedTerrainDiffuse[0] * m_sunIntensity, 1.0f);
-	tl.diffuse.green = clamp(0.0f, m_sunSavedTerrainDiffuse[1] * m_sunIntensity, 1.0f);
-	tl.diffuse.blue = clamp(0.0f, m_sunSavedTerrainDiffuse[2] * m_sunIntensity, 1.0f);
-	ol.diffuse.red = clamp(0.0f, m_sunSavedObjectDiffuse[0] * m_sunIntensity, 1.0f);
-	ol.diffuse.green = clamp(0.0f, m_sunSavedObjectDiffuse[1] * m_sunIntensity, 1.0f);
-	ol.diffuse.blue = clamp(0.0f, m_sunSavedObjectDiffuse[2] * m_sunIntensity, 1.0f);
+	tl.diffuse.red = std::clamp(m_sunSavedTerrainDiffuse[0] * m_sunIntensity, 0.0f, 1.0f);
+	tl.diffuse.green = std::clamp(m_sunSavedTerrainDiffuse[1] * m_sunIntensity, 0.0f, 1.0f);
+	tl.diffuse.blue = std::clamp(m_sunSavedTerrainDiffuse[2] * m_sunIntensity, 0.0f, 1.0f);
+	ol.diffuse.red = std::clamp(m_sunSavedObjectDiffuse[0] * m_sunIntensity, 0.0f, 1.0f);
+	ol.diffuse.green = std::clamp(m_sunSavedObjectDiffuse[1] * m_sunIntensity, 0.0f, 1.0f);
+	ol.diffuse.blue = std::clamp(m_sunSavedObjectDiffuse[2] * m_sunIntensity, 0.0f, 1.0f);
 
 	TheDisplay->setTimeOfDay(tod);
 

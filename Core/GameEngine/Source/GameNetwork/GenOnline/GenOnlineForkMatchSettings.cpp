@@ -9,6 +9,8 @@
 #include "GameNetwork/GenOnline/GenOnlineDefines.h"
 #include "GameNetwork/Online/IOnlineGameHooks.h"
 
+#include <Utility/algorithm_adapter.h>
+
 class GenOnlineGame;
 extern GenOnlineGame* TheGenOnlineGame;
 
@@ -66,7 +68,7 @@ Int GenOnlineForkShownCameraHeight(Int lobbyHeight)
 Int GenOnlineForkLobbyCameraHeight(Int shownHeight)
 {
 	const Int height = (Int)(shownHeight / GenOnlineForkCameraAspectScale() + 0.5f);
-	return clamp(GENONLINE_MIN_LOBBY_CAMERA_ZOOM, height, GENONLINE_MAX_LOBBY_CAMERA_ZOOM);
+	return std::clamp(height, GENONLINE_MIN_LOBBY_CAMERA_ZOOM, GENONLINE_MAX_LOBBY_CAMERA_ZOOM);
 }
 
 void GenOnlineForkUpdateMatchSettings()

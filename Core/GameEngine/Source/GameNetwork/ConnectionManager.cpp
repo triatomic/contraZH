@@ -915,7 +915,7 @@ Bool ConnectionManager::acceptsRunAhead(Int runAhead) const {
 
 Int ConnectionManager::computeStartRunAhead(Real roundTripMs, Bool oneWay) const {
 	const Int runAhead = (Int)ceilf(estimateRunAheadMs(roundTripMs, m_networkSettings.send, m_networkSettings.input_delay, oneWay) * (Real)LOGICFRAMES_PER_SECOND / 1000.0f);
-	return clamp<Int>(getRunAheadFloor(), runAhead, getRunAheadCap());
+	return clampLowFirst<Int>(runAhead, getRunAheadFloor(), getRunAheadCap());
 }
 
 void ConnectionManager::applyStartRunAhead(Int oldRunAhead, Int newRunAhead) {
@@ -3263,7 +3263,7 @@ void ConnectionManager::updateRunAhead(Int oldRunAhead, Int frameRate, Bool didS
 			}
 
 			// TheSuperHackers @info this clamps the logic time scale fps in network games
-			minFps = clamp<Int>(MIN_LOGIC_FRAMES, minFps, TheNetwork->getFrameRate());
+			minFps = clampLowFirst<Int>(minFps, MIN_LOGIC_FRAMES, TheNetwork->getFrameRate());
 #endif
 			DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::updateRunAhead - minFps after adjustment is %d", minFps));
 
@@ -3297,9 +3297,9 @@ void ConnectionManager::updateRunAhead(Int oldRunAhead, Int frameRate, Bool didS
 			newRunAhead += repairFrames;
 #endif
 #if defined(GENONLINE)
-			newRunAhead = clamp<Int>(minRunAheadForClamp, newRunAhead, runAheadCap(m_networkSettings));
+			newRunAhead = clampLowFirst<Int>(newRunAhead, minRunAheadForClamp, runAheadCap(m_networkSettings));
 #else
-			newRunAhead = clamp<Int>(minRunAheadForClamp, newRunAhead, MAX_FRAMES_AHEAD / 2);
+			newRunAhead = clampLowFirst<Int>(newRunAhead, minRunAheadForClamp, MAX_FRAMES_AHEAD / 2);
 #endif
 
 #if defined(GENONLINE)
@@ -3509,7 +3509,7 @@ void ConnectionManager::updateRunAhead(Int oldRunAhead, Int frameRate, Bool didS
 			}
 
 			// TheSuperHackers @info this clamps the logic time scale fps in network games
-			minFps = clamp<Int>(MIN_LOGIC_FRAMES, minFps, TheGlobalData->m_framesPerSecondLimit);
+			minFps = clampLowFirst<Int>(minFps, MIN_LOGIC_FRAMES, TheGlobalData->m_framesPerSecondLimit);
 			DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("ConnectionManager::updateRunAhead - minFps after adjustment is %d", minFps));
 
 			// TheSuperHackers @bugfix Mauller 21/08/2025 calculate the runahead so it always follows the latency
@@ -3520,7 +3520,7 @@ void ConnectionManager::updateRunAhead(Int oldRunAhead, Int frameRate, Bool didS
 
 			// TheSuperHackers @info if the runahead goes below 3 logic frames it can start to introduce stutter
 			// We also limit the upper range of the runahead to prevent it getting out of hand
-			newRunAhead = clamp<Int>(MIN_RUNAHEAD, newRunAhead, MAX_FRAMES_AHEAD / 2);
+			newRunAhead = std::clamp(newRunAhead, MIN_RUNAHEAD, MAX_FRAMES_AHEAD / 2);
 
 			// Too little run ahead stalls everyone while too much only adds delay, so lower it only once the ping has stayed down
 			if (newRunAhead < oldRunAhead && m_lastRunAheadUpdateTime != 0)
@@ -3988,7 +3988,7 @@ Int ConnectionManager::decideControllerRunAhead(Int oldRunAhead, Int formulaRunA
 		m_ctlLastSpikeSizeMs = d.spikeSizeMs;
 		m_ctlLastInSpike = d.inSpike;
 	}
-	newRunAhead = clamp<Int>(floorRunAhead, newRunAhead, runAheadCap(m_networkSettings));
+	newRunAhead = clampLowFirst<Int>(newRunAhead, floorRunAhead, runAheadCap(m_networkSettings));
 	newRunAhead = std::max<Int>(floorRunAhead, RunAheadStepToCeiling(oldRunAhead, newRunAhead, cap));
 	m_ctlLastReason = reasonCode;
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[CONTROLLER] R %d->%d reason=%s need=%d minS=%d pair=%d-%d late=%d stallms=%d",

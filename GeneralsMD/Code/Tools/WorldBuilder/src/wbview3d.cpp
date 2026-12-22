@@ -608,7 +608,7 @@ void WbView3d::setObjTracking(MapObject *pMapObj,  Coord3D pos, Real angle, Bool
 				float bridgeLenSq = bridgeVec.X * bridgeVec.X + bridgeVec.Y * bridgeVec.Y;
 				float t = (bridgeLenSq > 0.0001f) ? ((toObj.X * bridgeVec.X + toObj.Y * bridgeVec.Y) / bridgeLenSq) : 0.0f;
 
-				Vector3 closestPt = pt1 + bridgeVec * clamp(t, 0.0f, 1.0f);
+				Vector3 closestPt = pt1 + bridgeVec * std::clamp(t, 0.0f, 1.0f);
 				Vector3 delta = Vector3(pos.x, pos.y, 0) - closestPt;
 				float distSq = delta.X * delta.X + delta.Y * delta.Y;
 

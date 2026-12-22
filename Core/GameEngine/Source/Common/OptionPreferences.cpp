@@ -46,6 +46,7 @@
 #include "GameLogic/ScriptEngine.h"
 
 #include "GameNetwork/IPEnumeration.h"
+#include <Utility/algorithm_adapter.h>
 
 OptionPreferences::OptionPreferences()
 {
@@ -75,7 +76,7 @@ WW3D::MultiSampleModeEnum OptionPreferences::getAntiAliasing() const
 		return WW3D::MULTISAMPLE_MODE_NONE;
 
 	WW3D::MultiSampleModeEnum level = (WW3D::MultiSampleModeEnum)atoi(it->second.str());
-	level = clamp(WW3D::MULTISAMPLE_MODE_NONE, level, WW3D::MULTISAMPLE_MODE_8X);
+	level = std::clamp(level, WW3D::MULTISAMPLE_MODE_NONE, WW3D::MULTISAMPLE_MODE_8X);
 	level = highestBit(level);
 
 	return level;
@@ -116,7 +117,7 @@ TextureFilterClass::AnisotropicFilterMode OptionPreferences::getTextureAnisotrop
 		return TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_8X;
 
 	TextureFilterClass::AnisotropicFilterMode level = (TextureFilterClass::AnisotropicFilterMode)atoi(it->second.str());
-	level = clamp(TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, level, TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X);
+	level = std::clamp(level, TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X);
 	level = highestBit(level);
 
 	return level;
@@ -434,18 +435,18 @@ Bool OptionPreferences::getBloomEnabled(void) const
 Real OptionPreferences::getBloomStrength(void) const
 {
 	const Real strength = getReal("BloomStrength", 0.5f);
-	return clamp(0.0f, strength, 1.0f);
+	return std::clamp(strength, 0.0f, 1.0f);
 }
 
 #if defined(RTS_ZEROHOUR)
 Real OptionPreferences::getBloomThreshold(void) const
 {
-	return clamp(0.0f, getReal("BloomThreshold", 0.25f), 1.0f);
+	return std::clamp(getReal("BloomThreshold", 0.25f), 0.0f, 1.0f);
 }
 
 Real OptionPreferences::getBloomSize(void) const
 {
-	return clamp(0.25f, getReal("BloomSize", 1.0f), 4.0f);
+	return std::clamp(getReal("BloomSize", 1.0f), 0.25f, 4.0f);
 }
 
 #endif
@@ -836,13 +837,13 @@ VoiceIndicatorMode OptionPreferences::getVoiceIndicatorMode(void) const
 // Options.ini: VoiceChatVolume = 0 to 200, the playback level of the other players in percent.
 Int OptionPreferences::getVoiceChatVolume(void) const
 {
-	return clamp(0, getInt("VoiceChatVolume", 100), 200);
+	return std::clamp(getInt("VoiceChatVolume", 100), 0, 200);
 }
 
 // Options.ini: VoiceChatMicGain = 0 to 200, the microphone level in percent.
 Int OptionPreferences::getVoiceChatMicGain(void) const
 {
-	return clamp(0, getInt("VoiceChatMicGain", 100), 200);
+	return std::clamp(getInt("VoiceChatMicGain", 100), 0, 200);
 }
 
 // Options.ini: VoiceMicBoost = Yes triples the microphone level.
@@ -1008,7 +1009,7 @@ Int OptionPreferences::getJpegQuality() const
 	// TheSuperHackers @info bobtista 14/07/2026 Clamp the quality to 50-95: above 95 the file
 	// size increases significantly with no visible benefit, below 50 the image degrades visibly.
 	const Int quality = atoi(it->second.str());
-	return clamp(50, quality, 95);
+	return std::clamp(quality, 50, 95);
 }
 
 Real OptionPreferences::getScrollFactor()
@@ -1044,7 +1045,7 @@ Real OptionPreferences::getMaxCameraHeight() const
 	{
 		return TheGlobalData->m_defaultMaxCameraHeight;
 	}
-	return (Real)clamp((Int)MaxCameraHeightMin, height, (Int)MaxCameraHeightMax);
+	return (Real)std::clamp(height, (Int)MaxCameraHeightMin, (Int)MaxCameraHeightMax);
 }
 
 Bool OptionPreferences::getDrawScrollAnchor()
@@ -1722,5 +1723,5 @@ Real OptionPreferences::getGameWindowTransitionSpeedMultiplier() const
 #endif
 
 	Real speed = (Real) atof(it->second.str());
-	return clamp(1.0f, speed, 1000.0f);
+	return std::clamp(speed, 1.0f, 1000.0f);
 }

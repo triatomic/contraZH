@@ -60,6 +60,8 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Weapon.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 // PUBLIC FUNCTIONS ///////////////////////////////////////////////////////////////////////////////
@@ -1105,7 +1107,7 @@ static Real calcLoadFactor( Real penalty, Real load )
 {
 	const Real MIN_LOAD_FACTOR = 0.01f;
 
-	return clamp( MIN_LOAD_FACTOR, 1.0f - penalty * load, 1.0f );
+	return std::clamp( 1.0f - penalty * load, MIN_LOAD_FACTOR, 1.0f );
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1140,7 +1142,7 @@ void OpenContain::recomputeLoadPenalty()
 				}
 			}
 
-			load = clamp( 0.0f, (Real)occupied / (Real)capacity, 1.0f );
+			load = std::clamp( (Real)occupied / (Real)capacity, 0.0f, 1.0f );
 		}
 	}
 
