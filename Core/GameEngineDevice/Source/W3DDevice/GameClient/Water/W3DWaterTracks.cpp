@@ -661,6 +661,12 @@ WaterTracksRenderSystem::~WaterTracksRenderSystem()
 
 	m_vertexMaterialClass=nullptr;
 
+	// The water object can own this system, and WorldBuilder deletes through the global.
+	if (TheWaterTracksRenderSystem == this)
+	{
+		TheWaterTracksRenderSystem = nullptr;
+	}
+
 }
 
 //=============================================================================
