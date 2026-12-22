@@ -1,2 +1,6 @@
+# vcpkg hashes the bytes of these, so other line endings rebuild every library.
+triplets/** text eol=crlf
+GenOnline/cmake/ports/** text eol=crlf
+
 # vcpkg applies these with git apply, which rejects CRLF patches.
 GenOnline/cmake/ports/**/*.patch -text
