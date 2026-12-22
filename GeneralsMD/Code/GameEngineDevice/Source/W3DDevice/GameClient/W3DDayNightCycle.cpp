@@ -180,7 +180,7 @@ namespace
 		void update();
 		void step();
 		void reset();
-		Bool getHour( Real *hour, Bool *isNight ) const;
+		Bool getHour( Real *hour, Bool *isNight, Bool *isForced ) const;
 
 		virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const override;
 
@@ -457,14 +457,16 @@ namespace
 	}
 
 	//-------------------------------------------------------------------------------------------------
-	Bool DayNightCycle::getHour( Real *hour, Bool *isNight ) const
+	Bool DayNightCycle::getHour( Real *hour, Bool *isNight, Bool *isForced ) const
 	{
 		if( !m_running )
 		{
 			return FALSE;
 		}
 		*hour = m_hour;
-		*isNight = TheGlobalData->m_timeOfDay == TIME_OF_DAY_NIGHT;
+		const TimeOfDay forced = TimeOfDayOverrideUpdate::getRunningTarget();
+		*isForced = forced != TIME_OF_DAY_INVALID || TheGlobalData->m_timeOfDay != m_timeOfDay;
+		*isNight = ( forced != TIME_OF_DAY_INVALID ? forced : TheGlobalData->m_timeOfDay ) == TIME_OF_DAY_NIGHT;
 		return TRUE;
 	}
 
@@ -657,7 +659,7 @@ void W3DDayNightCycleReset()
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool W3DDayNightCycleGetHour( Real *hour, Bool *isNight )
+Bool W3DDayNightCycleGetHour( Real *hour, Bool *isNight, Bool *isForced )
 {
-	return s_cycle.getHour( hour, isNight );
+	return s_cycle.getHour( hour, isNight, isForced );
 }

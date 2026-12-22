@@ -35,5 +35,5 @@ void W3DDayNightCycleStep();
 /// Puts the map's own lighting back and forgets the map.
 void W3DDayNightCycleReset();
 
-/// The hour of the running day, 0 to 24. Returns FALSE when the map has no moving day.
-Bool W3DDayNightCycleGetHour( Real *hour, Bool *isNight );
+/// The hour of the running day, 0 to 24, and whether it looks like night and a power forces that. Returns FALSE when the map has no moving day.
+Bool W3DDayNightCycleGetHour( Real *hour, Bool *isNight, Bool *isForced );

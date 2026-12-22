@@ -34,6 +34,7 @@
 #include "GameLogic/Module/TimeOfDayOverrideUpdate.h"
 
 std::vector<const TimeOfDayOverrideUpdate*> TimeOfDayOverrideUpdate::s_lightHolders;
+std::vector<const TimeOfDayOverrideUpdate*> TimeOfDayOverrideUpdate::s_created;
 
 //-------------------------------------------------------------------------------------------------
 TimeOfDayOverrideUpdate::TimeOfDayOverrideUpdate( Thing *thing, const ModuleData* moduleData ) : SpecialPowerUpdateModule( thing, moduleData )
@@ -49,6 +50,7 @@ TimeOfDayOverrideUpdate::TimeOfDayOverrideUpdate( Thing *thing, const ModuleData
 	// An object that brings the night with it has to wake once to do the switch.
 	if( getTimeOfDayOverrideUpdateModuleData()->m_activateOnCreate )
 	{
+		s_created.push_back( this );
 		setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
 	}
 	else
@@ -65,6 +67,8 @@ TimeOfDayOverrideUpdate::~TimeOfDayOverrideUpdate()
 	{
 		--TheWritableGlobalData->m_nightModelHolders;
 	}
+
+	s_created.erase( std::remove( s_created.begin(), s_created.end(), this ), s_created.end() );
 
 	stopLight();
 }
@@ -350,6 +354,13 @@ Real TimeOfDayOverrideUpdate::getStrongestLightWeight()
 		weight = __max( weight, (*it)->m_lightWeight );
 	}
 	return weight;
+}
+
+//-------------------------------------------------------------------------------------------------
+TimeOfDay TimeOfDayOverrideUpdate::getRunningTarget()
+{
+	const std::vector<const TimeOfDayOverrideUpdate*> &running = s_lightHolders.empty() ? s_created : s_lightHolders;
+	return running.empty() ? TIME_OF_DAY_INVALID : (TimeOfDay)running.front()->getTimeOfDayOverrideUpdateModuleData()->m_targetTimeOfDay;
 }
 
 //-------------------------------------------------------------------------------------------------

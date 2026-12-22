@@ -111,6 +111,9 @@ public:
 	/// Does an override hold the world at the current time of day? Walks every object.
 	static Bool isHoldingTimeOfDay();
 
+	/// The target of an override that dims the light or that an object brought, even to a map already there, else TIME_OF_DAY_INVALID.
+	static TimeOfDay getRunningTarget();
+
 private:
 
 	void activateOverride();
@@ -144,4 +147,5 @@ private:
 	Bool m_nightModels;							///< we hold the object models at their night look
 
 	static std::vector<const TimeOfDayOverrideUpdate*> s_lightHolders;
+	static std::vector<const TimeOfDayOverrideUpdate*> s_created;			///< living modules with ActivateOnCreate
 };

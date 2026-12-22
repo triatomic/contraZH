@@ -2063,7 +2063,8 @@ void W3DRadar::drawClock( Int pixelX, Int pixelY, Int width )
 #if RTS_ZEROHOUR
 	Real hour;
 	Bool isNight;
-	if( !W3DDayNightCycleGetHour( &hour, &isNight ) )
+	Bool isForced;
+	if( !W3DDayNightCycleGetHour( &hour, &isNight, &isForced ) )
 	{
 		return;
 	}
@@ -2107,7 +2108,8 @@ void W3DRadar::drawClock( Int pixelX, Int pixelY, Int width )
 
 	const Color iconColor = isNight ? GameMakeColor( 176, 200, 238, 235 ) : GameMakeColor( 255, 205, 96, 235 );
 	TheDisplay->drawImage( m_clockImages[ isNight ? RADAR_CLOCK_MOON : RADAR_CLOCK_SUN ], chipX, chipY, chipX + chipHeight, chipY + chipHeight, iconColor );
-	m_clockText->draw( chipX + chipHeight, chipY + 1, GameMakeColor( 214, 220, 226, 225 ), GameMakeColor( 0, 0, 0, 120 ) );
+	const Color textColor = isForced ? GameMakeColor( 0, 255, 255, 225 ) : GameMakeColor( 214, 220, 226, 225 );
+	m_clockText->draw( chipX + chipHeight, chipY + 1, textColor, GameMakeColor( 0, 0, 0, 120 ) );
 #endif
 }
 
