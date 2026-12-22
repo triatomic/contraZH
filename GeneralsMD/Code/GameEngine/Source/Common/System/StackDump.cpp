@@ -33,6 +33,8 @@
 
 #include "DbgHelpLoader.h"
 
+#include <tlhelp32.h>
+
 //*****************************************************************************
 //	Prototypes
 //*****************************************************************************
@@ -135,7 +137,10 @@ void StackDumpFromContext(DWORD_PTR eip,DWORD_PTR esp,DWORD_PTR ebp, void (*call
 //*****************************************************************************
 BOOL InitSymbolInfo()
 {
-	if (DbgHelpLoader::isLoaded())
+	// The minidumper can load the library first, without initializing the symbols.
+	static Bool symbolsInitialized = FALSE;
+
+	if (symbolsInitialized && DbgHelpLoader::isLoaded())
 		return TRUE;
 
 	if (DbgHelpLoader::isFailed())
@@ -166,16 +171,25 @@ BOOL InitSymbolInfo()
 	// append the current directory to build a search path for SymInit
 	::lstrcat(pathname, ";.;");
 
-	if(DbgHelp::SymInitialize(process, pathname, FALSE))
+	// The graphics driver can initialize the symbols first, and then only a call without the invade flag succeeds.
+	if (DbgHelp::SymInitialize(process, pathname, FALSE))
 	{
-		// regenerate the name of the app
-		::GetModuleFileName(nullptr, pathname, _MAX_PATH);
-		if(DbgHelp::SymLoadModule(process, nullptr, pathname, nullptr, 0, 0))
+		// The stack walk needs every module at its relocated address.
+		HANDLE snapshot = ::CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
+		if (snapshot != INVALID_HANDLE_VALUE)
 		{
-				//Load any other relevant modules (ie dlls) here
-				atexit(DbgHelpLoader::unload);
-				return TRUE;
+			MODULEENTRY32 module;
+			module.dwSize = sizeof(module);
+			for (BOOL found = ::Module32First(snapshot, &module); found; found = ::Module32Next(snapshot, &module))
+			{
+				DbgHelp::SymLoadModule(process, nullptr, module.szExePath, nullptr, (DWORD_PTR)module.modBaseAddr, module.modBaseSize);
+			}
+			::CloseHandle(snapshot);
 		}
+
+		atexit(DbgHelpLoader::unload);
+		symbolsInitialized = TRUE;
+		return TRUE;
 	}
 
 	DbgHelpLoader::unload();
