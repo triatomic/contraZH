@@ -114,7 +114,7 @@ public:
 	void Use(IUnknown * object)
 	{
 		RecentStruct & recent = Recent[((size_t)object >> 5) % RECENT_COUNT];
-		if (recent.Object == object && recent.Frame == Frame)
+		if (recent.Object == object && Frame - recent.Frame < RECENT_FRAMES)
 		{
 			return;
 		}
@@ -166,6 +166,9 @@ private:
 
 	// The thread is at most one frame behind, so an object unused for longer is in no recorded call.
 	static const unsigned UNUSED_FRAMES = 30;
+
+	// A noted use counts for this many frames, which must stay well below the release age.
+	static const unsigned RECENT_FRAMES = 15;
 	enum { RECENT_COUNT = 1024 };
 
 	std::unordered_map<IUnknown *, unsigned> Objects;

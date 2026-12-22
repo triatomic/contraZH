@@ -20,7 +20,8 @@
 //
 // A tiny persistent fork-join thread pool for data-parallel loops in the
 // WorldBuilder tool and the game (currently the minimap terrain resample, the
-// particle integration and culling, and the skeleton updates; the viewport
+// particle integration and culling, the skeleton updates, the emissive lights
+// and the map-wide object searches; the viewport
 // label prepass used it too until measurement showed its win was ~0.2ms
 // against an 11-21ms serial DrawText emit, so it went back to serial -- see
 // wbview3d.cpp drawLabels). NOT a general task system: parallelFor() splits a

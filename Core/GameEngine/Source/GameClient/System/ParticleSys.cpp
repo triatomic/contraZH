@@ -3824,6 +3824,7 @@ ParticleSystemManager::ParticleSystemManager()
 	m_particleCount = 0;
 	m_fieldParticleCount = 0;
 	m_particleSystemCount = 0;
+	m_systemArrayChanged = TRUE;
 
 	for( Int i = 0; i < NUM_PARTICLE_PRIORITIES; ++i )
 	{
@@ -4132,15 +4133,25 @@ void ParticleSystemManager::completeLogicFrameDrawUpdate()
 }
 
 // ------------------------------------------------------------------------------------------------
+const std::vector<ParticleSystem *> &ParticleSystemManager::getParticleSystemArray()
+{
+	if (m_systemArrayChanged)
+	{
+		m_systemArrayChanged = FALSE;
+		m_systemArray.assign(m_allParticleSystemList.begin(), m_allParticleSystemList.end());
+	}
+	return m_systemArray;
+}
+
+// ------------------------------------------------------------------------------------------------
 void ParticleSystemManager::drawSystems(Real timeScale)
 {
 	DEBUG_ASSERTCRASH(timeScale > 0.0f, ("ParticleSystemManager::drawSystems: timeScale %f is not greater than zero", timeScale));
 
-	static std::vector<ParticleSystem *> systems;
-	systems.assign(m_allParticleSystemList.begin(), m_allParticleSystemList.end());
+	const std::vector<ParticleSystem *> &systems = getParticleSystemArray();
 
 	// A system moves only its own particles and reads the rest of the game.
-	WBParallel::parallelFor(0, (Int)systems.size(), [timeScale](int begin, int end)
+	WBParallel::parallelFor(0, (Int)systems.size(), [timeScale, &systems](int begin, int end)
 	{
 		for (Int i = begin; i < end; ++i)
 		{
@@ -4364,6 +4375,7 @@ void ParticleSystemManager::friend_addParticleSystem( ParticleSystem *particleSy
 {
 	DEBUG_ASSERTCRASH(particleSystemToAdd != nullptr, ("ParticleSystemManager::friend_addParticleSystem: ParticleSystem is null"));
 	m_systemMap[particleSystemToAdd->getSystemID()] = m_allParticleSystemList.insert(m_allParticleSystemList.end(), particleSystemToAdd);
+	m_systemArrayChanged = TRUE;
 	++m_particleSystemCount;
 }
 
@@ -4386,6 +4398,7 @@ void ParticleSystemManager::friend_removeParticleSystem( ParticleSystem *particl
 	}
 	if (it != m_allParticleSystemList.end()) {
 		m_allParticleSystemList.erase(it);
+		m_systemArrayChanged = TRUE;
 		--m_particleSystemCount;
 	} else {
 		DEBUG_CRASH(("ParticleSystemManager::friend_removeParticleSystem: ParticleSystem to remove was not recognized"));

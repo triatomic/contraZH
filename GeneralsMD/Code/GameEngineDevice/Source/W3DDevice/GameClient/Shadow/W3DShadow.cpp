@@ -33,6 +33,8 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
 #include "WWLib/always.h"
+#include <vector>
+#include "WWLib/WBParallel.h"
 #include "GameClient/View.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/light.h"
@@ -115,15 +117,8 @@ Bool IsShadowMapActive()
 	return TheW3DShadowMap != nullptr && TheW3DShadowMap->hasDepth();
 }
 
-Bool IsShadowMapCaster(RenderObjClass *robj, Bool shadowEnabled)
+static Bool isShadowMapCaster(RenderObjClass *robj, Bool shadowEnabled, W3DShadowMap::CasterStats &stats)
 {
-	if (TheW3DShadowMap == nullptr)
-	{
-		return FALSE;
-	}
-
-	W3DShadowMap::CasterStats &stats = TheW3DShadowMap->getCasterStats();
-
 	if (!shadowEnabled || robj == nullptr)
 	{
 		++stats.disabled;
@@ -163,6 +158,72 @@ Bool IsShadowMapCaster(RenderObjClass *robj, Bool shadowEnabled)
 
 	++stats.drawn;
 	return TRUE;
+}
+
+Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)> &getCaster, RenderInfoClass &rinfo)
+{
+	if (TheW3DShadowMap == nullptr)
+	{
+		return 0;
+	}
+
+	struct Batch
+	{
+		std::vector<RenderObjClass *> objects;
+		W3DShadowMap::CasterStats stats;
+	};
+	enum { BATCH_SIZE = 32 };
+	static std::vector<Batch> batches;
+	const Int batchCount = (count + BATCH_SIZE - 1) / BATCH_SIZE;
+	if ((Int)batches.size() < batchCount)
+	{
+		batches.resize(batchCount);
+	}
+
+	// A render object casts through one shadow, so no two threads update the same skeleton.
+	HLodClass::Begin_Prepared_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo.Camera);
+	WBParallel::parallelFor(0, batchCount, [&](int begin, int end)
+	{
+		for (Int i = begin; i < end; ++i)
+		{
+			Batch &batch = batches[i];
+			batch.objects.clear();
+			memset(&batch.stats, 0, sizeof(batch.stats));
+			for (Int j = i * BATCH_SIZE; j < min((i + 1) * (Int)BATCH_SIZE, count); ++j)
+			{
+				const ShadowMapCaster caster = getCaster(j);
+				if (!isShadowMapCaster(caster.object, caster.enabled, batch.stats))
+				{
+					continue;
+				}
+				batch.objects.push_back(caster.object);
+				if (caster.object->Class_ID() == RenderObjClass::CLASSID_HLOD && ((HLodClass *)caster.object)->Is_Animation_Thread_Safe())
+				{
+					((HLodClass *)caster.object)->Prepare_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo);
+				}
+			}
+		}
+	}, 1);
+
+	Int drawn = 0;
+	W3DShadowMap::CasterStats &stats = TheW3DShadowMap->getCasterStats();
+	for (Int i = 0; i < batchCount; ++i)
+	{
+		const Batch &batch = batches[i];
+		for (size_t j = 0; j < batch.objects.size(); ++j)
+		{
+			batch.objects[j]->Render(rinfo);
+		}
+		drawn += batch.stats.drawn;
+		stats.disabled += batch.stats.disabled;
+		stats.hidden += batch.stats.hidden;
+		stats.shrouded += batch.stats.shrouded;
+		stats.outOfRange += batch.stats.outOfRange;
+		stats.outOfView += batch.stats.outOfView;
+		stats.drawn += batch.stats.drawn;
+	}
+	HLodClass::End_Prepared_View(HLodClass::PREPARED_VIEW_SHADOW);
+	return drawn;
 }
 
 W3DShadowManager::W3DShadowManager( void )

@@ -1142,6 +1142,8 @@ public:
 	// @todo const this jkmcd
 	ParticleSystemList &getAllParticleSystems() { return m_allParticleSystemList; }
 
+	const std::vector<ParticleSystem *> &getParticleSystemArray();	///< the same systems in the same order, for loops over all of them
+
 	virtual void doParticles(RenderInfoClass &rinfo) = 0;
 	virtual void queueParticleRender() = 0;
 
@@ -1184,6 +1186,8 @@ protected:
 
 private:
 	TemplateMap m_templateMap;		///< a hash map of all particle system templates
+	std::vector<ParticleSystem *> m_systemArray;
+	Bool m_systemArrayChanged; ///< the list changed since m_systemArray was filled
 	ParticleSystemIDMap m_systemMap; ///< each particle system's place in m_allParticleSystemList, by ID
 };
 

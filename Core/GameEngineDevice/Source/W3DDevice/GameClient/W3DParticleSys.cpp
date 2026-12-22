@@ -277,27 +277,30 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 
 	m_smudgeSystems.clear();
 
-	ParticleSystemManager::ParticleSystemList &particleSysList = TheParticleSystemManager->getAllParticleSystems();
-	m_visibility.clear();
-	for (ParticleSystemManager::ParticleSystemListIt it = particleSysList.begin(); it != particleSysList.end(); ++it)
+	const std::vector<ParticleSystem *> &systems = TheParticleSystemManager->getParticleSystemArray();
+	const Int systemCount = (Int)systems.size();
+	if ((Int)m_visibility.size() < systemCount)
 	{
-		// only look at particle/point style systems
-		if (*it != nullptr && !(*it)->isUsingDrawables())
-		{
-			SystemVisibility visibility;
-			visibility.sys = *it;
-			visibility.particleCount = 0;
-			visibility.sum.Set(0.0f, 0.0f, 0.0f);
-			m_visibility.push_back(visibility);
-		}
+		m_visibility.resize(systemCount);
 	}
 
 	// The frustum above is up to date, so the threads only read the camera and write their own systems.
-	WBParallel::parallelFor(0, (Int)m_visibility.size(), [&](int begin, int end)
+	WBParallel::parallelFor(0, systemCount, [&](int begin, int end)
 	{
 		for (Int i = begin; i < end; ++i)
 		{
 			SystemVisibility &visibility = m_visibility[i];
+			visibility.sys = systems[i];
+			visibility.particleCount = 0;
+			visibility.sum.Set(0.0f, 0.0f, 0.0f);
+			visibility.particles.clear();
+
+			// only look at particle/point style systems
+			if (visibility.sys->isUsingDrawables())
+			{
+				continue;
+			}
+			const Bool smudge = visibility.sys->isUsingSmudge();
 			const Real zoomReference = bloomZoomReference(visibility.sys, rinfo.Camera);
 			for (Particle *vp = visibility.sys->getFirstParticle(); vp; vp = vp->m_systemNext)
 			{
@@ -318,6 +321,18 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 				visibility.sum.X += pos->x;
 				visibility.sum.Y += pos->y;
 				visibility.sum.Z += pos->z;
+
+				if (!smudge)
+				{
+					const RGBColor *color = vp->getColor();
+					VisibleParticle particle;
+					particle.pos.Set(pos->x, pos->y, pos->z);
+					particle.color.Set(color->red, color->green, color->blue, vp->getAlpha());
+					particle.size = psize;
+					particle.personality = vp->getPersonality();
+					particle.angle = (uint8)(vp->getAngle() * 255.0f / (2.0f * PI));
+					visibility.particles.push_back(particle);
+				}
 			}
 		}
 	}, 8);
@@ -326,9 +341,8 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 	AsciiString lastTextureName;
 	RefCountPtr<TextureClass> lastTexture;
 
-	for (size_t i = 0; i < m_visibility.size(); ++i)
+	for (Int i = 0; i < systemCount; ++i)
 	{
-		ParticleSystem *sys = m_visibility[i].sys;
 		const UnsignedInt particleCount = m_visibility[i].particleCount;
 		const Vector3 &visibleSum = m_visibility[i].sum;
 
@@ -336,6 +350,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		if (particleCount == 0)
 			continue;
 
+		ParticleSystem *sys = m_visibility[i].sys;
 		if (shouldBloomParticle(sys))
 		{
 			hasAdditive = TRUE;
@@ -352,6 +367,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 
 		DrawEntry entry;
 		entry.sys = sys;
+		entry.particles = &m_visibility[i].particles;
 		entry.depth = 0.0f;
 		entry.pooled = FALSE;
 		if (backToFront)
@@ -705,13 +721,10 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 
 		if (pass == DRAW_MAIN && entry->pooled)
 		{
-			for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
+			m_onScreenParticleCount += entry->particles->size();
+			if (sys->getPriority() == AREA_EFFECT && sys->isFieldParticle())
 			{
-				if (!p->isCulled())
-				{
-					m_onScreenParticleCount++;
-					m_fieldParticleCount += ( sys->getPriority() == AREA_EFFECT && sys->isFieldParticle() );
-				}
+				m_fieldParticleCount += entry->particles->size();
 			}
 			continue;
 		}
@@ -832,38 +845,23 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 		Vector4 *RGBAArray = m_RGBABuffer->Get_Array();
 		uint8 *angleArray = m_angleBuffer->Get_Array();
 		Vector4 *uvRectArray = m_uvRectBuffer->Get_Array();
-		const Coord3D *pos;
-		const RGBColor *color;
-		Real psize;
-		const Real zoomReference = bloomZoomReference(sys, rinfo.Camera);
-
-
+		const Bool fieldParticles = sys->getPriority() == AREA_EFFECT && sys->isFieldParticle();
 
 		//set-up all the per-particle
-		for (Particle *p = sys->getFirstParticle(); p; p = p->m_systemNext)
+		for (std::vector<VisibleParticle>::const_iterator p = entry->particles->begin(); p != entry->particles->end(); ++p)
 		{
-			if (p->isCulled())
-				continue;
-
-			pos = p->getPosition();
-			psize = p->getSize() * bloomZoomScale(rinfo.Camera, pos, zoomReference);
-
-			m_fieldParticleCount += ( sys->getPriority() == AREA_EFFECT && sys->isFieldParticle() );
+			m_fieldParticleCount += fieldParticles;
 
 			//@todo lorenzen sez: use pointer arithmetic for these arrays
-			personalities[pointCount] = p->getPersonality();
+			personalities[pointCount] = p->personality;
 
-			posArray[pointCount].X = pos->x;
-			posArray[pointCount].Y = pos->y;
-			posArray[pointCount].Z = pos->z + psize * lift;
+			posArray[pointCount].X = p->pos.X;
+			posArray[pointCount].Y = p->pos.Y;
+			posArray[pointCount].Z = p->pos.Z + p->size * lift;
 
-			sizeArray[pointCount] = psize * sizeScale;
+			sizeArray[pointCount] = p->size * sizeScale;
 
-			color = p->getColor();
-			RGBAArray[pointCount].X = color->red;
-			RGBAArray[pointCount].Y = color->green;
-			RGBAArray[pointCount].Z = color->blue;
-			RGBAArray[pointCount].W = p->getAlpha();
+			RGBAArray[pointCount] = p->color;
 
 			uvRectArray[pointCount] = atlasRect;
 			if (premultipliedAlpha)
@@ -880,7 +878,7 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 				RGBAArray[pointCount].W = 0.0f;
 			}
 
-			angleArray[pointCount] = (uint8)(p->getAngle() * 255.0f / (2.0f * PI));
+			angleArray[pointCount] = p->angle;
 
 			if (++pointCount == MAX_POINTS_PER_GROUP)
 			{

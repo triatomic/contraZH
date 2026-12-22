@@ -2,10 +2,12 @@
 
 #if defined(RTS_ZEROHOUR)
 #include "Common/GlobalData.h"
+#include "GameClient/Drawable.h"
 #include "GameClient/ParticleSys.h"
 #include "W3DDevice/GameClient/W3DDisplay.h"
 #include "W3DDevice/GameClient/W3DAssetManager.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
+#include "WWLib/WBParallel.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/coltest.h"
 #include "WW3D2/hlod.h"
@@ -14,11 +16,15 @@
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/assetmgr.h"
 #include "WW3D2/vertmaterial.h"
+#include <atomic>
 
 static const Real EMISSIVE_CELL_SIZE = 24.0f;
 
 // A mesh left undrawn for this many frames gives up its cached clusters.
 static const UnsignedInt OBJECT_LIGHTS_FRAMES = 256;
+
+// The threads claim this many sources at a time, and a frame wakes one thread for every SOURCES_PER_THREAD.
+enum { SOURCES_PER_CLAIM = 8, SOURCES_PER_THREAD = 32 };
 
 static const Real EMISSIVE_INNER_RADIUS = 0.5f;
 static const Real EMISSIVE_AMBIENT = 0.1f;
@@ -89,6 +95,9 @@ void W3DEmissiveLights::reset()
 	m_objects.clear();
 	m_clusters.clear();
 	m_lights.clear();
+	m_particleSystems.clear();
+	m_tints.clear();
+	m_gathers.clear();
 	m_blockers.clear();
 	m_blockerRoot = nullptr;
 }
@@ -305,6 +314,20 @@ void W3DEmissiveLights::add(ClusterMap &clusters, const Vector3 &position, const
 	cluster.fitted = cluster.fitted || fit.scale != 1.0f || fit.spread != 1.0f || fit.offset.Length2() > 0.0f;
 }
 
+// Position, colour and weight all scale with opacity, so the stored clusters fade as the samples would.
+void W3DEmissiveLights::merge(Cluster &cluster, const Cluster &added, Real opacity)
+{
+	cluster.position += added.position * opacity;
+	cluster.color += added.color * opacity;
+	cluster.weight += added.weight * opacity;
+	cluster.radius = max(cluster.radius, added.radius);
+	cluster.groundPosition += added.groundPosition * opacity;
+	cluster.groundColor += added.groundColor * opacity;
+	cluster.groundWeight += added.groundWeight * opacity;
+	cluster.groundSpread += added.groundSpread * opacity;
+	cluster.fitted = cluster.fitted || added.fitted;
+}
+
 void W3DEmissiveLights::gatherBlockers(RenderObjClass &object)
 {
 	if (!object.Is_Not_Hidden_At_All())
@@ -496,6 +519,7 @@ void W3DEmissiveLights::begin(CameraClass &camera)
 {
 	m_clusters.clear();
 	m_lights.clear();
+	m_particleSystems.clear();
 	m_blockerRoot = nullptr;
 	m_fitBudget = FIT_BUDGET;
 
@@ -520,46 +544,129 @@ void W3DEmissiveLights::begin(CameraClass &camera)
 	{
 		return;
 	}
-	ParticleSystemManager::ParticleSystemList &systems = TheParticleSystemManager->getAllParticleSystems();
-	for (ParticleSystemManager::ParticleSystemListIt it = systems.begin(); it != systems.end(); ++it)
+	m_particleSystems = TheParticleSystemManager->getParticleSystemArray();
+}
+
+// On a thread, a system whose texture has no tint yet waits in the pending list.
+void W3DEmissiveLights::addParticles(CameraClass &camera, ParticleSystem &system, Gather &gather, Bool threaded)
+{
+	if (system.isUsingDrawables() || system.isUsingSmudge() || system.getShaderType() != ParticleSystemInfo::ADDITIVE)
 	{
-		ParticleSystem *system = *it;
-		if (system == nullptr || system->isUsingDrawables() || system->isUsingSmudge() || system->getShaderType() != ParticleSystemInfo::ADDITIVE)
+		return;
+	}
+	const AsciiString &name = system.getParticleTypeName();
+	std::map<AsciiString, Vector3>::const_iterator found = m_tints.find(name);
+	if (found == m_tints.end())
+	{
+		if (threaded)
 		{
-			continue;
+			gather.pendingSystems.push_back(&system);
+			return;
 		}
 		RefCountPtr<TextureClass> texture;
-		texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(system->getParticleTypeName().str()));
+		texture.Assign_No_Add_Ref(W3DDisplay::m_assetManager->Get_Texture(name.str()));
 		TextureSamples *pixels = textureSamples(texture.Peek());
 		if (pixels == nullptr)
 		{
+			return;
+		}
+		found = m_tints.insert(std::make_pair(name, pixels->average)).first;
+	}
+	const Vector3 &tint = found->second;
+	for (Particle *particle = system.getFirstParticle(); particle != nullptr; particle = particle->m_systemNext)
+	{
+		const Coord3D *pos = particle->getPosition();
+		const Vector3 position(pos->x, pos->y, pos->z);
+		const Real size = particle->getSize();
+		const Real radius = min(max(size * 3.0f, EMISSIVE_CELL_SIZE), 120.0f);
+		if (size <= 0.0f || camera.Cull_Sphere(SphereClass(position, radius)))
+		{
 			continue;
 		}
-		const Vector3 &tint = pixels->average;
-		for (Particle *particle = system->getFirstParticle(); particle != nullptr; particle = particle->m_systemNext)
+		const RGBColor *color = particle->getColor();
+		const Vector3 emission(color->red * tint.X, color->green * tint.Y, color->blue * tint.Z);
+		add(gather.clusters, position, emission * WWMath::Clamp(particle->getAlpha(), 0.0f, 1.0f), size * size, radius);
+	}
+}
+
+// The threads only read the camera, the models and the terrain. Each source has one thread, which alone writes its cached clusters.
+void W3DEmissiveLights::addSources(CameraClass &camera, const std::vector<Source> &sources)
+{
+	const Int sourceCount = (Int)sources.size();
+	const Int particleCount = (Int)m_particleSystems.size();
+	const Int threads = clamp(1, (sourceCount + particleCount) / SOURCES_PER_THREAD, WBParallel::workerCount());
+	if ((Int)m_gathers.size() < threads)
+	{
+		m_gathers.resize(threads);
+	}
+
+	// The frustum updates on first use, so it is made ready before the threads read it.
+	camera.Get_Frustum();
+
+	std::atomic<int> nextSource(0);
+	std::atomic<int> nextParticles(0);
+	WBParallel::parallelFor(0, threads, [&](int begin, int end)
+	{
+		for (Int thread = begin; thread < end; ++thread)
 		{
-			const Coord3D *pos = particle->getPosition();
-			const Vector3 position(pos->x, pos->y, pos->z);
-			const Real size = particle->getSize();
-			const Real radius = min(max(size * 3.0f, EMISSIVE_CELL_SIZE), 120.0f);
-			if (size <= 0.0f || camera.Cull_Sphere(SphereClass(position, radius)))
+			Gather &gather = m_gathers[thread];
+			gather.clusters.clear();
+			gather.pending.clear();
+			gather.pendingSystems.clear();
+			for (Int first = nextSource.fetch_add(SOURCES_PER_CLAIM); first < sourceCount; first = nextSource.fetch_add(SOURCES_PER_CLAIM))
 			{
-				continue;
+				for (Int i = first; i < min(first + (Int)SOURCES_PER_CLAIM, sourceCount); ++i)
+				{
+					const Drawable *drawable = sources[i].drawable;
+					if (drawable == nullptr || !drawable->areLightsDisabled())
+					{
+						addObject(*sources[i].object, drawable != nullptr ? drawable->getEffectiveOpacity() : 1.0f, *sources[i].object, gather, TRUE);
+					}
+				}
 			}
-			const RGBColor *color = particle->getColor();
-			const Vector3 emission(color->red * tint.X, color->green * tint.Y, color->blue * tint.Z);
-			add(m_clusters, position, emission * WWMath::Clamp(particle->getAlpha(), 0.0f, 1.0f), size * size, radius);
+			for (Int first = nextParticles.fetch_add(SOURCES_PER_CLAIM); first < particleCount; first = nextParticles.fetch_add(SOURCES_PER_CLAIM))
+			{
+				for (Int i = first; i < min(first + (Int)SOURCES_PER_CLAIM, particleCount); ++i)
+				{
+					addParticles(camera, *m_particleSystems[i], gather, TRUE);
+				}
+			}
+		}
+	}, 1);
+
+	for (Int thread = 0; thread < threads; ++thread)
+	{
+		Gather &gather = m_gathers[thread];
+		for (size_t i = 0; i < gather.pending.size(); ++i)
+		{
+			const Pending &pending = gather.pending[i];
+			addObject(*pending.object, pending.opacity, *pending.root, gather, FALSE);
+		}
+		for (size_t i = 0; i < gather.pendingSystems.size(); ++i)
+		{
+			addParticles(camera, *gather.pendingSystems[i], gather, FALSE);
+		}
+		if (thread == 0)
+		{
+			m_clusters.swap(gather.clusters);
+		}
+		else
+		{
+			for (ClusterMap::const_iterator it = gather.clusters.begin(); it != gather.clusters.end(); ++it)
+			{
+				merge(m_clusters[it->first], it->second, 1.0f);
+			}
 		}
 	}
 }
 
-void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity)
+// On a thread, a part that would sample a model, fit the ground or run an unsafe animation waits in the pending list.
+void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderObjClass &root, Gather &gather, Bool threaded)
 {
-	addObject(object, opacity, object);
-}
-
-void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderObjClass &root)
-{
+	Pending pending;
+	pending.object = &object;
+	pending.root = &root;
+	pending.opacity = opacity;
 	if (!object.Is_Not_Hidden_At_All() || opacity <= 0.0f)
 	{
 		return;
@@ -567,25 +674,36 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 	if (object.Class_ID() == RenderObjClass::CLASSID_HLOD)
 	{
 		HLodClass &hlod = (HLodClass &)object;
+		if (threaded && hlod.Are_Sub_Object_Transforms_Dirty() &&
+			(root.Class_ID() != RenderObjClass::CLASSID_HLOD || !((HLodClass &)root).Is_Animation_Thread_Safe()))
+		{
+			gather.pending.push_back(pending);
+			return;
+		}
 		const Int lod = hlod.Get_LOD_Level();
 		for (Int i = 0; i < hlod.Get_Lod_Model_Count(lod); i++)
 		{
-			addObject(*hlod.Peek_Lod_Model(lod, i), opacity, root);
+			addObject(*hlod.Peek_Lod_Model(lod, i), opacity, root, gather, threaded);
 		}
 		for (Int i = 0; i < hlod.Get_Additional_Model_Count(); i++)
 		{
-			addObject(*hlod.Peek_Additional_Model(i), opacity, root);
+			addObject(*hlod.Peek_Additional_Model(i), opacity, root, gather, threaded);
 		}
 		return;
 	}
 	if (object.Class_ID() != RenderObjClass::CLASSID_MESH)
 	{
+		if (threaded && object.Get_Num_Sub_Objects() > 0)
+		{
+			gather.pending.push_back(pending);
+			return;
+		}
 		for (Int i = 0; i < object.Get_Num_Sub_Objects(); i++)
 		{
 			RenderObjClass *child = object.Get_Sub_Object(i);
 			if (child != nullptr)
 			{
-				addObject(*child, opacity, root);
+				addObject(*child, opacity, root, gather, threaded);
 				child->Release_Ref();
 			}
 		}
@@ -600,6 +718,11 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 	std::map<ModelKey, ModelSamples>::iterator found = m_models.find(key);
 	if (found == m_models.end())
 	{
+		if (threaded)
+		{
+			gather.pending.push_back(pending);
+			return;
+		}
 		ModelSamples entry;
 		entry.model = model;
 		if (!sampleModel(*model, entry.samples, entry.groups))
@@ -618,7 +741,17 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 
 	// A mesh that stands still hands over the clusters of its last frame, so only moving ones walk their samples.
 	const Real maxRadius = TheGlobalData->m_pathTracingLightMaxRadius;
-	ObjectLights &lights = m_objects[&object];
+	std::map<RenderObjClass *, ObjectLights>::iterator stored = m_objects.find(&object);
+	if (stored == m_objects.end())
+	{
+		if (threaded)
+		{
+			gather.pending.push_back(pending);
+			return;
+		}
+		stored = m_objects.insert(std::make_pair(&object, ObjectLights())).first;
+	}
+	ObjectLights &lights = stored->second;
 	if (lights.model != model || lights.alternate != key.second || lights.maskIntensity != maskIntensity || lights.transform != transform ||
 		lights.maxRadius != maxRadius || lights.refit)
 	{
@@ -642,6 +775,11 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 		Bool fitted = TRUE;
 		if (unfitted || lights.maxRadius != maxRadius || (moved && m_frame - lights.fitFrame >= FIT_FRAMES))
 		{
+			if (threaded)
+			{
+				gather.pending.push_back(pending);
+				return;
+			}
 			if (m_fitBudget > 0)
 			{
 				m_fitBudget -= (Int)groups.size();
@@ -658,20 +796,20 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 			}
 		}
 		lights.refit = moved && lights.fitFrame != m_frame;
-		m_groundOffsets.resize(groups.size());
+		gather.groundOffsets.resize(groups.size());
 		for (size_t i = 0; i < groups.size(); i++)
 		{
-			Matrix3D::Rotate_Vector(transform, lights.fits[i].offset, &m_groundOffsets[i]);
+			Matrix3D::Rotate_Vector(transform, lights.fits[i].offset, &gather.groundOffsets[i]);
 		}
-		m_objectClusters.clear();
+		gather.objectClusters.clear();
 		for (size_t i = 0; i < found->second.samples.size(); i++)
 		{
 			const Sample &sample = found->second.samples[i];
 			Vector3 position;
 			Matrix3D::Transform_Vector(transform, sample.position, &position);
 			const Real area = sample.area * scale * scale;
-			add(m_objectClusters, position, sample.color + sample.mask * maskIntensity, area, min(max(sqrtf(area) * 3.0f, EMISSIVE_CELL_SIZE), 120.0f),
-				position + m_groundOffsets[sample.group], lights.fits[sample.group]);
+			add(gather.objectClusters, position, sample.color + sample.mask * maskIntensity, area, min(max(sqrtf(area) * 3.0f, EMISSIVE_CELL_SIZE), 120.0f),
+				position + gather.groundOffsets[sample.group], lights.fits[sample.group]);
 		}
 
 		// A mesh the frame had no budget to fit lights unblocked and asks again next frame.
@@ -679,24 +817,13 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 		lights.alternate = key.second;
 		lights.transform = transform;
 		lights.maskIntensity = maskIntensity;
-		lights.clusters.assign(m_objectClusters.begin(), m_objectClusters.end());
+		lights.clusters.assign(gather.objectClusters.begin(), gather.objectClusters.end());
 	}
 	lights.frame = m_frame;
 
-	// Position, colour and weight all scale with opacity, so the stored clusters fade as the samples would.
 	for (size_t i = 0; i < lights.clusters.size(); i++)
 	{
-		const Cluster &stored = lights.clusters[i].second;
-		Cluster &cluster = m_clusters[lights.clusters[i].first];
-		cluster.position += stored.position * opacity;
-		cluster.color += stored.color * opacity;
-		cluster.weight += stored.weight * opacity;
-		cluster.radius = max(cluster.radius, stored.radius);
-		cluster.groundPosition += stored.groundPosition * opacity;
-		cluster.groundColor += stored.groundColor * opacity;
-		cluster.groundWeight += stored.groundWeight * opacity;
-		cluster.groundSpread += stored.groundSpread * opacity;
-		cluster.fitted = cluster.fitted || stored.fitted;
+		merge(gather.clusters[lights.clusters[i].first], lights.clusters[i].second, opacity);
 	}
 }
 

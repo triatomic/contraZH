@@ -82,6 +82,8 @@ public:
 	virtual void					Set_Name(const char * name) override;
 	virtual int						Get_Num_Polys() const override;
 	virtual void					Render(RenderInfoClass & rinfo) override;
+	void								Render(RenderInfoClass & rinfo, bool in_view);	// in_view skips the view test, for a mesh known to pass it
+	bool								Is_Drawn_In_View(RenderInfoClass & rinfo);		// whether Render would draw it; safe on a thread
 	void								Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass * ib);
 	virtual void					Special_Render(SpecialRenderInfoClass & rinfo) override;
 
@@ -146,6 +148,9 @@ public:
 	void								Set_Base_Vertex_Offset(int base) { BaseVertexOffset = base; }
 	int								Get_Base_Vertex_Offset() { return BaseVertexOffset; }
 
+	void								Set_Instanced_Fragment(int index) { InstancedFragment = index; }
+	int								Get_Instanced_Fragment() const { return InstancedFragment; }
+
 	// Do old .w3d mesh files get fog turned on or off?
 	static bool						Legacy_Meshes_Fogged;
 
@@ -188,6 +193,7 @@ protected:
 	float					m_materialPassAlphaOverride;	//added for 'Generals' to allow variable alpha on additional render passes.
 	int								BaseVertexOffset;		// offset to our first vertex in whatever vb this mesh is in.
 	MeshClass *						NextVisibleSkin;		// linked list of visible skins
+	int								InstancedFragment = -1;	// the mesh's last fragment in the mesh renderer's instanced list
 
 	unsigned							MeshDebugId;
 	bool								IsDisabledByDebugger;

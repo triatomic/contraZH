@@ -34,6 +34,7 @@
 
 #pragma once
 
+#include <vector>
 #include "animobj.h"
 #include "WWLib/Vector.h"
 #include "WW3D2/snapPts.h"
@@ -47,6 +48,7 @@ class HModelClass;
 class HLodDefClass;
 class HModelDefClass;
 class ProxyArrayClass;
+class MeshClass;
 
 
 
@@ -108,6 +110,20 @@ public:
 	/////////////////////////////////////////////////////////////////////////////
 	virtual void					Render(RenderInfoClass & rinfo) override;
 	virtual void					Special_Render(SpecialRenderInfoClass & rinfo) override;
+
+	/////////////////////////////////////////////////////////////////////////////
+	// HLod Interface - Prepared views
+	// Threads can list the meshes an object shows to a camera, and Render then draws the list.
+	/////////////////////////////////////////////////////////////////////////////
+	enum PreparedViewType
+	{
+		PREPARED_VIEW_SCENE,
+		PREPARED_VIEW_SHADOW,
+		PREPARED_VIEW_COUNT
+	};
+	static void						Begin_Prepared_View(PreparedViewType type, CameraClass & camera);
+	static void						End_Prepared_View(PreparedViewType type);
+	void								Prepare_View(PreparedViewType type, RenderInfoClass & rinfo);	// only while Is_Animation_Thread_Safe
 
 	/////////////////////////////////////////////////////////////////////////////
 	// Render Object Interface - "Scene Graph"
@@ -270,6 +286,17 @@ protected:
 
 	// Current LOD Bias (affects recalculation of the Value array)
 	float								LODBias;
+
+	struct PreparedViewStruct
+	{
+		std::vector<MeshClass *>	Meshes;
+		unsigned							Pass = 0;		// the pass the list was made for, 0 for none
+	};
+	PreparedViewStruct			PreparedViews[PREPARED_VIEW_COUNT];
+
+	bool								Collect_Meshes(RenderInfoClass & rinfo, std::vector<MeshClass *> & meshes);
+	static bool						Collect_Sub_Object(RenderObjClass * robj, RenderInfoClass & rinfo, std::vector<MeshClass *> & meshes);
+	const std::vector<MeshClass *> *	Peek_Prepared_Meshes(RenderInfoClass & rinfo);
 
 	friend class HLodDefClass;
 };

@@ -86,9 +86,14 @@ static std::vector<MeshClass *>					_FixedFunctionPassMeshes;
 static bool												_FixedFunctionPassMeshesSorted = true;
 
 // Base pass fragments drawn instanced in the current flush, whose material passes must be too.
-typedef std::pair<MeshClass *, DX8PolygonRendererClass *> InstancedFragment;
-static std::vector<InstancedFragment>			_InstancedFragments;
-static bool												_InstancedFragmentsSorted = true;
+// Each mesh knows its last fragment, and the fragments of one mesh are chained by index.
+struct InstancedFragmentStruct
+{
+	MeshClass *						Mesh;
+	DX8PolygonRendererClass *	Renderer;
+	int								Previous;
+};
+static std::vector<InstancedFragmentStruct>	_InstancedFragments;
 
 static bool Has_Fixed_Function_Pass(MeshClass * mesh)
 {
@@ -100,14 +105,30 @@ static bool Has_Fixed_Function_Pass(MeshClass * mesh)
 	return std::binary_search(_FixedFunctionPassMeshes.begin(), _FixedFunctionPassMeshes.end(), mesh);
 }
 
+// An index left from an earlier flush never points at a fragment of the same mesh.
+static int Last_Instanced_Fragment(MeshClass * mesh)
+{
+	const int index = mesh->Get_Instanced_Fragment();
+	return (index >= 0 && index < (int)_InstancedFragments.size() && _InstancedFragments[index].Mesh == mesh) ? index : -1;
+}
+
+static void Add_Instanced_Fragment(MeshClass * mesh, DX8PolygonRendererClass * renderer)
+{
+	const InstancedFragmentStruct fragment = { mesh, renderer, Last_Instanced_Fragment(mesh) };
+	mesh->Set_Instanced_Fragment((int)_InstancedFragments.size());
+	_InstancedFragments.push_back(fragment);
+}
+
 static bool Is_Instanced_Fragment(MeshClass * mesh, DX8PolygonRendererClass * renderer)
 {
-	if (!_InstancedFragmentsSorted)
+	for (int index = Last_Instanced_Fragment(mesh); index >= 0; index = _InstancedFragments[index].Previous)
 	{
-		std::sort(_InstancedFragments.begin(), _InstancedFragments.end());
-		_InstancedFragmentsSorted = true;
+		if (_InstancedFragments[index].Renderer == renderer)
+		{
+			return true;
+		}
 	}
-	return std::binary_search(_InstancedFragments.begin(), _InstancedFragments.end(), InstancedFragment(mesh, renderer));
+	return false;
 }
 
 // helper data structure
@@ -379,15 +400,20 @@ static unsigned Fragment_Place(MeshClass * mesh)
 	return Spread_Fragment_Bits(x) | (Spread_Fragment_Bits(y) << 1);
 }
 
-static bool Fragment_Renderer_Less(const InstancedFragment & a, const InstancedFragment & b)
+struct PassFragmentStruct
 {
-	if (a.second != b.second)
+	MeshClass *						Mesh;
+	DX8PolygonRendererClass *	Renderer;
+	unsigned							Place;		// set for instanced fragments only
+};
+
+static bool Fragment_Renderer_Less(const PassFragmentStruct & a, const PassFragmentStruct & b)
+{
+	if (a.Renderer != b.Renderer)
 	{
-		return a.second < b.second;
+		return a.Renderer < b.Renderer;
 	}
-	const unsigned placeA = Fragment_Place(a.first);
-	const unsigned placeB = Fragment_Place(b.first);
-	return (placeA != placeB) ? (placeA < placeB) : (a.first < b.first);
+	return (a.Place != b.Place) ? (a.Place < b.Place) : (a.Mesh < b.Mesh);
 }
 
 // A whitelisted pass on a mesh drawn with its own transform can join a window. Anything else is
@@ -470,8 +496,8 @@ void DX8FVFCategoryContainer::Render_Material_Pass_Window()
 	DX8MeshRendererClass::Record_Material_Pass_Window();
 
 	static std::vector<MaterialPassClass *> passes;
-	static std::vector<InstancedFragment> instanced;
-	static std::vector<InstancedFragment> fixed;
+	static std::vector<PassFragmentStruct> instanced;
+	static std::vector<PassFragmentStruct> fixed;
 	static std::vector<MeshClass *> meshes;
 	static std::vector<DX8PolygonRendererClass *> renderers;
 	static std::vector<int> counts;
@@ -501,8 +527,9 @@ void DX8FVFCategoryContainer::Render_Material_Pass_Window()
 				DX8PolygonRendererClass * renderer = it.Peek_Obj();
 				if (renderer->Get_Pass() == 0)
 				{
-					InstancedFragment fragment(mesh, renderer);
-					(Is_Instanced_Fragment(mesh, renderer) ? instanced : fixed).push_back(fragment);
+					const bool is_instanced = Is_Instanced_Fragment(mesh, renderer);
+					const PassFragmentStruct fragment = { mesh, renderer, is_instanced ? Fragment_Place(mesh) : 0 };
+					(is_instanced ? instanced : fixed).push_back(fragment);
 				}
 			}
 		}
@@ -517,13 +544,13 @@ void DX8FVFCategoryContainer::Render_Material_Pass_Window()
 			size_t start = 0;
 			for (size_t i=1;i<=instanced.size();++i)
 			{
-				if (i == instanced.size() || instanced[i].second != instanced[start].second)
+				if (i == instanced.size() || instanced[i].Renderer != instanced[start].Renderer)
 				{
-					renderers.push_back(instanced[start].second);
+					renderers.push_back(instanced[start].Renderer);
 					counts.push_back((int)(i - start));
 					start = i;
 				}
-				meshes.push_back(instanced[i - 1].first);
+				meshes.push_back(instanced[i - 1].Mesh);
 			}
 
 			// A pass spans every category of the container, so its groups go in batches one call can take.
@@ -555,10 +582,10 @@ void DX8FVFCategoryContainer::Render_Material_Pass_Window()
 		// material changed when its ambient differs, which reapplies it and drops the pass's texgen.
 		for (size_t i=0;i<fixed.size();++i)
 		{
-			MeshClass * mesh = fixed[i].first;
+			MeshClass * mesh = fixed[i].Mesh;
 			Renderer::Set_Transform(RenderTransform_World,mesh->Get_Transform());
-			pass->Install_Polygon_Materials(fixed[i].second, mesh);
-			fixed[i].second->Render(mesh->Get_Base_Vertex_Offset());
+			pass->Install_Polygon_Materials(fixed[i].Renderer, mesh);
+			fixed[i].Renderer->Render(mesh->Get_Base_Vertex_Offset());
 		}
 
 		pass->UnInstall_Materials();
@@ -2559,9 +2586,8 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 		{
 			for (size_t i=0;i<drawn.size();++i)
 			{
-				_InstancedFragments.push_back(InstancedFragment(drawn[i]->Peek_Mesh(), drawn[i]->Peek_Polygon_Renderer()));
+				Add_Instanced_Fragment(drawn[i]->Peek_Mesh(), drawn[i]->Peek_Polygon_Renderer());
 			}
-			_InstancedFragmentsSorted = false;
 		}
 	}
 	meshes.clear();
@@ -3487,7 +3513,6 @@ void DX8MeshRendererClass::Flush()
 	Renderer::Set_Index_Buffer(nullptr,0);
 
 	_InstancedFragments.clear();
-	_InstancedFragmentsSorted = true;
 	_FixedFunctionPassMeshes.clear();
 	_FixedFunctionPassMeshesSorted = true;
 }

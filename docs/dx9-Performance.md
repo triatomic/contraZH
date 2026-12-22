@@ -169,8 +169,13 @@ goes on, and the thread runs the calls in order. The game waits only when a call
 when the thread is a whole frame behind.
 * With `LowLatency = yes` the game also waits for the frame it just drew, so the thread adds no
 delay between input and picture.
-* Particles and the skeletons of units and buildings near the view update on several threads.
-* The simulation still runs on one thread, so replays and network matches do not change.
+* Particles, the lights that units, buildings and effects cast, and the skeletons of units and
+buildings near the view update on several threads.
+* The same threads find which model pieces the camera and the shadow map can see, so the game only
+draws the lists they return.
+* The simulation still runs on one thread, except that map-wide searches for a target measure their
+distances on several. Their results come back in the same order, so replays and network matches do
+not change.
 * Processors with fewer than four threads, plain Direct3D 9 devices (`-d3d9`) and Direct3D 8 builds
 have no render thread.
 * `CONTRA_RENDERTHREAD=0` turns the render thread off for one run, and `WB_PARALLEL=0` the rest.

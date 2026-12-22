@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <vector>
+
 #include "WWMath/matrix4.h"
 #include "W3DDevice/GameClient/W3DBufferManager.h"
 #include "GameClient/Shadow.h"
@@ -82,6 +84,8 @@ protected:
 		void renderStencilShadows();
 
 		W3DVolumetricShadow *m_shadowList;
+		std::vector<W3DVolumetricShadow *> m_casters;	///<the shadow list in order, for the shadow map's threads.
+		Bool m_castersChanged = TRUE;	///<the shadow list changed since m_casters was filled.
 		W3DVolumetricShadowRenderTask *m_dynamicShadowVolumesToRender;
 		W3DShadowGeometryManager *m_W3DShadowGeometryManager;
 };
