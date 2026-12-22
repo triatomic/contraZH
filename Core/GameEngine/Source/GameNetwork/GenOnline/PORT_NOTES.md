@@ -214,6 +214,7 @@ Adapted to the fork's code:
 | `Common/AdaptiveQuality.cpp` | acts in an online match only; the logic capacity measure divides by `GameEngine::getCatchUpFrames`, so a LAN game, which runs no catch-up frames, reports its real capacity |
 | `GenOnline/cmake/ports/ffmpeg`, `GenOnline/cmake/ports/genonline-plugin-sdk` | the ports also build for x64 |
 | `OpenALAudioManager.{h,cpp}` | `notifyOfAudioCompletion` takes the fork's `isEarlyStop`; `AC_STOPEARLY` sounds jump to their decay; `processRequestList` calls `trimAudioRequests` |
+| `OpenALPcmStream.cpp` | a cached stream holds at most 256 queued clips and allocates its sample ring on first use, which makes starting a sound effect cheaper |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
 | `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game, which leaves `NarrowColorCount` unused; `GenOnlineHostSlotCount` returns 8 |

@@ -27,6 +27,9 @@
 #include <mutex>
 #include <vector>
 
+// Clips queued at a time in a cached stream. More return Full until the callback has read some.
+constexpr uint32_t MAX_CACHED_SEGMENTS = 256;
+
 struct OpenALPcmStream::ProducerState
 {
     std::mutex mutex;
@@ -90,6 +93,14 @@ struct OpenALPcmStream::Data
     static_assert(std::atomic<uint32_t>::is_always_lock_free, "Callback indices must be lock-free");
     static_assert(std::atomic<bool>::is_always_lock_free, "Callback flags must be lock-free");
 
+    void allocateRing()
+    {
+        if (stereoMono)
+            floatPcm.resize(ringFrames);
+        else
+            pcm.resize(static_cast<size_t>(ringFrames) * channels);
+    }
+
     uint32_t distance(uint32_t write, uint32_t read) const noexcept
     {
         if (write >= read)
@@ -142,6 +153,9 @@ struct OpenALPcmStream::Data
             return QueueResult::Full;
         if (cachedSpans && !segmentAvailable())
             return QueueResult::Full;
+        // A cached stream rarely needs the ring, and the callback only reads it through a ring segment.
+        if (cachedSpans && pcm.empty() && floatPcm.empty())
+            allocateRing();
         const uint32_t write = writePosition.load(std::memory_order_relaxed);
         const uint32_t first = std::min(frames, ringFrames - write);
         copyInput(write, interleaved, first);
@@ -479,18 +493,17 @@ bool OpenALPcmStream::open(OpenALDevice &device, int sampleRate, int channels, u
     candidate->stereoMono = stereoMono;
     candidate->cachedSpans = mode == InputMode::CachedSpans;
     if (candidate->cachedSpans) {
-        candidate->segments.resize(static_cast<size_t>(capacityFrames) + 2);
+        candidate->segments.resize(std::min(capacityFrames, MAX_CACHED_SEGMENTS) + 2);
         candidate->segmentOwners.resize(candidate->segments.size());
     }
     candidate->mixValues[0].store(Data::bits(0.5f));
     candidate->mixValues[1].store(Data::bits(0.5f));
     candidate->ringFrames = capacityFrames + 1;
-    if (stereoMono) {
-        candidate->floatPcm.resize(candidate->ringFrames);
-        candidate->portionFrames.resize(candidate->ringFrames + 1);
-    } else {
-        candidate->pcm.resize(static_cast<size_t>(candidate->ringFrames) * channels);
-    }
+    if (!candidate->cachedSpans)
+        candidate->allocateRing();
+    // Each queued segment starts at most one portion.
+    if (stereoMono)
+        candidate->portionFrames.resize(candidate->cachedSpans ? candidate->segments.size() + 2 : candidate->ringFrames + 1);
     ALenum format = AL_FORMAT_STEREO16;
     if (stereoMono) {
         if (!alIsExtensionPresent("AL_EXT_FLOAT32") || !alIsExtensionPresent("AL_SOFT_direct_channels"))
