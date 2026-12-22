@@ -129,6 +129,7 @@ public:
 	// Render Object Interface - "Scene Graph"
 	/////////////////////////////////////////////////////////////////////////////
 	virtual bool					Is_Animation_Thread_Safe() const override;
+	bool								Are_Bounds_Thread_Safe() const	{ return BoundingBoxIndex < 0 || Is_Animation_Thread_Safe(); }	// a bounding box piece follows the animation
 
 	virtual void 					Set_Transform(const Matrix3D &m) override;
 	virtual void 					Set_Position(const Vector3 &v) override;

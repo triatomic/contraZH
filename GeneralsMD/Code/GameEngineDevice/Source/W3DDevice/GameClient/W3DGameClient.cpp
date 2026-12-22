@@ -58,7 +58,6 @@
 #include "WW3D2/part_emt.h"
 #include "WW3D2/hanim.h"
 #include "WW3D2/htree.h"
-#include "WW3D2/renderthread.h"
 #include "WW3D2/animobj.h"  ///< @todo superhack for demo, remove!
 
 //-------------------------------------------------------------------------------------------------
@@ -91,9 +90,6 @@ void W3DGameClient::init()
 //-------------------------------------------------------------------------------------------------
 void W3DGameClient::update()
 {
-
-	// the base reads the input first
-	RenderThreadClass::Wait_Before_Input();
 
 	// call base
 	GameClient::update();

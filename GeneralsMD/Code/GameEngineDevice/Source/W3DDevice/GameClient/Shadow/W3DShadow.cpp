@@ -160,6 +160,13 @@ static Bool isShadowMapCaster(RenderObjClass *robj, Bool shadowEnabled, W3DShado
 	return TRUE;
 }
 
+// The bounds of an attached object update the skeleton that it hangs on, which other casters can share.
+static Bool areBoundsThreadSafe(const RenderObjClass *robj)
+{
+	return robj->Get_Container() == nullptr &&
+		(robj->Class_ID() != RenderObjClass::CLASSID_HLOD || ((const HLodClass *)robj)->Are_Bounds_Thread_Safe());
+}
+
 Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)> &getCaster, RenderInfoClass &rinfo)
 {
 	if (TheW3DShadowMap == nullptr)
@@ -169,7 +176,8 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 
 	struct Batch
 	{
-		std::vector<RenderObjClass *> objects;
+		std::vector<ShadowMapCaster> casters;
+		std::vector<Bool> tested;	// false for a caster that only the main thread may test
 		W3DShadowMap::CasterStats stats;
 	};
 	enum { BATCH_SIZE = 32 };
@@ -180,23 +188,30 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 		batches.resize(batchCount);
 	}
 
-	// A render object casts through one shadow, so no two threads update the same skeleton.
 	HLodClass::Begin_Prepared_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo.Camera);
 	WBParallel::parallelFor(0, batchCount, [&](int begin, int end)
 	{
 		for (Int i = begin; i < end; ++i)
 		{
 			Batch &batch = batches[i];
-			batch.objects.clear();
+			batch.casters.clear();
+			batch.tested.clear();
 			memset(&batch.stats, 0, sizeof(batch.stats));
 			for (Int j = i * BATCH_SIZE; j < min((i + 1) * (Int)BATCH_SIZE, count); ++j)
 			{
 				const ShadowMapCaster caster = getCaster(j);
+				if (caster.enabled && caster.object != nullptr && !areBoundsThreadSafe(caster.object))
+				{
+					batch.casters.push_back(caster);
+					batch.tested.push_back(FALSE);
+					continue;
+				}
 				if (!isShadowMapCaster(caster.object, caster.enabled, batch.stats))
 				{
 					continue;
 				}
-				batch.objects.push_back(caster.object);
+				batch.casters.push_back(caster);
+				batch.tested.push_back(TRUE);
 				if (caster.object->Class_ID() == RenderObjClass::CLASSID_HLOD && ((HLodClass *)caster.object)->Is_Animation_Thread_Safe())
 				{
 					((HLodClass *)caster.object)->Prepare_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo);
@@ -209,10 +224,14 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 	W3DShadowMap::CasterStats &stats = TheW3DShadowMap->getCasterStats();
 	for (Int i = 0; i < batchCount; ++i)
 	{
-		const Batch &batch = batches[i];
-		for (size_t j = 0; j < batch.objects.size(); ++j)
+		Batch &batch = batches[i];
+		for (size_t j = 0; j < batch.casters.size(); ++j)
 		{
-			batch.objects[j]->Render(rinfo);
+			const ShadowMapCaster &caster = batch.casters[j];
+			if (batch.tested[j] || isShadowMapCaster(caster.object, caster.enabled, batch.stats))
+			{
+				caster.object->Render(rinfo);
+			}
 		}
 		drawn += batch.stats.drawn;
 		stats.disabled += batch.stats.disabled;
