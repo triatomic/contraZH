@@ -81,6 +81,13 @@ private:
 	};
 	static Bool isFarther(const DrawEntry &a, const DrawEntry &b);
 
+	struct SystemVisibility
+	{
+		ParticleSystem *sys;
+		UnsignedInt particleCount;				///< particles in view
+		Vector3 sum;											///< sum of their positions
+	};
+
 	struct SmudgeSprite
 	{
 		Vector3 pos;
@@ -91,6 +98,7 @@ private:
 	// TheSuperHackers @feature renders ground aligned particles as terrain conforming meshes
 	class W3DTerrainParticles *m_terrainParticles;
 	std::vector<DrawEntry> m_drawOrder;			///< visible systems in the order they draw this frame
+	std::vector<SystemVisibility> m_visibility;	///< every point style system in list order, kept to reuse the storage
 	std::vector<ParticleSystem *> m_smudgeSystems;	///< visible heat systems in list order, which is the order retail drew them in
 	std::vector<SmudgeSprite> m_smudgeSprites;	///< this frame's heat sprites, kept to reuse the storage
 	RefCountPtr<TextureClass> m_batchTexture;		///< the texture used as the drawing surface for batched particle draws

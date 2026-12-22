@@ -213,6 +213,13 @@ void Animatable3DObjClass::Render(RenderInfoClass & rinfo)
 		return;
 	}
 
+	Update_Animation();
+}
+
+void Animatable3DObjClass::Update_Animation()
+{
+	if (HTree == nullptr) return;
+
 	//
 	// Force the hierarchy to be recalculated for single animations.
 	//
@@ -228,8 +235,29 @@ void Animatable3DObjClass::Render(RenderInfoClass & rinfo)
 	}
 
 
-	if (isSingleAnim || !Is_Hierarchy_Valid() || Are_Sub_Object_Transforms_Dirty()) {
-		Update_Sub_Object_Transforms();
+	if (Is_Hierarchy_Valid() && !Are_Sub_Object_Transforms_Dirty()) {
+		if (!isSingleAnim) {
+			return;
+		}
+		// Every pass of a frame draws the same animation frame, so only the first evaluates it.
+		if (CurMotionMode == SINGLE_ANIM && Compute_Current_Frame() == ModeAnim.Frame) {
+			Single_Anim_Progress();
+			return;
+		}
+	}
+	Update_Sub_Object_Transforms();
+}
+
+bool Animatable3DObjClass::Is_Animation_Thread_Safe() const
+{
+	switch (CurMotionMode) {
+		case BASE_POSE:
+			return true;
+		case SINGLE_ANIM:
+			// Compressed animations cache their last frame, and embedded sounds play as the frame passes them.
+			return ModeAnim.Motion != nullptr && ModeAnim.Motion->Class_ID() == HAnimClass::CLASSID_HRAWANIM && !ModeAnim.Motion->Has_Embedded_Sounds();
+		default:
+			return false;
 	}
 }
 
@@ -565,6 +593,7 @@ void Animatable3DObjClass::Capture_Bone(int boneindex)
 {
 	if (HTree) {
 		HTree->Capture_Bone(boneindex);
+		Set_Hierarchy_Valid(false);
 	}
 }
 
@@ -574,6 +603,7 @@ void Animatable3DObjClass::Release_Bone(int boneindex)
 {
 	if (HTree) {
 		HTree->Release_Bone(boneindex);
+		Set_Hierarchy_Valid(false);
 	}
 }
 

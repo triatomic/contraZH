@@ -48,6 +48,7 @@
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8renderer.h"
 #include "WW3D2/ww3d.h"
+#include "WWLib/WBParallel.h"
 #include <algorithm>
 
 
@@ -276,48 +277,62 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 
 	m_smudgeSystems.clear();
 
+	ParticleSystemManager::ParticleSystemList &particleSysList = TheParticleSystemManager->getAllParticleSystems();
+	m_visibility.clear();
+	for (ParticleSystemManager::ParticleSystemListIt it = particleSysList.begin(); it != particleSysList.end(); ++it)
+	{
+		// only look at particle/point style systems
+		if (*it != nullptr && !(*it)->isUsingDrawables())
+		{
+			SystemVisibility visibility;
+			visibility.sys = *it;
+			visibility.particleCount = 0;
+			visibility.sum.Set(0.0f, 0.0f, 0.0f);
+			m_visibility.push_back(visibility);
+		}
+	}
+
+	// The frustum above is up to date, so the threads only read the camera and write their own systems.
+	WBParallel::parallelFor(0, (Int)m_visibility.size(), [&](int begin, int end)
+	{
+		for (Int i = begin; i < end; ++i)
+		{
+			SystemVisibility &visibility = m_visibility[i];
+			const Real zoomReference = bloomZoomReference(visibility.sys, rinfo.Camera);
+			for (Particle *vp = visibility.sys->getFirstParticle(); vp; vp = vp->m_systemNext)
+			{
+				const Coord3D *pos = vp->getPosition();
+				const Real psize = vp->getSize() * bloomZoomScale(rinfo.Camera, pos, zoomReference);
+
+				//Test if particle is at the screen or terrain edges.
+				if (WWMath::Fabsf_Legacy(pos->x - bcX) > (beX + psize) ||
+					WWMath::Fabsf_Legacy(pos->y - bcY) > (beY + psize) ||
+					WWMath::Fabsf_Legacy(pos->z - bcZ) > (beZ + psize))
+				{
+					vp->setIsCulled(true);
+					continue;
+				}
+
+				vp->setIsCulled(false);
+				visibility.particleCount++;
+				visibility.sum.X += pos->x;
+				visibility.sum.Y += pos->y;
+				visibility.sum.Z += pos->z;
+			}
+		}
+	}, 8);
+
 	// The lookup hashes the name under a lock, so a run of systems with the same texture shares one.
 	AsciiString lastTextureName;
 	RefCountPtr<TextureClass> lastTexture;
 
-	ParticleSystemManager::ParticleSystemList &particleSysList = TheParticleSystemManager->getAllParticleSystems();
-	for( ParticleSystemManager::ParticleSystemListIt it = particleSysList.begin(); it != particleSysList.end(); ++it)
+	for (size_t i = 0; i < m_visibility.size(); ++i)
 	{
-		ParticleSystem *sys = (*it);
-		if (!sys) {
-			continue;
-		}
-
-		// only look at particle/point style systems
-		if (sys->isUsingDrawables())
-			continue;
+		ParticleSystem *sys = m_visibility[i].sys;
+		const UnsignedInt particleCount = m_visibility[i].particleCount;
+		const Vector3 &visibleSum = m_visibility[i].sum;
 
 		// TheSuperHackers @performance Mauller 16/08/2026 Skip processing particle system if no particles are in view.
-		UnsignedInt particleCount = 0;
-		Vector3 visibleSum(0.0f, 0.0f, 0.0f);
-		const Real zoomReference = bloomZoomReference(sys, rinfo.Camera);
-		for (Particle* vp = sys->getFirstParticle(); vp; vp = vp->m_systemNext)
-		{
-			const Coord3D* pos = vp->getPosition();
-			const Real psize = vp->getSize() * bloomZoomScale(rinfo.Camera, pos, zoomReference);
-
-			//Test if particle is at the screen or terrain edges.
-			if (WWMath::Fabsf_Legacy(pos->x - bcX) > (beX + psize) ||
-				WWMath::Fabsf_Legacy(pos->y - bcY) > (beY + psize) ||
-				WWMath::Fabsf_Legacy(pos->z - bcZ) > (beZ + psize))
-			{
-				vp->setIsCulled(true);
-				continue;
-			}
-
-			vp->setIsCulled(false);
-			particleCount++;
-			visibleSum.X += pos->x;
-			visibleSum.Y += pos->y;
-			visibleSum.Z += pos->z;
-		}
-
-		// Particle system has no particles on screen
 		if (particleCount == 0)
 			continue;
 

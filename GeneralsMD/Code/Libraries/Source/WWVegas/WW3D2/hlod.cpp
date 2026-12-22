@@ -1528,6 +1528,42 @@ void HLodClass::Render(RenderInfoClass & rinfo)
 }
 
 
+// A sub object that does more with a transform than store it stays with the main thread.
+static bool Is_Sub_Object_Thread_Safe(const RenderObjClass * robj)
+{
+	switch (robj->Class_ID()) {
+		case RenderObjClass::CLASSID_MESH:
+		case RenderObjClass::CLASSID_OBBOX:
+		case RenderObjClass::CLASSID_AABOX:
+			return true;
+		case RenderObjClass::CLASSID_HLOD:
+			return static_cast<const HLodClass *>(robj)->Is_Animation_Thread_Safe();
+		default:
+			return false;
+	}
+}
+
+bool HLodClass::Is_Animation_Thread_Safe() const
+{
+	if (!Animatable3DObjClass::Is_Animation_Thread_Safe()) {
+		return false;
+	}
+	for (int lod = 0; lod < LodCount; lod++) {
+		for (int model = 0; model < Lod[lod].Count(); model++) {
+			if (!Is_Sub_Object_Thread_Safe(Lod[lod][model].Model)) {
+				return false;
+			}
+		}
+	}
+	for (int model = 0; model < AdditionalModels.Count(); model++) {
+		if (!Is_Sub_Object_Thread_Safe(AdditionalModels[model].Model)) {
+			return false;
+		}
+	}
+	return true;
+}
+
+
 void HLodClass::Special_Render(SpecialRenderInfoClass & rinfo)
 {
 	int i;

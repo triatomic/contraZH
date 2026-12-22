@@ -78,9 +78,11 @@
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/colorspace.h"
 #include "WW3D2/assetmgr.h"
+#include "WW3D2/hlod.h"
 #include "WW3D2/mapper.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/vertmaterial.h"
+#include "WWLib/WBParallel.h"
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
 #endif
@@ -1566,6 +1568,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 	// The terrain's vertex lighting reads the choice as it updates below.
 	if (!ShaderClass::Is_Backface_Culling_Inverted())
 	{
+		updateAnimations(rinfo.Camera);
 		updatePixelLights(rinfo.Camera);
 	}
 
@@ -2375,6 +2378,40 @@ namespace
 		light.diffuse = light.diffuse * brightness;
 		return TRUE;
 	}
+}
+
+// The lights, the shadow map and the main pass all read the skeletons, and find them done. The rest update as they draw.
+void RTS3DScene::updateAnimations(CameraClass &camera)
+{
+	static std::vector<HLodClass *> objects;
+	objects.clear();
+
+	RefRenderObjListIterator it(&RenderList);
+	for (it.First(); !it.Is_Done(); it.Next())
+	{
+		RenderObjClass *object = it.Peek_Obj();
+		if (object->Class_ID() != RenderObjClass::CLASSID_HLOD || !object->Is_Not_Hidden_At_All())
+		{
+			continue;
+		}
+		const SphereClass &bounds = object->Get_Bounding_Sphere();
+		if (!camera.Cull_Sphere(SphereClass(bounds.Center, bounds.Radius + 120.0f)))
+		{
+			objects.push_back((HLodClass *)object);
+		}
+	}
+
+	// An object writes only its own skeleton and sub-objects.
+	WBParallel::parallelFor(0, (Int)objects.size(), [](int begin, int end)
+	{
+		for (Int i = begin; i < end; ++i)
+		{
+			if (objects[i]->Is_Animation_Thread_Safe())
+			{
+				objects[i]->Update_Animation();
+			}
+		}
+	}, 8);
 }
 
 void RTS3DScene::updatePixelLights(CameraClass &camera)

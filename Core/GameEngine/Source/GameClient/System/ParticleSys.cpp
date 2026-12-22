@@ -57,6 +57,8 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Weapon.h"
 
+#include "WWLib/WBParallel.h"
+
 #include <Utility/algorithm_adapter.h>
 
 
@@ -4134,14 +4136,18 @@ void ParticleSystemManager::drawSystems(Real timeScale)
 {
 	DEBUG_ASSERTCRASH(timeScale > 0.0f, ("ParticleSystemManager::drawSystems: timeScale %f is not greater than zero", timeScale));
 
-	ParticleSystemListIt it = m_allParticleSystemList.begin();
-	while( it != m_allParticleSystemList.end() )
-	{
-		ParticleSystem* sys = *it++;
-		DEBUG_ASSERTCRASH(sys != nullptr, ("ParticleSystemManager::drawSystems: ParticleSystem is null"));
+	static std::vector<ParticleSystem *> systems;
+	systems.assign(m_allParticleSystemList.begin(), m_allParticleSystemList.end());
 
-		sys->draw(timeScale);
-	}
+	// A system moves only its own particles and reads the rest of the game.
+	WBParallel::parallelFor(0, (Int)systems.size(), [timeScale](int begin, int end)
+	{
+		for (Int i = begin; i < end; ++i)
+		{
+			DEBUG_ASSERTCRASH(systems[i] != nullptr, ("ParticleSystemManager::drawSystems: ParticleSystem is null"));
+			systems[i]->draw(timeScale);
+		}
+	}, 8);
 }
 
 // ------------------------------------------------------------------------------------------------

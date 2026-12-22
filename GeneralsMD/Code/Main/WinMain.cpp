@@ -80,6 +80,7 @@
 #include "BuildVersion.h"
 #include "GeneratedVersion.h"
 #include "resource.h"
+#include "WWLib/WBParallel.h"
 
 #ifdef RTS_ENABLE_CRASHDUMP
 #include "MiniDumper/MiniDumper.h"
@@ -1717,6 +1718,7 @@ Int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance,
 		TheMemoryPoolFactory->memoryPoolUsageReport("AAAMemStats");
 	#endif
 
+		WBParallel::shutdown();
 		shutdownMemoryManager();
 
 		// BGC - shut down COM

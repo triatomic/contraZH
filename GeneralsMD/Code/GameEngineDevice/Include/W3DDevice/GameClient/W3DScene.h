@@ -107,6 +107,7 @@ public:
 protected:
 	void renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, Int localPlayerIndex);
 	void updateFixedLightEnvironments(RenderInfoClass & rinfo);
+	void updateAnimations(CameraClass &camera);	///< evaluates the animations near the view on all threads
 	void updatePixelLights(CameraClass &camera);	///< picks the dynamic lights the shaders may draw per pixel this frame
 	Int pickObjectPixelLights(const SphereClass &sphere, Int *lights);	///< the ones the specular pass draws on one object, or under PathTracing just the first reaching it
 	void flushTranslucentObjects(RenderInfoClass & rinfo);
