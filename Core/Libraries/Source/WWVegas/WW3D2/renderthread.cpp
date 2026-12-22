@@ -388,14 +388,12 @@ public:
 
 	virtual HRESULT STDMETHODCALLTYPE Reset(D3DPRESENT_PARAMETERS * parameters) override
 	{
-		Sync();
-		Forget_State();
+		Finish_Before_Reset();
 		return Device->Reset(parameters);
 	}
 	virtual HRESULT STDMETHODCALLTYPE ResetEx(D3DPRESENT_PARAMETERS * parameters, D3DDISPLAYMODEEX * mode) override
 	{
-		Sync();
-		Forget_State();
+		Finish_Before_Reset();
 		return Device->ResetEx(parameters, mode);
 	}
 
@@ -867,6 +865,13 @@ private:
 			}
 		}
 		Kept.Release_Unused();
+	}
+
+	void Finish_Before_Reset()
+	{
+		Sync();
+		PresentResult.store(S_OK);	// the last frame may have reported what this reset answers
+		Forget_State();
 	}
 
 	void Forget_State()
