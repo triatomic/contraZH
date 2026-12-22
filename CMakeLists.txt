@@ -118,5 +118,10 @@ if(RTS_BUILD_GENERALS)
     add_subdirectory(Generals)
 endif()
 
+# Built on request, by naming a test target
+if(RTS_BUILD_ZEROHOUR AND NOT IS_VS6_BUILD)
+    add_subdirectory(tests EXCLUDE_FROM_ALL)
+endif()
+
 feature_summary(WHAT ENABLED_FEATURES DESCRIPTION "Enabled features:")
 feature_summary(WHAT DISABLED_FEATURES DESCRIPTION "Disabled features:")
