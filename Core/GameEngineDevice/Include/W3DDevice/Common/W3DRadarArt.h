@@ -96,7 +96,6 @@ struct RadarAtlasRect
 };
 
 RadarAtlasRect getRadarSpriteRect( RadarSprite sprite, Bool outline );
-RadarAtlasRect getRadarHighlightRect();
 RadarAtlasRect getRadarRingRect( Int ring );
 
 /// Coverage of every sprite and ring, RADAR_ATLAS_WIDTH by RADAR_ATLAS_HEIGHT.

@@ -168,7 +168,6 @@ protected:
 	TextureClass *m_atlasTexture;									///< blip shapes and event rings
 	Image *m_spriteImages[ RADAR_SPRITE_COUNT ];
 	Image *m_spriteOutlineImages[ RADAR_SPRITE_COUNT ];
-	Image *m_highlightImage;											///< bright middle of a structure
 	Image *m_ringImages[ RADAR_RING_COUNT ];
 
 	Int m_textureWidth;														///< width for all radar textures

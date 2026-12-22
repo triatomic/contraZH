@@ -634,11 +634,6 @@ RadarAtlasRect getRadarSpriteRect( RadarSprite sprite, Bool outline )
 	return rect;
 }
 
-RadarAtlasRect getRadarHighlightRect()
-{
-	return getRadarSpriteRect( RADAR_SPRITE_COUNT, FALSE );
-}
-
 RadarAtlasRect getRadarRingRect( Int ring )
 {
 	static const RadarAtlasRect rects[ RADAR_RING_COUNT ] = { { 0, 0, 128 }, { 128, 0, 64 }, { 192, 0, 32 } };
@@ -675,10 +670,6 @@ void paintRadarAtlas( Int unitSize, Int structureSize, std::vector<UnsignedByte>
 		paintShape( alpha, getRadarSpriteRect( (RadarSprite)i, TRUE ), points, count, outlineWidth );
 		paintShape( alpha, getRadarSpriteRect( (RadarSprite)i, FALSE ), points, count, 0.0f );
 	}
-
-	Coord2D highlight[ 4 ];
-	const Int highlightCount = makeSquare( highlight, structureSize * 0.5f - 2.0f );
-	paintShape( alpha, getRadarHighlightRect(), highlight, highlightCount, 0.0f );
 
 	const Real ringHalfWidth = 1.0f;
 	for( Int ring = 0; ring < RADAR_RING_COUNT; ++ring )

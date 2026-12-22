@@ -242,7 +242,6 @@ void W3DRadar::deleteResources()
 		deleteImage( m_spriteImages[ i ] );
 		deleteImage( m_spriteOutlineImages[ i ] );
 	}
-	deleteImage( m_highlightImage );
 	for( Int ring = 0; ring < RADAR_RING_COUNT; ++ring )
 	{
 		deleteImage( m_ringImages[ ring ] );
@@ -963,7 +962,6 @@ void W3DRadar::collectObjectListBlips( const RadarObject *listHead, Int pixelX, 
 void W3DRadar::collectObjectListSprites( const RadarObject *listHead, Int pixelX, Int pixelY, Int width, Int height )
 {
 	const Real outlineAlpha = 200.0f / 255.0f;
-	const Real highlightAlpha = 0.4f;
 	const Int centre = RADAR_SPRITE_SIZE / 2 - 1;
 	const Bool isLocalList = (listHead == m_localObjectList);
 	const Player *player = rts::getObservedOrLocalPlayer();
@@ -1026,12 +1024,6 @@ void W3DRadar::collectObjectListSprites( const RadarObject *listHead, Int pixelX
 		blip.image = m_spriteImages[ sprite ];
 		blip.color = GameMakeColor( r, g, b, a );
 		m_spriteCores.push_back( blip );
-		if( sprite == RADAR_SPRITE_STRUCTURE )
-		{
-			blip.image = m_highlightImage;
-			blip.color = GameMakeColor( 255, 255, 255, REAL_TO_UNSIGNEDBYTE( a * highlightAlpha ) );
-			m_spriteCores.push_back( blip );
-		}
 	}
 }
 
@@ -1276,7 +1268,6 @@ W3DRadar::W3DRadar()
 	m_atlasTexture = nullptr;
 	memset( m_spriteImages, 0, sizeof(m_spriteImages) );
 	memset( m_spriteOutlineImages, 0, sizeof(m_spriteOutlineImages) );
-	m_highlightImage = nullptr;
 	memset( m_ringImages, 0, sizeof(m_ringImages) );
 
 	m_textureWidth = getCellWidth();
@@ -1991,7 +1982,6 @@ void W3DRadar::createAtlas()
 		m_spriteImages[ i ] = createTextureImage( m_atlasTexture, getAtlasUV( getRadarSpriteRect( (RadarSprite)i, FALSE ) ), RADAR_SPRITE_SIZE, RADAR_SPRITE_SIZE );
 		m_spriteOutlineImages[ i ] = createTextureImage( m_atlasTexture, getAtlasUV( getRadarSpriteRect( (RadarSprite)i, TRUE ) ), RADAR_SPRITE_SIZE, RADAR_SPRITE_SIZE );
 	}
-	m_highlightImage = createTextureImage( m_atlasTexture, getAtlasUV( getRadarHighlightRect() ), RADAR_SPRITE_SIZE, RADAR_SPRITE_SIZE );
 	for( Int ring = 0; ring < RADAR_RING_COUNT; ++ring )
 	{
 		const RadarAtlasRect rect = getRadarRingRect( ring );
