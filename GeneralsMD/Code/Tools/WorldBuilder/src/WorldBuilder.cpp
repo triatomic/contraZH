@@ -720,22 +720,21 @@ BOOL CWorldBuilderApp::InitInstance()
 	// the top of this file; see CMakeLists.txt / GitCommitStamp.cmake). The message is HTML so the
 	// report link is clickable in the Qt message box (WBQtMessageBox enables rich-text link handling).
 #ifdef RTS_HAS_QT
-	AfxMessageBox(
-		"WARNING: This build of WorldBuilder is a work in progress.<br><br>"
-		"This version is still in testing and may corrupt or break your map, so please make a backup before using it.<br><br>"
-		"Build Version: <a href=\"https://github.com/triatomic/worldbuilderQT/commit/" WB_BUILD_COMMIT "\">" WB_BUILD_COMMIT "</a><br>"
-		"If you find a bug or want to suggest a feature, please report it on our <a href=\"https://github.com/triatomic/worldbuilderQT/issues\">GitHub</a><br>",
-		MB_ICONEXCLAMATION | MB_OK
-	);
+#define NOTICE_BREAK "<br>"
+#define NOTICE_LINK(url, text) "<a href=\"" url "\">" text "</a>"
 #else
+#define NOTICE_BREAK "\n"
+#define NOTICE_LINK(url, text) text " (" url ")"
+#endif
 	AfxMessageBox(
-		"WARNING: This build of WorldBuilder is a work in progress.\n\n"
-		"This version is still in testing and may corrupt or break your map, so please make a backup before using it.\n\n"
-		"Build Version: " WB_BUILD_COMMIT "\n"
-		"If you find a bug or want to suggest a feature, please report it on https://github.com/triatomic/worldbuilderQT/issues",
+		"WARNING: This build of WorldBuilder is a work in progress." NOTICE_BREAK NOTICE_BREAK
+		"This version is still in testing and may corrupt or break your map, so please make a backup before using it." NOTICE_BREAK NOTICE_BREAK
+		"Build Version: " NOTICE_LINK("https://github.com/triatomic/worldbuilderQT/commit/" WB_BUILD_COMMIT, WB_BUILD_COMMIT) NOTICE_BREAK
+		"If you find a bug or want to suggest a feature, please report it on our " NOTICE_LINK("https://github.com/triatomic/worldbuilderQT/issues", "GitHub") NOTICE_BREAK,
 		MB_ICONEXCLAMATION | MB_OK
 	);
-#endif
+#undef NOTICE_LINK
+#undef NOTICE_BREAK
 
 	if (WBQtObject_GetTutorialPrompts())
 	{
