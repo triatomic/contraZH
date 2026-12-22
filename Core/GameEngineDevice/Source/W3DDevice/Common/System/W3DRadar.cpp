@@ -34,12 +34,15 @@
 #include "Common/GlobalData.h"
 #include "Common/OptionPreferences.h"
 #include "Common/GameUtility.h"
+#include "Common/MapObject.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "Common/ThingTemplate.h"
 
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
+#include "GameLogic/PartitionManager.h"
 
 #include "GameClient/Color.h"
 #if !defined(GENONLINE)
@@ -54,7 +57,6 @@
 #include "GameClient/Water.h"
 #include "W3DDevice/Common/W3DRadar.h"
 #include "W3DDevice/GameClient/HeightMap.h"
-#include "W3DDevice/GameClient/W3DShroud.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/Renderer.h"
 #include "WWMath/vector2i.h"
@@ -62,6 +64,7 @@
 #include "GameClient/ControlBar.h"
 #endif
 
+#include <algorithm>
 #include <vector>
 
 
@@ -99,6 +102,49 @@ static WW3DFormat findFormat(const WW3DFormat formats[])
 	}
 	DEBUG_CRASH(("WW3DRadar: No appropriate texture format") );
 	return WW3D_FORMAT_UNKNOWN;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+static Image *createTextureImage( TextureClass *texture, const Region2D &uv, Int width, Int height )
+{
+	Image *image = newInstance(Image);
+	Region2D imageUV = uv;
+	ICoord2D size;
+	size.x = width;
+	size.y = height;
+	image->setStatus( IMAGE_STATUS_RAW_TEXTURE );
+	image->setRawTextureData( texture );
+	image->setUV( &imageUV );
+	image->setTextureWidth( width );
+	image->setTextureHeight( height );
+	image->setImageSize( &size );
+	return image;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+static void deleteImage( Image *&image )
+{
+	if( image )
+	{
+		deleteInstance(image);
+	}
+	image = nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+static inline void writeTexel( UnsignedByte *texel, UnsignedInt color, UnsignedInt bytesPerPixel )
+{
+	if( bytesPerPixel == 4 )
+	{
+		*(UnsignedInt *)texel = color;
+	}
+	else
+	{
+		*(UnsignedShort *)texel = (UnsignedShort)color;
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -191,8 +237,17 @@ void W3DRadar::deleteResources()
 #endif
 	m_shroudImage = nullptr;
 
-	DEBUG_ASSERTCRASH(m_shroudSurface == nullptr, ("W3DRadar::deleteResources: m_shroudSurface is expected null"));
-	DEBUG_ASSERTCRASH(m_shroudSurfaceBits == nullptr, ("W3DRadar::deleteResources: m_shroudSurfaceBits is expected null"));
+	REF_PTR_RELEASE(m_atlasTexture);
+	for( Int i = 0; i < RADAR_SPRITE_COUNT; ++i )
+	{
+		deleteImage( m_spriteImages[ i ] );
+		deleteImage( m_spriteOutlineImages[ i ] );
+	}
+	deleteImage( m_highlightImage );
+	for( Int ring = 0; ring < RADAR_RING_COUNT; ++ring )
+	{
+		deleteImage( m_ringImages[ ring ] );
+	}
 
 }
 
@@ -348,6 +403,21 @@ void W3DRadar::drawViewBox( Int pixelX, Int pixelY, Int width, Int height )
 	//
 	ICoord2D radar;
 
+	if( isLayoutPainted() )
+	{
+		ICoord2D corners[ 4 ];
+		corners[ 0 ] = ulPixel;
+		radar = ulRadar;
+		for( Int i = 1; i < 4; ++i )
+		{
+			radar.x += m_viewBox[ i ].x;
+			radar.y += m_viewBox[ i ].y;
+			radarToPixel( &radar, &corners[ i ], pixelX, pixelY, width, height );
+		}
+		drawLayoutViewBox( corners, clipRegion );
+		return;
+	}
+
 	// top line
 	pixelStart = ulPixel;
 	radar.x = ulRadar.x + m_viewBox[ 1 ].x;
@@ -384,11 +454,149 @@ void W3DRadar::drawViewBox( Int pixelX, Int pixelY, Int width, Int height )
 
 }
 
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+static void drawClippedLine( const ICoord2D &from, const ICoord2D &to, const IRegion2D &clipRegion, Real lineWidth, Color color )
+{
+	ICoord2D start = from;
+	ICoord2D end = to;
+	IRegion2D region = clipRegion;
+	ICoord2D clipStart, clipEnd;
+	if( ClipLine2D( &start, &end, &clipStart, &clipEnd, &region ) )
+	{
+		TheDisplay->drawLine( clipStart.x, clipStart.y, clipEnd.x, clipEnd.y, lineWidth, color );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The view box of the painted layouts, a thin outline with bright corners */
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::drawLayoutViewBox( const ICoord2D corners[ 4 ], const IRegion2D &clipRegion )
+{
+	const Color shadowColor = GameMakeColor( 0, 0, 0, 90 );
+	const Color edgeColor = GameMakeColor( 255, 255, 255, 105 );
+	const Color cornerColor = GameMakeColor( 255, 255, 255, 240 );
+	const Real cornerLength = 9.0f;
+
+	TheDisplay->beginBatch();
+	for( Int i = 0; i < 4; ++i )
+	{
+		drawClippedLine( corners[ i ], corners[ (i + 1) % 4 ], clipRegion, 3.0f, shadowColor );
+	}
+	for( Int i = 0; i < 4; ++i )
+	{
+		const ICoord2D &from = corners[ i ];
+		const ICoord2D &to = corners[ (i + 1) % 4 ];
+		drawClippedLine( from, to, clipRegion, 1.0f, edgeColor );
+
+		const Real dx = to.x - from.x;
+		const Real dy = to.y - from.y;
+		const Real length = sqrtf( dx * dx + dy * dy );
+		const Real t = min( cornerLength / max( length, 1.0f ), 0.5f );
+		ICoord2D fromEnd, toEnd;
+		fromEnd.x = from.x + REAL_TO_INT( dx * t );
+		fromEnd.y = from.y + REAL_TO_INT( dy * t );
+		toEnd.x = to.x - REAL_TO_INT( dx * t );
+		toEnd.y = to.y - REAL_TO_INT( dy * t );
+		drawClippedLine( from, fromEnd, clipRegion, 2.0f, cornerColor );
+		drawClippedLine( toEnd, to, clipRegion, 2.0f, cornerColor );
+	}
+	TheDisplay->endBatch();
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Convert a world position to a pixel without the steps of the radar cell grid */
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::worldToPixel( const Coord3D *world, ICoord2D *pixel, Int pixelX, Int pixelY, Int width, Int height ) const
+{
+	pixel->x = pixelX + REAL_TO_INT( world->x * width / m_mapExtent.width() );
+	pixel->y = pixelY + height - 1 - REAL_TO_INT( world->y * height / m_mapExtent.height() );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** An event of the painted layouts, a ring that closes in on the spot and then ripples until it fades */
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::drawEventRings( const RadarEvent &event, Int pixelX, Int pixelY, Int width, Int height )
+{
+	const Real smallRadius = 9.0f;
+	const Real rippleGrowth = 16.0f;
+	const Int rippleCount = 2;
+	const Real closingFrames = (Real)LOGICFRAMES_PER_SECOND * 1.5f;
+	const Real rippleFrames = (Real)LOGICFRAMES_PER_SECOND * 1.2f;
+	const Bool isBeaconPulse = event.type == RADAR_EVENT_BEACON_PULSE;
+	const Real startRadius = max( width / (isBeaconPulse ? 10.0f : 3.0f), smallRadius );
+
+	const UnsignedInt currentFrame = TheGameLogic->getFrame();
+	const Real age = (Real)(currentFrame - event.createFrame);
+
+	Real fade = 1.0f;
+	if( currentFrame > event.fadeFrame && event.dieFrame > event.fadeFrame )
+	{
+		fade = clamp( 0.0f, 1.0f - (Real)(currentFrame - event.fadeFrame) / (Real)(event.dieFrame - event.fadeFrame), 1.0f );
+	}
+
+	const Int red = (event.color1.red + event.color2.red) / 2;
+	const Int green = (event.color1.green + event.color2.green) / 2;
+	const Int blue = (event.color1.blue + event.color2.blue) / 2;
+
+	Real radius[ rippleCount + 1 ];
+	Real alpha[ rippleCount + 1 ];
+	Int count = 0;
+	const Real closing = 1.0f - min( age / closingFrames, 1.0f );
+	radius[ count ] = smallRadius + (startRadius - smallRadius) * closing * closing;
+	alpha[ count ] = 1.0f;
+	++count;
+	if( !isBeaconPulse && age > closingFrames )
+	{
+		for( Int i = 0; i < rippleCount; ++i )
+		{
+			const Real cycle = (age - closingFrames) / rippleFrames - (Real)i / rippleCount;
+			if( cycle >= 0.0f )
+			{
+				const Real phase = cycle - floorf( cycle );
+				radius[ count ] = smallRadius + rippleGrowth * phase;
+				alpha[ count ] = 0.8f * (1.0f - phase);
+				++count;
+			}
+		}
+	}
+
+	ICoord2D centre;
+	worldToPixel( &event.worldLoc, &centre, pixelX, pixelY, width, height );
+
+	IRegion2D clipRegion;
+	clipRegion.lo.x = pixelX;
+	clipRegion.lo.y = pixelY;
+	clipRegion.hi.x = pixelX + width;
+	clipRegion.hi.y = pixelY + height;
+	TheDisplay->setClipRegion( &clipRegion );
+	for( Int i = 0; i < count; ++i )
+	{
+		const Int size = REAL_TO_INT( radius[ i ] * 2.0f );
+		Int ring = RADAR_RING_COUNT - 1;
+		while( ring > 0 && getRadarRingRect( ring ).size < size )
+		{
+			--ring;
+		}
+		const Int x = centre.x - size / 2;
+		const Int y = centre.y - size / 2;
+		TheDisplay->drawImage( m_ringImages[ ring ], x, y, x + size, y + size,
+			GameMakeColor( red, green, blue, REAL_TO_UNSIGNEDBYTE( event.color1.alpha * fade * alpha[ i ] ) ) );
+	}
+	TheDisplay->enableClipping( FALSE );
+}
+
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 void W3DRadar::drawSingleEvent( Int pixelX, Int pixelY, Int width, Int height, Int index )
 {
 	RadarEvent *event = &(m_event[index]);
+	if( isLayoutPainted() )
+	{
+		drawEventRings( *event, pixelX, pixelY, width, height );
+		return;
+	}
+
 	const Bool isBeaconPulse = event->type == RADAR_EVENT_BEACON_PULSE;
 	ICoord2D tri[ 3 ];
 	ICoord2D start, end;
@@ -526,6 +734,12 @@ void W3DRadar::drawEvents( Int pixelX, Int pixelY, Int width, Int height )
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::drawIcons( Int pixelX, Int pixelY, Int width, Int height )
 {
+	// the painted layouts show a hero as a star shaped blip
+	if( isLayoutPainted() )
+	{
+		return;
+	}
+
 	Player *player = rts::getObservedOrLocalPlayer();
 	for (RadarObject *heroObj = m_localObjectList; heroObj; heroObj = heroObj->friend_getNext())
 	{
@@ -743,6 +957,116 @@ void W3DRadar::collectObjectListBlips( const RadarObject *listHead, Int pixelX, 
 	}
 
 }
+
+//-------------------------------------------------------------------------------------------------
+/** The shaped blips of the painted layouts */
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::collectObjectListSprites( const RadarObject *listHead, Int pixelX, Int pixelY, Int width, Int height )
+{
+	const Real outlineAlpha = 200.0f / 255.0f;
+	const Real highlightAlpha = 0.4f;
+	const Int centre = RADAR_SPRITE_SIZE / 2 - 1;
+	const Bool isLocalList = (listHead == m_localObjectList);
+	const Player *player = rts::getObservedOrLocalPlayer();
+
+	for( const RadarObject *rObj = listHead; rObj; rObj = rObj->friend_getNext() )
+	{
+		if( !canRenderObject( rObj, player ) )
+		{
+			continue;
+		}
+
+		const Object *obj = rObj->friend_getObject();
+		const Coord3D *pos = obj->getPosition();
+		if( pos->x < 0.0f || pos->y < 0.0f || pos->x >= m_mapExtent.width() || pos->y >= m_mapExtent.height() )
+		{
+			continue;
+		}
+
+		UnsignedByte r, g, b, a;
+		GameGetColorComponents( rObj->getColor(), &r, &g, &b, &a );
+		if( obj->testStatus( OBJECT_STATUS_STEALTHED ) )
+		{
+			a = stealthBlinkAlpha();
+		}
+
+		RadarSprite sprite = RADAR_SPRITE_UNIT;
+		if( isLocalList && obj->isHero() )
+		{
+			sprite = RADAR_SPRITE_HERO;
+			r = 255;
+			g = 226;
+			b = 120;
+		}
+		else if( obj->isKindOf( KINDOF_SUPPLY_SOURCE ) )
+		{
+			sprite = RADAR_SPRITE_SUPPLY;
+			r = 238;
+			g = 200;
+			b = 70;
+		}
+		else if( obj->isKindOf( KINDOF_TECH_BUILDING ) )
+		{
+			sprite = RADAR_SPRITE_TECH;
+		}
+		else if( obj->getRadarPriority() == RADAR_PRIORITY_STRUCTURE )
+		{
+			sprite = RADAR_SPRITE_STRUCTURE;
+		}
+
+		ICoord2D pixel;
+		worldToPixel( pos, &pixel, pixelX, pixelY, width, height );
+
+		RadarBlipSprite blip;
+		blip.x = pixel.x - centre;
+		blip.y = pixel.y - centre;
+		blip.image = m_spriteOutlineImages[ sprite ];
+		blip.color = GameMakeColor( 0, 0, 0, REAL_TO_UNSIGNEDBYTE( a * outlineAlpha ) );
+		m_spriteOutlines.push_back( blip );
+		blip.image = m_spriteImages[ sprite ];
+		blip.color = GameMakeColor( r, g, b, a );
+		m_spriteCores.push_back( blip );
+		if( sprite == RADAR_SPRITE_STRUCTURE )
+		{
+			blip.image = m_highlightImage;
+			blip.color = GameMakeColor( 255, 255, 255, REAL_TO_UNSIGNEDBYTE( a * highlightAlpha ) );
+			m_spriteCores.push_back( blip );
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+static void drawBlipSprites( const RadarBlipSpriteVec &sprites )
+{
+	for( RadarBlipSpriteVec::const_iterator it = sprites.begin(); it != sprites.end(); ++it )
+	{
+		TheDisplay->drawImage( it->image, it->x, it->y, it->x + RADAR_SPRITE_SIZE, it->y + RADAR_SPRITE_SIZE, it->color );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::drawLayoutBlips( Int pixelX, Int pixelY, Int width, Int height )
+{
+	m_spriteOutlines.clear();
+	m_spriteCores.clear();
+	collectObjectListSprites( m_objectList, pixelX, pixelY, width, height );
+	collectObjectListSprites( m_localObjectList, pixelX, pixelY, width, height );
+
+	IRegion2D clipRegion;
+	clipRegion.lo.x = pixelX;
+	clipRegion.lo.y = pixelY;
+	clipRegion.hi.x = pixelX + width;
+	clipRegion.hi.y = pixelY + height;
+	TheDisplay->setClipRegion( &clipRegion );
+	TheDisplay->beginBatch();
+	drawBlipSprites( m_spriteOutlines );
+	drawBlipSprites( m_spriteCores );
+	TheDisplay->endBatch();
+	TheDisplay->enableClipping( FALSE );
+}
+
 //-------------------------------------------------------------------------------------------------
 /** Render an object list into the texture passed in */
 //-------------------------------------------------------------------------------------------------
@@ -989,16 +1313,25 @@ W3DRadar::W3DRadar()
 	m_shroudTextureFormat = WW3D_FORMAT_UNKNOWN;
 	m_shroudImage = nullptr;
 	m_shroudTexture = nullptr;
-	m_shroudSurface = nullptr;
-	m_shroudSurfaceBits = nullptr;
-	m_shroudSurfacePitch = 0;
-	m_shroudSurfaceFormat = WW3D_FORMAT_UNKNOWN;
-	m_shroudSurfacePixelSize = 0;
+	m_shroudTextureWidth = 0;
+	m_shroudTextureHeight = 0;
+	m_shroudCellsX = 0;
+	m_shroudCellsY = 0;
+	m_shroudDirtyLo = 0;
+	m_shroudDirtyHi = -1;
+	memset( m_shroudShades, 0, sizeof(m_shroudShades) );
+
+	m_atlasTexture = nullptr;
+	memset( m_spriteImages, 0, sizeof(m_spriteImages) );
+	memset( m_spriteOutlineImages, 0, sizeof(m_spriteOutlineImages) );
+	m_highlightImage = nullptr;
+	memset( m_ringImages, 0, sizeof(m_ringImages) );
 
 	m_textureWidth = getCellWidth();
 	m_textureHeight = getCellHeight();
 
 	m_newRadar = (TheGlobalData && TheGlobalData->m_newRadar);
+	m_layout = TheGlobalData ? (RadarLayout)TheGlobalData->m_radarLayout : RadarLayout_Default;
 
 	//
 	// resolve the blip size option into screen pixels here, so the draw loop just reads a number.
@@ -1071,12 +1404,11 @@ void W3DRadar::init()
 //	m_overlayTexture->Set_Min_Filter( TextureFilterClass::FILTER_TYPE_NONE );
 //	m_overlayTexture->Set_Mag_Filter( TextureFilterClass::FILTER_TYPE_NONE );
 
-	// allocate our shroud texture
-	m_shroudTexture = MSGNEW("TextureClass") TextureClass( m_textureWidth, m_textureHeight,
-																			 m_shroudTextureFormat, MIP_LEVELS_1 );
-	DEBUG_ASSERTCRASH( m_shroudTexture, ("W3DRadar: Unable to allocate shroud texture") );
-	m_shroudTexture->Get_Filter().Set_Min_Filter( TextureFilterClass::FILTER_TYPE_DEFAULT );
-	m_shroudTexture->Get_Filter().Set_Mag_Filter( TextureFilterClass::FILTER_TYPE_DEFAULT );
+	setShroudShades();
+	if( m_newRadar )
+	{
+		createAtlas();
+	}
 
 	//
 	// create images used for rendering and set them up with the textures
@@ -1115,21 +1447,6 @@ void W3DRadar::init()
 	size.x = m_textureWidth;
 	size.y = m_textureHeight;
 	m_overlayImage->setImageSize( &size );
-
-	// the shroud image
-	m_shroudImage = newInstance(Image);
-	uv.lo.x = 0.0f;
-	uv.lo.y = 1.0f;
-	uv.hi.x = 1.0f;
-	uv.hi.y = 0.0f;
-	m_shroudImage->setStatus( IMAGE_STATUS_RAW_TEXTURE );
-	m_shroudImage->setRawTextureData( m_shroudTexture );
-	m_shroudImage->setUV( &uv );
-	m_shroudImage->setTextureWidth( m_textureWidth );
-	m_shroudImage->setTextureHeight( m_textureHeight );
-	size.x = m_textureWidth;
-	size.y = m_textureHeight;
-	m_shroudImage->setImageSize( &size );
 
 }
 
@@ -1206,6 +1523,12 @@ void W3DRadar::buildTerrainTexture( TerrainLogic *terrain )
 
 	// we will want to reconstruct our new view box now
 	m_reconstructViewBox = TRUE;
+
+	if( isLayoutPainted() )
+	{
+		buildLayoutTerrain( terrain );
+		return;
+	}
 
 	// setup our water color
 	waterColor.red = TheWaterTransparency->m_radarColor.red;
@@ -1595,7 +1918,173 @@ void W3DRadar::buildTerrainTexture( TerrainLogic *terrain )
 
 }
 
-// ------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+/** Sample the map once per radar cell and paint it in the current layout */
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::buildLayoutTerrain( TerrainLogic *terrain )
+{
+	RadarTerrainSamples samples;
+	samples.cellWidth = m_mapExtent.width() / m_textureWidth;
+	samples.cellHeight = m_mapExtent.height() / m_textureHeight;
+	samples.resize( m_textureWidth, m_textureHeight );
+
+	for( Int y = 0; y < m_textureHeight; ++y )
+	{
+		for( Int x = 0; x < m_textureWidth; ++x )
+		{
+			const Int i = y * m_textureWidth + x;
+			ICoord2D radarPoint;
+			radarPoint.x = x;
+			radarPoint.y = y;
+			Coord3D worldPoint;
+			radarToWorld( &radarPoint, &worldPoint );
+			samples.groundZ[ i ] = worldPoint.z;
+			TheTerrainVisual->getTerrainColorAt( worldPoint.x, worldPoint.y, &samples.color[ i ] );
+
+			Real waterZ, underwaterZ;
+			if( terrain->isUnderwater( worldPoint.x, worldPoint.y, &waterZ, &underwaterZ ) )
+			{
+				samples.waterDepth[ i ] = max( waterZ - underwaterZ, 0.01f );
+			}
+
+			Bridge *bridge = TheTerrainLogic->findBridgeAt( &worldPoint );
+			if( bridge != nullptr )
+			{
+				Object *obj = TheGameLogic->findObjectByID( bridge->peekBridgeInfo()->bridgeObjectID );
+				if( obj && obj->getBodyModule()->getDamageState() != BODY_RUBBLE )
+				{
+					samples.bridge[ i ] = 1.0f;
+				}
+			}
+		}
+	}
+
+	for( const MapObject *mapObj = MapObject::getFirstMapObject(); mapObj; mapObj = mapObj->getNext() )
+	{
+		const Coord3D *location = mapObj->getLocation();
+		if( mapObj->getFlag( FLAG_ROAD_POINT1 ) )
+		{
+			const MapObject *roadEnd = mapObj->getNext();
+			if( roadEnd && roadEnd->getFlag( FLAG_ROAD_POINT2 ) )
+			{
+				samples.addRoad( location->x, location->y, roadEnd->getLocation()->x, roadEnd->getLocation()->y );
+			}
+		}
+		else if( mapObj->getThingTemplate() && mapObj->getThingTemplate()->isKindOf( KINDOF_SHRUBBERY ) )
+		{
+			samples.addTree( location->x, location->y );
+		}
+	}
+
+	std::vector<RGBColor> colors;
+	paintRadarTerrain( samples, m_layout, colors );
+
+	SurfaceClass *surface = m_terrainTexture->Get_Surface_Level();
+	DEBUG_ASSERTCRASH( surface, ("W3DRadar: Can't get surface for terrain texture") );
+	SurfaceClass::SurfaceDescription surfaceDesc;
+	surface->Get_Description( surfaceDesc );
+	const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel( surfaceDesc.Format );
+	int pitch;
+	void *pBits = surface->Lock( &pitch );
+	for( Int y = 0; y < m_textureHeight; ++y )
+	{
+		for( Int x = 0; x < m_textureWidth; ++x )
+		{
+			const RGBColor &color = colors[ y * m_textureWidth + x ];
+			const Color argbColor = GameMakeColor( color.red * 255, color.green * 255, color.blue * 255, 255 );
+			surface->Draw_Pixel( x, y, ARGB_Color_To_WW3D_Color( surfaceDesc.Format, argbColor ), bytesPerPixel, pBits, pitch );
+		}
+	}
+	surface->Unlock();
+	REF_PTR_RELEASE(surface);
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Bool W3DRadar::isLayoutPainted() const
+{
+	return m_newRadar && m_layout != RadarLayout_Standard;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::updateLayout()
+{
+	const RadarLayout layout = (RadarLayout)TheGlobalData->m_radarLayout;
+	if( !m_newRadar || layout == m_layout )
+	{
+		return;
+	}
+
+	m_layout = layout;
+	setShroudShades();
+	buildTerrainTexture( TheTerrainLogic );
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+static Region2D getAtlasUV( const RadarAtlasRect &rect )
+{
+	Region2D uv;
+	uv.lo.x = (Real)rect.x / (Real)RADAR_ATLAS_WIDTH;
+	uv.lo.y = (Real)rect.y / (Real)RADAR_ATLAS_HEIGHT;
+	uv.hi.x = (Real)(rect.x + rect.size) / (Real)RADAR_ATLAS_WIDTH;
+	uv.hi.y = (Real)(rect.y + rect.size) / (Real)RADAR_ATLAS_HEIGHT;
+	return uv;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::createAtlas()
+{
+	std::vector<UnsignedByte> alpha;
+	paintRadarAtlas( m_unitBlipSize, m_structureBlipSize, alpha );
+
+	m_atlasTexture = MSGNEW("TextureClass") TextureClass( RADAR_ATLAS_WIDTH, RADAR_ATLAS_HEIGHT, m_shroudTextureFormat, MIP_LEVELS_1 );
+	SurfaceClass *surface = m_atlasTexture->Get_Surface_Level();
+	SurfaceClass::SurfaceDescription surfaceDesc;
+	surface->Get_Description( surfaceDesc );
+	const UnsignedInt bytesPerPixel = Get_Bytes_Per_Pixel( surfaceDesc.Format );
+	int pitch;
+	UnsignedByte *bits = (UnsignedByte *)surface->Lock( &pitch );
+	for( Int y = 0; y < RADAR_ATLAS_HEIGHT; ++y )
+	{
+		for( Int x = 0; x < RADAR_ATLAS_WIDTH; ++x )
+		{
+			const Color color = GameMakeColor( 255, 255, 255, alpha[ y * RADAR_ATLAS_WIDTH + x ] );
+			writeTexel( bits + y * pitch + x * bytesPerPixel, ARGB_Color_To_WW3D_Color( surfaceDesc.Format, color ), bytesPerPixel );
+		}
+	}
+	surface->Unlock();
+	REF_PTR_RELEASE(surface);
+
+	for( Int i = 0; i < RADAR_SPRITE_COUNT; ++i )
+	{
+		m_spriteImages[ i ] = createTextureImage( m_atlasTexture, getAtlasUV( getRadarSpriteRect( (RadarSprite)i, FALSE ) ), RADAR_SPRITE_SIZE, RADAR_SPRITE_SIZE );
+		m_spriteOutlineImages[ i ] = createTextureImage( m_atlasTexture, getAtlasUV( getRadarSpriteRect( (RadarSprite)i, TRUE ) ), RADAR_SPRITE_SIZE, RADAR_SPRITE_SIZE );
+	}
+	m_highlightImage = createTextureImage( m_atlasTexture, getAtlasUV( getRadarHighlightRect() ), RADAR_SPRITE_SIZE, RADAR_SPRITE_SIZE );
+	for( Int ring = 0; ring < RADAR_RING_COUNT; ++ring )
+	{
+		const RadarAtlasRect rect = getRadarRingRect( ring );
+		m_ringImages[ ring ] = createTextureImage( m_atlasTexture, getAtlasUV( rect ), rect.size, rect.size );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void W3DRadar::setShroudShades()
+{
+	getRadarShroudShades( isLayoutPainted() ? &m_layout : nullptr, m_shroudShades );
+	for( Int i = 0; i < RADAR_SHROUD_SHADES; ++i )
+	{
+		m_shroudShades[ i ] = ARGB_Color_To_WW3D_Color( m_shroudTextureFormat, m_shroudShades[ i ] );
+	}
+	m_shroudDirtyLo = 0;
+	m_shroudDirtyHi = m_shroudCellsY - 1;
+}
+
+//-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::clearShroud()
 {
@@ -1604,25 +2093,13 @@ void W3DRadar::clearShroud()
 		return;
 #endif
 
-	SurfaceClass *surface = m_shroudTexture->Get_Surface_Level();
-
-	// fill to clear, shroud will make black.  Don't want to make something black that logic can't clear
-
-	int pitch;
-	void *pBits = surface->Lock(&pitch);
-	const unsigned int bytesPerPixel = surface->Get_Bytes_Per_Pixel();
-	const Color color = GameMakeColor( 0, 0, 0, 0 );
-
-	for( Int y = 0; y < m_textureHeight; y++ )
-	{
-		surface->Draw_H_Line(y, 0, m_textureWidth-1, color, bytesPerPixel, pBits, pitch);
-	}
-
-	surface->Unlock();
-	REF_PTR_RELEASE(surface);
+	std::fill( m_shroudCells.begin(), m_shroudCells.end(), (UnsignedByte)RADAR_SHROUD_CLEAR );
+	m_shroudDirtyLo = 0;
+	m_shroudDirtyHi = m_shroudCellsY - 1;
 }
 
-// ------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+/** Only notes the cell down, updateShroudTexture uploads every change of a frame together */
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting)
 {
@@ -1631,114 +2108,135 @@ void W3DRadar::setShroudLevel(Int shroudX, Int shroudY, CellShroudStatus setting
 		return;
 #endif
 
-	W3DShroud* shroud = TheTerrainRenderObject ? TheTerrainRenderObject->getShroud() : nullptr;
-	if (!shroud)
+	const Int cellsX = ThePartitionManager->getCellCountX();
+	const Int cellsY = ThePartitionManager->getCellCountY();
+	if( cellsX != m_shroudCellsX || cellsY != m_shroudCellsY )
+	{
+		m_shroudCellsX = cellsX;
+		m_shroudCellsY = cellsY;
+		m_shroudCells.assign( (cellsX + 2) * (cellsY + 2), (UnsignedByte)RADAR_SHROUD_CLEAR );
+		m_shroudDirtyLo = 0;
+		m_shroudDirtyHi = cellsY - 1;
+	}
+
+	if( shroudX < 0 || shroudY < 0 || shroudX >= cellsX || shroudY >= cellsY )
+	{
 		return;
+	}
 
-	Int mapMinX = shroudX * shroud->getCellWidth();
-	Int mapMinY = shroudY * shroud->getCellHeight();
-	Int mapMaxX = (shroudX+1) * shroud->getCellWidth();
-	Int mapMaxY = (shroudY+1) * shroud->getCellHeight();
-
-	ICoord2D radarPoint;
-	Coord3D worldPoint;
-
-	worldPoint.x = mapMinX;
-	worldPoint.y = mapMinY;
-	worldToRadar( &worldPoint, &radarPoint );
-	const Int radarMinX = radarPoint.x;
-	const Int radarMinY = radarPoint.y;
-
-	worldPoint.x = mapMaxX;
-	worldPoint.y = mapMaxY;
-	worldToRadar( &worldPoint, &radarPoint );
-	const Int radarMaxX = radarPoint.x;
-	const Int radarMaxY = radarPoint.y;
-
-	// Int radarMinX = REAL_TO_INT_FLOOR(mapMinX / getXSample());
-	// Int radarMinY = REAL_TO_INT_FLOOR(mapMinY / getYSample());
-	// Int radarMaxX = REAL_TO_INT_CEIL(mapMaxX / getXSample());
-	// Int radarMaxY = REAL_TO_INT_CEIL(mapMaxY / getYSample());
-
-	/// @todo srj -- this really needs to smooth the display!
-
-	//Logic is saying shroud.  We can add alpha levels here in client if needed.
-	// W3DShroud is a 0-255 alpha byte.  Logic shroud is a double reference count.
-	Int alpha;
+	UnsignedByte value = RADAR_SHROUD_CLEAR;
 	if( setting == CELLSHROUD_SHROUDED )
-		alpha = 255;
+	{
+		value = RADAR_SHROUD_SHROUDED;
+	}
 	else if( setting == CELLSHROUD_FOGGED )
-		alpha = 127;///< @todo placeholder to get feedback on logic work while graphic side being decided
-	else
-		alpha = 0;
-
-	if (m_shroudSurface == nullptr)
 	{
-		// This is expensive.
-		SurfaceClass* surface = m_shroudTexture->Get_Surface_Level();
-		DEBUG_ASSERTCRASH( surface, ("W3DRadar: Can't get surface for Shroud texture") );
-		SurfaceClass::SurfaceDescription surfaceDesc;
-		surface->Get_Description(surfaceDesc);
-		int pitch;
-		void *pBits = surface->Lock(&pitch);
-		const unsigned int bytesPerPixel = Get_Bytes_Per_Pixel(surfaceDesc.Format);
-		const Color argbColor = GameMakeColor( 0, 0, 0, alpha );
-		const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(surfaceDesc.Format, argbColor);
+		value = RADAR_SHROUD_FOGGED;
+	}
 
-		//
-		// TheSuperHackers @performance fill by the row rather than the pixel. Draw_H_Line works out
-		// the start of the row once instead of once per pixel, and this runs for every shroud cell
-		// that changed, every frame, so it is worth not paying that per pixel.
-		//
-		for( Int y = radarMinY; y <= radarMaxY; ++y )
+	UnsignedByte &cell = m_shroudCells[ (shroudY + 1) * (cellsX + 2) + shroudX + 1 ];
+	if( cell != value )
+	{
+		cell = value;
+		m_shroudDirtyLo = min( m_shroudDirtyLo, shroudY );
+		m_shroudDirtyHi = max( m_shroudDirtyHi, shroudY );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Bool W3DRadar::updateShroudTexture()
+{
+	if( m_shroudCells.empty() )
+	{
+		return FALSE;
+	}
+
+	const Int width = m_shroudCellsX;
+	const Int height = m_shroudCellsY;
+	const Int stride = width + 2;
+
+	Int textureWidth = 64;
+	Int textureHeight = 64;
+	while( textureWidth < stride )
+	{
+		textureWidth *= 2;
+	}
+	while( textureHeight < height + 2 )
+	{
+		textureHeight *= 2;
+	}
+	if( m_shroudTexture == nullptr || textureWidth != m_shroudTextureWidth || textureHeight != m_shroudTextureHeight )
+	{
+		REF_PTR_RELEASE(m_shroudTexture);
+		deleteImage( m_shroudImage );
+		m_shroudTexture = MSGNEW("TextureClass") TextureClass( textureWidth, textureHeight, m_shroudTextureFormat, MIP_LEVELS_1 );
+		DEBUG_ASSERTCRASH( m_shroudTexture, ("W3DRadar: Unable to allocate shroud texture") );
+		m_shroudTexture->Get_Filter().Set_Min_Filter( TextureFilterClass::FILTER_TYPE_DEFAULT );
+		m_shroudTexture->Get_Filter().Set_Mag_Filter( TextureFilterClass::FILTER_TYPE_DEFAULT );
+		Region2D uv;
+		uv.zero();
+		m_shroudImage = createTextureImage( m_shroudTexture, uv, textureWidth, textureHeight );
+		m_shroudTextureWidth = textureWidth;
+		m_shroudTextureHeight = textureHeight;
+		m_shroudDirtyLo = 0;
+		m_shroudDirtyHi = height - 1;
+	}
+
+	if( m_shroudDirtyLo > m_shroudDirtyHi )
+	{
+		return TRUE;
+	}
+
+	// repeat the edge cells into the border
+	for( Int y = m_shroudDirtyLo + 1; y <= m_shroudDirtyHi + 1; ++y )
+	{
+		UnsignedByte *row = &m_shroudCells[ y * stride ];
+		row[ 0 ] = row[ 1 ];
+		row[ width + 1 ] = row[ width ];
+	}
+	if( m_shroudDirtyLo == 0 )
+	{
+		memcpy( &m_shroudCells[ 0 ], &m_shroudCells[ stride ], stride );
+	}
+	if( m_shroudDirtyHi == height - 1 )
+	{
+		memcpy( &m_shroudCells[ (height + 1) * stride ], &m_shroudCells[ height * stride ], stride );
+	}
+
+	// a changed cell also changes the smoothed rows beside it
+	const Int firstRow = m_shroudDirtyLo <= 1 ? 0 : m_shroudDirtyLo;
+	const Int lastRow = m_shroudDirtyHi >= height - 2 ? height + 1 : m_shroudDirtyHi + 2;
+	m_shroudDirtyLo = height;
+	m_shroudDirtyHi = -1;
+
+	SurfaceClass *surface = m_shroudTexture->Get_Surface_Level();
+	DEBUG_ASSERTCRASH( surface, ("W3DRadar: Can't get surface for Shroud texture") );
+	const UnsignedInt bytesPerPixel = Get_Bytes_Per_Pixel( m_shroudTextureFormat );
+	int pitch;
+	UnsignedByte *bits = (UnsignedByte *)surface->Lock( &pitch, Vector2i( 0, firstRow ), Vector2i( stride, lastRow + 1 ) );
+	if( bits != nullptr )
+	{
+		std::vector<UnsignedByte> smoothed( width );
+		for( Int textureRow = firstRow; textureRow <= lastRow; ++textureRow )
 		{
-			surface->Draw_H_Line( y, radarMinX, radarMaxX, pixelColor, bytesPerPixel, pBits, pitch );
-		}
+			const UnsignedByte *row = &m_shroudCells[ clamp( 1, textureRow, height ) * stride ];
+			smoothRadarShroudRow( row - stride, row, row + stride, width, &smoothed[ 0 ] );
 
+			UnsignedByte *texel = bits + (textureRow - firstRow) * pitch;
+			writeTexel( texel, m_shroudShades[ smoothed[ 0 ] ], bytesPerPixel );
+			texel += bytesPerPixel;
+			for( Int x = 0; x < width; ++x )
+			{
+				writeTexel( texel, m_shroudShades[ smoothed[ x ] ], bytesPerPixel );
+				texel += bytesPerPixel;
+			}
+			writeTexel( texel, m_shroudShades[ smoothed[ width - 1 ] ], bytesPerPixel );
+		}
 		surface->Unlock();
-		REF_PTR_RELEASE(surface);
 	}
-	else
-	{
-		// This is cheap.
-		DEBUG_ASSERTCRASH(m_shroudSurfaceBits != nullptr, ("W3DRadar::setShroudLevel: m_shroudSurfaceBits is not expected null"));
-		DEBUG_ASSERTCRASH(m_shroudSurfaceFormat != WW3D_FORMAT_UNKNOWN, ("W3DRadar::setShroudLevel: m_shroudSurfaceFormat is not expected UNKNOWN"));
-		DEBUG_ASSERTCRASH(m_shroudSurfacePixelSize != 0, ("W3DRadar::setShroudLevel: m_shroudSurfacePixelSize is not expected 0"));
-		const Color argbColor = GameMakeColor( 0, 0, 0, alpha );
-		const unsigned int pixelColor = ARGB_Color_To_WW3D_Color(m_shroudSurfaceFormat, argbColor);
-
-		for( Int y = radarMinY; y <= radarMaxY; ++y )
-		{
-			m_shroudSurface->Draw_H_Line( y, radarMinX, radarMaxX, pixelColor, m_shroudSurfacePixelSize, m_shroudSurfaceBits, m_shroudSurfacePitch );
-		}
-	}
-}
-
-void W3DRadar::beginSetShroudLevel()
-{
-	DEBUG_ASSERTCRASH( m_shroudSurface == nullptr, ("W3DRadar::beginSetShroudLevel: m_shroudSurface is expected null") );
-	m_shroudSurface = m_shroudTexture->Get_Surface_Level();
-	DEBUG_ASSERTCRASH( m_shroudSurface != nullptr, ("W3DRadar::beginSetShroudLevel: Can't get surface for Shroud texture") );
-
-	SurfaceClass::SurfaceDescription surfaceDesc;
-	m_shroudSurface->Get_Description(surfaceDesc);
-	m_shroudSurfaceBits = m_shroudSurface->Lock(&m_shroudSurfacePitch);
-	m_shroudSurfaceFormat = surfaceDesc.Format;
-	m_shroudSurfacePixelSize = Get_Bytes_Per_Pixel(surfaceDesc.Format);
-}
-
-void W3DRadar::endSetShroudLevel()
-{
-	DEBUG_ASSERTCRASH( m_shroudSurface != nullptr, ("W3DRadar::endSetShroudLevel: m_shroudSurface is not expected null") );
-	if (m_shroudSurfaceBits != nullptr)
-	{
-		m_shroudSurface->Unlock();
-		m_shroudSurfaceBits = nullptr;
-		m_shroudSurfacePitch = 0;
-		m_shroudSurfaceFormat = WW3D_FORMAT_UNKNOWN;
-		m_shroudSurfacePixelSize = 0;
-	}
-	REF_PTR_RELEASE(m_shroudSurface);
+	REF_PTR_RELEASE(surface);
+	return TRUE;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1768,6 +2266,8 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 
 	Int scaledWidth = lr.x - ul.x;
 	Int scaledHeight = lr.y - ul.y;
+
+	updateLayout();
 
 	// draw black border areas where we need map
 	Color fillColor = GameMakeColor( 0, 0, 0, 255 );
@@ -1832,7 +2332,24 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	if (true)
 #endif
 	{
-		TheDisplay->drawImage( m_shroudImage, ul.x, ul.y, lr.x, lr.y );
+		if( updateShroudTexture() )
+		{
+			// one texel per cell inside the border, the map covering a part of the last cells
+			const Real cellSize = ThePartitionManager->getCellSize();
+			Region2D uv;
+			uv.lo.x = 1.0f / m_shroudTextureWidth;
+			uv.lo.y = (1.0f + m_mapExtent.height() / cellSize) / m_shroudTextureHeight;
+			uv.hi.x = (1.0f + m_mapExtent.width() / cellSize) / m_shroudTextureWidth;
+			uv.hi.y = 1.0f / m_shroudTextureHeight;
+			m_shroudImage->setUV( &uv );
+
+			// GenOnline crops the edge of an image drawn at another size than its own
+			ICoord2D size;
+			size.x = scaledWidth;
+			size.y = scaledHeight;
+			m_shroudImage->setImageSize( &size );
+			TheDisplay->drawImage( m_shroudImage, ul.x, ul.y, lr.x, lr.y );
+		}
 	}
 
 	//
@@ -1840,7 +2357,11 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 	// both lists, so that no blip can have its core eaten by the outline of the one beside it,
 	// and the local list goes last within each pass so friendly blips win an overlap.
 	//
-	if( m_newRadar )
+	if( isLayoutPainted() )
+	{
+		drawLayoutBlips( ul.x, ul.y, scaledWidth, scaledHeight );
+	}
+	else if( m_newRadar )
 	{
 		//
 		// batch the rects. Every blip is its own drawFillRect, and without a batch open each one of

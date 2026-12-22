@@ -1,0 +1,617 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2025 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+// The pictures the simplified radar's layouts are made of, computed on the CPU without touching the renderer.
+
+#include "W3DDevice/Common/W3DRadarArt.h"
+
+#include "Common/OptionPreferences.h"
+
+#include <algorithm>
+
+namespace
+{
+
+typedef std::vector<Real> Plane;
+
+const RGBColor makeColor( Real red, Real green, Real blue )
+{
+	RGBColor color;
+	color.red = red;
+	color.green = green;
+	color.blue = blue;
+	return color;
+}
+
+inline Real saturate( Real value )
+{
+	return clamp( 0.0f, value, 1.0f );
+}
+
+inline Real smoothStep( Real lo, Real hi, Real value )
+{
+	const Real t = saturate( (value - lo) / (hi - lo) );
+	return t * t * (3.0f - 2.0f * t);
+}
+
+inline RGBColor mix( const RGBColor &a, const RGBColor &b, Real t )
+{
+	return makeColor( a.red + (b.red - a.red) * t, a.green + (b.green - a.green) * t, a.blue + (b.blue - a.blue) * t );
+}
+
+inline RGBColor scale( const RGBColor &a, Real t )
+{
+	return makeColor( a.red * t, a.green * t, a.blue * t );
+}
+
+/// Gaussian blur, the edge cells repeating outwards
+void blur( Plane &plane, Int width, Int height, Real sigma )
+{
+	const Int radius = REAL_TO_INT( 3.0f * sigma ) + 1;
+	std::vector<Real> kernel( radius * 2 + 1 );
+	Real total = 0.0f;
+	for( Int i = -radius; i <= radius; ++i )
+	{
+		kernel[ i + radius ] = expf( -(Real)(i * i) / (2.0f * sigma * sigma) );
+		total += kernel[ i + radius ];
+	}
+	for( size_t k = 0; k < kernel.size(); ++k )
+	{
+		kernel[ k ] /= total;
+	}
+
+	std::vector<Real> line( std::max( width, height ) + radius * 2 );
+	for( Int pass = 0; pass < 2; ++pass )
+	{
+		const Int lines = pass == 0 ? height : width;
+		const Int length = pass == 0 ? width : height;
+		const Int step = pass == 0 ? 1 : width;
+		const Int stride = pass == 0 ? width : 1;
+		for( Int n = 0; n < lines; ++n )
+		{
+			Real *cells = &plane[ n * stride ];
+			for( Int i = 0; i < length + radius * 2; ++i )
+			{
+				line[ i ] = cells[ clamp( 0, i - radius, length - 1 ) * step ];
+			}
+			for( Int i = 0; i < length; ++i )
+			{
+				Real sum = 0.0f;
+				for( Int k = 0; k <= radius * 2; ++k )
+				{
+					sum += line[ i + k ] * kernel[ k ];
+				}
+				cells[ i * step ] = sum;
+			}
+		}
+	}
+}
+
+/// What the look of each layout's ground is made of
+struct Palette
+{
+	RGBColor shallow, deep, foam;
+	Real foamAmount;
+	RGBColor bridge;
+	RGBColor road;
+	Real roadAmount;
+	Real reliefBlur, reliefStrength, reliefMin, reliefMax;
+};
+
+struct Ground
+{
+	Int width;
+	Int height;
+	Plane grey;						///< share of rock and pavement
+	Plane sand;						///< share of desert sand
+	Plane relief;					///< light on the slope, 1 on flat ground
+	Plane slope;
+	Plane level;					///< height between the map's low and high land, 0 to 1
+	Plane water;
+	Plane waterWide;
+	Plane waterEdge;
+};
+
+void findTones( const RadarTerrainSamples &samples, Ground &ground, Real sigma )
+{
+	const Real greyCast = 0.10f;
+	const Real sandBrightness = 0.68f;
+	const size_t count = samples.color.size();
+	ground.grey.assign( count, 0.0f );
+	ground.sand.assign( count, 0.0f );
+	for( size_t i = 0; i < count; ++i )
+	{
+		const RGBColor &color = samples.color[ i ];
+		const Real hi = std::max( color.red, std::max( color.green, color.blue ) );
+		const Real lo = std::min( color.red, std::min( color.green, color.blue ) );
+		if( hi - lo < greyCast )
+		{
+			ground.grey[ i ] = 1.0f;
+		}
+		else if( color.red >= color.green && color.green >= color.blue && color.red >= sandBrightness )
+		{
+			ground.sand[ i ] = 1.0f;
+		}
+	}
+	blur( ground.grey, ground.width, ground.height, sigma );
+	blur( ground.sand, ground.width, ground.height, sigma );
+}
+
+inline RGBColor toneAt( const Ground &ground, size_t i, const RGBColor &natural, const RGBColor &sand, const RGBColor &grey )
+{
+	const Real greyShare = ground.grey[ i ];
+	const Real sandShare = std::min( ground.sand[ i ], 1.0f - greyShare );
+	return makeColor( natural.red + (grey.red - natural.red) * greyShare + (sand.red - natural.red) * sandShare,
+		natural.green + (grey.green - natural.green) * greyShare + (sand.green - natural.green) * sandShare,
+		natural.blue + (grey.blue - natural.blue) * greyShare + (sand.blue - natural.blue) * sandShare );
+}
+
+/// Light the ground from the north west, which reads as raised rather than sunken
+void findRelief( const RadarTerrainSamples &samples, Ground &ground, const Palette &palette )
+{
+	const Real lightX = -0.55f, lightY = 0.55f, lightZ = 0.63f;
+	const Int width = ground.width;
+	const Int height = ground.height;
+	Plane z = samples.groundZ;
+	blur( z, width, height, palette.reliefBlur );
+	ground.relief.resize( z.size() );
+	ground.slope.resize( z.size() );
+	for( Int y = 0; y < height; ++y )
+	{
+		const Int below = std::max( y - 1, 0 );
+		const Int above = std::min( y + 1, height - 1 );
+		for( Int x = 0; x < width; ++x )
+		{
+			const Int left = std::max( x - 1, 0 );
+			const Int right = std::min( x + 1, width - 1 );
+			const Real dx = (z[ y * width + right ] - z[ y * width + left ]) / ((right - left) * samples.cellWidth);
+			const Real dy = (z[ above * width + x ] - z[ below * width + x ]) / ((above - below) * samples.cellHeight);
+			const Real sx = dx * palette.reliefStrength;
+			const Real sy = dy * palette.reliefStrength;
+			const Real light = (lightZ - sx * lightX - sy * lightY) / (lightZ * sqrtf( 1.0f + sx * sx + sy * sy ));
+			ground.relief[ y * width + x ] = clamp( palette.reliefMin, light, palette.reliefMax );
+			ground.slope[ y * width + x ] = sqrtf( dx * dx + dy * dy );
+		}
+	}
+}
+
+/// Rank the height between the 3rd and 97th percentile of the land, so one peak or pit does not flatten the rest
+void findLevels( const RadarTerrainSamples &samples, Ground &ground )
+{
+	ground.level = samples.groundZ;
+	blur( ground.level, ground.width, ground.height, 1.0f );
+	Plane land;
+	land.reserve( ground.level.size() );
+	for( size_t i = 0; i < ground.level.size(); ++i )
+	{
+		if( samples.waterDepth[ i ] <= 0.0f )
+		{
+			land.push_back( ground.level[ i ] );
+		}
+	}
+	if( land.empty() )
+	{
+		land = ground.level;
+	}
+
+	const size_t loIndex = land.size() * 3 / 100;
+	const size_t hiIndex = std::min( land.size() * 97 / 100, land.size() - 1 );
+	std::nth_element( land.begin(), land.begin() + loIndex, land.end() );
+	const Real lo = land[ loIndex ];
+	std::nth_element( land.begin(), land.begin() + hiIndex, land.end() );
+	const Real hi = land[ hiIndex ];
+
+	const Real minRange = 12.0f;
+	const Real range = std::max( hi - lo, minRange );
+	for( size_t i = 0; i < ground.level.size(); ++i )
+	{
+		ground.level[ i ] = saturate( (ground.level[ i ] - lo) / range );
+	}
+}
+
+void findWater( const RadarTerrainSamples &samples, Ground &ground )
+{
+	ground.water.resize( samples.waterDepth.size() );
+	for( size_t i = 0; i < ground.water.size(); ++i )
+	{
+		ground.water[ i ] = samples.waterDepth[ i ] > 0.0f ? 1.0f : 0.0f;
+	}
+	ground.waterEdge = ground.water;
+	ground.waterWide = ground.water;
+	blur( ground.water, ground.width, ground.height, 0.5f );
+	blur( ground.waterEdge, ground.width, ground.height, 0.7f );
+	blur( ground.waterWide, ground.width, ground.height, 5.0f );
+}
+
+RGBColor averageColor( const std::vector<RGBColor> &colors )
+{
+	RGBColor sum = makeColor( 0.0f, 0.0f, 0.0f );
+	for( size_t i = 0; i < colors.size(); ++i )
+	{
+		sum.red += colors[ i ].red;
+		sum.green += colors[ i ].green;
+		sum.blue += colors[ i ].blue;
+	}
+	return scale( sum, 1.0f / std::max<size_t>( colors.size(), 1 ) );
+}
+
+RGBColor reliefGround( const Ground &ground, size_t i, Real trees, Real road, const Palette &palette )
+{
+	RGBColor color = toneAt( ground, i, makeColor( 0.40f, 0.43f, 0.25f ), makeColor( 0.70f, 0.59f, 0.39f ), makeColor( 0.66f, 0.67f, 0.66f ) );
+	color = scale( color, 0.76f + 0.34f * ground.level[ i ] );
+	color = mix( color, makeColor( 0.20f, 0.28f, 0.14f ), trees * 0.55f );
+	color = mix( color, palette.road, road * palette.roadAmount );
+	color = scale( color, ground.relief[ i ] );
+	return scale( color, 1.0f - 0.45f * smoothStep( 0.55f, 1.3f, ground.slope[ i ] ) );
+}
+
+RGBColor realGround( const Ground &ground, size_t i, const RGBColor &texture, const RGBColor &average, Real trees, Real road, const Palette &palette )
+{
+	const Real contrast = 1.15f;
+	const Real saturation = 0.85f;
+	const Real brightness = 0.80f;
+	RGBColor color = mix( average, texture, contrast );
+	const Real grey = (color.red + color.green + color.blue) / 3.0f;
+	color = scale( mix( makeColor( grey, grey, grey ), color, saturation ), brightness );
+	color = mix( color, makeColor( 0.12f, 0.19f, 0.09f ), trees * 0.70f );
+	color = mix( color, palette.road, road * palette.roadAmount );
+	return scale( color, ground.relief[ i ] );
+}
+
+RGBColor tacticalGround( const Ground &ground, size_t i, Real road, const Palette &palette )
+{
+	const Real bands = 6.0f;
+	const Real band = ground.level[ i ] * bands;
+	const Real step = (floorf( band ) + smoothStep( 0.80f, 1.0f, band - floorf( band ) )) / bands;
+	RGBColor color = mix( makeColor( 0.20f, 0.245f, 0.26f ), makeColor( 0.56f, 0.62f, 0.62f ), step );
+	const RGBColor tint = toneAt( ground, i, makeColor( 0.92f, 1.06f, 0.92f ), makeColor( 1.14f, 1.02f, 0.84f ), makeColor( 1.0f, 1.0f, 1.04f ) );
+	color = makeColor( color.red * tint.red, color.green * tint.green, color.blue * tint.blue );
+	color = scale( color, ground.relief[ i ] );
+	color = mix( color, makeColor( 0.055f, 0.075f, 0.085f ), smoothStep( 0.55f, 1.1f, ground.slope[ i ] ) * 0.8f );
+	return mix( color, palette.road, road * palette.roadAmount );
+}
+
+const Palette &getPalette( RadarLayout layout )
+{
+	static const Palette relief = { { 0.24f, 0.46f, 0.56f }, { 0.08f, 0.19f, 0.32f }, { 0.80f, 0.88f, 0.84f }, 0.45f,
+		{ 0.85f, 0.81f, 0.72f }, { 0.80f, 0.76f, 0.66f }, 0.55f, 0.7f, 1.5f, 0.38f, 1.45f };
+	static const Palette real = { { 0.17f, 0.40f, 0.44f }, { 0.04f, 0.13f, 0.22f }, { 0.75f, 0.80f, 0.72f }, 0.30f,
+		{ 0.62f, 0.60f, 0.55f }, { 0.30f, 0.29f, 0.27f }, 0.75f, 0.5f, 1.9f, 0.30f, 1.60f };
+	static const Palette tactical = { { 0.07f, 0.20f, 0.30f }, { 0.04f, 0.11f, 0.18f }, { 0.42f, 0.74f, 0.84f }, 0.75f,
+		{ 0.66f, 0.70f, 0.68f }, { 0.56f, 0.60f, 0.58f }, 0.45f, 1.0f, 1.0f, 0.10f, 1.60f };
+
+	switch( layout )
+	{
+		case RadarLayout_RealGround:
+			return real;
+		case RadarLayout_Tactical:
+			return tactical;
+		default:
+			return relief;
+	}
+}
+
+/// Distance from the closed polygon, negative inside
+Real polygonDistance( const Coord2D *points, Int count, Real x, Real y )
+{
+	Real nearest = 1.0e10f;
+	Bool inside = FALSE;
+	for( Int i = 0, j = count - 1; i < count; j = i++ )
+	{
+		const Real edgeX = points[ j ].x - points[ i ].x;
+		const Real edgeY = points[ j ].y - points[ i ].y;
+		const Real toX = x - points[ i ].x;
+		const Real toY = y - points[ i ].y;
+		const Real t = saturate( (toX * edgeX + toY * edgeY) / (edgeX * edgeX + edgeY * edgeY) );
+		const Real awayX = toX - edgeX * t;
+		const Real awayY = toY - edgeY * t;
+		nearest = std::min( nearest, awayX * awayX + awayY * awayY );
+		if( (points[ i ].y > y) != (points[ j ].y > y) && x < edgeX * toY / edgeY + points[ i ].x )
+		{
+			inside = !inside;
+		}
+	}
+	return inside ? -sqrtf( nearest ) : sqrtf( nearest );
+}
+
+inline UnsignedByte coverage( Real distance )
+{
+	return (UnsignedByte)(saturate( 0.5f - distance ) * 255.0f + 0.5f);
+}
+
+void paintShape( std::vector<UnsignedByte> &alpha, const RadarAtlasRect &rect, const Coord2D *points, Int count, Real grow )
+{
+	for( Int y = 0; y < rect.size; ++y )
+	{
+		for( Int x = 0; x < rect.size; ++x )
+		{
+			const Real centre = (Real)(RADAR_SPRITE_SIZE / 2 - 1);
+			alpha[ (rect.y + y) * RADAR_ATLAS_WIDTH + rect.x + x ] = coverage( polygonDistance( points, count, x - centre, y - centre ) - grow );
+		}
+	}
+}
+
+/// Points on alternating radii, so equal radii give a regular polygon and unequal ones a star
+Int makeStar( Coord2D *points, Int count, Real outer, Real inner )
+{
+	for( Int i = 0; i < count; ++i )
+	{
+		const Real angle = -PI / 2.0f + i * 2.0f * PI / count;
+		const Real radius = i % 2 == 0 ? outer : inner;
+		points[ i ].x = cosf( angle ) * radius;
+		points[ i ].y = sinf( angle ) * radius;
+	}
+	return count;
+}
+
+Int makeSquare( Coord2D *points, Real half )
+{
+	points[ 0 ].x = -half;
+	points[ 0 ].y = -half;
+	points[ 1 ].x = half;
+	points[ 1 ].y = -half;
+	points[ 2 ].x = half;
+	points[ 2 ].y = half;
+	points[ 3 ].x = -half;
+	points[ 3 ].y = half;
+	return 4;
+}
+
+} // namespace
+
+void RadarTerrainSamples::resize( Int newWidth, Int newHeight )
+{
+	const size_t count = newWidth * newHeight;
+	width = newWidth;
+	height = newHeight;
+	color.resize( count );
+	groundZ.assign( count, 0.0f );
+	waterDepth.assign( count, 0.0f );
+	road.assign( count, 0.0f );
+	bridge.assign( count, 0.0f );
+	trees.assign( count, 0.0f );
+}
+
+void RadarTerrainSamples::addRoad( Real x1, Real y1, Real x2, Real y2 )
+{
+	const Real cell = std::max( cellWidth, cellHeight );
+	const Real halfWidth = cell * 0.55f;
+	const Real reach = halfWidth + cell;
+	const Int loX = std::max<Int>( REAL_TO_INT_FLOOR( (std::min( x1, x2 ) - reach) / cellWidth ), 0 );
+	const Int hiX = std::min<Int>( REAL_TO_INT_CEIL( (std::max( x1, x2 ) + reach) / cellWidth ), width - 1 );
+	const Int loY = std::max<Int>( REAL_TO_INT_FLOOR( (std::min( y1, y2 ) - reach) / cellHeight ), 0 );
+	const Int hiY = std::min<Int>( REAL_TO_INT_CEIL( (std::max( y1, y2 ) + reach) / cellHeight ), height - 1 );
+	const Real dx = x2 - x1;
+	const Real dy = y2 - y1;
+	const Real lengthSquared = std::max( dx * dx + dy * dy, 0.01f );
+	for( Int y = loY; y <= hiY; ++y )
+	{
+		for( Int x = loX; x <= hiX; ++x )
+		{
+			const Real toX = x * cellWidth - x1;
+			const Real toY = y * cellHeight - y1;
+			const Real t = saturate( (toX * dx + toY * dy) / lengthSquared );
+			const Real awayX = toX - dx * t;
+			const Real awayY = toY - dy * t;
+			const Real distance = sqrtf( awayX * awayX + awayY * awayY );
+			Real &covered = road[ y * width + x ];
+			covered = std::max( covered, saturate( (halfWidth - distance) / cell + 0.5f ) );
+		}
+	}
+}
+
+void RadarTerrainSamples::addTree( Real x, Real y )
+{
+	const Int cellX = REAL_TO_INT_FLOOR( x / cellWidth );
+	const Int cellY = REAL_TO_INT_FLOOR( y / cellHeight );
+	if( cellX >= 0 && cellX < width && cellY >= 0 && cellY < height )
+	{
+		trees[ cellY * width + cellX ] += 1.0f;
+	}
+}
+
+void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, std::vector<RGBColor> &out )
+{
+	const Palette &palette = getPalette( layout );
+	const Int width = samples.width;
+	const Int height = samples.height;
+	const size_t count = samples.color.size();
+
+	Ground ground;
+	ground.width = width;
+	ground.height = height;
+	findRelief( samples, ground, palette );
+	findWater( samples, ground );
+
+	std::vector<RGBColor> texture;
+	RGBColor average = makeColor( 0.0f, 0.0f, 0.0f );
+	if( layout == RadarLayout_RealGround )
+	{
+		texture = samples.color;
+		Plane channel( count );
+		for( Int c = 0; c < 3; ++c )
+		{
+			Real RGBColor::*const member = c == 0 ? &RGBColor::red : (c == 1 ? &RGBColor::green : &RGBColor::blue);
+			for( size_t i = 0; i < count; ++i )
+			{
+				channel[ i ] = texture[ i ].*member;
+			}
+			blur( channel, width, height, 0.8f );
+			for( size_t i = 0; i < count; ++i )
+			{
+				texture[ i ].*member = channel[ i ];
+			}
+		}
+		average = averageColor( texture );
+	}
+	else
+	{
+		findTones( samples, ground, layout == RadarLayout_Tactical ? 1.5f : 1.0f );
+		findLevels( samples, ground );
+	}
+
+	Plane trees = samples.trees;
+	blur( trees, width, height, layout == RadarLayout_RealGround ? 1.0f : 1.6f );
+	Plane bridge = samples.bridge;
+	blur( bridge, width, height, 0.4f );
+
+	out.resize( count );
+	for( size_t i = 0; i < count; ++i )
+	{
+		const Real treeCover = saturate( trees[ i ] * 7.0f );
+		const Real road = samples.road[ i ];
+		RGBColor color;
+		if( layout == RadarLayout_RealGround )
+		{
+			color = realGround( ground, i, texture[ i ], average, treeCover, road, palette );
+		}
+		else if( layout == RadarLayout_Tactical )
+		{
+			color = tacticalGround( ground, i, road, palette );
+		}
+		else
+		{
+			color = reliefGround( ground, i, treeCover, road, palette );
+		}
+
+		const RGBColor water = mix( palette.shallow, palette.deep, smoothStep( 0.5f, 1.0f, ground.waterWide[ i ] ) );
+		color = mix( color, water, smoothStep( 0.35f, 0.65f, ground.water[ i ] ) );
+		const Real rim = saturate( 1.0f - fabsf( ground.waterEdge[ i ] - 0.5f ) / 0.30f );
+		color = mix( color, palette.foam, rim * palette.foamAmount );
+		color = mix( color, palette.bridge, saturate( bridge[ i ] ) );
+
+		out[ i ].red = saturate( color.red );
+		out[ i ].green = saturate( color.green );
+		out[ i ].blue = saturate( color.blue );
+	}
+}
+
+void getRadarShroudShades( const RadarLayout *layout, UnsignedInt shades[ RADAR_SHROUD_SHADES ] )
+{
+	RGBColor fogColor = makeColor( 0.0f, 0.0f, 0.0f );
+	RGBColor darkColor = fogColor;
+	Real fogAlpha = 127.0f / 255.0f;
+	if( layout != nullptr )
+	{
+		// A see-through grey takes color out of the ground as well as light
+		fogAlpha = 0.66f;
+		if( *layout == RadarLayout_Tactical )
+		{
+			fogColor = makeColor( 0.050f, 0.060f, 0.065f );
+			darkColor = makeColor( 0.020f, 0.030f, 0.036f );
+		}
+		else
+		{
+			fogColor = makeColor( 0.075f, 0.080f, 0.085f );
+			darkColor = makeColor( 0.040f, 0.045f, 0.050f );
+		}
+	}
+
+	for( Int i = 0; i < RADAR_SHROUD_SHADES; ++i )
+	{
+		const Real t = (Real)i / (RADAR_SHROUD_SHADES - 1);
+		const Real fog = fogAlpha * smoothStep( 0.0f, 0.5f, t );
+		const Real dark = smoothStep( 0.5f, 1.0f, t );
+		const Real alpha = 1.0f - (1.0f - fog) * (1.0f - dark);
+		const RGBColor color = mix( fogColor, darkColor, alpha > 0.0f ? dark / alpha : 0.0f );
+		shades[ i ] = ((UnsignedInt)(alpha * 255.0f + 0.5f) << 24) | ((UnsignedInt)(color.red * 255.0f + 0.5f) << 16)
+			| ((UnsignedInt)(color.green * 255.0f + 0.5f) << 8) | (UnsignedInt)(color.blue * 255.0f + 0.5f);
+	}
+}
+
+void smoothRadarShroudRow( const UnsignedByte *above, const UnsignedByte *row, const UnsignedByte *below, Int width, UnsignedByte *out )
+{
+	Int left = above[ 0 ] + 2 * row[ 0 ] + below[ 0 ];
+	Int centre = above[ 1 ] + 2 * row[ 1 ] + below[ 1 ];
+	for( Int x = 0; x < width; ++x )
+	{
+		const Int right = above[ x + 2 ] + 2 * row[ x + 2 ] + below[ x + 2 ];
+		out[ x ] = (UnsignedByte)(left + 2 * centre + right);
+		left = centre;
+		centre = right;
+	}
+}
+
+RadarAtlasRect getRadarSpriteRect( RadarSprite sprite, Bool outline )
+{
+	const RadarAtlasRect rect = { 128 + sprite * RADAR_SPRITE_SIZE, outline ? 64 : 64 + RADAR_SPRITE_SIZE, RADAR_SPRITE_SIZE };
+	return rect;
+}
+
+RadarAtlasRect getRadarHighlightRect()
+{
+	return getRadarSpriteRect( RADAR_SPRITE_COUNT, FALSE );
+}
+
+RadarAtlasRect getRadarRingRect( Int ring )
+{
+	static const RadarAtlasRect rects[ RADAR_RING_COUNT ] = { { 0, 0, 128 }, { 128, 0, 64 }, { 192, 0, 32 } };
+	return rects[ ring ];
+}
+
+void paintRadarAtlas( Int unitSize, Int structureSize, std::vector<UnsignedByte> &alpha )
+{
+	alpha.assign( RADAR_ATLAS_WIDTH * RADAR_ATLAS_HEIGHT, 0 );
+
+	const Real outlineWidth = 1.2f;
+	for( Int i = 0; i < RADAR_SPRITE_COUNT; ++i )
+	{
+		Coord2D points[ 24 ];
+		Int count;
+		switch( i )
+		{
+			case RADAR_SPRITE_UNIT:
+				count = makeStar( points, 24, unitSize * 0.52f, unitSize * 0.52f );
+				break;
+			case RADAR_SPRITE_SUPPLY:
+				count = makeStar( points, 4, structureSize * 0.5f + 1.2f, structureSize * 0.5f + 1.2f );
+				break;
+			case RADAR_SPRITE_TECH:
+				count = makeStar( points, 3, structureSize * 0.5f + 1.5f, structureSize * 0.5f + 1.5f );
+				break;
+			case RADAR_SPRITE_HERO:
+				count = makeStar( points, 10, structureSize * 0.5f + 2.3f, (structureSize * 0.5f + 2.3f) * 0.45f );
+				break;
+			default:
+				count = makeSquare( points, structureSize * 0.5f );
+				break;
+		}
+		paintShape( alpha, getRadarSpriteRect( (RadarSprite)i, TRUE ), points, count, outlineWidth );
+		paintShape( alpha, getRadarSpriteRect( (RadarSprite)i, FALSE ), points, count, 0.0f );
+	}
+
+	Coord2D highlight[ 4 ];
+	const Int highlightCount = makeSquare( highlight, structureSize * 0.5f - 2.0f );
+	paintShape( alpha, getRadarHighlightRect(), highlight, highlightCount, 0.0f );
+
+	const Real ringHalfWidth = 1.0f;
+	for( Int ring = 0; ring < RADAR_RING_COUNT; ++ring )
+	{
+		const RadarAtlasRect rect = getRadarRingRect( ring );
+		const Real centre = (rect.size - 1) * 0.5f;
+		const Real radius = rect.size * 0.5f - 2.5f;
+		for( Int y = 0; y < rect.size; ++y )
+		{
+			for( Int x = 0; x < rect.size; ++x )
+			{
+				const Real distance = sqrtf( (x - centre) * (x - centre) + (y - centre) * (y - centre) );
+				alpha[ (rect.y + y) * RADAR_ATLAS_WIDTH + rect.x + x ] = coverage( fabsf( distance - radius ) - ringHalfWidth );
+			}
+		}
+	}
+}

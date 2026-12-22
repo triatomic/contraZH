@@ -1804,6 +1804,7 @@ GlobalData::GlobalData()
 	m_numericalHealth = FALSE;
 	m_newRadar = FALSE;
 	m_radarBlipSize = RadarBlipSize_Default;
+	m_radarLayout = RadarLayout_Default;
 	m_particleNameLingerMS = 0;
 	m_gridHotkeysEnabled = FALSE;
 	m_gridHotkeyLayout.clear();
@@ -2219,6 +2220,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_numericalHealth = optionPref.getNumericalHealthEnabled();
 	TheWritableGlobalData->m_newRadar = optionPref.getNewRadarEnabled();
 	TheWritableGlobalData->m_radarBlipSize = optionPref.getRadarBlipSize();
+	TheWritableGlobalData->m_radarLayout = optionPref.getRadarLayout();
 	TheWritableGlobalData->m_particleNameLingerMS = optionPref.getParticleNameLingerMS();
 	TheWritableGlobalData->m_gridHotkeysEnabled = optionPref.getGridHotkeysEnabled();
 	TheWritableGlobalData->m_gridHotkeyLayout = optionPref.getGridHotkeyLayout();

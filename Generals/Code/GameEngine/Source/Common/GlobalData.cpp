@@ -716,6 +716,7 @@ GlobalData::GlobalData()
 	m_smartCommandGroup = TRUE;
 	m_buildQueueBar = TRUE;
 	m_radarBlipSize = RadarBlipSize_Default;
+	m_radarLayout = RadarLayout_Default;
 
 #if defined(RTS_DEBUG) || ENABLE_CONFIGURABLE_SHROUD
 	m_shroudOn = TRUE;
@@ -1373,6 +1374,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_smartCommandGroup = optionPref.getSmartCommandGroupEnabled();
 	TheWritableGlobalData->m_buildQueueBar = optionPref.getBuildQueueBarEnabled();
 	TheWritableGlobalData->m_radarBlipSize = optionPref.getRadarBlipSize();
+	TheWritableGlobalData->m_radarLayout = optionPref.getRadarLayout();
 	TheWritableGlobalData->m_useRightMouseScrollWithAlternateMouse = optionPref.getRightMouseScrollWithAlternateMouseEnabled();
 	TheWritableGlobalData->m_clientRetaliationModeEnabled = optionPref.getRetaliationModeEnabled();
 	TheWritableGlobalData->m_doubleClickAttackMove = optionPref.getDoubleClickAttackMoveEnabled();

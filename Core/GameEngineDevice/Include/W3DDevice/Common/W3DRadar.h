@@ -33,6 +33,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/Radar.h"
+#include "W3DDevice/Common/W3DRadarArt.h"
 #include "WW3D2/ww3dformat.h"
 #include <vector>
 
@@ -53,6 +54,18 @@ struct RadarBlipRect
 	Color color;
 };
 typedef std::vector<RadarBlipRect> RadarBlipRectVec;
+
+//-------------------------------------------------------------------------------------------------
+/** One shape of a radar blip, its top left corner in screen pixels. */
+//-------------------------------------------------------------------------------------------------
+struct RadarBlipSprite
+{
+	const Image *image;
+	Int x;
+	Int y;
+	Color color;
+};
+typedef std::vector<RadarBlipSprite> RadarBlipSpriteVec;
 
 //-------------------------------------------------------------------------------------------------
 /** W3D radar class.  This has the device specific implementation of the radar such as
@@ -78,8 +91,6 @@ public:
 
 	virtual void clearShroud() override;
 	virtual void setShroudLevel(Int x, Int y, CellShroudStatus setting) override; ///< set the shroud level at shroud cell x,y
-	virtual void beginSetShroudLevel() override; ///< call this once before multiple calls to setShroudLevel for better performance
-	virtual void endSetShroudLevel() override; ///< call this once after beginSetShroudLevel and setShroudLevel
 
 	virtual void refreshTerrain( TerrainLogic *terrain ) override;
 	virtual void refreshObjects() override;
@@ -100,6 +111,17 @@ protected:
 	void drawEvents( Int pixelX, Int pixelY, Int width, Int height);		///< draw all of the radar events
 	void drawHeroIcon( Int pixelX, Int pixelY, Int width, Int height, const Coord3D *pos );	//< draw a hero icon
 	void drawViewBox( Int pixelX, Int pixelY, Int width, Int height );  ///< draw view box
+	void drawLayoutViewBox( const ICoord2D corners[ 4 ], const IRegion2D &clipRegion );
+	void drawEventRings( const RadarEvent &event, Int pixelX, Int pixelY, Int width, Int height );
+	void drawLayoutBlips( Int pixelX, Int pixelY, Int width, Int height );
+	void collectObjectListSprites( const RadarObject *listHead, Int pixelX, Int pixelY, Int width, Int height );	///< append to m_spriteOutlines and m_spriteCores
+	void worldToPixel( const Coord3D *world, ICoord2D *pixel, Int pixelX, Int pixelY, Int width, Int height ) const;
+	Bool isLayoutPainted() const;					///< is the radar in one of the W3DRadarArt looks
+	void updateLayout();										///< repaint the radar when Options.ini RadarLayout changed
+	void buildLayoutTerrain( TerrainLogic *terrain );
+	void createAtlas();
+	void setShroudShades();									///< colors of the shroud in the current layout
+	Bool updateShroudTexture();							///< upload the shroud rows that changed, FALSE when there is no shroud to draw
 	void buildTerrainTexture( TerrainLogic *terrain );	 ///< create the terrain texture of the radar
 	void drawIcons( Int pixelX, Int pixelY, Int width, Int height );	///< draw all of the radar icons
 	void updateObjectTexture(TextureClass *texture);
@@ -122,6 +144,8 @@ protected:
 
 	RadarBlipRectVec m_blipOutlines;							///< blip outlines of this frame
 	RadarBlipRectVec m_blipCores;									///< blip cores of this frame
+	RadarBlipSpriteVec m_spriteOutlines;
+	RadarBlipSpriteVec m_spriteCores;
 
 	WW3DFormat m_terrainTextureFormat;						///< format to use for terrain texture
 	Image *m_terrainImage;												///< terrain image abstraction for drawing
@@ -134,11 +158,20 @@ protected:
 	WW3DFormat m_shroudTextureFormat;							///< format to use for shroud texture
 	Image *m_shroudImage;													///< shroud image abstraction for drawing
 	TextureClass *m_shroudTexture;								///< shroud texture
-	SurfaceClass *m_shroudSurface;								///< surface to shroud texture
-	void *m_shroudSurfaceBits;										///< shroud surface bits
-	int m_shroudSurfacePitch;											///< shroud surface pitch
-	WW3DFormat m_shroudSurfaceFormat;							///< shroud surface format
-	UnsignedInt m_shroudSurfacePixelSize;					///< shroud surface pixel size
+	Int m_shroudTextureWidth;
+	Int m_shroudTextureHeight;
+	Int m_shroudCellsX;														///< partition cells of the map
+	Int m_shroudCellsY;
+	std::vector<UnsignedByte> m_shroudCells;			///< RADAR_SHROUD_ value of every cell inside a border one cell wide
+	Int m_shroudDirtyLo;													///< first and last cell row to upload, none when lo is above hi
+	Int m_shroudDirtyHi;
+	UnsignedInt m_shroudShades[ RADAR_SHROUD_SHADES ];	///< in the shroud texture's format
+
+	TextureClass *m_atlasTexture;									///< blip shapes and event rings
+	Image *m_spriteImages[ RADAR_SPRITE_COUNT ];
+	Image *m_spriteOutlineImages[ RADAR_SPRITE_COUNT ];
+	Image *m_highlightImage;											///< bright middle of a structure
+	Image *m_ringImages[ RADAR_RING_COUNT ];
 
 	Int m_textureWidth;														///< width for all radar textures
 	Int m_textureHeight;													///< height for all radar textures
@@ -146,6 +179,8 @@ protected:
 	// TheSuperHackers @feature cached Options.ini NewRadar, so the drawing code does not have
 	// to reach through TheGlobalData for every blip and every terrain cell.
 	Bool m_newRadar;															///< draw outlined blips and a shoreline contour
+
+	RadarLayout m_layout;													///< the look the textures are painted in
 
 	// TheSuperHackers @feature Options.ini BlipSize, resolved to screen pixels once at startup.
 	Int m_unitBlipSize;												///< screen size of a unit blip core

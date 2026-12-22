@@ -220,6 +220,7 @@ static GameWindow *   comboBoxHealthBars          = nullptr;
 static GameWindow *   comboBoxHealthBarColor      = nullptr;
 static GameWindow *   comboBoxAlliedDecals        = nullptr;
 static GameWindow *   comboBoxHouseColors         = nullptr;
+static GameWindow *   comboBoxRadarLayout         = nullptr;
 static GameWindow *   comboBoxInterfaceStyle      = nullptr;
 static GameWindow *   comboBoxBuildTimers         = nullptr;
 static GameWindow *   comboBoxActionLines         = nullptr;
@@ -329,6 +330,8 @@ static const char *const AlliedDecalModeNames[] = { "Hidden", "House", "Army" };
 static_assert( ARRAY_SIZE(AlliedDecalModeNames) == AlliedDecalMode_Count, "AlliedDecalModeNames out of date" );
 static const char *const HouseColorModeNames[] = { "Default", "Basic" };
 static_assert( ARRAY_SIZE(HouseColorModeNames) == HouseColorMode_Count, "HouseColorModeNames out of date" );
+static const char *const RadarLayoutNames[] = { "Standard", "Relief", "RealGround", "Tactical" };
+static_assert( ARRAY_SIZE(RadarLayoutNames) == RadarLayout_Count, "RadarLayoutNames out of date" );
 static const char *const VoiceIndicatorModeNames[] = { "Default", "Allies", "All" };
 static_assert( ARRAY_SIZE(VoiceIndicatorModeNames) == VoiceIndicatorMode_Count, "VoiceIndicatorModeNames out of date" );
 static const char *const InterfaceStyleNames[] = { "Classic", "Pro", "Contra" };
@@ -837,6 +840,7 @@ static void populateGameOptions()
 	setComboPos( comboBoxHealthBarColor, pref->getHealthBarColorMode() );
 	setComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() );
 	setComboPos( comboBoxHouseColors, pref->getHouseColorMode() );
+	setComboPos( comboBoxRadarLayout, pref->getRadarLayout() );
 	setComboPos( comboBoxInterfaceStyle, TheArchiveFileSystem->getInterfaceStyle() );
 	setComboPos( comboBoxBuildTimers, pref->getBuildTimerDisplayMode() );
 	setComboPos( comboBoxActionLines, pref->getActionLineMode() );
@@ -908,6 +912,7 @@ static void setGameOptionsDefaults()
 	setComboPos( comboBoxHealthBarColor, HealthBarColorMode_Default );
 	setComboPos( comboBoxAlliedDecals, AlliedDecalMode_Default );
 	setComboPos( comboBoxHouseColors, HouseColorMode_Default );
+	setComboPos( comboBoxRadarLayout, RadarLayout_Default );
 	setComboPos( comboBoxBuildTimers, BuildTimerDisplayMode_Default );
 	setComboPos( comboBoxActionLines, ActionLineMode_Default );
 	setComboPos( comboBoxCastMode, CastMode_Default );
@@ -1487,6 +1492,10 @@ static void saveOptions()
 		idx = clamp( 0, getComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() ), (Int)AlliedDecalMode_Count - 1 );
 		(*pref)["AlliedDecalMode"] = AlliedDecalModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_alliedDecalMode, idx );
+
+		idx = clamp( 0, getComboPos( comboBoxRadarLayout, pref->getRadarLayout() ), (Int)RadarLayout_Count - 1 );
+		(*pref)["RadarLayout"] = RadarLayoutNames[idx];
+		GlobalData::setInAllOverrides( &GlobalData::m_radarLayout, idx );
 
 		// TheSuperHackers @feature A changed HouseColorMode recolors what is already on the map.
 		idx = clamp( 0, getComboPos( comboBoxHouseColors, pref->getHouseColorMode() ), (Int)HouseColorMode_Count - 1 );
@@ -2278,6 +2287,7 @@ static void initGameOptionsWindows()
 	comboBoxHealthBarColor = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHealthBarColor" );
 	comboBoxAlliedDecals = findOptionsWindow( "OptionsMenu.wnd:ComboBoxAlliedDecals" );
 	comboBoxHouseColors = findOptionsWindow( "OptionsMenu.wnd:ComboBoxHouseColors" );
+	comboBoxRadarLayout = findOptionsWindow( "OptionsMenu.wnd:ComboBoxRadarLayout" );
 	comboBoxInterfaceStyle = findOptionsWindow( "OptionsMenu.wnd:ComboBoxInterfaceStyle" );
 	comboBoxBuildTimers = findOptionsWindow( "OptionsMenu.wnd:ComboBoxBuildTimers" );
 	comboBoxActionLines = findOptionsWindow( "OptionsMenu.wnd:ComboBoxActionLines" );
@@ -2375,6 +2385,7 @@ static void initGameOptionsWindows()
 	setLabelText( "OptionsMenu.wnd:HealthBarColorLabel", "GUI:HealthBarColor" );
 	setLabelText( "OptionsMenu.wnd:AlliedDecalsLabel", "GUI:AlliedDecals" );
 	setLabelText( "OptionsMenu.wnd:HouseColorsLabel", "GUI:HouseColors" );
+	setLabelText( "OptionsMenu.wnd:RadarLayoutLabel", "GUI:RadarLayout" );
 	setLabelText( "OptionsMenu.wnd:InterfaceStyleLabel", "GUI:InterfaceStyle" );
 	setLabelText( "OptionsMenu.wnd:BuildTimersLabel", "GUI:BuildTimers" );
 	setLabelText( "OptionsMenu.wnd:ActionLinesLabel", "GUI:ActionLines" );
@@ -2447,6 +2458,7 @@ static void initGameOptionsWindows()
 	setTooltip( comboBoxHealthBarColor, "TOOLTIP:HealthBarColor" );
 	setTooltip( comboBoxAlliedDecals, "TOOLTIP:AlliedDecals" );
 	setTooltip( comboBoxHouseColors, "TOOLTIP:HouseColors" );
+	setTooltip( comboBoxRadarLayout, "TOOLTIP:RadarLayout" );
 	setTooltip( comboBoxInterfaceStyle, "TOOLTIP:InterfaceStyle" );
 	setTooltip( comboBoxBuildTimers, "TOOLTIP:BuildTimers" );
 	setTooltip( comboBoxActionLines, "TOOLTIP:ActionLines" );
@@ -2475,6 +2487,7 @@ static void initGameOptionsWindows()
 	addComboEntries( comboBoxHealthBarColor, "GUI:HealthBarColor", HealthBarColorMode_Count );
 	addComboEntries( comboBoxAlliedDecals, "GUI:AlliedDecals", AlliedDecalMode_Count );
 	addComboEntries( comboBoxHouseColors, "GUI:HouseColors", HouseColorMode_Count );
+	addComboEntries( comboBoxRadarLayout, "GUI:RadarLayout", RadarLayout_Count );
 	addComboEntries( comboBoxInterfaceStyle, "GUI:InterfaceStyle", InterfaceStyle_Count );
 	addComboEntries( comboBoxBuildTimers, "GUI:BuildTimers", BuildTimerDisplayMode_Count );
 	addComboEntries( comboBoxActionLines, "GUI:ActionLines", ActionLineMode_Count );

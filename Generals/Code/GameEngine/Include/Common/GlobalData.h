@@ -634,6 +634,7 @@ public:
 	// TheSuperHackers @feature How big the NewRadar object blips draw.
 	// Holds a RadarBlipSize; stored as Int to avoid pulling OptionPreferences.h in here.
 	Int m_radarBlipSize;
+	Int m_radarLayout;							///< a RadarLayout, only used with m_newRadar
 
 #if defined(RTS_DEBUG) || ENABLE_CONFIGURABLE_SHROUD
 	Bool m_shroudOn;

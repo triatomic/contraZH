@@ -116,6 +116,12 @@ waterline, flat ground in three tones (olive, tan for desert sand, grey for rock
 256x256 grid.)
 * `BlipSize = Large` - (`Small` | `Large`. `Small` is 3/5 px unit/structure, `Large` 5/7. Only with
 `NewRadar`.)
+* `RadarLayout = Standard` - (`Standard` | `Relief` | `RealGround` | `Tactical`. The look of the
+`NewRadar` radar, also the Radar look dropdown, which applies on Accept without a restart. `Relief`
+lights the hills over the flat ground tones, `RealGround` uses the map's own ground colors, and
+`Tactical` is dark ground in height steps with bright coastlines. All three draw roads, round units,
+square structures, a diamond on supplies, a triangle on tech buildings, a star on your heroes and
+rings on radar events.)
 * `Resolution = <width> <height>` - (Missing: the primary desktop's current resolution, or 800 x 600 when
 that cannot be read or is smaller. `-xres`/`-yres` and a `GameData.ini` `XResolution`/`YResolution` set it
 when the key is missing. Also the Resolution dropdown, written on Accept.)
@@ -135,6 +141,7 @@ cargo. Own objects, when selected or moused over, or always with `HealthBarDispl
 cinematics do.
 * `NewRadar` cannot hide roads, since they are painted into the terrain textures. Bridges still
 draw.
+* The radar's shroud and fog have soft edges in every radar look.
 * `SelectionCircle` and `DefensesRangeCircle` need a mod-side `PlainRingSelection.tga` (white or
 greyscale ring with alpha).
 * `DisplayDecal` needs the `.tga` named by `DecalTexture`; there is no default.

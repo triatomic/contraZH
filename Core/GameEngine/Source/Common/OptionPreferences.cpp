@@ -721,6 +721,24 @@ RadarBlipSize OptionPreferences::getRadarBlipSize(void) const
 	return RadarBlipSize_Default;
 }
 
+RadarLayout OptionPreferences::getRadarLayout(void) const
+{
+	OptionPreferences::const_iterator it = find("RadarLayout");
+	if (it == end())
+		return RadarLayout_Default;
+
+	if (stricmp(it->second.str(), "Standard") == 0)
+		return RadarLayout_Standard;
+	if (stricmp(it->second.str(), "Relief") == 0)
+		return RadarLayout_Relief;
+	if (stricmp(it->second.str(), "RealGround") == 0)
+		return RadarLayout_RealGround;
+	if (stricmp(it->second.str(), "Tactical") == 0)
+		return RadarLayout_Tactical;
+
+	return RadarLayout_Default;
+}
+
 // TheSuperHackers @feature Options.ini: EasyMilitaryDrag = Yes leaves builders out of a drag
 // selection, so boxing over a base picks up the army without dragging them along. Covers
 // KINDOF_DOZER and KINDOF_IGNORES_SELECT_ALL, the same kinds Select All already disqualifies.

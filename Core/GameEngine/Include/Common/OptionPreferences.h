@@ -88,6 +88,18 @@ enum RadarBlipSize CPP_11(: Int)
 	RadarBlipSize_Default = RadarBlipSize_Large
 };
 
+// Options.ini: RadarLayout = Standard | Relief | RealGround | Tactical, the look of the NewRadar radar
+enum RadarLayout CPP_11(: Int)
+{
+	RadarLayout_Standard = 0,	///< three flat ground tones and square blips
+	RadarLayout_Relief,				///< the ground tones with hill shading
+	RadarLayout_RealGround,		///< the map's own ground colors, trees and roads
+	RadarLayout_Tactical,			///< dark ground in height steps with bright coastlines
+
+	RadarLayout_Count,
+	RadarLayout_Default = RadarLayout_Standard
+};
+
 enum HealthBarDisplayMode CPP_11(: Int)
 {
 	HealthBarDisplayMode_Classic = 0,	///< selected and moused over objects only (retail behavior)
@@ -264,6 +276,7 @@ public:
 	Bool getNumericalHealthEnabled() const;
 	Bool getNewRadarEnabled() const;
 	RadarBlipSize getRadarBlipSize() const;
+	RadarLayout getRadarLayout() const;
 	// TheSuperHackers @feature How long a particle name lingers in the debug overlay after its
 	// system is gone, in milliseconds. 0 (and an absent key) keeps the original behaviour, where a
 	// name shows only while its system is alive.
