@@ -711,6 +711,7 @@ BOOL CWorldBuilderApp::InitInstance()
 	// WB_BUILD_COMMIT is the short git hash stamped into WBBuildStamp.h at build time (included at
 	// the top of this file; see CMakeLists.txt / GitCommitStamp.cmake). The message is HTML so the
 	// report link is clickable in the Qt message box (WBQtMessageBox enables rich-text link handling).
+#ifdef RTS_HAS_QT
 	AfxMessageBox(
 		"WARNING: This build of WorldBuilder is a work in progress.<br><br>"
 		"This version is still in testing and may corrupt or break your map, so please make a backup before using it.<br><br>"
@@ -718,6 +719,15 @@ BOOL CWorldBuilderApp::InitInstance()
 		"If you find a bug or want to suggest a feature, please report it on our <a href=\"https://github.com/triatomic/worldbuilderQT/issues\">GitHub</a><br>",
 		MB_ICONEXCLAMATION | MB_OK
 	);
+#else
+	AfxMessageBox(
+		"WARNING: This build of WorldBuilder is a work in progress.\n\n"
+		"This version is still in testing and may corrupt or break your map, so please make a backup before using it.\n\n"
+		"Build Version: " WB_BUILD_COMMIT "\n"
+		"If you find a bug or want to suggest a feature, please report it on https://github.com/triatomic/worldbuilderQT/issues",
+		MB_ICONEXCLAMATION | MB_OK
+	);
+#endif
 
 	if (WBQtObject_GetTutorialPrompts())
 	{
