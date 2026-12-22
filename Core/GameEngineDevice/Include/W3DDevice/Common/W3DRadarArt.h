@@ -35,7 +35,7 @@ struct RadarTerrainSamples
 	Real cellHeight;
 	std::vector<RGBColor> color;				///< terrain texture color
 	std::vector<Real> groundZ;
-	std::vector<Real> waterDepth;				///< 0 on land
+	std::vector<Real> water;						///< 1 under water
 	std::vector<Real> road;							///< how much of the cell a road covers, 0 to 1
 	std::vector<Real> bridge;						///< 1 under a standing bridge
 	std::vector<Real> trees;						///< number of trees in the cell
@@ -44,6 +44,9 @@ struct RadarTerrainSamples
 	void addRoad( Real x1, Real y1, Real x2, Real y2 );	///< world coordinates
 	void addTree( Real x, Real y );
 };
+
+Bool isManMadeTerrainColor( const RGBColor *color );	///< does this sample read as man made
+Bool isSandTerrainColor( const RGBColor *color );	///< does this sample read as desert sand
 
 void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, std::vector<RGBColor> &out );
 
@@ -59,8 +62,12 @@ enum
 /// The shroud's ARGB color for every smoothed value. A null layout gives the plain black shroud.
 void getRadarShroudShades( const RadarLayout *layout, UnsignedInt shades[ RADAR_SHROUD_SHADES ] );
 
-/// Blend each cell of a row with its neighbours. The rows hold width + 2 cells, the first and last repeating the edge.
-void smoothRadarShroudRow( const UnsignedByte *above, const UnsignedByte *row, const UnsignedByte *below, Int width, UnsignedByte *out );
+/// Repeat the edge of the changed cell rows into the border and find the texture rows that have to be painted again.
+/// The cells have a border one cell wide, so a row holds width + 2 of them.
+void prepareRadarShroudRows( UnsignedByte *cells, Int width, Int height, Int dirtyLo, Int dirtyHi, Int *firstRow, Int *lastRow );
+
+/// Blend each cell of a texture row with its neighbours, giving width + 2 values.
+void smoothRadarShroudRow( const UnsignedByte *cells, Int width, Int height, Int textureRow, UnsignedByte *out );
 
 enum RadarSprite CPP_11(: Int)
 {

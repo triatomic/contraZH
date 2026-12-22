@@ -129,8 +129,6 @@ protected:
 	static UnsignedByte stealthBlinkAlpha();	///< the alpha a stealthed object blinks at this frame
 	void renderObjectList( const RadarObject *listHead, TextureClass *texture );
 	void collectObjectListBlips( const RadarObject *listHead, Int pixelX, Int pixelY, Int width, Int height );	///< append to m_blipOutlines and m_blipCores
-	Bool isManMadeTerrainColor( const RGBColor *color ) const;	///< does this sample read as man made
-	Bool isSandTerrainColor( const RGBColor *color ) const;	///< does this sample read as desert sand
 	void getTerrainTone( RGBColor *color, Real manMadeFraction, Real sandFraction ) const;	///< mix of the three tones
 	void interpolateColorForHeight( RGBColor *color,
 																	Real height,

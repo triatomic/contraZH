@@ -56,7 +56,6 @@
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/Water.h"
 #include "W3DDevice/Common/W3DRadar.h"
-#include "W3DDevice/GameClient/HeightMap.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/Renderer.h"
 #include "WWMath/vector2i.h"
@@ -1000,10 +999,11 @@ void W3DRadar::collectObjectListSprites( const RadarObject *listHead, Int pixelX
 		}
 		else if( obj->isKindOf( KINDOF_SUPPLY_SOURCE ) )
 		{
+			// darker than any yellow house color
 			sprite = RADAR_SPRITE_SUPPLY;
-			r = 238;
-			g = 200;
-			b = 70;
+			r = 165;
+			g = 140;
+			b = 0;
 		}
 		else if( obj->isKindOf( KINDOF_TECH_BUILDING ) )
 		{
@@ -1143,54 +1143,6 @@ void W3DRadar::renderObjectList( const RadarObject *listHead, TextureClass *text
 
 	surface->Unlock();
 	REF_PTR_RELEASE(surface);
-
-}
-
-//-------------------------------------------------------------------------------------------------
-/** Does this terrain sample read as a man made surface rather than natural ground?
-	*
-	* The terrain sampler only hands back the averaged color of the texture under the point, so there
-	* is nothing in it that says "this is concrete" -- the material has to be guessed from the color.
-	* Natural ground keeps a colour cast to it, greens and browns and sand, while rock, concrete and
-	* snow all come back close to neutral, so how far the sample sits from grey sorts the two apart.
-	*
-	* Brightness deliberately does not come into it. Calling anything bright enough man made looks
-	* like it would catch pale concrete, but it catches desert sand first: sand is bright and it is
-	* everywhere, and a desert then draws as though the whole map were paved. The cast on its own
-	* already tells the two apart, sand being warm where concrete is neutral. */
-//-------------------------------------------------------------------------------------------------
-Bool W3DRadar::isManMadeTerrainColor( const RGBColor *color ) const
-{
-	const Real greyThreshold = 0.10f;		// below this much colour cast the sample is called man made
-
-	//
-	// how far from neutral the colour sits. The spread between the strongest and weakest channel
-	// is the cheap stand in for saturation, and it does not need to be more clever than that.
-	//
-	const Real channelHi = max( color->red, max( color->green, color->blue ) );
-	const Real channelLo = min( color->red, min( color->green, color->blue ) );
-	const Real colorCast = channelHi - channelLo;
-
-	return (colorCast < greyThreshold);
-
-}
-
-//-------------------------------------------------------------------------------------------------
-/** Does this natural terrain sample read as desert sand rather than grass, dirt or rock?
-	*
-	* Sand is the one natural ground that is both warm and bright. Dirt and dry grass share its
-	* hue but sit well below it in brightness, and nothing green or blue is sand however bright it
-	* is. Measured over the terrain textures the sand tiles average above 0.70 on their strongest
-	* channel while temperate rock, cobble and grass top out near 0.66, so the cut sits between
-	* the two. Desert cliffs land on the sand side of it, which is where a desert map wants them. */
-//-------------------------------------------------------------------------------------------------
-Bool W3DRadar::isSandTerrainColor( const RGBColor *color ) const
-{
-	const Real sandBrightness = 0.68f;		// a warm sample at least this bright is called sand
-
-	const Bool isWarm = (color->red >= color->green && color->green >= color->blue);
-
-	return (isWarm && color->red >= sandBrightness);
 
 }
 
@@ -1380,7 +1332,6 @@ void W3DRadar::xfer( Xfer *xfer )
 //-------------------------------------------------------------------------------------------------
 void W3DRadar::init()
 {
-	ICoord2D size;
 	Region2D uv;
 
 	// extending functionality
@@ -1415,38 +1366,16 @@ void W3DRadar::init()
 	//
 
 	//
-	// the terrain image, note the UV coords change it from (0,0) in the upper left
+	// note the UV coords change the images from (0,0) in the upper left
 	// to (0,0) in the lower left cause that's how we are initially oriented in the
 	// world (positive X to the right and positive Y up)
 	//
-	m_terrainImage = newInstance(Image);
 	uv.lo.x = 0.0f;
 	uv.lo.y = 1.0f;
 	uv.hi.x = 1.0f;
 	uv.hi.y = 0.0f;
-	m_terrainImage->setStatus( IMAGE_STATUS_RAW_TEXTURE );
-	m_terrainImage->setRawTextureData( m_terrainTexture );
-	m_terrainImage->setUV( &uv );
-	m_terrainImage->setTextureWidth( m_textureWidth );
-	m_terrainImage->setTextureHeight( m_textureHeight );
-	size.x = m_textureWidth;
-	size.y = m_textureHeight;
-	m_terrainImage->setImageSize( &size );
-
-	// the overlay image
-	m_overlayImage = newInstance(Image);
-	uv.lo.x = 0.0f;
-	uv.lo.y = 1.0f;
-	uv.hi.x = 1.0f;
-	uv.hi.y = 0.0f;
-	m_overlayImage->setStatus( IMAGE_STATUS_RAW_TEXTURE );
-	m_overlayImage->setRawTextureData( m_overlayTexture );
-	m_overlayImage->setUV( &uv );
-	m_overlayImage->setTextureWidth( m_textureWidth );
-	m_overlayImage->setTextureHeight( m_textureHeight );
-	size.x = m_textureWidth;
-	size.y = m_textureHeight;
-	m_overlayImage->setImageSize( &size );
+	m_terrainImage = createTextureImage( m_terrainTexture, uv, m_textureWidth, m_textureHeight );
+	m_overlayImage = createTextureImage( m_overlayTexture, uv, m_textureWidth, m_textureHeight );
 
 }
 
@@ -1941,10 +1870,9 @@ void W3DRadar::buildLayoutTerrain( TerrainLogic *terrain )
 			samples.groundZ[ i ] = worldPoint.z;
 			TheTerrainVisual->getTerrainColorAt( worldPoint.x, worldPoint.y, &samples.color[ i ] );
 
-			Real waterZ, underwaterZ;
-			if( terrain->isUnderwater( worldPoint.x, worldPoint.y, &waterZ, &underwaterZ ) )
+			if( terrain->isUnderwater( worldPoint.x, worldPoint.y ) )
 			{
-				samples.waterDepth[ i ] = max( waterZ - underwaterZ, 0.01f );
+				samples.water[ i ] = 1.0f;
 			}
 
 			Bridge *bridge = TheTerrainLogic->findBridgeAt( &worldPoint );
@@ -2188,25 +2116,8 @@ Bool W3DRadar::updateShroudTexture()
 		return TRUE;
 	}
 
-	// repeat the edge cells into the border
-	for( Int y = m_shroudDirtyLo + 1; y <= m_shroudDirtyHi + 1; ++y )
-	{
-		UnsignedByte *row = &m_shroudCells[ y * stride ];
-		row[ 0 ] = row[ 1 ];
-		row[ width + 1 ] = row[ width ];
-	}
-	if( m_shroudDirtyLo == 0 )
-	{
-		memcpy( &m_shroudCells[ 0 ], &m_shroudCells[ stride ], stride );
-	}
-	if( m_shroudDirtyHi == height - 1 )
-	{
-		memcpy( &m_shroudCells[ (height + 1) * stride ], &m_shroudCells[ height * stride ], stride );
-	}
-
-	// a changed cell also changes the smoothed rows beside it
-	const Int firstRow = m_shroudDirtyLo <= 1 ? 0 : m_shroudDirtyLo;
-	const Int lastRow = m_shroudDirtyHi >= height - 2 ? height + 1 : m_shroudDirtyHi + 2;
+	Int firstRow, lastRow;
+	prepareRadarShroudRows( &m_shroudCells[ 0 ], width, height, m_shroudDirtyLo, m_shroudDirtyHi, &firstRow, &lastRow );
 	m_shroudDirtyLo = height;
 	m_shroudDirtyHi = -1;
 
@@ -2217,21 +2128,16 @@ Bool W3DRadar::updateShroudTexture()
 	UnsignedByte *bits = (UnsignedByte *)surface->Lock( &pitch, Vector2i( 0, firstRow ), Vector2i( stride, lastRow + 1 ) );
 	if( bits != nullptr )
 	{
-		std::vector<UnsignedByte> smoothed( width );
+		std::vector<UnsignedByte> smoothed( stride );
 		for( Int textureRow = firstRow; textureRow <= lastRow; ++textureRow )
 		{
-			const UnsignedByte *row = &m_shroudCells[ clamp( 1, textureRow, height ) * stride ];
-			smoothRadarShroudRow( row - stride, row, row + stride, width, &smoothed[ 0 ] );
-
+			smoothRadarShroudRow( &m_shroudCells[ 0 ], width, height, textureRow, &smoothed[ 0 ] );
 			UnsignedByte *texel = bits + (textureRow - firstRow) * pitch;
-			writeTexel( texel, m_shroudShades[ smoothed[ 0 ] ], bytesPerPixel );
-			texel += bytesPerPixel;
-			for( Int x = 0; x < width; ++x )
+			for( Int x = 0; x < stride; ++x )
 			{
 				writeTexel( texel, m_shroudShades[ smoothed[ x ] ], bytesPerPixel );
 				texel += bytesPerPixel;
 			}
-			writeTexel( texel, m_shroudShades[ smoothed[ width - 1 ] ], bytesPerPixel );
 		}
 		surface->Unlock();
 	}

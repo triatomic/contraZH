@@ -129,21 +129,16 @@ struct Ground
 
 void findTones( const RadarTerrainSamples &samples, Ground &ground, Real sigma )
 {
-	const Real greyCast = 0.10f;
-	const Real sandBrightness = 0.68f;
 	const size_t count = samples.color.size();
 	ground.grey.assign( count, 0.0f );
 	ground.sand.assign( count, 0.0f );
 	for( size_t i = 0; i < count; ++i )
 	{
-		const RGBColor &color = samples.color[ i ];
-		const Real hi = std::max( color.red, std::max( color.green, color.blue ) );
-		const Real lo = std::min( color.red, std::min( color.green, color.blue ) );
-		if( hi - lo < greyCast )
+		if( isManMadeTerrainColor( &samples.color[ i ] ) )
 		{
 			ground.grey[ i ] = 1.0f;
 		}
-		else if( color.red >= color.green && color.green >= color.blue && color.red >= sandBrightness )
+		else if( isSandTerrainColor( &samples.color[ i ] ) )
 		{
 			ground.sand[ i ] = 1.0f;
 		}
@@ -199,7 +194,7 @@ void findLevels( const RadarTerrainSamples &samples, Ground &ground )
 	land.reserve( ground.level.size() );
 	for( size_t i = 0; i < ground.level.size(); ++i )
 	{
-		if( samples.waterDepth[ i ] <= 0.0f )
+		if( samples.water[ i ] <= 0.0f )
 		{
 			land.push_back( ground.level[ i ] );
 		}
@@ -226,13 +221,9 @@ void findLevels( const RadarTerrainSamples &samples, Ground &ground )
 
 void findWater( const RadarTerrainSamples &samples, Ground &ground )
 {
-	ground.water.resize( samples.waterDepth.size() );
-	for( size_t i = 0; i < ground.water.size(); ++i )
-	{
-		ground.water[ i ] = samples.waterDepth[ i ] > 0.0f ? 1.0f : 0.0f;
-	}
-	ground.waterEdge = ground.water;
-	ground.waterWide = ground.water;
+	ground.water = samples.water;
+	ground.waterEdge = samples.water;
+	ground.waterWide = samples.water;
 	blur( ground.water, ground.width, ground.height, 0.5f );
 	blur( ground.waterEdge, ground.width, ground.height, 0.7f );
 	blur( ground.waterWide, ground.width, ground.height, 5.0f );
@@ -374,6 +365,54 @@ Int makeSquare( Coord2D *points, Real half )
 
 } // namespace
 
+//-------------------------------------------------------------------------------------------------
+/** Does this terrain sample read as a man made surface rather than natural ground?
+	*
+	* The terrain sampler only hands back the averaged color of the texture under the point, so there
+	* is nothing in it that says "this is concrete" -- the material has to be guessed from the color.
+	* Natural ground keeps a colour cast to it, greens and browns and sand, while rock, concrete and
+	* snow all come back close to neutral, so how far the sample sits from grey sorts the two apart.
+	*
+	* Brightness deliberately does not come into it. Calling anything bright enough man made looks
+	* like it would catch pale concrete, but it catches desert sand first: sand is bright and it is
+	* everywhere, and a desert then draws as though the whole map were paved. The cast on its own
+	* already tells the two apart, sand being warm where concrete is neutral. */
+//-------------------------------------------------------------------------------------------------
+Bool isManMadeTerrainColor( const RGBColor *color )
+{
+	const Real greyThreshold = 0.10f;		// below this much colour cast the sample is called man made
+
+	//
+	// how far from neutral the colour sits. The spread between the strongest and weakest channel
+	// is the cheap stand in for saturation, and it does not need to be more clever than that.
+	//
+	const Real channelHi = std::max( color->red, std::max( color->green, color->blue ) );
+	const Real channelLo = std::min( color->red, std::min( color->green, color->blue ) );
+	const Real colorCast = channelHi - channelLo;
+
+	return (colorCast < greyThreshold);
+
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Does this natural terrain sample read as desert sand rather than grass, dirt or rock?
+	*
+	* Sand is the one natural ground that is both warm and bright. Dirt and dry grass share its
+	* hue but sit well below it in brightness, and nothing green or blue is sand however bright it
+	* is. Measured over the terrain textures the sand tiles average above 0.70 on their strongest
+	* channel while temperate rock, cobble and grass top out near 0.66, so the cut sits between
+	* the two. Desert cliffs land on the sand side of it, which is where a desert map wants them. */
+//-------------------------------------------------------------------------------------------------
+Bool isSandTerrainColor( const RGBColor *color )
+{
+	const Real sandBrightness = 0.68f;		// a warm sample at least this bright is called sand
+
+	const Bool isWarm = (color->red >= color->green && color->green >= color->blue);
+
+	return (isWarm && color->red >= sandBrightness);
+
+}
+
 void RadarTerrainSamples::resize( Int newWidth, Int newHeight )
 {
 	const size_t count = newWidth * newHeight;
@@ -381,7 +420,7 @@ void RadarTerrainSamples::resize( Int newWidth, Int newHeight )
 	height = newHeight;
 	color.resize( count );
 	groundZ.assign( count, 0.0f );
-	waterDepth.assign( count, 0.0f );
+	water.assign( count, 0.0f );
 	road.assign( count, 0.0f );
 	bridge.assign( count, 0.0f );
 	trees.assign( count, 0.0f );
@@ -534,17 +573,46 @@ void getRadarShroudShades( const RadarLayout *layout, UnsignedInt shades[ RADAR_
 	}
 }
 
-void smoothRadarShroudRow( const UnsignedByte *above, const UnsignedByte *row, const UnsignedByte *below, Int width, UnsignedByte *out )
+void prepareRadarShroudRows( UnsignedByte *cells, Int width, Int height, Int dirtyLo, Int dirtyHi, Int *firstRow, Int *lastRow )
 {
+	const Int stride = width + 2;
+	for( Int y = dirtyLo + 1; y <= dirtyHi + 1; ++y )
+	{
+		UnsignedByte *row = cells + y * stride;
+		row[ 0 ] = row[ 1 ];
+		row[ width + 1 ] = row[ width ];
+	}
+	if( dirtyLo == 0 )
+	{
+		memcpy( cells, cells + stride, stride );
+	}
+	if( dirtyHi == height - 1 )
+	{
+		memcpy( cells + (height + 1) * stride, cells + height * stride, stride );
+	}
+
+	// a changed cell also changes the smoothed rows beside it
+	*firstRow = dirtyLo <= 1 ? 0 : dirtyLo;
+	*lastRow = dirtyHi >= height - 2 ? height + 1 : dirtyHi + 2;
+}
+
+void smoothRadarShroudRow( const UnsignedByte *cells, Int width, Int height, Int textureRow, UnsignedByte *out )
+{
+	const Int stride = width + 2;
+	const UnsignedByte *row = cells + clamp( 1, textureRow, height ) * stride;
+	const UnsignedByte *above = row - stride;
+	const UnsignedByte *below = row + stride;
 	Int left = above[ 0 ] + 2 * row[ 0 ] + below[ 0 ];
 	Int centre = above[ 1 ] + 2 * row[ 1 ] + below[ 1 ];
-	for( Int x = 0; x < width; ++x )
+	for( Int x = 1; x <= width; ++x )
 	{
-		const Int right = above[ x + 2 ] + 2 * row[ x + 2 ] + below[ x + 2 ];
+		const Int right = above[ x + 1 ] + 2 * row[ x + 1 ] + below[ x + 1 ];
 		out[ x ] = (UnsignedByte)(left + 2 * centre + right);
 		left = centre;
 		centre = right;
 	}
+	out[ 0 ] = out[ 1 ];
+	out[ width + 1 ] = out[ width ];
 }
 
 RadarAtlasRect getRadarSpriteRect( RadarSprite sprite, Bool outline )
