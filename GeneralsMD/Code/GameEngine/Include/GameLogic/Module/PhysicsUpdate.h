@@ -230,7 +230,14 @@ public:
 	void setAllowCollideForce(Bool allow) { setFlag(ALLOW_COLLIDE_FORCE, allow); }
 	void setAllowAirborneFriction(Bool allow) { setFlag(APPLY_FRICTION2D_WHEN_AIRBORNE, allow); }
 	void setImmuneToFallingDamage(Bool allow) { setFlag(IMMUNE_TO_FALLING_DAMAGE, allow); }
-	void setStunned(Bool allow) { setFlag(IS_STUNNED, allow); }
+	void setStunned(Bool allow)
+	{
+		setFlag(IS_STUNNED, allow);
+		if (allow)
+		{
+			setFlag(NEEDS_RIGHTING, true);
+		}
+	}
 
 	Bool getAllowToFall() const { return getFlag(ALLOW_TO_FALL); }
 
@@ -294,6 +301,7 @@ protected:
 	Bool checkForOverlapCollision(Object *other);
 
 	void testStunnedUnitForDestruction();
+	void rightAfterStun(Matrix3D& mtx, Real groundZ);		///< turn a settled object upright after a stun
 
 	Real getExtraFriction() const;
 
@@ -315,6 +323,7 @@ private:
 		IS_IN_UPDATE										= 0x0400,
 		IS_STUNNED											= 0x0800,
 		WAS_ABOVE_WATER_LAST_FRAME      = 0x1000,
+		NEEDS_RIGHTING									= 0x2000,
 	};
 
 	/*

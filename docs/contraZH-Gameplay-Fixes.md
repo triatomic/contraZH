@@ -646,6 +646,14 @@ buildings while its hull drove around them.
 
 Changes when units fire; affects replays.
 
+## Thrown units stand upright again
+
+Units thrown by a weapon shockwave, a tornado or a rift could come to rest tilted and stay that
+way until they moved. They now turn upright within a second of settling, including idle and
+disabled units, hover units and ships. Wrecks keep the angle they land at.
+
+Changes the simulation and affects replays.
+
 ## Wheeled units over water draw level
 
 Wheeled amphibious units (Centurion) stayed frozen at the shore slope's tilt while floating on deep
