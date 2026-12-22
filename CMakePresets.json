@@ -142,6 +142,41 @@
             }
         },
         {
+            "name": "win64",
+            "inherits": "default",
+            "hidden": false,
+            "displayName": "Windows 64bit WorldBuilder and W3DView Release",
+            "architecture": {
+                "value": "x64",
+                "strategy": "external"
+            },
+            "cacheVariables": {
+                "RTS_BUILD_64BIT": "ON",
+                "RTS_FLAGS": "/W3"
+            },
+            "vendor": {
+                "jetbrains.com/clion": {
+                    "toolchain": "Visual Studio"
+                }
+            }
+        },
+        {
+            "name": "win64-debug",
+            "inherits": "win64",
+            "displayName": "Windows 64bit WorldBuilder and W3DView Debug",
+            "cacheVariables": {
+                "RTS_BUILD_OPTION_DEBUG": "ON"
+            }
+        },
+        {
+            "name": "win64-qt",
+            "inherits": "win64",
+            "displayName": "Windows 64bit WorldBuilder Qt and W3DView Release",
+            "cacheVariables": {
+                "RTS_ENABLE_WORLDBUILDER_QT": "ON"
+            }
+        },
+        {
             "name": "win32-vcpkg",
             "inherits": "default-vcpkg",
             "hidden": false,
@@ -276,6 +311,27 @@
             "configurePreset": "win32-qt-d3d9",
             "displayName": "Build Windows 32bit Release + WorldBuilder Qt (D3D9)",
             "description": "Build Windows 32bit Release with the Qt WorldBuilder on the D3D9 backend"
+        },
+        {
+            "name": "win64",
+            "configurePreset": "win64",
+            "displayName": "Build Windows 64bit WorldBuilder and W3DView Release",
+            "description": "Build Windows 64bit WorldBuilder and W3DView Release",
+            "configuration": "Release"
+        },
+        {
+            "name": "win64-debug",
+            "configurePreset": "win64-debug",
+            "displayName": "Build Windows 64bit WorldBuilder and W3DView Debug",
+            "description": "Build Windows 64bit WorldBuilder and W3DView Debug",
+            "configuration": "Debug"
+        },
+        {
+            "name": "win64-qt",
+            "configurePreset": "win64-qt",
+            "displayName": "Build Windows 64bit WorldBuilder Qt and W3DView Release",
+            "description": "Build Windows 64bit WorldBuilder Qt and W3DView Release",
+            "configuration": "Release"
         },
         {
             "name": "win32-vcpkg",

@@ -11,7 +11,9 @@ if(MSVC)
 
     if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER "12.0.8804")
         target_link_libraries(d3d9lib INTERFACE legacy_stdio_definitions)
-        target_link_options(d3d9lib INTERFACE /SAFESEH:NO)
+        if(NOT RTS_BUILD_64BIT)
+            target_link_options(d3d9lib INTERFACE /SAFESEH:NO)
+        endif()
     endif()
 endif()
 

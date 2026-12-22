@@ -17,7 +17,7 @@ set_property(CACHE RTS_D3D_BACKEND PROPERTY STRINGS "D3D8" "D3D9")
 
 # Experimental: build WorldBuilder (Zero Hour) with an embedded Qt event loop that
 # coexists with MFC (Phase 1 of an incremental MFC -> Qt migration). OFF leaves the
-# normal MFC build completely unchanged. Requires a 32-bit Qt5 (-DCMAKE_PREFIX_PATH).
+# normal MFC build completely unchanged. Requires a Qt5 of the same architecture (-DCMAKE_PREFIX_PATH).
 option(RTS_ENABLE_WORLDBUILDER_QT "Build WorldBuilder with an embedded Qt event loop (experimental Phase 1 Qt migration)." OFF)
 option(RTS_BUILD_OPTION_GAME_MCP "Build the game with the MCP bridge that tools can drive it through (-mcp)." ON)
 option(RTS_BUILD_OPTION_VOICE_CHAT "Build peer to peer voice chat for LAN and online games (fetches Opus)." ON)

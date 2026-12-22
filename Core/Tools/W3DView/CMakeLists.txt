@@ -218,11 +218,11 @@ if(WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows")
 endif()
 
 # TheSuperHackers @feature W3DView material viewer Qt panel.
-# The Qt-based material panel is optional: it needs a 32-bit Qt5 (the tool builds
-# Win32). When Qt is not found, W3DView builds without the panel (the material
+# The Qt-based material panel is optional: it needs a Qt5 of the same architecture as
+# the tool. When Qt is not found, W3DView builds without the panel (the material
 # viewer window shows a placeholder instead).
-if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 4)
-    find_package(Qt5 QUIET COMPONENTS Widgets HINTS "C:/Qt/5.15.2/msvc2019")
+if(WIN32)
+    find_package(Qt5 QUIET COMPONENTS Widgets HINTS "${RTS_QT5_HINT}")
 endif()
 
 if(Qt5_FOUND)
