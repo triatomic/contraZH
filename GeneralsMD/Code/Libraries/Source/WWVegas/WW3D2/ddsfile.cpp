@@ -32,6 +32,7 @@
 DDSFileClass::DDSFileClass(const char* name,unsigned reduction_factor)
 	:
 	DDSMemory(nullptr),
+	DDSFile(nullptr),
 	Width(0),
 	Height(0),
 	Depth(0),
@@ -179,7 +180,14 @@ DDSFileClass::DDSFileClass(const char* name,unsigned reduction_factor)
 
 DDSFileClass::~DDSFileClass()
 {
-	delete[] DDSMemory;
+	if (DDSFile)
+	{
+		_TheFileFactory->Return_File(DDSFile);
+	}
+	else
+	{
+		delete[] DDSMemory;
+	}
 	delete[] LevelSizes;
 	delete[] LevelOffsets;
 }
@@ -256,6 +264,17 @@ unsigned DDSFileClass::Calculate_DXTC_Surface_Size
 	return level_size;
 }
 
+// Bytes from the first loaded level to the end of the last one
+unsigned DDSFileClass::Get_Used_Size() const
+{
+	unsigned used_size=LevelOffsets[MipLevels-1]+LevelSizes[MipLevels-1];
+	if (Type==DDS_CUBEMAP)
+	{
+		used_size+=CubeFaceSize*5;
+	}
+	return used_size;
+}
+
 // ----------------------------------------------------------------------------
 
 bool DDSFileClass::Load()
@@ -292,6 +311,15 @@ bool DDSFileClass::Load()
 		level_height/=2;
 	}
 
+	// A file already in memory is used in place, unless its levels run past the end
+	const void* file_data=file->Peek_Data(SurfaceDesc.Size+4+skipped_offset,size);
+	if (file_data && Get_Used_Size()<=size)
+	{
+		DDSMemory=static_cast<const unsigned char*>(file_data);
+		DDSFile=file.release();
+		return true;
+	}
+
 	// Skip the header and info block and possible unused mip levels
 	unsigned seek_size=file->Seek(SurfaceDesc.Size+4+skipped_offset);
 	(void)seek_size;
@@ -300,9 +328,10 @@ bool DDSFileClass::Load()
 	if (size && size<0x80000000)
 	{
 		// Allocate memory for the data excluding the headers
-		DDSMemory=MSGW3DNEWARRAY("DDSMemory") unsigned char[size];
+		unsigned char* memory=MSGW3DNEWARRAY("DDSMemory") unsigned char[size];
+		DDSMemory=memory;
 		// Read data
-		unsigned read_size=file->Read(DDSMemory,size);
+		unsigned read_size=file->Read(memory,size);
 		(void)read_size;
 		// Verify we got all the data
 		WWASSERT(read_size==size);

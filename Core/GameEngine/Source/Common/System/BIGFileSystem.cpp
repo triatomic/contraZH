@@ -84,7 +84,7 @@ static Int readNullTerminatedString(File *fp, char *buffer, Int bufferSize) {
 	return -1;
 }
 
-BIGFileSystem::BIGFileSystem() : ArchiveFileSystem() {
+BIGFileSystem::BIGFileSystem(Bool mapArchives) : ArchiveFileSystem(), m_mapArchives(mapArchives) {
 }
 
 BIGFileSystem::~BIGFileSystem() {
@@ -263,6 +263,9 @@ ArchiveFile * BIGFileSystem::openArchiveFile(const Char *filename) {
 	}
 
 	archiveFile->attachFile(fp);
+	if (m_mapArchives) {
+		archiveFile->setMapping(ArchiveMapping::create(filename));
+	}
 
 	// leave fp open as the archive file will be using it.
 

@@ -81,6 +81,10 @@ public:
 	FileClass *get() const
 		{return (_Ptr); }
 
+	// The caller has to give the file back to the factory.
+	FileClass *release()
+		{FileClass *file = _Ptr; _Ptr = nullptr; return (file); }
+
 private:
 	// prevent these from getting auto-generated or used
 						file_auto_ptr(const file_auto_ptr &other);

@@ -64,6 +64,7 @@ public:
 	virtual int Read(void *buffer, int len) override;
 	virtual int Seek(int pos, int dir=SEEK_CUR) override;
 	virtual int Size() override;
+	virtual const void * Peek_Data(int pos, int size) override;
 	virtual int Write(void const *buffer, int len) override;
 	virtual void Close() override;
 

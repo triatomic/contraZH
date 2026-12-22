@@ -33,7 +33,7 @@
 class BIGFileSystem : public ArchiveFileSystem
 {
 public:
-	BIGFileSystem();
+	explicit BIGFileSystem(Bool mapArchives = FALSE);	///< mapping blocks other programs from replacing an archive while it is open
 	virtual ~BIGFileSystem() override;
 
 	virtual void init() override;
@@ -58,4 +58,6 @@ public:
 	virtual void loadMods() override;
 protected:
 
+private:
+	const Bool m_mapArchives;
 };

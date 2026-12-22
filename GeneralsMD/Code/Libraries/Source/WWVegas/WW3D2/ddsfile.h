@@ -175,6 +175,8 @@ enum DDSType
 //
 // ----------------------------------------------------------------------------
 
+class FileClass;
+
 class DDSFileClass
 {
 	unsigned Width;
@@ -186,7 +188,8 @@ class DDSFileClass
 	unsigned MipLevels;
 	unsigned long DateTime;
 	unsigned ReductionFactor;
-	unsigned char* DDSMemory;
+	const unsigned char* DDSMemory;
+	FileClass* DDSFile;	// Open file that owns DDSMemory, or null if this object owns it
 	WW3DFormat Format;
 	DDSType	Type;
 	unsigned* LevelSizes;
@@ -196,6 +199,7 @@ class DDSFileClass
 	char Name[256];
 
 	static unsigned Calculate_DXTC_Surface_Size(unsigned width, unsigned height, WW3DFormat format);
+	unsigned Get_Used_Size() const;
 
 public:
 	// You can pass the name in .tga or .dds format, the class will automatically try and load .dds file.

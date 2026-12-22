@@ -29,6 +29,7 @@ The engine reads thirteen more `CONTRA_` variables that are not in the table. Ty
 | `CONTRA_FLUIDSHADER` | 0 uses plain fluid particles; 1 allows fluid shading. |
 | `CONTRA_GPULIGHTS` | 0 takes lamp lights from the CPU; 1 (the default) lets the graphics card find them on Quality; 2 adds a heat map of lights per grid cell. |
 | `CONTRA_LOG_FLUSH` | Any value writes every log line at once, so a crash loses none. |
+| `CONTRA_MAPARCHIVES` | 0 reads files out of the `.big` archives; 1 (the default) uses them [in place](WorldBuilder-Qt.md#64-bit-build). 64-bit game only. |
 | `CONTRA_RENDERTHREAD` | 0 makes the Direct3D calls on the main thread; 1 makes them on a [thread of their own](dx9-Performance.md#threads). |
 | `CONTRA_SCREENSHADOW` | 0 draws shadows object by object; 1 uses one full-screen pass. |
 | `CONTRA_SKINPASSRUNS` | 0 sets up the passes of skinned meshes mesh by mesh; 1 sets up each pass once. |

@@ -196,6 +196,7 @@ class File : public MemoryPoolObject
 		virtual Bool	print ( const Char *format, ...);										///< Prints formatted string to text file
 		virtual Int		size();																				///< Returns the size of the file
 		virtual Int		position();																		///< Returns the current read/write position
+		virtual const void*	peekData(Int pos, Int bytes) const { return nullptr; }	///< Returns the data in place until close, or null if it has to be read
 
 
 		void					setName( const char *name );												///< Set the name of the file

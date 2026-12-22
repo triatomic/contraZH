@@ -72,6 +72,7 @@ class FileClass
 		virtual int Seek(int pos, int dir=SEEK_CUR) = 0;
 		virtual int Tell() { return Seek(0); }
 		virtual int Size() = 0;
+		virtual const void * Peek_Data(int pos, int size) { return nullptr; }	// the data in place until Close, or null if it has to be read
 		virtual int Write(void const *buffer, int size) = 0;
 		virtual void Close() = 0;
 		virtual unsigned long Get_Date_Time() {return(0);}

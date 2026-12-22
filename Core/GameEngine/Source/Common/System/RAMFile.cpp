@@ -254,6 +254,46 @@ Bool RAMFile::openFromArchive(File *archiveFile, const AsciiString& filename, In
 	return TRUE;
 }
 
+//============================================================================
+// RAMFile::openFromMapping
+//============================================================================
+Bool RAMFile::openFromMapping(const std::shared_ptr<ArchiveMapping>& mapping, const AsciiString& filename, UnsignedInt offset, UnsignedInt size)
+{
+	if (mapping == nullptr || size > INT_MAX) {
+		return FALSE;
+	}
+
+	const Char *data = mapping->getEntry(offset, size);
+	if (data == nullptr) {
+		return FALSE;
+	}
+
+	if (File::open(filename.str(), File::READ | File::BINARY) == FALSE) {
+		return FALSE;
+	}
+
+	closeFile();
+	m_data = const_cast<Char *>(data); // Nothing writes to m_data after it is loaded.
+	m_mapping = mapping;
+	m_size = static_cast<Int>(size);
+	m_pos = 0;
+	m_nameStr = filename;
+
+	return TRUE;
+}
+
+//============================================================================
+// RAMFile::peekData
+//============================================================================
+const void* RAMFile::peekData(Int pos, Int bytes) const
+{
+	if (m_data == nullptr || pos < 0 || bytes < 0 || pos > m_size || bytes > m_size - pos) {
+		return nullptr;
+	}
+
+	return m_data + pos;
+}
+
 //=================================================================
 // RAMFile::close
 //=================================================================
@@ -273,6 +313,11 @@ void RAMFile::close()
 
 void RAMFile::closeFile()
 {
+	if (m_mapping != nullptr) {
+		m_data = nullptr;
+		m_mapping.reset();
+	}
+
 	if (m_data != nullptr && m_archiveFile != nullptr) {
 		FastCriticalSectionClass::LockClass lock(s_keptMutex);
 		if (m_archiveEpoch == s_archiveEpoch) {
@@ -609,6 +654,10 @@ char* RAMFile::readEntireAndClose()
 	}
 
 	char* tmp = m_data;
+	if (m_mapping != nullptr) {
+		tmp = NEW char[m_size];
+		memcpy(tmp, m_data, m_size);
+	}
 	m_data = nullptr;	// will belong to our caller!
 
 	close();

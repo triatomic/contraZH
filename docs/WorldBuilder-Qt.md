@@ -89,6 +89,7 @@ cmake --build --preset win64-qt --target z_generals z_worldbuilder z_w3dview
 * GUIEdit and the other tools stay 32-bit.
 * It always draws with Direct3D 9, because Windows has no 64-bit Direct3D 8.
 * The game and WorldBuilder play sound through OpenAL Soft, and the game plays its Bink movies through FFmpeg, because `mss32.dll` and `binkw32.dll` are 32-bit. Both libraries are linked into the exe.
+* The game maps its `.big` archives into memory and reads the files in place. Tools that show the working set report more memory for it, but Windows can drop these pages at any time. While the game runs, no other program can shorten or replace an archive. The game reads archives the usual way on Windows 7 and on network or removable drives. `CONTRA_MAPARCHIVES=0` turns the mapping off for one run.
 * W3DView plays no sound.
 * The 64-bit game cannot share a LAN game or a replay with the 32-bit game. Both run the same match differently after a while, because their floating-point code differs. A LAN game refuses a player with the other build.
 * `-DRTS_BUILD_OPTION_MODERN_MEDIA=OFF` builds without sound and movies, and without the two libraries.
