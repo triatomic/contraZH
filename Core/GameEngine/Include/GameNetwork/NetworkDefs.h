@@ -148,7 +148,8 @@ static constexpr const Int MAX_NETWORK_MESSAGE_LEN = MAX_UDP_PAYLOAD_SIZE;
 #endif
 
 // LAN peers must agree on this to share a game. The high word counts changes to the bytes on the wire, the low word is the packet size.
-static constexpr const UnsignedInt NETWORK_PROTOCOL_VERSION = (1u << 16) | MAX_PACKET_SIZE;
+// The top bit marks a 64-bit build, because its simulation drifts apart from a 32-bit one.
+static constexpr const UnsignedInt NETWORK_PROTOCOL_VERSION = (sizeof(void *) == 8 ? 1u << 31 : 0u) | (1u << 16) | MAX_PACKET_SIZE;
 
 // TheSuperHackers @bugfix Mauller 08/02/2026 Double send and receive buffer sizes to alleviate the occurance of disconnection issues in retail and non retail code.
 static constexpr const Int MAX_MESSAGES = 256;

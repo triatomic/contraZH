@@ -90,7 +90,7 @@ cmake --build --preset win64-qt --target z_generals z_worldbuilder z_w3dview
 * It always draws with Direct3D 9, because Windows has no 64-bit Direct3D 8.
 * The game and WorldBuilder play sound through OpenAL Soft, and the game plays its Bink movies through FFmpeg, because `mss32.dll` and `binkw32.dll` are 32-bit. Both libraries are linked into the exe.
 * W3DView plays no sound.
-* The 64-bit game cannot share a LAN game or a replay with the 32-bit game. Both run the same match differently after a while, because their floating-point code differs.
+* The 64-bit game cannot share a LAN game or a replay with the 32-bit game. Both run the same match differently after a while, because their floating-point code differs. A LAN game refuses a player with the other build.
 * `-DRTS_BUILD_OPTION_MODERN_MEDIA=OFF` builds without sound and movies, and without the two libraries.
 * 32-bit and 64-bit Qt DLLs have the same names, so the two Qt builds need separate folders unless Qt is linked statically.
 * It cannot be combined with `RTS_BUILD_GENERALS_ONLINE` or `RTS_BUILD_OPTION_PROFILE`.
