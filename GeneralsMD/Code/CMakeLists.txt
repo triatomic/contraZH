@@ -36,9 +36,7 @@ add_subdirectory(GameEngine)
 add_subdirectory(GameEngineDevice)
 
 # Contains the main game exe target.
-if(NOT RTS_BUILD_64BIT)
-    add_subdirectory(Main)
-endif()
+add_subdirectory(Main)
 
 if (RTS_BUILD_ZEROHOUR_TOOLS OR RTS_BUILD_ZEROHOUR_EXTRAS)
     add_subdirectory(Tools)

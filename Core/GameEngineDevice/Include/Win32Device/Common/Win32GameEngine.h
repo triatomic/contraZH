@@ -38,7 +38,11 @@
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/NetworkInterface.h"
 #if !defined(GENONLINE)
+#if defined(RTS_HAS_MODERN_MEDIA)
+#include "OpenALAudioDevice/OpenALAudioManager.h"
+#else
 #include "MilesAudioDevice/MilesAudioManager.h"
+#endif
 #endif
 #include "Win32Device/Common/Win32LocalFileSystem.h"
 #include "W3DDevice/Common/W3DModuleFactory.h"
@@ -124,8 +128,12 @@ inline Radar *Win32GameEngine::createRadar(Bool dummy)
 #if !defined(GENONLINE)
 inline AudioManager *Win32GameEngine::createAudioManager(Bool dummy)
 {
+#if defined(RTS_HAS_MODERN_MEDIA)
+	return NEW OpenALAudioManager(dummy);
+#else
 	if (dummy)
 		return NEW MilesAudioManagerDummy;
 	return NEW MilesAudioManager;
+#endif
 }
 #endif

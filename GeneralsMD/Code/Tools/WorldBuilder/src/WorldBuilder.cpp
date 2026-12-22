@@ -97,7 +97,11 @@
 
 #include "W3DDevice/Common/W3DModuleFactory.h"
 #include "W3DDevice/GameClient/W3DParticleSys.h"
+#if defined(RTS_HAS_MODERN_MEDIA)
+#include "OpenALAudioDevice/OpenALAudioManager.h"
+#else
 #include "MilesAudioDevice/MilesAudioManager.h"
+#endif
 
 #include <io.h>
 #include "Win32Device/GameClient/Win32Mouse.h"
@@ -513,7 +517,11 @@ BOOL CWorldBuilderApp::InitInstance()
 	//  [2/11/2003]
 	ini.loadFileDirectory( "Data\\Scripts\\Scripts", INI_LOAD_OVERWRITE, nullptr );
 
+#if defined(RTS_HAS_MODERN_MEDIA)
+	initSubsystem(TheAudio, (AudioManager*)new OpenALAudioManager());
+#else
 	initSubsystem(TheAudio, (AudioManager*)new MilesAudioManager());
+#endif
 	initSubsystem(TheVideoPlayer, (VideoPlayerInterface*)(new NullVideoPlayer()));
 	initSubsystem(TheModuleFactory, (ModuleFactory*)(new W3DModuleFactory()));
 	initSubsystem(TheSidesList, new SidesList());

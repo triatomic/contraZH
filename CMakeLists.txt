@@ -30,12 +30,12 @@ if (CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
     message(FATAL_ERROR "Building in-source is not supported! Create a build dir and remove ${CMAKE_SOURCE_DIR}/CMakeCache.txt")
 endif()
 
+# Defines RTS_BUILD_64BIT, which has to select the platform before the project block
+include(cmake/config-arch.cmake)
+
 # Define VCPKG feature before the project block
 # since they need to be initialized before the toolchain is
 include(cmake/config-vcpkg.cmake)
-
-# Defines RTS_BUILD_64BIT, which has to select the platform before the project block
-include(cmake/config-arch.cmake)
 
 # Top level project, doesn't really affect anything.
 project(genzh LANGUAGES C CXX)

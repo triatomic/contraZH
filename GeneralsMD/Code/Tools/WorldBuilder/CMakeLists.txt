@@ -366,6 +366,10 @@ else()
     set_target_properties(z_worldbuilder PROPERTIES OUTPUT_NAME "worldbuilderzh${RTS_BUILD_OUTPUT_SUFFIX}")
 endif()
 
+if(RTS_BUILD_64BIT)
+    rts_copy_modern_media_files(z_worldbuilder)
+endif()
+
 # --- Experimental Qt coexistence (Phase 1 of MFC -> Qt migration) ----------------
 # OFF by default; when OFF nothing below runs and z_worldbuilder is byte-for-byte the
 # normal MFC build. When ON, all Qt code lives in a SEPARATE static lib so AUTOMOC

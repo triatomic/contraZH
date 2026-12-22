@@ -988,7 +988,7 @@ void PlayMovieAndBlock(AsciiString movieTitle)
 
 	GameWindow *movieWindow = s_blankLayout->getFirstWindow();
 	TheWritableGlobalData->m_loadScreenRender = TRUE;
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	while (!videoStream->isPlaybackComplete())
 #else
 	while (videoStream->frameIndex() < videoStream->frameCount() - 1)

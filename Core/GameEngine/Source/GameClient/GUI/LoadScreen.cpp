@@ -907,7 +907,7 @@ void SinglePlayerLoadScreen::init( GameInfo *game )
 
 		Int progressUpdateCount = m_videoStream->frameCount() / FRAME_FUDGE_ADD;
 		Int shiftedPercent = -FRAME_FUDGE_ADD + 1;
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		while (!m_videoStream->isPlaybackComplete())
 #else
 		while (m_videoStream->frameIndex() < m_videoStream->frameCount() - 1 )

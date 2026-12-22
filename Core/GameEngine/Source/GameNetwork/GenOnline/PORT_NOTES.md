@@ -16,6 +16,7 @@ This tree holds the GenOnline online stack, the Generals Online team's 2026.12 c
 ## Rules
 
 - `RTS_BUILD_GENERALS_ONLINE` (default OFF) gates everything. ON defines `GENONLINE` for every target and pulls the hooks in `GenOnline/cmake/`.
+- The 64-bit offline build (`RTS_BUILD_64BIT`) uses the OpenAL and FFmpeg backend without `GENONLINE`. The movie and FFmpeg files therefore guard with `#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)`, which a re-sync has to keep.
 - The OFF build compiles the fork's code unchanged. Every GenOnline change to a file that existed before the port sits in `#if defined(GENONLINE)`, with the fork's lines on the other side.
 - GenOnline's own files are imported verbatim: this directory, `Include/GameNetwork/GenOnline/`, `Menus/GenOnline/`, the top-level `GenOnline/` directory, and about 108 other new files under `Core/`. Edits to them are listed below and should stay few.
 - On the `GENONLINE` side, code that decides bytes on the network or simulation results follows GenOnline exactly, because the client plays lockstep against official clients. Client-side code keeps the fork's behaviour with GenOnline's change on top.
@@ -207,6 +208,8 @@ Adapted to the fork's code:
 | `Common/LocalApiLobby.cpp`, `Common/LocalApi.proto`, `GenOnline/docs/local-api.md` | `changeTeam` takes -2 for Random, and the team fields document it |
 | `GenOnlineLobbyInterface.{h,cpp}` | `UpdateCurrentLobby_AITeams` sets the drawn teams of all AI slots in one `UpdateSlots` request |
 | `Common/AdaptiveQuality.cpp` | acts in an online match only; the logic capacity measure divides by `GameEngine::getCatchUpFrames`, so a LAN game, which runs no catch-up frames, reports its real capacity |
+| `GenOnline/cmake/ports/ffmpeg` | the port also builds for x64 |
+| `OpenALAudioManager.{h,cpp}` | `notifyOfAudioCompletion` takes the fork's `isEarlyStop`; `AC_STOPEARLY` sounds jump to their decay; `processRequestList` calls `trimAudioRequests` |
 | `GenOnline/tools/genonline_ui_kit.py` | `contra` theme entry; no unit info atlas |
 | `GenOnline/tools/pack_genonline_data.py` | optional overlay folder argument; `OVERLAY_OMITS` leaves an overlay's mod-owned menus and images and GenOnline's colour file out; docstring names the game folder as the pack's place |
 | `GenOnlineSlots.cpp` | `GenOnlineColorCount` returns every colour in any game, which leaves `NarrowColorCount` unused; `GenOnlineHostSlotCount` returns 8 |

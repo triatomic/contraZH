@@ -48,21 +48,21 @@ public:
 	// The constructur takes ownership of the file
 	explicit FFmpegFile(File *file);
 	~FFmpegFile();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	FFmpegFile(const FFmpegFile &) = delete;
 	FFmpegFile &operator=(const FFmpegFile &) = delete;
 #endif
 
 	Bool open(File *file);
 	void close();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	void setErrorLogging(Bool enabled) { m_errorLogging = enabled; }
 #endif
 	void setFrameCallback(FFmpegFrameCallback callback) { m_frameCallback = callback; }
 	void setUserData(void *user_data) { m_userData = user_data; }
 	// Read & decode a packet from the container. Note that we could/should split this step
 	Bool decodePacket();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	// Seeks to a preceding keyframe, from where callers decode forward to an exact frame.
 	Bool seekFrame(int frame_idx);
 	Bool rewind();
@@ -101,7 +101,7 @@ private:
 	};
 
 	static Int readPacket(void *opaque, UnsignedByte *buf, Int buf_size);
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	static Int64 seekPacket(void *opaque, Int64 offset, Int whence);
 	Bool receiveFrames(FFmpegStream &stream, Bool &produced);
 	Bool submitPacket(FFmpegStream &stream, const AVPacket *packet, Bool &produced);
@@ -109,7 +109,7 @@ private:
 #endif
 	const FFmpegStream *findMatch(int type) const;
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	void logError(const char *operation, Int error);
 	Bool m_errorLogging = true;
 	Bool m_endOfInput = false;

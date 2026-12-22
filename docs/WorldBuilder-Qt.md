@@ -67,25 +67,31 @@ Use the `win32-qt` preset for the Direct3D 8 exe.
 
 ### 64-bit build
 
-The CMake option `RTS_BUILD_64BIT` builds WorldBuilder and [W3DView](contraZH-W3DView.md) as 64-bit
-programs. It is off by default, and the `win64` presets turn it on. Run inside an x64 MSVC environment
-with the 64-bit Qt (`msvc2019_64`):
+The CMake option `RTS_BUILD_64BIT` builds the Zero Hour game, WorldBuilder and
+[W3DView](contraZH-W3DView.md) as 64-bit programs. It is off by default, and the `win64` presets turn
+it on. The presets take OpenAL Soft and FFmpeg from [vcpkg](https://github.com/microsoft/vcpkg), so set
+`VCPKG_ROOT` to a vcpkg checkout. The first configure builds both libraries. Run inside an x64 MSVC
+environment with the 64-bit Qt (`msvc2019_64`):
 
 ```
+set VCPKG_ROOT=C:\vcpkg
 cmake --preset win64-qt -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019_64"
-cmake --build --preset win64-qt --target z_worldbuilder z_w3dview
+cmake --build --preset win64-qt --target z_generals z_worldbuilder z_w3dview
 ```
 
 | Preset | Builds |
 |---|---|
-| `win64` | The MFC WorldBuilder and W3DView, no Qt needed for WorldBuilder. |
-| `win64-qt` | The Qt WorldBuilder and W3DView. |
+| `win64` | The game, the MFC WorldBuilder and W3DView. It needs no Qt. |
+| `win64-qt` | The game, the Qt WorldBuilder and W3DView. |
 | `win64-debug` | The debug version of `win64`. |
 
-* The exe names end in `_x64`.
-* The game, GUIEdit and the other tools stay 32-bit.
+* The exe names end in `_x64`. The game is `generalszh_x64.exe`.
+* GUIEdit and the other tools stay 32-bit.
 * It always draws with Direct3D 9, because Windows has no 64-bit Direct3D 8.
-* It plays no sound and no Bink video, because the game's `mss32.dll` and `binkw32.dll` are 32-bit.
+* The game and WorldBuilder play sound through OpenAL Soft, and the game plays its Bink movies through FFmpeg, because `mss32.dll` and `binkw32.dll` are 32-bit. Both libraries are linked into the exe.
+* W3DView plays no sound.
+* The 64-bit game cannot share a LAN game or a replay with the 32-bit game. Both run the same match differently after a while, because their floating-point code differs.
+* `-DRTS_BUILD_OPTION_MODERN_MEDIA=OFF` builds without sound and movies, and without the two libraries.
 * 32-bit and 64-bit Qt DLLs have the same names, so the two Qt builds need separate folders unless Qt is linked statically.
 * It cannot be combined with `RTS_BUILD_GENERALS_ONLINE` or `RTS_BUILD_OPTION_PROFILE`.
 

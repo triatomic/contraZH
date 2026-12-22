@@ -277,7 +277,7 @@ void Display::update()
 		if ( m_videoStream->isFrameReady())
 		{
 			m_videoStream->frameDecompress();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 			m_videoStream->frameRender(m_videoBuffer);
 			if (!m_videoStream->isPlaybackComplete())
 #else
@@ -286,7 +286,7 @@ void Display::update()
 			{
 #endif
 				m_videoStream->frameNext();
-#if !defined(GENONLINE)
+#if !defined(GENONLINE) && !defined(RTS_HAS_MODERN_MEDIA)
 			}
 			else
 			{
@@ -294,7 +294,7 @@ void Display::update()
 			}
 #endif
 		}
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		if (m_videoStream->isPlaybackComplete())
 			stopMovie();
 #endif

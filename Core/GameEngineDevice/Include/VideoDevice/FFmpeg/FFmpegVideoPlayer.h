@@ -33,7 +33,7 @@
 //----------------------------------------------------------------------------
 
 #include "GameClient/VideoPlayer.h"
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 #include <memory>
 #include <cstddef>
 class OpenALMovieVoice;
@@ -60,7 +60,7 @@ class FFmpegVideoStream : public VideoStream
 	friend class FFmpegVideoPlayer;
 
 	protected:
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
         struct State;
         std::unique_ptr<State> m_state;
         AVFrame *m_frame = nullptr;
@@ -92,7 +92,7 @@ class FFmpegVideoStream : public VideoStream
 
 		virtual void update();											///< Update bink stream
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
         void setPaused(Bool paused) override;
         Int64 audioOffsetUS(); ///< Audio read position minus the presentation clock
 #endif
@@ -123,7 +123,7 @@ class FFmpegVideoPlayer : public VideoPlayer
 
 	protected:
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
         VideoStreamInterface* createStream(File* file);
         virtual std::shared_ptr<OpenALMovieVoice> createAudioVoice();
         virtual size_t videoQueueByteLimit() const { return 64 * 1024 * 1024; }
@@ -146,7 +146,7 @@ class FFmpegVideoPlayer : public VideoPlayer
 		~FFmpegVideoPlayer();
 
 		// service
-#if !defined(GENONLINE)
+#if !defined(GENONLINE) && !defined(RTS_HAS_MODERN_MEDIA)
 		virtual void	loseFocus();											///< Should be called when application loses focus
 		virtual void	regainFocus();										///< Should be called when application regains focus
 #endif
@@ -155,7 +155,7 @@ class FFmpegVideoPlayer : public VideoPlayer
 		virtual VideoStreamInterface*	load( AsciiString movieTitle );	///< Load video file in to memory for playback
 
 		virtual void notifyVideoPlayerOfNewProvider( Bool nowHasValid );
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 		virtual void setVolume(Real volume) override;
 #else
 		virtual void setVolume( Real ) override { }

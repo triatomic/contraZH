@@ -124,7 +124,7 @@ void WindowVideo::init( GameWindow *win, AsciiString movieName,
 void WindowVideo::setWindowState( WindowVideoStates state )
 {
 	m_state = state;
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 	if (m_videoStream)
 		m_videoStream->setPaused(state != WINDOW_VIDEO_STATE_PLAY);
 #endif
@@ -234,13 +234,13 @@ void WindowVideoManager::update()
 
 		if ( videoStream && videoBuffer )
 		{
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 			Bool renderedLastFrame = FALSE;
 #endif
 			if ( videoStream->isFrameReady())
 			{
 				videoStream->frameDecompress();
-#if defined(GENONLINE)
+#if defined(GENONLINE) || defined(RTS_HAS_MODERN_MEDIA)
 				videoStream->frameRender(videoBuffer);
 				renderedLastFrame = videoStream->isLastFrame();
 				if (!renderedLastFrame)

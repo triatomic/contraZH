@@ -121,7 +121,8 @@ cmake --build build --target z_worldbuilder --config Release
 ## 64-bit build
 
 The `win64-qt` preset sets `RTS_BUILD_64BIT=ON`. Run it inside an **x64** MSVC environment
-(`vcvarsall.bat x64`) with the 64-bit Qt:
+(`vcvarsall.bat x64`) with the 64-bit Qt, and with `VCPKG_ROOT` set to a vcpkg checkout for the
+sound libraries:
 
 ```
 aqt install-qt windows desktop 5.15.2 win64_msvc2019_64 -O C:\Qt
@@ -134,7 +135,7 @@ cmake --build --preset win64-qt --target z_worldbuilder
 Output: `build/win64-qt/GeneralsMD/Release/WorldBuilderZH_Qt_D3D9_x64.exe`
 
 - It always uses the D3D9 backend.
-- It has no Miles audio and no Bink video, because those DLLs are 32-bit.
+- It plays sound through OpenAL Soft, because the Miles DLL is 32-bit.
 
 ## Debugging the Qt inversion
 

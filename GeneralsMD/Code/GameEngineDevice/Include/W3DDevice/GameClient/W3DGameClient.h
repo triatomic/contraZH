@@ -45,7 +45,7 @@
 #include "W3DDevice/GameClient/W3DGameWindowManager.h"
 #include "W3DDevice/GameClient/W3DGameFont.h"
 #include "W3DDevice/GameClient/W3DDisplayStringManager.h"
-#if !defined(GENONLINE)
+#if !defined(GENONLINE) && !defined(RTS_HAS_MODERN_MEDIA)
 #include "VideoDevice/Bink/BinkVideoPlayer.h"
 #endif
 #ifdef RTS_HAS_FFMPEG
