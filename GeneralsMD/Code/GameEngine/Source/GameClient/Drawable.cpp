@@ -908,7 +908,7 @@ Bool Drawable::areLightsDisabled() const
 
 	static const NameKeyType poweredBehaviorKey = NAMEKEY("PoweredBehavior");
 	const Player *player = obj->getControllingPlayer();
-	return player && (obj->isKindOf(KINDOF_POWERED) || obj->findUpdateModule(poweredBehaviorKey)) && !player->getEnergy()->hasSufficientPower();
+	return player && !player->getEnergy()->hasSufficientPower() && (obj->isKindOf(KINDOF_POWERED) || obj->findUpdateModule(poweredBehaviorKey));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5412,8 +5412,7 @@ void Drawable::drawBombed(const IRegion2D* healthBarRegion)
 	//
 	// Bombed?
 	//
-	static NameKeyType key_StickyBombUpdate = NAMEKEY( "StickyBombUpdate" );
-	StickyBombUpdate *update = (StickyBombUpdate*)obj->findUpdateModule( key_StickyBombUpdate );
+	StickyBombUpdate *update = obj->getStickyBombUpdate();
 	if( update )
 	{
 

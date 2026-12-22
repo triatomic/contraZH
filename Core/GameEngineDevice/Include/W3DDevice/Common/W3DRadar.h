@@ -34,6 +34,7 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/Radar.h"
 #include "WW3D2/ww3dformat.h"
+#include <vector>
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class TextureClass;
@@ -42,15 +43,16 @@ class TerrainLogic;
 
 // PROTOTYPES /////////////////////////////////////////////////////////////////////////////////////
 //-------------------------------------------------------------------------------------------------
-/** Which half of an outlined blip to draw. All the outlines are drawn before any of the cores so
-	* that a blip packed in tight against its neighbours cannot have its core chewed away by the
-	* outline of the blip next to it. */
+/** One rect of a radar blip, in screen pixels. */
 //-------------------------------------------------------------------------------------------------
-enum RadarBlipPass CPP_11(: Int)
+struct RadarBlipRect
 {
-	RADAR_BLIP_PASS_OUTLINE,
-	RADAR_BLIP_PASS_CORE
+	Int x;
+	Int y;
+	Int size;
+	Color color;
 };
+typedef std::vector<RadarBlipRect> RadarBlipRectVec;
 
 //-------------------------------------------------------------------------------------------------
 /** W3D radar class.  This has the device specific implementation of the radar such as
@@ -104,8 +106,7 @@ protected:
 	static Bool canRenderObject( const RadarObject *rObj, const Player *localPlayer );
 	static UnsignedByte stealthBlinkAlpha();	///< the alpha a stealthed object blinks at this frame
 	void renderObjectList( const RadarObject *listHead, TextureClass *texture );
-	void drawObjectListBlips( const RadarObject *listHead, RadarBlipPass pass,
-												Int pixelX, Int pixelY, Int width, Int height );
+	void collectObjectListBlips( const RadarObject *listHead, Int pixelX, Int pixelY, Int width, Int height );	///< append to m_blipOutlines and m_blipCores
 	Bool isManMadeTerrainColor( const RGBColor *color ) const;	///< does this sample read as man made
 	Bool isSandTerrainColor( const RGBColor *color ) const;	///< does this sample read as desert sand
 	void getTerrainTone( RGBColor *color, Real manMadeFraction, Real sandFraction ) const;	///< mix of the three tones
@@ -118,6 +119,9 @@ protected:
 	void radarToPixel( const ICoord2D *radar, ICoord2D *pixel,
 										 Int radarUpperLeftX, Int radarUpperLeftY,
 										 Int radarWidth, Int radarHeight );  ///< convert radar coord to pixel location
+
+	RadarBlipRectVec m_blipOutlines;							///< blip outlines of this frame
+	RadarBlipRectVec m_blipCores;									///< blip cores of this frame
 
 	WW3DFormat m_terrainTextureFormat;						///< format to use for terrain texture
 	Image *m_terrainImage;												///< terrain image abstraction for drawing

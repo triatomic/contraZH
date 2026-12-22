@@ -621,7 +621,17 @@ Bool W3DRadar::canRenderObject( const RadarObject *rObj, const Player *localPlay
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Draw one list of radar blips straight onto the screen, rather than into the overlay texture.
+//-------------------------------------------------------------------------------------------------
+static void drawBlipRects( const RadarBlipRectVec &rects )
+{
+	for( RadarBlipRectVec::const_iterator it = rects.begin(); it != rects.end(); ++it )
+	{
+		TheDisplay->drawFillRect( it->x, it->y, it->size, it->size, it->color );
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Collect one list of radar blips to draw straight onto the screen, rather than into the overlay texture.
 	*
 	* The overlay texture is built at the radar cell resolution and then scaled down into whatever
 	* the radar window happens to be, so a blip drawn into it is either smeared by the filtering on
@@ -629,10 +639,9 @@ Bool W3DRadar::canRenderObject( const RadarObject *rObj, const Player *localPlay
 	* pixel changes while the unit moves. Drawing at screen resolution sidesteps both: the blip is
 	* the size it is meant to be, its edges land on pixel boundaries, and it moves smoothly.
 	*
-	* Called once per pass; see RadarBlipPass. */
+	* The outlines and the cores are kept apart, because every outline is drawn before any core. */
 //-------------------------------------------------------------------------------------------------
-void W3DRadar::drawObjectListBlips( const RadarObject *listHead, RadarBlipPass pass,
-																 Int pixelX, Int pixelY, Int width, Int height )
+void W3DRadar::collectObjectListBlips( const RadarObject *listHead, Int pixelX, Int pixelY, Int width, Int height )
 {
 
 	// sanity
@@ -694,32 +703,41 @@ void W3DRadar::drawObjectListBlips( const RadarObject *listHead, RadarBlipPass p
 		const Bool isStructure = (obj->getRadarPriority() == RADAR_PRIORITY_STRUCTURE);
 		const Int coreSize = isStructure ? m_structureBlipSize : m_unitBlipSize;
 
-		// centre the blip on the object rather than hanging it off to one side
-		Int drawSize = (pass == RADAR_BLIP_PASS_OUTLINE) ? coreSize + 2 : coreSize;
-		Int drawX = screenPoint.x - drawSize / 2;
-		Int drawY = screenPoint.y - drawSize / 2;
-
-		// clip to the radar image
-		if( drawX < clipLoX || drawY < clipLoY ||
-				drawX + drawSize > clipHiX || drawY + drawSize > clipHiY )
-			continue;
-
-		if( pass == RADAR_BLIP_PASS_OUTLINE )
+		for( Int i = 0; i < 2; ++i )
 		{
+			const Bool isOutline = (i == 0);
 
-			//
-			// fade the outline in step with the core, otherwise a stealthed unit sits inside a
-			// solid ring while the middle of it blinks away
-			//
-			const Color outlineColor = GameMakeColor( 0, 0, 0, (UnsignedByte)((outlineAlpha * a) / 255) );
-			TheDisplay->drawFillRect( drawX, drawY, drawSize, drawSize, outlineColor );
+			// centre the blip on the object rather than hanging it off to one side
+			RadarBlipRect rect;
+			rect.size = isOutline ? coreSize + 2 : coreSize;
+			rect.x = screenPoint.x - rect.size / 2;
+			rect.y = screenPoint.y - rect.size / 2;
 
-		}
-		else
-		{
+			// clip to the radar image
+			if( rect.x < clipLoX || rect.y < clipLoY ||
+					rect.x + rect.size > clipHiX || rect.y + rect.size > clipHiY )
+			{
+				continue;
+			}
 
-			TheDisplay->drawFillRect( drawX, drawY, drawSize, drawSize, GameMakeColor( r, g, b, a ) );
+			if( isOutline )
+			{
 
+				//
+				// fade the outline in step with the core, otherwise a stealthed unit sits inside a
+				// solid ring while the middle of it blinks away
+				//
+				rect.color = GameMakeColor( 0, 0, 0, (UnsignedByte)((outlineAlpha * a) / 255) );
+				m_blipOutlines.push_back( rect );
+
+			}
+			else
+			{
+
+				rect.color = GameMakeColor( r, g, b, a );
+				m_blipCores.push_back( rect );
+
+			}
 		}
 
 	}
@@ -1831,10 +1849,13 @@ void W3DRadar::draw( Int pixelX, Int pixelY, Int width, Int height )
 		//
 		TheDisplay->beginBatch();
 
-		drawObjectListBlips( m_objectList, RADAR_BLIP_PASS_OUTLINE, ul.x, ul.y, scaledWidth, scaledHeight );
-		drawObjectListBlips( m_localObjectList, RADAR_BLIP_PASS_OUTLINE, ul.x, ul.y, scaledWidth, scaledHeight );
-		drawObjectListBlips( m_objectList, RADAR_BLIP_PASS_CORE, ul.x, ul.y, scaledWidth, scaledHeight );
-		drawObjectListBlips( m_localObjectList, RADAR_BLIP_PASS_CORE, ul.x, ul.y, scaledWidth, scaledHeight );
+		m_blipOutlines.clear();
+		m_blipCores.clear();
+		collectObjectListBlips( m_objectList, ul.x, ul.y, scaledWidth, scaledHeight );
+		collectObjectListBlips( m_localObjectList, ul.x, ul.y, scaledWidth, scaledHeight );
+
+		drawBlipRects( m_blipOutlines );
+		drawBlipRects( m_blipCores );
 
 		TheDisplay->endBatch();
 	}

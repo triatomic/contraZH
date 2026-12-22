@@ -705,6 +705,15 @@ private:
 	void applyCorrectModelStateAnimation();
 	const ModelConditionInfo* findTransitionForSig(TransitionSig sig) const;
 	void rebuildWeaponRecoilInfo(const ModelConditionInfo* state, bool clear = TRUE);
+	// The projectile meshes a weapon slot shows. Reset when anything else hides or shows meshes.
+	struct ProjectileClip
+	{
+		UnsignedInt showCount;
+		UnsignedInt maxCount;
+		Bool applied;
+	};
+	ProjectileClip								m_projectileClips[WEAPONSLOT_COUNT];
+
 	void doHideShowProjectileObjects( UnsignedInt showCount, UnsignedInt maxCount, WeaponSlotType slot );///< Means effectively, show m of n.
 	void nukeCurrentRender(Matrix3D* xform);
 	void rebuildRenderObject(); ///< recreate the render object, picking up the current house color

@@ -83,6 +83,7 @@ class PhysicsUpdate;
 class Player;
 class PolygonTrigger;
 class ProductionUpdateInterface;
+class StickyBombUpdate;
 class ProjectileUpdateInterface;
 class RadarObject;
 class SightingInfo;
@@ -345,6 +346,8 @@ public:
 	inline PhysicsBehavior* getPhysics() { return m_physics; }
 	inline const PhysicsBehavior* getPhysics() const { return m_physics; }
 	void topple( const Coord3D *toppleDirection, Real toppleSpeed, UnsignedInt options );
+
+	StickyBombUpdate* getStickyBombUpdate() const { return m_stickyBomb; }
 
 	UpdateModule* findUpdateModule(NameKeyType key) const { return (UpdateModule*)findModule(key); }
 	DamageModule* findDamageModule(NameKeyType key) const { return (DamageModule*)findModule(key); }
@@ -870,6 +873,7 @@ private:
 	AIUpdateInterface*						m_ai;	///< ai interface (if any), cached for handy access. (duplicate of entry in the module array!)
 	PhysicsBehavior*							m_physics;	///< physics interface (if any), cached for handy access. (duplicate of entry in the module array!)
 	ProductionUpdateInterface*		m_production;	///< production interface (if any), cached because UI and AI ask every object each frame
+	StickyBombUpdate*							m_stickyBomb;	///< sticky bomb module (if any), cached because the UI asks every object each frame
 
 	PartitionData*								m_partitionData;	///< our PartitionData
 	RadarObject*									m_radarData;				///< radar data
