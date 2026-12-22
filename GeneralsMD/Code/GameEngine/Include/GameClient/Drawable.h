@@ -377,6 +377,7 @@ public:
 	void setStealthLook(StealthLookType look);
 	StealthLookType getStealthLook() const { return m_stealthLook; }
 
+	void refreshClipStatusSlots(); ///< Call when the data of a draw module changes.
 	void updateDrawableClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot ); ///< This will do the show/hide work if ProjectileBoneFeedbackEnabled is set.
 	void updateDrawableSupplyStatus( Int maxSupply, Int currentSupply ); ///< This will do visual feedback on Supplies carried
 
@@ -802,6 +803,7 @@ private:
 	RefCountPtr<DynamicAudioEventRTS> m_ambientSound;		///< sound module for ambient sound (lazily allocated)
 
 	Module** m_modules[NUM_DRAWABLE_MODULE_TYPES];
+	UnsignedInt m_clipStatusSlots; ///< weapon slots whose clip any draw module shows
 
 	StealthLookType m_stealthLook;
 

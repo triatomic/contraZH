@@ -739,6 +739,7 @@ void ThingFactory::reloadEditedIni()
 				{
 					(*module)->onModuleDataEdited(copied, rebuild != 0);
 				}
+				draw->refreshClipStatusSlots();
 			}
 		}
 	}

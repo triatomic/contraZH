@@ -665,6 +665,7 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatusBits statu
 		*m++ = TheModuleFactory->newModule(this, drawMI.getNthName(modIdx), newModData, MODULETYPE_DRAW);
 	}
 	*m = nullptr;
+	refreshClipStatusSlots();
 
 	const ModuleInfo& cuMI = thingTemplate->getClientUpdateModuleInfo();
 	if (cuMI.getCount())
@@ -7042,8 +7043,27 @@ void Drawable::setKeepParticlesWhenHidden( Bool keep )
 }
 
 //-------------------------------------------------------------------------------------------------
+void Drawable::refreshClipStatusSlots()
+{
+	m_clipStatusSlots = 0;
+	for (DrawModule** dm = getDrawModulesNonDirty(); *dm; ++dm)
+	{
+		ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
+		if (di)
+		{
+			m_clipStatusSlots |= di->getClipStatusSlots();
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void Drawable::updateDrawableClipStatus( UnsignedInt shotsRemaining, UnsignedInt maxShots, WeaponSlotType slot )
 {
+	if ((m_clipStatusSlots & (1 << slot)) == 0)
+	{
+		return;
+	}
+
 	for (DrawModule** dm = getDrawModulesNonDirty(); *dm; ++dm)
 	{
 		ObjectDrawInterface* di = (*dm)->getObjectDrawInterface();
