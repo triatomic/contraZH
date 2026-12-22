@@ -421,7 +421,9 @@ void OpenALAudioManager::stopVoice(Voice &voice, bool immediate)
         return;
     }
     voice.requestedStop = true;
-    if (voice.stopTailPublished || (voice.event->getAudioEventInfo()->m_control & AC_LOOP) == 0)
+    // AC_STOPEARLY 3D sounds jump to their decay now instead of finishing the round.
+    const bool stopEarly = (voice.event->getAudioEventInfo()->m_control & AC_STOPEARLY) != 0 && category(*voice.event) == AudioAffect_Sound3D;
+    if (voice.stopTailPublished || (!stopEarly && (voice.event->getAudioEventInfo()->m_control & AC_LOOP) == 0))
         return;
     const uint32_t read = voice.stream.getReadFrames();
     voice.readFrames += static_cast<uint32_t>(read - voice.previousRead);
@@ -434,7 +436,7 @@ void OpenALAudioManager::stopVoice(Voice &voice, bool immediate)
     if (voice.portionBoundaries.empty() && !(voice.delayMS > 0 && voice.readFrames >= voice.delayBoundary))
         return;
     uint64_t end = voice.readFrames;
-    if (!voice.portionBoundaries.empty())
+    if (!stopEarly && !voice.portionBoundaries.empty())
         end = voice.portionBoundaries.front().first;
     std::shared_ptr<const OpenALAudioClip> decay;
     const AsciiString filename = voice.event->getDecayFilename();
@@ -510,7 +512,7 @@ Bool OpenALAudioManager::isCurrentlyPlaying(AudioHandle handle)
     return state != OpenALPcmStream::State::Finished && state != OpenALPcmStream::State::Error;
 }
 
-void OpenALAudioManager::notifyOfAudioCompletion(UnsignedInt handle, UnsignedInt)
+void OpenALAudioManager::notifyOfAudioCompletion(UnsignedInt handle, UnsignedInt, bool)
 {
     if (Voice *voice = find(handle))
         finishVoice(*voice);
@@ -851,6 +853,7 @@ void OpenALAudioManager::playRequest(AudioRequest &request, bool forced)
 
 void OpenALAudioManager::processRequestList()
 {
+    trimAudioRequests();
     for (auto it = m_audioRequests.begin(); it != m_audioRequests.end();) {
         AudioRequest *request = *it;
         if (request->m_pendingEvent && request->m_pendingEvent->getDelay() >= MSEC_PER_LOGICFRAME_REAL) {

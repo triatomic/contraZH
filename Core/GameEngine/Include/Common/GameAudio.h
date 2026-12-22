@@ -321,6 +321,7 @@ class AudioManager : public SubsystemInterface
     virtual void removeLevelSpecificAudioEventInfos();
 
     void removeAllAudioRequests();
+		void trimAudioRequests();	///< Drops the oldest waiting one-shot effects when too many pile up
 
 	protected:
 		AudioSettings *m_audioSettings;
