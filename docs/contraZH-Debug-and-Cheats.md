@@ -15,11 +15,11 @@ Choose the executable and arguments, then enter variable names and values in the
 Tick `Use` for each override and press `Launch Contra`. Unchecked rows are ignored.
 The table lists 29 environment variables the engine reads, with value meanings.
 All rows start unchecked. Values show inherited settings when present, otherwise an example override.
-Most rendering controls require D3D9. `WB_PARALLEL` applies only to WorldBuilder.
+Most rendering controls require D3D9. `WB_PARALLEL=0` keeps the game and WorldBuilder from splitting work over several threads.
 For example, checking `CONTRA_INTERPOLATION = 0` disables movement interpolation.
 Overrides apply only to the launched game. Other environment variables are inherited.
 
-The engine reads twelve more `CONTRA_` variables that are not in the table. Type them into its empty last row.
+The engine reads thirteen more `CONTRA_` variables that are not in the table. Type them into its empty last row.
 
 | Variable | Effect |
 |---|---|
@@ -29,6 +29,7 @@ The engine reads twelve more `CONTRA_` variables that are not in the table. Type
 | `CONTRA_FLUIDSHADER` | 0 uses plain fluid particles; 1 allows fluid shading. |
 | `CONTRA_GPULIGHTS` | 0 takes lamp lights from the CPU; 1 (the default) lets the graphics card find them on Quality; 2 adds a heat map of lights per grid cell. |
 | `CONTRA_LOG_FLUSH` | Any value writes every log line at once, so a crash loses none. |
+| `CONTRA_RENDERTHREAD` | 0 makes the Direct3D calls on the main thread; 1 makes them on a [thread of their own](dx9-Performance.md#threads). |
 | `CONTRA_SCREENSHADOW` | 0 draws shadows object by object; 1 uses one full-screen pass. |
 | `CONTRA_SKINPASSRUNS` | 0 sets up the passes of skinned meshes mesh by mesh; 1 sets up each pass once. |
 | `CONTRA_SMUDGESHADER` | 0 uses the original heat smudges; 1 allows shaded ones. |

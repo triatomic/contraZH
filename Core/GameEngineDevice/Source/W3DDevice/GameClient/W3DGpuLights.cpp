@@ -32,6 +32,7 @@
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/renderthread.h"
 #include "WWLib/WWCommon.h"
 
 W3DGpuLights *TheW3DGpuLights = nullptr;
@@ -349,15 +350,12 @@ Bool W3DGpuLights::upload()
 	}
 
 	// Each light as position and falloff scale, diffuse and falloff offset, then ambient share and outer radius.
-	D3DLOCKED_RECT locked;
-	if (FAILED(LightTexture->LockRect(0, &locked, nullptr, D3DLOCK_DISCARD)))
-	{
-		return FALSE;
-	}
+	std::vector<float> &texels = m_texels;
+	texels.assign(lightRows * LIGHTS_PER_ROW * LIGHT_TEXELS * 4, 0.0f);
 	for (Int i = 0; i < m_lightCount; i++)
 	{
 		const W3DShaderManager::PixelLight &light = W3DShaderManager::getPixelLight(i);
-		float *texel = (float *)((char *)locked.pBits + (i / LIGHTS_PER_ROW) * locked.Pitch) + (i % LIGHTS_PER_ROW) * LIGHT_TEXELS * 4;
+		float *texel = &texels[i * LIGHT_TEXELS * 4];
 		const Real scale = 1.0f / max(light.outerRadius - light.innerRadius, 0.001f);
 		texel[0] = light.position.X;
 		texel[1] = light.position.Y;
@@ -372,15 +370,15 @@ Bool W3DGpuLights::upload()
 		texel[10] = 0.0f;
 		texel[11] = 0.0f;
 	}
-	LightTexture->UnlockRect(0);
-
-	if (FAILED(CellTexture->LockRect(0, &locked, nullptr, D3DLOCK_DISCARD)))
+	if (!Update_Dynamic_Texture(LightTexture, &texels[0], LIGHTS_PER_ROW * LIGHT_TEXELS * 4 * sizeof(float), lightRows))
 	{
 		return FALSE;
 	}
+
+	texels.resize(max(m_gridWidth * m_gridHeight, 1) * 2);
 	for (Int y = 0; y < m_gridHeight; y++)
 	{
-		float *texel = (float *)((char *)locked.pBits + y * locked.Pitch);
+		float *texel = &texels[y * m_gridWidth * 2];
 		for (Int x = 0; x < m_gridWidth; x++)
 		{
 			const Int cell = y * m_gridWidth + x;
@@ -388,19 +386,14 @@ Bool W3DGpuLights::upload()
 			texel[x * 2 + 1] = (float)(m_cellStarts[cell + 1] - m_cellStarts[cell]);
 		}
 	}
-	CellTexture->UnlockRect(0);
-
-	if (FAILED(IndexTexture->LockRect(0, &locked, nullptr, D3DLOCK_DISCARD)))
+	if (!Update_Dynamic_Texture(CellTexture, &texels[0], m_gridWidth * 2 * sizeof(float), m_gridHeight))
 	{
 		return FALSE;
 	}
-	for (size_t first = 0; first < m_cellIndexes.size(); first += INDEXES_PER_ROW)
-	{
-		const size_t count = min(m_cellIndexes.size() - first, (size_t)INDEXES_PER_ROW);
-		memcpy((char *)locked.pBits + (first / INDEXES_PER_ROW) * locked.Pitch, &m_cellIndexes[first], count * sizeof(float));
-	}
-	IndexTexture->UnlockRect(0);
-	return TRUE;
+
+	texels.assign(m_cellIndexes.begin(), m_cellIndexes.end());
+	texels.resize(indexRows * INDEXES_PER_ROW, 0.0f);
+	return Update_Dynamic_Texture(IndexTexture, &texels[0], INDEXES_PER_ROW * sizeof(float), indexRows);
 #else
 	return FALSE;
 #endif

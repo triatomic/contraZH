@@ -32,6 +32,7 @@
 #include "ww3dformat.h"
 #include <dxgi1_4.h>
 #include <algorithm>
+#include <mutex>
 #include <vector>
 
 enum CategoryType
@@ -81,6 +82,9 @@ struct UsageStruct
 
 static UsageStruct Usage[CATEGORY_COUNT];
 
+// The render thread can drop the last reference to a resource.
+static std::recursive_mutex Mutex;
+
 static void ** HookedTable = nullptr;
 static void * Originals[SLOT_COUNT];
 static IDXGIAdapter3 * Adapter = nullptr;
@@ -95,8 +99,10 @@ class TrackedResourceClass : public IUnknown
 public:
 	TrackedResourceClass(CategoryType category, unsigned __int64 bytes, unsigned __int64 system_bytes)
 		: Resource(nullptr), Label(nullptr), Category(category), Bytes(bytes), SystemBytes(system_bytes), Width(0), Height(0), Levels(1), Samples(1),
-		Format(D3DFMT_UNKNOWN), References(1), Previous(nullptr), Next(First)
+		Format(D3DFMT_UNKNOWN), References(1), Previous(nullptr), Next(nullptr)
 	{
+		std::lock_guard<std::recursive_mutex> lock(Mutex);
+		Next = First;
 		if (First != nullptr)
 		{
 			First->Previous = this;
@@ -154,6 +160,7 @@ public:
 private:
 	~TrackedResourceClass()
 	{
+		std::lock_guard<std::recursive_mutex> lock(Mutex);
 		if (Previous != nullptr)
 		{
 			Previous->Next = Next;
@@ -629,6 +636,7 @@ void VramTrackerClass::Release_Device()
 void VramTrackerClass::Set_Label(const void * resource, const char * label)
 {
 #if defined(VRAM_TRACKER_ACTIVE)
+	std::lock_guard<std::recursive_mutex> lock(Mutex);
 	for (TrackedResourceClass * tracked = TrackedResourceClass::First; resource != nullptr && tracked != nullptr; tracked = tracked->Next)
 	{
 		if (tracked->Resource == resource)
@@ -685,6 +693,7 @@ void VramTrackerClass::Get_Summary(char * buffer, int size)
 int VramTrackerClass::Log_Largest()
 {
 #if defined(VRAM_TRACKER_ACTIVE)
+	std::lock_guard<std::recursive_mutex> lock(Mutex);
 	std::vector<const TrackedResourceClass *> images;
 	for (const TrackedResourceClass * tracked = TrackedResourceClass::First; tracked != nullptr; tracked = tracked->Next)
 	{

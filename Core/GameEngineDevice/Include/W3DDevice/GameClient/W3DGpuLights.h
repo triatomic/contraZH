@@ -62,6 +62,7 @@ private:
 	void gridConstants(Vector4 *constants) const;
 
 	std::vector<Int> m_cellStarts;
+	std::vector<float> m_texels;				///< scratch memory of the uploads
 	std::vector<float> m_cellIndexes;
 	Int m_lightCount;
 	Int m_gridWidth;

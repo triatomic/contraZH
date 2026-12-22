@@ -40,6 +40,7 @@
 #include "WW3D2/rendobj.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
+#include "WW3D2/renderthread.h"
 #include <map>
 #include <vector>
 
@@ -991,19 +992,16 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 
 		if (clampPools)
 		{
-			D3DLOCKED_RECT locked;
-			if (SUCCEEDED(m_poolTexture->LockRect(0, &locked, nullptr, D3DLOCK_DISCARD)))
+			Vector4 texels[MAX_LIGHTS * 3];
+			for (Int i = 0; i < poolCount; i++)
 			{
-				Vector4 *texels = (Vector4 *)locked.pBits;
-				for (Int i = 0; i < poolCount; i++)
-				{
-					const PoolDraw &pool = pools[i];
-					texels[i * 3 + 0].Set(pool.origin.X, pool.origin.Y, pool.origin.Z, 1.0f / pool.range);
-					texels[i * 3 + 1].Set(pool.aim.X, pool.aim.Y, pool.aim.Z, pool.spread);
-					texels[i * 3 + 2] = pool.color;
-				}
-				m_poolTexture->UnlockRect(0);
-
+				const PoolDraw &pool = pools[i];
+				texels[i * 3 + 0].Set(pool.origin.X, pool.origin.Y, pool.origin.Z, 1.0f / pool.range);
+				texels[i * 3 + 1].Set(pool.aim.X, pool.aim.Y, pool.aim.Z, pool.spread);
+				texels[i * 3 + 2] = pool.color;
+			}
+			if (Update_Dynamic_Texture(m_poolTexture, texels, poolCount * 3 * sizeof(Vector4), 1))
+			{
 				// Cleared through the wrapper, as stage 0 is above.
 				DX8Wrapper::Set_Texture(1, nullptr);
 				DX8Wrapper::Apply_Render_State_Changes();

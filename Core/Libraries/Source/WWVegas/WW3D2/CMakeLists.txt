@@ -168,6 +168,8 @@ set(WW3D2_SRC
     renderobjectrecycler.h
     rendobj.cpp
     rendobj.h
+    renderthread.cpp
+    renderthread.h
     #rinfo.cpp
     #rinfo.h
     ringobj.cpp

@@ -122,6 +122,7 @@ static void drawFramerateBar();
 #include "WW3D2/meshmatdesc.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rddesc.h"
+#include "WW3D2/renderthread.h"
 #if defined(GENONLINE)
 #include "W3DDevice/GameClient/GenOnlineW3DAssetFiles.h"
 #endif
@@ -1203,6 +1204,8 @@ void W3DDisplay::init()
 			}
 
 			// TheSuperHackers @feature Mauller 13/03/2026 Add native MSAA support, must be set before creating render device
+			RenderThreadClass::Set_Enabled(true);
+
 #if defined(GENONLINE)
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
 			WW3D::Set_MSAA_Mode((WW3D::MultiSampleModeEnum)TheWritableGlobalData->m_antiAliasLevel);

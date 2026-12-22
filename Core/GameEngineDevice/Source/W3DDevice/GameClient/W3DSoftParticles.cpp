@@ -43,6 +43,7 @@
 #include "WW3D2/texture.h"
 #include "WW3D2/rinfo.h"
 #include "WW3D2/camera.h"
+#include "WW3D2/renderthread.h"
 #include "WW3D2/ww3d.h"
 
 W3DSoftParticles *TheW3DSoftParticles = nullptr;
@@ -605,13 +606,16 @@ IDirect3DTexture8 *W3DSoftParticles::peekReadableSceneDepth()
 		return nullptr;
 	}
 
-	IDirect3DSurface8 *bound = nullptr;
-	if (FAILED(DX8Wrapper::_Get_D3D_Device8()->GetDepthStencilSurface(&bound)) || bound == nullptr)
+	IDirect3DSurface8 *bound = RenderThreadClass::Peek_Depth_Surface();
+	if (bound == nullptr)
 	{
-		return nullptr;
+		if (FAILED(DX8Wrapper::_Get_D3D_Device8()->GetDepthStencilSurface(&bound)) || bound == nullptr)
+		{
+			return nullptr;
+		}
+		bound->Release();
 	}
 	const Bool sceneDepth = (bound == DX8Wrapper::Peek_Scene_Depth_Surface());
-	bound->Release();
 
 	if (!sceneDepth || DX8Wrapper::Get_Device_Render_State(D3DRS_ZWRITEENABLE) != FALSE)
 	{
@@ -632,13 +636,10 @@ Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
 		return FALSE;
 	}
 
-	D3DSURFACE_DESC desc;
-	depthTexture->GetLevelDesc(0, &desc);
-
 	const D3DMATRIX &p = m_projection;
 	const Vector4 linearize(p.m[3][2], p.m[3][3], p.m[2][3], p.m[2][2]);
 
-	setClipConstants((Real)desc.Width, (Real)desc.Height);
+	setClipConstants((Real)DX8Wrapper::Get_Scene_Depth_Width(), (Real)DX8Wrapper::Get_Scene_Depth_Height());
 	DX8Wrapper::Set_Pixel_Shader_Constant(4, &linearize, 1);
 
 	DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, depthTexture);
