@@ -359,6 +359,18 @@ static BOOL CALLBACK KeepGameDataSegmentOnly(PVOID, PMINIDUMP_CALLBACK_INPUT inp
 }
 #endif
 
+#if defined(_WIN64)
+// Without full memory, a single block that cannot be read would cancel the whole dump.
+static BOOL CALLBACK SkipUnreadableMemory(PVOID, PMINIDUMP_CALLBACK_INPUT input, PMINIDUMP_CALLBACK_OUTPUT output)
+{
+	if (input != nullptr && output != nullptr && input->CallbackType == ReadMemoryFailureCallback)
+	{
+		output->Status = S_OK;
+	}
+	return TRUE;
+}
+#endif
+
 void MiniDumper::CreateMiniDump(DumpType dumpType)
 {
 	// Create a unique dump file name, using the path from m_dumpDir, in m_dumpFile
@@ -394,7 +406,11 @@ void MiniDumper::CreateMiniDump(DumpType dumpType)
 	switch (dumpType)
 	{
 	case DumpType_Full:
-		dumpTypeFlags |= MiniDumpWithFullMemory | MiniDumpWithDataSegs | MiniDumpWithHandleData |
+#if !defined(_WIN64)
+		// The 64-bit game maps its archives, and this flag would write all of them.
+		dumpTypeFlags |= MiniDumpWithFullMemory;
+#endif
+		dumpTypeFlags |= MiniDumpWithDataSegs | MiniDumpWithHandleData |
 			MiniDumpWithThreadInfo | MiniDumpWithFullMemoryInfo | MiniDumpWithPrivateReadWriteMemory;
 		FALLTHROUGH;
 	case DumpType_Minimal:
@@ -415,6 +431,15 @@ void MiniDumper::CreateMiniDump(DumpType dumpType)
 	}
 
 #endif
+	PMINIDUMP_CALLBACK_INFORMATION callbackPtr = nullptr;
+#if defined(_WIN64)
+	MINIDUMP_CALLBACK_INFORMATION unreadableMemoryFilter = { SkipUnreadableMemory, nullptr };
+	if (dumpType == DumpType_Full)
+	{
+		callbackPtr = &unreadableMemoryFilter;
+	}
+
+#endif
 	MINIDUMP_TYPE miniDumpType = static_cast<MINIDUMP_TYPE>(dumpTypeFlags);
 #if defined(GENONLINE)
 	BOOL success = DbgHelp::MiniDumpWriteDump(
@@ -424,7 +449,7 @@ void MiniDumper::CreateMiniDump(DumpType dumpType)
 		miniDumpType,
 		exceptionInfoPtr,
 		nullptr,
-		dumpType == DumpType_Minimal ? &dataSegmentFilter : nullptr);
+		dumpType == DumpType_Minimal ? &dataSegmentFilter : callbackPtr);
 #else
 	BOOL success = DbgHelp::MiniDumpWriteDump(
 		::GetCurrentProcess(),
@@ -433,7 +458,7 @@ void MiniDumper::CreateMiniDump(DumpType dumpType)
 		miniDumpType,
 		exceptionInfoPtr,
 		nullptr,
-		nullptr);
+		callbackPtr);
 #endif
 
 	if (!success)
