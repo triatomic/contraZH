@@ -245,6 +245,7 @@ public:
 	Bool getIsInFreeFall() const { return getFlag(IS_IN_FREEFALL); }
 
 	Bool getIsStunned() const { return getFlag(IS_STUNNED); }
+	Bool isRighting() const { return getFlag(NEEDS_RIGHTING); }
 
 	void setExtraBounciness(Real b) { m_extraBounciness = b; }
 	void setExtraFriction(Real b) { m_extraFriction = b; }

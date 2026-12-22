@@ -649,8 +649,9 @@ Changes when units fire; affects replays.
 ## Thrown units stand upright again
 
 Units thrown by a weapon shockwave, a tornado or a rift could come to rest tilted and stay that
-way until they moved. They now turn upright within a second of settling, including idle and
-disabled units, hover units and ships. Wrecks keep the angle they land at.
+way until they moved. They now turn upright after settling and slow down as they reach level,
+including idle and disabled units, hover units and ships. Aircraft level out smoothly while they
+climb and turn back into place. Wrecks keep the angle they land at.
 
 Changes the simulation and affects replays.
 
