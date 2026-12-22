@@ -6477,7 +6477,7 @@ void WbView3d::OnPaint()
 {	
 
 	PAINTSTRUCT ps;
-	HDC hdc = ::BeginPaint(m_hWnd, &ps);
+	::BeginPaint(m_hWnd, &ps);
 #ifdef RTS_HAS_QT
 	const LONGLONG previousAnimTick = m_lastAnimTick;
 #endif
@@ -6498,7 +6498,7 @@ void WbView3d::OnPaint()
 		// GDI has no outline pass, so an outline shows as the shadow.
 		const Bool savedShadow = m_textShadow;
 		m_textShadow = savedShadow || m_textOutline;
-		drawLabels(hdc);
+		drawLabels(ps.hdc);
 		m_textShadow = savedShadow;
 	}
 #endif
