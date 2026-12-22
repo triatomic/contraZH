@@ -1619,7 +1619,7 @@ GlobalData::GlobalData()
 	m_antiAliasLevel = WW3D::MultiSampleModeEnum::MULTISAMPLE_MODE_NONE;
 	m_smaa = FALSE;
 	m_superSampling = 100;
-	m_dayNightCycleMinutes = 20;
+	m_dayNightCycleMinutes = 40;
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
