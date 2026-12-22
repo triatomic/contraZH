@@ -48,6 +48,7 @@ namespace
 	const Real NIGHT_BELOW = DEG_TO_RADF( -4.0f );			///< the time of day turns to night when the sun sinks this far
 	const Real MIN_ELEVATION = DEG_TO_RADF( 12.0f );		///< a lower light makes endless shadows and black slopes
 	const Real RELIGHT_ANGLE = DEG_TO_RADF( 1.0f );
+	const Real SHADOW_VOLUME_ANGLE = DEG_TO_RADF( 0.25f );	///< just above the turn that makes a shadow volume rebuild
 	const Real HOUR_STEP = 0.05f;
 
 	enum ColorKey
@@ -83,6 +84,12 @@ namespace
 			v.y /= len;
 			v.z /= len;
 		}
+	}
+
+	Real angleBetween( const Coord3D& a, const Coord3D& b )
+	{
+		const Real dot = a.x * b.x + a.y * b.y + a.z * b.z;
+		return (Real)acos( __min( __max( dot, -1.0f ), 1.0f ) );
 	}
 
 	/// Unit vector toward the sun at a solar hour, x east, y north, z up.
@@ -183,6 +190,7 @@ namespace
 		void pickStartHour();
 		Coord3D mapLightAt( Real hour ) const;
 		void bakeLight( const Coord3D& toLight );
+		void moveShadows( const Coord3D& toLight );
 		void holdBase( TimeOfDay tod );
 		void restoreSaved( TimeOfDay tod );
 		void moveTo( TimeOfDay tod );
@@ -202,7 +210,9 @@ namespace
 		Real m_startHour;															///< the hour of logic frame 0
 		Real m_hour;
 		UnsignedInt m_lastBakeFrame;
+		UnsignedInt m_lastShadowFrame;
 		Coord3D m_bakedLight;
+		Coord3D m_shadowLight;																	///< the shadows' own sun, which moves between bakes
 		Real m_rotation;																				///< turns the sky path onto the map's compass
 		Real m_heightScale;																			///< scales the path's height to the map's sun
 		Real m_minElevation;
@@ -255,14 +265,20 @@ namespace
 		m_mul.green = ratio( target.green, base.green );
 		m_mul.blue = ratio( target.blue, base.blue );
 
-		// Each move relights the terrain, trees and roads, so the sun steps a little at a time.
+		// Each bake relights the terrain, trees and roads, so the baked sun steps a little at a time.
 		const Coord3D toLight = mapLightAt( m_hour );
-		const Real dot = toLight.x * m_bakedLight.x + toLight.y * m_bakedLight.y + toLight.z * m_bakedLight.z;
-		const Real angle = (Real)acos( __min( __max( dot, -1.0f ), 1.0f ) );
-		if( angle >= RELIGHT_ANGLE && frame >= m_lastBakeFrame + LOGICFRAMES_PER_SECOND / 2 )
+		if( angleBetween( toLight, m_bakedLight ) >= RELIGHT_ANGLE && frame >= m_lastBakeFrame + LOGICFRAMES_PER_SECOND / 2 )
 		{
 			bakeLight( toLight );
 			m_lastBakeFrame = frame;
+		}
+
+		// The shadow map is redrawn every frame anyway, but each move rebuilds the shadow volumes.
+		if( IsShadowMapActive()
+			|| ( angleBetween( toLight, m_shadowLight ) >= SHADOW_VOLUME_ANGLE && frame >= m_lastShadowFrame + LOGICFRAMES_PER_SECOND / 4 ) )
+		{
+			moveShadows( toLight );
+			m_lastShadowFrame = frame;
 		}
 	}
 
@@ -300,6 +316,7 @@ namespace
 
 		m_running = TRUE;
 		m_lastBakeFrame = TheGameLogic->getFrame();
+		m_lastShadowFrame = m_lastBakeFrame;
 		bakeLight( mapLightAt( m_hour ) );
 		update();
 	}
@@ -410,6 +427,7 @@ namespace
 			}
 			moveTo( TheGlobalData->m_timeOfDay );
 			relight( m_timeOfDay );
+			moveShadows( m_shadowLight );
 		}
 
 		const TimeOfDay tod = timeOfDayAt( hourAtFrame( frame ) );
@@ -425,6 +443,7 @@ namespace
 		{
 			TheW3DShadowManager->invalidateCachedLightPositions();
 		}
+		moveShadows( m_shadowLight );
 	}
 
 	//-------------------------------------------------------------------------------------------------
@@ -543,10 +562,23 @@ namespace
 	void DayNightCycle::bakeLight( const Coord3D& toLight )
 	{
 		m_bakedLight = toLight;
+		m_shadowLight = toLight;
 		writeSun( toLight );
 		if( TheGlobalData->m_timeOfDay == m_timeOfDay )
 		{
 			relight( m_timeOfDay );
+		}
+	}
+
+	//-------------------------------------------------------------------------------------------------
+	/** Relighting puts the shadows' sun back on the baked one, so call this after it. */
+	//-------------------------------------------------------------------------------------------------
+	void DayNightCycle::moveShadows( const Coord3D& toLight )
+	{
+		m_shadowLight = toLight;
+		if( TheW3DShadowManager )
+		{
+			TheW3DShadowManager->setLightDirection( Vector3( toLight.x, toLight.y, toLight.z ) );
 		}
 	}
 

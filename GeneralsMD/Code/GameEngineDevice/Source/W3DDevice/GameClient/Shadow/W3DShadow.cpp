@@ -383,6 +383,11 @@ void W3DShadowManager::setLightPosition(Int lightIndex, Real x, Real y, Real z)
 	LightPosWorld[lightIndex]=Vector3(x,y,z);
 }
 
+void W3DShadowManager::setLightDirection(const Vector3 &toLight)
+{
+	setLightPosition(0, toLight.X * SUN_DISTANCE_FROM_GROUND, toLight.Y * SUN_DISTANCE_FROM_GROUND, toLight.Z * SUN_DISTANCE_FROM_GROUND);
+}
+
 void W3DShadowManager::setTimeOfDay(TimeOfDay tod)
 {
 	//Ray to light source
@@ -391,7 +396,6 @@ void W3DShadowManager::setTimeOfDay(TimeOfDay tod)
 	Vector3 lightRay(-ol->lightPos.x,-ol->lightPos.y,-ol->lightPos.z);
 
 	lightRay.Normalize();
-	lightRay *= SUN_DISTANCE_FROM_GROUND;
 
-	setLightPosition(0, lightRay.X, lightRay.Y, lightRay.Z);
+	setLightDirection(lightRay);
 }

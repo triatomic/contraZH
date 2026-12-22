@@ -132,6 +132,7 @@ W3DShadowMap::W3DShadowMap()
 	  m_lightDirection(0.0f, 0.0f, -1.0f),
 	  m_lightX(1.0f, 0.0f, 0.0f),
 	  m_lightY(0.0f, 1.0f, 0.0f),
+	  m_gridAnchor(0.0f, 0.0f, 0.0f),
 	  m_depthBias(0.0f),
 	  m_casterDepthBias(0.0f),
 	  m_fittedHalfExtent(0.0f, 0.0f),
@@ -477,6 +478,12 @@ void W3DShadowMap::updateFrustum(const CameraClass& camera, const Vector3& light
 	m_filterSpacing = WWMath::Clamp(softest / texelWorld, SHADOW_FILTER_SPACING_TEXELS, SHADOW_FILTER_SPACING_MAX_TEXELS);
 
 	center += xAxis * middle[0] + yAxis * middle[1];
+
+	// A moving sun turns the texel grid about its anchor, so a far anchor would sweep the grid under every shadow edge.
+	if (m_hasViewFrustum && lightDirection != m_lightDirection)
+	{
+		m_gridAnchor = nearestGridPoint(center);
+	}
 
 	m_fittedHalfExtent.Set(halfExtent[0], halfExtent[1]);
 	m_fittedCenter = center;
@@ -1004,6 +1011,17 @@ void W3DShadowMap::updateCullCamera()
 	m_cullCamera->Set_View_Plane(-viewPlane, viewPlane);
 }
 
+// Reads the last fit, so the grid keeps its place when the anchor moves here.
+Vector3 W3DShadowMap::nearestGridPoint(const Vector3& point) const
+{
+	const Vector3 offset = point - m_gridAnchor;
+	const Real texelX = 2.0f * m_fittedHalfExtent.X / (Real)m_resolution;
+	const Real texelY = 2.0f * m_fittedHalfExtent.Y / (Real)m_resolution;
+	const Real x = WWMath::Floorf(Vector3::Dot_Product(offset, m_lightX) / texelX + 0.5f) * texelX;
+	const Real y = WWMath::Floorf(Vector3::Dot_Product(offset, m_lightY) / texelY + 0.5f) * texelY;
+	return m_gridAnchor + m_lightX * x + m_lightY * y + m_lightDirection * Vector3::Dot_Product(offset, m_lightDirection);
+}
+
 void W3DShadowMap::computeSunViewProjection()
 {
 	// Look at the fitted centre from far enough back that the whole depth range is
@@ -1029,11 +1047,11 @@ void W3DShadowMap::computeSunViewProjection()
 	m_sunProjection[2][2] = invRange;
 	m_sunProjection[2][3] = -SHADOW_NEAR * invRange;
 
-	// Snap the world origin to a whole texel so the texel grid stays fixed to the world.
+	// Snap the anchor to a whole texel so the texel grid stays fixed to the world.
 	// Without this, sub-texel drift while scrolling makes every shadow edge shimmer. The
 	// fitted centre cannot be the snap point, because it always projects to zero.
 	Matrix4x4 unsnapped = m_sunProjection * m_sunView;
-	Vector4 projected = unsnapped * Vector4(0.0f, 0.0f, 0.0f, 1.0f);
+	Vector4 projected = unsnapped * Vector4(m_gridAnchor.X, m_gridAnchor.Y, m_gridAnchor.Z, 1.0f);
 
 	const Real halfMap = 0.5f * (Real)m_resolution;
 

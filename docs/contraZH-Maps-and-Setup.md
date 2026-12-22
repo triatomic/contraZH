@@ -482,8 +482,10 @@ same logic frame.
 after a save is loaded. Anything else that switches it, like the time of day cheat, is taken back
 within a second. A `TimeOfDayOverrideUpdate` with `FadeTime` dims from the cycle's light to its own
 target.
-* The sun moves in steps of 1 degree at most twice a second, because each step relights the
-terrain.
+* Shadows from the shadow map follow the sun smoothly. The older stencil shadows move in steps of a
+quarter degree, because each step rebuilds them.
+* The light on terrain, trees and units moves in steps of 1 degree at most twice a second, because
+each step relights the terrain.
 * Changes the simulation through the night models; a replay carries the rule and plays the same.
 
 ### Host camera height

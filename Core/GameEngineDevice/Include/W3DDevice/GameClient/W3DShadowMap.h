@@ -156,6 +156,7 @@ protected:
 
 	// Both read the fit updateFrustum stores.
 	void computeSunViewProjection();
+	Vector3 nearestGridPoint(const Vector3& point) const;
 	void updateCullCamera();
 
 	DepthMode      m_depthMode;
@@ -184,6 +185,7 @@ protected:
 	// The map's width and height axes, across the light. Height follows the camera's heading.
 	Vector3        m_lightX;
 	Vector3        m_lightY;
+	Vector3        m_gridAnchor;	///< a world point held on a whole texel, which fixes the texel grid to the world
 	Real           m_depthBias;
 	Real           m_casterDepthBias;
 	Vector2        m_fittedHalfExtent;	///< half the map's width and height in world units
