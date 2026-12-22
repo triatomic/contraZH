@@ -433,7 +433,7 @@ void OpenALAudioManager::stopVoice(Voice &voice, bool immediate)
     if ((!voice.portionBoundaries.empty() && voice.portionBoundaries.front().second == PP_Decay) ||
         (voice.portionBoundaries.empty() && voice.portion == PP_Decay))
         return;
-    if (voice.portionBoundaries.empty() && !(voice.delayMS > 0 && voice.readFrames >= voice.delayBoundary))
+    if (!stopEarly && voice.portionBoundaries.empty() && !(voice.delayMS > 0 && voice.readFrames >= voice.delayBoundary))
         return;
     uint64_t end = voice.readFrames;
     if (!stopEarly && !voice.portionBoundaries.empty())
