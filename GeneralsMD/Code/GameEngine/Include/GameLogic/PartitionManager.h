@@ -1294,6 +1294,15 @@ private:
 #ifdef FASTER_GCO
 	Int							m_maxGcoRadius;
 	RadiusVec				m_radiusVec;
+
+	/// An object that a wide search found in range, before the filters.
+	struct RangeHit
+	{
+		Int moduleSlot;
+		Object* object;
+		Real distSqr;
+	};
+	std::vector<std::vector<RangeHit> >	m_rangeHits;	///< by cell radius, kept to reuse the storage
 #endif
 
 protected:

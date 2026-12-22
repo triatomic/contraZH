@@ -81,6 +81,8 @@
 #include "GameClient/Line2D.h"
 #include "GameClient/ControlBar.h"
 
+#include "WWLib/WBParallel.h"
+
 #ifdef RTS_DEBUG
 //#include "GameClient/InGameUI.h"	// for debugHints
 #endif
@@ -3390,6 +3392,11 @@ void PartitionManager::calcRadiusVec()
 }
 #endif
 
+#ifdef FASTER_GCO
+// Only a search that reaches this many cells out gains more than waking the threads costs.
+enum { WIDE_SEARCH_RADIUS = 64 };
+#endif
+
 //-----------------------------------------------------------------------------
 //DECLARE_PERF_TIMER(getClosestObjects)
 Object *PartitionManager::getClosestObjects(
@@ -3484,11 +3491,74 @@ Object *PartitionManager::getClosestObjects(
 	Int* const slotDoneFlag = m_slotDoneFlag.empty() ? nullptr : &m_slotDoneFlag[0];
 	PartitionData* const* const slotModule = m_slotModule.empty() ? nullptr : &m_slotModule[0];
 
+	// A search that collects every object keeps one range throughout, so threads can measure the distances.
+	// The hits then pass the filters here, in the order of the loop below.
+	const Bool wide = iterArg != nullptr && maxRadiusLimit >= WIDE_SEARCH_RADIUS && WBParallel::workerCount() > 1;
+	if (wide)
+	{
+		if ((Int)m_rangeHits.size() <= maxRadiusLimit)
+		{
+			m_rangeHits.resize(maxRadiusLimit + 1);
+		}
+		WBParallel::parallelFor(0, maxRadiusLimit + 1, [&](int begin, int end)
+		{
+			for (Int radius = begin; radius < end; ++radius)
+			{
+				std::vector<RangeHit>& hits = m_rangeHits[radius];
+				hits.clear();
+				const SpanVec& spans = m_radiusVec[radius];
+				for (SpanVec::const_iterator it = spans.begin(); it != spans.end(); ++it)
+				{
+					const Int cellY = cellCenterY + it->y;
+					if (cellY < 0 || cellY >= m_cellCountY)
+					{
+						continue;
+					}
+					const Int cellX1 = std::min(cellCenterX + it->x1, m_cellCountX - 1);
+					for (Int cellX = std::max(cellCenterX + it->x0, 0); cellX <= cellX1; ++cellX)
+					{
+						const CellEntryList& entryList = m_cellEntries[cellY * m_cellCountX + cellX];
+						for (Int i = entryList.count - 1; i >= 0; --i)
+						{
+							RangeHit hit;
+							hit.moduleSlot = entryList.entries[i].moduleSlot;
+							hit.object = slotModule[hit.moduleSlot]->getObject();
+							Coord3D distVec;
+							if (hit.object != obj && hit.object != nullptr &&
+								(*distProc)(objPos, objToUse, hit.object->getPosition(), hit.object, hit.distSqr, distVec, closestDistSqr))
+							{
+								hits.push_back(hit);
+							}
+						}
+					}
+				}
+			}
+		}, 4);
+
+		for (Int radius = 0; radius <= maxRadiusLimit; ++radius)
+		{
+			const std::vector<RangeHit>& hits = m_rangeHits[radius];
+			for (std::vector<RangeHit>::const_iterator hit = hits.begin(); hit != hits.end(); ++hit)
+			{
+				Int& doneFlag = slotDoneFlag[hit->moduleSlot];
+				if (doneFlag == theIterFlag)
+				{
+					continue;
+				}
+				doneFlag = theIterFlag;
+				if (filtersAllow(filters, hit->object))
+				{
+					iterArg->insert(hit->object, hit->distSqr);
+				}
+			}
+		}
+	}
+
 	/*
 		m_radiusVec[curRadius] contains a list of the cells (foo) that could
 		contain objects that are <= (curRadius * cellSize) distance away from cell (0,0).
 	*/
-  for (Int curRadius = 0; curRadius <= maxRadiusLimit; ++curRadius)
+  for (Int curRadius = wide ? maxRadiusLimit + 1 : 0; curRadius <= maxRadiusLimit; ++curRadius)
   {
     const SpanVec& spans = m_radiusVec[curRadius];
 		if (spans.empty())
