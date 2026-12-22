@@ -33,12 +33,11 @@ bool RenderThreadClass::Is_Enabled()
 
 #include <atomic>
 #include <mutex>
-#include <new>
 #include <string.h>
-#include <type_traits>
 #include <unordered_map>
 
 #include "WWDebug/wwdebug.h"
+#include "renderring.h"
 
 namespace
 {
@@ -243,12 +242,8 @@ typedef BufferClass<IDirect3DIndexBuffer9, D3DINDEXBUFFER_DESC> RecordedIndexBuf
 class DeviceClass : public IDirect3DDevice9Ex
 {
 public:
-	explicit DeviceClass(IDirect3DDevice9Ex * device) : Device(device)
+	explicit DeviceClass(IDirect3DDevice9Ex * device) : Device(device), Ring(device)
 	{
-		Ring = (char *)_aligned_malloc(RING_SIZE, ALIGNMENT);
-		WakeEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-		DoneEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-		Thread = std::thread([this] { Run(); });
 	}
 
 	// Records a call. It runs on the thread as call(device, copy of data).
@@ -256,40 +251,17 @@ public:
 	void Push(const Call & call, const void * data = nullptr, unsigned size = 0)
 	{
 		WWASSERT(GetCurrentThreadId() == OwnerThread);
-		static_assert(std::is_trivially_destructible<Call>::value, "nothing destroys a recorded call");
-		const unsigned call_size = Align(sizeof(Call));
-		const unsigned total = sizeof(HeaderStruct) + call_size + Align(size);
-		if (total > RING_SIZE / 4)
-		{
-			Sync();
-			call(Device, data);
-			return;
-		}
-
-		char * at = Reserve(total);
-		HeaderStruct * header = (HeaderStruct *)at;
-		header->Run = &Run_Call<Call>;
-		header->Size = total;
-		new (at + sizeof(HeaderStruct)) Call(call);
-		if (size != 0)
-		{
-			memcpy(at + sizeof(HeaderStruct) + call_size, data, size);
-		}
-		Position += total;
-		if (Position - Written.load(std::memory_order_relaxed) >= PUBLISH_BYTES)
-		{
-			Publish();
-		}
+		Ring.Push(call, data, size);
 	}
 
 	void Sync()
 	{
-		Wait_For(Position);
+		Ring.Wait_For(Ring.Get_Position());
 	}
 
 	void Wait_For_Uploads()
 	{
-		Wait_For(LastUpload);
+		Ring.Wait_For(LastUpload);
 	}
 
 	bool Hold_Cached_Texture(unsigned stage, IDirect3DBaseTexture9 * texture)
@@ -447,9 +419,9 @@ public:
 				PresentResult = hr;
 			}
 		});
-		Publish();
-		Wait_For(LastPresent);
-		LastPresent = Position;
+		Ring.Publish();
+		Ring.Wait_For(LastPresent);
+		LastPresent = Ring.Get_Position();
 		if (LowLatency)
 		{
 			Sync();
@@ -488,7 +460,7 @@ public:
 		{
 			device->UpdateSurface(source, has_rect ? &rect : nullptr, target, has_point ? &point : nullptr);
 		});
-		LastUpload = Position;
+		LastUpload = Ring.Get_Position();
 		return D3D_OK;
 	}
 	virtual HRESULT STDMETHODCALLTYPE UpdateTexture(IDirect3DBaseTexture9 * source, IDirect3DBaseTexture9 * target) override
@@ -499,7 +471,7 @@ public:
 		{
 			device->UpdateTexture(source, target);
 		});
-		LastUpload = Position;
+		LastUpload = Ring.Get_Position();
 		return D3D_OK;
 	}
 	virtual HRESULT STDMETHODCALLTYPE StretchRect(IDirect3DSurface9 * source, const RECT * source_rect, IDirect3DSurface9 * target, const RECT * target_rect, D3DTEXTUREFILTERTYPE filter) override
@@ -825,17 +797,6 @@ public:
 	}
 
 private:
-	struct HeaderStruct
-	{
-		void (*Run)(void * call, IDirect3DDevice9Ex * device);	// null for the unused end of the ring
-		unsigned Size;
-	};
-
-	static const unsigned ALIGNMENT = 16;
-	static const unsigned RING_SIZE = 2 * 1024 * 1024;	// a larger ring pushes the game out of the cache
-	static const unsigned PUBLISH_BYTES = 4096;	// the threads share cache lines at every hand-over
-	static const int SPINS = 2000;
-
 	enum
 	{
 		TARGET_COUNT = 4,
@@ -845,14 +806,6 @@ private:
 	};
 
 	virtual ~DeviceClass() {}
-
-	static unsigned Align(size_t size) { return ((unsigned)size + ALIGNMENT - 1) & ~(ALIGNMENT - 1); }
-
-	template <typename Call>
-	static void Run_Call(void * call, IDirect3DDevice9Ex * device)
-	{
-		(*(Call *)call)(device, (char *)call + Align(sizeof(Call)));
-	}
 
 	// The caller owns the reference of an answer, but the copies kept here do not.
 	void Keep_Queried(IDirect3DSurface9 * surface)
@@ -946,160 +899,17 @@ private:
 		}
 	}
 
-	// Returns room for a call in one piece, once the thread is far enough.
-	char * Reserve(unsigned size)
-	{
-		const unsigned tail = RING_SIZE - (unsigned)(Position % RING_SIZE);
-		if (size > tail)
-		{
-			Wait_For_Room(Position + tail);
-			HeaderStruct * header = (HeaderStruct *)(Ring + Position % RING_SIZE);
-			header->Run = nullptr;
-			header->Size = tail;
-			Position += tail;
-		}
-		Wait_For_Room(Position + size);
-		return Ring + Position % RING_SIZE;
-	}
-
-	void Wait_For_Room(unsigned __int64 end)
-	{
-		if (end > KnownRead + RING_SIZE)
-		{
-			Wait_For(end - RING_SIZE);
-			KnownRead = Read.load(std::memory_order_acquire);
-		}
-	}
-
-	// Hands the recorded calls to the thread.
-	void Publish()
-	{
-		Written.store(Position);
-		if (Asleep.load() && Asleep.exchange(false))
-		{
-			SetEvent(WakeEvent);
-		}
-	}
-
-	// Waits until the thread ran every call before the position.
-	void Wait_For(unsigned __int64 position)
-	{
-		if (Read.load(std::memory_order_acquire) >= position)
-		{
-			return;
-		}
-		Publish();
-		for (int i = 0; i < SPINS; ++i)
-		{
-			if (Read.load(std::memory_order_acquire) >= position)
-			{
-				return;
-			}
-			YieldProcessor();
-		}
-		for (;;)
-		{
-			// Set each time round, as a message handler below may wait too.
-			Awaited.store(position);
-			if (Read.load() >= position)
-			{
-				break;
-			}
-			// A present in exclusive fullscreen can send messages to the window of this thread.
-			if (MsgWaitForMultipleObjects(1, &DoneEvent, FALSE, INFINITE, QS_SENDMESSAGE) == WAIT_OBJECT_0 + 1)
-			{
-				MSG message;
-				PeekMessage(&message, nullptr, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
-			}
-		}
-		Awaited.store(NOTHING_AWAITED);
-	}
-
-	void Run()
-	{
-		Name_Thread();
-		unsigned __int64 position = 0;
-		int idle = 0;
-		for (;;)
-		{
-			const unsigned __int64 end = Written.load(std::memory_order_acquire);
-			if (end == position)
-			{
-				if (++idle < SPINS)
-				{
-					YieldProcessor();
-					continue;
-				}
-				idle = 0;
-				Asleep.store(true);
-				if (Written.load() == position && !Stopping.load())
-				{
-					WaitForSingleObject(WakeEvent, INFINITE);
-				}
-				Asleep.store(false);
-				if (Stopping.load() && Written.load() == position)
-				{
-					return;
-				}
-				continue;
-			}
-			idle = 0;
-			while (position != end)
-			{
-				HeaderStruct * header = (HeaderStruct *)(Ring + position % RING_SIZE);
-				if (header->Run != nullptr)
-				{
-					header->Run(header + 1, Device);
-				}
-				position += header->Size;
-				if (position - Read.load(std::memory_order_relaxed) >= RING_SIZE / 16)
-				{
-					Read.store(position, std::memory_order_release);
-				}
-			}
-			Read.store(position);
-			if (position >= Awaited.load())
-			{
-				SetEvent(DoneEvent);
-			}
-		}
-	}
-
-	// Windows 7 has no such call.
-	static void Name_Thread()
-	{
-		typedef HRESULT (WINAPI * SetDescriptionType)(HANDLE, PCWSTR);
-		SetDescriptionType set_description = (SetDescriptionType)GetProcAddress(GetModuleHandleA("kernel32.dll"), "SetThreadDescription");
-		if (set_description != nullptr)
-		{
-			set_description(GetCurrentThread(), L"Render");
-		}
-	}
-
-	static const unsigned __int64 NOTHING_AWAITED = ~0ui64;
-
 	IDirect3DDevice9Ex * Device;
 	std::atomic<ULONG> References{1};
 	StagingClass Staging;
 	KeepAliveClass Kept;
 
-	// Positions count bytes and never wrap. Only the game thread moves Written, only the render thread moves Read.
-	char * Ring;
-	alignas(64) std::atomic<unsigned __int64> Written{0};
-	alignas(64) std::atomic<unsigned __int64> Read{0};
-	alignas(64) std::atomic<unsigned __int64> Awaited{NOTHING_AWAITED};
-	std::atomic<bool> Asleep{false};
-	std::atomic<bool> Stopping{false};
+	RenderRingClass<IDirect3DDevice9Ex> Ring;
 	std::atomic<HRESULT> PresentResult{S_OK};
-	alignas(64) unsigned __int64 Position = 0;	// how far the game recorded
-	unsigned __int64 KnownRead = 0;
 	unsigned __int64 LastPresent = 0;
 	unsigned __int64 LastUpload = 0;
 	bool LowLatency = false;
-	HANDLE WakeEvent;
-	HANDLE DoneEvent;
 	const DWORD OwnerThread = GetCurrentThreadId();	// the only thread that may record
-	std::thread Thread;
 
 	// What the recorded calls leave the device with, so reading a state back does not wait.
 	IDirect3DSurface9 * Targets[TARGET_COUNT] = {};
@@ -1127,17 +937,12 @@ ULONG STDMETHODCALLTYPE DeviceClass::Release()
 
 	Sync();
 	Forget_State();
-	Stopping.store(true);
-	SetEvent(WakeEvent);
-	Thread.join();
+	Ring.Stop();
 	if (CurrentDevice == this)
 	{
 		CurrentDevice = nullptr;
 	}
 	Device->Release();
-	CloseHandle(WakeEvent);
-	CloseHandle(DoneEvent);
-	_aligned_free(Ring);
 	delete this;
 	return 0;
 }

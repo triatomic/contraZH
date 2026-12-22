@@ -1203,9 +1203,9 @@ void W3DDisplay::init()
 			}
 			}
 
-			// TheSuperHackers @feature Mauller 13/03/2026 Add native MSAA support, must be set before creating render device
 			RenderThreadClass::Set_Enabled(true);
 
+			// TheSuperHackers @feature Mauller 13/03/2026 Add native MSAA support, must be set before creating render device
 #if defined(GENONLINE)
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
 			WW3D::Set_MSAA_Mode((WW3D::MultiSampleModeEnum)TheWritableGlobalData->m_antiAliasLevel);
