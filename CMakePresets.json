@@ -317,8 +317,8 @@
         {
             "name": "win64",
             "configurePreset": "win64",
-            "displayName": "Build Windows 64bit WorldBuilder and W3DView Release",
-            "description": "Build Windows 64bit WorldBuilder and W3DView Release",
+            "displayName": "Build Windows 64bit game, WorldBuilder and W3DView Release",
+            "description": "Build Windows 64bit game, WorldBuilder and W3DView Release",
             "configuration": "Release"
         },
         {
