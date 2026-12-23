@@ -70,10 +70,10 @@ struct AlphaMapStruct
 
 struct PieceStruct
 {
-	PieceStruct() : Triangles(0), CutOut(0.0f), Leaf(false), Low(0.0f), High(0.0f) {}
+	PieceStruct() : Textured(0), CutOut(0.0f), Leaf(false), Low(0.0f), High(0.0f) {}
 
 	std::vector<int>		Vertices;
-	int						Triangles;
+	int						Textured;		// triangles that cover some of the texture
 	float						CutOut;
 	bool						Leaf;
 	float						Low;
@@ -138,6 +138,13 @@ static int Wrap_Texel(float coordinate, int size)
 {
 	const int texel = (int)floor(coordinate * size) % size;
 	return (texel < 0) ? texel + size : texel;
+}
+
+// A triangle smeared from a line of the texture, such as the cap under a trunk, shows no cutout of its own.
+static bool Covers_Texture(const AlphaMapStruct & map, const Vector2 & a, const Vector2 & b, const Vector2 & c)
+{
+	const float doubled_area = (b.X - a.X) * (c.Y - a.Y) - (c.X - a.X) * (b.Y - a.Y);
+	return (float)fabs(doubled_area) * map.Width * map.Height >= 1.0f;
 }
 
 // The share of a triangle's texture that is cut out.
@@ -220,7 +227,6 @@ FoliageClass * FoliageClass::Create(MeshModelClass * model)
 	for (int i=0;i<polygon_count;++i)
 	{
 		PieceStruct & piece = pieces[Find_Root(parents, welded[polygons[i].I])];
-		piece.Triangles++;
 		TextureClass * texture = model->Peek_Texture(i);
 		if (texture == nullptr)
 		{
@@ -230,7 +236,14 @@ FoliageClass * FoliageClass::Create(MeshModelClass * model)
 		{
 			Read_Alpha(texture, alphas[texture]);
 		}
-		piece.CutOut += Get_Cut_Out(alphas[texture], uvs[polygons[i].I], uvs[polygons[i].J], uvs[polygons[i].K]);
+		const Vector2 & a = uvs[polygons[i].I];
+		const Vector2 & b = uvs[polygons[i].J];
+		const Vector2 & c = uvs[polygons[i].K];
+		if (Covers_Texture(alphas[texture], a, b, c))
+		{
+			piece.Textured++;
+			piece.CutOut += Get_Cut_Out(alphas[texture], a, b, c);
+		}
 	}
 
 	Vector2 middle(0.0f, 0.0f);
@@ -261,7 +274,7 @@ FoliageClass * FoliageClass::Create(MeshModelClass * model)
 	for (std::map<int, PieceStruct>::iterator it = pieces.begin(); it != pieces.end(); ++it)
 	{
 		PieceStruct & piece = it->second;
-		piece.Leaf = piece.CutOut / piece.Triangles >= LEAF_CUTOUT;
+		piece.Leaf = piece.CutOut > 0.0f && piece.CutOut / piece.Textured >= LEAF_CUTOUT;
 		if (piece.Leaf)
 		{
 			any_leaf = true;
