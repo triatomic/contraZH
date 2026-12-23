@@ -150,6 +150,7 @@ jobs:
         if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
         uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
         with:
+          vcpkgGitCommitId: ${{ steps.vcpkg_key.outputs.baseline }}
           runVcpkgInstall: false
           doNotCache: false
 
