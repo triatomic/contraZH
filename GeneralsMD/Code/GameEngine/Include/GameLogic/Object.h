@@ -270,7 +270,7 @@ public:
 
 	void scoreTheKill( const Object *victim, const DamageInfo *damageInfo = nullptr );						///< I just killed this object.
 	void creditContainerKiller();		///< Our container is lost with us inside, so give its killer the experience for us.
-	void setKillerID( ObjectID id ) { m_killerID = id; }
+	void setKillerID( ObjectID id ) { m_killerID = id; }	///< Names our killer for occupants when our death has no damage source.
 	void onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLevel newLevel, Bool provideFeedback = TRUE );	///< I just achieved this level right this moment
 	void createVeterancyLevelFX(VeterancyLevel oldLevel, VeterancyLevel newLevel);
 	ExperienceTracker* getExperienceTracker() {return m_experienceTracker;}

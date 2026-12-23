@@ -2630,7 +2630,10 @@ void Object::setDisabledUntil( DisabledType type, UnsignedInt frame )
 		{
 			Object* sniper = TheGameLogic->findObjectByID( getBodyModule()->getLastDamageInfo()->in.m_sourceID );
 			if ( sniper )
+			{
 				sniper->scoreTheKill( this );
+				setKillerID( sniper->getID() );
+			}
 
 			kill();
 		}
@@ -3483,7 +3486,21 @@ void Object::gainExperienceForKill( const Object *victim )
 //-------------------------------------------------------------------------------------------------
 void Object::creditContainerKiller()
 {
-	if (!m_containedBy || !m_containedBy->getTemplate()->getOccupantsGrantExperience())
+	// The lookup guards against a stale pointer to a freed tunnel, see onDestroy.
+	if (!m_containedBy || TheGameLogic->findObjectByID( m_containedBy->getID() ) != m_containedBy)
+	{
+		return;
+	}
+
+	if (m_containedBy->m_killerID == INVALID_ID)
+	{
+		return;
+	}
+
+	// Our own occupants look for their killer here.
+	m_killerID = m_containedBy->m_killerID;
+
+	if (!m_containedBy->getTemplate()->getOccupantsGrantExperience())
 	{
 		return;
 	}
@@ -3494,7 +3511,7 @@ void Object::creditContainerKiller()
 		return;
 	}
 
-	Object *killer = TheGameLogic->findObjectByID( m_containedBy->m_killerID );
+	Object *killer = TheGameLogic->findObjectByID( m_killerID );
 	if (!killer || killer->getRelationship( this ) != ENEMIES)
 	{
 		return;
@@ -5288,17 +5305,16 @@ void Object::onDie( DamageInfo *damageInfo )
 
 	Bool selfInflicted = (damageInfo->in.m_sourceID == getID());
 
-	m_killerID = damageInfo->in.m_sourceID;
-
-	// The lookup guards against a stale pointer to a freed tunnel, see onDestroy.
-	if (m_containedBy && TheGameLogic->findObjectByID( m_containedBy->getID() ) == m_containedBy)
+	// Without a source, keep the killer that setKillerID may have named.
+	if (damageInfo->in.m_sourceID != INVALID_ID)
 	{
-		// A container that dies with occupants kills them without a source or names itself as the source.
-		if (m_killerID == INVALID_ID || m_killerID == m_containedBy->getID())
-		{
-			m_killerID = m_containedBy->m_killerID;
-			creditContainerKiller();
-		}
+		m_killerID = damageInfo->in.m_sourceID;
+	}
+
+	// A container that dies with occupants kills them without a source or names itself as the source.
+	if (damageInfo->in.m_sourceID == INVALID_ID || (m_containedBy && damageInfo->in.m_sourceID == m_containedBy->getID()))
+	{
+		creditContainerKiller();
 	}
 
 	// FIRST, call our die modules.
