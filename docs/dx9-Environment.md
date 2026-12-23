@@ -43,6 +43,7 @@ to set defaults for that type.
 | `GrainSize` | `SandStormGrainSize` | `SnowStormGrainSize` |
 | `GrainStreak` | `SandStormGrainStreak` | `SnowStormGrainStreak` |
 | `GrainOpacity` | `SandStormGrainOpacity` | `SnowStormGrainOpacity` |
+| `TreeSway` | `SandStormTreeSway` | `SnowStormTreeSway` |
 
 `Type` belongs only in the object or FXList block. `Grain` means sand grains for `SAND` and
 snowflakes for `SNOW`.
@@ -100,6 +101,7 @@ The sand and snow columns below list the built-in defaults before GameData overr
 | `GrainSize` | 1.0 | 1.8 | World units across a grain. |
 | `GrainStreak` | 0.06 | 0.02 | Seconds of travel a grain smears along. 0 draws round grains. |
 | `GrainOpacity` | 60% | 85% | |
+| `TreeSway` | 20 | 12 | Degrees [shrubbery](contraZH-Objects-and-Modules.md#swayclientupdate) inside leans towards `WindAngle` at the height of a gust. `Gusts` sets how far it springs back between them. 0 leaves shrubbery to the breeze. |
 
 A `Storm` block also takes:
 

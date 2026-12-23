@@ -73,6 +73,9 @@ enum
 #include "GameLogic/PartitionManager.h"
 #include "GameClient/ClientRandomValue.h"
 #include "GameClient/FXList.h"
+#if RTS_ZEROHOUR
+#include "GameClient/WindField.h"
+#endif
 #if defined(GENONLINE)
 #include "GameClient/MapLighting.h"
 #endif
@@ -361,8 +364,14 @@ void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 		Real angle = info.m_lean + (info.m_intensity  * factor);
 		Real S = Sin(angle);
 		Real C = Cos(angle);
+#if RTS_ZEROHOUR
+		// directionVec holds ( sin, cos ) of the direction the breeze blows towards.
+		m_swayOffsets[i].X = info.m_directionVec.y * S;
+		m_swayOffsets[i].Y = info.m_directionVec.x * S;
+#else
 		m_swayOffsets[i].X = info.m_directionVec.x * S;
 		m_swayOffsets[i].Y = info.m_directionVec.y * S;
+#endif
 		m_swayOffsets[i].Z = C - 1.0f;
 	}
 
@@ -378,7 +387,23 @@ void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 		m_curSwayFactor[i] = GameClientRandomValueReal(1.0f-delta, 1.0f+delta);
 	}
 	m_curSwayVersion = info.m_breezeVersion;
+#if RTS_ZEROHOUR
+	m_curSwayWaveLength = TheGlobalData->m_treeSwayWaveLength;
+	for (i=0; i<m_numTrees; i++) {
+		assignSwayType(m_trees[i]);
+	}
+	m_anythingChanged = true;
+#endif
 }
+
+#if RTS_ZEROHOUR
+void W3DTreeBuffer::assignSwayType(TTree &tree) const
+{
+	const Real waves = WindField::get().getWaveCount(tree.location.X, tree.location.Y);
+	const Int step = REAL_TO_INT_FLOOR((waves - (Real)floor(waves)) * MAX_SWAY_TYPES + tree.swayJitter);
+	tree.swayType = 1 + step % MAX_SWAY_TYPES;
+}
+#endif
 
 #if 0 // sort is not used, and messes up the order jba. [6/6/2003]
 //=============================================================================
@@ -1056,6 +1081,9 @@ W3DTreeBuffer::W3DTreeBuffer()
 	allocateTreeBuffers();
 	m_initialized = true;
 	m_curSwayVersion = -1;
+#if RTS_ZEROHOUR
+	m_curSwayWaveLength = 0.0f;
+#endif
 
 	m_shadow = nullptr;
 
@@ -1410,7 +1438,12 @@ void W3DTreeBuffer::addTree(DrawableID id, Coord3D location, Real scale, Real an
 	m_trees[m_numTrees].firstIndex = 0;
 	m_trees[m_numTrees].bufferNdx = -1;
 
+#if RTS_ZEROHOUR
+	m_trees[m_numTrees].swayJitter = GameClientRandomValueReal(0.0f, 1.0f);
+	assignSwayType(m_trees[m_numTrees]);
+#else
 	m_trees[m_numTrees].swayType = GameClientRandomValue(1, MAX_SWAY_TYPES);
+#endif
 	m_trees[m_numTrees].pushAside = 0;
 	m_trees[m_numTrees].lastFrameUpdated = 0;
 	m_trees[m_numTrees].pushAsideSource = INVALID_ID;
@@ -1434,6 +1467,9 @@ Bool W3DTreeBuffer::updateTreePosition(DrawableID id, Coord3D location, Real ang
 			m_trees[i].location = Vector3(location.x, location.y, location.z);
 			m_trees[i].sin = WWMath::Sinf_Legacy(angle);
 			m_trees[i].cos = WWMath::Cosf_Legacy(angle);
+#if RTS_ZEROHOUR
+			assignSwayType(m_trees[i]);
+#endif
 			// Translate the bounding sphere of the model.
 			m_trees[i].bounds = m_treeTypes[m_trees[i].treeType].m_bounds;
 			m_trees[i].bounds.Center *= m_trees[i].scale;
@@ -1502,7 +1538,11 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	// if breeze changes, always process the full update, even if not visible,
 	// so that things offscreen won't 'pop' when first viewed
 	const BreezeInfo& info = TheScriptEngine->getBreezeInfo();
+#if RTS_ZEROHOUR
+	if (info.m_breezeVersion != m_curSwayVersion || TheGlobalData->m_treeSwayWaveLength != m_curSwayWaveLength)
+#else
 	if (info.m_breezeVersion != m_curSwayVersion)
+#endif
 	{
 		updateSway(info);
 	}
@@ -1516,10 +1556,14 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	Int i;
 	for (i=0; i<MAX_SWAY_TYPES; i++)
 	{
+#if RTS_ZEROHOUR
+		m_curSwayOffset[i] = WindField::get().getWavePhase((Real)i / MAX_SWAY_TYPES) * (NUM_SWAY_ENTRIES-1) / (2.0f*PI);
+#else
 		if (!mirror)
 		{
 			m_curSwayOffset[i] += m_curSwayStep[i] * timeScale;
 		}
+#endif
 		if (m_curSwayOffset[i] > NUM_SWAY_ENTRIES-1) {
 			m_curSwayOffset[i] -= NUM_SWAY_ENTRIES-1;
 		}

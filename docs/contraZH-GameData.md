@@ -109,7 +109,25 @@ toxin and radiation on values of their own. See
 `SandStorm...` keys set defaults for `Type = SAND`; `SnowStorm...` keys set defaults for
 `Type = SNOW`. For example, `SnowStormGrainCount` supplies an omitted `GrainCount` in an object's
 `W3DStormDraw` module or an FXList's `Storm` block. Explicit block values override these defaults.
-See [Storms](dx9-Environment.md#key-names-and-overrides) for all 18 keys and examples.
+See [Storms](dx9-Environment.md#key-names-and-overrides) for all 19 keys and examples.
+
+## Tree sway
+
+The breeze sways shrubbery that has a [SwayClientUpdate](contraZH-Objects-and-Modules.md#swayclientupdate)
+and trees drawn by `W3DTreeDraw`. It rolls over the map in waves along the wind.
+
+```ini
+  TreeSwayWaveLength = 600   ; world units from one wave to the next
+  TreeSwayGusts = 30         ; percent the sway swells and drops as gusts pass
+```
+
+These are the defaults. `TreeSwayWaveLength = 0` sways everything at the same time. One wave passes in
+the script action's `frames to take to sway once`, so a longer wave also travels faster.
+`TreeSwayGusts` does not apply to `W3DTreeDraw` trees. Cheat builds reload both keys while a map runs.
+
+The script action `Set wind sway amount and direction` still sets the direction, sway, lean, time and
+randomness. A direction of 0 degrees blows towards the map's +X and 90 towards +Y. Randomness varies
+each plant's strength and timing.
 
 ## Unknown keys and blocks are skipped
 

@@ -35,6 +35,18 @@
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Thing;
 
+#if RTS_ZEROHOUR
+//-------------------------------------------------------------------------------------------------
+class SwayClientUpdateModuleData : public ClientUpdateModuleData
+{
+public:
+	Real m_swayAmount;	///< scales every lean the wind gives this plant
+
+	SwayClientUpdateModuleData() : m_swayAmount(1.0f) {}
+	static void buildFieldParse(MultiIniFieldParse& p);
+};
+#endif
+
 //-------------------------------------------------------------------------------------------------
 /** The tree way client update module */
 //-------------------------------------------------------------------------------------------------
@@ -42,7 +54,11 @@ class SwayClientUpdate : public ClientUpdateModule
 {
 
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( SwayClientUpdate, "SwayClientUpdate" )
+#if RTS_ZEROHOUR
+	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( SwayClientUpdate, SwayClientUpdateModuleData );
+#else
 	MAKE_STANDARD_MODULE_MACRO( SwayClientUpdate );
+#endif
 
 public:
 
@@ -56,6 +72,13 @@ public:
 
 protected:
 
+#if RTS_ZEROHOUR
+	Coord2D		m_tilt;										///< current lean toward the world's x and y, in radians
+	Real			m_strengthJitter;					///< -1 to 1, tells this plant's sway strength from its neighbours'
+	Real			m_phaseJitter;						///< -1 to 1, tells this plant's sway timing from its neighbours'
+	Bool			m_swaying;
+	Bool			m_snap;										///< take the wind's tilt at once instead of easing to it
+#else
 	Real			m_curValue;
 	Real			m_curAngle;
 	Real			m_curDelta;
@@ -66,4 +89,5 @@ protected:
 	Bool			m_unused;
 
 	void updateSway();
+#endif
 };

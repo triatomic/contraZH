@@ -246,6 +246,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/VideoPlayer.h
     Include/GameClient/View.h
     Include/GameClient/Water.h
+    Include/GameClient/WindField.h
     Include/GameClient/WindowLayout.h
     Include/GameClient/WindowVideoManager.h
     Include/GameClient/WindowXlat.h
@@ -739,6 +740,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/ClientInstance.cpp
     Source/GameClient/Color.cpp
     Source/GameClient/GlobalLightingModifier.cpp
+    Source/GameClient/WindField.cpp
     Source/GameClient/Credits.cpp
     Source/GameClient/Display.cpp
     Source/GameClient/DisplayString.cpp

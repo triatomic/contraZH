@@ -32,6 +32,9 @@
 
 #include "GameClient/Drawable.h"
 #include "GameClient/Module/SwayClientUpdate.h"
+#if RTS_ZEROHOUR
+#include "GameClient/WindField.h"
+#endif
 #include "Common/FramePacer.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
@@ -50,10 +53,40 @@
 
 #endif
 
+#if RTS_ZEROHOUR
+// Seconds a plant takes to follow most of a change in the wind.
+static const Real SWAY_EASE_SECONDS = 0.15f;
+
+// The furthest a plant leans, in radians, however strong the wind and SwayAmount.
+static const Real MAX_SWAY_TILT = 80.0f * PI / 180.0f;
+
+//-------------------------------------------------------------------------------------------------
+void SwayClientUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
+{
+	ClientUpdateModuleData::buildFieldParse(p);
+
+	static const FieldParse dataFieldParse[] =
+	{
+		{ "SwayAmount",	INI::parsePercentToReal,	nullptr,	offsetof( SwayClientUpdateModuleData, m_swayAmount ) },
+		{ nullptr, nullptr, nullptr, 0 }
+	};
+	p.add(dataFieldParse);
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 SwayClientUpdate::SwayClientUpdate( Thing *thing, const ModuleData* moduleData ) :
 	ClientUpdateModule( thing, moduleData ),
+#if RTS_ZEROHOUR
+	m_strengthJitter(GameClientRandomValueReal(-1.0f, 1.0f)),
+	m_phaseJitter(GameClientRandomValueReal(-1.0f, 1.0f)),
+	m_swaying(true),
+	m_snap(true)
+{
+	m_tilt.x = m_tilt.y = 0.0f;
+}
+#else
 	m_curDelta(0),
 	m_curValue(0),
 	m_curAngle(0),
@@ -68,6 +101,7 @@ SwayClientUpdate::SwayClientUpdate( Thing *thing, const ModuleData* moduleData )
 	//updateSway();
 
 }
+#endif
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -76,6 +110,66 @@ SwayClientUpdate::~SwayClientUpdate()
 
 }
 
+#if RTS_ZEROHOUR
+//-------------------------------------------------------------------------------------------------
+/** The client update callback. */
+//-------------------------------------------------------------------------------------------------
+void SwayClientUpdate::clientUpdate()
+{
+	if (!m_swaying && m_tilt.x == 0.0f && m_tilt.y == 0.0f)
+	{
+		return;
+	}
+
+	Drawable *draw = getDrawable();
+	if (!draw || !draw->isVisible())
+	{
+		m_snap = true;
+		return;
+	}
+
+	Coord2D target;
+	target.x = target.y = 0.0f;
+	if (m_swaying)
+	{
+		WindField::get().getTilt(*draw->getPosition(), m_strengthJitter, m_phaseJitter, target);
+		target.x *= getSwayClientUpdateModuleData()->m_swayAmount;
+		target.y *= getSwayClientUpdateModuleData()->m_swayAmount;
+	}
+
+	const Real ease = m_snap ? 1.0f : min(TheFramePacer->getActualLogicTimeScaleOverFpsRatio() / (SWAY_EASE_SECONDS * LOGICFRAMES_PER_SECONDS_REAL), 1.0f);
+	m_snap = false;
+	m_tilt.x += (target.x - m_tilt.x) * ease;
+	m_tilt.y += (target.y - m_tilt.y) * ease;
+
+	const Real tilt = (Real)sqrt(m_tilt.x * m_tilt.x + m_tilt.y * m_tilt.y);
+	if (tilt < 0.0005f)
+	{
+		draw->setInstanceMatrix(nullptr);
+		if (!m_swaying)
+		{
+			m_tilt.x = m_tilt.y = 0.0f;
+		}
+	}
+	else
+	{
+		// The instance matrix applies before the plant's own facing, so the world's lean is turned back by it.
+		const Real c = Cos(draw->getOrientation());
+		const Real s = Sin(draw->getOrientation());
+		const Real leanX = (m_tilt.x * c + m_tilt.y * s) / tilt;
+		const Real leanY = (m_tilt.y * c - m_tilt.x * s) / tilt;
+		const Matrix3D xfrm(Vector3(-leanY, leanX, 0.0f), min(tilt, MAX_SWAY_TILT));
+		draw->setInstanceMatrix(&xfrm);
+	}
+
+	// burned things don't sway.
+	const Object *obj = draw->getObject();
+	if (obj && obj->getStatusBits().test(OBJECT_STATUS_BURNED))
+	{
+		stopSway();
+	}
+}
+#else
 //-------------------------------------------------------------------------------------------------
 // Update the sway parameters.
 //-------------------------------------------------------------------------------------------------
@@ -144,6 +238,7 @@ void SwayClientUpdate::clientUpdate()
 		stopSway();
 
 }
+#endif
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */
@@ -172,6 +267,16 @@ void SwayClientUpdate::xfer( Xfer *xfer )
 	// extend base class
 	ClientUpdateModule::xfer( xfer );
 
+#if RTS_ZEROHOUR
+	// Version 1's sway state, which the wind now supplies.
+	Real unusedReal = 0.0f;
+	for (Int i = 0; i < 5; ++i)
+	{
+		xfer->xferReal( &unusedReal );
+	}
+	Short unusedVersion = -1;
+	xfer->xferShort( &unusedVersion );
+#else
 	// cur value
 	xfer->xferReal( &m_curValue );
 
@@ -189,6 +294,7 @@ void SwayClientUpdate::xfer( Xfer *xfer )
 
 	// cur version
 	xfer->xferShort( &m_curVersion );
+#endif
 
 	// swaying
 	xfer->xferBool( &m_swaying );
@@ -204,6 +310,14 @@ void SwayClientUpdate::loadPostProcess()
 	// extend base class
 	ClientUpdateModule::loadPostProcess();
 
+#if RTS_ZEROHOUR
+	// The saved instance matrix may hold a lean this module no longer tracks.
+	if (!m_swaying && getDrawable() != nullptr)
+	{
+		getDrawable()->setInstanceMatrix(nullptr);
+	}
+#else
 	updateSway();
+#endif
 
 }

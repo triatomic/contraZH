@@ -294,7 +294,8 @@ static AsciiString widePathToFileApiPath(const wchar_t* widePath)
 	{ prefix "GrainCount",	INI::parseInt,	nullptr,	offsetof( GlobalData, m_stormTuning[stormType].grainCount ) }, \
 	{ prefix "GrainSize",	INI::parseReal,	nullptr,	offsetof( GlobalData, m_stormTuning[stormType].grainSize ) }, \
 	{ prefix "GrainStreak",	INI::parseReal,	nullptr,	offsetof( GlobalData, m_stormTuning[stormType].grainStreak ) }, \
-	{ prefix "GrainOpacity",	INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_stormTuning[stormType].grainOpacity ) },
+	{ prefix "GrainOpacity",	INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_stormTuning[stormType].grainOpacity ) }, \
+	{ prefix "TreeSway",	INI::parseAngleReal,	nullptr,	offsetof( GlobalData, m_stormTuning[stormType].treeSway ) },
 
 static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "DARKHORSE", "APOCALYPTIC", "CUSTOM", nullptr };
 
@@ -436,6 +437,8 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "DisruptionMask",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_disruptionTuning.mask ) },
 	STORM_TUNING_FIELDS("SandStorm", StormShaderInfo::TYPE_SAND)
 	STORM_TUNING_FIELDS("SnowStorm", StormShaderInfo::TYPE_SNOW)
+	{ "TreeSwayWaveLength",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_treeSwayWaveLength ) },
+	{ "TreeSwayGusts",						INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeSwayGusts ) },
 	{ "HeadlightShader",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_headlightTuning.enabled ) },
 	{ "HeadlightColor",						INI::parseRGBColor,			nullptr,			offsetof( GlobalData, m_headlightTuning.color ) },
 	{ "HeadlightBeamIntensity",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_headlightTuning.beamIntensity ) },
@@ -1276,6 +1279,8 @@ GlobalData::GlobalData()
 	m_disruptionTuning.mask = 2.0f;
 	m_stormTuning[StormShaderInfo::TYPE_SAND].setTypeDefaults(StormShaderInfo::TYPE_SAND);
 	m_stormTuning[StormShaderInfo::TYPE_SNOW].setTypeDefaults(StormShaderInfo::TYPE_SNOW);
+	m_treeSwayWaveLength = 600.0f;
+	m_treeSwayGusts = 0.3f;
 	m_headlightTuning.setDefaults();
 	m_headlightForbiddenKindOf.clear();
 	m_rotrHack = FALSE;
@@ -2022,7 +2027,8 @@ void GlobalData::reset()
 
 #define STORM_TUNING_KEYS(prefix) \
 	prefix "Radius", prefix "Height", prefix "EdgeFade", prefix "FadeTime", prefix "HazeColor", prefix "HazeDensity", prefix "HazeMaxOpacity", prefix "HazeNoiseSize", prefix "Gusts", \
-	prefix "WindAngle", prefix "WindSpeed", prefix "FallSpeed", prefix "Turbulence", prefix "GrainColor", prefix "GrainCount", prefix "GrainSize", prefix "GrainStreak", prefix "GrainOpacity"
+	prefix "WindAngle", prefix "WindSpeed", prefix "FallSpeed", prefix "Turbulence", prefix "GrainColor", prefix "GrainCount", prefix "GrainSize", prefix "GrainStreak", prefix "GrainOpacity", \
+	prefix "TreeSway"
 
 // Keys the renderer reads every frame, so a new value shows at once. The rest are read at load.
 static const char *const LiveGameDataKeys[] =
@@ -2053,6 +2059,7 @@ static const char *const LiveGameDataKeys[] =
 	"DisruptionRingStrength", "DisruptionRingSize", "DisruptionRingSpeed", "DisruptionWobble", "DisruptionWobbleSize", "DisruptionWobbleSpeed",
 	"DisruptionGlitch", "DisruptionGlitchSize", "DisruptionGlitchRate", "DisruptionChroma", "DisruptionChromaSpread", "DisruptionMask",
 	STORM_TUNING_KEYS("SandStorm"), STORM_TUNING_KEYS("SnowStorm"),
+	"TreeSwayWaveLength", "TreeSwayGusts",
 	"HeadlightColor", "HeadlightBeamIntensity", "HeadlightBeamLength", "HeadlightBeamWidth", "HeadlightBeamFalloff", "HeadlightBeamSoftness",
 	"HeadlightPoolIntensity", "HeadlightPoolRange", "HeadlightPoolAngle", "HeadlightPoolPitch", "HeadlightPoolFalloff",
 	"HeadlightPoolClampBrightness",

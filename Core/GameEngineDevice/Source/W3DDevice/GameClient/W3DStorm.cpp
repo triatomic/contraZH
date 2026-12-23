@@ -69,6 +69,9 @@ static const Real GROUND_MARGIN = 10.0f;
 // A wider storm spreads its height samples too thin to find the hills, so it takes the whole map's heights.
 static const Real MAX_SAMPLED_RADIUS = 500.0f;
 
+// Shrubbery feels gusts at least this many world units apart, however slow the wind.
+static const Real MIN_GUST_LENGTH = 50.0f;
+
 static const Int HEIGHT_STAGE = 1;
 static const Int NOISE_STAGE = 2;
 
@@ -85,10 +88,12 @@ W3DStormManager::W3DStormManager()
 	  m_grainVertices(nullptr),
 	  m_grainIndices(nullptr)
 {
+	WindField::get().registerSource(this);
 }
 
 W3DStormManager::~W3DStormManager()
 {
+	WindField::get().unregisterSource(this);
 	ReleaseResources();
 }
 
@@ -229,6 +234,33 @@ Real W3DStormManager::level(const Storm &storm, UnsignedInt now) const
 	}
 	level = max(level, 0.0f) * storm.shown;
 	return level * level * (3.0f - 2.0f * level);
+}
+
+void W3DStormManager::applyWind(const Coord3D &pos, Real flutter, Coord2D &tilt) const
+{
+	const UnsignedInt now = WW3D::Get_Sync_Time();
+	for (Int i = 0; i < m_count; i++)
+	{
+		const Storm &storm = m_storms[i];
+		const StormShaderInfo &info = storm.info;
+		const Real dx = pos.x - storm.position.x;
+		const Real dy = pos.y - storm.position.y;
+		const Real inside = info.radius - (Real)sqrt(dx * dx + dy * dy);
+		if (info.treeSway <= 0.0f || inside <= 0.0f)
+		{
+			continue;
+		}
+
+		const Real edge = min(inside / max(info.radius * info.edgeFade, 1.0f), 1.0f);
+		const Real windX = cos(info.windAngle);
+		const Real windY = sin(info.windAngle);
+
+		// The gusts travel at the storm's wind speed.
+		const Real gustLength = max(info.windSpeed * WindField::FLUTTER_SECONDS, MIN_GUST_LENGTH);
+		const Real phase = flutter - (pos.x * windX + pos.y * windY) * 2.0f * PI / gustLength;
+		const Real lean = info.treeSway * (1.0f - info.gusts * 0.5f * (1.0f - cos(phase)));
+		blend(tilt, windX * lean, windY * lean, edge * level(storm, now));
+	}
 }
 
 #if defined(BUILD_WITH_D3D9)

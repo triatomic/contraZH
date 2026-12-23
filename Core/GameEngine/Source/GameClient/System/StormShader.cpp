@@ -46,16 +46,17 @@ struct StormDefaults
 	Real grainSize;
 	Real grainStreak;
 	Real grainOpacity;
+	Real treeSway;
 };
 
 static const StormDefaults TheStormDefaults[StormShaderInfo::TYPE_COUNT] =
 {
 	// sand: a dense tan wall driven flat by the wind
 	{ 300.0f, 120.0f, 0.35f, 3.0f * LOGICFRAMES_PER_SECONDS_REAL, { 0.76f, 0.62f, 0.42f }, 0.8f, 0.8f, 300.0f, 0.7f,
-		140.0f, 4.0f, 5.0f, { 0.86f, 0.74f, 0.55f }, 6000, 1.0f, 0.06f, 0.6f },
+		140.0f, 4.0f, 5.0f, { 0.86f, 0.74f, 0.55f }, 6000, 1.0f, 0.06f, 0.6f, 20.0f * PI / 180.0f },
 	// snow: a thin white veil of flakes that sink as they drift
 	{ 300.0f, 150.0f, 0.35f, 3.0f * LOGICFRAMES_PER_SECONDS_REAL, { 0.85f, 0.88f, 0.92f }, 0.35f, 0.55f, 350.0f, 0.5f,
-		45.0f, 30.0f, 9.0f, { 1.0f, 1.0f, 1.0f }, 5000, 1.8f, 0.02f, 0.85f },
+		45.0f, 30.0f, 9.0f, { 1.0f, 1.0f, 1.0f }, 5000, 1.8f, 0.02f, 0.85f, 12.0f * PI / 180.0f },
 };
 
 // ------------------------------------------------------------------------------------------------
@@ -77,7 +78,8 @@ StormShaderInfo::StormShaderInfo() :
 	grainCount(-1),
 	grainSize(-1.0f),
 	grainStreak(-1.0f),
-	grainOpacity(-1.0f)
+	grainOpacity(-1.0f),
+	treeSway(-1.0f)
 {
 	hazeColor.red = hazeColor.green = hazeColor.blue = -1.0f;
 	grainColor.red = grainColor.green = grainColor.blue = -1.0f;
@@ -113,6 +115,7 @@ void StormShaderInfo::setTypeDefaults( Type stormType )
 	grainSize = defaults.grainSize;
 	grainStreak = defaults.grainStreak;
 	grainOpacity = defaults.grainOpacity;
+	treeSway = defaults.treeSway;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -141,6 +144,7 @@ void StormShaderInfo::resolve( StormShaderInfo &resolved ) const
 	resolved.grainSize = Pick( grainSize, defaults.grainSize );
 	resolved.grainStreak = Pick( grainStreak, defaults.grainStreak );
 	resolved.grainOpacity = Pick( grainOpacity, defaults.grainOpacity );
+	resolved.treeSway = Pick( treeSway, defaults.treeSway );
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -168,6 +172,7 @@ const FieldParse *StormShaderInfo::getFieldParse()
 		{ "GrainSize",				INI::parseReal,						nullptr,							offsetof( StormShaderInfo, grainSize ) },
 		{ "GrainStreak",			INI::parseReal,						nullptr,							offsetof( StormShaderInfo, grainStreak ) },
 		{ "GrainOpacity",			INI::parsePercentToReal,	nullptr,							offsetof( StormShaderInfo, grainOpacity ) },
+		{ "TreeSway",					INI::parseAngleReal,			nullptr,							offsetof( StormShaderInfo, treeSway ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	return stormFieldParse;

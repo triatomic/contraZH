@@ -54,6 +54,7 @@ struct StormShaderInfo
 	Real grainSize;					///< world units across a grain
 	Real grainStreak;				///< seconds of travel a grain smears along
 	Real grainOpacity;			///< 0 to 1
+	Real treeSway;					///< the most shrubbery inside leans with the wind, in radians
 
 	static const Real UNSET_ANGLE;
 
