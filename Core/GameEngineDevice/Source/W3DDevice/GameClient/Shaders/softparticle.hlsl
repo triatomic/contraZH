@@ -188,9 +188,9 @@ float4 main(PsIn input) : COLOR
     // Beyond the default camera's distance arcs widen with depth, so they stay visible at the top of the screen and zoomed out.
     float depth = max(input.Position.z * Params.w, 1.0f);
     float sharpness = ElectricShape.y * min(1.0f, ElectricShape.w / depth);
-    float2 arcs = saturate(1.0f - abs(float2(noiseA.b, noiseB.g) - 0.5f) * sharpness);
-    arcs *= arcs;
-    float arc = max(arcs.x, arcs.y);
+    // Clamping each layer's arc on its own makes fxc overwrite a value it still needs in ps_2_0, which draws the arcs inside out.
+    float arc = saturate(1.0f - min(abs(noiseA.b - 0.5f), abs(noiseB.g - 0.5f)) * sharpness);
+    arc *= arc;
 
     // The square root carries arcs out into the faint fringe, and they still fade with the particle.
     float peak = max(color.r, max(color.g, color.b));
