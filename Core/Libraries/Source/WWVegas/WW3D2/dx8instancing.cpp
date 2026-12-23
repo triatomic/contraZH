@@ -166,7 +166,7 @@ struct InstanceRecord
 enum
 {
 	INSTANCE_BUFFER_COUNT = DX8InstancingClass::MAX_INSTANCES,
-	MAX_DECLARATIONS = 16,
+	MAX_DECLARATIONS = 32,
 	MAX_DECLARATION_ELEMENTS = 14,
 };
 
@@ -496,7 +496,8 @@ void DX8InstancingClass::Begin_Lit_Pass()
 	PassShader = MainShader;
 
 	// A pass that cannot bend the leaves would miss the depth its base pass left.
-	const bool complete = FoliageShader != nullptr && (WorldPositionShader == nullptr || FoliageWorldPositionShader != nullptr);
+	// The depth spike's shaders only draw rigid meshes, so it holds the leaves still.
+	const bool complete = SpikePixelShader == 0 && FoliageShader != nullptr && (WorldPositionShader == nullptr || FoliageWorldPositionShader != nullptr);
 	PassFoliageShader = (complete && Supports_Flex_Stream()) ? FoliageShader : nullptr;
 }
 

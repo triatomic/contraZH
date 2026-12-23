@@ -72,6 +72,8 @@ set(WW3D2_SRC
     dynamesh.h
     foliage.cpp
     foliage.h
+    foliageflex.cpp
+    foliageflex.h
     font3d.cpp
     font3d.h
     formconv.cpp

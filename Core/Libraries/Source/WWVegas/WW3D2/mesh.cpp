@@ -229,10 +229,12 @@ MeshClass::~MeshClass()
 void MeshClass::Set_Foliage_Wind(const Vector4 & wind)
 {
 	FoliageWind = wind;
+#if defined(BUILD_WITH_D3D9)
 	if (Model != nullptr)
 	{
 		Model->Prepare_Foliage();
 	}
+#endif
 }
 
 

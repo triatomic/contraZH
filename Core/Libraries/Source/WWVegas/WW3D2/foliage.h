@@ -27,15 +27,6 @@ class FoliageClass
 {
 public:
 
-	// One per vertex, in the mesh's own units.
-	struct FlexStruct
-	{
-		float		ReachX;		// out from the trunk, as long as the vertex travels per radian of bend
-		float		ReachY;
-		float		Flutter;		// most a leaf card's flutter moves the vertex
-		float		Phase;		// radians the vertex's flutter lags
-	};
-
 	~FoliageClass();
 
 	// Whether the textures the leaf search reads are all loaded.
