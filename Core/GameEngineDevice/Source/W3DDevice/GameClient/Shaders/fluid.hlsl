@@ -15,10 +15,18 @@
 // Share of the summed colour that marks depth. The specks take what lies above it.
 static const float DepthHue = 0.25f;
 
+sampler2D RippleTexture : register(s1);   // rg = slope, b = height, a = distance to the nearest cell wall
+
+// The slope of the two longest ripples, which bend the specks and shape the surface alike.
+float2 LongRipples(float2 world, float travel)
+{
+    return (tex2D(RippleTexture, world / 90.0f + travel * float2(0.030f, 0.014f)).rg - 0.5f) * 0.50f +
+        (tex2D(RippleTexture, world.yx / 55.0f + travel * float2(-0.034f, 0.027f)).gr - 0.5f) * 0.38f;
+}
+
 #if PASS == 0
 
 sampler2D ParticleTexture : register(s0);
-sampler2D RippleTexture   : register(s1);   // rg = slope, b = height, a = distance to the nearest cell wall
 sampler2D OutlineTexture  : register(s2);   // rgb = the particle texture slightly blurred, a = the pool's shape
 
 float4 WorldX    : register(c0);   // camera space to world x and y, one row each
@@ -86,9 +94,7 @@ float4 main(PsIn input) : COLOR
     float depth = Outline(uv) * inside * input.Diffuse.a;
 
     float2 drift = float2(tex2D(RippleTexture, world / 96.0f).b, tex2D(RippleTexture, world / 96.0f + 0.43f).b) - 0.5f;
-    float2 slope = (tex2D(RippleTexture, world / 90.0f + Field.y * float2(0.030f, 0.014f)).rg - 0.5f) * 0.42f +
-        (tex2D(RippleTexture, world.yx / 55.0f + Field.y * float2(-0.034f, 0.027f)).gr - 0.5f) * 0.40f;
-    float2 at = uv - slope * Field.z * SpeckBend;
+    float2 at = uv - LongRipples(world, Field.y) * Field.z * SpeckBend;
 
     // Two copies of the texture take turns, so the drift never smears it.
     float turn = frac(Field.x);
@@ -129,7 +135,6 @@ VsOut mainVS(float3 position : POSITION)
 }
 
 sampler2D FieldTexture  : register(s0);
-sampler2D RippleTexture : register(s1);   // rg = slope, b = height, a = distance to the nearest cell wall
 sampler2D SceneTexture  : register(s2);
 sampler2D ShroudTexture : register(s3);
 
@@ -156,7 +161,8 @@ static const float DampReach = 0.24f;  // How far the damp ground reaches past t
 static const float DampDark = 0.46f;  // How much the damp ground darkens
 
 // Liquid
-static const float ColourKept = 1.0f;  // Share of the particle's colour the liquid keeps. The rest is grey
+static const float ColourKept = 1.0f;  // Share of the particle's colour toxin keeps. The rest is grey
+static const float RadiationColourKept = 0.85f;  // Share of the particle's colour radiation keeps
 static const float BodyBright = 0.05f;  // Brightness of toxin where it is deep
 static const float RadiationBodyBright = 0.4f;  // Brightness of radiation where it is deep
 static const float BedBend = 16.0f;  // How far the ripples bend the ground seen through the liquid
@@ -175,7 +181,7 @@ static const float LooseSpecks = 1.9f;  // Brightness of the specks scattered on
 // Light
 static const float SkyStrength = 2.0f;  // Brightness of the sky on the surface
 static const float SunGlint = 1.6f;  // Brightness of the sun on the surface
-static const float InnerLight = 0.12f;  // Light toxin gives off from inside
+static const float InnerLight = 0.5f;  // Light toxin gives off from inside
 static const float RadiationInnerLight = 0.52f;  // Light radiation gives off from inside
 
 float Peak(float3 color)
@@ -288,7 +294,7 @@ float4 mainPS(float3 worldPosition : TEXCOORD0, float4 clipPosition : TEXCOORD1)
     float2 bank = float2(FieldDepth(clipPosition + ClipPerX), FieldDepth(clipPosition + ClipPerY)) - here + noiseSlope * wander;
 
     float3 hue = max(field.rgb, 0.0f) / max(Peak(field.rgb), 0.0001f);
-    float3 dirty = lerp(dot(hue, float3(0.30f, 0.59f, 0.11f)), hue, lerp(ColourKept, 0.85f, radiation));
+    float3 dirty = lerp(dot(hue, float3(0.30f, 0.59f, 0.11f)), hue, lerp(ColourKept, RadiationColourKept, radiation));
     float specks = max(Peak(field.rgb) - sum * DepthHue, 0.0f) / sqrt(max(sum, 1.0f));
 
     float3 shroud = tex2D(ShroudTexture, world * ShroudMap.xy + ShroudMap.zw).rgb;
@@ -304,8 +310,7 @@ float4 mainPS(float3 worldPosition : TEXCOORD0, float4 clipPosition : TEXCOORD1)
     float t = time * (0.25f + Body.z);
 
     // Long slow ripples with a little chop, calm at the waterline.
-    float2 slope = (Ripple(world / 90.0f + t * float2(0.030f, 0.014f)).rg - 0.5f) * 0.50f +
-        (Ripple(world.yx / 55.0f + t * float2(-0.034f, 0.027f)).gr - 0.5f) * 0.38f +
+    float2 slope = LongRipples(world, t) +
         (Ripple(world / 27.0f + t * float2(0.024f, -0.062f)).rg - 0.5f) * 0.16f +
         (Ripple(world.yx / 11.0f - t * float2(0.070f, 0.050f)).gr - 0.5f) * 0.11f;
     slope *= Body.w * 1.25f * smoothstep(0.0f, 0.14f, depth);
