@@ -375,6 +375,7 @@ void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 		m_swayOffsets[i].Z = C - 1.0f;
 	}
 
+#if !RTS_ZEROHOUR
 	Real delta = info.m_randomness * 0.5f;
 
 	for (i=0; i<MAX_SWAY_TYPES; i++) {
@@ -386,6 +387,7 @@ void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 		m_curSwayOffset[i] = 0;
 		m_curSwayFactor[i] = GameClientRandomValueReal(1.0f-delta, 1.0f+delta);
 	}
+#endif
 	m_curSwayVersion = info.m_breezeVersion;
 #if RTS_ZEROHOUR
 	m_curSwayWaveLength = TheGlobalData->m_treeSwayWaveLength;
@@ -1564,7 +1566,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 			m_curSwayOffset[i] += m_curSwayStep[i] * timeScale;
 		}
 #endif
-		if (m_curSwayOffset[i] > NUM_SWAY_ENTRIES-1) {
+		if (m_curSwayOffset[i] >= NUM_SWAY_ENTRIES-1) {
 			m_curSwayOffset[i] -= NUM_SWAY_ENTRIES-1;
 		}
 		Int minOffset = REAL_TO_INT_FLOOR(m_curSwayOffset[i]);
@@ -1572,7 +1574,9 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 			Real f2 = m_curSwayOffset[i] - minOffset;
 			Real f1 = 1.0f - f2;
 			swayFactor[i] = f1*m_swayOffsets[minOffset] + f2*m_swayOffsets[minOffset+1];
+#if !RTS_ZEROHOUR
 			swayFactor[i] *= m_curSwayFactor[i];
+#endif
 		}
 	}
 

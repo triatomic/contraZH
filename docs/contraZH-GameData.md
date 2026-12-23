@@ -127,7 +127,7 @@ the script action's `frames to take to sway once`, so a longer wave also travels
 
 The script action `Set wind sway amount and direction` still sets the direction, sway, lean, time and
 randomness. A direction of 0 degrees blows towards the map's +X and 90 towards +Y. Randomness varies
-each plant's strength and timing.
+each plant's strength and timing, except for `W3DTreeDraw` trees.
 
 ## Unknown keys and blocks are skipped
 
