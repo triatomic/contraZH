@@ -113,7 +113,6 @@ public:
 
 	// Whether the shadow depth pass can draw the mesh by its first pass alone. Safe on a thread.
 	static bool			Is_Solid_Caster(MeshClass * mesh);
-	static bool			Are_Solid_Casters_Threaded();
 
 	// Draws up to MAX_INSTANCES solid casters, one draw per model. Returns false, having drawn nothing, when it cannot.
 	static bool			Draw_Solid_Casters(const DX8SolidCasterStruct * casters, int count);

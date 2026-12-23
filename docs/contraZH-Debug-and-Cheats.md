@@ -34,7 +34,7 @@ The engine reads fifteen more `CONTRA_` variables that are not in the table. Typ
 | `CONTRA_SCREENSHADOW` | 0 draws shadows object by object; 1 uses one full-screen pass. |
 | `CONTRA_SKINPASSRUNS` | 0 sets up the passes of skinned meshes mesh by mesh; 1 sets up each pass once. |
 | `CONTRA_SMUDGESHADER` | 0 uses the original heat smudges; 1 allows shaded ones. |
-| `CONTRA_SOLIDCASTERS` | 0 draws [solid shadow casters](dx9-Performance.md#solid-shadow-casters) with their textures; 1 lists them on the main thread; 2 (the default) on the worker threads. |
+| `CONTRA_SOLIDCASTERS` | 0 draws [solid shadow casters](dx9-Performance.md#solid-shadow-casters) with their textures; 1 (the default) draws them without. |
 | `CONTRA_TORNADOSHADER` | 0 draws tornado models plain; 1 allows tornado shading. |
 | `CONTRA_UNSEEN_CULL` | 0 draws every model piece whose box reaches the view; 1 skips flat pieces facing away and pieces outside the view. |
 | `CONTRA_CYCLONESHADER` | 0 draws cyclone meshes plain; 1 allows cyclone shading. |

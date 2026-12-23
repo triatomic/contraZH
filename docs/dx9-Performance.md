@@ -97,8 +97,7 @@ Direct3D 9 build and a shader model 3 card; other cards draw as before.
 Notes:
 * These still draw with their textures: fences, leaves and other cut-outs, infantry and other
 skinned meshes, and camera-facing sprites.
-* The `CONTRA_SOLIDCASTERS` environment variable set to `0` draws them with their textures again, `1`
-lists them on the main thread, and `2` (the default) lists them on the [worker threads](#threads).
+* The `CONTRA_SOLIDCASTERS` environment variable set to `0` draws them with their textures again.
 
 # GPU light grid
 

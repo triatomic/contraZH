@@ -191,7 +191,6 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 		batches.resize(batchCount);
 	}
 
-	const Bool solidCastersThreaded = DX8InstancingClass::Are_Solid_Casters_Threaded();
 	HLodClass::Begin_Prepared_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo.Camera);
 	WBParallel::parallelFor(0, batchCount, [&](int begin, int end)
 	{
@@ -216,7 +215,7 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 					continue;
 				}
 				if (caster.object->Class_ID() == RenderObjClass::CLASSID_HLOD && ((HLodClass *)caster.object)->Is_Animation_Thread_Safe() &&
-					!((HLodClass *)caster.object)->Prepare_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo, solidCastersThreaded ? &batch.solidCasters : nullptr))
+					!((HLodClass *)caster.object)->Prepare_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo, &batch.solidCasters))
 				{
 					continue;
 				}

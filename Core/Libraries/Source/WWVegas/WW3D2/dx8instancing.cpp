@@ -140,17 +140,14 @@ static int Get_Instancing_Mode()
 
 static const int InstancingMode = Get_Instancing_Mode();
 
-// CONTRA_SOLIDCASTERS=0 draws solid shadow casters by texture as the main scene does, 1 lists them by model
-// on the main thread, and 2 lists them on the worker threads.
-enum { SOLID_CASTERS_OFF = 0, SOLID_CASTERS_MAIN_THREAD = 1, SOLID_CASTERS_THREADED = 2 };
-
-static int Get_Solid_Caster_Mode()
+// CONTRA_SOLIDCASTERS=0 draws solid shadow casters by texture as the main scene does.
+static bool Get_Solid_Casters_Allowed()
 {
 	const char *value = getenv("CONTRA_SOLIDCASTERS");
-	return (value != nullptr) ? atoi(value) : SOLID_CASTERS_THREADED;
+	return value == nullptr || atoi(value) != 0;
 }
 
-static const int SolidCasterMode = Get_Solid_Caster_Mode();
+static const bool SolidCastersAllowed = Get_Solid_Casters_Allowed();
 
 // World rows 0-2, then the lighting that differs from the group's, plus opaque white for
 // meshes without vertex colours.
@@ -298,6 +295,25 @@ static InstanceRecord * Lock_Instances(int count, unsigned & offset)
 	return static_cast<InstanceRecord *>(data);
 }
 
+static void Set_Instance(InstanceRecord & record, const Matrix3D & world, const Vector3 & ambient, const Vector3 & diffuse_offset)
+{
+	for (int row=0;row<3;++row)
+	{
+		record.World[row][0] = world[row].X;
+		record.World[row][1] = world[row].Y;
+		record.World[row][2] = world[row].Z;
+		record.World[row][3] = world[row].W;
+	}
+	record.Ambient[0] = ambient.X;
+	record.Ambient[1] = ambient.Y;
+	record.Ambient[2] = ambient.Z;
+	record.White = 0xffffffff;
+	record.DiffuseOffset[0] = diffuse_offset.X;
+	record.DiffuseOffset[1] = diffuse_offset.Y;
+	record.DiffuseOffset[2] = diffuse_offset.Z;
+	record.Unused = 0.0f;
+}
+
 // Writes each group's world matrices, and with lit set, what its lighting adds to the group's first mesh.
 static bool Write_Instances(MeshClass * const * meshes, const int * counts, int group_count, bool lit, unsigned & offset)
 {
@@ -318,15 +334,6 @@ static bool Write_Instances(MeshClass * const * meshes, const int * counts, int 
 		LightEnvironmentClass * reference = lit ? meshes[first]->Get_Lighting_Environment() : nullptr;
 		for (int i=first;i<first+counts[group];++i)
 		{
-			InstanceRecord & record = records[i];
-			const Matrix3D & world = meshes[i]->Get_Transform();
-			for (int row=0;row<3;++row)
-			{
-				record.World[row][0] = world[row].X;
-				record.World[row][1] = world[row].Y;
-				record.World[row][2] = world[row].Z;
-				record.World[row][3] = world[row].W;
-			}
 			Vector3 ambient(0.0f, 0.0f, 0.0f);
 			Vector3 diffuse_offset(0.0f, 0.0f, 0.0f);
 			if (reference != nullptr)
@@ -338,14 +345,7 @@ static bool Write_Instances(MeshClass * const * meshes, const int * counts, int 
 					diffuse_offset = environment->Get_Light_Diffuse(0) - reference->Get_Light_Diffuse(0);
 				}
 			}
-			record.Ambient[0] = ambient.X;
-			record.Ambient[1] = ambient.Y;
-			record.Ambient[2] = ambient.Z;
-			record.White = 0xffffffff;
-			record.DiffuseOffset[0] = diffuse_offset.X;
-			record.DiffuseOffset[1] = diffuse_offset.Y;
-			record.DiffuseOffset[2] = diffuse_offset.Z;
-			record.Unused = 0.0f;
+			Set_Instance(records[i], meshes[i]->Get_Transform(), ambient, diffuse_offset);
 		}
 		first += counts[group];
 	}
@@ -591,14 +591,9 @@ bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pas
 	return true;
 }
 
-bool DX8InstancingClass::Are_Solid_Casters_Threaded()
-{
-	return SolidCasterMode >= SOLID_CASTERS_THREADED && Pass == PASS_SHADOW_DEPTH;
-}
-
 bool DX8InstancingClass::Is_Solid_Caster(MeshClass * mesh)
 {
-	if (SolidCasterMode == SOLID_CASTERS_OFF || Pass != PASS_SHADOW_DEPTH || DX8TextureCategoryClass::Is_Force_Multiply() || DX8RendererDebugger::Is_Enabled())
+	if (!SolidCastersAllowed || Pass != PASS_SHADOW_DEPTH || DX8TextureCategoryClass::Is_Force_Multiply() || DX8RendererDebugger::Is_Enabled())
 	{
 		return false;
 	}
@@ -741,6 +736,7 @@ bool DX8InstancingClass::Draw_Solid_Casters(const DX8SolidCasterStruct * casters
 		Rejections[REJECT_RESOURCE]++;
 		return false;
 	}
+	const Vector3 zero(0.0f, 0.0f, 0.0f);
 	int first = 0;
 	for (size_t group=0;group<groups.size();++group)
 	{
@@ -748,22 +744,7 @@ bool DX8InstancingClass::Draw_Solid_Casters(const DX8SolidCasterStruct * casters
 		first += groups[group].Count;
 		for (int i=groups[group].Head;i>=0;i=next[i])
 		{
-			const Matrix3D & world = casters[i].World;
-			for (int row=0;row<3;++row)
-			{
-				record->World[row][0] = world[row].X;
-				record->World[row][1] = world[row].Y;
-				record->World[row][2] = world[row].Z;
-				record->World[row][3] = world[row].W;
-			}
-			record->Ambient[0] = 0.0f;
-			record->Ambient[1] = 0.0f;
-			record->Ambient[2] = 0.0f;
-			record->White = 0xffffffff;
-			record->DiffuseOffset[0] = 0.0f;
-			record->DiffuseOffset[1] = 0.0f;
-			record->DiffuseOffset[2] = 0.0f;
-			record->Unused = 0.0f;
+			Set_Instance(*record, casters[i].World, zero, zero);
 			++record;
 		}
 	}
@@ -859,7 +840,6 @@ bool DX8InstancingClass::Allows_Category(const ShaderClass & shader, VertexMater
 bool DX8InstancingClass::Can_Share_Group(MeshClass * reference, MeshClass * mesh) { return true; }
 bool DX8InstancingClass::Draw_Groups(DX8PolygonRendererClass * const * renderers, const int * counts, int group_count, MeshClass * const * meshes, VertexMaterialClass * material, unsigned fvf) { return false; }
 bool DX8InstancingClass::Is_Solid_Caster(MeshClass * mesh) { return false; }
-bool DX8InstancingClass::Are_Solid_Casters_Threaded() { return false; }
 bool DX8InstancingClass::Draw_Solid_Casters(const DX8SolidCasterStruct * casters, int count) { return false; }
 
 #endif
