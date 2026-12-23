@@ -18,6 +18,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * The map editor has its own page, [WorldBuilder Qt](WorldBuilder-Qt.md).
 * The game uses more processor cores. Direct3D runs on a [thread of its own](dx9-Performance.md#threads), and particles, lights and model animation are split over several. The simulation is unchanged.
 * Unit models, the icons above units and the minimap blips take less processor time in large battles. They look the same as before.
+* A computer player that finds no room for a building no longer freezes the game for up to half a second every two seconds. It searches the same places in the same order, so matches play out the same.
 * `Low latency mode` costs less frame rate. The game now waits for the last picture just before it reads the mouse and keyboard, and runs the simulation in the meantime.
 * The game, WorldBuilder and W3DView can be built as [64-bit programs](WorldBuilder-Qt.md#64-bit-build) with the CMake option `RTS_BUILD_64BIT`, and so can the [Generals Online build](contraZH-Generals-Online.md#64-bit-build). The 64-bit game and WorldBuilder play sound through OpenAL Soft. The default stays 32-bit.
 * The 64-bit game reads its `.big` archives [in place](WorldBuilder-Qt.md#64-bit-build), which makes a first load from disk faster. All builds load DDS textures from archives with one copy less. A DDS file that ends too early now shows its missing part blank and no longer risks a crash.

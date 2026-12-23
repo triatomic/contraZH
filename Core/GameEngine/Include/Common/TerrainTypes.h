@@ -31,6 +31,7 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "Common/GameMemory.h"
+#include "Common/STLTypedefs.h"
 #include "Common/SubsystemInterface.h"
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
@@ -239,7 +240,7 @@ public:
 	virtual void reset() override { }
 	virtual void update() override { }
 
-	TerrainType *findTerrain( AsciiString name );		///< find terrain by name
+	TerrainType *findTerrain( const AsciiString& name );		///< find terrain by name
 	TerrainType *newTerrain( AsciiString name );			///< allocate a new terrain
 
 	/// get first terrain in list
@@ -251,6 +252,9 @@ public:
 protected:
 
 	TerrainType *m_terrainList;						///< list of available terrain types
+
+	typedef std::hash_map<AsciiString, TerrainType *, rts::hash<AsciiString>, rts::equal_to<AsciiString>/**/> TerrainTypeMap;
+	TerrainTypeMap m_terrainsByName;				///< the types in m_terrainList, by name
 
 };
 
