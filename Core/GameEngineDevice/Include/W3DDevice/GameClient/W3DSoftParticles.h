@@ -83,7 +83,7 @@ public:
 	/// Whether cyclone meshes get the cyclone shader at all, loading it on first ask.
 	Bool cycloneEnabled();
 
-	/// The effect data is a flame's FlameShaderTuning, a beam's or mesh's BeamShaderTuning, with EFFECT_DISRUPT the draw's DisruptionShaderInfo, with EFFECT_TORNADO the mesh's TornadoShaderDraw or with EFFECT_CYCLONE the mesh's CycloneShaderDraw, and null takes GameData.ini's. EFFECT_SMUDGE takes none.
+	/// The effect data is a flame's FlameShaderTuning, a beam's or mesh's BeamShaderTuning, an electric particle's ElectricStyle as a Real, with EFFECT_DISRUPT the draw's DisruptionShaderInfo, with EFFECT_TORNADO the mesh's TornadoShaderDraw or with EFFECT_CYCLONE the mesh's CycloneShaderDraw, and null takes GameData.ini's. EFFECT_SMUDGE takes none.
 	virtual bool Begin(const ShaderClass &shader, unsigned effects, const void *effectData) override;
 	virtual void End() override;
 	virtual bool Next_Pass() override;
@@ -92,14 +92,25 @@ public:
 	void ReleaseResources();	///< drops the shaders and textures before a device reset; the next draw makes them again
 
 private:
+	/// The pixel shaders of one ElectricStyle, 0 where the card cannot run them.
+	struct ElectricShaders
+	{
+		DWORD depth;
+		DWORD height;
+		DWORD plain;
+		DWORD terrain;
+	};
+
 	Bool loadShaders();
 	void createNoise();
 	void createGrain();
+	void createBolts();
 	Vector4 setClipConstants(Real width, Real height);
 	void setWorldConstants(Int firstRegister);
 	Bool bindSceneDepth(DWORD shader);
 	Bool bindTerrainHeight(DWORD shader);
 	void bindFlame(const FlameShaderTuning &tuning, Bool beam, Bool mesh);
+	const ElectricShaders &pickElectricShaders(Real style) const;
 	void bindElectric(const BeamShaderTuning &tuning, Bool beam, Bool mesh);
 	void bindLaser(const BeamShaderTuning &tuning);
 	void bindCryo(const BeamShaderTuning &tuning, Bool beam);
@@ -118,10 +129,7 @@ private:
 	DWORD m_flameHeightShader;
 	DWORD m_flameShader;
 	DWORD m_flameTerrainShader;
-	DWORD m_electricDepthShader;
-	DWORD m_electricHeightShader;
-	DWORD m_electricShader;
-	DWORD m_electricTerrainShader;
+	ElectricShaders m_electricShaders[4];	///< one per ElectricStyle
 	DWORD m_laserDepthShader;
 	DWORD m_laserHeightShader;
 	DWORD m_laserShader;
@@ -139,6 +147,7 @@ private:
 	DWORD m_cycloneVertexShader;
 	DWORD m_cyclonePixelShader;
 	IDirect3DTexture8 *m_noise;
+	IDirect3DTexture8 *m_bolts;	///< tiling forked lightning for the electric styles but Classic
 	IDirect3DTexture8 *m_grain;	///< the tornado's film grain, an unrelated value a texel
 	IDirect3DTexture8 *m_sceneCopy;
 	Bool m_loaded;

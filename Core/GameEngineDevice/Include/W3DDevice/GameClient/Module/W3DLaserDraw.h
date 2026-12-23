@@ -59,6 +59,7 @@ struct BeamShaderTuning
 	Real electricJitter;			///< how far the texture jumps each crackle, in texture widths
 	Real electricFlicker;			///< brightness swing as a fraction, 0 for steady
 	Real electricRate;				///< crackles per second, 0 freezes the arcs
+	Real electricStyle;				///< an ElectricStyle, how the arcs look
 	RGBColor cryoTint;				///< the ice colour the beam's colour is pulled toward
 	Real cryoTintStrength;		///< how far the beam's colour moves to the tint, 0 to 1
 	Real cryoCore;						///< brightness of the blue-white core, 0 for none

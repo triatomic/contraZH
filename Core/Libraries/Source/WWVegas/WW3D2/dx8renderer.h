@@ -45,7 +45,10 @@
 #include "WW3D2/shader.h"
 #include "dx8wrapper.h"
 #include "WW3D2/meshmatdesc.h"
+#include <vector>
 
+struct DX8SolidCasterStruct;
+class RenderInfoClass;
 class IndexBufferClass;
 class VertexBufferClass;
 class DX8RenderTypeArrayClass;
@@ -126,6 +129,7 @@ public:
 
 	// Force multiply blend on all objects inserted from now on. (Doesn't affect the objects that are already in the lists)
 	static void						SetForceMultiply(bool multiply) { m_gForceMultiply=multiply; }
+	static bool						Is_Force_Multiply() { return m_gForceMultiply; }
 
 };
 
@@ -417,6 +421,11 @@ public:
 	void						Set_Camera(CameraClass* cam) { camera=cam; }
 	CameraClass *			Peek_Camera()	{ return camera; }
 	void						Add_To_Render_List(DecalMeshClass * decalmesh);
+
+	// Shadow casters that need no textures wait in a list of their own. Add returns false for a mesh that has to queue its pieces.
+	bool						Add_Solid_Caster(MeshClass * mesh);
+	void						Add_Solid_Casters(const std::vector<DX8SolidCasterStruct>& casters);
+	void						Flush_Solid_Casters(RenderInfoClass& rinfo);
 
 	// Enable or disable lighting on all objects inserted from now on. (Doesn't affect the objects that are already in the lists)
 	void						Enable_Lighting(bool enable) { enable_lighting=enable; }

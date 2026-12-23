@@ -155,6 +155,8 @@ public:
 	void								Set_Instanced_Fragment(int index) { InstancedFragment = index; }
 	int								Get_Instanced_Fragment() const { return InstancedFragment; }
 
+	bool								Has_Decals() const { return DecalMesh != nullptr; }
+
 	// Do old .w3d mesh files get fog turned on or off?
 	static bool						Legacy_Meshes_Fogged;
 

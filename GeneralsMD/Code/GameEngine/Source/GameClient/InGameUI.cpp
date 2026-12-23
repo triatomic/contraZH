@@ -202,15 +202,7 @@ enum
 	QUEUE_BAR_VEHICLE,
 	QUEUE_BAR_AIRCRAFT,
 	QUEUE_BAR_SUPPORT,
-	QUEUE_BAR_BUTTON_COUNT
-};
-
-static const char *const TheQueueBarButtons[ QUEUE_BAR_BUTTON_COUNT ] =
-{
-	"ControlBar.wnd:ButtonQueueBarInfantry",
-	"ControlBar.wnd:ButtonQueueBarVehicle",
-	"ControlBar.wnd:ButtonQueueBarAircraft",
-	"ControlBar.wnd:ButtonQueueBarSupport",
+	QUEUE_BAR_BUTTON_COUNT = MAX_IDLE_TRACKER_BUTTONS
 };
 
 static std::vector<ObjectID> s_queueBarIdle[ QUEUE_BAR_BUTTON_COUNT ];
@@ -225,17 +217,6 @@ struct QueueBarIdleRecord
 static std::map<ObjectID, QueueBarIdleRecord> s_queueBarIdleSince;
 // a unit shows once it has been idle this long, so a pause between targets does not count
 static const UnsignedInt QUEUE_BAR_IDLE_GRACE_FRAMES = LOGICFRAMES_PER_SECOND * 2;
-
-// ------------------------------------------------------------------------------------------------
-static NameKeyType queueBarButtonKey( Int index )
-{
-	static NameKeyType keys[ QUEUE_BAR_BUTTON_COUNT ] = { NAMEKEY_INVALID, NAMEKEY_INVALID, NAMEKEY_INVALID, NAMEKEY_INVALID };
-	if( keys[ index ] == NAMEKEY_INVALID )
-	{
-		keys[ index ] = TheNameKeyGenerator->nameToKey( TheQueueBarButtons[ index ] );
-	}
-	return keys[ index ];
-}
 
 // ------------------------------------------------------------------------------------------------
 static void collectIdleUnit( Object *obj, void *userData )
@@ -314,50 +295,9 @@ static void resetQueueBar()
 }
 
 // ------------------------------------------------------------------------------------------------
-static void setQueueBarCount( GameWindow *button, size_t idle )
-{
-	if( !BitIsSet( button->winGetStatus(), WIN_STATUS_COUNT_FOOTER ) )
-	{
-		static NameKeyType commandButtonKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:ButtonCommand01" );
-
-		// a button fresh from the layout takes the command group row's count font and colours
-		button->winSetStatus( WIN_STATUS_COUNT_FOOTER );
-		GameWindow *commandButton = TheWindowManager->winGetWindowFromId( nullptr, commandButtonKey );
-		if( commandButton != nullptr )
-		{
-			GameFont *font = commandButton->winGetFont();
-			if( font != nullptr )
-			{
-				button->winSetFont( font );
-			}
-			button->winSetEnabledTextColors( commandButton->winGetEnabledTextColor(), commandButton->winGetEnabledTextBorderColor() );
-			button->winSetHiliteTextColors( commandButton->winGetHiliteTextColor(), commandButton->winGetHiliteTextBorderColor() );
-			button->winSetDisabledTextColors( commandButton->winGetDisabledTextColor(), commandButton->winGetDisabledTextBorderColor() );
-		}
-	}
-
-	UnicodeString count;
-	if( idle > 0 && idle <= MAX_CAMEO_COUNT_BADGE )
-	{
-		count.format( L"%d", (Int)idle );
-	}
-	if( count != button->winGetText() )
-	{
-		GadgetButtonSetText( button, count );
-	}
-}
-
-// ------------------------------------------------------------------------------------------------
 static void updateQueueBar()
 {
-	static NameKeyType parentKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:QueueBarParent" );
 	static NameKeyType controlBarKey = TheNameKeyGenerator->nameToKey( "ControlBar.wnd:ControlBarParent" );
-
-	GameWindow *parent = TheWindowManager->winGetWindowFromId( nullptr, parentKey );
-	if( parent == nullptr )
-	{
-		return;
-	}
 
 	Player *player = nullptr;
 	Bool track = TheGlobalData->m_queueBar && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame();
@@ -400,30 +340,18 @@ static void updateQueueBar()
 		resetQueueBar();
 	}
 
-	Bool anyIdle = FALSE;
-	for( Int i = 0; i < QUEUE_BAR_BUTTON_COUNT; ++i )
+	if( !show )
 	{
-		Bool hide = s_queueBarIdle[ i ].empty();
-		if( !hide )
-		{
-			anyIdle = TRUE;
-		}
-		GameWindow *button = TheWindowManager->winGetWindowFromId( parent, queueBarButtonKey( i ) );
-		if( button != nullptr && button->winIsHidden() != hide )
-		{
-			button->winHide( hide );
-		}
-		if( button != nullptr )
-		{
-			setQueueBarCount( button, s_queueBarIdle[ i ].size() );
-		}
+		TheControlBar->updateIdleTracker( nullptr, 0 );
+		return;
 	}
 
-	Bool hideParent = !show || !anyIdle;
-	if( parent->winIsHidden() != hideParent )
+	Int counts[ QUEUE_BAR_BUTTON_COUNT ];
+	for( Int i = 0; i < QUEUE_BAR_BUTTON_COUNT; ++i )
 	{
-		parent->winHide( hideParent );
+		counts[ i ] = (Int)s_queueBarIdle[ i ].size();
 	}
+	TheControlBar->updateIdleTracker( counts, TheInGameUI->getIdleTrackerRight() );
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -7215,6 +7143,11 @@ void InGameUI::postDraw()
 //	Int superweaponCount = 0;
 		Int startX = (Int)(m_superweaponPosition.x * TheDisplay->getWidth());
 		Int startY = (Int)(m_superweaponPosition.y * TheDisplay->getHeight());
+		const Int idleTrackerBottom = TheControlBar ? TheControlBar->getIdleTrackerBottom() : 0;
+		if( idleTrackerBottom > 0 )
+		{
+			startY = max( startY, idleTrackerBottom + COMMAND_GROUP_SCREEN_MARGIN );
+		}
 
 		Int bottomMargin = (Int)( (Real)TheTacticalView->getHeight() * 0.82f );
 
@@ -11174,20 +11107,16 @@ WindowMsgHandledType QueueBarSystem( GameWindow *window, UnsignedInt msg,
 			GameWindow *control = (GameWindow *)mData1;
 			if( control != nullptr )
 			{
-				Int id = control->winGetWindowId();
-				for( Int i = 0; i < QUEUE_BAR_BUTTON_COUNT; ++i )
+				const Int slot = (Int)(size_t)GadgetButtonGetData( control ) - 1;
+				if( slot >= 0 && slot < QUEUE_BAR_BUTTON_COUNT )
 				{
-					if( id == queueBarButtonKey( i ) )
+					if( TheKeyboard != nullptr && ( TheKeyboard->getModifierFlags() & KEY_STATE_SHIFT ) )
 					{
-						if( TheKeyboard != nullptr && ( TheKeyboard->getModifierFlags() & KEY_STATE_SHIFT ) )
-						{
-							selectAllIdleUnits( i );
-						}
-						else
-						{
-							selectNextIdleUnit( i );
-						}
-						break;
+						selectAllIdleUnits( slot );
+					}
+					else
+					{
+						selectNextIdleUnit( slot );
 					}
 				}
 			}
@@ -11376,6 +11305,31 @@ Int InGameUI::getHudAnchorBottom() const
 		bottom = max(bottom, getHudStringBottom(m_systemTimeString));
 	}
 	return bottom;
+}
+
+Int InGameUI::getIdleTrackerRight() const
+{
+	// the measured width holds for one font size
+	static Int measuredPointSize = 0;
+	static Int timeWidth = 0;
+	const Int pointSize = TheGlobalLanguageData->adjustFontSize( m_superweaponNormalPointSize );
+	if( pointSize != measuredPointSize )
+	{
+		DisplayString *time = TheDisplayStringManager->newDisplayString();
+		time->setFont( TheFontLibrary->getFont( m_superweaponNormalFont, pointSize, m_superweaponNormalBold ) );
+		time->setText( L"0:00" );
+		timeWidth = time->getWidth();
+		TheDisplayStringManager->freeDisplayString( time );
+		measuredPointSize = pointSize;
+	}
+
+	Int right = (Int)( m_superweaponPosition.x * TheDisplay->getWidth() ) + timeWidth;
+	if( m_gameTimePointSize > 0 && isAtHudAnchorPos( m_gameTimePosition ) )
+	{
+		const Int clockWidth = m_gameTimeString->getWidth() + m_gameTimeFrameString->getWidth();
+		right = min( right, (Int)TheDisplay->getWidth() - kHudAnchorX - clockWidth - kHudGapPx );
+	}
+	return right;
 }
 
 void InGameUI::drawGameTime()

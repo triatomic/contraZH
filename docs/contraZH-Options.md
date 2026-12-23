@@ -92,10 +92,13 @@ while placing it. A solid ring marks its widest anti-ground weapon and a paler d
 widest anti-air weapon. Wall pieces get their rings each. The D3D9 build draws the rings with the
 same shader as `SelectionCircle`, on cards with `ps_2_a`. Other builds and cards draw one ring at
 the wider of the two ranges.)
-* `QueueBar = No` - (Yes shows up to four buttons at the top right in game: infantry, vehicles,
-aircraft and support units. A button shows while the player has an idle unit of that kind, with the
-number of them at its bottom centre in the font and colours of the command group row's count. Clicking it
-selects one idle unit and centres the camera on it, and clicking again steps to the next. `Shift` +
+* `QueueBar = No` - (Yes shows a box at the top right in game with up to four cells: infantry,
+vehicles, aircraft and support units. The box has the frame, cell size and gold counts of the build
+queue bar, and its icons take the colours of the player's faction. The `Classic` interface style has
+no frame art, so the cells sit on a plain dark backing there. A cell shows while the player has an
+idle unit of that kind, and the box shrinks to the cells that show. Superweapon timers start below
+the box's place, whether or not it shows, and the box ends left of the match clock at every clock
+size. Clicking a cell selects one idle unit and centres the camera on it, and clicking again steps to the next. `Shift` +
 click selects every idle unit of that kind without moving the camera. Support units are those with
 `IGNORES_SELECT_ALL`, such as radar vans, listening outposts and sentry drones; they show under
 Support only. Dozers, workers, supply gatherers, units off the map and units inside a transport or
@@ -148,11 +151,10 @@ greyscale ring with alpha).
 * `DisplayDecal` needs the `.tga` named by `DecalTexture`; there is no default.
 * The `DefensesRangeCircle` checkbox needs `CheckDefensesRangeCircle` in `OptionsMenu.wnd`.
 * The `VeterancyLevel` checkbox needs `CheckVeterancyLevel` in `OptionsMenu.wnd`.
-* `QueueBar` needs mod-side windows in `ControlBar.wnd`: a second top-level window `QueueBarParent`
-(hidden, `SYSTEMCALLBACK = "QueueBarSystem"`) holding the push buttons `ButtonQueueBarInfantry`,
-`ButtonQueueBarVehicle`, `ButtonQueueBarAircraft` and `ButtonQueueBarSupport`. The layout sets their
-place, images and tooltips. The count is drawn bottom centre inside each button, so the button
-image should leave about a fifth of its height free under the icon.
+* `QueueBar` needs the mapped images `IdleTracker<Side><Kind>`, where the side is `America`, `China`
+or `GLA` and the kind is `Infantry`, `Vehicle`, `Aircraft` or `Support`. A missing one falls back to
+`QueueBar<Kind>`. The tooltips are the `TOOLTIP:QueueBar<Kind>` strings. The game builds the box
+itself, so the `QueueBarParent` windows in `ControlBar.wnd` are no longer used and must stay hidden.
 Its checkbox needs `CheckQueueBar` in `OptionsMenu.wnd`.
 
 ### Recommended detail level

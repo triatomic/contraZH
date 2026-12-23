@@ -38,6 +38,8 @@
 #include "GameClient/View.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/light.h"
+#include "WW3D2/dx8instancing.h"
+#include "WW3D2/dx8renderer.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/hlod.h"
 #include "WW3D2/mesh.h"
@@ -178,6 +180,7 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 	{
 		std::vector<ShadowMapCaster> casters;
 		std::vector<Bool> tested;	// false for a caster that only the main thread may test
+		std::vector<DX8SolidCasterStruct> solidCasters;
 		W3DShadowMap::CasterStats stats;
 	};
 	enum { BATCH_SIZE = 32 };
@@ -196,6 +199,7 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 			Batch &batch = batches[i];
 			batch.casters.clear();
 			batch.tested.clear();
+			batch.solidCasters.clear();
 			memset(&batch.stats, 0, sizeof(batch.stats));
 			for (Int j = i * BATCH_SIZE; j < min((i + 1) * (Int)BATCH_SIZE, count); ++j)
 			{
@@ -210,12 +214,13 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 				{
 					continue;
 				}
+				if (caster.object->Class_ID() == RenderObjClass::CLASSID_HLOD && ((HLodClass *)caster.object)->Is_Animation_Thread_Safe() &&
+					!((HLodClass *)caster.object)->Prepare_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo, &batch.solidCasters))
+				{
+					continue;
+				}
 				batch.casters.push_back(caster);
 				batch.tested.push_back(TRUE);
-				if (caster.object->Class_ID() == RenderObjClass::CLASSID_HLOD && ((HLodClass *)caster.object)->Is_Animation_Thread_Safe())
-				{
-					((HLodClass *)caster.object)->Prepare_View(HLodClass::PREPARED_VIEW_SHADOW, rinfo);
-				}
 			}
 		}
 	}, 1);
@@ -225,6 +230,7 @@ Int RenderShadowMapCasters(Int count, const std::function<ShadowMapCaster (Int)>
 	for (Int i = 0; i < batchCount; ++i)
 	{
 		Batch &batch = batches[i];
+		TheDX8MeshRenderer.Add_Solid_Casters(batch.solidCasters);
 		for (size_t j = 0; j < batch.casters.size(); ++j)
 		{
 			const ShadowMapCaster &caster = batch.casters[j];

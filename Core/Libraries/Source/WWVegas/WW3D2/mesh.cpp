@@ -515,6 +515,10 @@ void MeshClass::Render(RenderInfoClass & rinfo, bool in_view)
 				WWASSERT(!Model->PolygonRendererList.Is_Empty());
 			}
 
+			if (TheDX8MeshRenderer.Add_Solid_Caster(this)) {
+				return;
+			}
+
 			/*
 			** Plug in lighting
 			*/

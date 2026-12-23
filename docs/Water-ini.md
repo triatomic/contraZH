@@ -87,9 +87,11 @@ keeps the water as bright as it was. 0 leaves the colour keys alone. Shader mode
 dark water texture darkens the water and a light one lightens it. A texture of average brightness
 0.625 changes nothing. Scaled by `ShaderWaterTextureTint`. Shader model 3 only.)
 * `ShaderWaterCrestGlow = 0.35` - (How much of the shallow colour shows in the tall crests, as light
-passing through them. 0 turns it off. Shader model 3 only.)
-* `ShaderWaterWhitecaps = 0.9` - (Foam on the highest crests of water more than 6 units deep. 0 turns
-it off, 1 suits a rough sea. Shader model 3 only.)
+passing through them. They glow most where the sun shines through them towards the camera. 0 turns it
+off. Shader model 3 only.)
+* `ShaderWaterWhitecaps = 0.9` - (Foam on the highest crests of water more than 6 units deep. It
+trails down the back of the wave and lightens the water around it. 0 turns it off, 1 suits a rough sea.
+Shader model 3 only.)
 * `ShaderWaterFoamDepth = 2` - (Depth where shore foam fades out. 0 turns foam off, crest foam
 included. Pier walls, jetties and cliffs rising out of deep water gather foam within 15 world units.)
 * `ShaderWaterShoreFoamDepth = 3.0` - (Sets where the shoreline foam lines start. They fade in from

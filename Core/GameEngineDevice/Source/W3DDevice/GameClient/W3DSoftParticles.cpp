@@ -104,9 +104,19 @@ static const Real GLITCH_SCREEN_LINES = 1080.0f;
 static const Int SOFT_STAGE = 1;
 static const Int NOISE_STAGE = 2;
 static const Int SCENE_STAGE = 3;
+static const Int BOLT_STAGE = 3;
 
 static const Int NOISE_SIZE = 64;
 static const Int GRAIN_SIZE = 256;
+
+// The bolt texture holds the closeness to its strokes, which falls to nothing this many texels away.
+static const Int BOLT_SIZE = 256;
+static const Real BOLT_REACH = 11.0f;
+static const Real BOLT_SEGMENT_LENGTH = 5.0f;
+static const Int MAX_BOLT_SEGMENTS = 64;
+static const Int BOLT_COUNT = 5;
+static const Int BOLT_FORKS = 5;
+static const UnsignedInt BOLT_SEED = 98;	// chosen for bolts that fill the tile evenly
 
 // The film grain jumps to a new place this many times a second, as film runs.
 static const Int GRAIN_STEPS_PER_SECOND = 24;
@@ -118,10 +128,6 @@ W3DSoftParticles::W3DSoftParticles()
 	  m_flameHeightShader(0),
 	  m_flameShader(0),
 	  m_flameTerrainShader(0),
-	  m_electricDepthShader(0),
-	  m_electricHeightShader(0),
-	  m_electricShader(0),
-	  m_electricTerrainShader(0),
 	  m_laserDepthShader(0),
 	  m_laserHeightShader(0),
 	  m_laserShader(0),
@@ -138,6 +144,7 @@ W3DSoftParticles::W3DSoftParticles()
 	  m_cycloneVertexShader(0),
 	  m_cyclonePixelShader(0),
 	  m_noise(nullptr),
+	  m_bolts(nullptr),
 	  m_grain(nullptr),
 	  m_sceneCopy(nullptr),
 	  m_loaded(FALSE),
@@ -147,6 +154,8 @@ W3DSoftParticles::W3DSoftParticles()
 	  m_tornadoPass(0),
 	  m_tornadoSwirlFacing(0.0f)
 {
+	static_assert(ARRAY_SIZE(m_electricShaders) == ELECTRIC_STYLE_COUNT, "Incorrect array size");
+	memset(m_electricShaders, 0, sizeof(m_electricShaders));
 	m_disruptionShaders[0] = 0;
 	m_disruptionShaders[1] = 0;
 	m_disruptionShaders[2] = 0;
@@ -187,10 +196,13 @@ void W3DSoftParticles::ReleaseResources()
 		DX8_DELETE_PIXEL_SHADER(device, m_flameHeightShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_flameShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_flameTerrainShader);
-		DX8_DELETE_PIXEL_SHADER(device, m_electricDepthShader);
-		DX8_DELETE_PIXEL_SHADER(device, m_electricHeightShader);
-		DX8_DELETE_PIXEL_SHADER(device, m_electricShader);
-		DX8_DELETE_PIXEL_SHADER(device, m_electricTerrainShader);
+		for (Int style = 0; style < ELECTRIC_STYLE_COUNT; style++)
+		{
+			DX8_DELETE_PIXEL_SHADER(device, m_electricShaders[style].depth);
+			DX8_DELETE_PIXEL_SHADER(device, m_electricShaders[style].height);
+			DX8_DELETE_PIXEL_SHADER(device, m_electricShaders[style].plain);
+			DX8_DELETE_PIXEL_SHADER(device, m_electricShaders[style].terrain);
+		}
 		DX8_DELETE_PIXEL_SHADER(device, m_laserDepthShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_laserHeightShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_laserShader);
@@ -216,10 +228,7 @@ void W3DSoftParticles::ReleaseResources()
 	m_flameHeightShader = 0;
 	m_flameShader = 0;
 	m_flameTerrainShader = 0;
-	m_electricDepthShader = 0;
-	m_electricHeightShader = 0;
-	m_electricShader = 0;
-	m_electricTerrainShader = 0;
+	memset(m_electricShaders, 0, sizeof(m_electricShaders));
 	m_laserDepthShader = 0;
 	m_laserHeightShader = 0;
 	m_laserShader = 0;
@@ -245,6 +254,11 @@ void W3DSoftParticles::ReleaseResources()
 	{
 		m_noise->Release();
 		m_noise = nullptr;
+	}
+	if (m_bolts != nullptr)
+	{
+		m_bolts->Release();
+		m_bolts = nullptr;
 	}
 	if (m_grain != nullptr)
 	{
@@ -288,7 +302,7 @@ Bool W3DSoftParticles::electricEnabled()
 		return FALSE;
 	}
 	loadShaders();
-	return m_electricShader != 0 && m_noise != nullptr;
+	return m_electricShaders[ELECTRIC_STYLE_CLASSIC].plain != 0 && m_noise != nullptr;
 }
 
 Bool W3DSoftParticles::laserEnabled()
@@ -399,10 +413,21 @@ Bool W3DSoftParticles::loadShaders()
 			}
 			if (ElectricShaderMode != 0)
 			{
-				Load_Pixel_Shader("shaders\\softparticleelectricdepth.pso", m_electricDepthShader);
-				Load_Pixel_Shader("shaders\\softparticleelectricheight.pso", m_electricHeightShader);
-				Load_Pixel_Shader("shaders\\particleelectric.pso", m_electricShader);
-				Load_Pixel_Shader("shaders\\particleelectricterrain.pso", m_electricTerrainShader);
+				static const char *const styleFiles[] = { "electric", "forked", "subtle", "storm" };
+				static_assert(ARRAY_SIZE(styleFiles) == ELECTRIC_STYLE_COUNT, "Incorrect array size");
+				for (Int style = 0; style < ELECTRIC_STYLE_COUNT; style++)
+				{
+					AsciiString path;
+					path.format("shaders\\softparticle%sdepth.pso", styleFiles[style]);
+					Load_Pixel_Shader(path.str(), m_electricShaders[style].depth);
+					path.format("shaders\\softparticle%sheight.pso", styleFiles[style]);
+					Load_Pixel_Shader(path.str(), m_electricShaders[style].height);
+					path.format("shaders\\particle%s.pso", styleFiles[style]);
+					Load_Pixel_Shader(path.str(), m_electricShaders[style].plain);
+					path.format("shaders\\particle%sterrain.pso", styleFiles[style]);
+					Load_Pixel_Shader(path.str(), m_electricShaders[style].terrain);
+				}
+				createBolts();
 			}
 			if (LaserShaderMode != 0)
 			{
@@ -450,7 +475,7 @@ Bool W3DSoftParticles::loadShaders()
 			}
 		}
 	}
-	return m_depthShader != 0 || m_heightShader != 0 || m_flameShader != 0 || m_electricShader != 0 || m_laserShader != 0 ||
+	return m_depthShader != 0 || m_heightShader != 0 || m_flameShader != 0 || m_electricShaders[ELECTRIC_STYLE_CLASSIC].plain != 0 || m_laserShader != 0 ||
 		m_cryoShader != 0 || m_cryoBeamShader != 0;
 #else
 	return FALSE;
@@ -564,6 +589,143 @@ void W3DSoftParticles::createGrain()
 
 	lockable->UnlockRect(0);
 	DX8Wrapper::_Upload_Lockable_Texture(m_grain);
+#endif
+}
+
+struct BoltTexel
+{
+	Real main;			// closeness to a main bolt, 1 on it
+	Real fork;			// closeness to a side fork
+	Real strength;	// how strong the nearest strokes are
+};
+
+// The next value of a fixed sequence, so every launch makes the same bolts.
+static Real Next_Bolt_Random(UnsignedInt &seed, Real low, Real high)
+{
+	seed = seed * 1664525u + 1013904223u;
+	return low + (high - low) * ((seed >> 16) / 65535.0f);
+}
+
+// Splits a straight stroke in half again and again, pushing each middle point aside. Returns the number of segments.
+static Int Grow_Bolt(Vector2 *points, const Vector2 &start, Real angle, Real length, UnsignedInt &seed)
+{
+	const Real roughness = 0.25f;
+	Int segments = 1;
+	while (segments < MAX_BOLT_SEGMENTS && length > segments * BOLT_SEGMENT_LENGTH)
+	{
+		segments *= 2;
+	}
+
+	points[0] = start;
+	points[segments] = start + Vector2(cosf(angle), sinf(angle)) * length;
+	for (Int step = segments; step > 1; step /= 2)
+	{
+		for (Int i = 0; i < segments; i += step)
+		{
+			const Vector2 along = points[i + step] - points[i];
+			const Real push = Next_Bolt_Random(seed, -roughness, roughness);
+			points[i + step / 2] = points[i] + along * 0.5f + Vector2(-along.Y, along.X) * push;
+		}
+	}
+	return segments;
+}
+
+// The strength runs from the stroke's start to its end. The texture tiles, so a stroke leaving one side comes back on the other.
+static void Draw_Bolt(BoltTexel *texels, const Vector2 *points, Int segments, Bool fork, Real startStrength, Real endStrength)
+{
+	for (Int i = 0; i < segments; i++)
+	{
+		const Vector2 &a = points[i];
+		const Vector2 &b = points[i + 1];
+		const Vector2 along = b - a;
+		const Real lengthSquared = max(along.Length2(), 0.0001f);
+		const Real strength = startStrength + (endStrength - startStrength) * (i + 0.5f) / segments;
+		const Int x1 = (Int)floorf(max(a.X, b.X) + BOLT_REACH);
+		const Int y1 = (Int)floorf(max(a.Y, b.Y) + BOLT_REACH);
+		for (Int y = (Int)ceilf(min(a.Y, b.Y) - BOLT_REACH); y <= y1; y++)
+		{
+			for (Int x = (Int)ceilf(min(a.X, b.X) - BOLT_REACH); x <= x1; x++)
+			{
+				const Vector2 offset = Vector2((Real)x, (Real)y) - a;
+				const Real t = clamp(0.0f, Vector2::Dot_Product(offset, along) / lengthSquared, 1.0f);
+				const Real closeness = 1.0f - (offset - along * t).Length() / BOLT_REACH;
+				if (closeness > 0.0f)
+				{
+					BoltTexel &texel = texels[(y & (BOLT_SIZE - 1)) * BOLT_SIZE + (x & (BOLT_SIZE - 1))];
+					Real &nearest = fork ? texel.fork : texel.main;
+					nearest = max(nearest, closeness);
+					texel.strength = max(texel.strength, strength * min(closeness * 1.6f, 1.0f));
+				}
+			}
+		}
+	}
+}
+
+// Forked lightning that tiles, one BoltTexel value per colour channel.
+void W3DSoftParticles::createBolts()
+{
+#if defined(BUILD_WITH_D3D9)
+	m_bolts = DX8Wrapper::_Create_DX8_Texture(BOLT_SIZE, BOLT_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	if (m_bolts == nullptr)
+	{
+		return;
+	}
+
+	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(m_bolts);
+	D3DLOCKED_RECT locked;
+	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
+	{
+		m_bolts->Release();
+		m_bolts = nullptr;
+		return;
+	}
+
+	const BoltTexel empty = { 0.0f, 0.0f, 0.0f };
+	std::vector<BoltTexel> texels(BOLT_SIZE * BOLT_SIZE, empty);
+	Vector2 bolt[MAX_BOLT_SEGMENTS + 1];
+	Vector2 fork[MAX_BOLT_SEGMENTS + 1];
+	Vector2 twig[MAX_BOLT_SEGMENTS + 1];
+	UnsignedInt seed = BOLT_SEED;
+	for (Int i = 0; i < BOLT_COUNT; i++)
+	{
+		Vector2 start;
+		start.X = Next_Bolt_Random(seed, 0.0f, (Real)BOLT_SIZE);
+		start.Y = Next_Bolt_Random(seed, 0.0f, (Real)BOLT_SIZE);
+
+		// Turned by the golden angle each time, so the bolts head all ways.
+		const Real angle = i * 2.4f + Next_Bolt_Random(seed, -0.4f, 0.4f);
+		const Real length = BOLT_SIZE * Next_Bolt_Random(seed, 0.65f, 0.95f);
+		const Int segments = Grow_Bolt(bolt, start, angle, length, seed);
+		Draw_Bolt(&texels[0], bolt, segments, FALSE, 1.0f, 0.45f);
+
+		for (Int j = 0; j < BOLT_FORKS; j++)
+		{
+			const Real share = Next_Bolt_Random(seed, 0.12f, 0.95f);
+			const Real side = (Next_Bolt_Random(seed, 0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;
+			const Real forkAngle = angle + side * Next_Bolt_Random(seed, 0.45f, 0.95f);
+			const Real forkLength = length * Next_Bolt_Random(seed, 0.16f, 0.36f) * (1.0f - share * 0.5f);
+			const Int forkSegments = Grow_Bolt(fork, bolt[(Int)(share * segments)], forkAngle, forkLength, seed);
+			Draw_Bolt(&texels[0], fork, forkSegments, TRUE, 0.7f, 0.15f);
+
+			const Real twigSide = (Next_Bolt_Random(seed, 0.0f, 1.0f) < 0.5f) ? -1.0f : 1.0f;
+			const Int twigSegments = Grow_Bolt(twig, fork[forkSegments / 2], forkAngle + twigSide * 0.7f, forkLength * 0.45f, seed);
+			Draw_Bolt(&texels[0], twig, twigSegments, TRUE, 0.4f, 0.1f);
+		}
+	}
+
+	for (Int y = 0; y < BOLT_SIZE; y++)
+	{
+		UnsignedInt *row = (UnsignedInt *)((UnsignedByte *)locked.pBits + y * locked.Pitch);
+		for (Int x = 0; x < BOLT_SIZE; x++)
+		{
+			const BoltTexel &texel = texels[y * BOLT_SIZE + x];
+			row[x] = 0xff000000u | ((UnsignedInt)(texel.main * 255.0f + 0.5f) << 16) | ((UnsignedInt)(texel.fork * 255.0f + 0.5f) << 8) |
+				(UnsignedInt)(texel.strength * 255.0f + 0.5f);
+		}
+	}
+
+	lockable->UnlockRect(0);
+	DX8Wrapper::_Upload_Lockable_Texture(m_bolts);
 #endif
 }
 
@@ -690,14 +852,19 @@ static Real Noise_Rise(Real tilesPerSecond)
 	return (Real)fmod(WW3D::Get_Sync_Time() / 1000.0 * tilesPerSecond, 10.0);
 }
 
+static void Bind_Tiling(Int stage, IDirect3DTexture8 *texture)
+{
+	DX8Wrapper::_Get_D3D_Device8()->SetTexture(stage, texture);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+}
+
 static void Bind_Noise(IDirect3DTexture8 *noise)
 {
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(NOISE_STAGE, noise);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Bind_Tiling(NOISE_STAGE, noise);
 }
 
 // The sprite's camera-space position reaches the pixel shader as TEXCOORD1.
@@ -752,23 +919,35 @@ void W3DSoftParticles::bindFlame(const FlameShaderTuning &tuning, Bool beam, Boo
 	Bind_Noise(m_noise);
 }
 
+// A card without shader model 2.0a draws every style as Classic.
+const W3DSoftParticles::ElectricShaders &W3DSoftParticles::pickElectricShaders(Real style) const
+{
+	const ElectricShaders &shaders = m_electricShaders[clamp(0, (Int)style, ELECTRIC_STYLE_COUNT - 1)];
+	return (shaders.plain != 0 && m_bolts != nullptr) ? shaders : m_electricShaders[ELECTRIC_STYLE_CLASSIC];
+}
+
 // The field jumps to a fresh spot ElectricRate times a second, so arcs crackle rather than drift.
 void W3DSoftParticles::bindElectric(const BeamShaderTuning &tuning, Bool beam, Bool mesh)
 {
 	const Real rate = tuning.electricRate;
-	const Int jump = (rate > 0.0f) ? (Int)fmod(WW3D::Get_Sync_Time() / 1000.0 * rate, 65536.0) : 0;
+	const double crackles = (rate > 0.0f) ? fmod(WW3D::Get_Sync_Time() / 1000.0 * rate, 65536.0) : 0.0;
+	const Int jump = (Int)crackles;
 	const Real offsetX = (Hash_Lattice(jump, 0, 7) & 0xffff) / 65536.0f;
 	const Real offsetY = (Hash_Lattice(jump, 1, 7) & 0xffff) / 65536.0f;
 
 	const Vector4 electric(offsetX, offsetY, Noise_Scale(tuning.electricNoiseSize), tuning.electricJitter);
 	const Vector4 shape(tuning.electricFlicker, tuning.electricArcSharpness, tuning.electricArcs * 0.5f, Default_Camera_Distance());
 	const Vector4 clamp = Warp_Clamp(beam, mesh);
-	const Vector4 strobe(1.0f - 0.5f * tuning.electricFlicker, 0.0f, 0.0f, 0.0f);
+	const Vector4 strobe(1.0f - 0.5f * tuning.electricFlicker, (Real)(crackles - jump), 0.0f, 0.0f);
 	DX8Wrapper::Set_Pixel_Shader_Constant(6, &electric, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(7, &shape, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(8, &clamp, 1);
 	DX8Wrapper::Set_Pixel_Shader_Constant(9, &strobe, 1);
 	Bind_Noise(m_noise);
+	if (m_bolts != nullptr)
+	{
+		Bind_Tiling(BOLT_STAGE, m_bolts);
+	}
 }
 
 void W3DSoftParticles::bindLaser(const BeamShaderTuning &tuning)
@@ -1528,7 +1707,23 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	{
 		DX8Wrapper::Set_Texture(NOISE_STAGE, nullptr);
 	}
+	if (electric)
+	{
+		DX8Wrapper::Set_Texture(BOLT_STAGE, nullptr);
+	}
 	DX8Wrapper::Apply_Render_State_Changes();
+
+	BeamShaderTuning beamTuning;
+	if (electric || laser || cryo)
+	{
+		W3DLaserDrawModuleData::resolveShaderTuning((beam || mesh) ? static_cast<const BeamShaderTuning *>(effectData) : nullptr, beamTuning);
+
+		// A particle system carries its style alone.
+		if (electric && !beam && !mesh && effectData != nullptr)
+		{
+			beamTuning.electricStyle = *static_cast<const Real *>(effectData);
+		}
+	}
 
 	DWORD depthShader = m_depthShader;
 	DWORD heightShader = m_heightShader;
@@ -1541,9 +1736,10 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	}
 	else if (electric)
 	{
-		depthShader = m_electricDepthShader;
-		heightShader = m_electricHeightShader;
-		shadedShader = terrain ? m_electricTerrainShader : m_electricShader;
+		const ElectricShaders &shaders = pickElectricShaders(beamTuning.electricStyle);
+		depthShader = shaders.depth;
+		heightShader = shaders.height;
+		shadedShader = terrain ? shaders.terrain : shaders.plain;
 	}
 	else if (laser)
 	{
@@ -1586,8 +1782,6 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	}
 	else if (electric || laser || cryo)
 	{
-		BeamShaderTuning beamTuning;
-		W3DLaserDrawModuleData::resolveShaderTuning((beam || mesh) ? static_cast<const BeamShaderTuning *>(effectData) : nullptr, beamTuning);
 		if (cryo)
 		{
 			bindCryo(beamTuning, beam);
@@ -1671,6 +1865,10 @@ void W3DSoftParticles::End()
 	if (m_bound != 0)
 	{
 		device->SetTexture(NOISE_STAGE, nullptr);
+	}
+	if ((m_bound & EFFECT_ELECTRIC) != 0)
+	{
+		device->SetTexture(BOLT_STAGE, nullptr);
 	}
 	if ((m_bound & (EFFECT_LASER | EFFECT_BEAM)) != 0)
 	{

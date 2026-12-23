@@ -385,6 +385,11 @@ void RiderChangeContain::onRemoving( Object *rider )
 	//Note if the bike dies, the rider dies too.
 	if( bike->isEffectivelyDead() )
 	{
+		// A rider already being destroyed was credited before its removal.
+		if( !rider->isEffectivelyDead() && !rider->isDestroyed() )
+		{
+			rider->creditContainerKiller();
+		}
 		TheGameLogic->destroyObject( rider );
 		return;
 	}

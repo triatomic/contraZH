@@ -49,6 +49,7 @@ class HLodDefClass;
 class HModelDefClass;
 class ProxyArrayClass;
 class MeshClass;
+struct DX8SolidCasterStruct;
 
 
 
@@ -123,7 +124,8 @@ public:
 	};
 	static void						Begin_Prepared_View(PreparedViewType type, CameraClass & camera);
 	static void						End_Prepared_View(PreparedViewType type);
-	void								Prepare_View(PreparedViewType type, RenderInfoClass & rinfo);	// only while Is_Animation_Thread_Safe
+	// Only while Is_Animation_Thread_Safe. Moves the solid casters to the caller's list, if given, and returns whether Render has more to draw.
+	bool								Prepare_View(PreparedViewType type, RenderInfoClass & rinfo, std::vector<DX8SolidCasterStruct> * solid_casters = nullptr);
 
 	/////////////////////////////////////////////////////////////////////////////
 	// Render Object Interface - "Scene Graph"

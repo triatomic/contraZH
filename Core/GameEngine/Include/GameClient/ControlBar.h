@@ -500,6 +500,7 @@ enum { MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS = 3 };
 enum { MAX_SMART_SELECTION_BUTTONS = 16 };	///< TheSuperHackers @feature per type cameos above the command bar
 enum { MAX_COMMAND_GROUP_BUTTONS = 10 };		///< TheSuperHackers @feature one cameo per hotkey squad, in a box at the screen's top left corner
 enum { MAX_BUILD_QUEUE_BAR_BUTTONS = 10 };	///< TheSuperHackers @feature one cameo per queued unit type or upgrade, in a box above the radar
+enum { MAX_IDLE_TRACKER_BUTTONS = 4 };			///< TheSuperHackers @feature one cell per kind of idle unit, in a box at the top right
 enum { CAMEO_SCALE_PERCENT = 60 };								///< cameo size as a share of a command button
 enum { COMMAND_GROUP_CAMEO_SCALE_PERCENT = 46 };	///< command group cameo width and box cell size as a share of a command button
 enum { COMMAND_GROUP_FRAME_PERCENT = 50 };				///< the command group box's frame thickness as a share of the housing's
@@ -818,6 +819,12 @@ public:
 	void processBuildQueueClick( GameWindow *button );
 	/// the build queue box draws its frame
 	void drawBuildQueueBar();
+	/// show the idle count of each kind in a box ending at right, or hide the box when counts is null
+	void updateIdleTracker( const Int *counts, Int right );
+	/// the idle tracker box draws its frame
+	void drawIdleTracker();
+	/// screen y just below the idle tracker box, kept while the box is empty, 0 when the tracker is off
+	Int getIdleTrackerBottom() const { return m_idleTrackerBottom; }
 	/// the smart selection row's blocker draws the row's housing
 	void drawCameoRowHousing();
 
@@ -1026,6 +1033,8 @@ protected:
 
 	// the following methods are for the smart selection row and the command group box
 	GameWindow *createCameoRow( GameWinSystemFunc systemFunc, Int slotCount, Bool rightClick, const ICoord2D &buttonSize, GameWindow **buttons );
+	/// a cameo row of command group sized buttons whose container draws a frame and blocks clicks, null when the size is unset
+	GameWindow *createCameoBox( GameWinSystemFunc systemFunc, GameWinDrawFunc drawFunc, Int slotCount, GameWindow **buttons );
 	void styleCameoCountBadges( GameWindow **buttons, Int count );
 	static const Image *getCameoImage( const ThingTemplate *thingTemplate );
 	static const Image *cropCameoImage( Image *&slot, const Image *source, const ICoord2D &buttonSize );
@@ -1072,6 +1081,9 @@ protected:
 	void updateBuildQueueBar();
 	void layoutBuildQueueBar();
 	void refreshBuildQueueButtons();
+
+	void initIdleTracker();
+	void destroyIdleTracker();
 
 	static const Image* calculateVeterancyOverlayForLevel( VeterancyLevel level );
 	static const Image* calculateVeterancyOverlayForThing( const ThingTemplate *thingTemplate );
@@ -1219,6 +1231,10 @@ protected:
 	GameWindow *m_buildQueueButtons[ MAX_BUILD_QUEUE_BAR_BUTTONS ];
 	Image *m_buildQueueImages[ MAX_BUILD_QUEUE_BAR_BUTTONS ];				///< each cameo's picture cropped to the button's shape
 	GameWindow *m_buildQueueRadarWindow;											///< the radar's input block, which the bar sits on top of
+
+	GameWindow *m_idleTrackerParent;													///< top level container for the box, created in code
+	GameWindow *m_idleTrackerButtons[ MAX_IDLE_TRACKER_BUTTONS ];
+	Int m_idleTrackerBottom;
 
 	GameWindow *m_commandWindows[ MAX_COMMANDS_PER_SET ];			///< command window controls for easy access
 	Int m_gridRow[ MAX_COMMANDS_PER_SET ];							///< each command window's row on the bar, for grid hotkeys

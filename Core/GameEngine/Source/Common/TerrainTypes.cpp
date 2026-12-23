@@ -122,20 +122,12 @@ TerrainTypeCollection::~TerrainTypeCollection()
 //-------------------------------------------------------------------------------------------------
 /** Find a terrain type given the name */
 //-------------------------------------------------------------------------------------------------
-TerrainType *TerrainTypeCollection::findTerrain( AsciiString name )
+TerrainType *TerrainTypeCollection::findTerrain( const AsciiString& name )
 {
-	TerrainType *terrain;
+	// the AI looks up a terrain for every ground point it tests when it places a building
+	const TerrainTypeMap::const_iterator it = m_terrainsByName.find( name );
 
-	for( terrain = m_terrainList; terrain; terrain = terrain->friend_getNext() )
-	{
-
-		if( terrain->getName() == name )
-			return terrain;
-
-	}
-
-	// not found
-	return nullptr;
+	return it != m_terrainsByName.end() ? it->second : nullptr;
 
 }
 
@@ -169,6 +161,7 @@ TerrainType *TerrainTypeCollection::newTerrain( AsciiString name )
 	// tie to list
 	terrain->friend_setNext( m_terrainList );
 	m_terrainList = terrain;
+	m_terrainsByName[ name ] = terrain;
 
 	// return the new terrain
 	return terrain;

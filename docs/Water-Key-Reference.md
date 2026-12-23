@@ -51,8 +51,8 @@ One block. `map.ini` can override any of these keys for its map.
 | `ShaderWaterFoamDepth` | number | `2` | `0` - `30` | Depth where shore foam fades out. `0` turns foam off, crest foam included. |
 | `ShaderWaterShoreFoamDepth` | number | `3.0` | `0.1` **(hard)** - `10` | Sets where the shoreline foam lines start, about `3.7` times this depth. Shader model 3 only. |
 | `ShaderWaterShoreFoamSurge` | number | `0.4` | `0` - `0.9` **(hard)** | How often a shoreline foam line rolls in. `0` holds the lines still. |
-| `ShaderWaterCrestGlow` | number | `0.35` | `0` **(hard)** - `2` | How much of the shallow colour shows in the tall crests. `0` turns it off. Shader model 3 only. |
-| `ShaderWaterWhitecaps` | number | `0.9` | `0` **(hard)** - `2` | Foam on the highest crests of deep water. `0` turns it off. Shader model 3 only. |
+| `ShaderWaterCrestGlow` | number | `0.35` | `0` **(hard)** - `2` | How much of the shallow colour shows in the tall crests, most where the sun shines through them. `0` turns it off. Shader model 3 only. |
+| `ShaderWaterWhitecaps` | number | `0.9` | `0` **(hard)** - `2` | Foam on the highest crests of deep water, and how much it lightens the water around it. `0` turns it off. Shader model 3 only. |
 | `ShaderWaterSpecularSpread` | number | `0.1` | `0.1` **(hard)** - `16` | Widens the sun glint so it shows at more view angles. Below `1` it narrows. Above `16` the glint turns into a haze over the whole surface. |
 | `ShaderWaterVirtualSun` | Yes/No | `Yes` | - | `Yes` glints off a sun ahead of the camera at the map sun's height, so the glint shows from every view. |
 | `ShaderWaterRefraction` | number | `0.015` | `0` - `0.1` | Fraction of the screen the waves bend the seabed by. `0` turns it off, though on shader model 3 cards the seabed still sways with `ShaderWaterWaveStrength`. Above `0.05` smears. |

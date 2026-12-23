@@ -140,7 +140,7 @@ The other four keys have no script action and always apply.
 - `TreeSwayAngle = 0` and `TreeSwayLean = 0` together turn the breeze off.
 - `TreeSwayWaveLength = 0` sways everything at the same time. One wave passes in `TreeSwayTime`, so a
   longer wave also travels faster.
-- `TreeSwayGusts` and the `TreeLeaf` keys do not apply to `W3DTreeDraw` trees.
+- `TreeSwayRandomness`, `TreeSwayGusts` and the `TreeLeaf` keys do not apply to `W3DTreeDraw` trees.
 - Leaves keep still, and only lean with the plant, while it fades, is shrouded or is lit by a point light.
   They also need the Direct3D 9 build.
 - Cheat builds reload these keys when `GameData.ini` is saved while a map runs. The saved values then
@@ -334,6 +334,34 @@ Notes:
 * Covers the whole containment chain (infantry in a bunker on an Overlord spare both).
 * `RadiusDamageAffects = SELF` weapons (suicide attacks) still destroy the container.
 * A direct order to attack the container still damages it.
+* Changes the simulation; replays must use the same setting.
+
+## OccupantsGrantExperience
+
+* `OccupantsGrantExperience = No` - (Default. `Yes` makes units that die inside a destroyed container
+give experience to whoever destroyed it.)
+
+Without it, the killer of a full transport is only rewarded for the transport.
+
+```
+GameData
+  OccupantsGrantExperience = Yes
+End
+```
+
+A container's own `OccupantsGrantExperience` replaces this setting, see
+[OccupantsGrantExperience](contraZH-Objects-and-Modules.md#occupantsgrantexperience).
+
+Notes:
+* The killer gains each occupant's `ExperienceValue`, and its owner gains the `SkillPointValue`.
+Cash bounty and the score screen's kill count do not change.
+* Only occupants that die with the container count. Passengers that escape alive give nothing.
+* Covers a transport inside a transport, infantry in an Overlord's bunker, the rider of a combat bike,
+and passengers killed when a Battle Bus is first disabled.
+* Units inside a tunnel or cave network count when its last entrance is destroyed. That entrance's
+setting decides.
+* Add-ons with the `PORTABLE_STRUCTURE` KindOf, such as an Overlord's Gatling Cannon, give nothing.
+* Occupants killed by a neutron blast still give nothing, as with infantry it kills in the open.
 * Changes the simulation; replays must use the same setting.
 
 ## Transport load slowdown

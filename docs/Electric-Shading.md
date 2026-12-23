@@ -1,8 +1,23 @@
 # Electric shading
 
-![Plain and electric flares](images/electric-overview.png)
+Arcs take the sprite's own colour most of the way to white, so blue, green and red effects keep their hue.
 
-Arcs take the sprite's own colour halfway to white, so blue, green and red effects keep their hue.
+## Styles
+
+![A plain flare and the four styles, in three colours](images/electric-overview.png)
+
+`ElectricStyle` picks how the arcs look. Set it in `GameData.ini` for the whole game, and in a
+`ParticleSystem`, a `W3DLaserDraw` or a `W3DModelDraw` to give that one effect a style of its own.
+
+* `ElectricStyle = Forked` - (Default. A few large forked bolts with a coloured glow, which dim until
+the next crackle.)
+* `ElectricStyle = Subtle` - (Closest to the plain sprite. The sprite's own bright parts surge, and
+faint bolts show only near them.)
+* `ElectricStyle = Storm` - (`Forked` with a second layer of finer bolts across it.)
+* `ElectricStyle = Classic` - (Thin loops all over the sprite, the look before styles existed.)
+
+Every other key on this page works with every style. A card without shader model 2.0a draws `Classic`
+whatever the key says.
 
 ## Arcs
 
@@ -11,7 +26,7 @@ Arcs take the sprite's own colour halfway to white, so blue, green and red effec
 * `ElectricArcs = 1.5` - (Arc brightness. 0 turns the arcs off, leaving jitter and flicker. Past 4
 the arcs wash the sprite white.)
 * `ElectricArcSharpness = 10` - (Arc thickness. Low values give broad glowing bands, high values thin
-threads. Past 30 threads break into dots.)
+threads. Past 30, `Classic`'s threads break into dots.)
 * `ElectricNoiseSize = 40` - (World units across one tile of arc noise. Smaller gives more, closer
 arcs. It is measured in the world, not per sprite, so a big effect carries more arcs than a small
 spark.)
