@@ -637,6 +637,7 @@ public:
 #if defined(RTS_ZEROHOUR)
 	UnsignedInt getSellDelay() const { return m_sellDelay; }
 	UnsignedInt getSellDuration() const { return m_sellDuration; }
+	Bool getOccupantsGrantExperience() const;	///< the object's own setting, or the GameData one if it has none
 #endif
 	Int getRefundValue() const { return m_refundValue; }
 
@@ -738,6 +739,9 @@ protected:
 	static void parseQuickGamePrerequisites( INI* ini, void *instance, void * /*store*/, const void* /*userData*/ );
 	static void parseModuleName(INI* ini, void *instance, void* /*store*/, const void* userData);
 	static void parseIntList(INI* ini, void *instance, void* store, const void* userData);
+#if defined(RTS_ZEROHOUR)
+	static void parseOccupantsGrantExperience(INI* ini, void *instance, void* store, const void* userData);
+#endif
 	static void parseExperienceValueList(INI* ini, void *instance, void* store, const void* userData);
 	static void parseExperienceRequiredList(INI* ini, void *instance, void* store, const void* userData);
 	static void parseSkillPointValueList(INI* ini, void *instance, void* store, const void* userData);
@@ -866,6 +870,7 @@ private:
 #if defined(RTS_ZEROHOUR)
 	UnsignedInt		m_sellDelay;
 	UnsignedInt		m_sellDuration;
+	Int						m_occupantsGrantExperience;		///< 0 or 1, or -1 to follow GameData
 #endif
 	UnsignedShort		m_refundValue;								///< custom resale value, if sold. (0 == use default)
 	UnsignedShort		m_threatValue;								///< Threat map info

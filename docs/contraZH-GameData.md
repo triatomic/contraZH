@@ -301,6 +301,32 @@ Notes:
 * A direct order to attack the container still damages it.
 * Changes the simulation; replays must use the same setting.
 
+## OccupantsGrantExperience
+
+* `OccupantsGrantExperience = No` - (Default. `Yes` makes units that die inside a destroyed container
+give experience to whoever destroyed it.)
+
+Without it, the killer of a full transport is only rewarded for the transport.
+
+```
+GameData
+  OccupantsGrantExperience = Yes
+End
+```
+
+A container's own `OccupantsGrantExperience` replaces this setting, see
+[OccupantsGrantExperience](contraZH-Objects-and-Modules.md#occupantsgrantexperience).
+
+Notes:
+* The killer gains each occupant's `ExperienceValue`, and its owner gains the `SkillPointValue`.
+Cash bounty and the score screen's kill count do not change.
+* Only occupants that die with the container count. Passengers that escape alive give nothing.
+* Covers a transport inside a transport, infantry in an Overlord's bunker, and passengers killed when
+a Battle Bus is first disabled.
+* Add-ons with the `PORTABLE_STRUCTURE` KindOf, such as an Overlord's Gatling Cannon, give nothing.
+* Occupants killed by a neutron blast still give nothing, as with infantry it kills in the open.
+* Changes the simulation; replays must use the same setting.
+
 ## Transport load slowdown
 
 * `TransportLoadSpeedPenalty = 0%` - (Default. The fraction of its `Speed` a container loses when it
