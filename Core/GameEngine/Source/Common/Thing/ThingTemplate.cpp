@@ -171,6 +171,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 #if defined(RTS_ZEROHOUR)
 	{ "SellDelay",					INI::parseDurationUnsignedInt,			nullptr,	   offsetof( ThingTemplate, m_sellDelay ) },
 	{ "SellDuration",					INI::parseDurationUnsignedInt,			nullptr,	   offsetof( ThingTemplate, m_sellDuration ) },
+	{ "OccupantsGrantExperience",	ThingTemplate::parseOccupantsGrantExperience,	nullptr,	offsetof( ThingTemplate, m_occupantsGrantExperience ) },
 #endif
 	{ "RefundValue",					INI::parseUnsignedShort,						nullptr,   offsetof( ThingTemplate, m_refundValue ) },
 	{ "BuildCompletion",			INI::parseByteSizedIndexList,				BuildCompletionNames,		offsetof( ThingTemplate, m_buildCompletion ) },
@@ -761,6 +762,20 @@ static void parseExperienceList(INI* ini, Int* experience, const double* bonuses
 	}
 }
 
+#if defined(RTS_ZEROHOUR)
+//-------------------------------------------------------------------------------------------------
+void ThingTemplate::parseOccupantsGrantExperience(INI* ini, void *instance, void* store, const void* userData)
+{
+	*(Int*)store = INI::scanBool(ini->getNextToken()) ? 1 : 0;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool ThingTemplate::getOccupantsGrantExperience() const
+{
+	return m_occupantsGrantExperience < 0 ? TheGlobalData->m_occupantsGrantExperience : m_occupantsGrantExperience != 0;
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 void ThingTemplate::parseExperienceValueList(INI* ini, void *instance, void* store, const void* userData)
 {
@@ -1226,6 +1241,7 @@ ThingTemplate::ThingTemplate() :
 #if defined(RTS_ZEROHOUR)
 	m_sellDelay = ~0u;
 	m_sellDuration = ~0u;
+	m_occupantsGrantExperience = -1;
 #endif
 	m_refundValue = 0;
 	m_energyProduction = 0;

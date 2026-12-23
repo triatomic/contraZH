@@ -247,6 +247,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	m_containedBy(nullptr),
 	m_xferContainedByID(INVALID_ID),
 	m_containedByFrame(0),
+	m_killerID(INVALID_ID),
 	m_behaviors(nullptr),
 	m_body(nullptr),
 	m_contain(nullptr),
@@ -2629,7 +2630,10 @@ void Object::setDisabledUntil( DisabledType type, UnsignedInt frame )
 		{
 			Object* sniper = TheGameLogic->findObjectByID( getBodyModule()->getLastDamageInfo()->in.m_sourceID );
 			if ( sniper )
+			{
 				sniper->scoreTheKill( this );
+				setKillerID( sniper->getID() );
+			}
 
 			kill();
 		}
@@ -3461,6 +3465,12 @@ void Object::scoreTheKill( const Object *victim, const DamageInfo *damageInfo )
 #endif
 	}
 
+	gainExperienceForKill(victim);
+}
+
+//-------------------------------------------------------------------------------------------------
+void Object::gainExperienceForKill( const Object *victim )
+{
 	// Now handle experience, if we can gain any
 	if (m_experienceTracker && m_experienceTracker->isAcceptingExperiencePoints())
 	{
@@ -3471,6 +3481,53 @@ void Object::scoreTheKill( const Object *victim, const DamageInfo *damageInfo )
 			getExperienceTracker()->addExperiencePoints( experienceValue );
 		}
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void Object::creditContainerKiller()
+{
+	// The lookup guards against a stale pointer to a freed tunnel, see onDestroy.
+	if (!m_containedBy || TheGameLogic->findObjectByID( m_containedBy->getID() ) != m_containedBy)
+	{
+		return;
+	}
+
+	if (m_containedBy->m_killerID == INVALID_ID)
+	{
+		return;
+	}
+
+	// Our own occupants look for their killer here.
+	m_killerID = m_containedBy->m_killerID;
+
+	if (!m_containedBy->getTemplate()->getOccupantsGrantExperience())
+	{
+		return;
+	}
+
+	// Add-ons such as an Overlord's turret are parts of the container.
+	if (isKindOf( KINDOF_IGNORED_IN_GUI ) || isKindOf( KINDOF_PORTABLE_STRUCTURE ))
+	{
+		return;
+	}
+
+	Object *killer = TheGameLogic->findObjectByID( m_killerID );
+	if (!killer || killer->getRelationship( this ) != ENEMIES)
+	{
+		return;
+	}
+
+	Player *controller = killer->getControllingPlayer();
+	if (controller == getControllingPlayer())
+	{
+		return;
+	}
+
+	if (controller)
+	{
+		controller->addSkillPointsForKill( killer, this );
+	}
+	killer->gainExperienceForKill( this );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5247,6 +5304,18 @@ void Object::onDie( DamageInfo *damageInfo )
 	TheCommandSequence->clearObjectCommand(this);
 
 	Bool selfInflicted = (damageInfo->in.m_sourceID == getID());
+
+	// Without a source, keep the killer that setKillerID may have named.
+	if (damageInfo->in.m_sourceID != INVALID_ID)
+	{
+		m_killerID = damageInfo->in.m_sourceID;
+	}
+
+	// A container that dies with occupants kills them without a source or names itself as the source.
+	if (damageInfo->in.m_sourceID == INVALID_ID || (m_containedBy && damageInfo->in.m_sourceID == m_containedBy->getID()))
+	{
+		creditContainerKiller();
+	}
 
 	// FIRST, call our die modules.
 	for (BehaviorModule** d = m_behaviors; *d; ++d)

@@ -6,6 +6,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * Most changes are client-side and read from `Options.ini`; each setting states its default.
 * [Gameplay Fixes](contraZH-Gameplay-Fixes.md) are always on and fix retail simulation bugs.
 * A few simulation rules are read from the mod's `GameData.ini`; each states its default.
+* Units that die inside a destroyed transport can give experience to its killer, with [OccupantsGrantExperience](contraZH-GameData.md#occupantsgrantexperience). It is off by default and can be set per transport.
 * The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.
 * The [Dynamic Time](contraZH-Maps-and-Setup.md#dynamic-time) lobby rule runs a map through whole days. The sun crosses the sky, a full moon lights the night, and shadows follow the light. A small clock on the radar shows the hour.
 * NVIDIA cards now load DXT1 textures natively, as AMD and Intel cards do. This halves their memory use and makes one-bit alpha visible.

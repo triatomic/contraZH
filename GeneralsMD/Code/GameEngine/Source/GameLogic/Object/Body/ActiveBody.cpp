@@ -433,6 +433,7 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 						//Bike is moving, so just blow it up instead.
 						if (damager)
 							damager->scoreTheKill( obj, damageInfo );
+						obj->setKillerID( damageInfo->in.m_sourceID );
 						obj->kill();
 					}
 					else

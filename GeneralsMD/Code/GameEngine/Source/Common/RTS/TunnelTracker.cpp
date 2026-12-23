@@ -491,6 +491,11 @@ Bool TunnelTracker::doAutoPopIconInit(const Object* newTunnel) const
 // ------------------------------------------------------------------------
 void TunnelTracker::destroyObject( Object *obj, void * )
 {
+	if (!obj->isEffectivelyDead())
+	{
+		obj->creditContainerKiller();
+	}
+
 	// Now that tunnels consider ContainedBy to be "the tunnel you entered", I need to say goodbye
 	// like other contain types so they don't look us up on their deletion and crash
 	obj->onRemovedFrom( obj->getContainedBy() );

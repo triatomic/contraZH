@@ -992,6 +992,10 @@ void OpenContain::onDelete()	///< Last possible moment cleanup
 	{
 		Object* rider = *it;
 		++it;
+		if (!rider->isEffectivelyDead())
+		{
+			rider->creditContainerKiller();
+		}
 		TheGameLogic->destroyObject( rider );
 	}
 }

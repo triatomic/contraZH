@@ -402,6 +402,24 @@ Notes:
 * The capture flash and the raising-flag animation follow the scaled time.
 * Changes the simulation; replays must use the same INI.
 
+### OccupantsGrantExperience
+
+* `OccupantsGrantExperience = Yes/No` - (Default: the `GameData.ini` setting of the same name. Whether
+units that die inside this object when it is destroyed give experience to its killer.)
+
+Set it on the container, not on the units it carries. It works with or without the
+[global setting](contraZH-GameData.md#occupantsgrantexperience), which describes the rewards.
+
+```
+Object AmericaVehicleHumvee
+  OccupantsGrantExperience = Yes
+End
+```
+
+Notes:
+* An Overlord's bunker is an object of its own, so its setting decides for the infantry inside it.
+* Changes the simulation; replays must use the same INI.
+
 ### QuickGamePrerequisites
 
 * `QuickGamePrerequisites` - (Default: none. Replaces `Prerequisites` when
