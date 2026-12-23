@@ -32,6 +32,7 @@
 #include "GameLogic/Squad.h"
 #include "GameClient/ControlBar.h"
 #include "GameClient/DisplayString.h"
+#include "GameClient/Display.h"
 #include "GameClient/DisplayStringManager.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameFont.h"
@@ -169,10 +170,16 @@ void ControlBar::styleCameoCountBadges( GameWindow **buttons, Int count )
 void ControlBar::initCommandGroupBar( const ICoord2D &commandButtonSize )
 {
 	ICoord2D base;
+#ifdef RTS_ZEROHOUR
+	base.x = commandButtonSize.x * COMMAND_GROUP_CAMEO_SCALE_PERCENT * 115 / 10000;
+	base.y = commandButtonSize.y * COMMAND_GROUP_CAMEO_SCALE_PERCENT * 115 / 10000;
+	m_commandGroupButtonSize = base;
+#else
 	base.x = commandButtonSize.x * COMMAND_GROUP_CAMEO_SCALE_PERCENT / 100;
 	base.y = commandButtonSize.y * COMMAND_GROUP_CAMEO_SCALE_PERCENT / 100;
 	m_commandGroupButtonSize.x = base.x;
 	m_commandGroupButtonSize.y = base.y * 7 / 6;
+#endif
 	if( m_commandGroupButtonSize.x <= 0 || m_commandGroupButtonSize.y <= 0 )
 	{
 		return;
@@ -185,8 +192,12 @@ void ControlBar::initCommandGroupBar( const ICoord2D &commandButtonSize )
 	}
 
 	// the box draws its frame itself and keeps clicks on it off the world
+#ifdef RTS_ZEROHOUR
+	m_commandGroupParent->winSetStatus(WIN_STATUS_SEE_THRU);
+#else
 	m_commandGroupParent->winClearStatus( WIN_STATUS_SEE_THRU );
 	m_commandGroupParent->winSetInputFunc( GameWinBlockInput );
+#endif
 	m_commandGroupParent->winSetDrawFunc( CommandGroupBarDraw );
 
 	// the squad numbers keep the row's text colours, the member count badges get their own
@@ -291,7 +302,11 @@ void ControlBar::updateCommandGroupBar()
 
 	GameWindow *master = m_contextParent[ CP_MASTER ];
 	Player *player = ThePlayerList ? ThePlayerList->getLocalPlayer() : nullptr;
-	if( master == nullptr || master->winIsHidden() || player == nullptr || m_isObserverCommandBar ||
+	if( master == nullptr || master->winIsHidden() ||
+#ifdef RTS_ZEROHOUR
+			(TheInGameUI && TheInGameUI->isQuitMenuVisible()) ||
+#endif
+			player == nullptr || m_isObserverCommandBar ||
 			!TheGlobalData->m_smartSelection || !TheGlobalData->m_smartCommandGroup )
 	{
 		resetCommandGroupBar();
@@ -362,6 +377,25 @@ void ControlBar::updateCommandGroupBar()
 //-------------------------------------------------------------------------------------------------
 void ControlBar::layoutCommandGroupBar()
 {
+#ifdef RTS_ZEROHOUR
+	if (m_rightHUDWindow && TheDisplay)
+	{
+		Int left, top;
+		m_rightHUDWindow->winGetScreenPosition(&left, &top);
+		const Int frameInset = MAX(1, 20 * TheDisplay->getWidth() / 1920);
+		const Int width = m_commandGroupButtonSize.x;
+		const Int height = m_commandGroupButtonSize.y;
+		m_commandGroupParent->winSetPosition(MAX(0, left - frameInset - 2 * width),
+			MAX(0, (Int)TheDisplay->getHeight() - 5 * height));
+		m_commandGroupParent->winSetSize(2 * width, 5 * height);
+		for (size_t i = 0; i < m_commandGroupEntries.size(); ++i)
+		{
+			const Int slot = (m_commandGroupEntries[i].group + 9) % 10;
+			m_commandGroupButtons[i]->winSetPosition((1 - slot / 5) * width, (4 - slot % 5) * height);
+		}
+		return;
+	}
+#endif
 	ICoord2D inset;
 	getCameoFrameInset( &inset, COMMAND_GROUP_FRAME_PERCENT );
 	const Int plate = commandGroupPlateHeight( m_commandGroupButtonSize.y );
@@ -390,9 +424,13 @@ void ControlBar::drawCommandGroupBar()
 		return;
 	}
 
+#ifndef RTS_ZEROHOUR
 	drawCameoBoxFrame( m_commandGroupParent );
+#endif
 
+#ifndef RTS_ZEROHOUR
 	const Int plate = commandGroupPlateHeight( m_commandGroupButtonSize.y );
+#endif
 	const size_t entryCount = m_commandGroupEntries.size();
 	for( Int i = 0; i < MAX_COMMAND_GROUP_BUTTONS && (size_t)i < entryCount; i++ )
 	{
@@ -406,8 +444,13 @@ void ControlBar::drawCommandGroupBar()
 		button->winGetScreenPosition( &buttonPos.x, &buttonPos.y );
 		button->winGetSize( &buttonSize.x, &buttonSize.y );
 		number->getSize( &textSize.x, &textSize.y );
+#ifdef RTS_ZEROHOUR
+		number->draw(buttonPos.x + 2, buttonPos.y + 1,
+			m_commandGroupNumberColor, m_commandGroupNumberDropColor);
+#else
 		number->draw( buttonPos.x + ( buttonSize.x - textSize.x ) / 2, buttonPos.y + buttonSize.y + ( plate - textSize.y ) / 2,
 			m_commandGroupNumberColor, m_commandGroupNumberDropColor );
+#endif
 	}
 }
 
