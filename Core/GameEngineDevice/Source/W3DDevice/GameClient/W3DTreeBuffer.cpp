@@ -386,13 +386,15 @@ void W3DTreeBuffer::updateSway(const BreezeInfo& info)
 		m_curSwayOffset[i] = 0;
 		m_curSwayFactor[i] = GameClientRandomValueReal(1.0f-delta, 1.0f+delta);
 	}
-	m_curSwayVersion = info.m_breezeVersion;
 #if RTS_ZEROHOUR
+	m_curSwayVersion = TheScriptEngine->getBreezeRevision();
 	m_curSwayWaveLength = TheGlobalData->m_treeSwayWaveLength;
 	for (i=0; i<m_numTrees; i++) {
 		assignSwayType(m_trees[i]);
 	}
 	m_anythingChanged = true;
+#else
+	m_curSwayVersion = info.m_breezeVersion;
 #endif
 }
 
@@ -1539,7 +1541,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 	// so that things offscreen won't 'pop' when first viewed
 	const BreezeInfo& info = TheScriptEngine->getBreezeInfo();
 #if RTS_ZEROHOUR
-	if (info.m_breezeVersion != m_curSwayVersion || TheGlobalData->m_treeSwayWaveLength != m_curSwayWaveLength)
+	if (TheScriptEngine->getBreezeRevision() != m_curSwayVersion || TheGlobalData->m_treeSwayWaveLength != m_curSwayWaveLength)
 #else
 	if (info.m_breezeVersion != m_curSwayVersion)
 #endif

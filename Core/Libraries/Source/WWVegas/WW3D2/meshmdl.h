@@ -142,6 +142,8 @@ public:
 	void Shrink_Buffers();
 };
 
+class FoliageClass;
+
 class MeshModelClass : public MeshGeometryClass
 {
 	W3DMPO_CODE(MeshModelClass)
@@ -246,6 +248,10 @@ public:
 	void							Init_For_NPatch_Rendering();
 	const GapFillerClass*	Get_Gap_Filler() const { return GapFiller; }
 
+	// Finds the mesh's leaves for the wind, once its textures are loaded.
+	void							Prepare_Foliage();
+	FoliageClass *				Peek_Foliage() const { return Foliage; }
+
 	bool							Has_Polygon_Renderers() { return !PolygonRendererList.Is_Empty(); }
 
 protected:
@@ -328,6 +334,9 @@ protected:
 	// Jani: Adding this here temporarily... must fine better place
 	GapFillerClass *										GapFiller;
 	bool														HasBeenInUse;	// For debugging purposes!
+
+	FoliageClass *											Foliage;			// null on a mesh without leaves
+	bool														FoliagePrepared;
 
 	friend class MeshClass;
 	friend class MeshDeformSetClass;

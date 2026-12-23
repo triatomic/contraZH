@@ -22,7 +22,9 @@
 #include "dx8fvf.h"
 #include "dx8polygonrenderer.h"
 #include "dx8rendererdebugger.h"
+#include "dx8vertexbuffer.h"
 #include "dx8vertexshading.h"
+#include "foliage.h"
 #include "lightenvironment.h"
 #include "mesh.h"
 #include "meshmdl.h"
@@ -37,6 +39,9 @@ DX8InstancingClass::PassType DX8InstancingClass::Pass = DX8InstancingClass::PASS
 IDirect3DVertexShader9 * DX8InstancingClass::PassShader = nullptr;
 IDirect3DVertexShader9 * DX8InstancingClass::MainShader = nullptr;
 IDirect3DVertexShader9 * DX8InstancingClass::WorldPositionShader = nullptr;
+IDirect3DVertexShader9 * DX8InstancingClass::PassFoliageShader = nullptr;
+IDirect3DVertexShader9 * DX8InstancingClass::FoliageShader = nullptr;
+IDirect3DVertexShader9 * DX8InstancingClass::FoliageWorldPositionShader = nullptr;
 IDirect3DVertexShader9 * DX8InstancingClass::SpikeVertexShader = nullptr;
 DWORD DX8InstancingClass::SpikePixelShader = 0;
 const MaterialPassClass * DX8InstancingClass::InstancedPasses[3] = { nullptr, nullptr, nullptr };
@@ -50,6 +55,17 @@ void DX8InstancingClass::Set_Full_Coverage(bool enabled)
 int DX8InstancingClass::Get_Min_Group_Size()
 {
 	return (FullCoverage && Pass == PASS_LIT) ? 1 : 2;
+}
+
+void DX8InstancingClass::Set_Foliage_Shaders(IDirect3DVertexShader9 * shader, IDirect3DVertexShader9 * world_position_shader)
+{
+	FoliageShader = shader;
+	FoliageWorldPositionShader = world_position_shader;
+}
+
+bool DX8InstancingClass::Draws_Foliage(MeshClass * mesh)
+{
+	return PassFoliageShader != nullptr && mesh->Peek_Model()->Peek_Foliage() != nullptr;
 }
 
 void DX8InstancingClass::Set_World_Position_Shader(IDirect3DVertexShader9 * shader)
@@ -144,6 +160,7 @@ struct InstanceRecord
 	DWORD		White;
 	float		DiffuseOffset[3];
 	float		Unused;
+	float		Wind[4];
 };
 
 enum
@@ -156,8 +173,16 @@ enum
 struct DeclarationEntry
 {
 	unsigned								FVF;
+	bool									Foliage;
 	IDirect3DVertexDeclaration9 *	Declaration;
 };
+
+// The leaves' flex takes a third stream, and an offset into the first.
+static bool Supports_Flex_Stream()
+{
+	const D3DCAPS8 & dx8caps = DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
+	return dx8caps.MaxStreams >= 3 && (dx8caps.DevCaps2 & D3DDEVCAPS2_STREAMOFFSET) != 0;
+}
 
 static IDirect3DVertexBuffer9 *	InstanceBuffer = nullptr;
 static int								Rejections[DX8InstancingClass::REJECT_COUNT];
@@ -177,11 +202,11 @@ static void Add_Element(D3DVERTEXELEMENT9 * elements, int & count, WORD stream, 
 }
 
 // Stream 0 is the container's vertex buffer as it is. Inputs its format lacks read from the instance stream.
-static IDirect3DVertexDeclaration9 * Get_Declaration(unsigned fvf)
+static IDirect3DVertexDeclaration9 * Get_Declaration(unsigned fvf, bool foliage)
 {
 	for (int i=0;i<DeclarationCount;++i)
 	{
-		if (Declarations[i].FVF == fvf)
+		if (Declarations[i].FVF == fvf && Declarations[i].Foliage == foliage)
 		{
 			return Declarations[i].Declaration;
 		}
@@ -235,6 +260,12 @@ static IDirect3DVertexDeclaration9 * Get_Declaration(unsigned fvf)
 		Add_Element(elements, count, 1, (WORD)offsetof(InstanceRecord, White), D3DDECLTYPE_D3DCOLOR, D3DDECLUSAGE_COLOR, 0);
 	}
 
+	if (foliage)
+	{
+		Add_Element(elements, count, 1, (WORD)offsetof(InstanceRecord, Wind), D3DDECLTYPE_FLOAT4, D3DDECLUSAGE_TEXCOORD, 8);
+		Add_Element(elements, count, 2, 0, D3DDECLTYPE_FLOAT4, D3DDECLUSAGE_TEXCOORD, 2);
+	}
+
 	const D3DVERTEXELEMENT9 end = D3DDECL_END();
 	elements[count++] = end;
 	WWASSERT(count <= MAX_DECLARATION_ELEMENTS);
@@ -245,6 +276,7 @@ static IDirect3DVertexDeclaration9 * Get_Declaration(unsigned fvf)
 		return nullptr;
 	}
 	Declarations[DeclarationCount].FVF = fvf;
+	Declarations[DeclarationCount].Foliage = foliage;
 	Declarations[DeclarationCount].Declaration = declaration;
 	DeclarationCount++;
 	return declaration;
@@ -329,6 +361,11 @@ static bool Write_Instances(MeshClass * const * meshes, const int * counts, int 
 			record.DiffuseOffset[1] = diffuse_offset.Y;
 			record.DiffuseOffset[2] = diffuse_offset.Z;
 			record.Unused = 0.0f;
+			const Vector4 & wind = meshes[i]->Get_Foliage_Wind();
+			record.Wind[0] = wind.X;
+			record.Wind[1] = wind.Y;
+			record.Wind[2] = wind.Z;
+			record.Wind[3] = wind.W;
 		}
 		first += counts[group];
 	}
@@ -338,13 +375,16 @@ static bool Write_Instances(MeshClass * const * meshes, const int * counts, int 
 
 // Issues one draw per group. Lit groups take their first mesh's lights, and a material pass installs each group's own
 // textures and may split the group into several draws.
-static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DVertexShader9 * shader, DX8PolygonRendererClass * const * renderers,
+static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DVertexShader9 * shader, IDirect3DVertexDeclaration9 * foliage_declaration,
+	IDirect3DVertexShader9 * foliage_shader, DX8PolygonRendererClass * const * renderers,
 	const int * counts, int group_count, MeshClass * const * meshes, unsigned offset, const MaterialPassClass * pass,
 	IDirect3DVertexShader9 * spike_shader, DWORD spike_pixel_shader)
 {
 	const bool lit = (pass == nullptr && DX8InstancingClass::Get_Pass() == DX8InstancingClass::PASS_LIT);
 	const bool spike = (pass != nullptr && spike_pixel_shader != 0);
-	DX8Wrapper::Begin_Instanced_Drawing(declaration, (spike && spike_shader != nullptr) ? spike_shader : shader);
+	IDirect3DVertexShader9 * rigid_shader = (spike && spike_shader != nullptr) ? spike_shader : shader;
+	bool foliage_bound = false;
+	DX8Wrapper::Begin_Instanced_Drawing(declaration, rigid_shader);
 	int first = 0;
 	for (int group=0;group<group_count;++group)
 	{
@@ -355,7 +395,18 @@ static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DV
 			DX8VertexShadingClass::Get_Light_Constants(meshes[first]->Get_Lighting_Environment(), lights);
 			DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_LIGHT_DIRECTION, lights, DX8VertexShadingClass::MAX_LIGHTS * 2);
 		}
+		const FoliageClass * foliage = (foliage_shader != nullptr) ? meshes[first]->Peek_Model()->Peek_Foliage() : nullptr;
+		if ((foliage != nullptr) != foliage_bound)
+		{
+			foliage_bound = !foliage_bound;
+			DX8Wrapper::End_Instanced_Drawing();
+			DX8Wrapper::Begin_Instanced_Drawing(foliage_bound ? foliage_declaration : declaration, foliage_bound ? foliage_shader : rigid_shader);
+		}
 		DX8Wrapper::Set_Index_Buffer_Index_Offset(meshes[first]->Get_Base_Vertex_Offset());
+		if (foliage != nullptr)
+		{
+			DX8Wrapper::Set_Instanced_Flex(foliage->Peek_Vertex_Buffer(), meshes[first]->Get_Base_Vertex_Offset() + renderer->Get_Vertex_Offset());
+		}
 		for (int drawn = 0; drawn < counts[group];)
 		{
 			const int count = (pass != nullptr) ? pass->Install_Instance_Materials(renderer, &meshes[first + drawn], counts[group] - drawn) : counts[group];
@@ -424,7 +475,7 @@ bool DX8InstancingClass::Is_Instanced_Material_Pass(const MaterialPassClass * pa
 	return Is_Vertex_Shader_Material_Pass(pass);
 }
 
-void DX8InstancingClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader)
+void DX8InstancingClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader, IDirect3DVertexShader9 * foliage_shader)
 {
 	if (shader == nullptr || InstancingMode < INSTANCING_SHADOW_DEPTH || !Is_Supported())
 	{
@@ -432,6 +483,7 @@ void DX8InstancingClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader
 	}
 	Pass = PASS_SHADOW_DEPTH;
 	PassShader = shader;
+	PassFoliageShader = Supports_Flex_Stream() ? foliage_shader : nullptr;
 }
 
 void DX8InstancingClass::Begin_Lit_Pass()
@@ -442,12 +494,17 @@ void DX8InstancingClass::Begin_Lit_Pass()
 	}
 	Pass = PASS_LIT;
 	PassShader = MainShader;
+
+	// A pass that cannot bend the leaves would miss the depth its base pass left.
+	const bool complete = FoliageShader != nullptr && (WorldPositionShader == nullptr || FoliageWorldPositionShader != nullptr);
+	PassFoliageShader = (complete && Supports_Flex_Stream()) ? FoliageShader : nullptr;
 }
 
 void DX8InstancingClass::End_Pass()
 {
 	Pass = PASS_NONE;
 	PassShader = nullptr;
+	PassFoliageShader = nullptr;
 }
 
 bool DX8InstancingClass::Allows_Category(const ShaderClass & shader, VertexMaterialClass * material, unsigned fvf, bool second_stage_textured)
@@ -491,7 +548,9 @@ bool DX8InstancingClass::Draw_Groups(DX8PolygonRendererClass * const * renderers
 	{
 		return false;
 	}
-	IDirect3DVertexDeclaration9 * declaration = Get_Declaration(fvf);
+	IDirect3DVertexDeclaration9 * declaration = Get_Declaration(fvf, false);
+	IDirect3DVertexDeclaration9 * foliage_declaration = (PassFoliageShader != nullptr) ? Get_Declaration(fvf, true) : nullptr;
+	IDirect3DVertexShader9 * foliage_shader = (foliage_declaration != nullptr) ? PassFoliageShader : nullptr;
 	if (declaration == nullptr)
 	{
 		Rejections[REJECT_RESOURCE]++;
@@ -538,7 +597,7 @@ bool DX8InstancingClass::Draw_Groups(DX8PolygonRendererClass * const * renderers
 		DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
 	}
 
-	Draw_Instances(declaration, PassShader, renderers, counts, group_count, meshes, offset, nullptr, nullptr, 0);
+	Draw_Instances(declaration, PassShader, foliage_declaration, foliage_shader, renderers, counts, group_count, meshes, offset, nullptr, nullptr, 0);
 	return true;
 }
 
@@ -548,7 +607,9 @@ bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pas
 	{
 		return false;
 	}
-	IDirect3DVertexDeclaration9 * declaration = Get_Declaration(fvf);
+	IDirect3DVertexDeclaration9 * declaration = Get_Declaration(fvf, false);
+	IDirect3DVertexDeclaration9 * foliage_declaration = (PassFoliageShader != nullptr) ? Get_Declaration(fvf, true) : nullptr;
+	IDirect3DVertexShader9 * foliage_shader = (foliage_declaration != nullptr) ? PassFoliageShader : nullptr;
 	if (declaration == nullptr)
 	{
 		Rejections[REJECT_RESOURCE]++;
@@ -570,7 +631,8 @@ bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pas
 	DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_COLOR_SOURCE, &unlit, 1);
 
 	IDirect3DVertexShader9 * shader = (pass->Wants_World_Position() && WorldPositionShader != nullptr) ? WorldPositionShader : MainShader;
-	Draw_Instances(declaration, shader, renderers, counts, group_count, meshes, offset, pass, SpikeVertexShader, SpikePixelShader);
+	IDirect3DVertexShader9 * bending_shader = (shader == MainShader) ? foliage_shader : FoliageWorldPositionShader;
+	Draw_Instances(declaration, shader, foliage_declaration, (foliage_shader != nullptr) ? bending_shader : nullptr, renderers, counts, group_count, meshes, offset, pass, SpikeVertexShader, SpikePixelShader);
 	return true;
 }
 
@@ -625,7 +687,7 @@ void DX8InstancingClass::Set_Depth_Spike(IDirect3DVertexShader9 * vertex_shader,
 void DX8InstancingClass::Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second, const MaterialPassClass * third) {}
 bool DX8InstancingClass::Is_Instanced_Material_Pass(const MaterialPassClass * pass) { return false; }
 bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pass, DX8PolygonRendererClass * const * renderers, const int * counts, int group_count, MeshClass * const * meshes, unsigned fvf) { return false; }
-void DX8InstancingClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader) {}
+void DX8InstancingClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader, IDirect3DVertexShader9 * foliage_shader) {}
 void DX8InstancingClass::Begin_Lit_Pass() {}
 void DX8InstancingClass::End_Pass() {}
 bool DX8InstancingClass::Is_Supported() { return false; }

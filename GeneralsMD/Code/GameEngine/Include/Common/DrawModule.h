@@ -89,6 +89,9 @@ public:
 	// A dotted ring of its own radius and color joins the ring where the renderer can draw it.
 	virtual void setSelectionDecal(Bool enable, Real radius, Color color, Bool footprint = FALSE, Real dottedRadius = 0.0f, Color dottedColor = 0) {};
 
+	/// The wind in the model's leaves, as a bend toward the world's x and y in radians and a flutter's strength and phase.
+	virtual void setFoliageWind(Real bendX, Real bendY, Real flutter, Real phase) {}
+
 	virtual void reactToTeleport() {};	///< object was instantly relocated (e.g. chronosphere) - break tread marks etc.
 
 	virtual void setFullyObscuredByShroud(Bool fullyObscured) = 0;

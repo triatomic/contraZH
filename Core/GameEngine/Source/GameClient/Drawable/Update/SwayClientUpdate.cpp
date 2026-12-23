@@ -35,7 +35,9 @@
 #if RTS_ZEROHOUR
 #include "GameClient/WindField.h"
 #endif
+#include "Common/DrawModule.h"
 #include "Common/FramePacer.h"
+#include "Common/GlobalData.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/ThingFactory.h"
@@ -59,6 +61,14 @@ static const Real SWAY_EASE_SECONDS = 0.15f;
 
 // The furthest a plant leans, in radians, however strong the wind and SwayAmount.
 static const Real MAX_SWAY_TILT = 80.0f * PI / 180.0f;
+
+// The furthest the leaves bend past the plant's own lean, in radians.
+static const Real MAX_LEAF_BEND = 35.0f * PI / 180.0f;
+
+// Leaves flutter this much in still air, and gain a full flutter for each LEAF_FLUTTER_TILT radians the wind leans the plant.
+static const Real LEAF_STILL_FLUTTER = 0.3f;
+static const Real LEAF_FLUTTER_TILT = 6.0f * PI / 180.0f;
+static const Real MAX_LEAF_FLUTTER = 2.5f;
 
 //-------------------------------------------------------------------------------------------------
 void SwayClientUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
@@ -142,6 +152,8 @@ void SwayClientUpdate::clientUpdate()
 	m_tilt.x += (target.x - m_tilt.x) * ease;
 	m_tilt.y += (target.y - m_tilt.y) * ease;
 
+	blowLeaves(draw);
+
 	const Real tilt = (Real)sqrt(m_tilt.x * m_tilt.x + m_tilt.y * m_tilt.y);
 	if (tilt < 0.0005f)
 	{
@@ -167,6 +179,28 @@ void SwayClientUpdate::clientUpdate()
 	if (obj && obj->getStatusBits().test(OBJECT_STATUS_BURNED))
 	{
 		stopSway();
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Hands the plant's wind to its leaves, which bend past the plant's own lean and flutter. */
+//-------------------------------------------------------------------------------------------------
+void SwayClientUpdate::blowLeaves(Drawable *draw)
+{
+	const Real tilt = (Real)sqrt(m_tilt.x * m_tilt.x + m_tilt.y * m_tilt.y);
+	const Real bend = min(tilt * TheGlobalData->m_treeLeafBend, MAX_LEAF_BEND);
+	const Real scale = (tilt > 0.0f) ? bend / tilt : 0.0f;
+
+	Real flutter = 0.0f;
+	if (m_swaying)
+	{
+		flutter = min(LEAF_STILL_FLUTTER + tilt / LEAF_FLUTTER_TILT, MAX_LEAF_FLUTTER) * TheGlobalData->m_treeLeafFlutter;
+	}
+	const Real phase = WindField::get().getFlutterPhase() + m_phaseJitter * PI;
+
+	for (DrawModule **dm = draw->getDrawModules(); *dm; ++dm)
+	{
+		(*dm)->setFoliageWind(m_tilt.x * scale, m_tilt.y * scale, flutter, phase);
 	}
 }
 #else

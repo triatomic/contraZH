@@ -4,6 +4,11 @@
 // PACKED=1 feeds shadowdepth.hlsl, which reads the sun view-space position from TEXCOORD1.
 // PACKED=0 feeds the fixed-function pixel pipeline, whose stages read both UV sets.
 // SKINNED=1 draws one skin mesh, each vertex taking its world rows from the bone palette.
+// FOLIAGE=1 blows a tree's leaves about.
+
+#if FOLIAGE
+#include "foliage.hlsli"
+#endif
 
 float4 ViewProjectionColumns[4] : register(c0);
 float4 ViewColumns[3]           : register(c4);
@@ -22,6 +27,10 @@ struct VsIn
     float4 World0    : TEXCOORD4;
     float4 World1    : TEXCOORD5;
     float4 World2    : TEXCOORD6;
+#if FOLIAGE
+    float4 Flex      : TEXCOORD2;
+    float4 Wind      : TEXCOORD8;
+#endif
 #endif
 };
 
@@ -52,6 +61,9 @@ VsOut main(VsIn input)
 
     float4 local = float4(input.Position.xyz, 1.0f);
     float4 world = float4(dot(world0, local), dot(world1, local), dot(world2, local), 1.0f);
+#if FOLIAGE
+    world.xyz = BlowLeaves(world.xyz, world0, world1, input.Flex, input.Wind);
+#endif
 
     VsOut output;
     output.Position = float4(dot(world, ViewProjectionColumns[0]), dot(world, ViewProjectionColumns[1]),

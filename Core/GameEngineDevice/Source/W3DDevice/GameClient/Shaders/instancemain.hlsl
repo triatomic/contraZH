@@ -12,10 +12,16 @@
 // SKINNED=1 draws one skin mesh instead. Each vertex takes its world rows from the bone palette,
 // and the mesh's own lights and ambient replace the group's.
 //
+// FOLIAGE=1 blows a tree's leaves about.
+//
 // WORLD_POSITION=1 also hands the pixel shader the world position, for passes that find their lights by it.
 
 #ifndef WORLD_POSITION
 #define WORLD_POSITION 0
+#endif
+
+#if FOLIAGE
+#include "foliage.hlsli"
 #endif
 
 float4 ViewProjectionColumns[4] : register(c0);
@@ -47,6 +53,10 @@ struct VsIn
     float4 World1        : TEXCOORD5;
     float4 World2        : TEXCOORD6;
     float3 Ambient       : TEXCOORD7;
+#if FOLIAGE
+    float4 Flex          : TEXCOORD2;
+    float4 Wind          : TEXCOORD8;
+#endif
 #endif
 };
 
@@ -92,6 +102,9 @@ VsOut main(VsIn input)
 
     float4 local = float4(input.Position.xyz, 1.0f);
     float4 world = float4(dot(world0, local), dot(world1, local), dot(world2, local), 1.0f);
+#if FOLIAGE
+    world.xyz = BlowLeaves(world.xyz, world0, world1, input.Flex, input.Wind);
+#endif
     float3 view = float3(dot(world, ViewColumns[0]), dot(world, ViewColumns[1]), dot(world, ViewColumns[2]));
 
     VsOut output;
