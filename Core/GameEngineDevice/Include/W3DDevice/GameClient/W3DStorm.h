@@ -23,6 +23,7 @@
 #include "Lib/BaseType.h"
 #include "Common/GameType.h"
 #include "GameClient/StormShader.h"
+#include "GameClient/WindField.h"
 #include "WW3D2/dx8compat.h"
 
 class RenderInfoClass;
@@ -30,7 +31,7 @@ class DX8VertexBufferClass;
 class DX8IndexBufferClass;
 
 // Sandstorms and snowstorms that stand on the ground, for FXList's Storm and W3DStormDraw.
-class W3DStormManager
+class W3DStormManager : public WindSource
 {
 public:
 	W3DStormManager();
@@ -44,6 +45,7 @@ public:
 	void reset();	///< drops every storm at once
 	Bool update();	///< ages the storms and drops the ones that ran out, and tells whether any are left
 	void render(RenderInfoClass &rinfo);
+	virtual void applyWind(const Coord3D &pos, Real flutter, Coord2D &tilt) const override;
 	void ReleaseResources();	///< drops the shaders, buffers and noise before a device reset; render makes them again
 
 private:

@@ -30,6 +30,7 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Damage.h"
 #include "GameClient/GlobalLightingModifier.h"
+#include "GameClient/WindField.h"
 
 //-------------------------------------------------------------------------------------------------
 class TornadoUpdateModuleData : public UpdateModuleData
@@ -65,12 +66,14 @@ public:
 	Bool				m_killObjectWhenDone;		///< destroy this object once the effect has faded
 	Real				m_mapLight;					///< part of the map's light kept at full dimming, 1 leaves the light alone
 	UnsignedInt			m_mapLightFadeFrames;		///< time the light takes to dim
+	Real				m_treeSway;					///< the most shrubbery leans around the tornado, in radians
+	Real				m_treeSwayRadius;			///< how far out shrubbery leans, 0 uses twice Radius
 
 	static void buildFieldParse(MultiIniFieldParse& p);
 };
 
 //-------------------------------------------------------------------------------------------------
-class TornadoUpdate : public UpdateModule, public LightingModifierContributor
+class TornadoUpdate : public UpdateModule, public LightingModifierContributor, public WindSource
 {
 
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE( TornadoUpdate, "TornadoUpdate" )
@@ -83,6 +86,7 @@ public:
 
 	virtual UpdateSleepTime update( void );
 	virtual void getLightingContribution( RGBColor& outMul, RGBColor& outAdd ) const;
+	virtual void applyWind( const Coord3D &pos, Real flutter, Coord2D &tilt ) const;
 
 	/// Start fading out now; safe to call repeatedly and on an already fading tornado.
 	void beginRampDown( void );

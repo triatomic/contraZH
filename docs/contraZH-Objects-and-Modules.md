@@ -1472,6 +1472,22 @@ Notes:
 * `RecoverDuration` uses `DISABLED_TELEPORT_RECOVER`, which genuinely immobilizes the unit. Because any disable pauses special power countdowns, the effective cooldown becomes `ReloadTime` + `RecoverDuration`.
 * Do **not** set `KINDOF_TELEPORTER` on a unit using this module - that KindOf excludes units from group speed, leader selection and column formations, which would break normal squad movement.
 
+### SwayClientUpdate
+
+Sways a plant with the wind. All plants lean the same way, whatever angle they are placed at, and the
+breeze reaches them in waves set by the [Tree sway](contraZH-GameData.md#tree-sway) keys. A
+[TornadoUpdate](#tornadoupdate) or a [storm](dx9-Environment.md#parameters) nearby bends them further.
+
+```
+ClientUpdate = SwayClientUpdate ModuleTag_Sway
+  SwayAmount = 100%               ; (default = 100%; scales every lean of this plant; 0% keeps it still)
+End
+```
+- `SwayAmount` can exceed 100%. No plant leans more than 80 degrees.
+- A plant that burns or topples straightens up and stops swaying.
+- `W3DTreeDraw` trees follow the breeze's direction and waves, but not tornadoes, storms or
+  `SwayAmount`.
+
 ### TornadoUpdate
 
 Applies a tornado effect around the object: nearby units are dragged toward it, lifted, spun, and
@@ -1515,9 +1531,14 @@ Behavior = TornadoUpdate ModuleTag_Tornado
   KillObjectWhenDone = No         ; (default = No; Yes destroys the object once the ramp down finishes)
   MapLight = 50%                  ; (default = 50%; part of the map's light kept while the tornado runs; 100% leaves the light alone)
   MapLightFadeTime = 5000         ; (default = 5000; ms the light takes to dim)
+  TreeSway = 30                   ; (default = 30; degrees shrubbery leans around the tornado; 0 leaves it to the breeze)
+  TreeSwayRadius = 240            ; (default = 0; how far out shrubbery leans; 0 = twice Radius)
 End
 ```
 **Notes:**
+- [Shrubbery](#swayclientupdate) leans the way victims orbit and slightly inward, following the
+  strength. The lean fades out towards `TreeSwayRadius`. A tornado hidden by the fog of war
+  leaves shrubbery alone.
 - A victim needs a `PhysicsBehavior`. `ShockResistance` slows pull, lift and rotation. Full
   resistance prevents capture.
 - Above `MassReference`, pull speed, climb speed, orbit speed, yaw, pitch, roll, hover height and

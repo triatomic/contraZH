@@ -81,6 +81,7 @@
 #include "GameClient/Snow.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/View.h"
+#include "GameClient/WindField.h"
 #include "GameClient/VideoPlayer.h"
 #include "GameClient/WindowXlat.h"
 #include "GameLogic/GameLogic.h"
@@ -689,6 +690,7 @@ void GameClient::update()
 
 		// call the update for all client drawables
 		const Real timeScale = TheFramePacer->getActualLogicTimeScaleOverFpsRatio();
+		WindField::get().update(timeScale);
 		Drawable* draw = firstDrawable();
 		while (draw)
 		{

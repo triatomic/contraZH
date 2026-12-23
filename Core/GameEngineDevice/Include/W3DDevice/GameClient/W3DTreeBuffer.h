@@ -106,6 +106,9 @@ typedef struct {
 	Int			nextInPartition;
 
 	Int			swayType;					///< Which sway array entry we are using.
+#if RTS_ZEROHOUR
+	Real		swayJitter;				///< 0 to 1, blurs the steps between sway array entries.
+#endif
 
 	Int			firstIndex;				///< First index in the vertex buffer for this tree.
 	Int     bufferNdx;				///< Which vertex buffer this is in.
@@ -251,10 +254,15 @@ private:
 	Vector3 m_cameraLookAtVector;
 	Vector3 m_swayOffsets[NUM_SWAY_ENTRIES];
 	Int			m_curSwayVersion;
+#if RTS_ZEROHOUR
+	Real		m_curSwayWaveLength;
+#endif
 
 	Real		m_curSwayOffset[MAX_SWAY_TYPES];
+#if !RTS_ZEROHOUR
 	Real		m_curSwayStep[MAX_SWAY_TYPES];
 	Real		m_curSwayFactor[MAX_SWAY_TYPES];
+#endif
 
 	W3DProjectedShadow *m_shadow;
 
@@ -267,6 +275,10 @@ protected:
 protected:
 	/// Updates the sway offsets.
 	void updateSway(const BreezeInfo& info);
+#if RTS_ZEROHOUR
+	/// Picks the sway array entry for the part of the breeze's wave the tree stands in.
+	void assignSwayType(TTree &tree) const;
+#endif
 	void loadTreesInVertexAndIndexBuffers(RefRenderObjListIterator *pDynamicLightsIterator); ///< Fills the index and vertex buffers for drawing.
 	void updateVertexBuffer(); ///< Fills the index and vertex buffers for drawing.
 	void cull(const CameraClass * camera);						 ///< Culls the trees.

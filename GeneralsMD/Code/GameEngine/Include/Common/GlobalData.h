@@ -369,6 +369,8 @@ public:
 	Bool m_planarMirrorShader;	///< GameData PlanarMirrorShader: whether models' PlanarMirror meshes reflect, read at launch
 	PlanarMirrorShaderTuning m_planarMirrorTuning;	///< GameData PlanarMirrorReflectivity and the keys beside it: what mirrors take where their model sets nothing
 	StormShaderInfo m_stormTuning[StormShaderInfo::TYPE_COUNT];	///< GameData SandStorm and SnowStorm keys: what each storm type takes where its entry sets nothing
+	Real m_treeSwayWaveLength;	///< GameData TreeSwayWaveLength: world units between waves of the breeze, 0 sways all shrubbery together
+	Real m_treeSwayGusts;	///< GameData TreeSwayGusts: how much the breeze swells and drops as gusts pass, 0 to 1
 	Bool m_distanceFog;
 	Int m_distanceFogPreset;
 	RGBColor m_distanceFogColor;

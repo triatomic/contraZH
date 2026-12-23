@@ -25,6 +25,7 @@
 #include "Common/Xfer.h"
 #include "Lib/trig.h"
 #include "Common/GlobalData.h"
+#include "GameClient/Drawable.h"
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/GameLogic.h"
@@ -58,6 +59,9 @@ static const Real TORNADO_APPROACH_FRAMES = 12.0f;
 
 // How far a victim is lifted clear of the ground when it is first grabbed.
 static const Real TORNADO_LIFTOFF_HEIGHT = 2.0f;
+
+// Shrubbery nearer the axis than this straightens up, since the wind turns about it there.
+static const Real TORNADO_CALM_RADIUS = 15.0f;
 
 // How long a tornado with no timer, no lifetime and no controller runs before ending itself.
 static const UnsignedInt TORNADO_ORPHAN_FRAMES = 30 * LOGICFRAMES_PER_SECOND;
@@ -113,6 +117,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 	m_killObjectWhenDone = FALSE;
 	m_mapLight = 0.5f;
 	m_mapLightFadeFrames = 5 * LOGICFRAMES_PER_SECOND;
+	m_treeSway = 30.0f * PI / 180.0f;
+	m_treeSwayRadius = 0.0f;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -149,6 +155,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 		{ "KillObjectWhenDone",	INI::parseBool,							nullptr,					offsetof( TornadoUpdateModuleData, m_killObjectWhenDone ) },
 		{ "MapLight",			INI::parsePercentToReal,				nullptr,					offsetof( TornadoUpdateModuleData, m_mapLight ) },
 		{ "MapLightFadeTime",	INI::parseDurationUnsignedInt,			nullptr,					offsetof( TornadoUpdateModuleData, m_mapLightFadeFrames ) },
+		{ "TreeSway",			INI::parseAngleReal,					nullptr,					offsetof( TornadoUpdateModuleData, m_treeSway ) },
+		{ "TreeSwayRadius",		INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_treeSwayRadius ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
@@ -173,6 +181,10 @@ TornadoUpdate::TornadoUpdate( Thing *thing, const ModuleData* moduleData ) : Upd
 	{
 		GlobalLightingModifierManager::get().registerContributor( this );
 	}
+	if( getTornadoUpdateModuleData()->m_treeSway > 0.0f )
+	{
+		WindField::get().registerSource( this );
+	}
 
 	setWakeFrame( getObject(), UPDATE_SLEEP_NONE );
 }
@@ -181,6 +193,7 @@ TornadoUpdate::TornadoUpdate( Thing *thing, const ModuleData* moduleData ) : Upd
 TornadoUpdate::~TornadoUpdate( void )
 {
 	GlobalLightingModifierManager::get().unregisterContributor( this );
+	WindField::get().unregisterSource( this );
 
 	// The engine may already be tearing down, in which case there is nothing left to release.
 	if( TheGameLogic != nullptr )
@@ -195,6 +208,41 @@ void TornadoUpdate::getLightingContribution( RGBColor& outMul, RGBColor& outAdd 
 	const Real keep = 1.0f + ( getTornadoUpdateModuleData()->m_mapLight - 1.0f ) * m_lightWeight;
 	outMul.red = outMul.green = outMul.blue = __max( keep, 0.0f );
 	outAdd.red = outAdd.green = outAdd.blue = 0.0f;
+}
+
+//-------------------------------------------------------------------------------------------------
+void TornadoUpdate::applyWind( const Coord3D &pos, Real flutter, Coord2D &tilt ) const
+{
+	const TornadoUpdateModuleData *data = getTornadoUpdateModuleData();
+	const Object *me = getObject();
+	const Real radius = ( data->m_treeSwayRadius > 0.0f ) ? data->m_treeSwayRadius : 2.0f * data->m_radius;
+	const Real dx = pos.x - me->getPosition()->x;
+	const Real dy = pos.y - me->getPosition()->y;
+	const Real distance = (Real)sqrt( dx * dx + dy * dy );
+	if( distance >= radius || distance < 0.01f || me->isEffectivelyDead() )
+	{
+		return;
+	}
+
+	// Shrubbery must not give away a tornado the fog hides.
+	Drawable *draw = getObject()->getDrawable();
+	if( draw != nullptr && draw->getFullyObscuredByShroud() )
+	{
+		return;
+	}
+
+	const Real full = __min( data->m_radius, 0.5f * radius );
+	const Real fade = __min( ( radius - distance ) / ( radius - full ), 1.0f );
+	const Real outX = dx / distance;
+	const Real outY = dy / distance;
+
+	// A positive SpinForce orbits clockwise, and two bands of stronger wind circle the same way.
+	const Real spin = ( data->m_spinForce > 0.0f ) ? -1.0f : ( ( data->m_spinForce < 0.0f ) ? 1.0f : 0.0f );
+	const Real band = ( outX * outX - outY * outY ) * Cos( flutter ) + spin * 2.0f * outX * outY * Sin( flutter );
+	const Real lean = data->m_treeSway * ( 0.75f + 0.25f * band ) * __min( distance / TORNADO_CALM_RADIUS, 1.0f );
+	const Real around = 0.8f * spin;
+	const Real inward = ( spin != 0.0f ) ? 0.6f : 1.0f;
+	blend( tilt, lean * ( -outY * around - outX * inward ), lean * ( outX * around - outY * inward ), fade * getStrength() );
 }
 
 //-------------------------------------------------------------------------------------------------
