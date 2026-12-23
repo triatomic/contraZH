@@ -2840,7 +2840,19 @@ PhysicsTurningType Locomotor::rotateObjAroundLocoPivot(Object* obj, const Coord3
 		} else {
 			turn = TURN_NONE;
 		}
-		obj->setOrientation( normalizeAngle(angle + amount) );
+
+		// setOrientation drops all tilt at once, so an aircraft that is still levelling only yaws.
+		const PhysicsBehavior *physics = obj->getPhysics();
+		if (physics != nullptr && physics->isRighting() && obj->isKindOf(KINDOF_AIRCRAFT))
+		{
+			Matrix3D mtx = *obj->getTransformMatrix();
+			mtx.In_Place_Pre_Rotate_Z(amount);
+			obj->setTransformMatrix(&mtx);
+		}
+		else
+		{
+			obj->setOrientation( normalizeAngle(angle + amount) );
+		}
 	}
 	return turn;
 }

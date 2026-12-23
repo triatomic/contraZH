@@ -83,6 +83,12 @@ static Real convertFrictionToLogicFrame(Real frictionPerFrame, Real minFrictionP
 
 const Real STUN_RELIEF_EPSILON = 0.5f;
 
+const Real RIGHTING_RATE = PI / 60.0f;				///< radians per base frame
+const Real RIGHTING_MIN_RATE = PI / 720.0f;		///< radians per base frame
+const Real RIGHTING_EASE = 0.12f;							///< fraction of the remaining tilt per base frame
+const Real RIGHTING_SPIN_DAMPING = 0.9f;			///< spin kept per base frame
+const Real RIGHTING_MAX_SPIN = 0.01f;				///< radians per base frame
+
 #include "Common/CRCDebug.h"
 
 #include <Utility/algorithm_adapter.h>
@@ -1082,7 +1088,7 @@ UpdateSleepTime PhysicsBehavior::update()
 			}
 		}
 
-		if (gotBounceForce)
+		if (gotBounceForce && !(getFlag(NEEDS_RIGHTING) && obj->isKindOf(KINDOF_AIRCRAFT)))
 		{
 			// Right the object after the bounce since the pitch and roll may have been affected
 			Real yawAngle = getObject()->getTransformMatrix()->Get_Z_Rotation();
@@ -1097,6 +1103,10 @@ UpdateSleepTime PhysicsBehavior::update()
 		}
 		else
 		{
+			if (getFlag(NEEDS_RIGHTING))
+			{
+				rightAfterStun(mtx, groundZ);
+			}
 			obj->setTransformMatrix(&mtx);
 		}
 	}
@@ -1244,6 +1254,7 @@ UpdateSleepTime PhysicsBehavior::calcSleepTime() const
 	if (isZero3D(m_vel) &&
 			isZero3D(m_accel) &&
 			!getFlag(HAS_PITCHROLLYAW) &&
+			!getFlag(NEEDS_RIGHTING) &&
 			!isMotive() &&
 			(getObject()->getLayer() == LAYER_GROUND && !getObject()->isAboveTerrain()) &&
 			getCurrentOverlap() == INVALID_ID &&
@@ -2223,6 +2234,82 @@ void PhysicsBehavior::testStunnedUnitForDestruction()
 	{
 		obj->kill();
 		return;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+void PhysicsBehavior::rightAfterStun(Matrix3D& mtx, Real groundZ)
+{
+	const Object *obj = getObject();
+	if (obj->isEffectivelyDead() || obj->isKindOf(KINDOF_STICK_TO_TERRAIN_SLOPE))
+	{
+		setFlag(NEEDS_RIGHTING, false);
+		return;
+	}
+
+	if (m_tornadoController != INVALID_ID || getFlag(IS_IN_FREEFALL))
+	{
+		return;
+	}
+
+	// Hover units and ships settle above the terrain, so a steady height counts as settled too.
+	// Aircraft level out while they climb back, as soon as the stun is over.
+	const Bool isGrounded = mtx.Get_Z_Translation() <= groundZ;
+	const Bool isFlying = obj->isKindOf(KINDOF_AIRCRAFT) && !getFlag(IS_STUNNED);
+	if (!isGrounded && !isFlying && WWMath::Fabs(m_vel.z) > WWMath::Fabs(TheGlobalData->m_gravity) * 0.25f)
+	{
+		return;
+	}
+
+#if defined(GENONLINE)
+	const Real maxStep = RIGHTING_RATE / (Real)LOGICFRAMES_PER_BASEFRAME;
+	const Real minStep = RIGHTING_MIN_RATE / (Real)LOGICFRAMES_PER_BASEFRAME;
+	const Real maxSpin = RIGHTING_MAX_SPIN / (Real)LOGICFRAMES_PER_BASEFRAME;
+	const Real ease = 1.0f - ConvertBaseFrameFactorToFrameFactor(1.0f - RIGHTING_EASE);
+	const Real spinDamping = ConvertBaseFrameFactorToFrameFactor(RIGHTING_SPIN_DAMPING);
+#else
+	const Real maxStep = RIGHTING_RATE;
+	const Real minStep = RIGHTING_MIN_RATE;
+	const Real maxSpin = RIGHTING_MAX_SPIN;
+	const Real ease = RIGHTING_EASE;
+	const Real spinDamping = RIGHTING_SPIN_DAMPING;
+#endif
+
+	if (isFlying)
+	{
+		applyYPRDamping(spinDamping);
+	}
+
+	const Vector3 pos = mtx.Get_Translation();
+	const Vector3 zvec = mtx.Get_Z_Vector();
+	const Real horizontal = WWMath::Sqrtf(sqr(zvec.X) + sqr(zvec.Y));
+	const Real tilt = WWMath::Atan2(horizontal, zvec.Z);
+
+	if (tilt > minStep)
+	{
+		// An upside down object has no tilt direction, so it rolls over its forward axis.
+		Vector3 axis(zvec.Y, -zvec.X, 0.0f);
+		if (horizontal < 0.001f)
+		{
+			axis = mtx.Get_X_Vector();
+			axis.Z = 0.0f;
+		}
+		axis.Normalize();
+
+		const Real step = clamp(minStep, tilt * ease, maxStep);
+		mtx.mul(Matrix3D(axis, step), Matrix3D(mtx));
+		mtx.Set_Translation(pos);
+	}
+	else if (WWMath::Fabs(m_pitchRate) <= maxSpin && WWMath::Fabs(m_rollRate) <= maxSpin)
+	{
+		const Real yaw = mtx.Get_Z_Rotation();
+		mtx.Make_Identity();
+		mtx.Rotate_Z(yaw);
+		mtx.Set_Translation(pos);
+
+		setPitchRate(0.0f);
+		setRollRate(0.0f);
+		setFlag(NEEDS_RIGHTING, false);
 	}
 }
 
