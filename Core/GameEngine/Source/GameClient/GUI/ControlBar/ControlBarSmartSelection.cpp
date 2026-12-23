@@ -650,6 +650,26 @@ GameWindow *ControlBar::createCameoRow( GameWinSystemFunc systemFunc, Int slotCo
 }
 
 //-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+GameWindow *ControlBar::createCameoBox( GameWinSystemFunc systemFunc, GameWinDrawFunc drawFunc, Int slotCount, GameWindow **buttons )
+{
+	if( m_commandGroupButtonSize.x <= 0 || m_commandGroupButtonSize.y <= 0 )
+	{
+		return nullptr;
+	}
+
+	GameWindow *box = createCameoRow( systemFunc, slotCount, FALSE, m_commandGroupButtonSize, buttons );
+	if( box )
+	{
+		// the box draws its frame itself and keeps clicks on it off the world
+		box->winClearStatus( WIN_STATUS_SEE_THRU );
+		box->winSetInputFunc( GameWinBlockInput );
+		box->winSetDrawFunc( drawFunc );
+	}
+	return box;
+}
+
+//-------------------------------------------------------------------------------------------------
 /** The cameo image of a type, falling back to its portrait. */
 //-------------------------------------------------------------------------------------------------
 const Image *ControlBar::getCameoImage( const ThingTemplate *thingTemplate )
@@ -695,6 +715,7 @@ void ControlBar::initSmartSelectionBar( const ICoord2D &commandButtonSize )
 
 	initCommandGroupBar( commandButtonSize );
 	initBuildQueueBar();
+	initIdleTracker();
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -712,6 +733,7 @@ void ControlBar::destroySmartSelectionBar()
 	}
 	destroyCommandGroupBar();
 	destroyBuildQueueBar();
+	destroyIdleTracker();
 	if( m_cameoRowBlocker )
 	{
 		TheWindowManager->winDestroy( m_cameoRowBlocker );

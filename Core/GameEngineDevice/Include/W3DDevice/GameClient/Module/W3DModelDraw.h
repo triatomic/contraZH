@@ -440,6 +440,9 @@ public:
 	virtual Bool isVisible() const override;
 	virtual void reactToTransformChange(const Matrix3D* oldMtx, const Coord3D* oldPos, Real oldAngle) override;
 	virtual void reactToTeleport();
+#if RTS_ZEROHOUR
+	virtual void setFoliageWind(Real bendX, Real bendY, Real flutter, Real phase) override;
+#endif
 	virtual void reactToGeometryChange() override { }
 
 	// this method must ONLY be called from the client, NEVER From the logic, not even indirectly.

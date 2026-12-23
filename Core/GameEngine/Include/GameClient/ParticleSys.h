@@ -73,6 +73,17 @@ constexpr const UnsignedInt MAX_VOLUME_PARTICLE_DEPTH = 16;
 
 enum { MAX_KEYFRAMES=8 };
 
+// How the electric shader draws its arcs, for particle systems, beams and models alike.
+enum ElectricStyle CPP_11(: Int)
+{
+	ELECTRIC_STYLE_CLASSIC = 0,	///< thin loops along the noise
+	ELECTRIC_STYLE_FORKED,			///< a few large forked bolts
+	ELECTRIC_STYLE_SUBTLE,			///< surges along the sprite's bright parts, with faint bolts near them
+	ELECTRIC_STYLE_STORM,				///< the forked bolts under a layer of finer ones
+
+	ELECTRIC_STYLE_COUNT
+};
+
 struct Keyframe
 {
 	Real value;
@@ -636,6 +647,12 @@ static const char *const ElectricShaderModeNames[] =
 };
 static_assert(ARRAY_SIZE(ElectricShaderModeNames) == ParticleSystemInfo::ELECTRIC_SHADER_COUNT + 1, "Incorrect array size");
 
+static const char *const ElectricStyleNames[] =
+{
+	"Classic", "Forked", "Subtle", "Storm", nullptr
+};
+static_assert(ARRAY_SIZE(ElectricStyleNames) == ELECTRIC_STYLE_COUNT + 1, "Incorrect array size");
+
 static const char *const LaserShaderModeNames[] =
 {
 	"NONE", "Auto", "Yes", "No", nullptr
@@ -733,6 +750,10 @@ public:
 	Real getCryoParticleScale() const;
 	/// The same for an electric-shaded particle, from ElectricParticleScale.
 	Real getElectricParticleScale() const;
+	/// This template's own ElectricStyle, or null when it takes GameData.ini's.
+	const Real *peekElectricStyle() const { return (m_electricStyle >= 0.0f) ? &m_electricStyle : nullptr; }
+	/// Reads an ElectricStyle name into a Real, so it sits among the shader settings whose negative values take GameData.ini's.
+	static void parseElectricStyle( INI* ini, void *instance, void *store, const void* userData );
 	/// DisruptionShader and its settings, for sprites that bend the scene behind them.
 	const DisruptionShaderInfo &getDisruption() const { return m_disruption; }
 #if RTS_ZEROHOUR
@@ -768,6 +789,7 @@ protected:
 	FlameShaderTuning					m_flameTuning;
 	Real											m_cryoParticleScale;						///< negative takes GameData.ini's
 	Real											m_electricParticleScale;				///< negative takes GameData.ini's
+	Real											m_electricStyle;								///< an ElectricStyle, negative takes GameData.ini's
 	DisruptionShaderInfo			m_disruption;
 #if RTS_ZEROHOUR
 	FluidShaderType m_fluidShader;

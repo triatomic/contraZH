@@ -745,7 +745,8 @@ void W3DParticleSystemManager::drawSystems(RenderInfoClass &rinfo, DrawPass pass
 		const Bool flameEffects = (effects & (SoftParticleHookClass::EFFECT_FLAME | SoftParticleHookClass::EFFECT_HAZE)) != 0;
 		const ParticleSystemTemplate *tuning = (flameEffects && sys->getTemplate()->hasFlameTuning()) ? sys->getTemplate() : nullptr;
 		const void *effectData = (pass == DRAW_DISRUPT) ? static_cast<const void *>(&disruption) :
-			(tuning != nullptr) ? static_cast<const void *>(tuning->peekFlameTuning()) : nullptr;
+			(tuning != nullptr) ? static_cast<const void *>(tuning->peekFlameTuning()) :
+			((effects & SoftParticleHookClass::EFFECT_ELECTRIC) != 0) ? static_cast<const void *>(sys->getTemplate()->peekElectricStyle()) : nullptr;
 
 		// Handle smudge type particles
 		if (sys->isUsingSmudge())

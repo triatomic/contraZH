@@ -173,21 +173,12 @@ void ControlBar::initCommandGroupBar( const ICoord2D &commandButtonSize )
 	base.y = commandButtonSize.y * COMMAND_GROUP_CAMEO_SCALE_PERCENT / 100;
 	m_commandGroupButtonSize.x = base.x;
 	m_commandGroupButtonSize.y = base.y * 7 / 6;
-	if( m_commandGroupButtonSize.x <= 0 || m_commandGroupButtonSize.y <= 0 )
-	{
-		return;
-	}
 
-	m_commandGroupParent = createCameoRow( CommandGroupBarSystem, MAX_COMMAND_GROUP_BUTTONS, FALSE, m_commandGroupButtonSize, m_commandGroupButtons );
+	m_commandGroupParent = createCameoBox( CommandGroupBarSystem, CommandGroupBarDraw, MAX_COMMAND_GROUP_BUTTONS, m_commandGroupButtons );
 	if( m_commandGroupParent == nullptr )
 	{
 		return;
 	}
-
-	// the box draws its frame itself and keeps clicks on it off the world
-	m_commandGroupParent->winClearStatus( WIN_STATUS_SEE_THRU );
-	m_commandGroupParent->winSetInputFunc( GameWinBlockInput );
-	m_commandGroupParent->winSetDrawFunc( CommandGroupBarDraw );
 
 	// the squad numbers keep the row's text colours, the member count badges get their own
 	if( m_commandGroupButtons[ 0 ] )

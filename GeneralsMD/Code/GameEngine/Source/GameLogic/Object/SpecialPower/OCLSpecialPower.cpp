@@ -41,6 +41,7 @@
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Module/OCLSpecialPower.h"
 #include "Common/MessageStream.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/InGameUI.h"
 #include "Common/PlayerList.h"
 
@@ -151,11 +152,29 @@ OCLSpecialPower::~OCLSpecialPower()
 }
 
 //-------------------------------------------------------------------------------------------------
+/** Scripts may fire a power whose countdown they have stopped. Map cutscenes rely on this. */
+//-------------------------------------------------------------------------------------------------
+static Bool canScriptFireWhilePaused( const Object *obj, UnsignedInt commandOptions )
+{
+	if (!BitIsSet(commandOptions, COMMAND_FIRED_BY_SCRIPT) || obj->isDisabled())
+	{
+		return FALSE;
+	}
+#if !RETAIL_COMPATIBLE_CRC
+	if (obj->testStatus(OBJECT_STATUS_UNDER_CONSTRUCTION))
+	{
+		return FALSE;
+	}
+#endif
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Execute the power */
 //-------------------------------------------------------------------------------------------------
 void OCLSpecialPower::doSpecialPowerAtLocation( const Coord3D *loc, Real angle, UnsignedInt commandOptions )
 {
-	if (!canActivateForCommand(commandOptions))
+	if (!canActivateForCommand(commandOptions) && !canScriptFireWhilePaused(getObject(), commandOptions))
 	{
 		return;
 	}
@@ -254,7 +273,7 @@ void OCLSpecialPower::doSpecialPowerAtLocation( const Coord3D *loc, Real angle, 
 // ------------------------------------------------------------------------------------------------
 void OCLSpecialPower::doSpecialPowerAtObject( Object *obj, UnsignedInt commandOptions )
 {
-	if (!canActivateForCommand(commandOptions))
+	if (!canActivateForCommand(commandOptions) && !canScriptFireWhilePaused(getObject(), commandOptions))
 	{
 		return;
 	}
@@ -268,7 +287,7 @@ void OCLSpecialPower::doSpecialPowerAtObject( Object *obj, UnsignedInt commandOp
 // ------------------------------------------------------------------------------------------------
 void OCLSpecialPower::doSpecialPower( UnsignedInt commandOptions )
 {
-	if (!canActivateForCommand(commandOptions))
+	if (!canActivateForCommand(commandOptions) && !canScriptFireWhilePaused(getObject(), commandOptions))
 	{
 		return;
 	}

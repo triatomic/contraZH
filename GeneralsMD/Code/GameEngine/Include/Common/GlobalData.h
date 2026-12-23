@@ -338,6 +338,7 @@ public:
 	Real m_electricJitter;
 	Real m_electricFlicker;
 	Real m_electricRate;
+	Real m_electricStyle;				///< GameData ElectricStyle: an ElectricStyle, how the arcs look
 	Real m_electricParticleScale;		///< GameData ElectricParticleScale: how much larger or smaller electric-shaded particles draw, 1 unchanged
 	std::vector<AsciiString> m_laserParticleTextures;	///< GameData LaserParticleTextures: streak textures that get the laser shader when their system is Auto
 	Real m_laserCore;					///< GameData LaserCore and the keys below: laser shader settings
@@ -368,8 +369,15 @@ public:
 	Bool m_planarMirrorShader;	///< GameData PlanarMirrorShader: whether models' PlanarMirror meshes reflect, read at launch
 	PlanarMirrorShaderTuning m_planarMirrorTuning;	///< GameData PlanarMirrorReflectivity and the keys beside it: what mirrors take where their model sets nothing
 	StormShaderInfo m_stormTuning[StormShaderInfo::TYPE_COUNT];	///< GameData SandStorm and SnowStorm keys: what each storm type takes where its entry sets nothing
+	Real m_treeSwayDirection;	///< GameData TreeSwayDirection: where the breeze blows towards until a script sets the wind, in radians
+	Real m_treeSwayAngle;	///< GameData TreeSwayAngle: how far the breeze sways shrubbery back and forth, in radians
+	Real m_treeSwayLean;	///< GameData TreeSwayLean: how far shrubbery leans with the breeze, in radians
+	UnsignedInt m_treeSwayTime;	///< GameData TreeSwayTime: frames one sway takes
+	Real m_treeSwayRandomness;	///< GameData TreeSwayRandomness: how much plants differ in strength and timing, 0 to 1
 	Real m_treeSwayWaveLength;	///< GameData TreeSwayWaveLength: world units between waves of the breeze, 0 sways all shrubbery together
 	Real m_treeSwayGusts;	///< GameData TreeSwayGusts: how much the breeze swells and drops as gusts pass, 0 to 1
+	Real m_treeLeafBend;	///< GameData TreeLeafBend: how far leaves bend past the plant's lean, 1 as far again
+	Real m_treeLeafFlutter;	///< GameData TreeLeafFlutter: scales the flutter of leaves, 0 for none
 	Bool m_distanceFog;
 	Int m_distanceFogPreset;
 	RGBColor m_distanceFogColor;
@@ -815,6 +823,7 @@ public:
   Bool m_TiVOFastMode;            ///< When true, the client speeds up the framerate... set by HOTKEY!
   Bool m_queueReorder;            ///< Right click moves a build queue entry one position earlier; off unless GameData enables it
   Bool m_noOccupantFriendlyFire;  ///< spares the container a passenger is riding in from its own splash; off unless GameData enables it
+  Bool m_occupantsGrantExperience; ///< occupants killed by the loss of their container give experience to its killer
   Bool m_batchParticles;          ///< draws same-looking particle systems in one batch; off unless GameData enables it
   Bool m_textureAtlas;            ///< packs particle textures into shared atlas pages so mixed systems batch together; off unless GameData enables it
   Bool m_skipTranslucencySort;    ///< skips the per-triangle translucency sorter; off unless GameData or the LOD level enables it

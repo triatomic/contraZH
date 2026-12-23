@@ -87,6 +87,18 @@ together too, each mesh piece with the lights reaching it.
 `1` limits it to the shadow map, `2` adds main view objects without shadow or highlight passes, and
 `3` (the default) covers everything.
 
+# Solid shadow casters
+
+Model pieces without cut-out or see-through textures go into the shadow map without their textures
+and materials. All copies of a piece draw together there, even when they differ by texture scrolling
+such as tank treads, and a piece split by texture usually draws as one. Shadows look the same. Needs the
+Direct3D 9 build and a shader model 3 card; other cards draw as before.
+
+Notes:
+* These still draw with their textures: fences, leaves and other cut-outs, infantry and other
+skinned meshes, and camera-facing sprites.
+* The `CONTRA_SOLIDCASTERS` environment variable set to `0` draws them with their textures again.
+
 # GPU light grid
 
 With [Path tracing](contraZH-Options.md#path-tracing) on Quality, the graphics card finds the lamp

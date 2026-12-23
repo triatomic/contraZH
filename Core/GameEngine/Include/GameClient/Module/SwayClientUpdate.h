@@ -33,6 +33,7 @@
 #include "Common/ClientUpdateModule.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
+class Drawable;
 class Thing;
 
 #if RTS_ZEROHOUR
@@ -78,6 +79,8 @@ protected:
 	Real			m_phaseJitter;						///< -1 to 1, tells this plant's sway timing from its neighbours'
 	Bool			m_swaying;
 	Bool			m_snap;										///< take the wind's tilt at once instead of easing to it
+
+	void blowLeaves(Drawable *draw);
 #else
 	Real			m_curValue;
 	Real			m_curAngle;

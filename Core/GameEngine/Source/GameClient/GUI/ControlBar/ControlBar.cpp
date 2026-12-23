@@ -1173,6 +1173,12 @@ ControlBar::ControlBar()
 		m_buildQueueImages[i] = nullptr;
 	}
 	m_buildQueueRadarWindow = nullptr;
+	m_idleTrackerParent = nullptr;
+	for( i = 0; i < MAX_IDLE_TRACKER_BUTTONS; i++ )
+	{
+		m_idleTrackerButtons[i] = nullptr;
+	}
+	m_idleTrackerBottom = 0;
 	m_scienceLayout = nullptr;
 	m_rightHUDWindow = nullptr;
 	m_rightHUDCameoWindow = nullptr;

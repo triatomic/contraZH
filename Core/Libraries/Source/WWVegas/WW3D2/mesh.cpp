@@ -226,6 +226,18 @@ MeshClass::~MeshClass()
 }
 
 
+void MeshClass::Set_Foliage_Wind(const Vector4 & wind)
+{
+	FoliageWind = wind;
+#if defined(BUILD_WITH_D3D9)
+	if (Model != nullptr)
+	{
+		Model->Prepare_Foliage();
+	}
+#endif
+}
+
+
 // The point is in world space. This function will NOT work for skins.
 // WARNING: Assumes mesh is a closed manifold - results are undefined otherwise.
 bool MeshClass::Contains(const Vector3 &point)
@@ -501,6 +513,10 @@ void MeshClass::Render(RenderInfoClass & rinfo, bool in_view)
 			if (Model->PolygonRendererList.Is_Empty()) {
 				Model->Register_For_Rendering();
 				WWASSERT(!Model->PolygonRendererList.Is_Empty());
+			}
+
+			if (TheDX8MeshRenderer.Add_Solid_Caster(this)) {
+				return;
 			}
 
 			/*

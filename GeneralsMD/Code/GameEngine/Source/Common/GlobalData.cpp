@@ -56,6 +56,7 @@
 #include "Common/version.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/BodyModule.h"
 
@@ -64,6 +65,7 @@
 #if defined(GENONLINE)
 #include "GameClient/MapLighting.h"
 #endif
+#include "GameClient/ParticleSys.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/TintStatus.h"
 
@@ -310,6 +312,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "UseFPSLimit",							INI::parseBool,				nullptr,			offsetof( GlobalData, m_useFpsLimit ) },
 	{ "QueueReorder",							INI::parseBool,				nullptr,			offsetof( GlobalData, m_queueReorder ) },
 	{ "NoOccupantFriendlyFire",			INI::parseBool,				nullptr,			offsetof( GlobalData, m_noOccupantFriendlyFire ) },
+	{ "OccupantsGrantExperience",		INI::parseBool,				nullptr,			offsetof( GlobalData, m_occupantsGrantExperience ) },
 	{ "BatchParticles",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_batchParticles ) },
 	{ "TextureAtlas",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_textureAtlas ) },
 	{ "SkipTranslucencySort",			INI::parseBool,				nullptr,			offsetof( GlobalData, m_skipTranslucencySort ) },
@@ -400,6 +403,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "ElectricJitter",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_electricJitter ) },
 	{ "ElectricFlicker",					INI::parseReal,				nullptr,			offsetof( GlobalData, m_electricFlicker ) },
 	{ "ElectricRate",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_electricRate ) },
+	{ "ElectricStyle",						ParticleSystemTemplate::parseElectricStyle,	nullptr,	offsetof( GlobalData, m_electricStyle ) },
 	{ "ElectricParticleScale",			INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_electricParticleScale ) },
 	{ "LaserParticleTextures",				INI::parseAsciiStringVectorAppend,	nullptr,	offsetof( GlobalData, m_laserParticleTextures ) },
 	{ "LaserCore",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_laserCore ) },
@@ -437,8 +441,15 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "DisruptionMask",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_disruptionTuning.mask ) },
 	STORM_TUNING_FIELDS("SandStorm", StormShaderInfo::TYPE_SAND)
 	STORM_TUNING_FIELDS("SnowStorm", StormShaderInfo::TYPE_SNOW)
+	{ "TreeSwayDirection",				INI::parseAngleReal,	nullptr,			offsetof( GlobalData, m_treeSwayDirection ) },
+	{ "TreeSwayAngle",						INI::parseAngleReal,	nullptr,			offsetof( GlobalData, m_treeSwayAngle ) },
+	{ "TreeSwayLean",							INI::parseAngleReal,	nullptr,			offsetof( GlobalData, m_treeSwayLean ) },
+	{ "TreeSwayTime",							INI::parseDurationUnsignedInt,	nullptr,	offsetof( GlobalData, m_treeSwayTime ) },
+	{ "TreeSwayRandomness",				INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeSwayRandomness ) },
 	{ "TreeSwayWaveLength",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_treeSwayWaveLength ) },
 	{ "TreeSwayGusts",						INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeSwayGusts ) },
+	{ "TreeLeafBend",							INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeLeafBend ) },
+	{ "TreeLeafFlutter",					INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeLeafFlutter ) },
 	{ "HeadlightShader",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_headlightTuning.enabled ) },
 	{ "HeadlightColor",						INI::parseRGBColor,			nullptr,			offsetof( GlobalData, m_headlightTuning.color ) },
 	{ "HeadlightBeamIntensity",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_headlightTuning.beamIntensity ) },
@@ -1041,6 +1052,7 @@ GlobalData::GlobalData()
   m_TiVOFastMode = FALSE;
   m_queueReorder = FALSE;
   m_noOccupantFriendlyFire = FALSE;
+  m_occupantsGrantExperience = FALSE;
   m_batchParticles = FALSE;
   m_textureAtlas = FALSE;
   m_skipTranslucencySort = FALSE;
@@ -1240,6 +1252,7 @@ GlobalData::GlobalData()
 	m_electricJitter = 0.03f;
 	m_electricFlicker = 0.6f;
 	m_electricRate = 15.0f;
+	m_electricStyle = (Real)ELECTRIC_STYLE_FORKED;
 	m_electricParticleScale = 1.0f;
 	m_laserParticleTextures.clear();
 	m_laserCore = 1.2f;
@@ -1279,8 +1292,15 @@ GlobalData::GlobalData()
 	m_disruptionTuning.mask = 2.0f;
 	m_stormTuning[StormShaderInfo::TYPE_SAND].setTypeDefaults(StormShaderInfo::TYPE_SAND);
 	m_stormTuning[StormShaderInfo::TYPE_SNOW].setTypeDefaults(StormShaderInfo::TYPE_SNOW);
+	m_treeSwayDirection = PI/3;
+	m_treeSwayAngle = 0.07f*PI/4;
+	m_treeSwayLean = 0.07f*PI/4;
+	m_treeSwayTime = LOGICFRAMES_PER_SECOND * 5;
+	m_treeSwayRandomness = 0.2f;
 	m_treeSwayWaveLength = 600.0f;
 	m_treeSwayGusts = 0.3f;
+	m_treeLeafBend = 1.0f;
+	m_treeLeafFlutter = 1.0f;
 	m_headlightTuning.setDefaults();
 	m_headlightForbiddenKindOf.clear();
 	m_rotrHack = FALSE;
@@ -2052,14 +2072,15 @@ static const char *const LiveGameDataKeys[] =
 	"FluidLevel", "FluidMurkiness", "FluidFlow", "FluidRipples", "FluidBubbling", "FluidFoam", "FluidGloss", "FluidLight", "FluidParticle",
 	"HazeBend", "HazeSize", "HazeLift", "HazeNoiseSize", "HazeRise", "HazeMask",
 	"ElectricArcs", "ElectricArcSharpness", "ElectricNoiseSize", "ElectricJitter", "ElectricFlicker", "ElectricRate",
-	"ElectricParticleScale",
+	"ElectricStyle", "ElectricParticleScale",
 	"LaserCore", "LaserCoreWidth", "LaserShimmer", "LaserPulse", "LaserPulseSize", "LaserPulseSpeed", "LaserDebug",
 	"CryoTint", "CryoTintStrength", "CryoCore", "CryoCoreWidth", "CryoFrost", "CryoFrostSize", "CryoFrostSpeed",
 	"CryoShards", "CryoShardSize", "CryoGlints", "CryoGlintSize", "CryoGlintRate", "CryoParticleScale",
 	"DisruptionRingStrength", "DisruptionRingSize", "DisruptionRingSpeed", "DisruptionWobble", "DisruptionWobbleSize", "DisruptionWobbleSpeed",
 	"DisruptionGlitch", "DisruptionGlitchSize", "DisruptionGlitchRate", "DisruptionChroma", "DisruptionChromaSpread", "DisruptionMask",
 	STORM_TUNING_KEYS("SandStorm"), STORM_TUNING_KEYS("SnowStorm"),
-	"TreeSwayWaveLength", "TreeSwayGusts",
+	"TreeSwayDirection", "TreeSwayAngle", "TreeSwayLean", "TreeSwayTime", "TreeSwayRandomness",
+	"TreeSwayWaveLength", "TreeSwayGusts", "TreeLeafBend", "TreeLeafFlutter",
 	"HeadlightColor", "HeadlightBeamIntensity", "HeadlightBeamLength", "HeadlightBeamWidth", "HeadlightBeamFalloff", "HeadlightBeamSoftness",
 	"HeadlightPoolIntensity", "HeadlightPoolRange", "HeadlightPoolAngle", "HeadlightPoolPitch", "HeadlightPoolFalloff",
 	"HeadlightPoolClampBrightness",
@@ -2137,10 +2158,12 @@ void GlobalData::reloadEditedIni()
 	catch (...)
 	{
 		LiveReloadTable = nullptr;
+		TheScriptEngine->refreshBreeze();
 		RENDER_LOG(("GameData.ini stopped at an error, so only the keys above it took effect until the next save"));
 		return;
 	}
 	LiveReloadTable = nullptr;
+	TheScriptEngine->refreshBreeze();
 	RENDER_LOG(("GameData.ini render tuning reloaded"));
 #endif
 }

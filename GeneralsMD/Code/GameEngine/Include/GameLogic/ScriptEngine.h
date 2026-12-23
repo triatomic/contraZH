@@ -308,6 +308,8 @@ public:
 	virtual const Script *findScriptByName(const AsciiString& scriptName) {return findScript(scriptName);} ///<  Finds a script.
 
 	const BreezeInfo& getBreezeInfo() const {return m_breezeInfo;}
+	Int getBreezeRevision() const {return m_breezeRevision;}	///< Changes whenever the breeze info may have.
+	void refreshBreeze();		///< Takes the breeze from the GameData TreeSway keys, unless a script has set it.
 	void turnBreezeOff() {m_breezeInfo.m_intensity = 0.0f;}
 
 	Bool isTimeFrozenScript();		///< Ask whether a script has frozen time or not
@@ -512,6 +514,7 @@ protected:
 	VecNamedReveal		m_namedReveals;
 
 	BreezeInfo				m_breezeInfo;
+	Int								m_breezeRevision;			///< not saved
 	GameDifficulty		m_gameDifficulty;
 
 	Bool							m_freezeByScript;

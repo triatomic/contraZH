@@ -766,6 +766,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ControlBar/ControlBarCommandGroups.cpp
     Source/GameClient/GUI/ControlBar/ControlBarBuildQueue.cpp
     Source/GameClient/GUI/ControlBar/ControlBarCommandProcessing.cpp
+    Source/GameClient/GUI/ControlBar/ControlBarIdleTracker.cpp
     Source/GameClient/GUI/ControlBar/ControlBarMultiSelect.cpp
     Source/GameClient/GUI/ControlBar/ControlBarObserver.cpp
     Source/GameClient/GUI/ControlBar/ControlBarOCLTimer.cpp

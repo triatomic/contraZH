@@ -2531,10 +2531,13 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 		{
 			continue;
 		}
+		// Leaves only move in the vertex shaders, so a tree standing alone draws through them too.
+		const int group_size = DX8InstancingClass::Draws_Foliage(candidates[start]->Peek_Mesh()) ? 1 : min_group_size;
+
 		// Each group shares its first mesh's lights; meshes that cannot join wait for the next group.
 		pending.assign(candidates.begin() + start, candidates.begin() + i);
 		const size_t drawn_before = drawn.size();
-		while ((int)pending.size() >= min_group_size)
+		while ((int)pending.size() >= group_size)
 		{
 			MeshClass * reference = pending[0]->Peek_Mesh();
 			const size_t first = meshes.size();
@@ -2552,7 +2555,7 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 				}
 			}
 			const int count = (int)(meshes.size() - first);
-			if (count >= min_group_size)
+			if (count >= group_size)
 			{
 				renderers.push_back(pending[0]->Peek_Polygon_Renderer());
 				counts.push_back(count);
@@ -2564,7 +2567,7 @@ void DX8TextureCategoryClass::Render_Instanced_Groups(VertexMaterialClass * vmat
 			}
 			pending.swap(rest);
 		}
-		if ((int)(i - start) >= min_group_size)
+		if ((int)(i - start) >= group_size)
 		{
 			DX8InstancingClass::Add_Rejections(DX8InstancingClass::REJECT_LIGHTS, (int)(i - start - (drawn.size() - drawn_before)));
 		}
@@ -3517,6 +3520,43 @@ void DX8MeshRendererClass::Flush()
 	_FixedFunctionPassMeshesSorted = true;
 }
 
+
+static std::vector<DX8SolidCasterStruct>		_SolidCasters;
+static bool												_SolidCastersEnabled = true;
+
+bool DX8MeshRendererClass::Add_Solid_Caster(MeshClass * mesh)
+{
+	if (!_SolidCastersEnabled || !DX8InstancingClass::Is_Solid_Caster(mesh))
+	{
+		return false;
+	}
+	_SolidCasters.push_back(DX8SolidCasterStruct(mesh->Peek_Model(), mesh, mesh->Get_Transform()));
+	return true;
+}
+
+void DX8MeshRendererClass::Add_Solid_Casters(const std::vector<DX8SolidCasterStruct>& casters)
+{
+	_SolidCasters.insert(_SolidCasters.end(), casters.begin(), casters.end());
+}
+
+void DX8MeshRendererClass::Flush_Solid_Casters(RenderInfoClass& rinfo)
+{
+	const int total = (int)_SolidCasters.size();
+	for (int first=0;first<total;first+=DX8InstancingClass::MAX_INSTANCES)
+	{
+		const int count = MIN(total - first, (int)DX8InstancingClass::MAX_INSTANCES);
+		if (!DX8InstancingClass::Draw_Solid_Casters(&_SolidCasters[first], count))
+		{
+			_SolidCastersEnabled = false;
+			for (int i=first;i<first+count;++i)
+			{
+				_SolidCasters[i].Mesh->Render(rinfo, true);
+			}
+			_SolidCastersEnabled = true;
+		}
+	}
+	_SolidCasters.clear();
+}
 
 void DX8MeshRendererClass::Add_To_Render_List(DecalMeshClass * decalmesh)
 {

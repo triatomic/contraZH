@@ -181,7 +181,12 @@ void BattleBusSlowDeathBehavior::beginSlowDeath( const DamageInfo *damageInfo )
 
 		// And finally hit those inside for some damage
 		if( me->getContain() )
+		{
+			// The bus survives this, so its killer is only known while the passengers take the damage.
+			me->setKillerID( damageInfo->in.m_sourceID );
 			me->getContain()->processDamageToContained(data->m_percentDamageToPassengers);
+			me->setKillerID( INVALID_ID );
+		}
 
 		setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 	}

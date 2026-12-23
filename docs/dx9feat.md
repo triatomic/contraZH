@@ -34,7 +34,7 @@ them for one effect. Each shader's own section, linked in the table, lists its k
 | Fire trails | [Flame](dx9-Effect-Shaders.md#flame-shading) | `ParticleSystem` | `Type = STREAK` and `FlameShader = Yes` | `Flame` keys |
 | Fire beams | [Flame](dx9-Effect-Shaders.md#flame-shading) | `W3DLaserDraw` | `FlameShader = Yes` | `Flame` keys |
 | Burning, crackling or frozen models | [Flame](dx9-Effect-Shaders.md#flame-shading), [Electric](dx9-Effect-Shaders.md#electric-shading), [Cryo](dx9-Effect-Shaders.md#cryo-shading) | `W3DModelDraw` | `FlameShader`, `ElectricShader` or `CryoShader = Yes` | That shader's keys |
-| Sparks and flares | [Electric](dx9-Effect-Shaders.md#electric-shading) | `ParticleSystem` | `ElectricShader = Yes` | `ElectricParticleScale` |
+| Sparks and flares | [Electric](dx9-Effect-Shaders.md#electric-shading) | `ParticleSystem` | `ElectricShader = Yes` | `ElectricStyle`, `ElectricParticleScale` |
 | Laser trails | [Laser](dx9-Effect-Shaders.md#laser-shading) | `ParticleSystem` | `Type = STREAK` and `LaserShader = Yes` | None |
 | Laser beams | [Laser](dx9-Effect-Shaders.md#laser-shading) | `W3DLaserDraw` | On by default | `Laser` keys |
 | Tesla and lightning bolts | [Electric](dx9-Effect-Shaders.md#electric-shading) | `W3DLaserDraw` | `ElectricShader = Yes` | `Electric` keys |
@@ -98,7 +98,7 @@ with any of the three above.)
 Like disruption, the three shaders only touch translucent meshes (additive or alpha-blended
 materials). An opaque mesh skips the sorter and stays plain.
 
-The module takes the six `Flame` keys from `FlameWarp` to `FlameRise`, the six `Electric` keys and
+The module takes the six `Flame` keys from `FlameWarp` to `FlameRise`, the seven `Electric` keys and
 the nine `Cryo` keys from `CryoTint` to `CryoShardSize`. Each one it sets overrides `GameData.ini`
 for that model alone. Opaque meshes stay as they are, and the laser shader needs a beam, so a model
 cannot take it.

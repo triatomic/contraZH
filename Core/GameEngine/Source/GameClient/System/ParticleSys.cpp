@@ -3495,6 +3495,7 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "HazeMask",						INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_flameTuning.hazeMask ) },
 	{ "CryoParticleScale",		INI::parsePercentToReal, nullptr, offsetof( ParticleSystemTemplate, m_cryoParticleScale ) },
 	{ "ElectricParticleScale",	INI::parsePercentToReal, nullptr, offsetof( ParticleSystemTemplate, m_electricParticleScale ) },
+	{ "ElectricStyle",					ParticleSystemTemplate::parseElectricStyle, nullptr, offsetof( ParticleSystemTemplate, m_electricStyle ) },
 	{ "DisruptionShader",				INI::parseIndexList, DisruptionShaderModeNames, offsetof( ParticleSystemTemplate, m_disruption.mode ) },
 	{ "DisruptionRingStrength",	INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_disruption.tuning.ringStrength ) },
 	{ "DisruptionRingSize",			INI::parseReal, nullptr, offsetof( ParticleSystemTemplate, m_disruption.tuning.ringSize ) },
@@ -3612,6 +3613,7 @@ ParticleSystemTemplate::ParticleSystemTemplate( const AsciiString &name ) :
 	m_slaveTemplate = nullptr;
 	m_cryoParticleScale = -1.0f;
 	m_electricParticleScale = -1.0f;
+	m_electricStyle = -1.0f;
 #if RTS_ZEROHOUR
 	m_fluidShader = FLUID_SHADER_NO;
 	m_bloom = TRUE;
@@ -3753,6 +3755,13 @@ Real ParticleSystemTemplate::getCryoParticleScale() const
 Real ParticleSystemTemplate::getElectricParticleScale() const
 {
 	return (m_electricParticleScale >= 0.0f) ? m_electricParticleScale : TheGlobalData->m_electricParticleScale;
+}
+
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+void ParticleSystemTemplate::parseElectricStyle( INI* ini, void * /*instance*/, void *store, const void* /*userData*/ )
+{
+	*static_cast<Real *>(store) = (Real)INI::scanIndexList( ini->getNextToken(), ElectricStyleNames );
 }
 
 // ------------------------------------------------------------------------------------------------

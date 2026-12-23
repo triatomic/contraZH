@@ -907,6 +907,7 @@ public:  // ********************************************************************
 	void setMoveRMBScrollAnchor(Bool b) { m_moveRMBScrollAnchor = b; }
 
 	Int getHudAnchorBottom() const;	///< screen y just below the inline HUD line, 0 when nothing draws at the anchor
+	Int getIdleTrackerRight() const;	///< screen x where a superweapon timer of the form 0:00 ends, or just left of the match clock when that is nearer
 
 	// The colour of an action line says what the order is for.
 	enum ActionLineKind

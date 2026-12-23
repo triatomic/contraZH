@@ -574,7 +574,13 @@ void TransportContain::killRidersWhoAreNotFreeToExit()
 		{
 			// If we cannot exit this guy legally, kill the bastard before removeAllContained forces him out.
 			if (d->m_destroyRidersWhoAreNotFreeToExit)
+			{
+				if (!obj->isEffectivelyDead())
+				{
+					obj->creditContainerKiller();
+				}
 				TheGameLogic->destroyObject(obj);
+			}
 			else
 #if RETAIL_COMPATIBLE_CRC
 				obj->kill();

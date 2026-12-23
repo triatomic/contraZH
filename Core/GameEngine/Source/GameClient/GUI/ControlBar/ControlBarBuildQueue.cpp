@@ -74,21 +74,12 @@ static void collectProducer( Object *obj, void *userData )
 //-------------------------------------------------------------------------------------------------
 void ControlBar::initBuildQueueBar()
 {
-	if( m_commandGroupButtonSize.x <= 0 || m_commandGroupButtonSize.y <= 0 )
-	{
-		return;
-	}
-
-	m_buildQueueParent = createCameoRow( BuildQueueBarSystem, MAX_BUILD_QUEUE_BAR_BUTTONS, FALSE, m_commandGroupButtonSize, m_buildQueueButtons );
+	m_buildQueueParent = createCameoBox( BuildQueueBarSystem, BuildQueueBarDraw, MAX_BUILD_QUEUE_BAR_BUTTONS, m_buildQueueButtons );
 	if( m_buildQueueParent == nullptr )
 	{
 		return;
 	}
 
-	// the box draws its frame itself and keeps clicks on it off the world
-	m_buildQueueParent->winClearStatus( WIN_STATUS_SEE_THRU );
-	m_buildQueueParent->winSetInputFunc( GameWinBlockInput );
-	m_buildQueueParent->winSetDrawFunc( BuildQueueBarDraw );
 	styleCameoCountBadges( m_buildQueueButtons, MAX_BUILD_QUEUE_BAR_BUTTONS );
 
 	m_buildQueueRadarWindow = TheWindowManager->winGetWindowFromId( nullptr, TheNameKeyGenerator->nameToKey( "ControlBar.wnd:ControlBarProBlockInputRadar" ) );

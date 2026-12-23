@@ -136,8 +136,11 @@ static const float WaveBend = 2.8f;  // How strongly the wind waves bend the sea
 static const float DeepColorRate = 0.085f;  // Depth by which the water has mostly turned to the deep colour, where the full depth colour is off [distance Deep Color Depth]
 static const float LightWaveFalloff = 0.75f;  // Share of its light on the water colour each wave keeps from the next longer one. At 100 the short waves draw a weave of hard lines [percent]
 static const float LightWaveGain = 1.3f;  // Strength of that light, which makes up for what the short waves lose
+static const float LightHueShift = 0.45f;  // How far the lit side of a wave turns to the shallow colour and its dark side to the deep one [percent]
+static const float LightShadeDepth = 0.6f;  // How dark the side of a wave facing away from the sun gets, against how bright the lit side gets [percent]
 static const float CrestGlowStart = 0.52f;  // Wave height where the crest glow begins [percent]
 static const float CrestGlowFull = 0.80f;  // Wave height where the crest glow is full [percent]
+static const float CrestGlowSunward = 3.0f;  // How much more a crest glows where the sun shines through it towards the camera
 static const float MapColorStart = 0.22f;  // Saturation of the map's water tint where it begins to replace the hue of the deep and shallow colours [percent]
 static const float MapColorFull = 0.38f;  // Saturation of the map's water tint where it replaces that hue in full [percent]
 static const float AbsorptionTint = 0.0444f;  // How strongly the water's hue colours the seabed and caustics seen through it. At 0 every water filters them turquoise
@@ -153,8 +156,8 @@ static const float ShadowedReflection = 0.6f;  // Brightness of reflections insi
 
 // Seabed
 static const float RefractionDepthRate = 0.125f;  // Depth where the seabed's image bends in full [distance Refraction Full Depth]
-static const float CausticSizeA = 95.0f;  // World units one repeat of the first caustic layer covers
-static const float CausticSizeB = 150.0f;  // World units one repeat of the second caustic layer covers
+static const float CausticSizeA = 46.0f;  // World units one repeat of the first caustic layer covers
+static const float CausticSizeB = 71.0f;  // World units one repeat of the second caustic layer covers
 static const float2 CausticDriftA = float2(0.012f, 0.007f);  // Where the first caustic layer travels and how fast, in repeats per second [heading]
 static const float2 CausticDriftB = float2(-0.009f, 0.011f);  // Where the second caustic layer travels and how fast, in repeats per second [heading]
 static const float CausticSway = 8.0f;  // How far the waves shift the caustics
@@ -177,8 +180,13 @@ static const float2 MurkPatchDriftB = float2(-0.0017f, -0.0026f);  // Where the 
 // Foam
 static const float FoamSway = 0.04f;  // How far the waves push the foam pattern
 static const float2 FoamDrift = float2(0.011f, -0.007f);  // Where the foam pattern travels and how fast, in tiles per second [heading]
-static const float WhitecapStart = 0.66f;  // Wave height where whitecaps begin [percent]
-static const float WhitecapFull = 0.76f;  // Wave height where whitecaps are full [percent]
+static const float WhitecapStart = 0.56f;  // Wave height where whitecaps begin [percent]
+static const float WhitecapFull = 0.80f;  // Wave height where whitecaps are full [percent]
+static const float2 WhitecapHeading = float2(0.5f, 0.866f);  // Where the wind drives the whitecaps. The default is the wind waves' heading [direction]
+static const float WhitecapTrail = 0.35f;  // How far the foam trails down the back of a wave it broke on
+static const float WhitecapFineSize = 2.7f;  // Repeats of the whitecaps' fine bubbles per tile of the foam texture
+static const float WhitecapWear = 0.4f;  // How soon the thin parts of a whitecap wear away to open water
+static const float WhitecapHaze = 0.3f;  // How much the air beaten into the water lightens it under and around a whitecap [percent]
 static const float WhitecapMinDepth = 6.0f;  // Depth in world units below which no whitecaps form
 static const float WhitecapDepthRange = 14.0f;  // Further depth over which whitecaps grow to full strength
 static const float ShoreFoamLines = 0.48f;  // Rolling foam lines within the depth the shore foam starts at
@@ -581,6 +589,21 @@ float4 main(PsIn input) : COLOR
 #endif
     float3 shade = lerp(ShadowColor.rgb, float3(1.0f, 1.0f, 1.0f), lit);
 
+    float3 halfway = normalize(ToSun.xyz + toEye);
+    float highlight = dot(fineNormal, halfway);
+#if RICH
+    float glint = (Highlight(highlight, ToSun.w, fineVariance) + GlintHaloStrength * Highlight(highlight, ToSun.w * GlintHaloWidth, fineVariance)) * lit;
+    // A narrow second highlight sparkles on the ripples that lean away from the camera at one slope, so the specks cover the water in every view.
+    // It reads the waves at full strength, so calm and rough water sparkle alike.
+    float fullWaves = 1.0f / max(HeightDecode.w * calm, 0.01f);
+    float2 across = -toEye.xy / max(length(toEye.xy), 0.0001f);
+    float3 sparkleNormal = normalize(float3((windSlope + fine) * fullWaves, 1.0f));
+    float3 sparkleFacing = normalize(float3(across * SparkleSteepness, 1.0f));
+    float3 sparkle = SparkleColor.rgb * Highlight(dot(sparkleNormal, sparkleFacing), SparkleColor.w, fineVariance * fullWaves * fullWaves) * lit;
+#else
+    float glint = (pow(saturate(highlight), ToSun.w) + GlintHaloStrength * pow(saturate(highlight), ToSun.w * GlintHaloWidth)) * lit;
+#endif
+
 #if RICH
     // The length of the view through the water, longer than its depth at a slant.
     float path = depth / max(toEye.z, 0.2f);
@@ -640,7 +663,8 @@ float4 main(PsIn input) : COLOR
     float3 broadNormal = normalize(float3(tilt + (waves.xy - broad) * (WindShape.x * calm), 1.0f));
     float relief = WaveShading.x * (clamp(dot(broadNormal, ToSun.xyz) / max(ToSun.z, 0.2f), 0.0f, 2.0f) - 1.0f);
     // Strong shading levels off, so no slope turns black.
-    float waveLight = 1.0f + relief / (1.0f + abs(relief));
+    relief /= 1.0f + abs(relief);
+    float waveLight = 1.0f + relief * ((relief > 0.0f) ? 1.0f : LightShadeDepth);
 #if !RIVER
     float2 baseDx = ddx(input.BaseUV);
     float2 baseDy = ddy(input.BaseUV);
@@ -657,9 +681,9 @@ float4 main(PsIn input) : COLOR
     // A strongly coloured map tint greys the two water colours, since no tint can turn their blue green or red.
     float3 shallowColor = lerp(ShallowColor.rgb, max(ShallowColor.r, max(ShallowColor.g, ShallowColor.b)), mapCast);
     float3 deepColor = lerp(DeepColor.rgb, max(DeepColor.r, max(DeepColor.g, DeepColor.b)), mapCast);
-    float3 waterColor = lerp(shallowColor, deepColor, deep) * pattern;
+    float3 waterColor = lerp(shallowColor, deepColor, saturate(deep - relief * LightHueShift * deep)) * pattern;
     // Light passing through the tall crests shows the shallow colour in them.
-    float crest = smoothstep(CrestGlowStart, CrestGlowFull, waves.z) * calm;
+    float crest = smoothstep(CrestGlowStart, CrestGlowFull, waves.z) * calm * (0.5f + CrestGlowSunward * saturate(-relief));
     float3 body = (waterColor * waveLight + shallowColor * (crest * WaveShading.y)) * mapColor * shade;
 #else
     float3 body = water.rgb * input.Diffuse.rgb * shade;
@@ -675,6 +699,9 @@ float4 main(PsIn input) : COLOR
     float3 transmission = exp(-depth * WaterParams.x * Absorption.rgb);
 #endif
     float3 opacity = WaterParams.y * (1.0f - transmission);
+    // The scene copy is already shrouded, so the shroud only darkens the water's own light.
+    float3 shroud = tex2D(ShroudTexture, world.xy * ShroudMapping.xy + ShroudMapping.zw).rgb;
+    float3 under = scene * (1.0f - opacity) + body * opacity * shroud;
 
     float facing = saturate(dot(normal, toEye));
 #if RICH
@@ -709,21 +736,6 @@ float4 main(PsIn input) : COLOR
 
     // Some water colour always shows through.
     float reflection = min(fresnel * SkyTint.w + mirrored * PlanarMap.w, MaxReflection);
-
-    float3 halfway = normalize(ToSun.xyz + toEye);
-    float highlight = dot(fineNormal, halfway);
-#if RICH
-    float glint = (Highlight(highlight, ToSun.w, fineVariance) + GlintHaloStrength * Highlight(highlight, ToSun.w * GlintHaloWidth, fineVariance)) * lit;
-    // A narrow second highlight sparkles on the ripples that lean away from the camera at one slope, so the specks cover the water in every view.
-    // It reads the waves at full strength, so calm and rough water sparkle alike.
-    float fullWaves = 1.0f / max(HeightDecode.w * calm, 0.01f);
-    float2 across = -toEye.xy / max(length(toEye.xy), 0.0001f);
-    float3 sparkleNormal = normalize(float3((windSlope + fine) * fullWaves, 1.0f));
-    float3 sparkleFacing = normalize(float3(across * SparkleSteepness, 1.0f));
-    float3 sparkle = SparkleColor.rgb * Highlight(dot(sparkleNormal, sparkleFacing), SparkleColor.w, fineVariance * fullWaves * fullWaves) * lit;
-#else
-    float glint = (pow(saturate(highlight), ToSun.w) + GlintHaloStrength * pow(saturate(highlight), ToSun.w * GlintHaloWidth)) * lit;
-#endif
 
     // Land within reach counts as shallow, so walls and jetties rising out of deep water gather foam too.
     float2 reach = SunColor.w * HeightMapping.xy;
@@ -760,19 +772,24 @@ float4 main(PsIn input) : COLOR
     float4 foamMean = FoamMean;
     float foam = 0.0f;
 #if RICH
-    // Open water shows no foam between the whitecaps, so nothing is read there. The pattern lifts a crest by at most 0.12.
-    bool foamy = foamMask > 0.0f || (waves.z > WhitecapStart - 0.12f && depth > WhitecapMinDepth);
+    // Open water shows no foam between the whitecaps, so nothing is read there.
+    // The slope along the wind is positive on the back of a wave, where the foam it shed lies.
+    float breaking = smoothstep(WhitecapStart, WhitecapFull, waves.z + WhitecapTrail * WindShape.x * max(dot(waves.xy, WhitecapHeading), 0.0f))
+        * saturate((depth - WhitecapMinDepth) / WhitecapDepthRange) * calm;
+    float caps = 0.0f;
+    bool foamy = foamMask > 0.0f || breaking > 0.0f;
     [branch] if (foamy)
 #endif
     {
         foam = saturate(HexSample(FoamTexture, cells, rest * fineScale + foamShift, worldDx * fineScale, worldDy * fineScale, foamMean).r);
         float foamCoarse = saturate(HexSample(FoamTexture, cells, rest * coarseScale + foamShift, worldDx * coarseScale, worldDy * coarseScale, foamMean).r);
         foam = lerp(foam, foamCoarse, frac(octave));
-    }
 #if RICH
-    // Whitecaps break on the highest crests, away from the shore.
-    float caps = smoothstep(WhitecapStart, WhitecapFull, waves.z + 0.2f * (foam - 0.4f)) * saturate((depth - WhitecapMinDepth) / WhitecapDepthRange) * calm * WaveShading.z * (0.5f + 0.6f * foam);
+        float bubbles = tex2Dgrad(FoamTexture, rest * (fineScale * WhitecapFineSize) - foamShift, worldDx * (fineScale * WhitecapFineSize), worldDy * (fineScale * WhitecapFineSize)).r;
+        // The thin parts of the pattern wear away first, so a whitecap frays into lace instead of ending at an outline.
+        caps = saturate(breaking * (0.3f + 1.2f * foam + bubbles) - WhitecapWear * (1.0f - breaking)) * WaveShading.z;
 #endif
+    }
 #if RICH && !RIVER
     // Foam lines roll in to the shore, out of step along it, each with a sharp front and a tail thinning out behind.
     // A thin line of foam holds at the waterline and washes in and out. Two sizes of the foam pattern tear both into lace.
@@ -822,13 +839,11 @@ float4 main(PsIn input) : COLOR
     foam = max(foam, shoreFoam * saturate(depth * 4.0f));
 #endif
 
-    // The scene copy is already shrouded, so the shroud only darkens the water's own light.
-    float3 shroud = tex2D(ShroudTexture, world.xy * ShroudMapping.xy + ShroudMapping.zw).rgb;
-    float3 under = scene * (1.0f - opacity) + body * opacity * shroud;
     float3 color = lerp(under, sky * shroud, reflection);
 #if RICH
     // A strongly coloured water texture, such as lava, colours the foam as the map's tint does.
     float3 foamColor = input.Diffuse.rgb * lerp(1.0f, tint / max(max(tint.r, tint.g), tint.b), mapCast);
+    color = lerp(color, shallowColor * mapColor * shade * shroud, breaking * WhitecapHaze * WaveShading.z);
     color += (SunColor.rgb * glint + sparkle + foamColor * shade * foam) * shroud;
 #else
     color += (SunColor.rgb * glint + input.Diffuse.rgb * shade * foam) * shroud;
