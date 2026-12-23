@@ -3518,6 +3518,43 @@ void DX8MeshRendererClass::Flush()
 }
 
 
+static std::vector<DX8SolidCasterStruct>		_SolidCasters;
+static bool												_SolidCastersEnabled = true;
+
+bool DX8MeshRendererClass::Add_Solid_Caster(MeshClass * mesh)
+{
+	if (!_SolidCastersEnabled || !DX8InstancingClass::Is_Solid_Caster(mesh))
+	{
+		return false;
+	}
+	_SolidCasters.push_back(DX8SolidCasterStruct(mesh->Peek_Model(), mesh, mesh->Get_Transform()));
+	return true;
+}
+
+void DX8MeshRendererClass::Add_Solid_Casters(const std::vector<DX8SolidCasterStruct>& casters)
+{
+	_SolidCasters.insert(_SolidCasters.end(), casters.begin(), casters.end());
+}
+
+void DX8MeshRendererClass::Flush_Solid_Casters(RenderInfoClass& rinfo)
+{
+	const int total = (int)_SolidCasters.size();
+	for (int first=0;first<total;first+=DX8InstancingClass::MAX_INSTANCES)
+	{
+		const int count = MIN(total - first, (int)DX8InstancingClass::MAX_INSTANCES);
+		if (!DX8InstancingClass::Draw_Solid_Casters(&_SolidCasters[first], count))
+		{
+			_SolidCastersEnabled = false;
+			for (int i=first;i<first+count;++i)
+			{
+				_SolidCasters[i].Mesh->Render(rinfo, true);
+			}
+			_SolidCastersEnabled = true;
+		}
+	}
+	_SolidCasters.clear();
+}
+
 void DX8MeshRendererClass::Add_To_Render_List(DecalMeshClass * decalmesh)
 {
 	WWASSERT(decalmesh != nullptr);

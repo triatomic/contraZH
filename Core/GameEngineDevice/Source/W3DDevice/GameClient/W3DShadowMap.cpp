@@ -945,6 +945,7 @@ void W3DShadowMap::renderDepthPass(RenderInfoClass& rinfo)
 	// Kept tasks would replay into the bloom target alongside the main pass's.
 	const bool bloomCapture = DX8MeshRendererClass::Is_Bloom_Capture_Enabled();
 	DX8MeshRendererClass::Enable_Bloom_Capture(false);
+	TheDX8MeshRenderer.Flush_Solid_Casters(sunInfo);
 	TheDX8MeshRenderer.Flush();
 	DX8MeshRendererClass::Enable_Bloom_Capture(bloomCapture);
 

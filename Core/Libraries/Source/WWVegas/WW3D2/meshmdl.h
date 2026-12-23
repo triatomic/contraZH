@@ -247,6 +247,11 @@ public:
 	const GapFillerClass*	Get_Gap_Filler() const { return GapFiller; }
 
 	bool							Has_Polygon_Renderers() { return !PolygonRendererList.Is_Empty(); }
+	DX8PolygonRendererList &	Get_Polygon_Renderer_List() { return PolygonRendererList; }
+
+	// The model's group in the shadow map's last list of solid casters.
+	void							Set_Caster_Group(unsigned group) { CasterGroup = group; }
+	unsigned						Get_Caster_Group() const { return CasterGroup; }
 
 protected:
 
@@ -324,6 +329,7 @@ protected:
 
 	// DX8 Mesh rendering system data
 	DX8PolygonRendererList								PolygonRendererList;
+	unsigned													CasterGroup = 0;
 
 	// Jani: Adding this here temporarily... must fine better place
 	GapFillerClass *										GapFiller;

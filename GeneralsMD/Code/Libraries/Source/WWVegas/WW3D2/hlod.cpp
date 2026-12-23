@@ -46,6 +46,7 @@
 #include "boxrobj.h"
 #include "camera.h"
 #include "mesh.h"
+#include "dx8instancing.h"
 #include "ww3d.h"
 
 
@@ -1593,12 +1594,27 @@ void HLodClass::End_Prepared_View(PreparedViewType type)
 	PreparedCameras[type] = nullptr;
 }
 
-void HLodClass::Prepare_View(PreparedViewType type, RenderInfoClass & rinfo)
+bool HLodClass::Prepare_View(PreparedViewType type, RenderInfoClass & rinfo, std::vector<DX8SolidCasterStruct> * solid_casters)
 {
 	PreparedViewStruct & view = PreparedViews[type];
 	view.Meshes.clear();
 	// Collision boxes draw only for debugging, and are not in the lists.
 	view.Pass = (WW3D::Get_Collision_Box_Display_Mask() == 0 && Collect_Meshes(rinfo, view.Meshes)) ? PreparedPasses[type] : 0;
+	if (view.Pass == 0 || solid_casters == nullptr) {
+		return true;
+	}
+
+	size_t kept = 0;
+	for (size_t i = 0; i < view.Meshes.size(); i++) {
+		MeshClass * mesh = view.Meshes[i];
+		if (DX8InstancingClass::Is_Solid_Caster(mesh)) {
+			solid_casters->push_back(DX8SolidCasterStruct(mesh->Peek_Model(), mesh, mesh->Get_Transform()));
+		} else {
+			view.Meshes[kept++] = mesh;
+		}
+	}
+	view.Meshes.resize(kept);
+	return kept != 0;
 }
 
 // Lists what Render would draw, in its order. Returns false for an object that has to draw itself.
