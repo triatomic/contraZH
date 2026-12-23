@@ -93,7 +93,7 @@ cmake --build build/win32 --config Release
 
 The repository uses a vcpkg manifest (`vcpkg.json`). Dependency versions come from the `builtin-baseline` commit
 recorded there, with per-port `overrides` when a specific version is required. Update the baseline to pick up new
-versions. The GitHub Actions builds use presets without vcpkg, so CI does not build these ports.
+versions. In GitHub Actions, only the win64 build uses vcpkg.
 
 ### Profiling
 
