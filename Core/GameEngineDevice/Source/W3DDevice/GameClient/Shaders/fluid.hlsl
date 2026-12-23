@@ -86,8 +86,8 @@ float4 main(PsIn input) : COLOR
     float depth = Outline(uv) * inside * input.Diffuse.a;
 
     float2 drift = float2(tex2D(RippleTexture, world / 96.0f).b, tex2D(RippleTexture, world / 96.0f + 0.43f).b) - 0.5f;
-    float2 slope = (tex2D(RippleTexture, world / 71.0f + Field.y * float2(0.045f, 0.020f)).rg - 0.5f) * 0.42f +
-        (tex2D(RippleTexture, world.yx / 43.0f + Field.y * float2(-0.050f, 0.041f)).gr - 0.5f) * 0.40f;
+    float2 slope = (tex2D(RippleTexture, world / 90.0f + Field.y * float2(0.030f, 0.014f)).rg - 0.5f) * 0.42f +
+        (tex2D(RippleTexture, world.yx / 55.0f + Field.y * float2(-0.034f, 0.027f)).gr - 0.5f) * 0.40f;
     float2 at = uv - slope * Field.z * SpeckBend;
 
     // Two copies of the texture take turns, so the drift never smears it.
@@ -148,22 +148,35 @@ float4 Particle   : register(c10);  // x = how much of the particle's own look s
 // The shader editor shows each constant below as a slider under its group's heading, with the comment as its help.
 
 // Shoreline
-static const float ShoreWander = 0.8f;  // How far the shoreline strays from the particle's outline with none of its look showing
-static const float ShoreWanderKept = 0.42f;  // The same with all of the particle's look showing
+static const float ShoreWander = 0.95f;  // How far the shoreline strays from the particle's outline with none of its look showing
+static const float ShoreWanderKept = 0.72f;  // The same with all of the particle's look showing
 static const float ShoreDry = 1.05f;  // Depth the liquid loses at FluidLevel 0. Higher leaves less of the pool
 static const float ShoreFull = 0.4f;  // Depth the liquid loses at FluidLevel 1. Lower spreads the pool out
+static const float DampReach = 0.24f;  // How far the damp ground reaches past the shoreline
+static const float DampDark = 0.46f;  // How much the damp ground darkens
 
 // Liquid
-static const float BedBend = 26.0f;  // How far the ripples bend the ground seen through the liquid
-static const float WebBrightness = 1.1f;  // Brightness of the net of light on the ground under the liquid
-static const float MurkSwing = 1.9f;  // How thick the liquid gets where the murk gathers
+static const float ColourKept = 1.0f;  // Share of the particle's colour the liquid keeps. The rest is grey
+static const float BodyBright = 0.05f;  // Brightness of toxin where it is deep
+static const float RadiationBodyBright = 0.4f;  // Brightness of radiation where it is deep
+static const float BedBend = 16.0f;  // How far the ripples bend the ground seen through the liquid
+static const float WebBrightness = 0.45f;  // Brightness of the net of light on the ground under the liquid
+static const float MurkSwing = 0.75f;  // How thick the liquid gets where the murk gathers
 static const float BubbleSize = 7.5f;  // World units between the larger bubbles
 static const float SmallBubbleSize = 3.9f;  // World units between the smaller bubbles
 
+// Specks
+static const float SpeckLight = 1.55f;  // Brightness of toxin's specks
+static const float RadiationSpeckLight = 1.05f;  // Brightness of radiation's specks
+static const float SpeckSink = 0.65f;  // Brightness specks keep where the current pulls them under
+static const float SpeckHeat = 0.2f;  // How far the brightest specks turn white
+static const float LooseSpecks = 1.9f;  // Brightness of the specks scattered on the damp ground around the pool
+
 // Light
-static const float SkyStrength = 3.2f;  // Brightness of the sky on the surface
-static const float SpeckLight = 1.4f;  // Brightness of toxin's specks
-static const float RadiationSpeckLight = 0.85f;  // Brightness of radiation's specks
+static const float SkyStrength = 2.0f;  // Brightness of the sky on the surface
+static const float SunGlint = 1.6f;  // Brightness of the sun on the surface
+static const float InnerLight = 0.12f;  // Light toxin gives off from inside
+static const float RadiationInnerLight = 0.52f;  // Light radiation gives off from inside
 
 float Peak(float3 color)
 {
@@ -246,9 +259,9 @@ float2 Rings(float2 world, float cell, float seed, float time)
 
 float3 Sky(float3 direction, float time)
 {
-    float cloud = Ripple(direction.xy / (direction.z + 0.35f) * 0.16f + time * 0.003f).b;
-    return lerp(float3(1.0f, 0.98f, 0.90f), float3(0.16f, 0.24f, 0.32f), smoothstep(0.30f, 0.95f, direction.z)) *
-        (0.35f + 1.15f * smoothstep(0.36f, 0.66f, cloud));
+    float cloud = Ripple(direction.xy / (direction.z + 0.35f) * 0.22f + time * 0.002f).b;
+    return lerp(float3(0.82f, 0.80f, 0.75f), float3(0.34f, 0.39f, 0.44f), smoothstep(0.30f, 0.95f, direction.z)) *
+        (0.04f + 1.40f * smoothstep(0.46f, 0.66f, cloud));
 }
 
 float4 mainPS(float3 worldPosition : TEXCOORD0, float4 clipPosition : TEXCOORD1) : COLOR
@@ -266,55 +279,50 @@ float4 mainPS(float3 worldPosition : TEXCOORD0, float4 clipPosition : TEXCOORD1)
     float4 coarse = Ripple(world / 120.0f);
     float4 middle = Ripple(world / 52.0f + 0.37f);
     float4 fine = Ripple(world / 17.0f + 0.11f);
-    float noise = coarse.b * 0.70f + middle.b * 0.26f + fine.b * 0.04f;
+    float noise = coarse.b * 0.56f + middle.b * 0.30f + fine.b * 0.14f;
     float here = Depth(sum);
     float depth = here + (noise - 0.5f) * wander - lerp(ShoreDry, ShoreFull, Body.x);
 
     // A texel of the ripple texture's slope is worth this much height across a whole tile.
-    float2 noiseSlope = ((coarse.rg - 0.5f) * (0.70f / 120.0f) + (middle.rg - 0.5f) * (0.26f / 52.0f)) * 14.0f;
+    float2 noiseSlope = ((coarse.rg - 0.5f) * (0.56f / 120.0f) + (middle.rg - 0.5f) * (0.30f / 52.0f)) * 14.0f;
     float2 bank = float2(FieldDepth(clipPosition + ClipPerX), FieldDepth(clipPosition + ClipPerY)) - here + noiseSlope * wander;
 
     float3 hue = max(field.rgb, 0.0f) / max(Peak(field.rgb), 0.0001f);
+    float3 dirty = lerp(dot(hue, float3(0.30f, 0.59f, 0.11f)), hue, lerp(ColourKept, 0.85f, radiation));
     float specks = max(Peak(field.rgb) - sum * DepthHue, 0.0f) / sqrt(max(sum, 1.0f));
-
-    // The liquid's colours from deep to thin, then the light it gives off.
-    float3 deep = pow(abs(hue), lerp(1.45f, 1.05f, radiation)) * lerp(0.105f, 0.30f, radiation);
-    float3 mid = pow(abs(hue), lerp(1.35f, 1.0f, radiation)) * lerp(0.37f, 0.62f, radiation);
-    float3 thin = lerp(hue, 1.0f, lerp(0.2f, 0.4f, radiation)) * lerp(0.88f, 1.0f, radiation);
-    float3 glow = lerp(hue, 1.0f, 0.15f * radiation);
 
     float3 shroud = tex2D(ShroudTexture, world * ShroudMap.xy + ShroudMap.zw).rgb;
     float edgeWidth = max(fwidth(depth), 0.002f);
     float shore = smoothstep(-edgeWidth, edgeWidth * 2.0f, depth);
 
-    // Damp ground, cast light and loose specks lie just outside the shoreline.
-    float wet = smoothstep(-0.11f, 0.0f, depth) * covered;
-    float spill = saturate(depth * 0.75f + 0.62f);
-    float3 outside = glow * Surface.w * spill * spill * covered * 0.22f +
-        hue * specks * Particle.x * lerp(0.6f, 1.0f, wet);
+    // The ground soaks the liquid up past the shoreline, darkest at the waterline.
+    float damp = smoothstep(-DampReach, 0.0f, depth + (fine.b - 0.5f) * 0.10f) * covered;
+    damp *= 0.45f + 0.55f * damp;
+    float3 outside = dirty * Light.rgb * damp * lerp(0.020f, 0.055f, radiation) +
+        hue * specks * Particle.x * lerp(0.45f, 0.85f, damp) * LooseSpecks;
 
     float t = time * (0.25f + Body.z);
 
-    // Small crossing ripples, calm at the waterline.
-    float2 slope = (Ripple(world / 71.0f + t * float2(0.045f, 0.020f)).rg - 0.5f) * 0.42f +
-        (Ripple(world.yx / 43.0f + t * float2(-0.050f, 0.041f)).gr - 0.5f) * 0.40f +
-        (Ripple(world / 24.0f + t * float2(0.030f, -0.085f)).rg - 0.5f) * 0.30f +
-        (Ripple(world.yx / 13.0f - t * float2(0.090f, 0.060f)).gr - 0.5f) * 0.16f;
-    slope *= Body.w * 1.43f * smoothstep(0.0f, 0.10f, depth);
-    slope += (Rings(world, 46.0f, 5.0f, time) + Rings(world + 19.0f, 29.0f, 61.0f, time) * 0.8f) * 0.34f * Body.w * smoothstep(0.02f, 0.10f, depth);
+    // Long slow ripples with a little chop, calm at the waterline.
+    float2 slope = (Ripple(world / 90.0f + t * float2(0.030f, 0.014f)).rg - 0.5f) * 0.50f +
+        (Ripple(world.yx / 55.0f + t * float2(-0.034f, 0.027f)).gr - 0.5f) * 0.38f +
+        (Ripple(world / 27.0f + t * float2(0.024f, -0.062f)).rg - 0.5f) * 0.16f +
+        (Ripple(world.yx / 11.0f - t * float2(0.070f, 0.050f)).gr - 0.5f) * 0.11f;
+    slope *= Body.w * 1.25f * smoothstep(0.0f, 0.14f, depth);
+    slope += (Rings(world, 46.0f, 5.0f, time) + Rings(world + 19.0f, 29.0f, 61.0f, time) * 0.8f) * 0.22f * Body.w * smoothstep(0.02f, 0.10f, depth);
 
     // A thin edge of surface tension, far flatter than a droplet's.
     float rim = 1.0f - saturate(depth / 0.045f);
-    float2 lip = bank * 7.0f * rim * rim;
+    float2 lip = bank * 9.0f * rim * rim;
     slope += lip / (1.0f + length(lip) * 2.2f);
 
     // Bubbles rise in patches, as gas does from a few spots in the bed.
-    float vent = smoothstep(0.56f, 0.74f, Ripple(world / 66.0f + 0.17f).b) * Surface.x;
-    float4 large = Bubbles(world, BubbleSize, 3.0f, vent * 0.9f, time);
-    float4 small = Bubbles(world + 2.1f, SmallBubbleSize, 77.0f, vent * 1.3f, time);
+    float vent = smoothstep(0.60f, 0.78f, Ripple(world / 66.0f + 0.17f).b) * Surface.x;
+    float4 large = Bubbles(world, BubbleSize, 3.0f, vent * 0.7f, time);
+    float4 small = Bubbles(world + 2.1f, SmallBubbleSize, 77.0f, vent * 1.1f, time);
     float4 bubble = ((large.z > 0.5f) ? large : small) * smoothstep(0.04f, 0.10f, depth);
     float dome = saturate(bubble.z);
-    slope = lerp(slope, slope * 0.2f, dome) - bubble.xy * 0.62f;
+    slope = lerp(slope, slope * 0.2f, dome) - bubble.xy * 0.40f;
 
     float3 normal = normalize(float3(-slope, 1.0f));
     float3 view = normalize(Eye.xyz - worldPosition);
@@ -325,55 +333,48 @@ float4 mainPS(float3 worldPosition : TEXCOORD0, float4 clipPosition : TEXCOORD1)
     float2 push = (float2(Ripple(wind).b, Ripple(wind + 0.43f).b) - 0.5f) * 46.0f;
     float murk = Ripple((world + push) / 84.0f + t * float2(0.010f, -0.016f)).b * 0.65f +
         Ripple((world + push) / 37.0f - t * float2(0.020f, 0.011f)).b * 0.35f;
-    float bulk = here * lerp(0.95f, 0.6f, radiation);
-    murk = lerp(murk, lerp(murk, 0.10f + 0.46f * bulk, 0.45f), Particle.x);
 
     float path = max(depth, 0.0f) * (1.0f - dome * 0.35f) * lerp(0.8f, 8.0f, Body.y * Body.y + Body.y * 0.2f) *
-        lerp(0.30f, MurkSwing, smoothstep(0.22f, 0.78f, murk));
+        lerp(0.22f, MurkSwing, smoothstep(0.34f, 0.66f, murk));
 
-    // The bed bends with the ripples and takes the liquid's colour with depth.
-    float2 bend = -slope * min(max(depth, 0.0f) * BedBend, 9.0f);
+    // The bed bends with the ripples. Wet ground is dark, and the liquid takes out what is not its colour.
+    float2 bend = -slope * min(max(depth, 0.0f) * BedBend, 6.0f);
     float4 bedClip = clipPosition + ClipPerX * bend.x + ClipPerY * bend.y;
-    float3 bed = tex2Dlod(SceneTexture, float4(bedClip.xy / bedClip.w * SceneMap.xy + SceneMap.zw, 0.0f, 0.0f)).rgb * lerp(0.62f, 0.80f, radiation);
+    float3 bed = tex2Dlod(SceneTexture, float4(bedClip.xy / bedClip.w * SceneMap.xy + SceneMap.zw, 0.0f, 0.0f)).rgb * (1.0f - DampDark);
     float2 webAt = world + bend + push * 0.18f;
     float web = (1.0f - Ripple(webAt / 105.0f + t * float2(0.020f, 0.011f)).a) * (1.0f - Ripple(webAt / 83.0f - t * float2(0.016f, -0.019f) + 0.4f).a);
-    web = pow(saturate(web), lerp(3.4f, 3.0f, radiation)) * smoothstep(0.0f, 0.16f, depth);
+    web = web * web * web * smoothstep(0.0f, 0.16f, depth);
     bed *= 1.0f + web * WebBrightness * Light.rgb;
+    float3 through = exp(-path * (1.12f - dirty) * 2.1f);
 
-    float3 tint = thin / max(Peak(thin), 0.001f);
-    float3 through = exp(-path * (1.05f - tint) * 2.5f - path * 0.55f);
     float lit = max(dot(normal, Sun.xyz), 0.0f);
-    float full = 1.0f - exp(-path * 0.85f);
-    float3 body = lerp(mid * 0.72f, deep * 1.1f + mid * 0.10f, smoothstep(0.10f, 0.85f, full)) * Light.rgb * (0.35f + 0.85f * lit);
-    float3 over = body * full + tint * Light.rgb * 0.10f * dome;
+    float3 sunlight = Light.rgb * (0.40f + 0.75f * lit);
+    float full = 1.0f - exp(-path * 0.80f);
+    float3 over = dirty * sunlight * full * lerp(BodyBright, RadiationBodyBright, radiation) * (0.80f + 0.40f * murk);
 
-    // Light from inside, spread through the depth and gathered by the web.
-    float pulse = 0.90f + 0.10f * sin(time * 1.1f + murk * 9.0f);
-    over += glow * Surface.w * pulse * (full * lerp(0.17f, 0.27f, radiation) * (0.35f + 1.2f * murk) +
-        web * lerp(0.16f, 0.46f, radiation) * (1.0f - 0.55f * Particle.x) * (0.35f + 0.65f * Peak(through) + 0.3f * radiation) + dome * 0.05f);
-    over += thin * web * web * Surface.w * radiation * 0.42f;
+    // Light from inside gathers where the liquid is deep.
+    over += hue * Surface.w * full * lerp(InnerLight, RadiationInnerLight, radiation) * (smoothstep(0.30f, 0.85f, murk) * 0.65f + web * lerp(0.3f, 1.3f, radiation));
 
-    // The particle's own specks glow in its colour, brightest near the surface.
+    // The particle's own specks glow in its colour. The current lifts some to the surface and pulls others under.
     float crest = 0.72f + 0.9f * saturate(0.5f + slope.y * 1.6f + slope.x * 0.8f);
-    float shine = specks * lerp(SpeckLight, RadiationSpeckLight, radiation) * crest;
-    float3 grain = hue * shine + shine * shine * float3(0.42f, 0.30f, 0.34f) +
-        glow * bulk * bulk * 0.30f * radiation * (0.7f + 0.6f * murk);
-    over += grain * Particle.x * smoothstep(0.0f, 0.05f, depth) * (1.0f - dome * 0.6f);
+    float shine = specks * lerp(SpeckLight, RadiationSpeckLight, radiation) * crest * lerp(SpeckSink, 1.0f, smoothstep(0.32f, 0.66f, murk));
+    over += (hue * shine + shine * shine * SpeckHeat) * Particle.x * smoothstep(0.0f, 0.05f, depth) * (1.0f - dome * 0.6f);
 
     // A broken line of fine froth where ripples reach the shore.
     float wash = 0.5f + 0.5f * sin(t * 1.3f + Ripple(world / 64.0f).b * 14.0f);
-    float froth = smoothstep(0.055f + 0.035f * wash, 0.012f, depth) * smoothstep(0.42f, 0.66f, Ripple(world / 58.0f + 0.2f + t * 0.008f).b) *
-        (0.25f + 0.75f * smoothstep(0.30f, 0.05f, Ripple(world / 19.0f).a)) * Surface.y;
-    froth = saturate(froth) * 0.75f;
+    float froth = smoothstep(0.050f + 0.030f * wash, 0.010f, depth) * smoothstep(0.46f, 0.70f, Ripple(world / 58.0f + 0.2f + t * 0.008f).b) *
+        smoothstep(0.34f, 0.05f, Ripple(world / 19.0f).a) * Surface.y;
+    froth = saturate(froth) * 0.6f;
     bed *= 1.0f - froth;
-    over = lerp(over, lerp(thin, float3(0.90f, 0.90f, 0.80f), 0.55f) * Light.rgb * (0.6f + 0.5f * lit), froth);
+    over = lerp(over, lerp(dirty, float3(0.78f, 0.75f, 0.64f), 0.60f) * sunlight * 0.70f, froth);
 
-    float fresnel = 0.030f + 0.97f * pow(1.0f - saturate(dot(normal, view)), 5.0f);
+    float shiny = Surface.z * (1.0f - 0.75f * froth) * (1.0f - 0.6f * dome);
+    float fresnel = 0.040f + 0.97f * pow(1.0f - saturate(dot(normal, view)), 5.0f) * 0.65f;
     float3 mirrored = reflect(-view, normal);
     mirrored.z = abs(mirrored.z);
     float facing = max(dot(normal, halfway), 0.0f);
-    over += Sky(mirrored, time) * Light.rgb * fresnel * Surface.z * SkyStrength +
-        Light.rgb * (pow(facing, 1100.0f) + pow(facing, 160.0f) * 0.04f) * Surface.z;
+    over += Sky(mirrored, time) * Light.rgb * fresnel * shiny * SkyStrength +
+        Light.rgb * (pow(facing, 900.0f) * SunGlint + pow(facing, 160.0f) * 0.05f) * shiny;
 
     // Radiation alone flashes at single points for a fraction of a second.
     float2 flashAt = world / 5.2f;
@@ -382,12 +383,12 @@ float4 mainPS(float3 worldPosition : TEXCOORD0, float4 clipPosition : TEXCOORD1)
     float3 flashRoll = Hash(flashId + fmod(floor(tick), 512.0f) * 3.7f);
     float left = 1.0f - frac(tick);
     float2 off = frac(flashAt) - 0.2f - 0.6f * flashRoll.xy;
-    float flash = step(0.962f, flashRoll.z) * exp(-dot(off, off) * 190.0f) * left * left * smoothstep(0.03f, 0.12f, depth) * radiation;
-    over += (thin + 0.5f) * flash * 1.3f * Surface.w;
+    float flash = step(0.982f, flashRoll.z) * exp(-dot(off, off) * 190.0f) * left * left * smoothstep(0.03f, 0.12f, depth) * radiation;
+    over += (hue + 0.5f) * flash * 0.9f * Surface.w;
 
     // The last sliver of depth stays clear, so the edge reads as a wet film. The scene copy is already shrouded.
     float4 liquid = float4(bed * through + over * shroud, 1.0f);
-    return lerp(float4(outside * shroud, wet * 0.40f), liquid, shore * smoothstep(-0.01f, 0.035f, depth));
+    return lerp(float4(outside * shroud, damp * DampDark), liquid, shore * smoothstep(-0.01f, 0.05f, depth));
 }
 
 #endif

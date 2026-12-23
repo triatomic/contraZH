@@ -77,10 +77,11 @@ End
 
 ## Fluid shading
 
-`FluidShader` draws a ground particle system as a pool of thin, runny liquid. The ground shows
-through, bent by ripples and tinted by depth. Bubbles rise and pop, froth gathers along parts of
-the shoreline, and the sky and sun glint on the surface. The particle texture still gives the pool
-its outline, and its bright parts drift in the liquid as glowing specks in the particle's colour.
+`FluidShader` draws a ground particle system as a thin film of liquid on wet ground. The bright parts
+of the particle texture drift in it as glowing specks in the particle's colour, and some scatter past
+its edge. The ground shows through, darkened, bent by slow ripples and tinted by depth, and stays damp
+a little way around the ragged shoreline. Bubbles rise and pop, froth gathers along parts of the shore,
+and the sky and sun glint on the surface.
 
 * `FluidShader = No` - (Default. Draws the plain particles.)
 * `FluidShader = Yes` - (Toxin, acid, oil and the like.)
