@@ -338,6 +338,7 @@ public:
 	Real m_electricJitter;
 	Real m_electricFlicker;
 	Real m_electricRate;
+	Real m_electricStyle;				///< GameData ElectricStyle: an ElectricStyle, how the arcs look
 	Real m_electricParticleScale;		///< GameData ElectricParticleScale: how much larger or smaller electric-shaded particles draw, 1 unchanged
 	std::vector<AsciiString> m_laserParticleTextures;	///< GameData LaserParticleTextures: streak textures that get the laser shader when their system is Auto
 	Real m_laserCore;					///< GameData LaserCore and the keys below: laser shader settings

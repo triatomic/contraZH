@@ -14,8 +14,11 @@
 // green flames keep their colour.
 //
 // ELECTRIC shades a sprite or beam as electricity, after RA3's tesla shader. A noise field in the view
-// plane jumps to a new place many times a second. It jitters the texture lookup, draws thin arcs
-// along its middle contour and strobes the brightness. Arcs take the sprite's hue halfway to white.
+// plane jumps to a new place many times a second. It jitters the texture lookup and strobes the
+// brightness. The value picks the arcs, which take the sprite's hue most of the way to white. 1 draws
+// Classic, thin loops along the noise's middle contour. The rest read forked bolts from stage 3, which
+// glow in the sprite's hue and dim until the next jump. 2 draws Forked, 3 Subtle, which keeps to the
+// sprite's bright parts and makes them surge, and 4 Storm, with a second layer of finer bolts.
 //
 // LASER shades a beam or streak as a laser. Stage 2 hands over the beam coordinates as TEXCOORD2,
 // x from 0 to 1 across the beam and y along it in world units. A thin core in the beam's own hue,
@@ -52,6 +55,9 @@
 sampler2D ParticleTexture : register(s0);
 sampler2D SurfaceTexture  : register(s1);
 sampler2D NoiseTexture    : register(s2);
+#if ELECTRIC > 1
+sampler2D BoltTexture     : register(s3);   // r = closeness to a main bolt, g = to a side fork, b = the stroke's strength
+#endif
 
 #if SOFT && DEPTH
 float4 ClipX       : register(c0);   // camera space to clip x, y and w, one row each
@@ -78,7 +84,7 @@ float4 FlameClamp  : register(c11);  // xy = lowest and zw = highest warped uv, 
 float4 Electric       : register(c6);   // xy = this jump's noise offset, z = camera space to noise scale, w = texture jitter
 float4 ElectricShape  : register(c7);   // x = strobe swing, y = arc sharpness, z = half the arc brightness, w = depth where arcs start to widen
 float4 ElectricClamp  : register(c8);   // xy = lowest and zw = highest jittered uv, open where the texture tiles
-float4 ElectricStrobe : register(c9);   // x = 1 - half the strobe swing
+float4 ElectricStrobe : register(c9);   // x = 1 - half the strobe swing, y = how far this crackle has run, 0 to 1
 #elif LASER
 float4 Laser      : register(c6);   // x = pulse travel so far, y = world to noise scale, z = -3 / core width squared, w = core brightness
 float4 LaserShape : register(c7);   // x = core waver, y = pulse swing
@@ -106,6 +112,31 @@ static const float FlameWhiteStart = 0.5f;  // Brightness above which a flame st
 
 // Electricity
 static const float ArcFineScale = 2.0f;  // Repeats of the second arc layer per repeat of the first. Higher makes finer arcs
+
+// Forked electricity
+static const float BoltKinkScale = 5.0f;  // Repeats of the fine kinks per repeat of the noise. Higher makes smaller kinks
+static const float BoltKinks = 0.012f;  // How far fine kinks bend the bolts each crackle
+static const float BoltTextureKinks = 0.5f;  // Share of the texture's jitter that fine kinks add
+static const float BoltFade = 0.5f;  // How far a bolt dims before the next crackle [percent]
+static const float BoltThinness = 0.75f;  // Higher makes thinner main bolts
+static const float ForkThinness = 1.05f;  // Higher makes thinner side forks
+static const float BoltWhiteness = 0.9f;  // White added to the bolts' own colour
+static const float BoltBrightness = 1.7f;  // Brightness of the main bolts
+static const float ForkBrightness = 0.9f;  // Brightness of the side forks
+static const float ForkGlowReach = 0.7f;  // Share of the glow that surrounds a side fork [percent]
+static const float BoltGlow = 0.55f;  // Brightness of the coloured glow around the bolts
+
+// Subtle electricity
+static const float SubtleJitter = 1.5f;  // How much harder the texture jitters than in the other styles
+static const float SubtleBolts = 1.1f;  // Brightness of the bolts, which fade with the sprite's own brightness
+static const float SubtleSurge = 0.4f;  // Brightness of the surges along the sprite's bright parts
+static const float SubtleSurgeStart = 0.42f;  // Sprite brightness above which it surges [percent]
+
+// Storm electricity
+static const float StormFineScale = 1.35f;  // Repeats of the finer bolts per repeat of the main ones
+static const float StormFineCloseness = 0.93f;  // Lower keeps the finer layer's main bolts thinner and dimmer
+static const float StormFineStrength = 0.75f;  // Strength of the finer bolts
+static const float StormGlow = 0.8f;  // Brightness of the coloured glow around the bolts
 
 // Laser
 static const float LaserEdgeSharpness = 4.0f;  // Higher narrows the soft fade at the beam's edges
@@ -178,7 +209,15 @@ float4 main(PsIn input) : COLOR
     float4 noiseA = tex2D(NoiseTexture, field);
     float4 noiseB = tex2D(NoiseTexture, field * ArcFineScale + Electric.yx);
 
-    float2 uv = clamp(input.TexCoord + (noiseA.rg - 0.5f) * Electric.w, ElectricClamp.xy, ElectricClamp.zw);
+    float2 jolt = noiseA.rg - 0.5f;
+#if ELECTRIC > 1
+    float2 kink = tex2D(NoiseTexture, field * BoltKinkScale + Electric.yx).rg - 0.5f;
+    jolt += kink * BoltTextureKinks;
+#endif
+#if ELECTRIC == 3
+    jolt *= SubtleJitter;
+#endif
+    float2 uv = clamp(input.TexCoord + jolt * Electric.w, ElectricClamp.xy, ElectricClamp.zw);
     float4 texel = tex2D(ParticleTexture, uv);
     float4 color = texel * input.Diffuse;
 
@@ -188,16 +227,43 @@ float4 main(PsIn input) : COLOR
     // Beyond the default camera's distance arcs widen with depth, so they stay visible at the top of the screen and zoomed out.
     float depth = max(input.Position.z * Params.w, 1.0f);
     float sharpness = ElectricShape.y * min(1.0f, ElectricShape.w / depth);
+#if ELECTRIC == 1
     // Clamping each layer's arc on its own makes fxc overwrite a value it still needs in ps_2_0, which draws the arcs inside out.
     float arc = saturate(1.0f - min(abs(noiseA.b - 0.5f), abs(noiseB.g - 0.5f)) * sharpness);
     arc *= arc;
+#else
+    float3 bolt = tex2D(BoltTexture, field + kink * BoltKinks).rgb;
+#if ELECTRIC == 4
+    // Turned a quarter, so the finer bolts run across the main ones.
+    float3 fine = tex2D(BoltTexture, float2(field.y, -field.x) * StormFineScale + kink.yx * BoltKinks).rgb;
+    bolt = max(bolt, fine * float3(StormFineCloseness, 1.0f, StormFineStrength));
+#endif
+    float2 cores = saturate(1.0f - (1.0f - bolt.rg) * sharpness * float2(BoltThinness, ForkThinness));
+    float halo = max(bolt.r, bolt.g * ForkGlowReach);
+#endif
 
     // The square root carries arcs out into the faint fringe, and they still fade with the particle.
     float peak = max(color.r, max(color.g, color.b));
     float3 hue = color.rgb / (peak + 0.001f);
     float reach = sqrt(peak * coverage);
     float strobe = ElectricShape.x * noiseB.b + ElectricStrobe.x;
-    color.rgb = color.rgb * strobe + (hue + 1.0f) * (arc * reach * ElectricShape.z);
+#if ELECTRIC == 1
+    float3 arcColor = (hue + 1.0f) * (arc * reach);
+#else
+#if ELECTRIC == 4
+    float glow = halo * halo * StormGlow;
+#else
+    float glow = halo * halo * BoltGlow;
+#endif
+    float3 arcColor = ((hue + BoltWhiteness) * dot(cores, float2(BoltBrightness, ForkBrightness)) + hue * glow) * (reach * bolt.b);
+#if ELECTRIC == 3
+    float bright = saturate((peak - SubtleSurgeStart) / (1.0f - SubtleSurgeStart));
+    float surge = saturate(noiseB.g * 3.0f - 0.9f);
+    arcColor = arcColor * (peak * SubtleBolts) + (hue + 1.0f) * (bright * bright * surge * SubtleSurge);
+#endif
+    arcColor *= 1.0f - BoltFade * ElectricStrobe.y;
+#endif
+    color.rgb = color.rgb * strobe + arcColor * ElectricShape.z;
 #elif LASER
     float side = input.Beam.x * 2.0f - 1.0f;
     float along = input.Beam.y * Laser.y;

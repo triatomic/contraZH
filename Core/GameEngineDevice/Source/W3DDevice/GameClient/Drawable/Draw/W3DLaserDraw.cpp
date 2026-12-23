@@ -146,6 +146,7 @@ const FieldParse *W3DLaserDrawModuleData::getShaderTuningFieldParse()
 		{ "ElectricJitter",						INI::parseReal,									nullptr, offsetof(BeamShaderTuning, electricJitter) },
 		{ "ElectricFlicker",					INI::parseReal,									nullptr, offsetof(BeamShaderTuning, electricFlicker) },
 		{ "ElectricRate",							INI::parseReal,									nullptr, offsetof(BeamShaderTuning, electricRate) },
+		{ "ElectricStyle",						ParticleSystemTemplate::parseElectricStyle,	nullptr, offsetof(BeamShaderTuning, electricStyle) },
 		{ "CryoTint",								INI::parseRGBColor,								nullptr, offsetof(BeamShaderTuning, cryoTint) },
 		{ "CryoTintStrength",					INI::parseReal,									nullptr, offsetof(BeamShaderTuning, cryoTintStrength) },
 		{ "CryoCore",								INI::parseReal,									nullptr, offsetof(BeamShaderTuning, cryoCore) },
@@ -262,6 +263,7 @@ void W3DLaserDrawModuleData::resolveShaderTuning( const BeamShaderTuning *own, B
 	tuning.electricJitter = TheGlobalData->m_electricJitter;
 	tuning.electricFlicker = TheGlobalData->m_electricFlicker;
 	tuning.electricRate = TheGlobalData->m_electricRate;
+	tuning.electricStyle = TheGlobalData->m_electricStyle;
 	tuning.cryoTint = TheGlobalData->m_cryoTint;
 	tuning.cryoTintStrength = TheGlobalData->m_cryoTintStrength;
 	tuning.cryoCore = TheGlobalData->m_cryoCore;

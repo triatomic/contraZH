@@ -64,6 +64,7 @@
 #if defined(GENONLINE)
 #include "GameClient/MapLighting.h"
 #endif
+#include "GameClient/ParticleSys.h"
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/TintStatus.h"
 
@@ -400,6 +401,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "ElectricJitter",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_electricJitter ) },
 	{ "ElectricFlicker",					INI::parseReal,				nullptr,			offsetof( GlobalData, m_electricFlicker ) },
 	{ "ElectricRate",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_electricRate ) },
+	{ "ElectricStyle",						ParticleSystemTemplate::parseElectricStyle,	nullptr,	offsetof( GlobalData, m_electricStyle ) },
 	{ "ElectricParticleScale",			INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_electricParticleScale ) },
 	{ "LaserParticleTextures",				INI::parseAsciiStringVectorAppend,	nullptr,	offsetof( GlobalData, m_laserParticleTextures ) },
 	{ "LaserCore",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_laserCore ) },
@@ -1239,6 +1241,7 @@ GlobalData::GlobalData()
 	m_electricJitter = 0.03f;
 	m_electricFlicker = 0.6f;
 	m_electricRate = 15.0f;
+	m_electricStyle = (Real)ELECTRIC_STYLE_FORKED;
 	m_electricParticleScale = 1.0f;
 	m_laserParticleTextures.clear();
 	m_laserCore = 1.2f;
@@ -2048,7 +2051,7 @@ static const char *const LiveGameDataKeys[] =
 	"FluidLevel", "FluidMurkiness", "FluidFlow", "FluidRipples", "FluidBubbling", "FluidFoam", "FluidGloss", "FluidLight", "FluidParticle",
 	"HazeBend", "HazeSize", "HazeLift", "HazeNoiseSize", "HazeRise", "HazeMask",
 	"ElectricArcs", "ElectricArcSharpness", "ElectricNoiseSize", "ElectricJitter", "ElectricFlicker", "ElectricRate",
-	"ElectricParticleScale",
+	"ElectricStyle", "ElectricParticleScale",
 	"LaserCore", "LaserCoreWidth", "LaserShimmer", "LaserPulse", "LaserPulseSize", "LaserPulseSpeed", "LaserDebug",
 	"CryoTint", "CryoTintStrength", "CryoCore", "CryoCoreWidth", "CryoFrost", "CryoFrostSize", "CryoFrostSpeed",
 	"CryoShards", "CryoShardSize", "CryoGlints", "CryoGlintSize", "CryoGlintRate", "CryoParticleScale",

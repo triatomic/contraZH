@@ -88,8 +88,9 @@ shading and heat haze on their terrain mesh. Flame shading on that mesh needs sh
 
 # Electric shading
 
-Tesla, lightning and EMP sparks and flares crackle. Thin arcs jump across each sprite many times a
-second, in its own colour taken halfway to white, while the sprite jitters and its brightness strobes.
+Tesla, lightning and EMP sparks and flares crackle. Forked bolts jump across each sprite many times a
+second, in its own colour taken most of the way to white, while the sprite jitters and its brightness
+strobes. `ElectricStyle` picks between four looks.
 Ported from Red Alert 3's tesla shader. Needs the Direct3D 9 build and a shader model 2 card.
 Each key is pictured on [Electric & Laser Shading](Electric-Shading.md#electric-shading).
 
@@ -108,12 +109,15 @@ tesla and lightning bolts. The beam keeps its texture, which tiles along it as b
 Picked per model in a `W3DModelDraw` module:
 
 * `ElectricShader = No` - (Default. `Yes` shades the model's translucent meshes as electricity. The
-module takes the six tuning keys below.)
+module takes `ElectricStyle` and the six tuning keys below.)
 
 Listed and tuned in the mod's `GameData.ini`:
 
 * `ElectricParticleTextures = TeslaBlast.tga ...` - (Textures whose systems turn electric. Each line
 adds to the list, so a long list can span several lines. Read at launch.)
+* `ElectricStyle = Forked` - (How the arcs look. `Classic` draws thin loops, `Forked` a few large
+forked bolts, `Subtle` keeps to the sprite's bright parts with faint bolts near them, and `Storm` adds a
+layer of finer bolts to `Forked`'s. Styles other than `Classic` need shader model 2.0a.)
 * `ElectricArcs = 1.5` - (Arc brightness. 0 turns the arcs off.)
 * `ElectricArcSharpness = 10` - (Lower gives broad glowing bands, higher thin threads.)
 * `ElectricNoiseSize = 40` - (World units across one tile of arc noise. Smaller gives more, closer arcs.)
@@ -123,14 +127,15 @@ adds to the list, so a long list can span several lines. Read at launch.)
 * `ElectricParticleScale = 100%` - (How large electric sprites draw, as a percentage of the particle's
 own size. With electric shading off they keep their own size.)
 
-A `W3DLaserDraw` module takes the six keys from `ElectricArcs` to `ElectricRate`. Each one it sets
+A `W3DLaserDraw` module takes the seven keys from `ElectricStyle` to `ElectricRate`. Each one it sets
 overrides `GameData.ini` for that beam alone, and the keys it leaves out keep `GameData.ini`'s values.
-A `ParticleSystem` takes `ElectricParticleScale` alone, and uses `GameData.ini`'s other keys.
+A `ParticleSystem` takes `ElectricStyle` and `ElectricParticleScale`, and uses `GameData.ini`'s other keys.
 
 ```
 ParticleSystem EMPRing
   ...
   ElectricShader = Yes
+  ElectricStyle = Subtle
   ElectricParticleScale = 80%
 End
 
