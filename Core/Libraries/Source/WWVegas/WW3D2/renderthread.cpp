@@ -273,6 +273,8 @@ public:
 		{
 			Ring.Wait_For(LastPresent);
 		}
+		// The ring waits for sent messages only, after which Windows calls an unfocused window hung unless all input is polled.
+		MsgWaitForMultipleObjects(0, nullptr, FALSE, 0, QS_ALLINPUT);
 	}
 
 	bool Hold_Cached_Texture(unsigned stage, IDirect3DBaseTexture9 * texture)
