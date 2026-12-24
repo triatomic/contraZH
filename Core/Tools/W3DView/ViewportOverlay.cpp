@@ -23,6 +23,7 @@
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rendobj.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/shader.h"
 #include "WW3D2/vertmaterial.h"
 
@@ -157,24 +158,24 @@ void Begin_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 {
 	// A wrapper pass first, so no shader or texture mapper from the scene is left bound
 	ShaderClass shader = ShaderClass::_PresetOpaqueSolidShader;
-	DX8Wrapper::Set_Shader(shader);
-	DX8Wrapper::Set_Texture(0, nullptr);
+	Renderer::Set_Shader(shader);
+	Renderer::Set_Texture(0, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
 	for (int i = 0; i < RENDER_STATE_COUNT; i++)
 	{
 		saved.render[i] = RENDER_VALUES[i];
-		dev->GetRenderState(RENDER_STATES[i], &saved.render[i]);
-		dev->SetRenderState(RENDER_STATES[i], RENDER_VALUES[i]);
+		saved.render[i] = Renderer::Get_Render_State_Raw(RENDER_STATES[i]);
+		Renderer::Set_Render_State_Raw(RENDER_STATES[i], RENDER_VALUES[i]);
 	}
 
 	for (int i = 0; i < STAGE_STATE_COUNT; i++)
 	{
 		saved.stage[i] = 0;
-		dev->GetTextureStageState(0, STAGE_STATES[i], &saved.stage[i]);
+		saved.stage[i] = Renderer::Get_Texture_Stage_State_Raw(0, STAGE_STATES[i]);
 	}
 
 	saved.min_filter = D3DTEXF_LINEAR;
@@ -189,28 +190,28 @@ void Begin_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 
 	saved.fvf = 0;
 	VIEW_GET_FVF(dev, &saved.fvf);
-	DX8_SET_FVF(dev, OVERLAY_FVF);
+	Renderer::Set_Vertex_Format_Raw(OVERLAY_FVF);
 
 	saved.texture = nullptr;
-	dev->GetTexture(0, &saved.texture);
+	saved.texture = Renderer::Get_Texture_Raw(0);
 
-	dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
 }
 
 // Vertex colour alone, or vertex colour with the texture's alpha as coverage
 void Set_Overlay_Texture(IDirect3DDevice8 *dev, IDirect3DTexture8 *texture)
 {
-	dev->SetTexture(0, texture);
-	dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAOP, (texture != nullptr) ? D3DTOP_MODULATE : D3DTOP_SELECTARG2);
+	Renderer::Bind_Texture_Raw(0, texture);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP, (texture != nullptr) ? D3DTOP_MODULATE : D3DTOP_SELECTARG2);
 }
 
 void End_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 {
-	dev->SetTexture(0, saved.texture);
+	Renderer::Bind_Texture_Raw(0, saved.texture);
 	if (saved.texture != nullptr)
 	{
 		saved.texture->Release();
@@ -219,7 +220,7 @@ void End_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 
 	if (saved.fvf != 0)
 	{
-		DX8_SET_FVF(dev, saved.fvf);
+		Renderer::Set_Vertex_Format_Raw(saved.fvf);
 	}
 
 	VIEW_SET_FILTER(dev, MINFILTER, saved.min_filter);
@@ -228,15 +229,15 @@ void End_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 
 	for (int i = 0; i < STAGE_STATE_COUNT; i++)
 	{
-		dev->SetTextureStageState(0, STAGE_STATES[i], saved.stage[i]);
+		Renderer::Set_Texture_Stage_State_Raw(0, STAGE_STATES[i], saved.stage[i]);
 	}
 
 	for (int i = 0; i < RENDER_STATE_COUNT; i++)
 	{
-		dev->SetRenderState(RENDER_STATES[i], saved.render[i]);
+		Renderer::Set_Render_State_Raw(RENDER_STATES[i], saved.render[i]);
 	}
 
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 }
 
 // White pixels whose alpha is the glyph coverage
@@ -313,7 +314,7 @@ IDirect3DTexture8 *Create_Overlay_Texture(IDirect3DDevice8 *dev, int width, int 
 {
 	IDirect3DTexture8 *texture = nullptr;
 	// D3D9Ex has no managed pool, and a dynamic texture locks in the default one
-	HRESULT result = dev->CreateTexture(width, height, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture, nullptr);
+	HRESULT result = Renderer::Create_Texture_Raw(width, height, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture);
 	if (FAILED(result) || texture == nullptr)
 	{
 		return nullptr;
@@ -787,7 +788,7 @@ void ViewCubeClass::Render(HWND hwnd, const Matrix3D &camera)
 		{
 			Set_Overlay_Texture(dev, texture);
 			dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, label_count / 3, labels, sizeof(OverlayVertex));
-			dev->SetTexture(0, nullptr);
+			Renderer::Bind_Texture_Raw(0, nullptr);
 			texture->Release();
 		}
 	}
@@ -930,7 +931,7 @@ void ViewportStats::Render(RenderObjClass *obj)
 
 		Set_Overlay_Texture(dev, texture);
 		dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, vertices, sizeof(OverlayVertex));
-		dev->SetTexture(0, nullptr);
+		Renderer::Bind_Texture_Raw(0, nullptr);
 		texture->Release();
 	}
 

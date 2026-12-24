@@ -25,6 +25,7 @@
 #include "W3DDevice/GameClient/W3DProfilerFrameCapture.h"
 
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/ww3d.h"
@@ -66,7 +67,7 @@ void W3DProfilerFrameCapture::Capture(UnsignedInt displayWidth, UnsignedInt disp
 	}
 
 	// D3D9 scales the frame with StretchRect and swaps BGRA to RGBA on the CPU, so it needs no D3DX shader.
-	SurfaceClass *backBuffer = DX8Wrapper::_Get_DX8_Back_Buffer();
+	SurfaceClass *backBuffer = Renderer::Get_Back_Buffer();
 	if (!backBuffer)
 	{
 		return;
@@ -92,13 +93,13 @@ void W3DProfilerFrameCapture::Capture(UnsignedInt displayWidth, UnsignedInt disp
 	Bool copied = TRUE;
 	if (sourceDesc.MultiSampleType != D3DMULTISAMPLE_NONE)
 	{
-		copied = SUCCEEDED(device->CreateRenderTarget(sourceDesc.Width, sourceDesc.Height, sourceDesc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &resolved, nullptr))
+		copied = SUCCEEDED(Renderer::Create_Render_Surface_Raw(sourceDesc.Width, sourceDesc.Height, sourceDesc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &resolved))
 			&& SUCCEEDED(device->StretchRect(source, nullptr, resolved, nullptr, D3DTEXF_NONE));
 		scaleFrom = resolved;
 	}
 	copied = copied
-		&& SUCCEEDED(device->CreateRenderTarget(PROFILER_FRAME_IMAGE_SIZE, imageHeight, sourceDesc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &scaled, nullptr))
-		&& SUCCEEDED(device->CreateOffscreenPlainSurface(PROFILER_FRAME_IMAGE_SIZE, imageHeight, sourceDesc.Format, D3DPOOL_SYSTEMMEM, &readback, nullptr))
+		&& SUCCEEDED(Renderer::Create_Render_Surface_Raw(PROFILER_FRAME_IMAGE_SIZE, imageHeight, sourceDesc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &scaled))
+		&& SUCCEEDED(Renderer::Create_System_Surface_Raw(PROFILER_FRAME_IMAGE_SIZE, imageHeight, sourceDesc.Format, &readback))
 		&& SUCCEEDED(device->StretchRect(scaleFrom, nullptr, scaled, nullptr, D3DTEXF_LINEAR))
 		&& SUCCEEDED(device->GetRenderTargetData(scaled, readback));
 	REF_PTR_RELEASE(backBuffer);

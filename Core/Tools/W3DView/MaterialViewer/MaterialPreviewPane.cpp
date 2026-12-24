@@ -232,15 +232,15 @@ CMaterialPreviewPane::Create_Swap_Chain()
 		if (device != nullptr) {
 			D3DFORMAT zformat = D3DFMT_D24S8;
 			IDirect3DSurface8 *default_z = nullptr;
-			if (SUCCEEDED(device->GetDepthStencilSurface(&default_z)) && default_z != nullptr) {
+			if (SUCCEEDED(Renderer::Get_Depth_Surface_Raw(&default_z)) && default_z != nullptr) {
 				D3DSURFACE_DESC desc;
 				if (SUCCEEDED(default_z->GetDesc(&desc))) {
 					zformat = desc.Format;
 				}
 				default_z->Release();
 			}
-			device->CreateDepthStencilSurface(rect.Width(), rect.Height(),
-				zformat, D3DMULTISAMPLE_NONE, 0, FALSE, &m_DepthBuffer, nullptr);
+			Renderer::Create_Depth_Surface_Raw(rect.Width(), rect.Height(),
+				zformat, D3DMULTISAMPLE_NONE, 0, FALSE, &m_DepthBuffer);
 		}
 	}
 
@@ -1055,18 +1055,18 @@ CMaterialPreviewPane::Render_Highlight_Box(RenderObjClass *sub)
 	ShaderClass shader = ShaderClass::_PresetOpaqueSolidShader;
 	shader.Set_Depth_Compare(ShaderClass::PASS_ALWAYS);
 	shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
-	DX8Wrapper::Set_Shader(shader);
-	DX8Wrapper::Set_Texture(0, nullptr);
+	Renderer::Set_Shader(shader);
+	Renderer::Set_Texture(0, nullptr);
 
 	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(vm);
+	Renderer::Set_Material(vm);
 	if (vm != nullptr) {
 		vm->Release_Ref();
 	}
 
 	Matrix3D identity(true);
 	Renderer::Set_Transform(RenderTransform_World, identity);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8();
 	if (dev == nullptr) {
@@ -1092,9 +1092,9 @@ CMaterialPreviewPane::Render_Highlight_Box(RenderObjClass *sub)
 		}
 	}
 
-	DX8_SET_FVF(dev, D3DFVF_XYZ | D3DFVF_DIFFUSE);
+	Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZ | D3DFVF_DIFFUSE);
 	dev->DrawPrimitiveUP(D3DPT_LINELIST, 12, verts, sizeof(OutlineVertex));
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 }
 
 // Re-draws the selected sub-mesh's triangles as a translucent overlay in the
@@ -1128,17 +1128,17 @@ CMaterialPreviewPane::Render_Highlight_Tint(RenderObjClass *sub)
 
 	ShaderClass shader = ShaderClass::_PresetAlphaSolidShader;
 	shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
-	DX8Wrapper::Set_Shader(shader);
-	DX8Wrapper::Set_Texture(0, nullptr);
+	Renderer::Set_Shader(shader);
+	Renderer::Set_Texture(0, nullptr);
 
 	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(vm);
+	Renderer::Set_Material(vm);
 	if (vm != nullptr) {
 		vm->Release_Ref();
 	}
 
 	Renderer::Set_Transform(RenderTransform_World, mesh->Get_Transform());
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8();
 	if (dev == nullptr) {
@@ -1155,10 +1155,10 @@ CMaterialPreviewPane::Render_Highlight_Tint(RenderObjClass *sub)
 		tinted[i].color = color;
 	}
 
-	DX8_SET_FVF(dev, D3DFVF_XYZ | D3DFVF_DIFFUSE);
+	Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZ | D3DFVF_DIFFUSE);
 	dev->DrawIndexedPrimitiveUP(D3DPT_TRIANGLELIST, 0, vcount, pcount,
 		polys, D3DFMT_INDEX16, &tinted[0], sizeof(TintVertex));
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 	return true;
 }
 
@@ -1205,7 +1205,7 @@ CMaterialPreviewPane::Render_Lamp_Light()
 	}
 
 	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(vm);
+	Renderer::Set_Material(vm);
 	if (vm != nullptr) {
 		vm->Release_Ref();
 	}
@@ -1221,14 +1221,14 @@ CMaterialPreviewPane::Render_Lamp_Light()
 		if (it->first.second) {
 			shader.Set_Src_Blend_Func(ShaderClass::SRCBLEND_SRC_ALPHA);
 		}
-		DX8Wrapper::Set_Shader(shader);
-		DX8Wrapper::Set_Texture(0, it->first.first);
-		DX8Wrapper::Apply_Render_State_Changes();
-		DX8_SET_FVF(dev, D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+		Renderer::Set_Shader(shader);
+		Renderer::Set_Texture(0, it->first.first);
+		Renderer::Apply_Render_State_Changes();
+		Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1);
 		dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, (UINT)(it->second.size() / 3), &it->second[0], sizeof(LampLitVertex));
 	}
 
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 }
 
 // Additive rings over the ground plane, drawn before the scene so the object hides the part under it.
@@ -1243,19 +1243,19 @@ CMaterialPreviewPane::Render_Lamp_Pools()
 	ShaderClass shader = ShaderClass::_PresetAdditiveSolidShader;
 	shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
 	shader.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-	DX8Wrapper::Set_Shader(shader);
-	DX8Wrapper::Set_Texture(0, nullptr);
+	Renderer::Set_Shader(shader);
+	Renderer::Set_Texture(0, nullptr);
 
 	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(vm);
+	Renderer::Set_Material(vm);
 	if (vm != nullptr) {
 		vm->Release_Ref();
 	}
 
 	Matrix3D identity(true);
 	Renderer::Set_Transform(RenderTransform_World, identity);
-	DX8Wrapper::Apply_Render_State_Changes();
-	DX8_SET_FVF(dev, D3DFVF_XYZ | D3DFVF_DIFFUSE);
+	Renderer::Apply_Render_State_Changes();
+	Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZ | D3DFVF_DIFFUSE);
 
 	struct PoolVertex { float x, y, z; DWORD color; };
 	const int RINGS = 8;
@@ -1295,7 +1295,7 @@ CMaterialPreviewPane::Render_Lamp_Pools()
 		dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, RINGS * SEGMENTS * 2, &verts[0], sizeof(PoolVertex));
 	}
 
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 }
 
 // Adds/removes the light gizmo mesh so it is visible exactly while Ctrl is
@@ -1650,7 +1650,7 @@ CMaterialPreviewPane::Render()
 		Free_Swap_Chain();
 		return;
 	}
-	DX8Wrapper::Set_Render_Target(back_buffer, m_DepthBuffer);
+	Renderer::Set_Render_Target_Raw(back_buffer, m_DepthBuffer);
 	back_buffer->Release();
 
 	// Advance WW3D's global sync clock by the real elapsed time so animated UV
@@ -1717,7 +1717,7 @@ CMaterialPreviewPane::Render()
 	WW3D::End_Render(false);
 
 	HRESULT hr = m_SwapChain->Present(nullptr, nullptr, nullptr, nullptr, 0);
-	DX8Wrapper::Set_Render_Target((IDirect3DSurface8 *)nullptr);
+	Renderer::Set_Default_Render_Target();
 
 	if (FAILED(hr)) {
 		// Device was reset (e.g. main window resize); recreate next frame.

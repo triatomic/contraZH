@@ -321,16 +321,19 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	if (batchStart < (WATER_VB_PAGES*WATER_STRIP_X*WATER_STRIP_Y-m_x*m_y))
 	{
 		//we have room in current VB, append new verts
-		if(vertexBuffer->Get_DX8_Vertex_Buffer()->Lock(batchStart*vertexBuffer->FVF_Info().Get_FVF_Size(),m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size(),(DX8LockPointer)&vb,D3DLOCK_NOOVERWRITE) != D3D_OK)
+		vb = (VertexFormatXYZDUV1 *)Renderer::Try_Lock_Vertex_Buffer_Range(vertexBuffer, batchStart, m_x*m_y, D3DLOCK_NOOVERWRITE);
+		if(vb == nullptr)
 			return batchStart;
 	}
 	else
 	{
 		//ran out of room in last VB, request a substitute VB.
-		if(vertexBuffer->Get_DX8_Vertex_Buffer()->Lock(0,m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size(),(DX8LockPointer)&vb,D3DLOCK_DISCARD) != D3D_OK)
+		vb = (VertexFormatXYZDUV1 *)Renderer::Try_Lock_Vertex_Buffer_Range(vertexBuffer, 0, m_x*m_y, D3DLOCK_DISCARD);
+		if(vb == nullptr)
 			return batchStart;
 		batchStart=0;	//reset start of page to first vertex
 	}
+	void *lockedVertices = vb;
 
 	//Adjust wave position in a non-linear way so that it slows down as it hits the target.  Using 1/4 sine wave
 	//seems to work okay since it maxes out at 1.0 at our final position.
@@ -501,7 +504,7 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	vb->v1=1.0f;
 	vb++;
 
-	vertexBuffer->Get_DX8_Vertex_Buffer()->Unlock();
+	Renderer::Unlock_Vertex_Buffer_Range(vertexBuffer, lockedVertices, batchStart, m_x*m_y);
 
 	Int idxCount=(m_y-1)*(m_x*2+2) - 2;	//index count
 
@@ -960,7 +963,7 @@ Try improving the fit to vertical surfaces like cliffs.
 	Renderer::Set_Shader(m_shaderClass);
 
 	Renderer::Set_Vertex_Buffer(m_vertexBuffer);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,8);
+	Renderer::Set_Z_Bias(8);
 	//Force apply of render states so we can override them.
 	Renderer::Apply_Render_State_Changes();
 
@@ -970,14 +973,14 @@ Try improving the fit to vertical surfaces like cliffs.
 		W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 1);
 
 		//modulate with shroud texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_TEXTURE );	//stage 1 texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_CURRENT );	//previous stage texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_MODULATE );
+		Renderer::Set_Texture_Color_Argument(1, 1, RenderTextureArg_Texture);	//stage 1 texture
+		Renderer::Set_Texture_Color_Argument(1, 2, RenderTextureArg_Current);	//previous stage texture
+		Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Modulate);
+		Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Modulate);
 
 		//Shroud shader uses z-compare of EQUAL which wouldn't work on water because it doesn't
 		//write to the zbuffer.  Change to LESSEQUAL.
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	}
 
 	Int LastTextureType=-1;
@@ -996,12 +999,12 @@ Try improving the fit to vertical surfaces like cliffs.
 		mod = mod->m_nextSystem;
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,0);
+	Renderer::Set_Z_Bias(0);
 
 	if (TheTerrainRenderObject->getShroud())
 	{
 		//we used the shroud shader, so reset it.
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_EQUAL);
+		Renderer::Set_Depth_Compare(RenderCompare_Equal);
 		W3DShaderManager::resetShader(W3DShaderManager::ST_SHROUD_TEXTURE);
 	}
 }

@@ -26,6 +26,7 @@
 #include "W3DDevice/GameClient/W3DLaserGlow.h"
 #include "Common/GlobalData.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/dx8vertexbuffer.h"
 #include "WW3D2/dx8indexbuffer.h"
@@ -106,10 +107,9 @@ Bool W3DDeferredLights::loadResources()
 		m_loaded = TRUE;
 
 		// Instancing needs what the particle billboards need.
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (caps == nullptr || !W3DShaderManager::supportsPixelShader2a() || caps->Get_Vertex_Shader_Major_Version() < 3 ||
-			caps->Get_DX8_Caps().MaxStreams < 2 || !(caps->Get_DX8_Caps().DevCaps2 & D3DDEVCAPS2_STREAMOFFSET) ||
-			!(caps->Get_DX8_Caps().DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) || !DX8Wrapper::Is_Hardware_Vertex_Processing())
+		if (!W3DShaderManager::supportsPixelShader2a() || !Renderer::Supports_Vertex_Shader_Model(3) ||
+			Renderer::Get_Max_Vertex_Streams() < 2 || !Renderer::Supports_Vertex_Stream_Offset() ||
+			!Renderer::Supports_Hardware_Transform_And_Lighting() || !DX8Wrapper::Is_Hardware_Vertex_Processing())
 		{
 			return FALSE;
 		}
@@ -130,7 +130,6 @@ Bool W3DDeferredLights::loadResources()
 			m_pixelShader = 0;
 		}
 
-		IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 		const D3DVERTEXELEMENT9 elements[] =
 		{
 			{ 0, 0, D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_POSITION, 0 },
@@ -140,12 +139,12 @@ Bool W3DDeferredLights::loadResources()
 			{ 1, (WORD)offsetof(LightInstance, ambient), D3DDECLTYPE_FLOAT3, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 6 },
 			D3DDECL_END()
 		};
-		if (FAILED(device->CreateVertexDeclaration(elements, &LightDeclaration)))
+		if (FAILED(Renderer::Create_Vertex_Declaration_Raw(elements, &LightDeclaration)))
 		{
 			LightDeclaration = nullptr;
 		}
-		if (FAILED(device->CreateVertexBuffer(LIGHT_BUFFER_COUNT * sizeof(LightInstance), D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0,
-			D3DPOOL_DEFAULT, &LightInstances, nullptr)))
+		if (FAILED(Renderer::Create_Vertex_Buffer_Raw(LIGHT_BUFFER_COUNT * sizeof(LightInstance), D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0,
+			D3DPOOL_DEFAULT, &LightInstances)))
 		{
 			LightInstances = nullptr;
 		}
@@ -200,14 +199,13 @@ void W3DDeferredLights::render(RenderInfoClass &rinfo)
 	}
 
 	// Only while the scene's depth is the bound one. A reflection drawn first leaves the lights for the scene.
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *sceneDepth = nullptr;
 	IDirect3DSurface8 *sceneTarget = nullptr;
-	if (FAILED(device->GetDepthStencilSurface(&sceneDepth)) || sceneDepth == nullptr)
+	if (FAILED(Renderer::Get_Depth_Surface_Raw(&sceneDepth)) || sceneDepth == nullptr)
 	{
 		return;
 	}
-	if (sceneDepth != DX8Wrapper::Peek_Scene_Depth_Surface() || FAILED(device->GetRenderTarget(0, &sceneTarget)) || sceneTarget == nullptr)
+	if (sceneDepth != DX8Wrapper::Peek_Scene_Depth_Surface() || FAILED(Renderer::Get_Render_Target_Raw(&sceneTarget)) || sceneTarget == nullptr)
 	{
 		sceneDepth->Release();
 		return;
@@ -228,13 +226,13 @@ void W3DDeferredLights::render(RenderInfoClass &rinfo)
 	}
 
 	rinfo.Camera.Apply();
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 	D3DMATRIX view;
 	D3DMATRIX projection;
 	D3DVIEWPORT8 cameraViewport;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
-	DX8Wrapper::Get_Viewport(cameraViewport);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Viewport_Raw(cameraViewport);
 	const Vector4 depthMap = W3DShaderManager::getClipToTargetMapping((Real)depthDesc.Width, (Real)depthDesc.Height);
 
 	// Depth texture uv to the camera's clip space, then back through the projection to camera space.
@@ -290,50 +288,46 @@ void W3DDeferredLights::render(RenderInfoClass &rinfo)
 	}
 	m_lights.clear();
 
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	ShaderClass shader = ShaderClass::_PresetOpaque2DShader;
 	shader.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-	DX8Wrapper::Set_Shader(shader);
-	DX8Wrapper::Set_Vertex_Buffer(LightQuad);
-	DX8Wrapper::Set_Index_Buffer(LightQuadIndices, 0);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Shader(shader);
+	Renderer::Set_Vertex_Buffer(LightQuad);
+	Renderer::Set_Index_Buffer(LightQuadIndices, 0);
+	Renderer::Apply_Render_State_Changes();
 
 	// The device is read because the wrapper's cache can hold a placeholder after an invalidate.
 	DWORD depthTest = D3DZB_TRUE;
 	DWORD stencil = FALSE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	device->GetRenderState(D3DRS_STENCILENABLE, &stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	stencil = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Stencil_Enable(false);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Fog_Enable(false);
 
 	// Lights what is already drawn: dest * (1 + light).
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_ONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_DestColor, RenderBlend_One);
+	Renderer::Set_Blend_Op(RenderBlendOp_Add);
 
 	// Depth reads stay point sampled, so a pixel takes its own surface and not a blend across an edge.
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Texture_Sample_Filter(0, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 	// No depth is bound while the pass reads it, and the new binding starts with a full viewport.
-	if (SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(sceneTarget, nullptr)))
+	if (SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(sceneTarget, nullptr)))
 	{
-		DX8Wrapper::Set_Viewport(&cameraViewport);
-		device->SetTexture(0, depthTexture);
-		DX8Wrapper::Set_Pixel_Shader(m_pixelShader);
-		DX8Wrapper::Set_Pixel_Shader_Constant(0, &toView, 4);
-		DX8Wrapper::Set_Pixel_Shader_Constant(4, &worldHeight, 1);
-		DX8Wrapper::Set_Vertex_Shader_Constant(0, vertexConstants, 5);
+		Renderer::Set_Viewport_Raw(cameraViewport);
+		Renderer::Bind_Texture_Raw(0, depthTexture);
+		Renderer::Set_Pixel_Shader(m_pixelShader);
+		Renderer::Set_Pixel_Shader_Constant(0, &toView, 4);
+		Renderer::Set_Pixel_Shader_Constant(4, &worldHeight, 1);
+		Renderer::Set_Vertex_Shader_Constant(0, vertexConstants, 5);
 
 		size_t drawn = 0;
 		while (drawn < instances.size() && !m_failed)
@@ -355,13 +349,13 @@ void W3DDeferredLights::render(RenderInfoClass &rinfo)
 		}
 	}
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	device->SetTexture(0, nullptr);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
-	DX8Wrapper::Set_DX8_Render_Target_Surfaces(sceneTarget, sceneDepth);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencil);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Render_Surfaces_Raw(sceneTarget, sceneDepth);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Stencil_Enable(stencil);
 	sceneTarget->Release();
 	sceneDepth->Release();
 
@@ -370,5 +364,5 @@ void W3DDeferredLights::render(RenderInfoClass &rinfo)
 	rinfo.Camera.Apply();
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 }

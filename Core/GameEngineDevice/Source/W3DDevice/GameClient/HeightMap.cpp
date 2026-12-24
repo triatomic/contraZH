@@ -2360,11 +2360,11 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 				Renderer::Set_Shader(ShaderClass::_PresetOpaqueSolidShader);
 				devicePasses=1;	//one pass solid, next in wireframe.
 				Renderer::Apply_Render_State_Changes();
-				DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG2, D3DTA_TFACTOR );
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR,0xff808080);
+				Renderer::Set_Texture_Color_Argument(0, 2, RenderTextureArg_TextureFactor);
+				Renderer::Set_Texture_Factor(0xff808080);
 				doMultiPassWireFrame=TRUE;
 				renderTerrainPass(&rinfo.Camera);
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR,0xff008000);
+				Renderer::Set_Texture_Factor(0xff008000);
 				return;
 			}
 	}
@@ -2473,8 +2473,8 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 				if (m_xformedVertexBuffer) {
 					// Note - m_xformedVertexBuffer should only be used for non T&L hardware.  jba.
 					Renderer::Apply_Render_State_Changes();
-					DX8Wrapper::Set_DX8_Stream_Source(0, m_xformedVertexBuffer[j*m_numVBTilesX+i], 0, FVFInfoClass(D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2).Get_FVF_Size());
-					DX8_SET_FVF(DX8Wrapper::_Get_D3D_Device8(), D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2);
+					Renderer::Set_Stream_Source_Raw(0, m_xformedVertexBuffer[j*m_numVBTilesX+i], 0, FVFInfoClass(D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2).Get_FVF_Size());
+					Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2);
 				}
 #endif
 				if (Is_Hidden() == 0 && !isTileCulled(i, j)) {
@@ -2497,9 +2497,9 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 				{
 					if (Is_Hidden() == 0 && !isTileCulled(x, y))
 					{
-						DX8Wrapper::Set_Vertex_Buffer(getVertexBufferTile(x, y));
+						Renderer::Set_Vertex_Buffer(getVertexBufferTile(x, y));
 						setTilePixelLights(y*m_numVBTilesX+x);
-						DX8Wrapper::Draw_Triangles(0, HEIGHTMAP_POLYGON_NUM, 0, HEIGHTMAP_VERTEX_NUM);
+						Renderer::Draw_Triangles(0, HEIGHTMAP_POLYGON_NUM, 0, HEIGHTMAP_VERTEX_NUM);
 					}
 				}
 			}
@@ -2639,48 +2639,48 @@ void HeightMapRenderObjClass::renderLightingModifierOverlay(void)
 	}
 
 	Matrix3D tm(Transform);
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	m_stageTwoTexture->restore();
 	ShaderClass::Invalidate();
-	DX8Wrapper::Set_Material(m_vertexMaterialClass);
+	Renderer::Set_Material(m_vertexMaterialClass);
 	Renderer::Set_Transform(RenderTransform_World, tm);
-	DX8Wrapper::Set_Index_Buffer(m_indexBuffer, 0);
+	Renderer::Set_Index_Buffer(m_indexBuffer, 0);
 
 	for (Int passIndex = 0; passIndex < 2; passIndex++)
 	{
 		if (passIndex == 0 && !doMul) continue;
 		if (passIndex == 1 && !doAdd) continue;
 
-		DX8Wrapper::Set_Shader( passIndex == 0 ? s_mulShader : s_addShader );
-		DX8Wrapper::Set_Texture(0, nullptr);
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Set_Shader( passIndex == 0 ? s_mulShader : s_addShader );
+		Renderer::Set_Texture(0, nullptr);
+		Renderer::Apply_Render_State_Changes();
 
 		// force stage 0 to emit a flat constant color from TFACTOR (ignore vertex diffuse / textures)
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLOROP,   D3DTOP_SELECTARG1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ALPHAOP,   D3DTOP_DISABLE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_COLOROP,   D3DTOP_DISABLE);
+		Renderer::Set_Texture_Color_Operation(0, RenderTextureOp_SelectArg1);
+		Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_TextureFactor);
+		Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Disable);
+		Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
 
 		UnsignedInt col = (passIndex == 0) ? packLightingColor01(mul.red, mul.green, mul.blue)
 										   : packLightingColor01(add.red, add.green, add.blue);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, col);
+		Renderer::Set_Texture_Factor(col);
 
 		for (Int j = 0; j < m_numVBTilesY; j++)
 			for (Int i = 0; i < m_numVBTilesX; i++)
 			{
-				DX8Wrapper::Set_Vertex_Buffer(getVertexBufferTile(i, j));
+				Renderer::Set_Vertex_Buffer(getVertexBufferTile(i, j));
 				if (Is_Hidden() == 0 && !isTileCulled(i, j))
 				{
-					DX8Wrapper::Draw_Triangles(0, HEIGHTMAP_POLYGON_NUM, 0, HEIGHTMAP_VERTEX_NUM);
+					Renderer::Draw_Triangles(0, HEIGHTMAP_POLYGON_NUM, 0, HEIGHTMAP_VERTEX_NUM);
 				}
 			}
 	}
 
 	// leave the pipeline in a sane state for subsequent draws
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, 0xffffffff);
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture_Factor(0xffffffff);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	ShaderClass::Invalidate();
 }
 
@@ -2688,10 +2688,10 @@ void HeightMapRenderObjClass::renderLightingModifierOverlay(void)
 // enough to mark the terrain as a solid caster.
 void HeightMapRenderObjClass::renderShadowMapCaster(const FrustumClass &frustum)
 {
-	DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueShader);
-	DX8Wrapper::Set_Material(m_vertexMaterialClass);
-	DX8Wrapper::Set_Texture(0,nullptr);
-	DX8Wrapper::Set_Texture(1,nullptr);
+	Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
+	Renderer::Set_Material(m_vertexMaterialClass);
+	Renderer::Set_Texture(0,nullptr);
+	Renderer::Set_Texture(1,nullptr);
 	cullTiles(frustum);
 	renderTerrainPass(nullptr);
 	m_cullingTiles = FALSE;
@@ -2720,8 +2720,8 @@ void HeightMapRenderObjClass::renderTerrainPass(CameraClass *pCamera)
 			if (m_xformedVertexBuffer) {
 				// Note - m_xformedVertexBuffer should only be used for non T&L hardware.  jba.
 				Renderer::Apply_Render_State_Changes();
-				DX8Wrapper::Set_DX8_Stream_Source(0, m_xformedVertexBuffer[j*m_numVBTilesX+i], 0, FVFInfoClass(D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2).Get_FVF_Size());
-				DX8_SET_FVF(DX8Wrapper::_Get_D3D_Device8(), D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2);
+				Renderer::Set_Stream_Source_Raw(0, m_xformedVertexBuffer[j*m_numVBTilesX+i], 0, FVFInfoClass(D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2).Get_FVF_Size());
+				Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZRHW |D3DFVF_DIFFUSE|D3DFVF_TEX2);
 			}
 #endif
 			if (Is_Hidden() == 0 && !isTileCulled(i, j)) {

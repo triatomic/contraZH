@@ -68,8 +68,7 @@ void W3DDistanceFog::render(CameraClass &camera)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (caps != nullptr && caps->Get_Pixel_Shader_Major_Version() >= 2)
+		if (Renderer::Supports_Pixel_Shader_Model(2))
 		{
 			if (FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\distancefog.pso", nullptr, 0, false, &m_shader)))
 			{
@@ -82,9 +81,8 @@ void W3DDistanceFog::render(CameraClass &camera)
 		return;
 	}
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *bound = nullptr;
-	if (FAILED(device->GetDepthStencilSurface(&bound)) || bound == nullptr)
+	if (FAILED(Renderer::Get_Depth_Surface_Raw(&bound)) || bound == nullptr)
 	{
 		return;
 	}
@@ -95,9 +93,9 @@ void W3DDistanceFog::render(CameraClass &camera)
 	}
 
 	camera.Apply();
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 	D3DMATRIX projection;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 	if (!W3DShaderManager::copyRenderTarget(m_sceneCopy))
 	{
 		bound->Release();
@@ -140,63 +138,60 @@ void W3DDistanceFog::render(CameraClass &camera)
 	const Vector4 screenMap = W3DShaderManager::getClipToTargetMapping((Real)sceneDesc.Width, (Real)sceneDesc.Height);
 
 	// D3D9 cannot sample the depth surface while it is attached.
-	if (FAILED(device->SetDepthStencilSurface(nullptr)))
+	if (FAILED(Renderer::Set_Depth_Surface_Raw(nullptr)))
 	{
 		bound->Release();
 		return;
 	}
 
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	Renderer::Set_World_Identity();
 	Renderer::Set_View_Identity();
 	Renderer::Set_Transform(RenderTransform_Projection, Matrix4x4(true));
 	ShaderClass replace = ShaderClass::_PresetOpaque2DShader;
 	replace.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-	DX8Wrapper::Set_Shader(replace);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Shader(replace);
+	Renderer::Apply_Render_State_Changes();
 
 	DWORD depthTest = D3DZB_TRUE;
 	DWORD stencil = FALSE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	device->GetRenderState(D3DRS_STENCILENABLE, &stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	stencil = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Stencil_Enable(false);
+	Renderer::Set_Fog_Enable(false);
 	for (Int stage = 0; stage < 2; stage++)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		Renderer::Set_Texture_Sample_Filter(stage, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
+		Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	}
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Transform_Count(0, 0);
 
-	device->SetTexture(0, m_sceneCopy);
-	device->SetTexture(1, depth);
-	DX8Wrapper::Set_Pixel_Shader(m_shader);
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, &linearize, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(1, &fog, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(2, &fogColor, 1);
+	Renderer::Bind_Texture_Raw(0, m_sceneCopy);
+	Renderer::Bind_Texture_Raw(1, depth);
+	Renderer::Set_Pixel_Shader(m_shader);
+	Renderer::Set_Pixel_Shader_Constant(0, &linearize, 1);
+	Renderer::Set_Pixel_Shader_Constant(1, &fog, 1);
+	Renderer::Set_Pixel_Shader_Constant(2, &fogColor, 1);
 	W3DShaderManager::drawClipQuad(screenMap);
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	device->SetTexture(0, nullptr);
-	device->SetTexture(1, nullptr);
-	device->SetDepthStencilSurface(bound);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Bind_Texture_Raw(1, nullptr);
+	Renderer::Set_Depth_Surface_Raw(bound);
 	bound->Release();
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencil);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Stencil_Enable(stencil);
 	ShaderClass::Invalidate();
 	camera.Apply();
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 #else
 	(void)camera;
 #endif

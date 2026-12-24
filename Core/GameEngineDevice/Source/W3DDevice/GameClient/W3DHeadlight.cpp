@@ -100,9 +100,8 @@ Bool W3DHeadlightManager::loadShaders()
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (HeadlightShaderMode != 0 && caps != nullptr && caps->Get_Vertex_Shader_Major_Version() >= 3 &&
-			caps->Get_Pixel_Shader_Major_Version() >= 3)
+		if (HeadlightShaderMode != 0 && Renderer::Supports_Vertex_Shader_Model(3) &&
+			Renderer::Supports_Pixel_Shader_Model(3))
 		{
 			// The draws keep their fixed-function vertex formats bound, so the declaration only has to be valid.
 			DWORD declaration[] =
@@ -133,8 +132,8 @@ Bool W3DHeadlightManager::loadShaders()
 			{
 				m_poolMaxPixelShader = 0;
 			}
-			if (m_poolMaxPixelShader != 0 && FAILED(DX8Wrapper::_Get_D3D_Device8()->CreateTexture(MAX_LIGHTS * 3, 1, 1, D3DUSAGE_DYNAMIC,
-				D3DFMT_A32B32G32R32F, D3DPOOL_DEFAULT, &m_poolTexture, nullptr)))
+			if (m_poolMaxPixelShader != 0 && FAILED(Renderer::Create_Texture_Raw(MAX_LIGHTS * 3, 1, 1, D3DUSAGE_DYNAMIC,
+				D3DFMT_A32B32G32R32F, D3DPOOL_DEFAULT, &m_poolTexture)))
 			{
 				m_poolTexture = nullptr;
 			}
@@ -745,13 +744,12 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 		return;
 	}
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	rinfo.Camera.Apply();
 
 	// Apply defers the view to the next state flush, so it is read from the camera, not the device.
 	const D3DMATRIX view = To_D3DMATRIX(rinfo.Camera.Get_View_Matrix());
 	D3DMATRIX projection;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 	if (fabs(projection.m[2][3]) < 1.0e-6f || fabs(projection.m[0][0]) < 1.0e-6f || fabs(projection.m[1][1]) < 1.0e-6f)
 	{
 		return;
@@ -767,7 +765,7 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 	if (depthTexture != nullptr)
 	{
 		IDirect3DSurface8 *bound = nullptr;
-		if (FAILED(device->GetDepthStencilSurface(&bound)) || bound == nullptr)
+		if (FAILED(Renderer::Get_Depth_Surface_Raw(&bound)) || bound == nullptr)
 		{
 			depthTexture = nullptr;
 		}
@@ -795,11 +793,11 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 		min(max(ambient.blue + diffuse.blue, 0.1f), 1.0f));
 
 	// Cleared through the wrapper, so its record of the stage matches the device once it is unbound below.
-	DX8Wrapper::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(0, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
-	DX8Wrapper::Set_Shader(ShaderClass::_PresetAdditiveSpriteShader);
+	Renderer::Set_Shader(ShaderClass::_PresetAdditiveSpriteShader);
 	Renderer::Set_Transform(RenderTransform_World, Matrix3D(true));
 
 	DynamicVBAccessClass vbAccess(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, count * 8);
@@ -944,27 +942,23 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 		Write_Quad_Indices(lock.Get_Index_Array(), quads);
 	}
 
-	DX8Wrapper::Set_Vertex_Buffer(vbAccess);
-	DX8Wrapper::Set_Index_Buffer(ibAccess, 0);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Vertex_Buffer(vbAccess);
+	Renderer::Set_Index_Buffer(ibAccess, 0);
+	Renderer::Apply_Render_State_Changes();
 
 	// No shader restores ZENABLE, so it is put back after.
 	DWORD depthTest = D3DZB_TRUE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
 
-	device->SetTexture(0, depthTexture);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Bind_Texture_Raw(0, depthTexture);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+	Renderer::Set_Texture_Sample_Filter(0, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_ONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	Renderer::Set_Depth_Write_Enable(false);
+	Renderer::Set_Cull_Mode(RenderCull_None);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Fog_Enable(false);
 
 	// The view depth the shaders read is clip-space w, which the projection's sign turns camera z into.
 	const Vector4 linearize(projection.m[3][2], projection.m[3][3], projection.m[2][3], projection.m[2][2]);
@@ -972,16 +966,16 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 	// The pools go first, so the beams stay as bright over lit ground as over dark.
 	if (poolQuads > 0)
 	{
-		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_poolVertexShader));
-		DX8Wrapper::Set_Pixel_Shader(clampPools ? m_poolMaxPixelShader : m_poolPixelShader);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+		Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(m_poolVertexShader));
+		Renderer::Set_Pixel_Shader(clampPools ? m_poolMaxPixelShader : m_poolPixelShader);
+		Renderer::Set_Depth_Test_Enable(false);
+		Renderer::Set_Blend_Factors(RenderBlend_DestColor, RenderBlend_One);
 
 		const Vector4 eyePosition(eye.X, eye.Y, eye.Z, 0.0f);
 		const Vector4 params(projection.m[2][3], (Real)poolCount, 1.0f / (Real)(MAX_LIGHTS * 3), 0.0f);
-		DX8Wrapper::Set_Pixel_Shader_Constant(0, &eyePosition, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(1, &linearize, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(2, &params, 1);
+		Renderer::Set_Pixel_Shader_Constant(0, &eyePosition, 1);
+		Renderer::Set_Pixel_Shader_Constant(1, &linearize, 1);
+		Renderer::Set_Pixel_Shader_Constant(2, &params, 1);
 
 		if (clampPools)
 		{
@@ -996,16 +990,13 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 			if (Update_Dynamic_Texture(m_poolTexture, texels, poolCount * 3 * sizeof(Vector4), 1))
 			{
 				// Cleared through the wrapper, as stage 0 is above.
-				DX8Wrapper::Set_Texture(1, nullptr);
-				DX8Wrapper::Apply_Render_State_Changes();
-				device->SetTexture(1, m_poolTexture);
-				DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-				DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-				DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MINFILTER, D3DTEXF_POINT);
-				DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-				DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-				DX8Wrapper::Draw_Triangles((unsigned short)(beamCount * 6), 2, (unsigned short)(beamCount * 4), 4);
-				device->SetTexture(1, nullptr);
+				Renderer::Set_Texture(1, nullptr);
+				Renderer::Apply_Render_State_Changes();
+				Renderer::Bind_Texture_Raw(1, m_poolTexture);
+				Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+				Renderer::Set_Texture_Sample_Filter(1, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
+				Renderer::Draw_Triangles((unsigned short)(beamCount * 6), 2, (unsigned short)(beamCount * 4), 4);
+				Renderer::Bind_Texture_Raw(1, nullptr);
 			}
 		}
 		else
@@ -1015,23 +1006,23 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 				const PoolDraw &pool = pools[i];
 				const Vector4 origin(pool.origin.X, pool.origin.Y, pool.origin.Z, 1.0f / pool.range);
 				const Vector4 aim(pool.aim.X, pool.aim.Y, pool.aim.Z, pool.spread);
-				DX8Wrapper::Set_Pixel_Shader_Constant(3, &origin, 1);
-				DX8Wrapper::Set_Pixel_Shader_Constant(4, &aim, 1);
-				DX8Wrapper::Set_Pixel_Shader_Constant(5, &pool.color, 1);
-				DX8Wrapper::Draw_Triangles((unsigned short)((beamCount + i) * 6), 2, (unsigned short)((beamCount + i) * 4), 4);
+				Renderer::Set_Pixel_Shader_Constant(3, &origin, 1);
+				Renderer::Set_Pixel_Shader_Constant(4, &aim, 1);
+				Renderer::Set_Pixel_Shader_Constant(5, &pool.color, 1);
+				Renderer::Draw_Triangles((unsigned short)((beamCount + i) * 6), 2, (unsigned short)((beamCount + i) * 4), 4);
 			}
 		}
 	}
 
 	if (beamCount > 0)
 	{
-		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_beamVertexShader));
-		DX8Wrapper::Set_Pixel_Shader(m_beamPixelShader);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
+		Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(m_beamVertexShader));
+		Renderer::Set_Pixel_Shader(m_beamPixelShader);
+		Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_One);
 
 		// The shader fades the beam at the scene's depth, and the depth test hides it where that depth is not bound.
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, (depthTexture != nullptr) ? D3DZB_FALSE : D3DZB_TRUE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		Renderer::Set_Depth_Test_Enable((depthTexture != nullptr) ? false : true);
+		Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 
 		float clipColumns[4][4];
 		for (Int column = 0; column < 4; column++)
@@ -1042,19 +1033,19 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 			}
 		}
 		const Vector4 params(projection.m[2][3], (depthTexture != nullptr) ? 1.0f : 0.0f, 0.0f, 0.0f);
-		DX8Wrapper::Set_Vertex_Shader_Constant(0, clipColumns, 4);
-		DX8Wrapper::Set_Pixel_Shader_Constant(5, &linearize, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(6, &params, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(7, &depthMap, 1);
-		DX8Wrapper::Draw_Triangles(0, (unsigned short)(beamCount * 2), 0, (unsigned short)(beamCount * 4));
+		Renderer::Set_Vertex_Shader_Constant(0, clipColumns, 4);
+		Renderer::Set_Pixel_Shader_Constant(5, &linearize, 1);
+		Renderer::Set_Pixel_Shader_Constant(6, &params, 1);
+		Renderer::Set_Pixel_Shader_Constant(7, &depthMap, 1);
+		Renderer::Draw_Triangles(0, (unsigned short)(beamCount * 2), 0, (unsigned short)(beamCount * 4));
 	}
 
-	device->SetTexture(0, nullptr);
-	DX8Wrapper::Bind_Vertex_Shader(nullptr);
-	DX8Wrapper::Set_Pixel_Shader(0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Bind_Vertex_Shader_Raw(nullptr);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
 
 	// Blend, cull, fog and the depth states are ShaderClass state, so the next shader set restores them.
 	ShaderClass::Invalidate();

@@ -159,6 +159,8 @@ public:
 	const FVFInfoClass& FVF_Info() const { return FVFInfo; }
 	unsigned Get_Type() const { return Type; }
 	unsigned short Get_Vertex_Count() const { return VertexCount; }
+	unsigned short Get_Vertex_Buffer_Offset() const { return VertexBufferOffset; }
+	VertexBufferClass* Get_Vertex_Buffer() const { return VertexBuffer; }
 
 	// Call at the end of the execution, or at whatever time you wish to release
 	// the recycled dynamic vertex buffer.
@@ -220,11 +222,11 @@ public:
 	DX8VertexBufferClass(const Vector3* vertices, const Vector2* tex_coords, unsigned short VertexCount,UsageType usage=USAGE_DEFAULT);
 
 	IDirect3DVertexBuffer8* Get_DX8_Vertex_Buffer() { return VertexBuffer; }
+	void Set_DX8_Vertex_Buffer(IDirect3DVertexBuffer8* vertex_buffer) { VertexBuffer = vertex_buffer; }
 
 	/// The system memory copy a static buffer is written through on D3D9Ex, or null.
 	unsigned char* Peek_Shadow() { return Shadow; }
-	/// Copies a byte range of the system memory copy into the buffer.
-	void Upload_Shadow(unsigned first_byte, unsigned byte_count);
+	void Set_Shadow(unsigned char* shadow) { Shadow = shadow; }
 
 	void Copy(const Vector3* loc, unsigned first_vertex, unsigned count);
 	void Copy(const Vector3* loc, const Vector2* uv, unsigned first_vertex, unsigned count);

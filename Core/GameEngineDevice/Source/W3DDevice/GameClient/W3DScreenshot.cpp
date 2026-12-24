@@ -21,6 +21,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/surfaceclass.h"
 #include "WWLib/mpsc_intrusive_queue.h"
 #include <stb_image_write.h>
@@ -183,7 +184,7 @@ static ScreenshotThreadData* captureBackBuffer(ScreenshotFormat format, Int jpeg
 	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
 	// Originally this code took the front buffer and tried to lock it. This does not work when the
 	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
+	SurfaceClass* surface = Renderer::Get_Back_Buffer();
 	SurfaceClass::SurfaceDescription surfaceDesc;
 	surface->Get_Description(surfaceDesc);
 
@@ -200,7 +201,7 @@ static ScreenshotThreadData* captureBackBuffer(ScreenshotFormat format, Int jpeg
 	}
 
 	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
+	Renderer::Copy_Surface_Raw(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
 
 	surface->Release_Ref();
 	surface = nullptr;
@@ -314,8 +315,8 @@ static bool writeSceneTargetPng(IDirect3DSurface8* scene, const char* pathname)
 	IDirect3DSurface8* band = nullptr;
 	IDirect3DSurface8* readback = nullptr;
 	FILE* file = nullptr;
-	bool ok = SUCCEEDED(device->CreateRenderTarget(desc.Width, bandRows, desc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &band, nullptr))
-		&& SUCCEEDED(device->CreateOffscreenPlainSurface(desc.Width, bandRows, desc.Format, D3DPOOL_SYSTEMMEM, &readback, nullptr))
+	bool ok = SUCCEEDED(Renderer::Create_Render_Surface_Raw(desc.Width, bandRows, desc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &band))
+		&& SUCCEEDED(Renderer::Create_System_Surface_Raw(desc.Width, bandRows, desc.Format, &readback))
 		&& (file = fopen(pathname, "wb")) != nullptr;
 
 	z_stream stream;

@@ -140,8 +140,7 @@ void W3DShockwaveManager::render(RenderInfoClass &rinfo)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (caps != nullptr && caps->Get_Pixel_Shader_Major_Version() >= 2 &&
+		if (Renderer::Supports_Pixel_Shader_Model(2) &&
 			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\shockwave.pso", nullptr, 0, false, &m_shader)))
 		{
 			m_shader = 0;
@@ -159,13 +158,12 @@ void W3DShockwaveManager::render(RenderInfoClass &rinfo)
 		return;
 	}
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	rinfo.Camera.Apply();
 
 	// Apply defers the view to the next state flush, so it is read from the camera, not the device.
 	const D3DMATRIX view = To_D3DMATRIX(rinfo.Camera.Get_View_Matrix());
 	D3DMATRIX projection;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 	const D3DMATRIX viewProjection = view * projection;
 
 	D3DSURFACE_DESC copyDesc;
@@ -178,12 +176,12 @@ void W3DShockwaveManager::render(RenderInfoClass &rinfo)
 
 	Matrix4x4 identity(true);
 	Renderer::Set_Transform(RenderTransform_World, identity);
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
-	DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaque2DShader);
+	Renderer::Set_Shader(ShaderClass::_PresetOpaque2DShader);
 
 	DynamicVBAccessClass vbAccess(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, m_count * 4);
 	{
@@ -228,36 +226,33 @@ void W3DShockwaveManager::render(RenderInfoClass &rinfo)
 		}
 	}
 
-	DX8Wrapper::Set_Vertex_Buffer(vbAccess);
-	DX8Wrapper::Set_Index_Buffer(ibAccess, 0);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Vertex_Buffer(vbAccess);
+	Renderer::Set_Index_Buffer(ibAccess, 0);
+	Renderer::Apply_Render_State_Changes();
 
 	// Air rings ignore depth, and the shore and anything in front hide water rings. No shader restores ZENABLE, so it is put back after.
 	DWORD depthTest = D3DZB_TRUE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
+	Renderer::Set_Depth_Write_Enable(false);
+	Renderer::Set_Alpha_Blend_Enable(false);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Cull_Mode(RenderCull_None);
+	Renderer::Set_Fog_Enable(false);
 
-	device->SetTexture(0, m_sceneCopy);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Bind_Texture_Raw(0, m_sceneCopy);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+	Renderer::Set_Texture_Sample_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
 
 	// Clip space comes through stage 1, from camera space by the projection.
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE1, projection);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT4);
+	Renderer::Set_Legacy_Transform(D3DTS_TEXTURE1, projection);
+	Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_CameraSpacePosition);
+	Renderer::Set_Texture_Transform_Count(1, 4);
 
-	DX8Wrapper::Set_Pixel_Shader(m_shader);
-	DX8Wrapper::Set_Pixel_Shader_Constant(2, &screenMap, 1);
+	Renderer::Set_Pixel_Shader(m_shader);
+	Renderer::Set_Pixel_Shader_Constant(2, &screenMap, 1);
 
 	for (Int i = 0; i < m_count; i++)
 	{
@@ -282,20 +277,20 @@ void W3DShockwaveManager::render(RenderInfoClass &rinfo)
 		const Real uScale = shockwave.strengthInPixels ? sceneAspect : 1.0f;
 		const Vector4 ringCenter(centerUV.X, centerUV.Y, uScale, 1.0f / uScale);
 		const Vector4 shape((Real)shockwave.rings, shockwave.rings > 1 ? 1.0f : 0.0f, shockwave.highlight * fade, 0.0f);
-		DX8Wrapper::Set_Pixel_Shader_Constant(0, &ring, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(1, &ringCenter, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(3, &shape, 1);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, shockwave.onWater ? D3DZB_TRUE : D3DZB_FALSE);
-		DX8Wrapper::Draw_Triangles(i * 6, 2, i * 4, 4);
+		Renderer::Set_Pixel_Shader_Constant(0, &ring, 1);
+		Renderer::Set_Pixel_Shader_Constant(1, &ringCenter, 1);
+		Renderer::Set_Pixel_Shader_Constant(3, &shape, 1);
+		Renderer::Set_Depth_Test_Enable(shockwave.onWater ? true : false);
+		Renderer::Draw_Triangles(i * 6, 2, i * 4, 4);
 	}
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	device->SetTexture(0, nullptr);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | 1);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Set_Texture_Transform_Count(1, 0);
+	Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
 
 	// Z, blend, cull and fog are ShaderClass state, so the next shader set restores them in full.
 	ShaderClass::Invalidate();

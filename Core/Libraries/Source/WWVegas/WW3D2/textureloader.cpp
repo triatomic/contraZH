@@ -48,7 +48,6 @@
 #include "assetmgr.h"
 #include "dx8wrapper.h"
 #include "Renderer.h"
-#include "dx8caps.h"
 #include "missingtexture.h"
 #include "WWLib/TARGA.h"
 #include "WWDebug/wwmemlog.h"
@@ -266,7 +265,7 @@ IDirect3DTexture8* Load_Compressed_Texture(
 		(MipCountType)mips
 	);
 
-	IDirect3DTexture8* lockable=DX8Wrapper::_Peek_Lockable_Texture(d3d_texture);
+	IDirect3DTexture8* lockable=Renderer::Get_Lockable_Texture(d3d_texture);
 	for (unsigned level=0;level<mips;++level) {
 		IDirect3DSurface8* d3d_surface=nullptr;
 		WWASSERT(d3d_texture);
@@ -274,7 +273,7 @@ IDirect3DTexture8* Load_Compressed_Texture(
 		dds_file.Copy_Level_To_Surface(level,d3d_surface);
 		d3d_surface->Release();
 	}
-	DX8Wrapper::_Upload_Lockable_Texture(d3d_texture);
+	Renderer::Upload_Lockable_Texture(d3d_texture);
 	return d3d_texture;
 }
 
@@ -358,7 +357,7 @@ void TextureLoader::Validate_Texture_Size
 	unsigned& depth
 )
 {
-	const D3DCAPS8& dx8caps=DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
+	const RenderTextureLimits limits=Renderer::Get_Texture_Limits();
 
 	unsigned poweroftwowidth = 1;
 	while (poweroftwowidth < width)
@@ -378,20 +377,20 @@ void TextureLoader::Validate_Texture_Size
 		poweroftwodepth <<= 1;
 	}
 
-	if (poweroftwowidth>dx8caps.MaxTextureWidth)
+	if (poweroftwowidth>limits.max_width)
 	{
-		poweroftwowidth=dx8caps.MaxTextureWidth;
+		poweroftwowidth=limits.max_width;
 	}
-	if (poweroftwoheight>dx8caps.MaxTextureHeight)
+	if (poweroftwoheight>limits.max_height)
 	{
-		poweroftwoheight=dx8caps.MaxTextureHeight;
+		poweroftwoheight=limits.max_height;
 	}
-	if (poweroftwodepth>dx8caps.MaxVolumeExtent)
+	if (poweroftwodepth>limits.max_volume_extent)
 	{
-		poweroftwodepth=dx8caps.MaxVolumeExtent;
+		poweroftwodepth=limits.max_volume_extent;
 	}
 
-	const unsigned maxTextureAspectRatio = dx8caps.MaxTextureAspectRatio;
+	const unsigned maxTextureAspectRatio = limits.max_aspect_ratio;
 	if (maxTextureAspectRatio != 0)
 	{
 		if (poweroftwowidth>poweroftwoheight)
@@ -453,7 +452,7 @@ IDirect3DTexture8* TextureLoader::Load_Thumbnail(const StringClass& filename, co
 	unsigned level=0;
 	D3DLOCKED_RECT locked_rects[12]={0};
 	WWASSERT(sysmem_texture->GetLevelCount()<=12);
-	IDirect3DTexture8* lockable_texture=DX8Wrapper::_Peek_Lockable_Texture(sysmem_texture);
+	IDirect3DTexture8* lockable_texture=Renderer::Get_Lockable_Texture(sysmem_texture);
 
 	// Lock all surfaces
 	for (level=0;level<sysmem_texture->GetLevelCount();++level) {
@@ -497,7 +496,7 @@ IDirect3DTexture8* TextureLoader::Load_Thumbnail(const StringClass& filename, co
 	for (level=0;level<sysmem_texture->GetLevelCount();++level) {
 		DX8_ErrorCode(lockable_texture->UnlockRect(level));
 	}
-	DX8Wrapper::_Upload_Lockable_Texture(sysmem_texture);
+	Renderer::Upload_Lockable_Texture(sysmem_texture);
 #ifdef USE_MANAGED_TEXTURES
 	return sysmem_texture;
 #else
@@ -537,7 +536,7 @@ IDirect3DSurface8* TextureLoader::Load_Surface_Immediate(
 		if (comp_tex) {
 			// The caller reads the surface on the CPU, and it keeps the lockable copy alive
 			IDirect3DSurface8* d3d_surface=nullptr;
-			DX8_ErrorCode(DX8Wrapper::_Peek_Lockable_Texture(comp_tex)->GetSurfaceLevel(0,&d3d_surface));
+			DX8_ErrorCode(Renderer::Get_Lockable_Texture(comp_tex)->GetSurfaceLevel(0,&d3d_surface));
 			comp_tex->Release();
 			return d3d_surface;
 		}
@@ -1292,17 +1291,7 @@ void TextureLoadTaskClass::Apply_Missing_Texture()
 
 void TextureLoadTaskClass::Apply(bool initialize)
 {
-	WWASSERT(D3DTexture);
-
-	// Verify that none of the mip levels are locked
-	for (unsigned i=0;i<MipLevelCount;++i) {
-		WWASSERT(LockedSurfacePtr[i]==nullptr);
-	}
-
-	Texture->Apply_New_Surface(D3DTexture, initialize);
-
-	D3DTexture->Release();
-	D3DTexture = nullptr;
+	Renderer::Apply_Texture_Load(this, initialize);
 }
 
 
@@ -1552,21 +1541,7 @@ bool TextureLoadTaskClass::Begin_Compressed_Load()
 
 	Apply_Mip_Reduction(MipLevelCount, Reduction, Width, Height, orig_mip_count);
 
-	D3DTexture	= DX8Wrapper::_Create_DX8_Texture
-	(
-		Width,
-		Height,
-		Format,
-		(MipCountType)MipLevelCount,
-#ifdef USE_MANAGED_TEXTURES
-		D3DPOOL_MANAGED
-#else
-		D3DPOOL_SYSTEMMEM
-#endif
-	);
-
-	// Texture creation can fail, e.g. when out of memory
-	return D3DTexture != nullptr;
+	return Renderer::Begin_Texture_Load(this, MipLevelCount);
 }
 
 bool TextureLoadTaskClass::Begin_Uncompressed_Load()
@@ -1622,67 +1597,19 @@ bool TextureLoadTaskClass::Begin_Uncompressed_Load()
 		Format = Get_Valid_Texture_Format(Format, false);
 	}
 
-	D3DTexture = DX8Wrapper::_Create_DX8_Texture
-	(
-		Width,
-		Height,
-		Format,
-		Texture->MipLevelCount,
-#ifdef USE_MANAGED_TEXTURES
-		D3DPOOL_MANAGED
-#else
-		D3DPOOL_SYSTEMMEM
-#endif
-	);
-
-	return D3DTexture != nullptr;
+	return Renderer::Begin_Texture_Load(this, Texture->MipLevelCount);
 }
 
 
 void TextureLoadTaskClass::Lock_Surfaces()
 {
-	MipLevelCount = D3DTexture->GetLevelCount();
-
-	for (unsigned int i = 0; i < MipLevelCount; ++i)
-	{
-		D3DLOCKED_RECT locked_rect;
-		DX8_ErrorCode
-		(
-			DX8Wrapper::_Peek_Lockable_Texture(Peek_D3D_Texture())->LockRect
-			(
-				i,
-				&locked_rect,
-				nullptr,
-				0
-			)
-		);
-		LockedSurfacePtr[i]		= (unsigned char *)locked_rect.pBits;
-		LockedSurfacePitch[i]	= locked_rect.Pitch;
-	}
+	Renderer::Lock_Texture_Load(this);
 }
 
 
 void TextureLoadTaskClass::Unlock_Surfaces()
 {
-	for (unsigned int i = 0; i < MipLevelCount; ++i)
-	{
-		if (LockedSurfacePtr[i])
-		{
-			WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID());
-			DX8_ErrorCode(DX8Wrapper::_Peek_Lockable_Texture(Peek_D3D_Texture())->UnlockRect(i));
-		}
-		LockedSurfacePtr[i] = nullptr;
-	}
-	DX8Wrapper::_Upload_Lockable_Texture(Peek_D3D_Texture());
-
-#ifndef USE_MANAGED_TEXTURES
-	IDirect3DTexture8* tex = DX8Wrapper::_Create_DX8_Texture(Width, Height, Format, Texture->MipLevelCount,D3DPOOL_DEFAULT);
-	DX8CALL(UpdateTexture(Peek_D3D_Texture(),tex));
-	Peek_D3D_Texture()->Release();
-	D3DTexture=tex;
-	RENDER_LOG(("Created non-managed texture (%s)",Texture->Get_Full_Path()));
-#endif
-
+	Renderer::Unlock_Texture_Load(this);
 }
 
 
@@ -2055,7 +1982,7 @@ void CubeTextureLoadTaskClass::Unlock_Surfaces()
 			LockedCubeSurfacePtr[f][i] = nullptr;
 		}
 	}
-	DX8Wrapper::_Upload_Lockable_Texture(Peek_D3D_Cube_Texture());
+	Renderer::Upload_Lockable_Texture(Peek_D3D_Cube_Texture());
 
 #ifndef USE_MANAGED_TEXTURES
 	IDirect3DCubeTexture8* tex = DX8Wrapper::_Create_DX8_Cube_Texture
@@ -2369,7 +2296,7 @@ void VolumeTextureLoadTaskClass::Unlock_Surfaces()
 		}
 		LockedSurfacePtr[i] = nullptr;
 	}
-	DX8Wrapper::_Upload_Lockable_Texture(Peek_D3D_Volume_Texture());
+	Renderer::Upload_Lockable_Texture(Peek_D3D_Volume_Texture());
 
 #ifndef USE_MANAGED_TEXTURES
 	IDirect3DTexture8* tex = DX8Wrapper::_Create_DX8_Volume_Texture(Width, Height, Depth, Format, Texture->MipLevelCount,D3DPOOL_DEFAULT);

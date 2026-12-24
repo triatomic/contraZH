@@ -18,7 +18,7 @@
 
 #include "dx8instancing.h"
 #include "dx8wrapper.h"
-#include "dx8caps.h"
+#include "Renderer.h"
 #include "dx8fvf.h"
 #include "dx8polygonrenderer.h"
 #include "dx8renderer.h"
@@ -252,7 +252,7 @@ static IDirect3DVertexDeclaration9 * Get_Declaration(unsigned fvf)
 	WWASSERT(count <= MAX_DECLARATION_ELEMENTS);
 
 	IDirect3DVertexDeclaration9 * declaration = nullptr;
-	if (FAILED(DX8Wrapper::_Get_D3D_Device8()->CreateVertexDeclaration(elements, &declaration)))
+	if (FAILED(Renderer::Create_Vertex_Declaration_Raw(elements, &declaration)))
 	{
 		return nullptr;
 	}
@@ -267,8 +267,8 @@ static InstanceRecord * Lock_Instances(int count, unsigned & offset)
 {
 	if (InstanceBuffer == nullptr)
 	{
-		if (FAILED(DX8Wrapper::_Get_D3D_Device8()->CreateVertexBuffer(INSTANCE_BUFFER_COUNT * sizeof(InstanceRecord),
-			D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &InstanceBuffer, nullptr)))
+		if (FAILED(Renderer::Create_Vertex_Buffer_Raw(INSTANCE_BUFFER_COUNT * sizeof(InstanceRecord),
+			D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &InstanceBuffer)))
 		{
 			InstanceBuffer = nullptr;
 			return nullptr;
@@ -368,9 +368,9 @@ static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DV
 		{
 			Vector4 lights[DX8VertexShadingClass::MAX_LIGHTS * 2];
 			DX8VertexShadingClass::Get_Light_Constants(meshes[first]->Get_Lighting_Environment(), lights);
-			DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_LIGHT_DIRECTION, lights, DX8VertexShadingClass::MAX_LIGHTS * 2);
+			Renderer::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_LIGHT_DIRECTION, lights, DX8VertexShadingClass::MAX_LIGHTS * 2);
 		}
-		DX8Wrapper::Set_Index_Buffer_Index_Offset(meshes[first]->Get_Base_Vertex_Offset());
+		Renderer::Set_Index_Buffer_Index_Offset(meshes[first]->Get_Base_Vertex_Offset());
 		for (int drawn = 0; drawn < counts[group];)
 		{
 			const int count = (pass != nullptr) ? pass->Install_Instance_Materials(renderer, &meshes[first + drawn], counts[group] - drawn) : counts[group];
@@ -378,7 +378,7 @@ static void Draw_Instances(IDirect3DVertexDeclaration9 * declaration, IDirect3DV
 			if (spike)
 			{
 				DX8Wrapper::Set_Additional_Pass_Callback(nullptr);
-				DX8Wrapper::Set_Pixel_Shader(spike_pixel_shader);
+				Renderer::Set_Pixel_Shader(spike_pixel_shader);
 			}
 			DX8Wrapper::Draw_Instanced_Triangles(
 				renderer->Get_Index_Offset(),
@@ -403,9 +403,7 @@ bool DX8InstancingClass::Is_Supported()
 	{
 		return false;
 	}
-	const DX8Caps * caps = DX8Wrapper::Get_Current_Caps();
-	const D3DCAPS8 & dx8caps = caps->Get_DX8_Caps();
-	if (caps->Get_Vertex_Shader_Major_Version() < 3 || dx8caps.MaxStreams < 2 || !(dx8caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT))
+	if (!Renderer::Supports_Vertex_Shader_Model(3) || Renderer::Get_Max_Vertex_Streams() < 2 || !Renderer::Supports_Hardware_Transform_And_Lighting())
 	{
 		return false;
 	}
@@ -514,7 +512,7 @@ bool DX8InstancingClass::Draw_Groups(DX8PolygonRendererClass * const * renderers
 	}
 
 	// Pending changes reach the device here, so the state read back below is the state in use.
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
 	Vector4 fog;
 	if (Pass == PASS_LIT)
@@ -544,13 +542,13 @@ bool DX8InstancingClass::Draw_Groups(DX8PolygonRendererClass * const * renderers
 	if (Pass == PASS_LIT)
 	{
 		// The registers between fog and the stages were never filled, and the lights go per group.
-		DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_FOG + 1);
-		DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_STAGE_SOURCE, &constants[DX8VertexShadingClass::CONSTANT_STAGE_SOURCE],
+		Renderer::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_FOG + 1);
+		Renderer::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_STAGE_SOURCE, &constants[DX8VertexShadingClass::CONSTANT_STAGE_SOURCE],
 			DX8VertexShadingClass::CONSTANT_COUNT - DX8VertexShadingClass::CONSTANT_STAGE_SOURCE);
 	}
 	else
 	{
-		DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
+		Renderer::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
 	}
 
 	Draw_Instances(declaration, PassShader, renderers, counts, group_count, meshes, offset, nullptr, nullptr, 0);
@@ -570,7 +568,7 @@ bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pas
 		return false;
 	}
 
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
 	unsigned offset = 0;
 	if (!Write_Instances(meshes, counts, group_count, false, offset))
@@ -582,7 +580,7 @@ bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pas
 
 	// A fixed-function pass such as the shroud's draws unlit, taking the vertex colour or white. Shader passes ignore it.
 	const Vector4 unlit(0.0f, 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_COLOR_SOURCE, &unlit, 1);
+	Renderer::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_COLOR_SOURCE, &unlit, 1);
 
 	IDirect3DVertexShader9 * shader = (pass->Wants_World_Position() && WorldPositionShader != nullptr) ? WorldPositionShader : MainShader;
 	Draw_Instances(declaration, shader, renderers, counts, group_count, meshes, offset, pass, SpikeVertexShader, SpikePixelShader);
@@ -750,16 +748,16 @@ bool DX8InstancingClass::Draw_Solid_Casters(const DX8SolidCasterStruct * casters
 
 	for (int stage=0;stage<MeshMatDescClass::MAX_TEX_STAGES;++stage)
 	{
-		DX8Wrapper::Set_Texture(stage, nullptr);
+		Renderer::Set_Texture(stage, nullptr);
 	}
-	DX8Wrapper::Set_Material(nullptr);
-	DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueSolidShader);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Material(nullptr);
+	Renderer::Set_Shader(ShaderClass::_PresetOpaqueSolidShader);
+	Renderer::Apply_Render_State_Changes();
 
 	Vector4 constants[DX8VertexShadingClass::CONSTANT_COUNT];
 	DX8VertexShadingClass::Get_View_Constants(constants);
 	constants[DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA].Set(1.0f, 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
+	Renderer::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
 
 	for (size_t group=0;group<groups.size();++group)
 	{
@@ -770,7 +768,7 @@ bool DX8InstancingClass::Draw_Solid_Casters(const DX8SolidCasterStruct * casters
 				DX8Wrapper::End_Instanced_Drawing();
 			}
 			groups[group].Container->Bind_Static_Buffers();
-			DX8Wrapper::Set_Index_Buffer_Index_Offset(0);
+			Renderer::Set_Index_Buffer_Index_Offset(0);
 			DX8Wrapper::Begin_Instanced_Drawing(Get_Declaration(groups[group].Container->Get_FVF()), PassShader);
 		}
 		Draw_Solid_Group(groups[group], offset + groups[group].First * sizeof(InstanceRecord));

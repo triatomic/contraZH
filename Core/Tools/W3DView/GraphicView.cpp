@@ -159,21 +159,21 @@ static void Render_Name_Labels (CGraphicView *view, CameraClass *camera,
 			};
 
 			DWORD oldAlphaBlend, oldSrcBlend, oldDestBlend, oldZEnable, oldZWrite, oldCull, oldLighting, oldFog;
-			dev->GetRenderState (D3DRS_ALPHABLENDENABLE, &oldAlphaBlend);
-			dev->GetRenderState (D3DRS_SRCBLEND,         &oldSrcBlend);
-			dev->GetRenderState (D3DRS_DESTBLEND,        &oldDestBlend);
-			dev->GetRenderState (D3DRS_ZENABLE,          &oldZEnable);
-			dev->GetRenderState (D3DRS_ZWRITEENABLE,     &oldZWrite);
-			dev->GetRenderState (D3DRS_CULLMODE,         &oldCull);
-			dev->GetRenderState (D3DRS_LIGHTING,         &oldLighting);
-			dev->GetRenderState (D3DRS_FOGENABLE,        &oldFog);
+			oldAlphaBlend = Renderer::Get_Render_State_Raw(D3DRS_ALPHABLENDENABLE);
+			oldSrcBlend = Renderer::Get_Render_State_Raw(D3DRS_SRCBLEND);
+			oldDestBlend = Renderer::Get_Render_State_Raw(D3DRS_DESTBLEND);
+			oldZEnable = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+			oldZWrite = Renderer::Get_Render_State_Raw(D3DRS_ZWRITEENABLE);
+			oldCull = Renderer::Get_Render_State_Raw(D3DRS_CULLMODE);
+			oldLighting = Renderer::Get_Render_State_Raw(D3DRS_LIGHTING);
+			oldFog = Renderer::Get_Render_State_Raw(D3DRS_FOGENABLE);
 
 			DWORD oldColorOp, oldColorArg1, oldColorArg2, oldAlphaOp, oldAlphaArg1;
-			dev->GetTextureStageState (0, D3DTSS_COLOROP,   &oldColorOp);
-			dev->GetTextureStageState (0, D3DTSS_COLORARG1, &oldColorArg1);
-			dev->GetTextureStageState (0, D3DTSS_COLORARG2, &oldColorArg2);
-			dev->GetTextureStageState (0, D3DTSS_ALPHAOP,   &oldAlphaOp);
-			dev->GetTextureStageState (0, D3DTSS_ALPHAARG1, &oldAlphaArg1);
+			oldColorOp = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLOROP);
+			oldColorArg1 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1);
+			oldColorArg2 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2);
+			oldAlphaOp = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP);
+			oldAlphaArg1 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1);
 
 			DWORD oldMinFilter, oldMagFilter, oldMipFilter;
 			VIEW_GET_FILTER (dev, MINFILTER, &oldMinFilter);
@@ -181,55 +181,55 @@ static void Render_Name_Labels (CGraphicView *view, CameraClass *camera,
 			VIEW_GET_FILTER (dev, MIPFILTER, &oldMipFilter);
 
 			IDirect3DBaseTexture8 *oldTex = nullptr;
-			dev->GetTexture (0, &oldTex);
+			oldTex = Renderer::Get_Texture_Raw(0);
 			DWORD oldVS = 0;
 			VIEW_GET_FVF (dev, &oldVS);
 
-			dev->SetRenderState (D3DRS_ALPHABLENDENABLE, TRUE);
-			dev->SetRenderState (D3DRS_SRCBLEND,         D3DBLEND_SRCALPHA);
-			dev->SetRenderState (D3DRS_DESTBLEND,        D3DBLEND_INVSRCALPHA);
-			dev->SetRenderState (D3DRS_ZENABLE,          D3DZB_FALSE);
-			dev->SetRenderState (D3DRS_ZWRITEENABLE,     FALSE);
-			dev->SetRenderState (D3DRS_CULLMODE,         D3DCULL_NONE);
-			dev->SetRenderState (D3DRS_LIGHTING,         FALSE);
-			dev->SetRenderState (D3DRS_FOGENABLE,        FALSE);
+			Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE, TRUE);
+			Renderer::Set_Render_State_Raw(D3DRS_SRCBLEND,         D3DBLEND_SRCALPHA);
+			Renderer::Set_Render_State_Raw(D3DRS_DESTBLEND,        D3DBLEND_INVSRCALPHA);
+			Renderer::Set_Render_State_Raw(D3DRS_ZENABLE,          D3DZB_FALSE);
+			Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE,     FALSE);
+			Renderer::Set_Render_State_Raw(D3DRS_CULLMODE,         D3DCULL_NONE);
+			Renderer::Set_Render_State_Raw(D3DRS_LIGHTING,         FALSE);
+			Renderer::Set_Render_State_Raw(D3DRS_FOGENABLE,        FALSE);
 
-			dev->SetTextureStageState (0, D3DTSS_COLOROP,   D3DTOP_MODULATE);
-			dev->SetTextureStageState (0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-			dev->SetTextureStageState (0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-			dev->SetTextureStageState (0, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1);
-			dev->SetTextureStageState (0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP,   D3DTOP_MODULATE);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
 			VIEW_SET_FILTER (dev, MINFILTER, D3DTEXF_POINT);
 			VIEW_SET_FILTER (dev, MAGFILTER, D3DTEXF_POINT);
 			VIEW_SET_FILTER (dev, MIPFILTER, D3DTEXF_NONE);
 
-			dev->SetTexture (0, tex);
+			Renderer::Bind_Texture_Raw(0, tex);
 			DX8_SET_FVF (dev, FVF_TLVERTEX);
 			dev->DrawPrimitiveUP (D3DPT_TRIANGLESTRIP, 2, verts, sizeof (TLVertex));
 
 			DX8_SET_FVF (dev, oldVS);
-			dev->SetTexture (0, oldTex);
+			Renderer::Bind_Texture_Raw(0, oldTex);
 			if (oldTex) oldTex->Release ();
 
-			dev->SetTextureStageState (0, D3DTSS_COLOROP,   oldColorOp);
-			dev->SetTextureStageState (0, D3DTSS_COLORARG1, oldColorArg1);
-			dev->SetTextureStageState (0, D3DTSS_COLORARG2, oldColorArg2);
-			dev->SetTextureStageState (0, D3DTSS_ALPHAOP,   oldAlphaOp);
-			dev->SetTextureStageState (0, D3DTSS_ALPHAARG1, oldAlphaArg1);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP,   oldColorOp);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, oldColorArg1);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2, oldColorArg2);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP,   oldAlphaOp);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, oldAlphaArg1);
 			VIEW_SET_FILTER (dev, MINFILTER, oldMinFilter);
 			VIEW_SET_FILTER (dev, MAGFILTER, oldMagFilter);
 			VIEW_SET_FILTER (dev, MIPFILTER, oldMipFilter);
 
-			dev->SetRenderState (D3DRS_ALPHABLENDENABLE, oldAlphaBlend);
-			dev->SetRenderState (D3DRS_SRCBLEND,         oldSrcBlend);
-			dev->SetRenderState (D3DRS_DESTBLEND,        oldDestBlend);
-			dev->SetRenderState (D3DRS_ZENABLE,          oldZEnable);
-			dev->SetRenderState (D3DRS_ZWRITEENABLE,     oldZWrite);
-			dev->SetRenderState (D3DRS_CULLMODE,         oldCull);
-			dev->SetRenderState (D3DRS_LIGHTING,         oldLighting);
-			dev->SetRenderState (D3DRS_FOGENABLE,        oldFog);
+			Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE, oldAlphaBlend);
+			Renderer::Set_Render_State_Raw(D3DRS_SRCBLEND,         oldSrcBlend);
+			Renderer::Set_Render_State_Raw(D3DRS_DESTBLEND,        oldDestBlend);
+			Renderer::Set_Render_State_Raw(D3DRS_ZENABLE,          oldZEnable);
+			Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE,     oldZWrite);
+			Renderer::Set_Render_State_Raw(D3DRS_CULLMODE,         oldCull);
+			Renderer::Set_Render_State_Raw(D3DRS_LIGHTING,         oldLighting);
+			Renderer::Set_Render_State_Raw(D3DRS_FOGENABLE,        oldFog);
 
-			DX8Wrapper::Invalidate_Cached_Render_States ();
+			Renderer::Invalidate_Cached_Render_States ();
 		}
 		tex->Release ();
 	}
@@ -324,16 +324,16 @@ static void Render_Bone_Overlays (CW3DViewDoc *doc)
 	ShaderClass shader = ShaderClass::_PresetOpaqueSolidShader;
 	shader.Set_Depth_Compare (ShaderClass::PASS_ALWAYS);
 	shader.Set_Depth_Mask (ShaderClass::DEPTH_WRITE_DISABLE);
-	DX8Wrapper::Set_Shader (shader);
-	DX8Wrapper::Set_Texture (0, nullptr);
+	Renderer::Set_Shader (shader);
+	Renderer::Set_Texture (0, nullptr);
 
 	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset (VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material (vm);
+	Renderer::Set_Material (vm);
 	REF_PTR_RELEASE (vm);
 
 	Matrix3D identity(true);
 	Renderer::Set_Transform (RenderTransform_World, identity);
-	DX8Wrapper::Apply_Render_State_Changes ();
+	Renderer::Apply_Render_State_Changes ();
 
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8 ();
 	if (dev == nullptr)
@@ -544,16 +544,16 @@ static void Render_Selected_Item_Overlay (CGraphicView *view, CW3DViewDoc *doc, 
 	ShaderClass shader = ShaderClass::_PresetOpaqueSolidShader;
 	shader.Set_Depth_Compare (ShaderClass::PASS_ALWAYS);
 	shader.Set_Depth_Mask (ShaderClass::DEPTH_WRITE_DISABLE);
-	DX8Wrapper::Set_Shader (shader);
-	DX8Wrapper::Set_Texture (0, nullptr);
+	Renderer::Set_Shader (shader);
+	Renderer::Set_Texture (0, nullptr);
 
 	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset (VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material (vm);
+	Renderer::Set_Material (vm);
 	REF_PTR_RELEASE (vm);
 
 	Matrix3D identity (true);
 	Renderer::Set_Transform (RenderTransform_World, identity);
-	DX8Wrapper::Apply_Render_State_Changes ();
+	Renderer::Apply_Render_State_Changes ();
 
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8 ();
 	if (dev != nullptr) {
@@ -676,18 +676,18 @@ void CGraphicView::Render_Ground (CameraClass *camera, RenderObjClass *obj, cons
 	camera->Apply ();
 
 	ShaderClass shader = ShaderClass::_PresetOpaqueSolidShader;
-	DX8Wrapper::Set_Shader (shader);
-	DX8Wrapper::Set_Texture (0, nullptr);
+	Renderer::Set_Shader (shader);
+	Renderer::Set_Texture (0, nullptr);
 
 	VertexMaterialClass *vm = VertexMaterialClass::Get_Preset (VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material (vm);
+	Renderer::Set_Material (vm);
 	if (vm != nullptr) {
 		vm->Release_Ref ();
 	}
 
 	Matrix3D identity (true);
 	Renderer::Set_Transform (RenderTransform_World, identity);
-	DX8Wrapper::Apply_Render_State_Changes ();
+	Renderer::Apply_Render_State_Changes ();
 
 	struct GroundVertex { float x, y, z; DWORD color; };
 
@@ -740,8 +740,8 @@ void CGraphicView::Render_Ground (CameraClass *camera, RenderObjClass *obj, cons
 	// nudged above the plane to avoid z-fighting. ---
 	ShaderClass blob_shader = ShaderClass::_PresetAlphaSolidShader;
 	blob_shader.Set_Depth_Mask (ShaderClass::DEPTH_WRITE_DISABLE);
-	DX8Wrapper::Set_Shader (blob_shader);
-	DX8Wrapper::Apply_Render_State_Changes ();
+	Renderer::Set_Shader (blob_shader);
+	Renderer::Apply_Render_State_Changes ();
 
 	const int SEGMENTS = 24;
 	float blob_z = ground_z + max (0.002F * radius, 0.001F);
@@ -758,7 +758,7 @@ void CGraphicView::Render_Ground (CameraClass *camera, RenderObjClass *obj, cons
 	}
 	dev->DrawPrimitiveUP (D3DPT_TRIANGLEFAN, SEGMENTS, fan_verts, sizeof (GroundVertex));
 
-	DX8Wrapper::Invalidate_Cached_Render_States ();
+	Renderer::Invalidate_Cached_Render_States ();
 }
 
 // Turning the plane on re-derives its height from the currently displayed

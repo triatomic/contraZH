@@ -365,22 +365,7 @@ Int W3DFluidPools::findOutline(const AsciiString &name, TextureClass &source, Bo
 // The field sums particles past 1, which needs a float target that blends and filters.
 static Bool Supports_Field_Format()
 {
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	IDirect3D9 *d3d = nullptr;
-	if (device == nullptr || FAILED(device->GetDirect3D(&d3d)))
-	{
-		return FALSE;
-	}
-	D3DDEVICE_CREATION_PARAMETERS params;
-	D3DDISPLAYMODE mode;
-	Bool supported = FALSE;
-	if (SUCCEEDED(device->GetCreationParameters(&params)) && SUCCEEDED(d3d->GetAdapterDisplayMode(params.AdapterOrdinal, &mode)))
-	{
-		supported = SUCCEEDED(d3d->CheckDeviceFormat(params.AdapterOrdinal, params.DeviceType, mode.Format,
-			D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING | D3DUSAGE_QUERY_FILTER, D3DRTYPE_TEXTURE, D3DFMT_A16B16G16R16F));
-	}
-	d3d->Release();
-	return supported;
+	return Renderer::Supports_Texture_Usage_Raw(D3DFMT_A16B16G16R16F, D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING | D3DUSAGE_QUERY_FILTER);
 }
 
 Bool W3DFluidPools::loadShaders()
@@ -388,8 +373,7 @@ Bool W3DFluidPools::loadShaders()
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (caps != nullptr && caps->Get_Vertex_Shader_Major_Version() >= 3 && caps->Get_Pixel_Shader_Major_Version() >= 3 && Supports_Field_Format())
+		if (Renderer::Supports_Vertex_Shader_Model(3) && Renderer::Supports_Pixel_Shader_Model(3) && Supports_Field_Format())
 		{
 			// The draws keep their fixed-function vertex format bound, so the declaration only has to be valid.
 			DWORD declaration[] =
@@ -553,7 +537,7 @@ Bool W3DFluidPools::acquireField(UnsignedInt width, UnsignedInt height)
 		releaseField();
 	}
 
-	if (FAILED(DX8Wrapper::_Get_D3D_Device8()->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A16B16G16R16F, D3DPOOL_DEFAULT, &m_field, nullptr)) ||
+	if (FAILED(Renderer::Create_Texture_Raw(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A16B16G16R16F, D3DPOOL_DEFAULT, &m_field)) ||
 		FAILED(m_field->GetSurfaceLevel(0, &m_fieldSurface)))
 	{
 		releaseField();
@@ -582,11 +566,10 @@ Bool W3DFluidPools::render(RenderInfoClass &rinfo, W3DTerrainParticles &terrainP
 	Bool drawn = FALSE;
 	if (!m_systems.empty())
 	{
-		IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 		IDirect3DSurface8 *target = nullptr;
 		IDirect3DSurface8 *depth = nullptr;
 		m_scene = TheW3DSoftParticles->copyScene();
-		if (m_scene != nullptr && SUCCEEDED(device->GetRenderTarget(0, &target)) && SUCCEEDED(device->GetDepthStencilSurface(&depth)))
+		if (m_scene != nullptr && SUCCEEDED(Renderer::Get_Render_Target_Raw(&target)) && SUCCEEDED(Renderer::Get_Depth_Surface_Raw(&depth)))
 		{
 			// Supersampling would only blur the field's own detail, which is as fine as the screen.
 			D3DSURFACE_DESC desc;
@@ -599,14 +582,14 @@ Bool W3DFluidPools::render(RenderInfoClass &rinfo, W3DTerrainParticles &terrainP
 				// Apply defers the view to the next state flush, so it is read from the camera, not the device.
 				D3DMATRIX projection;
 				m_view = To_D3DMATRIX(rinfo.Camera.Get_View_Matrix());
-				DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+				Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 				m_clip = m_view * projection;
 				float det;
 				Invert_D3DMATRIX(m_toWorld, &det, m_view);
 
 				// Nothing restores ZENABLE, so it is put back after.
 				DWORD depthTest = D3DZB_TRUE;
-				device->GetRenderState(D3DRS_ZENABLE, &depthTest);
+				depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
 
 				terrainParticles.setBoundingBox(visible);
 				terrainParticles.setEffects(SoftParticleHookClass::EFFECT_FLUID, nullptr);
@@ -616,7 +599,7 @@ Bool W3DFluidPools::render(RenderInfoClass &rinfo, W3DTerrainParticles &terrainP
 				}
 				terrainParticles.setEffects(0, nullptr);
 
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
+				Renderer::Set_Depth_Test_Enable(depthTest);
 				m_draw = DRAW_NOTHING;
 				m_drawGroup = nullptr;
 				drawn = TRUE;
@@ -644,24 +627,23 @@ void W3DFluidPools::drawGroup(Int group, RenderInfoClass &rinfo, W3DTerrainParti
 	m_patches.clear();
 
 	D3DVIEWPORT8 screen;
-	DX8Wrapper::Get_Viewport(screen);
+	Renderer::Get_Viewport_Raw(screen);
 	D3DSURFACE_DESC targetDesc;
 	target->GetDesc(&targetDesc);
 	D3DSURFACE_DESC fieldDesc;
 	m_fieldSurface->GetDesc(&fieldDesc);
 
-	if (FAILED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(m_fieldSurface, nullptr)))
+	if (FAILED(Renderer::Set_Render_Surfaces_Raw(m_fieldSurface, nullptr)))
 	{
-		DX8Wrapper::Set_DX8_Render_Target_Surfaces(target, depth);
+		Renderer::Set_Render_Surfaces_Raw(target, depth);
 		rinfo.Camera.Apply();
 		return;
 	}
 
 	// The scene keeps its alpha from being written, and the field holds the depth there.
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	DWORD colorWrite = 0x0000000f;
-	device->GetRenderState(D3DRS_COLORWRITEENABLE, &colorWrite);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, 0x0000000f);
+	const RenderColorWriteMask colorWrite = Renderer::Get_Color_Write_Mask();
+	Renderer::Set_Color_Write_Mask(RenderColorWrite_RGB | RenderColorWrite_Alpha);
 	device->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.0f, 0);
 
 	D3DVIEWPORT8 viewport = screen;
@@ -669,7 +651,7 @@ void W3DFluidPools::drawGroup(Int group, RenderInfoClass &rinfo, W3DTerrainParti
 	viewport.Y = screen.Y * fieldDesc.Height / targetDesc.Height;
 	viewport.Width = screen.Width * fieldDesc.Width / targetDesc.Width;
 	viewport.Height = screen.Height * fieldDesc.Height / targetDesc.Height;
-	DX8Wrapper::Set_Viewport(&viewport);
+	Renderer::Set_Viewport_Raw(viewport);
 	m_fieldMap = W3DShaderManager::getClipToTargetMapping((Real)fieldDesc.Width, (Real)fieldDesc.Height);
 
 	m_draw = DRAW_FIELD;
@@ -705,8 +687,8 @@ void W3DFluidPools::drawGroup(Int group, RenderInfoClass &rinfo, W3DTerrainParti
 		}
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
-	DX8Wrapper::Set_DX8_Render_Target_Surfaces(target, depth);
+	Renderer::Set_Color_Write_Mask(colorWrite);
+	Renderer::Set_Render_Surfaces_Raw(target, depth);
 	rinfo.Camera.Apply();
 
 	m_draw = DRAW_SURFACE;
@@ -742,22 +724,19 @@ static Real Flow_Rate(const FluidShaderTuning &tuning)
 	return max(tuning.flow, 0.0f) * 2.0f;
 }
 
-static void Bind_Stage(Int stage, IDirect3DBaseTexture8 *texture, DWORD address, DWORD mipFilter)
+static void Bind_Stage(Int stage, IDirect3DBaseTexture8 *texture, RenderTextureAddress address, RenderTextureFilter mipFilter)
 {
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(stage, texture);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, address);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, address);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, mipFilter);
+	Renderer::Bind_Texture_Raw(stage, texture);
+	Renderer::Set_Texture_Address_Mode(stage, address, address);
+	Renderer::Set_Texture_Sample_Filter(stage, RenderTextureFilter_Linear, RenderTextureFilter_Linear, mipFilter);
 }
 
 void W3DFluidPools::bindField()
 {
 	// Cleared through the wrapper, so its record of the stages matches the device once endDraw unbinds them.
-	DX8Wrapper::Set_Texture(RIPPLE_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(OUTLINE_STAGE, nullptr);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Texture(RIPPLE_STAGE, nullptr);
+	Renderer::Set_Texture(OUTLINE_STAGE, nullptr);
+	Renderer::Apply_Render_State_Changes();
 
 	const FluidShaderTuning &tuning = m_drawGroup->tuning;
 	const D3DMATRIX &w = m_toWorld;
@@ -767,28 +746,27 @@ void W3DFluidPools::bindField()
 	const Real flow = Flow_Rate(tuning);
 	const Vector4 field((Real)fmod(seconds * (0.05 + 0.10 * flow), 1.0), (Real)(seconds * (0.25 + flow)), max(tuning.ripples, 0.0f) * 1.43f,
 		m_drawGroup->radiation ? 1.0f : 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, &worldX, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(1, &worldY, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(2, &field, 1);
+	Renderer::Set_Pixel_Shader_Constant(0, &worldX, 1);
+	Renderer::Set_Pixel_Shader_Constant(1, &worldY, 1);
+	Renderer::Set_Pixel_Shader_Constant(2, &field, 1);
 	const Vector4 alpha(m_drawOutline->usesAlpha ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(3, &m_drawOutline->average, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &alpha, 1);
+	Renderer::Set_Pixel_Shader_Constant(3, &m_drawOutline->average, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &alpha, 1);
 
-	Bind_Stage(OUTLINE_STAGE, m_drawOutline->texture->Peek_D3D_Texture(), D3DTADDRESS_CLAMP, D3DTEXF_NONE);
-	Bind_Stage(RIPPLE_STAGE, m_ripples->Peek_D3D_Texture(), D3DTADDRESS_WRAP, D3DTEXF_LINEAR);
+	Bind_Stage(OUTLINE_STAGE, m_drawOutline->texture->Peek_D3D_Texture(), RenderTextureAddress_Clamp, RenderTextureFilter_None);
+	Bind_Stage(RIPPLE_STAGE, m_ripples->Peek_D3D_Texture(), RenderTextureAddress_Wrap, RenderTextureFilter_Linear);
 	D3DMATRIX identity;
 	Set_D3DMATRIX_Identity(identity);
-	DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + RIPPLE_STAGE), identity);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(RIPPLE_STAGE, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(RIPPLE_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT3);
+	Renderer::Set_Legacy_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + RIPPLE_STAGE), identity);
+	Renderer::Set_Texture_Coord_Source(RIPPLE_STAGE, RenderTexcoordSource_CameraSpacePosition);
+	Renderer::Set_Texture_Transform_Count(RIPPLE_STAGE, 3);
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_ONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_Pixel_Shader(m_fieldShader);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_One);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Fog_Enable(false);
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Pixel_Shader(m_fieldShader);
 }
 
 void W3DFluidPools::bindSurface()
@@ -796,9 +774,9 @@ void W3DFluidPools::bindSurface()
 	// Cleared through the wrapper, so its record of the stages matches the device once endDraw unbinds them.
 	for (Int stage = 0; stage <= SHROUD_STAGE; stage++)
 	{
-		DX8Wrapper::Set_Texture(stage, nullptr);
+		Renderer::Set_Texture(stage, nullptr);
 	}
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
 	const FluidShaderTuning &tuning = m_drawGroup->tuning;
 	const D3DMATRIX &c = m_clip;
@@ -807,7 +785,7 @@ void W3DFluidPools::bindSurface()
 	{
 		columns[column].Set(c.m[0][column], c.m[1][column], c.m[2][column], c.m[3][column]);
 	}
-	DX8Wrapper::Set_Vertex_Shader_Constant(0, columns, 4);
+	Renderer::Set_Vertex_Shader_Constant(0, columns, 4);
 
 	D3DSURFACE_DESC sceneDesc;
 	m_scene->GetLevelDesc(0, &sceneDesc);
@@ -848,40 +826,38 @@ void W3DFluidPools::bindSurface()
 	constants[8].Set(max(tuning.bubbling, 0.0f), max(tuning.foam, 0.0f), max(tuning.gloss, 0.0f), max(tuning.light, 0.0f));
 	constants[9] = shroudMap;
 	constants[10].Set(clamp(0.0f, tuning.particle, 1.0f), 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, constants, 11);
+	Renderer::Set_Pixel_Shader_Constant(0, constants, 11);
 
-	Bind_Stage(0, m_field, D3DTADDRESS_CLAMP, D3DTEXF_NONE);
-	Bind_Stage(RIPPLE_STAGE, m_ripples->Peek_D3D_Texture(), D3DTADDRESS_WRAP, D3DTEXF_LINEAR);
-	Bind_Stage(SCENE_STAGE, m_scene, D3DTADDRESS_CLAMP, D3DTEXF_NONE);
-	Bind_Stage(SHROUD_STAGE, (shroudTexture != nullptr) ? shroudTexture->Peek_D3D_Texture() : m_white->Peek_D3D_Texture(), D3DTADDRESS_CLAMP, D3DTEXF_NONE);
+	Bind_Stage(0, m_field, RenderTextureAddress_Clamp, RenderTextureFilter_None);
+	Bind_Stage(RIPPLE_STAGE, m_ripples->Peek_D3D_Texture(), RenderTextureAddress_Wrap, RenderTextureFilter_Linear);
+	Bind_Stage(SCENE_STAGE, m_scene, RenderTextureAddress_Clamp, RenderTextureFilter_None);
+	Bind_Stage(SHROUD_STAGE, (shroudTexture != nullptr) ? shroudTexture->Peek_D3D_Texture() : m_white->Peek_D3D_Texture(), RenderTextureAddress_Clamp, RenderTextureFilter_None);
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, D3DZB_TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_surfaceVertexShader));
-	DX8Wrapper::Set_Pixel_Shader(m_surfacePixelShader);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_InvSrcAlpha);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Fog_Enable(false);
+	Renderer::Set_Depth_Test_Enable(true);
+	Renderer::Set_Depth_Write_Enable(false);
+	Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(m_surfaceVertexShader));
+	Renderer::Set_Pixel_Shader(m_surfacePixelShader);
 }
 
 void W3DFluidPools::endDraw()
 {
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	DX8Wrapper::Set_Pixel_Shader(0);
-	device->SetTexture(RIPPLE_STAGE, nullptr);
-	device->SetTexture(OUTLINE_STAGE, nullptr);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Raw(RIPPLE_STAGE, nullptr);
+	Renderer::Bind_Texture_Raw(OUTLINE_STAGE, nullptr);
 	if (m_draw == DRAW_FIELD)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(RIPPLE_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(RIPPLE_STAGE, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | RIPPLE_STAGE);
+		Renderer::Set_Texture_Transform_Count(RIPPLE_STAGE, 0);
+		Renderer::Set_Texture_Coord_Source(RIPPLE_STAGE, RenderTexcoordSource_MeshUV, RIPPLE_STAGE);
 	}
 	else
 	{
-		DX8Wrapper::Bind_Vertex_Shader(nullptr);
-		device->SetTexture(0, nullptr);
-		device->SetTexture(SHROUD_STAGE, nullptr);
+		Renderer::Bind_Vertex_Shader_Raw(nullptr);
+		Renderer::Bind_Texture_Raw(0, nullptr);
+		Renderer::Bind_Texture_Raw(SHROUD_STAGE, nullptr);
 	}
 
 	// Blend and fog are ShaderClass state, so the next shader set restores them.

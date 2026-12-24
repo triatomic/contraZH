@@ -53,7 +53,6 @@
 #include "dx8fvf.h"
 #include "sortingrenderer.h"
 #if defined(RTS_ZEROHOUR)
-#include "dx8caps.h"
 #include "dx8vertexshading.h"
 #include <stddef.h>
 #include <stdlib.h>
@@ -140,7 +139,6 @@ void PointGroupClass::Release_Billboard_Resources()
 
 static bool Create_Billboard_Resources()
 {
-	IDirect3DDevice9 *device = DX8Wrapper::_Get_D3D_Device8();
 	if (BillboardDeclaration == nullptr)
 	{
 		const D3DVERTEXELEMENT9 elements[] =
@@ -154,13 +152,13 @@ static bool Create_Billboard_Resources()
 			{ 1, (WORD)offsetof(BillboardInstance, Triangle), D3DDECLTYPE_FLOAT1, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 7 },
 			D3DDECL_END()
 		};
-		if (FAILED(device->CreateVertexDeclaration(elements, &BillboardDeclaration)))
+		if (FAILED(Renderer::Create_Vertex_Declaration_Raw(elements, &BillboardDeclaration)))
 		{
 			return false;
 		}
 	}
-	if (BillboardInstances == nullptr && FAILED(device->CreateVertexBuffer(BILLBOARD_BUFFER_COUNT * sizeof(BillboardInstance),
-		D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &BillboardInstances, nullptr)))
+	if (BillboardInstances == nullptr && FAILED(Renderer::Create_Vertex_Buffer_Raw(BILLBOARD_BUFFER_COUNT * sizeof(BillboardInstance),
+		D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY, 0, D3DPOOL_DEFAULT, &BillboardInstances)))
 	{
 		return false;
 	}
@@ -186,15 +184,14 @@ bool PointGroupClass::Can_Instance_Billboards()
 	{
 		return false;
 	}
-	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-	if (caps->Get_Vertex_Shader_Major_Version() < 3 || caps->Get_DX8_Caps().MaxStreams < 2 ||
-		caps->Get_DX8_Caps().MaxStreamStride < sizeof(BillboardInstance) ||
-		!(caps->Get_DX8_Caps().DevCaps2 & D3DDEVCAPS2_STREAMOFFSET) ||
-		!(caps->Get_DX8_Caps().DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) || !DX8Wrapper::Is_Hardware_Vertex_Processing())
+	if (!Renderer::Supports_Vertex_Shader_Model(3) || Renderer::Get_Max_Vertex_Streams() < 2 ||
+		Renderer::Get_Max_Vertex_Stream_Stride() < sizeof(BillboardInstance) ||
+		!Renderer::Supports_Vertex_Stream_Offset() ||
+		!Renderer::Supports_Hardware_Transform_And_Lighting() || !DX8Wrapper::Is_Hardware_Vertex_Processing())
 	{
 		return false;
 	}
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 	Vector4 fog;
 	return !DX8VertexShadingClass::Are_Clip_Planes_Enabled() && DX8VertexShadingClass::Get_Fog_Constant(fog) && Create_Billboard_Resources();
 }
@@ -229,16 +226,16 @@ static bool Upload_Billboard_Instances(const BillboardInstance *instances, unsig
 
 static void Draw_Billboard_Instances(unsigned first, unsigned count, bool triangles)
 {
-	DX8Wrapper::Set_Vertex_Buffer(BillboardQuad);
-	DX8Wrapper::Set_Index_Buffer(Quads, 0);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Vertex_Buffer(BillboardQuad);
+	Renderer::Set_Index_Buffer(Quads, 0);
+	Renderer::Apply_Render_State_Changes();
 	Vector4 constants[DX8VertexShadingClass::CONSTANT_COUNT];
 	DX8VertexShadingClass::Get_View_Constants(constants);
 	DX8VertexShadingClass::Get_Fog_Constant(constants[DX8VertexShadingClass::CONSTANT_FOG]);
 	DX8VertexShadingClass::Get_Stage_Constants(&constants[DX8VertexShadingClass::CONSTANT_STAGE_SOURCE], &constants[DX8VertexShadingClass::CONSTANT_STAGE_COLUMNS]);
-	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, 7);
-	DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_FOG, &constants[DX8VertexShadingClass::CONSTANT_FOG], 1);
-	DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_STAGE_SOURCE, &constants[DX8VertexShadingClass::CONSTANT_STAGE_SOURCE],
+	Renderer::Set_Vertex_Shader_Constant(0, constants, 7);
+	Renderer::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_FOG, &constants[DX8VertexShadingClass::CONSTANT_FOG], 1);
+	Renderer::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_STAGE_SOURCE, &constants[DX8VertexShadingClass::CONSTANT_STAGE_SOURCE],
 		DX8VertexShadingClass::CONSTANT_COUNT - DX8VertexShadingClass::CONSTANT_STAGE_SOURCE);
 
 	DX8Wrapper::Begin_Instanced_Drawing(BillboardDeclaration, BillboardShader);
@@ -319,9 +316,9 @@ void PointGroupClass::Draw_Billboards(const BillboardInstance *instances, unsign
 					}
 				}
 			}
-			DX8Wrapper::Set_Vertex_Buffer(BillboardFallback);
-			DX8Wrapper::Set_Index_Buffer(triangles ? Tris : Quads, 0);
-			DX8Wrapper::Draw_Triangles(0, triangles ? batch : batch * 2, 0, batch * corners);
+			Renderer::Set_Vertex_Buffer(BillboardFallback);
+			Renderer::Set_Index_Buffer(triangles ? Tris : Quads, 0);
+			Renderer::Draw_Triangles(0, triangles ? batch : batch * 2, 0, batch * corners);
 		}
 		instances += batch;
 		count -= batch;
@@ -371,11 +368,11 @@ bool PointGroupClass::Render_Instanced()
 	const Matrix4x4 identity(true);
 	Renderer::Set_Transform(RenderTransform_World, identity);
 	Renderer::Set_Transform(RenderTransform_View, identity);
-	DX8Wrapper::Set_Material(PointMaterial);
-	DX8Wrapper::Set_Shader(Shader);
-	DX8Wrapper::Set_Texture(0, Texture);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Material(PointMaterial);
+	Renderer::Set_Shader(Shader);
+	Renderer::Set_Texture(0, Texture);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
 
 	SoftParticleHookClass *hook = SortingRendererClass::Peek_Soft_Particle_Hook();
 	const unsigned effects = hook != nullptr && Texture != nullptr && Shader.Get_Alpha_Test() == ShaderClass::ALPHATEST_DISABLE &&
@@ -390,7 +387,7 @@ bool PointGroupClass::Render_Instanced()
 	}
 	else
 	{
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Apply_Render_State_Changes();
 		const bool shaded = effects != 0 && hook->Begin(Shader, effects, EffectData);
 		Draw_Billboards(&records[0], PointCount, false);
 		if (shaded)

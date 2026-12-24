@@ -295,7 +295,7 @@ static bool Begin_Soft(const SortingNodeStruct* state)
 	if (state->effects == 0 || SoftHook == nullptr) {
 		return false;
 	}
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 	return SoftHook->Begin(state->sorting_state.shader, state->effects, state->effect_data);
 }
 
@@ -319,9 +319,9 @@ static void Draw_Object_Node(SortingNodeStruct* state)
 		return;
 	}
 #endif
-	DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+	Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
 	while (soft && SoftHook->Next_Pass()) {
-		DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+		Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
 	}
 	End_Soft(soft);
 }
@@ -377,7 +377,7 @@ static bool Same_Render_State(const RenderStateStruct& a, const RenderStateStruc
 	if (a.shader.Get_Bits() != b.shader.Get_Bits() || a.material != b.material) {
 		return false;
 	}
-	for (int i=first_texture;i<DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();++i) {
+	for (int i=first_texture;i<Renderer::Get_Max_Textures_Per_Pass();++i) {
 		if (a.Textures[i] != b.Textures[i]) {
 			return false;
 		}
@@ -698,8 +698,8 @@ static void Apply_Render_State(RenderStateStruct& render_state)
 		Renderer::Set_Texture(i,render_state.Textures[i]);
 	}
 
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_WORLD,render_state.world);
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_VIEW,render_state.view);
+	Renderer::Set_Legacy_Transform(D3DTS_WORLD,render_state.world);
+	Renderer::Set_Legacy_Transform(D3DTS_VIEW,render_state.view);
 
 
 	if (!render_state.material->Get_Lighting())
@@ -707,28 +707,28 @@ static void Apply_Render_State(RenderStateStruct& render_state)
   //prevLight = render_state.lightsHash;
 
 	if (render_state.LightEnable[0]) {
-		DX8Wrapper::Set_DX8_Light(0,&render_state.Lights[0]);
+		Renderer::Set_Light_Raw(0,&render_state.Lights[0]);
 		if (render_state.LightEnable[1]) {
-			DX8Wrapper::Set_DX8_Light(1,&render_state.Lights[1]);
+			Renderer::Set_Light_Raw(1,&render_state.Lights[1]);
 			if (render_state.LightEnable[2]) {
-				DX8Wrapper::Set_DX8_Light(2,&render_state.Lights[2]);
+				Renderer::Set_Light_Raw(2,&render_state.Lights[2]);
 				if (render_state.LightEnable[3]) {
-					DX8Wrapper::Set_DX8_Light(3,&render_state.Lights[3]);
+					Renderer::Set_Light_Raw(3,&render_state.Lights[3]);
 				}
 				else {
-					DX8Wrapper::Set_DX8_Light(3,nullptr);
+					Renderer::Set_Light_Raw(3,nullptr);
 				}
 			}
 			else {
-				DX8Wrapper::Set_DX8_Light(2,nullptr);
+				Renderer::Set_Light_Raw(2,nullptr);
 			}
 		}
 		else {
-			DX8Wrapper::Set_DX8_Light(1,nullptr);
+			Renderer::Set_Light_Raw(1,nullptr);
 		}
 	}
 	else {
-		DX8Wrapper::Set_DX8_Light(0,nullptr);
+		Renderer::Set_Light_Raw(0,nullptr);
 	}
 
 
@@ -794,7 +794,7 @@ static bool Draw_Pool_Sprites(const TempIndexStruct *sorted, unsigned count, con
 static void Draw_Pool_Run(SortingNodeStruct* state, unsigned start_index, unsigned polygon_count, unsigned first_vertex, unsigned end_vertex, const TempIndexStruct *sorted, const TempIndexStruct *sorted_end)
 {
 	if (Keeps_Pool_Soft(state)) {
-		DX8Wrapper::Set_Texture(0,state->sorting_state.Textures[0]);
+		Renderer::Set_Texture(0,state->sorting_state.Textures[0]);
 	}
 	else {
 		End_Pool_Soft();
@@ -824,7 +824,7 @@ static void Draw_Pool_Run(SortingNodeStruct* state, unsigned start_index, unsign
 	}
 #endif
 
-	DX8Wrapper::Draw_Triangles(
+	Renderer::Draw_Triangles(
 		start_index*3,
 		polygon_count,
 		first_vertex,
@@ -1002,8 +1002,8 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 				!(BlendBatching && Same_Node_State(overlapping_nodes[node_id], node));
 
 			if (count_to_render && (object_first || new_state)) {
-				DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0);
-				DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access);
+				Renderer::Set_Index_Buffer(dyn_ib_access,0);
+				Renderer::Set_Vertex_Buffer(dyn_vb_access);
 				Draw_Pool_Run(overlapping_nodes[node_id],start_index,count_to_render,first_vertex,end_vertex,tis + chunkOffset + start_index,tis + chunkEnd);
 				count_to_render=0;
 			}
@@ -1012,8 +1012,8 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 			if (object_first) {
 				End_Pool_Soft();
 				Draw_Objects_Before(tis[i].z);
-				DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0);
-				DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access);
+				Renderer::Set_Index_Buffer(dyn_ib_access,0);
+				Renderer::Set_Vertex_Buffer(dyn_vb_access);
 			}
 
 			if (!count_to_render) {
@@ -1113,7 +1113,7 @@ void SortingRendererClass::Flush_Disruption()
 			DX8Wrapper::Set_Render_State(state->sorting_state);
 			const bool soft=Begin_Soft(state);
 			if (soft) {
-				DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+				Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
 			}
 			End_Soft(soft);
 			continue;
@@ -1134,12 +1134,12 @@ void SortingRendererClass::Flush_Disruption()
 			}
 		}
 
-		DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0);
-		DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access);
+		Renderer::Set_Index_Buffer(dyn_ib_access,0);
+		Renderer::Set_Vertex_Buffer(dyn_vb_access);
 		Apply_Render_State(state->sorting_state);
 		const bool soft=Begin_Soft(state);
 		if (soft) {
-			DX8Wrapper::Draw_Triangles(0,state->polygon_count,0,state->vertex_count);
+			Renderer::Draw_Triangles(0,state->polygon_count,0,state->vertex_count);
 		}
 		End_Soft(soft);
 	}
@@ -1148,8 +1148,8 @@ void SortingRendererClass::Flush_Disruption()
 	DisruptionStrength=1.0f;
 	Recycle_Nodes(disrupt_list);
 
-	DX8Wrapper::Set_Index_Buffer(nullptr,0);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr,0);
+	Renderer::Set_Vertex_Buffer(nullptr);
 	Renderer::Set_Transform(RenderTransform_View,old_view);
 	Renderer::Set_Transform(RenderTransform_World,old_world);
 }

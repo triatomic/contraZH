@@ -93,7 +93,7 @@ static UnsignedByte * saveSurface(IDirect3DSurface8 *surface)
 	// D3D9 dropped CreateImageSurface/CopyRects: read the render target back through a
 	// system-memory surface instead.
 	tempSurface=nullptr;
-	HRESULT hr=m_pDev->CreateOffscreenPlainSurface(desc.Width,desc.Height,desc.Format,D3DPOOL_SYSTEMMEM,&tempSurface,nullptr);
+	HRESULT hr=Renderer::Create_System_Surface_Raw(desc.Width,desc.Height,desc.Format,&tempSurface);
 	if (SUCCEEDED(hr))
 	{
 		hr=m_pDev->GetRenderTargetData(surface,tempSurface);
@@ -281,7 +281,7 @@ static UnsignedByte * generatePreview( const ThingTemplate *tt, Int renderSize =
 			// between render target and depth surface cause D3D8 to fail).
 			TextureClass *objectTexture = NULL;
 			ZTextureClass *objectDepth = NULL;
-			DX8Wrapper::Create_Render_Target(renderSize, renderSize,
+			Renderer::Create_Render_Target_With_Z(renderSize, renderSize,
 				WW3D_FORMAT_X8R8G8B8, WW3D_ZFORMAT_D16, &objectTexture, &objectDepth);
 			if (!objectTexture)
 			{

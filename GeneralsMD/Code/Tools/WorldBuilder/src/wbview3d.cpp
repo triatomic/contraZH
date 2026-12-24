@@ -5073,7 +5073,7 @@ Bool WbView3d::drawTopView(Int size)
 		REF_PTR_RELEASE(s.depth);
 		REF_PTR_RELEASE(s.target);
 		// The shadow pass ends with a back-buffer-sized quad masked by the stencil, so the depth needs stencil bits.
-		DX8Wrapper::Create_Render_Target(size, size, WW3D_FORMAT_X8R8G8B8, WW3D_ZFORMAT_D24S8, &s.target, &s.depth);
+		Renderer::Create_Render_Target_With_Z(size, size, WW3D_FORMAT_X8R8G8B8, WW3D_ZFORMAT_D24S8, &s.target, &s.depth);
 		s.targetSize = size;
 		if (s.target == NULL)
 		{
@@ -5106,7 +5106,7 @@ Bool WbView3d::drawTopView(Int size)
 			TheW3DShadowMap->renderDepthPass(rinfo);
 		}
 
-		DX8Wrapper::Set_Render_Target_With_Z(s.target, s.depth);
+		Renderer::Set_Render_Target_With_Z(s.target, s.depth);
 		Renderer::Clear(true, true, Vector3(0.0f, 0.0f, 0.0f));
 		WW3D::Render(m_scene, s.camera);
 
@@ -5146,7 +5146,7 @@ Bool WbView3d::drawTopView(Int size)
 	{
 		m_topViewError = "WW3D refused to begin a frame";
 	}
-	DX8Wrapper::Set_Render_Target((IDirect3DSurface8 *)nullptr);
+	Renderer::Set_Default_Render_Target();
 	return ok;
 }
 
@@ -5166,7 +5166,7 @@ Bool WbView3d::renderTopView(Int size, UnsignedByte *bgra)
 		LPDIRECT3DDEVICE8 dev = DX8Wrapper::_Get_D3D_Device8();
 		D3DSURFACE_DESC desc;
 		rt->GetDesc(&desc);
-		ok = SUCCEEDED(dev->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &copy, nullptr))
+		ok = SUCCEEDED(Renderer::Create_System_Surface_Raw(desc.Width, desc.Height, desc.Format, &copy))
 			&& SUCCEEDED(dev->GetRenderTargetData(rt, copy));
 		D3DLOCKED_RECT lrect;
 		if (ok && SUCCEEDED(copy->LockRect(&lrect, nullptr, D3DLOCK_READONLY)))
@@ -5348,7 +5348,7 @@ static void drawLabelLayerQuad(IDirect3DDevice8 *dev, Int w, Int h, Real dx, Rea
 		{ x0, y1, 0.0f, 1.0f, 0.0f, 1.0f },
 		{ x1, y1, 0.0f, 1.0f, 1.0f, 1.0f },
 	};
-	DX8_SET_FVF(dev, D3DFVF_XYZRHW | D3DFVF_TEX1);
+	Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZRHW | D3DFVF_TEX1);
 	dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, verts, sizeof(TLVertex));
 }
 
@@ -5364,7 +5364,7 @@ Bool WbView3d::drawLabelsLayered()
 	}
 
 	IDirect3DSurface8 *oldTarget = NULL;
-	if (FAILED(dev->GetRenderTarget(0, &oldTarget)) || oldTarget == NULL) {
+	if (FAILED(Renderer::Get_Render_Target_Raw(&oldTarget)) || oldTarget == NULL) {
 		return false;
 	}
 	D3DSURFACE_DESC targetDesc;
@@ -5381,7 +5381,7 @@ Bool WbView3d::drawLabelsLayered()
 		}
 	}
 	if (m_labelLayer == NULL &&
-		FAILED(dev->CreateTexture(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_labelLayer, NULL))) {
+		FAILED(Renderer::Create_Texture_Raw(w, h, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_labelLayer))) {
 		m_labelLayer = NULL;
 		oldTarget->Release();
 		return false;
@@ -5392,46 +5392,46 @@ Bool WbView3d::drawLabelsLayered()
 	IDirect3DStateBlock9 *saved = NULL;
 	dev->CreateStateBlock(D3DSBT_ALL, &saved);
 	IDirect3DSurface8 *oldDepth = NULL;
-	dev->GetDepthStencilSurface(&oldDepth);
+	Renderer::Get_Depth_Surface_Raw(&oldDepth);
 
 	// The layer is never multisampled, so the scene's depth buffer cannot stay bound.
-	dev->SetRenderTarget(0, layerSurface);
-	dev->SetDepthStencilSurface(NULL);
+	Renderer::Bind_Render_Surface_Raw(layerSurface);
+	Renderer::Set_Depth_Surface_Raw(NULL);
 	dev->Clear(0, NULL, D3DCLEAR_TARGET, 0x00000000, 1.0f, 0);
 
-	dev->SetVertexShader(NULL);
-	dev->SetPixelShader(NULL);
-	dev->SetRenderState(D3DRS_ZENABLE, D3DZB_FALSE);
-	dev->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-	dev->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-	dev->SetRenderState(D3DRS_LIGHTING, FALSE);
-	dev->SetRenderState(D3DRS_FOGENABLE, FALSE);
-	dev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-	dev->SetRenderState(D3DRS_STENCILENABLE, FALSE);
-	dev->SetRenderState(D3DRS_COLORWRITEENABLE, 0x0F);
-	dev->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-	dev->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-	dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-	dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	Renderer::Set_Vertex_Shader_Raw(nullptr);
+	Renderer::Set_Pixel_Shader_Raw(nullptr);
+	Renderer::Set_Render_State_Raw(D3DRS_ZENABLE, D3DZB_FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE, D3DCULL_NONE);
+	Renderer::Set_Render_State_Raw(D3DRS_LIGHTING, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_FOGENABLE, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHATESTENABLE, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_STENCILENABLE, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_COLORWRITEENABLE, 0x0F);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE, TRUE);
+	Renderer::Set_Render_State_Raw(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	Renderer::Set_Render_State_Raw(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+	Renderer::Set_Render_State_Raw(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
 	// Coverage accumulates as "over" so overlapping labels keep a correct alpha.
-	dev->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, TRUE);
-	dev->SetRenderState(D3DRS_SRCBLENDALPHA, D3DBLEND_ONE);
-	dev->SetRenderState(D3DRS_DESTBLENDALPHA, D3DBLEND_INVSRCALPHA);
-	dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-	dev->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
-	dev->SetTextureStageState(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	dev->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
-	dev->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-	dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-	dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-	dev->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-	dev->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-	dev->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Render_State_Raw(D3DRS_SEPARATEALPHABLENDENABLE, TRUE);
+	Renderer::Set_Render_State_Raw(D3DRS_SRCBLENDALPHA, D3DBLEND_ONE);
+	Renderer::Set_Render_State_Raw(D3DRS_DESTBLENDALPHA, D3DBLEND_INVSRCALPHA);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP, D3DTOP_MODULATE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_TEXCOORDINDEX, 0);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	Renderer::Set_Texture_Stage_State_Raw(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+	Renderer::Set_Texture_Stage_State_Raw(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
 
 	Bool drawn = false;
 	if (SUCCEEDED(m_labelSprite->Begin(WB_D3DXSPRITE_DONOTSAVESTATE | WB_D3DXSPRITE_DONOTMODIFY_RENDERSTATE))) {
@@ -5445,36 +5445,36 @@ Bool WbView3d::drawLabelsLayered()
 		drawn = true;
 	}
 
-	dev->SetRenderTarget(0, oldTarget);
-	dev->SetDepthStencilSurface(oldDepth);
+	Renderer::Bind_Render_Surface_Raw(oldTarget);
+	Renderer::Set_Depth_Surface_Raw(oldDepth);
 
 	if (drawn) {
 		// Premultiplied composite: the shadow or outline keeps only coverage, the text keeps both.
-		dev->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE);
-		dev->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE);
-		dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-		dev->SetTexture(0, m_labelLayer);
-		dev->SetRenderState(D3DRS_TEXTUREFACTOR, 0x00000000);
-		dev->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
-		dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
-		dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
-		dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+		Renderer::Set_Render_State_Raw(D3DRS_SEPARATEALPHABLENDENABLE, FALSE);
+		Renderer::Set_Render_State_Raw(D3DRS_SRCBLEND, D3DBLEND_ONE);
+		Renderer::Set_Render_State_Raw(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+		Renderer::Bind_Texture_Raw(0, m_labelLayer);
+		Renderer::Set_Render_State_Raw(D3DRS_TEXTUREFACTOR, 0x00000000);
+		Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+		Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, D3DTA_TFACTOR);
+		Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+		Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
 		if (m_textOutline) {
 			// A soft rim: the four edge neighbors only, each at 60% black.
-			dev->SetRenderState(D3DRS_TEXTUREFACTOR, 0x99000000);
-			dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
-			dev->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
+			Renderer::Set_Render_State_Raw(D3DRS_TEXTUREFACTOR, 0x99000000);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP, D3DTOP_MODULATE);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG2, D3DTA_TFACTOR);
 			drawLabelLayerQuad(dev, w, h, -1.0f, 0.0f);
 			drawLabelLayerQuad(dev, w, h, 1.0f, 0.0f);
 			drawLabelLayerQuad(dev, w, h, 0.0f, -1.0f);
 			drawLabelLayerQuad(dev, w, h, 0.0f, 1.0f);
-			dev->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
+			Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1);
 		} else {
 			drawLabelLayerQuad(dev, w, h, 1.0f, 1.0f);
 		}
-		dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+		Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
 		drawLabelLayerQuad(dev, w, h, 0.0f, 0.0f);
-		dev->SetTexture(0, NULL);
+		Renderer::Bind_Texture_Raw(0, NULL);
 	}
 
 	if (saved != NULL) {
@@ -5487,7 +5487,7 @@ Bool WbView3d::drawLabelsLayered()
 	}
 	oldTarget->Release();
 	layerSurface->Release();
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 	return drawn;
 }
 
@@ -5518,52 +5518,52 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 	};
 
 	DWORD oldAlphaBlend, oldZEnable, oldZWrite, oldCull, oldLighting, oldFog, oldAlphaTest;
-	dev->GetRenderState(D3DRS_ALPHABLENDENABLE, &oldAlphaBlend);
-	dev->GetRenderState(D3DRS_ZENABLE,          &oldZEnable);
-	dev->GetRenderState(D3DRS_ZWRITEENABLE,     &oldZWrite);
-	dev->GetRenderState(D3DRS_CULLMODE,         &oldCull);
-	dev->GetRenderState(D3DRS_LIGHTING,         &oldLighting);
-	dev->GetRenderState(D3DRS_FOGENABLE,        &oldFog);
-	dev->GetRenderState(D3DRS_ALPHATESTENABLE,  &oldAlphaTest);
+	oldAlphaBlend = Renderer::Get_Render_State_Raw(D3DRS_ALPHABLENDENABLE);
+	oldZEnable = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	oldZWrite = Renderer::Get_Render_State_Raw(D3DRS_ZWRITEENABLE);
+	oldCull = Renderer::Get_Render_State_Raw(D3DRS_CULLMODE);
+	oldLighting = Renderer::Get_Render_State_Raw(D3DRS_LIGHTING);
+	oldFog = Renderer::Get_Render_State_Raw(D3DRS_FOGENABLE);
+	oldAlphaTest = Renderer::Get_Render_State_Raw(D3DRS_ALPHATESTENABLE);
 
 	DWORD oldColorOp, oldColorArg1, oldAlphaOp, oldAlphaArg1, oldColorOp1;
-	dev->GetTextureStageState(0, D3DTSS_COLOROP,   &oldColorOp);
-	dev->GetTextureStageState(0, D3DTSS_COLORARG1, &oldColorArg1);
-	dev->GetTextureStageState(0, D3DTSS_ALPHAOP,   &oldAlphaOp);
-	dev->GetTextureStageState(0, D3DTSS_ALPHAARG1, &oldAlphaArg1);
-	dev->GetTextureStageState(1, D3DTSS_COLOROP,   &oldColorOp1);
+	oldColorOp = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLOROP);
+	oldColorArg1 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1);
+	oldAlphaOp = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP);
+	oldAlphaArg1 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1);
+	oldColorOp1 = Renderer::Get_Texture_Stage_State_Raw(1, D3DTSS_COLOROP);
 
 	IDirect3DBaseTexture8 *oldTex = NULL;
-	dev->GetTexture(0, &oldTex);
+	oldTex = Renderer::Get_Texture_Raw(0);
 
 	// A bound shader pair would ignore the pre-transformed vertices; draw fixed-function.
 	IDirect3DVertexShader9 *oldVS = NULL;
 	IDirect3DPixelShader9 *oldPS = NULL;
-	dev->GetVertexShader(&oldVS);
-	dev->GetPixelShader(&oldPS);
-	DX8Wrapper::Bind_Vertex_Shader(NULL);
-	dev->SetPixelShader(NULL);
+	oldVS = Renderer::Get_Vertex_Shader_Raw();
+	oldPS = Renderer::Get_Pixel_Shader_Raw();
+	Renderer::Bind_Vertex_Shader_Raw(NULL);
+	Renderer::Set_Pixel_Shader_Raw(nullptr);
 
-	dev->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-	dev->SetRenderState(D3DRS_ZENABLE,          D3DZB_FALSE);
-	dev->SetRenderState(D3DRS_ZWRITEENABLE,     FALSE);
-	dev->SetRenderState(D3DRS_CULLMODE,         D3DCULL_NONE);
-	dev->SetRenderState(D3DRS_LIGHTING,         FALSE);
-	dev->SetRenderState(D3DRS_FOGENABLE,        FALSE);
-	dev->SetRenderState(D3DRS_ALPHATESTENABLE,  FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ZENABLE,          D3DZB_FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE,     FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE,         D3DCULL_NONE);
+	Renderer::Set_Render_State_Raw(D3DRS_LIGHTING,         FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_FOGENABLE,        FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHATESTENABLE,  FALSE);
 
-	dev->SetTexture(0, NULL);
-	dev->SetTextureStageState(0, D3DTSS_COLOROP,   D3DTOP_SELECTARG1);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
-	dev->SetTextureStageState(1, D3DTSS_COLOROP,   D3DTOP_DISABLE);
+	Renderer::Bind_Texture_Raw(0, NULL);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP,   D3DTOP_SELECTARG1);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP,   D3DTOP_SELECTARG1);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+	Renderer::Set_Texture_Stage_State_Raw(1, D3DTSS_COLOROP,   D3DTOP_DISABLE);
 
-	DX8_SET_FVF(dev, D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+	Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
 	dev->DrawPrimitiveUP(D3DPT_LINESTRIP, 4, verts, sizeof(TLVertex));
 
-	DX8Wrapper::Bind_Vertex_Shader(oldVS);
-	dev->SetPixelShader(oldPS);
+	Renderer::Bind_Vertex_Shader_Raw(oldVS);
+	Renderer::Set_Pixel_Shader_Raw(oldPS);
 	if (oldVS) {
 		oldVS->Release();
 	}
@@ -5571,25 +5571,25 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 		oldPS->Release();
 	}
 
-	dev->SetTexture(0, oldTex);
+	Renderer::Bind_Texture_Raw(0, oldTex);
 	if (oldTex) {
 		oldTex->Release();
 	}
-	dev->SetTextureStageState(0, D3DTSS_COLOROP,   oldColorOp);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG1, oldColorArg1);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAOP,   oldAlphaOp);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, oldAlphaArg1);
-	dev->SetTextureStageState(1, D3DTSS_COLOROP,   oldColorOp1);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP,   oldColorOp);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, oldColorArg1);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP,   oldAlphaOp);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, oldAlphaArg1);
+	Renderer::Set_Texture_Stage_State_Raw(1, D3DTSS_COLOROP,   oldColorOp1);
 
-	dev->SetRenderState(D3DRS_ALPHABLENDENABLE, oldAlphaBlend);
-	dev->SetRenderState(D3DRS_ZENABLE,          oldZEnable);
-	dev->SetRenderState(D3DRS_ZWRITEENABLE,     oldZWrite);
-	dev->SetRenderState(D3DRS_CULLMODE,         oldCull);
-	dev->SetRenderState(D3DRS_LIGHTING,         oldLighting);
-	dev->SetRenderState(D3DRS_FOGENABLE,        oldFog);
-	dev->SetRenderState(D3DRS_ALPHATESTENABLE,  oldAlphaTest);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE, oldAlphaBlend);
+	Renderer::Set_Render_State_Raw(D3DRS_ZENABLE,          oldZEnable);
+	Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE,     oldZWrite);
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE,         oldCull);
+	Renderer::Set_Render_State_Raw(D3DRS_LIGHTING,         oldLighting);
+	Renderer::Set_Render_State_Raw(D3DRS_FOGENABLE,        oldFog);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHATESTENABLE,  oldAlphaTest);
 
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 }
 
 // ----------------------------------------------------------------------------

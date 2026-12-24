@@ -37,7 +37,7 @@
 #include "formconv.h"
 #include "WWMath/matrix4.h"
 #include "dx8wrapper.h"
-#include "dx8caps.h"
+#include "Renderer.h"
 #include "bitmaphandler.h"
 #include <map>
 #include <string>
@@ -385,16 +385,14 @@ const char* Get_D3D_Error_Name(unsigned res)
 // the engine checked what it got back, so the substitution has to be reproduced.
 WW3DFormat Get_Closest_Supported_Texture_Format(WW3DFormat format, bool render_target)
 {
-	const DX8Caps* caps=DX8Wrapper::Get_Current_Caps();
-
 	if (format==WW3D_FORMAT_UNKNOWN)
 	{
 		return WW3D_FORMAT_UNKNOWN;
 	}
 
 	const bool supported=render_target
-		? caps->Support_Render_To_Texture_Format(format)
-		: caps->Support_Texture_Format(format);
+		? Renderer::Supports_Render_Target_Format(format)
+		: Renderer::Supports_Texture_Format(format);
 
 	if (supported)
 	{
@@ -417,8 +415,8 @@ WW3DFormat Get_Closest_Supported_Texture_Format(WW3DFormat format, bool render_t
 	for (unsigned i=0; candidates[i]!=WW3D_FORMAT_UNKNOWN; ++i)
 	{
 		const bool candidate_supported=render_target
-			? caps->Support_Render_To_Texture_Format(candidates[i])
-			: caps->Support_Texture_Format(candidates[i]);
+			? Renderer::Supports_Render_Target_Format(candidates[i])
+			: Renderer::Supports_Texture_Format(candidates[i]);
 
 		if (candidate_supported)
 		{
@@ -1175,5 +1173,5 @@ HRESULT Create_D3D9_Declaration_From_D3D8(const DWORD* d3d8_declaration, IDirect
 	const D3DVERTEXELEMENT9 end=D3DDECL_END();
 	elements[count]=end;
 
-	return DX8Wrapper::_Get_D3D_Device8()->CreateVertexDeclaration(elements, out);
+	return Renderer::Create_Vertex_Declaration_Raw(elements, out);
 }

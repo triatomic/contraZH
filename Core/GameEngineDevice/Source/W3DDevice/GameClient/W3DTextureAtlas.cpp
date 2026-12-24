@@ -25,6 +25,7 @@
 #include "W3DDevice/GameClient/W3DTextureAtlas.h"
 #include "Common/Debug.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/textureloader.h"
 #include "WW3D2/ww3d.h"
@@ -280,7 +281,7 @@ Bool W3DTextureAtlas::addPage()
 	}
 
 	// The device may give another mip count, format or size than asked for, and then no page can be made.
-	IDirect3DTexture8 *texture = DX8Wrapper::_Create_DX8_Texture(PAGE_SIZE, PAGE_SIZE, WW3D_FORMAT_A8R8G8B8, (MipCountType)LEVELS, D3DPOOL_MANAGED, false);
+	IDirect3DTexture8 *texture = Renderer::Create_Managed_Texture(PAGE_SIZE, PAGE_SIZE, WW3D_FORMAT_A8R8G8B8, (MipCountType)LEVELS);
 	D3DSURFACE_DESC desc;
 	if (texture == nullptr || texture->GetLevelCount() != LEVELS || FAILED(texture->GetLevelDesc(0, &desc)) ||
 		desc.Format != D3DFMT_A8R8G8B8 || (Int)desc.Width != PAGE_SIZE || (Int)desc.Height != PAGE_SIZE)
@@ -371,8 +372,8 @@ Bool W3DTextureAtlas::copyToCell(const TextureClass &source, const TextureClass 
 	cell.top = top - GUTTER;
 	cell.right = left + width0 + GUTTER;
 	cell.bottom = top + height0 + GUTTER;
-	DX8Wrapper::_Peek_Lockable_Texture(texture)->AddDirtyRect(&cell);
-	DX8Wrapper::_Upload_Lockable_Texture(texture, false);
+	Renderer::Get_Lockable_Texture(texture)->AddDirtyRect(&cell);
+	Renderer::Upload_Lockable_Texture(texture, false);
 	return TRUE;
 }
 

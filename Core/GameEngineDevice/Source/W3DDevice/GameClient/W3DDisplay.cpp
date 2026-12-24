@@ -538,9 +538,8 @@ static void releaseImageFilter()
 static void loadImageFilter()
 {
 	const char *setting = getenv("CONTRA_IMAGEFILTER");
-	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-	if ((setting != nullptr && atoi(setting) == 0) || caps == nullptr ||
-		caps->Get_Vertex_Shader_Major_Version() < 2 || caps->Get_Pixel_Shader_Major_Version() < 2)
+	if ((setting != nullptr && atoi(setting) == 0) ||
+		!Renderer::Supports_Vertex_Shader_Model(2) || !Renderer::Supports_Pixel_Shader_Model(2))
 	{
 		return;
 	}

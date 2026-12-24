@@ -26,6 +26,7 @@
 #include "W3DDevice/GameClient/W3DNoiseTexture.h"
 #include "Common/GlobalData.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/formconv.h"
 #include "WW3D2/texture.h"
 
@@ -113,13 +114,13 @@ TextureClass *W3DGroundNoise::getWhiteTexture()
 {
 	if (WhiteTexture == nullptr)
 	{
-		IDirect3DTexture8 *texture = DX8Wrapper::_Create_DX8_Texture(1, 1, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+		IDirect3DTexture8 *texture = Renderer::Create_Managed_Texture(1, 1, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
 		if (texture == nullptr)
 		{
 			return nullptr;
 		}
 
-		IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(texture);
+		IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(texture);
 		D3DLOCKED_RECT locked;
 		if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 		{
@@ -128,7 +129,7 @@ TextureClass *W3DGroundNoise::getWhiteTexture()
 		}
 		*(UnsignedInt *)locked.pBits = 0xffffffffu;
 		lockable->UnlockRect(0);
-		DX8Wrapper::_Upload_Lockable_Texture(texture);
+		Renderer::Upload_Lockable_Texture(texture);
 		WhiteTexture = W3DNoiseTexture::wrapTexture(texture);
 	}
 	return WhiteTexture;
@@ -140,21 +141,18 @@ void W3DGroundNoise::setupStage(Int stage)
 	D3DMATRIX view;
 	D3DMATRIX inverseView;
 	float det;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
 	Invert_D3DMATRIX(inverseView, &det, view);
 
 	const Real scale = 1.0f / (Layers[0].cells * max(TheGlobalData->m_groundNoiseSize, 1.0f));
 	D3DMATRIX toTexture;
 	Set_D3DMATRIX_Scaling(toTexture, scale, scale, 1.0f);
 
-	DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), inverseView * toTexture);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT2);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+	Renderer::Set_Legacy_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), inverseView * toTexture);
+	Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_CameraSpacePosition);
+	Renderer::Set_Texture_Transform_Count(stage, 2);
+	Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
+	Renderer::Set_Texture_Sample_Filter(stage, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 }
 
 void W3DGroundNoise::releaseResources()

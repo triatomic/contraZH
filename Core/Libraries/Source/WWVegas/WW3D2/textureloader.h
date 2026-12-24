@@ -263,6 +263,8 @@ class TextureLoadTaskClass : public TextureLoadTaskListNodeClass
 		TaskType					Type;
 		PriorityType			Priority;
 		StateType				State;
+
+		friend class Renderer;
 };
 
 class CubeTextureLoadTaskClass : public TextureLoadTaskClass

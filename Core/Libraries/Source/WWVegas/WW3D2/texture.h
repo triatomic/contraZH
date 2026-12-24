@@ -63,6 +63,7 @@ class TextureBaseClass : public RefCountClass
 	friend class LoaderThreadClass;
 	friend class DX8TextureTrackerClass;  //(gth) so it can call Poke_Texture,
 	friend class DX8ZTextureTrackerClass;
+	friend class Renderer;
 
 public:
 

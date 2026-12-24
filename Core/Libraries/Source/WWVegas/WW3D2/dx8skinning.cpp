@@ -18,7 +18,7 @@
 
 #include "dx8skinning.h"
 #include "dx8wrapper.h"
-#include "dx8caps.h"
+#include "Renderer.h"
 #include "dx8fvf.h"
 #include "dx8instancing.h"
 #include "dx8rendererdebugger.h"
@@ -85,7 +85,7 @@ static IDirect3DVertexDeclaration9 * Get_Declaration()
 		{ 0, 40, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 1 },
 		D3DDECL_END()
 	};
-	if (FAILED(DX8Wrapper::_Get_D3D_Device8()->CreateVertexDeclaration(elements, &Declaration)))
+	if (FAILED(Renderer::Create_Vertex_Declaration_Raw(elements, &Declaration)))
 	{
 		Declaration = nullptr;
 	}
@@ -99,10 +99,8 @@ bool DX8SkinningClass::Is_Supported()
 	{
 		return false;
 	}
-	const DX8Caps * caps = DX8Wrapper::Get_Current_Caps();
-	const D3DCAPS8 & dx8caps = caps->Get_DX8_Caps();
-	if (caps->Get_Vertex_Shader_Major_Version() < 2 || dx8caps.MaxVertexShaderConst < DX8VertexShadingClass::CONSTANT_REGISTERS ||
-		!(dx8caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT))
+	if (!Renderer::Supports_Vertex_Shader_Model(2) || Renderer::Get_Max_Vertex_Shader_Constants() < DX8VertexShadingClass::CONSTANT_REGISTERS ||
+		!Renderer::Supports_Hardware_Transform_And_Lighting())
 	{
 		return false;
 	}
@@ -256,7 +254,7 @@ void DX8SkinningClass::Set_Mesh(MeshClass * mesh, const PaletteStruct & palette,
 		rows[bone * 3 + 1] = transform[1];
 		rows[bone * 3 + 2] = transform[2];
 	}
-	DX8Wrapper::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_PALETTE, rows, palette.Count * 3);
+	Renderer::Set_Vertex_Shader_Constant(DX8VertexShadingClass::CONSTANT_PALETTE, rows, palette.Count * 3);
 
 	CurrentLights = nullptr;
 	CurrentAmbient.Set(0.0f, 0.0f, 0.0f);
@@ -294,7 +292,7 @@ void DX8SkinningClass::Apply_Draw_Constants()
 	DX8VertexShadingClass::Get_Material_Constants(Pass, CurrentMaterial, DEFORMED_VERTEX_FVF, fog, constants);
 	if (Pass != DX8VertexShadingClass::PASS_LIT)
 	{
-		DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
+		Renderer::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_DIFFUSE_ALPHA + 1);
 		return;
 	}
 
@@ -308,7 +306,7 @@ void DX8SkinningClass::Apply_Draw_Constants()
 	constants[DX8VertexShadingClass::CONSTANT_SKIN_AMBIENT + 1].Set(0.0f, 0.0f, 0.0f, 0.0f);
 	constants[DX8VertexShadingClass::CONSTANT_SKIN_AMBIENT + 2].Set(0.0f, 0.0f, 0.0f, 0.0f);
 	DX8VertexShadingClass::Get_Light_Constants(CurrentLights, &constants[DX8VertexShadingClass::CONSTANT_LIGHT_DIRECTION]);
-	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_COUNT);
+	Renderer::Set_Vertex_Shader_Constant(0, constants, DX8VertexShadingClass::CONSTANT_COUNT);
 }
 
 void DX8SkinningClass::Take_Stats(StatsStruct & stats)

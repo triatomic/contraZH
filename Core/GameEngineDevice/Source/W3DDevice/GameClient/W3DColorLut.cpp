@@ -139,13 +139,13 @@ void W3DColorLut::loadTable(const AsciiString &name)
 		return;
 	}
 
-	IDirect3DTexture8 *table = DX8Wrapper::_Create_DX8_Texture(size * size, size, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	IDirect3DTexture8 *table = Renderer::Create_Managed_Texture(size * size, size, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
 	if (table == nullptr)
 	{
 		return;
 	}
 
-	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(table);
+	IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(table);
 	D3DLOCKED_RECT locked;
 	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 	{
@@ -167,7 +167,7 @@ void W3DColorLut::loadTable(const AsciiString &name)
 	}
 
 	lockable->UnlockRect(0);
-	DX8Wrapper::_Upload_Lockable_Texture(table);
+	Renderer::Upload_Lockable_Texture(table);
 	m_table = table;
 	m_tableSize = size;
 }
@@ -241,11 +241,10 @@ void W3DColorLut::render(CameraClass &camera)
 	m_sceneCopy->GetLevelDesc(0, &copyDesc);
 	const Vector4 screenMap = W3DShaderManager::getClipToTargetMapping((Real)copyDesc.Width, (Real)copyDesc.Height);
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	Matrix4x4 identity(true);
 	Renderer::Set_World_Identity();
@@ -254,30 +253,27 @@ void W3DColorLut::render(CameraClass &camera)
 
 	ShaderClass replace = ShaderClass::_PresetOpaque2DShader;
 	replace.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-	DX8Wrapper::Set_Shader(replace);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Shader(replace);
+	Renderer::Apply_Render_State_Changes();
 
 	// The device is read because the wrapper's cache can hold a placeholder after an invalidate.
 	DWORD depthTest = D3DZB_TRUE;
 	DWORD stencil = FALSE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	device->GetRenderState(D3DRS_STENCILENABLE, &stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	stencil = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Stencil_Enable(false);
+	Renderer::Set_Fog_Enable(false);
 
 	// The scene maps texel to pixel. The table filters across a slice, and the shader blends between slices.
 	for (Int stage = 0; stage < 2; stage++)
 	{
-		const DWORD filter = (stage == 0) ? D3DTEXF_POINT : D3DTEXF_LINEAR;
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, filter);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, filter);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		const RenderTextureFilter filter = (stage == 0) ? RenderTextureFilter_Point : RenderTextureFilter_Linear;
+		Renderer::Set_Texture_Sample_Filter(stage, filter, filter, RenderTextureFilter_None);
+		Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	}
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Transform_Count(0, 0);
 
 	const Vector4 grade(data->m_colorLutBrightness, data->m_colorLutContrast, data->m_colorLutSaturation, strength);
 	const Vector4 tintConstant(tint.red, tint.green, tint.blue, WWMath::Clamp(data->m_colorLutVibrance, -1.0f, 1.0f));
@@ -296,7 +292,7 @@ void W3DColorLut::render(CameraClass &camera)
 
 	// The quad's uv back to clip space, with x stretched so a circle stays round.
 	D3DVIEWPORT8 viewport;
-	DX8Wrapper::Get_Viewport(viewport);
+	Renderer::Get_Viewport_Raw(viewport);
 	const Real aspect = (Real)viewport.Width / (Real)max(viewport.Height, (DWORD)1);
 	const Vector4 viewMap(aspect / screenMap.X, 1.0f / screenMap.Y, -screenMap.Z * aspect / screenMap.X, -screenMap.W / screenMap.Y);
 
@@ -305,29 +301,29 @@ void W3DColorLut::render(CameraClass &camera)
 	const Vector4 noise(fmod(m_frame * 0.6180340f, 1.0f), fmod(m_frame * 0.7548777f, 1.0f),
 		fmod(m_frame * 0.5698403f, 1.0f), fmod(m_frame * 0.3247180f, 1.0f));
 
-	device->SetTexture(0, m_sceneCopy);
-	device->SetTexture(1, useTable ? m_table : nullptr);
-	DX8Wrapper::Set_Pixel_Shader(pixelShader);
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, &grade, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(1, &tintConstant, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(2, &tableSize, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(3, &tableMix, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &levelsIn, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(5, &levelsOut, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(6, &viewMap, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(7, &noise, 1);
+	Renderer::Bind_Texture_Raw(0, m_sceneCopy);
+	Renderer::Bind_Texture_Raw(1, useTable ? m_table : nullptr);
+	Renderer::Set_Pixel_Shader(pixelShader);
+	Renderer::Set_Pixel_Shader_Constant(0, &grade, 1);
+	Renderer::Set_Pixel_Shader_Constant(1, &tintConstant, 1);
+	Renderer::Set_Pixel_Shader_Constant(2, &tableSize, 1);
+	Renderer::Set_Pixel_Shader_Constant(3, &tableMix, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &levelsIn, 1);
+	Renderer::Set_Pixel_Shader_Constant(5, &levelsOut, 1);
+	Renderer::Set_Pixel_Shader_Constant(6, &viewMap, 1);
+	Renderer::Set_Pixel_Shader_Constant(7, &noise, 1);
 	W3DShaderManager::drawClipQuad(screenMap);
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	device->SetTexture(0, nullptr);
-	device->SetTexture(1, nullptr);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencil);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Bind_Texture_Raw(1, nullptr);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Stencil_Enable(stencil);
 
 	// Blend, cull and fog are ShaderClass state, so the next shader set restores them in full.
 	ShaderClass::Invalidate();
 	camera.Apply();
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 }

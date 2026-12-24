@@ -156,5 +156,5 @@ class SurfaceClass : public RefCountClass
 		bool RawAccess;
 
 		WW3DFormat SurfaceFormat;
-	friend class TextureClass;
+	friend class Renderer;
 };
