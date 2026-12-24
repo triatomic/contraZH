@@ -115,7 +115,7 @@ static inline Real getAttackRangeBoundingRadius(const Object* obj)
 }
 
 
-// damage is ALWAYS 3d
+// damage is 3d unless the weapon sets RadiusDamageIgnoresHeight
 const DistanceCalculationType DAMAGE_RANGE_CALC_TYPE = FROM_BOUNDINGSPHERE_3D;
 
 //-------------------------------------------------------------------------------------------------
@@ -254,6 +254,7 @@ const FieldParse WeaponTemplate::TheWeaponTemplateFieldParseTable[] =
 	{ "MinTargetPitch",						INI::parseAngleReal,										nullptr,							offsetof(WeaponTemplate, m_minTargetPitch) },
 	{ "MaxTargetPitch",						INI::parseAngleReal,										nullptr,							offsetof(WeaponTemplate, m_maxTargetPitch) },
 	{ "RadiusDamageAngle",				INI::parseAngleReal,										nullptr,							offsetof(WeaponTemplate, m_radiusDamageAngle) },
+	{ "RadiusDamageIgnoresHeight",	INI::parseBool,													nullptr,							offsetof(WeaponTemplate, m_radiusDamageIgnoresHeight) },
 	{ "ProjectileObject",					INI::parseAsciiString,									nullptr,							offsetof(WeaponTemplate, m_projectileName) },
 	{ "FireSound",								INI::parseAudioEventRTS,								nullptr,							offsetof(WeaponTemplate, m_fireSound) },
 	{ "FireSoundLoopTime",				INI::parseDurationUnsignedInt,					nullptr,							offsetof(WeaponTemplate, m_fireSoundLoopTime) },
@@ -371,6 +372,7 @@ WeaponTemplate::WeaponTemplate() : m_nextTemplate(nullptr)
 	m_minTargetPitch								= -PI;
 	m_maxTargetPitch								= PI;
 	m_radiusDamageAngle							= PI;	// PI each way, so full circle
+	m_radiusDamageIgnoresHeight			= FALSE;
 	m_projectileName.clear();					// no projectile
 	m_projectileTmpl								= nullptr;
 	for (Int i = LEVEL_FIRST; i <= LEVEL_LAST; ++i)
@@ -2152,7 +2154,7 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 		Real radius = std::max(secondaryRadius, primaryRadius);
 		if (radius > 0.0f)
 		{
-			iter = ThePartitionManager->iterateObjectsInRange(pos, radius, DAMAGE_RANGE_CALC_TYPE);
+			iter = ThePartitionManager->iterateObjectsInRange(pos, radius, m_radiusDamageIgnoresHeight ? FROM_BOUNDINGSPHERE_2D : DAMAGE_RANGE_CALC_TYPE);
 			curVictim = iter->firstWithNumeric(&curVictimDistSqr);
 		}
 		else
@@ -2230,6 +2232,11 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 						}
 
 						if ((affects & WEAPON_DOESNT_AFFECT_AIRBORNE) != 0 && curVictim->isSignificantlyAboveTerrain())
+						{
+							continue;
+						}
+
+						if ((affects & WEAPON_ONLY_AFFECTS_AIRBORNE) != 0 && !curVictim->isAirborneTarget())
 						{
 							continue;
 						}

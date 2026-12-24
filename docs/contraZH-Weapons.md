@@ -67,6 +67,36 @@ for others there. Immobile units skip that test and ignore the key.
 Changes when units fire; affects replays when set.
 ([#120](https://github.com/triatomic/contraZH/issues/120))
 
+## RadiusDamageIgnoresHeight
+
+Makes a weapon's radius damage reach a vertical column instead of a sphere, for orbital beams that should also hit
+aircraft above their target.
+
+* `RadiusDamageIgnoresHeight = No` - (`Yes` measures `PrimaryDamageRadius` and `SecondaryDamageRadius` sideways only, so
+a victim's height does not matter. Damage taper uses the same sideways distance.)
+
+The column has no top or bottom, so it hits units on a bridge and under it.
+
+```ini
+Weapon OrbitalLaserWeapon
+  PrimaryDamage = 100.0
+  PrimaryDamageRadius = 30.0
+  RadiusDamageIgnoresHeight = Yes
+  RadiusDamageAffects = ALLIES ENEMIES NEUTRALS AIRBORNE   ; only hit what is in the air
+End
+```
+
+## RadiusDamageAffects AIRBORNE
+
+* `AIRBORNE` - (New `RadiusDamageAffects` value. Radius damage only hits units that count as air targets for anti-air
+weapons.)
+
+List it together with the sides to hit, such as `ENEMIES AIRBORNE`. On its own it hits nothing around the target. The
+unit the weapon is aimed at always takes damage. A unit counts as an air target while it is higher than the
+`AirborneTargetingHeight` of its locomotor, so landed aircraft, ships and units on a bridge are not hit, and neither
+are parachutists, missiles or vehicles thrown into the air. Do not combine it with `NOT_AIRBORNE`. Other modules that
+take the same list of values, such as `AffectsTargets`, ignore it.
+
 ## Gradual Clip Reload
 
 Refill a clip one round at a time instead of all at once, so a weapon that fired only part of its clip is back

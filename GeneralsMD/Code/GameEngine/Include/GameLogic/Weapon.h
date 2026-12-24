@@ -121,6 +121,7 @@ enum WeaponAffectsMaskType CPP_11(: Int)
 	WEAPON_KILLS_SELF							= 0x10,	// ensures that it's not possible to survive self damage
 	WEAPON_DOESNT_AFFECT_SIMILAR	= 0x20, // Doesn't affect others that are the same as us (like other terrorists for a terrorist bomb to prevent chain reaction)
 	WEAPON_DOESNT_AFFECT_AIRBORNE	= 0x40, // Radius damage doesn't affect airborne units, unless they are the primary target. (used for poison fields.)
+	WEAPON_ONLY_AFFECTS_AIRBORNE	= 0x80, // Radius damage only affects units that anti-air weapons can target, or the primary target.
 
 	WEAPON_AFFECTS_MASK_TYPE_END // keep after the last named flag
 };
@@ -135,6 +136,7 @@ static const char *const TheWeaponAffectsMaskNames[] =
 	"SUICIDE",
 	"NOT_SIMILAR",
 	"NOT_AIRBORNE",
+	"AIRBORNE",
 	nullptr
 };
 static_assert(equalsEnumBitFlagsCount(ARRAY_SIZE(TheWeaponAffectsMaskNames) - 1, WEAPON_AFFECTS_MASK_TYPE_END), "Incorrect array size");
@@ -577,6 +579,7 @@ private:
 	Real m_minTargetPitch;									///< min pitch from source->victim allowable in order to target
 	Real m_maxTargetPitch;									///< max pitch from source->victim allowable in order to target
 	Real m_radiusDamageAngle;								///< Damage is directional, so max defelection of straight at target (cone) you do damage
+	Bool m_radiusDamageIgnoresHeight;				///< Radius damage reaches a vertical column instead of a sphere
 	AsciiString m_projectileName;																			///< if projectile, object name to "fire"
 	const ThingTemplate* m_projectileTmpl;														///< direct access to projectile object type to "fire"
 	AsciiString m_fireOCLNames[LEVEL_COUNT];														///< Name of OCL to create at firing
