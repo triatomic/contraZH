@@ -34,7 +34,7 @@ To let MCP start the editor on demand, configure the executable explicitly:
 
 ```powershell
 python -m tools.worldbuilder_mcp `
-  --zero-hour-editor "F:\githubRepos\WorldbuilderZHAdriane\build\win32-qt\GeneralsMD\Release\WorldBuilderZH_Qt.exe"
+  --zero-hour-editor "F:\githubRepos\WorldbuilderZHAdriane\build\win32-qt-d3d9\GeneralsMD\Release\WorldBuilderZH_Qt_D3D9.exe"
 ```
 
 The equivalent environment variable is `WORLDBUILDER_ZERO_HOUR_PATH`. `launch_editor` never starts a second editor

@@ -21,25 +21,23 @@ This is the **GeneralsGameCode** project - a community-driven effort to fix and 
 ## Build System
 
 ### CMake Presets (Critical)
-- **vc6**: Visual Studio 6 compatible build (retail compatibility required)
 - **win32**: Modern Visual Studio 2022 build
-- **vc6-debug/vc6-profile**: Debug/profiling variants
+- **win32-debug/win32-profile**: Debug/profiling variants
 - Use `cmake --preset <preset-name>` followed by `cmake --build build/<preset>`
 
 ### Build Commands
 ```bash
 # Configure with specific preset
-cmake --preset vc6
+cmake --preset win32
 
 # Build (from project root)
-cmake --build build/vc6
+cmake --build build/win32
 
 # Build with tools and extras
-cmake --build build/vc6 --target <game>_tools <game>_extras
+cmake --build build/win32 --target <game>_tools <game>_extras
 ```
 
 ### Retail Compatibility
-- VC6 builds are required for replay compatibility testing
 - Debug builds break retail compatibility
 - Use RTS_BUILD_OPTION_DEBUG=OFF for compatibility testing
 
@@ -77,7 +75,7 @@ generalszh.exe -jobs 4 -headless -replay subfolder/*.rep
 - CI automatically tests GeneralsMD builds against known replays
 
 ### Build Validation
-- CI tests multiple presets: vc6, vc6-profile, vc6-debug, win32 variants
+- CI tests the win32 and win64 presets
 - Path-based change detection triggers relevant builds
 - Tools and extras are built with `+t+e` flags
 
@@ -105,8 +103,7 @@ Core/
 ## External Dependencies
 
 ### Required for Building
-- **VC6 builds**: Requires MSVC 6.0 toolchain (automated in CI via itsmattkc/MSVC600)
-- **Modern builds**: Visual Studio 2022, Ninja generator
+- Visual Studio 2022, Ninja generator
 - **vcpkg** (optional): zlib, ffmpeg for enhanced builds
 
 ### Platform-Specific
