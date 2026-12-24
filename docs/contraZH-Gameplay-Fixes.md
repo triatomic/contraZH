@@ -39,6 +39,9 @@ Amphibious units such as the GLA BTR-50 change between their land and water mode
 reaches or leaves them, also while they are parked. Before, a parked unit kept its land model in the
 water, and one that the water had left kept its water model on land.
 
+A GLA building that the water destroys on flooded ground no longer leaves a hole, so the GLA cannot
+rebuild it under water. Map scripts no longer need to flood the ground again to clear those holes.
+
 Saves made with this version do not load in older versions.
 
 ## Tank bunkers accept orders after a selected rider enters
