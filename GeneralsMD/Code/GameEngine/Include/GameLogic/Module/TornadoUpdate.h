@@ -60,6 +60,8 @@ public:
 	UnsignedInt			m_rampDownFrames;			///< time to fade and release victims
 	Real				m_damagePerSecond;			///< damage rate at full strength
 	Real				m_damageRadius;				///< 0 uses Radius
+	Real				m_groundDamagePerSecond;	///< damage rate at full strength to anything on the ground
+	Real				m_groundDamageRadius;		///< 0 uses Radius
 	UnsignedInt			m_damagePulseFrames;		///< time between damage pulses, 0 disables damage
 	DamageType			m_damageType;
 	DeathType			m_deathType;
@@ -118,7 +120,8 @@ protected:
 	Bool hasLifetimeUpdate( void ) const;
 	Bool canAffect( const Object *obj ) const;
 	Bool canGrab( const Object *obj ) const;
-	void gatherTargets( const Coord3D *center, Real radius, ObjectIDVector &out );
+	Bool canDamageOnGround( const Object *obj ) const;
+	void gatherTargets( const Coord3D *center, Real radius, Bool onGround, ObjectIDVector &out );
 	Real getMassScale( Real mass ) const;
 	Real chooseLiftHeight( ObjectID id ) const;
 	void lockVictim( Object *obj, UnsignedInt &flags );
@@ -127,6 +130,7 @@ protected:
 	void releaseVictim( Object *obj, UnsignedInt flags );
 	void releaseAll( void );
 	void doDamagePulse( const Coord3D *center, Real strength );
+	void damageGathered( Real damagePerSecond );
 
 	enum VictimFlags
 	{

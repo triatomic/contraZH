@@ -1525,6 +1525,8 @@ Behavior = TornadoUpdate ModuleTag_Tornado
   RampDownTime = 2000             ; (ms to fade; victims are released at random times during this interval)
   DamagePerSecond = 20            ; (damage rate at full strength)
   DamageRadius = 0                ; (default = 0 damages held victims; positive values search that radius)
+  GroundDamagePerSecond = 0       ; (default = 0; damage rate at full strength to everything on the ground, structures included)
+  GroundDamageRadius = 0          ; (default = 0; how far out the ground damage reaches; 0 = Radius)
   DamagePulseDelay = 500          ; (ms between damage pulses; 0 disables damage)
   DamageType = EXPLOSION          ; (default = EXPLOSION)
   DeathType = EXPLODED            ; (default = EXPLODED)
@@ -1545,7 +1547,13 @@ End
   release speed are multiplied by `MassReference / Mass` throughout the effect. Twice the
   reference mass gives half the speed and height. Four times gives a quarter. Units at or below
   the reference mass use full strength. `MassReference = 0` disables mass scaling.
-- Structures, immobile objects, projectiles and units inside transports are skipped.
+- Structures, immobile objects, projectiles and units inside transports are never lifted, and
+  `DamagePerSecond` does not hurt them.
+- `GroundDamagePerSecond` hurts whatever stands on the ground or floats on water, structures and
+  units that cannot be lifted included. It follows the strength, reaches objects by their edge, and
+  shares `DamagePulseDelay`, `DamageType` and `DeathType`. It obeys `AffectsTargets` but not
+  `RequiredKindOf` and `ForbiddenKindOf`. Held victims and airborne targets are skipped. The tornado
+  grabs units within `Radius`, so a larger `GroundDamageRadius` also hurts units it has not grabbed.
 - `Radius` controls initial capture. Captured units remain held outside that radius.
 - Each unit gets a random base hover height between `MinLiftHeight` and `MaxLiftHeight` when
   captured. That base survives save/load and stays fixed during decay until release. Mass scaling
