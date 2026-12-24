@@ -125,6 +125,7 @@ static const BlockParse theTypeTable[] =
 	{ "CrateData",                      INI::parseCrateTemplateDefinition },
 	{ "Credits",                        INI::parseCredits },
 	{ "DamageFX",                       INI::parseDamageFXDefinition },
+	{ "DamageFXExtend",                 INI::parseDamageFXExtendDefinition },
 	{ "DialogEvent",                    INI::parseDialogDefinition },
 	{ "DrawGroupInfo",                  INI::parseDrawGroupNumberDefinition },
 	{ "DynamicGameLOD",                 INI::parseDynamicGameLODDefinition },
@@ -206,6 +207,7 @@ static const BlockParse theWbTypeTable[] =
 	{ "FXList",							INI::parseFXListDefinition },
 	{ "FXListExtend",                   INI::parseFXListExtendDefinition },
 	{ "DamageFX",						INI::parseDamageFXDefinition },
+	{ "DamageFXExtend",                 INI::parseDamageFXExtendDefinition },
 	
 	{ "AudioEvent",					    INI::parseAudioEventDefinition },
 

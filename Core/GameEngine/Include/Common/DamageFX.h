@@ -81,15 +81,18 @@ public:
 		a/v fx used for a specific damage type, call this method. (It is OK for source and/or
 		victim to be null, but you should pass them when available.)
 	*/
-	void doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim) const;
+	void doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
 
-	UnsignedInt getDamageFXThrottleTime(DamageType t, const Object* source) const;
+	UnsignedInt getDamageFXThrottleTime(DamageType t, const Object* source, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
+
+	/// Returns the given status if STATUS damage of it has an entry of its own, else OBJECT_STATUS_NONE.
+	ObjectStatusTypes getStatusWithOwnFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
 
 	const FieldParse* getFieldParse() const;
 
 private:
 
-	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source) const;
+	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source, ObjectStatusTypes status) const;
 
 	static void parseAmount( INI* ini, void *instance, void*, const void* );
 	static void parseMajorFXList( INI* ini, void *instance, void*, const void* );
@@ -108,6 +111,12 @@ private:
 		ConstFXListPtr				m_minorDamageFXList;			///< fx to make
 		UnsignedInt						m_damageFXThrottleTime;
 
+		// Fields the INI sets. A status entry takes the others from STATUS.
+		Bool									m_hasAmountForMajorFX;
+		Bool									m_hasMajorDamageFXList;
+		Bool									m_hasMinorDamageFXList;
+		Bool									m_hasDamageFXThrottleTime;
+
 		DFX()
 		{
 			clear();
@@ -119,10 +128,18 @@ private:
 			m_majorDamageFXList = nullptr;
 			m_minorDamageFXList = nullptr;
 			m_damageFXThrottleTime = 0;
+			m_hasAmountForMajorFX = FALSE;
+			m_hasMajorDamageFXList = FALSE;
+			m_hasMinorDamageFXList = FALSE;
+			m_hasDamageFXThrottleTime = FALSE;
 		}
 	};
 
-	DFX m_dfx[DAMAGE_NUM_TYPES][LEVEL_COUNT];
+	enum { DFX_COUNT = DAMAGE_NUM_TYPES + OBJECT_STATUS_COUNT };
+
+	DFX getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
+
+	DFX m_dfx[DFX_COUNT][LEVEL_COUNT];		///< one entry per damage type, then one per status for STATUS damage
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -152,6 +169,7 @@ public:
 	const DamageFX *findDamageFX( const char* name ) const;
 
 	static void parseDamageFXDefinition(INI* ini);
+	static void parseDamageFXExtendDefinition(INI* ini);
 
 
 private:

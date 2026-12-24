@@ -6,6 +6,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * Most changes are client-side and read from `Options.ini`; each setting states its default.
 * [Gameplay Fixes](contraZH-Gameplay-Fixes.md) are always on and fix retail simulation bugs.
 * A few simulation rules are read from the mod's `GameData.ini`; each states its default.
+* `DamageFX` can set FX for [each status](contraZH-Extend.md#fx-per-status) that `STATUS` damage applies, and [DamageFXExtend](contraZH-Extend.md#damagefxini) copies an existing entry.
 * Units that die inside a destroyed transport can give experience to its killer, with [OccupantsGrantExperience](contraZH-GameData.md#occupantsgrantexperience). It is off by default and can be set per transport.
 * The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.
 * The [Dynamic Time](contraZH-Maps-and-Setup.md#dynamic-time) lobby rule runs a map through whole days. The sun crosses the sky, a full moon lights the night, and shadows follow the light. A small clock on the radar shows the hour.
@@ -78,7 +79,7 @@ version - see [Rendering](contraZH-Options.md#rendering) for the renamed `Anisot
 * [ParticleSystem.ini](contraZH-ParticleSystems.md) - new ParticleSystem.ini keys and reloading the file while the game runs in cheat builds
 * [ObjectCreationList.ini](contraZH-Object-Creation-List.md) - new ObjectCreationList.ini nuggets
 * [ChatCommands.ini](contraZH-ChatCommands.md) - new chat command fields: health, ownership, EMP, crew kill, player control and typed spawns
-* [Extend Blocks](contraZH-Extend.md) - inheriting Armor, CommandSet, Locomotor, Weapon, Object, OCL, FXList and ParticleSystem entries
+* [Extend Blocks](contraZH-Extend.md) - inheriting Armor, DamageFX, CommandSet, Locomotor, Weapon, Object, OCL, FXList and ParticleSystem entries
 * [Animation2D.ini](contraZH-Animation2D.md) - direct textures in Animation2D.ini
 * [Debug and Cheat Features](contraZH-Debug-and-Cheats.md) - debug overlays, cheat hotkeys, shader editing while the game runs and the debug panel with its Cheats tab in cheat builds
 * [Generals Online (experimental)](contraZH-Generals-Online.md) - the experimental Generals Online build
