@@ -188,7 +188,7 @@ void GrantStealthBehavior::grantStealthToObject( Object *obj )
   StealthUpdate* stealth = obj->getStealth();
 	if( stealth )
 	{
-		stealth->receiveGrant();
+		stealth->receiveGrant( TRUE, 0, TRUE );
     Drawable *draw = obj->getDrawable();
     if ( draw )
     {

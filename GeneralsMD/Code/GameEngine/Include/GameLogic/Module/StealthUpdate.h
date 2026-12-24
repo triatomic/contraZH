@@ -120,6 +120,7 @@ public:
 	Bool					m_teamDisguised;
 	Bool					m_useRiderStealth;
   Bool          m_grantedBySpecialPower;
+	Bool					m_useDefaultRulesWhenGranted;
 
   StealthUpdateModuleData();
 	static void buildFieldParse(MultiIniFieldParse& p);
@@ -155,14 +156,14 @@ public:
 	void notifyUnitCreated();
 	void disguiseAsObject( const Object *target ); //wrapper function for ease.
 	Real getFriendlyOpacity() const;
-	UnsignedInt getStealthDelay() const { return getStealthUpdateModuleData()->m_stealthDelay; }
+	UnsignedInt getStealthDelay() const;
 	UnsignedInt getStealthLevel() const { return getStealthUpdateModuleData()->m_stealthLevel; }
   EvaMessage getEnemyDetectionEvaEvent() const { return getStealthUpdateModuleData()->m_enemyDetectionEvaEvent; }
   EvaMessage getOwnDetectionEvaEvent() const { return getStealthUpdateModuleData()->m_ownDetectionEvaEvent; }
 	Bool getOrderIdleEnemiesToAttackMeUponReveal() const { return getStealthUpdateModuleData()->m_orderIdleEnemiesToAttackMeUponReveal; }
 	Object* calcStealthOwner(); //Is it me that can stealth or is it my rider?
 	Bool allowedToStealth( Object *stealthOwner ) const;
-  void receiveGrant( Bool active = TRUE, UnsignedInt frames = 0 );
+  void receiveGrant( Bool active = TRUE, UnsignedInt frames = 0, Bool bySpecialPower = FALSE );
 	void receiveTemporaryGrant( UnsignedInt frames );
 	void inheritGrant( const Object *source );
 
@@ -182,6 +183,9 @@ protected:
 	void changeVisualDisguise();
 
 	UpdateSleepTime calcSleepTime() const;
+
+	const StealthUpdateModuleData *getGrantedRules() const;
+	Bool passesStealthRules( Object *stealthOwner, UnsignedInt flags, const StealthUpdateModuleData *data ) const;
 
 private:
 	UnsignedInt						m_stealthAllowedFrame;
@@ -205,6 +209,8 @@ private:
 	UnsignedInt						m_framesGranted;						//0 means forever... everything else is number of frames before stealth lost.
 	UnsignedInt						m_temporaryStealthEndFrame;	//Frame the temporary stealth runs out, 0 when there is none. Leaves m_enabled and CAN_STEALTH alone.
 	Bool									m_temporaryStealthWoke;			//The temporary stealth woke a sleeping module, which goes back to sleep when it runs out.
+
+	Bool									m_specialPowerGrant;				//A special power granted the stealth, as the GPS Scrambler does.
 
 	// runtime xfer members (does not need saving)
 	Bool									m_xferRestoreDisguise;			//Tells us we need to restore our disguise

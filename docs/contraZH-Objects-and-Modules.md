@@ -696,6 +696,37 @@ or drone release, dozer finishing a structure).
 
 Each breaks stealth for one frame; `StealthDelay` decides when it can cloak again.
 
+### UseDefaultRulesWhenGranted
+
+* `UseDefaultRulesWhenGranted = Yes` - (Default = No. After `GrantStealthBehavior`, such as the GPS
+Scrambler, reaches the unit, it also follows the rules of the `StealthUpdate` in the default object.)
+
+A unit with its own `StealthUpdate` does not get the default one. Without this key the scrambler
+stealths it under its own rules only. With it, the unit stays stealthed while either set of rules
+allows it, and it cloaks again after the shorter `StealthDelay` of the two.
+
+```
+  Behavior = StealthUpdate ModuleStealth_Stealth
+    StealthDelay                = 2500
+    StealthForbiddenConditions  = TAKING_DAMAGE MOVING
+    MoveThresholdSpeed          = 3
+    InnateStealth               = No
+    UseDefaultRulesWhenGranted  = Yes
+  End
+```
+
+With the usual default rules, which forbid firing and using abilities, this unit once scrambled:
+
+| Action | Stealthed |
+|---|---|
+| Moves or takes damage without firing | Yes |
+| Fires while parked and undamaged | Yes |
+| Fires while moving or taking damage | No |
+
+`GrantTemporaryStealthBehavior` and the supply center's `GrantTemporaryStealth` do not use the key.
+Units that disguise ignore it, as they ignore the scrambler. With `UseRiderStealth = Yes`, set the key
+on the rider's `StealthUpdate`, because the rider's rules decide.
+
 ## AIUpdateInterface
 
 New `AutoAcquireEnemiesWhenIdle` value:
