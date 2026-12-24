@@ -1804,6 +1804,21 @@ void Pathfinder::updateWaterCells()
 		// the room under a bridge shrinks and grows with the water below it
 		calculateBridgeHeights(m_extent, m_map);
 	}
+
+#if RTS_ZEROHOUR
+	// parked units sleep, so they would not notice the water reach or leave them
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject()) {
+		const Coord3D *pos = obj->getPosition();
+		if (pos->x < region.lo.x - PATHFIND_CELL_SIZE_F || pos->x > region.hi.x + PATHFIND_CELL_SIZE_F ||
+			pos->y < region.lo.y - PATHFIND_CELL_SIZE_F || pos->y > region.hi.y + PATHFIND_CELL_SIZE_F) {
+			continue;
+		}
+		obj->waterHeightChanged();
+		if (AIUpdateInterface *ai = obj->getAIUpdateInterface()) {
+			ai->notifyWaterMoved();
+		}
+	}
+#endif
 }
 
 /**

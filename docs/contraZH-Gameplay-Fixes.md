@@ -30,6 +30,10 @@ moves and once more when it stops. Units can take up to a second to notice a sho
 moving. The script action that sets a new height without a time still does so at once, with a
 shorter pause. Which ground counts as flooded still follows whole height units.
 
+Amphibious units such as the GLA BTR-50 change between their land and water models when the water
+reaches or leaves them, also while they are parked. Before, a parked unit kept its land model in the
+water, and one that the water had left kept its water model on land.
+
 Saves made with this version do not load in older versions.
 
 ## Tank bunkers accept orders after a selected rider enters
