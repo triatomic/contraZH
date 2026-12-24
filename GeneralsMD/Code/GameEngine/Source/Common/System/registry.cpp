@@ -37,8 +37,9 @@
 #include "../GenOnlineInclude.h"
 #include <format>
 #include <filesystem>
+#endif
 
-#ifdef _UNIX
+#if defined(GENONLINE) && defined(_UNIX)
 #include "registryini.h"
 
 #include <ctype.h>
@@ -332,145 +333,6 @@ Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& 
 
 	return getUnsignedIntFromRegistry(HKEY_LOCAL_MACHINE, fullPath.str(), key.str(), val);
 }
-
-#else // _UNIX
-
-
-Bool  getStringFromRegistry(HKEY root, AsciiString path, AsciiString key, AsciiString& val)
-{
-	HKEY handle;
-	unsigned char buffer[256];
-	unsigned long size = 256;
-	unsigned long type;
-	int returnValue;
-
-	if ((returnValue = RegOpenKeyEx( root, path.str(), 0, KEY_READ | GAME_REGISTRY_VIEW, &handle )) == ERROR_SUCCESS)
-	{
-		returnValue = RegQueryValueEx(handle, key.str(), nullptr, &type, (unsigned char *) &buffer, &size);
-		RegCloseKey( handle );
-	}
-
-	if (returnValue == ERROR_SUCCESS)
-	{
-		val = (char *)buffer;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-Bool getUnsignedIntFromRegistry(HKEY root, AsciiString path, AsciiString key, UnsignedInt& val)
-{
-	HKEY handle;
-	unsigned char buffer[4];
-	unsigned long size = 4;
-	unsigned long type;
-	int returnValue;
-
-	if ((returnValue = RegOpenKeyEx( root, path.str(), 0, KEY_READ | GAME_REGISTRY_VIEW, &handle )) == ERROR_SUCCESS)
-	{
-		returnValue = RegQueryValueEx(handle, key.str(), nullptr, &type, (unsigned char *) &buffer, &size);
-		RegCloseKey( handle );
-	}
-
-	if (returnValue == ERROR_SUCCESS)
-	{
-		val = *(UnsignedInt *)buffer;
-		return TRUE;
-	}
-
-	return FALSE;
-}
-
-Bool setStringInRegistry( HKEY root, AsciiString path, AsciiString key, AsciiString val)
-{
-	HKEY handle;
-	unsigned long type;
-	unsigned long returnValue;
-	int size;
-	char lpClass[] = "REG_NONE";
-
-	if ((returnValue = RegCreateKeyEx( root, path.str(), 0, lpClass, REG_OPTION_NON_VOLATILE, KEY_WRITE | GAME_REGISTRY_VIEW, nullptr, &handle, nullptr )) == ERROR_SUCCESS)
-	{
-		type = REG_SZ;
-		size = val.getLength()+1;
-		returnValue = RegSetValueEx(handle, key.str(), 0, type, (unsigned char *)val.str(), size);
-		RegCloseKey( handle );
-	}
-
-	return (returnValue == ERROR_SUCCESS);
-}
-
-Bool setUnsignedIntInRegistry( HKEY root, AsciiString path, AsciiString key, UnsignedInt val)
-{
-	HKEY handle;
-	unsigned long type;
-	unsigned long returnValue;
-	int size;
-	char lpClass[] = "REG_NONE";
-
-	if ((returnValue = RegCreateKeyEx( root, path.str(), 0, lpClass, REG_OPTION_NON_VOLATILE, KEY_WRITE | GAME_REGISTRY_VIEW, nullptr, &handle, nullptr )) == ERROR_SUCCESS)
-	{
-		type = REG_DWORD;
-		size = 4;
-		returnValue = RegSetValueEx(handle, key.str(), 0, type, (unsigned char *)&val, size);
-		RegCloseKey( handle );
-	}
-
-	return (returnValue == ERROR_SUCCESS);
-}
-
-Bool GetStringFromGeneralsRegistry(AsciiString path, AsciiString key, AsciiString& val)
-{
-	AsciiString fullPath = "SOFTWARE\\Electronic Arts\\EA Games\\Generals";
-
-	fullPath.concat(path);
-	DEBUG_LOG(("GetStringFromRegistry - looking in %s for key %s", fullPath.str(), key.str()));
-	if (getStringFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val))
-	{
-		return TRUE;
-	}
-
-	return getStringFromRegistry(HKEY_LOCAL_MACHINE, fullPath.str(), key.str(), val);
-}
-
-Bool GetStringFromRegistry(AsciiString path, AsciiString key, AsciiString& val)
-{
-#if RTS_GENERALS
-	AsciiString fullPath = "SOFTWARE\\Electronic Arts\\EA Games\\Generals";
-#elif RTS_ZEROHOUR
-	AsciiString fullPath = "SOFTWARE\\Electronic Arts\\EA Games\\Command and Conquer Generals Zero Hour";
-#endif
-
-	fullPath.concat(path);
-	DEBUG_LOG(("GetStringFromRegistry - looking in %s for key %s", fullPath.str(), key.str()));
-	if (getStringFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val))
-	{
-		return TRUE;
-	}
-
-	return getStringFromRegistry(HKEY_LOCAL_MACHINE, fullPath.str(), key.str(), val);
-}
-
-Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& val)
-{
-#if RTS_GENERALS
-	AsciiString fullPath = "SOFTWARE\\Electronic Arts\\EA Games\\Generals";
-#elif RTS_ZEROHOUR
-	AsciiString fullPath = "SOFTWARE\\Electronic Arts\\EA Games\\Command and Conquer Generals Zero Hour";
-#endif
-
-	fullPath.concat(path);
-	DEBUG_LOG(("GetUnsignedIntFromRegistry - looking in %s for key %s", fullPath.str(), key.str()));
-	if (getUnsignedIntFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val))
-	{
-		return TRUE;
-	}
-
-	return getUnsignedIntFromRegistry(HKEY_LOCAL_MACHINE, fullPath.str(), key.str(), val);
-}
-
-#endif // _UNIX
 
 #else
 

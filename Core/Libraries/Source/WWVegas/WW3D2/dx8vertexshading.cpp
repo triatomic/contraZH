@@ -18,6 +18,7 @@
 
 #include "dx8vertexshading.h"
 #include "dx8wrapper.h"
+#include "Renderer.h"
 #include "formconv.h"
 #include "lightenvironment.h"
 #include "meshbuild.h"
@@ -41,11 +42,9 @@ bool DX8VertexShadingClass::Has_Point_Light(LightEnvironmentClass * environment)
 	return false;
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 DWORD DX8VertexShadingClass::Get_Device_Render_State(D3DRENDERSTATETYPE state)
 {
-	return DX8Wrapper::Get_Device_Render_State(state);
+	return Renderer::Get_Sent_Render_State(state);
 }
 
 bool DX8VertexShadingClass::Is_Lit(VertexMaterialClass * material)
@@ -174,8 +173,8 @@ void DX8VertexShadingClass::Get_View_Constants(Vector4 * constants)
 {
 	D3DMATRIX view;
 	D3DMATRIX projection;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 
 	for (int column=0;column<4;++column)
 	{
@@ -199,8 +198,8 @@ void DX8VertexShadingClass::Get_Stage_Constants(Vector4 * sources, Vector4 * col
 {
 	for (int stage=0;stage<4;++stage)
 	{
-		const DWORD index = DX8Wrapper::Get_Device_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX);
-		const DWORD flags = DX8Wrapper::Get_Device_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS);
+		const DWORD index = Renderer::Get_Sent_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX);
+		const DWORD flags = Renderer::Get_Sent_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS);
 
 		switch (index & 0xffff0000)
 		{
@@ -225,7 +224,7 @@ void DX8VertexShadingClass::Get_Stage_Constants(Vector4 * sources, Vector4 * col
 		}
 		else
 		{
-			DX8Wrapper::_Get_DX8_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), transform);
+			Renderer::Get_Legacy_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), transform);
 		}
 		for (int column=0;column<4;++column)
 		{
@@ -239,8 +238,8 @@ void DX8VertexShadingClass::Set_Material_Pass_Constants()
 	Vector4 constants[CONSTANT_COUNT];
 	Get_View_Constants(constants);
 	Get_Stage_Constants(&constants[CONSTANT_STAGE_SOURCE], &constants[CONSTANT_STAGE_COLUMNS]);
-	DX8Wrapper::Set_Vertex_Shader_Constant(CONSTANT_VIEW_PROJECTION, &constants[CONSTANT_VIEW_PROJECTION], CONSTANT_VIEW + 3);
-	DX8Wrapper::Set_Vertex_Shader_Constant(CONSTANT_STAGE_SOURCE, &constants[CONSTANT_STAGE_SOURCE], CONSTANT_COUNT - CONSTANT_STAGE_SOURCE);
+	Renderer::Set_Vertex_Shader_Constant(CONSTANT_VIEW_PROJECTION, &constants[CONSTANT_VIEW_PROJECTION], CONSTANT_VIEW + 3);
+	Renderer::Set_Vertex_Shader_Constant(CONSTANT_STAGE_SOURCE, &constants[CONSTANT_STAGE_SOURCE], CONSTANT_COUNT - CONSTANT_STAGE_SOURCE);
 }
 
 void DX8VertexShadingClass::Get_Material_Constants(PassType pass, VertexMaterialClass * material, unsigned fvf, const Vector4 & fog, Vector4 * constants)
@@ -296,5 +295,3 @@ void DX8VertexShadingClass::Get_Material_Constants(PassType pass, VertexMaterial
 	constants[CONSTANT_STAGE_SOURCE].Set(1.0f, 0.0f, 0.0f, 0.0f);
 	constants[CONSTANT_STAGE_SOURCE + 1].Set(1.0f - second_source, second_source, 0.0f, 0.0f);
 }
-
-#endif

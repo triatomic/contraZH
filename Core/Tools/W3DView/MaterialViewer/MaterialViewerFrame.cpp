@@ -41,11 +41,7 @@
 #include "WW3D2/htree.h"
 #include "WW3D2/rendobj.h"
 #include "WW3D2/shader.h"
-#if defined(BUILD_WITH_D3D9)
 #include "WW3D2/formconv.h"
-#else
-#include <d3dx8tex.h>
-#endif
 #include <map>
 #include <utility>
 
@@ -190,12 +186,7 @@ namespace
 
 			IDirect3DSurface8 *dest = nullptr;
 			if (SUCCEEDED(DX8_CREATE_IMAGE_SURFACE(device, width, height, D3DFMT_A8R8G8B8, &dest))) {
-#if defined(BUILD_WITH_D3D9)
 				if (SUCCEEDED(::Load_Surface_From_Surface(dest, nullptr, source, nullptr))) {
-#else
-				if (SUCCEEDED(::D3DXLoadSurfaceFromSurface(dest, nullptr, nullptr,
-						source, nullptr, nullptr, D3DX_FILTER_TRIANGLE, 0))) {
-#endif
 					D3DLOCKED_RECT locked;
 					if (SUCCEEDED(dest->LockRect(&locked, nullptr, D3DLOCK_READONLY))) {
 						texture.previewPixels.resize((size_t)width * height * 4);

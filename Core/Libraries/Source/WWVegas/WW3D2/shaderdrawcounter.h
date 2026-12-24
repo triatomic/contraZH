@@ -24,7 +24,6 @@ class ShaderDrawCounterClass
 public:
 	enum { MAX_LINES = 64, MAX_LINE_LENGTH = 96 };
 
-	// Stays off in a D3D8 build, which has no shaders to count.
 	static void Set_Enabled(bool enabled);
 	static bool Is_Enabled();
 

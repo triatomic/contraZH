@@ -38,8 +38,6 @@
 #include <map>
 #include <vector>
 
-#if defined(BUILD_WITH_D3D9)
-
 // CONTRA_SLOPEMAP bisects faults: 0 no slope maps, so no derived bumps, 1 slope maps.
 static const Int SlopeMapMode = (getenv("CONTRA_SLOPEMAP") != nullptr) ? atoi(getenv("CONTRA_SLOPEMAP")) : 1;
 
@@ -91,30 +89,17 @@ static void Release_Entry(SlopeEntry &entry)
 }
 
 // Sixteen bits keep distant mips' small slopes from banding, where the card can filter them.
-static D3DFORMAT Pick_Format(IDirect3DDevice8 *device)
+static D3DFORMAT Pick_Format()
 {
-	IDirect3D9 *d3d = nullptr;
-	if (FAILED(device->GetDirect3D(&d3d)))
+	static const D3DFORMAT candidates[2] = { D3DFMT_G16R16, D3DFMT_A8R8G8B8 };
+	for (Int i = 0; i < 2; i++)
 	{
-		return D3DFMT_UNKNOWN;
-	}
-	D3DDEVICE_CREATION_PARAMETERS params;
-	D3DDISPLAYMODE mode;
-	D3DFORMAT format = D3DFMT_UNKNOWN;
-	if (SUCCEEDED(device->GetCreationParameters(&params)) && SUCCEEDED(d3d->GetAdapterDisplayMode(params.AdapterOrdinal, &mode)))
-	{
-		static const D3DFORMAT candidates[2] = { D3DFMT_G16R16, D3DFMT_A8R8G8B8 };
-		for (Int i = 0; i < 2 && format == D3DFMT_UNKNOWN; i++)
+		if (Renderer::Supports_Texture_Usage_Raw(candidates[i], D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_FILTER))
 		{
-			if (d3d->CheckDeviceFormat(params.AdapterOrdinal, params.DeviceType, mode.Format,
-				D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_FILTER, D3DRTYPE_TEXTURE, candidates[i]) == D3D_OK)
-			{
-				format = candidates[i];
-			}
+			return candidates[i];
 		}
 	}
-	d3d->Release();
-	return format;
+	return D3DFMT_UNKNOWN;
 }
 
 static Bool Acquire(IDirect3DDevice8 *device)
@@ -126,7 +111,7 @@ static Bool Acquire(IDirect3DDevice8 *device)
 		{
 			Shader = 0;
 		}
-		Format = Pick_Format(device);
+		Format = Pick_Format();
 		Failed = (Shader == 0 || Format == D3DFMT_UNKNOWN);
 		if (Failed)
 		{
@@ -202,8 +187,8 @@ static void Build(IDirect3DDevice8 *device, TextureClass *texture, SlopeEntry &e
 	if (target == nullptr)
 	{
 		// Cards with conditional non-power-of-two support take such a size only without mips.
-		if (FAILED(device->CreateTexture(width, height, 0, D3DUSAGE_RENDERTARGET, Format, D3DPOOL_DEFAULT, &target, nullptr)) &&
-			FAILED(device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, Format, D3DPOOL_DEFAULT, &target, nullptr)))
+		if (FAILED(Renderer::Create_Texture_Raw(width, height, 0, D3DUSAGE_RENDERTARGET, Format, D3DPOOL_DEFAULT, &target)) &&
+			FAILED(Renderer::Create_Texture_Raw(width, height, 1, D3DUSAGE_RENDERTARGET, Format, D3DPOOL_DEFAULT, &target)))
 		{
 			RENDER_LOG(("W3DSlopeMap: could not make a %ux%u slope map for %s", width, height, (const char *)texture->Get_Texture_Name()));
 			return;
@@ -222,12 +207,9 @@ static void Build(IDirect3DDevice8 *device, TextureClass *texture, SlopeEntry &e
 	const TextureFilterClass::TxtAddrMode addressV = texture->Get_Filter().Get_V_Addr_Mode();
 	entry.slopeMap->Get_Filter().Set_U_Addr_Mode(addressU);
 	entry.slopeMap->Get_Filter().Set_V_Addr_Mode(addressV);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU,
-		(addressU == TextureFilterClass::TEXTURE_ADDRESS_CLAMP) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV,
-		(addressV == TextureFilterClass::TEXTURE_ADDRESS_CLAMP) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
+	Renderer::Set_Texture_Address_Mode(0, (addressU == TextureFilterClass::TEXTURE_ADDRESS_CLAMP) ? RenderTextureAddress_Clamp : RenderTextureAddress_Wrap, (addressV == TextureFilterClass::TEXTURE_ADDRESS_CLAMP) ? RenderTextureAddress_Clamp : RenderTextureAddress_Wrap);
 
-	DX8Wrapper::Set_DX8_Texture(0, source);
+	Renderer::Bind_Texture_Immediate(0, source);
 	const DWORD levels = target->GetLevelCount();
 	for (DWORD level = 0; level < levels; level++)
 	{
@@ -240,23 +222,20 @@ static void Build(IDirect3DDevice8 *device, TextureClass *texture, SlopeEntry &e
 		surface->GetDesc(&levelDesc);
 
 		// The new target starts with a full viewport, which the mapping reads.
-		if (SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(surface, nullptr)))
+		if (SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(surface, nullptr)))
 		{
 			const Real levelWidth = (Real)levelDesc.Width;
 			const Real levelHeight = (Real)levelDesc.Height;
 			const Vector4 texel(1.0f / levelWidth, 1.0f / levelHeight, levelWidth / (Real)width, levelHeight / (Real)height);
-			DX8Wrapper::Set_Pixel_Shader_Constant(0, &texel, 1);
+			Renderer::Set_Pixel_Shader_Constant(0, &texel, 1);
 			W3DShaderManager::drawClipQuad(W3DShaderManager::getClipToTargetMapping(levelWidth, levelHeight));
 		}
 		surface->Release();
 	}
 }
 
-#endif
-
 TextureClass *W3DSlopeMap::find(TextureClass *texture, Real &scaleU, Real &scaleV)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (SlopeMapMode == 0 || Failed || texture == nullptr || texture->Peek_D3D_Texture() == nullptr)
 	{
 		return nullptr;
@@ -281,17 +260,10 @@ TextureClass *W3DSlopeMap::find(TextureClass *texture, Real &scaleU, Real &scale
 	scaleU = entry.scaleU;
 	scaleV = entry.scaleV;
 	return entry.slopeMap;
-#else
-	(void)texture;
-	scaleU = 0.0f;
-	scaleV = 0.0f;
-	return nullptr;
-#endif
 }
 
 void W3DSlopeMap::update(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	const UnsignedInt frame = WW3D::Get_Frame_Count();
 	if (frame == UpdateFrame)
 	{
@@ -322,20 +294,20 @@ void W3DSlopeMap::update(RenderInfoClass &rinfo)
 
 	IDirect3DSurface8 *sceneTarget = nullptr;
 	IDirect3DSurface8 *sceneDepth = nullptr;
-	if (FAILED(device->GetRenderTarget(0, &sceneTarget)) || sceneTarget == nullptr)
+	if (FAILED(Renderer::Get_Render_Target_Raw(&sceneTarget)) || sceneTarget == nullptr)
 	{
 		return;
 	}
-	device->GetDepthStencilSurface(&sceneDepth);
+	Renderer::Get_Depth_Surface_Raw(&sceneDepth);
 
 	// No stage may still hold a slope map that is about to be drawn into.
-	const Int stages = DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();
+	const Int stages = Renderer::Get_Max_Textures_Per_Pass();
 	for (Int stage = 0; stage < stages; stage++)
 	{
-		DX8Wrapper::Set_Texture(stage, nullptr);
+		Renderer::Set_Texture(stage, nullptr);
 	}
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	Matrix4x4 identity(true);
 	Renderer::Set_World_Identity();
@@ -344,34 +316,31 @@ void W3DSlopeMap::update(RenderInfoClass &rinfo)
 
 	ShaderClass replace = ShaderClass::_PresetOpaque2DShader;
 	replace.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-	DX8Wrapper::Set_Shader(replace);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Shader(replace);
+	Renderer::Apply_Render_State_Changes();
 	for (Int stage = 0; stage < stages; stage++)
 	{
-		DX8Wrapper::Set_DX8_Texture(stage, nullptr);
+		Renderer::Bind_Texture_Immediate(stage, nullptr);
 	}
 
 	// The device is read because the wrapper's cache can hold a placeholder after an invalidate.
 	DWORD depthTest = D3DZB_TRUE;
 	DWORD stencil = FALSE;
-	DWORD colorWrite = 0x0000000f;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	device->GetRenderState(D3DRS_STENCILENABLE, &stencil);
-	device->GetRenderState(D3DRS_COLORWRITEENABLE, &colorWrite);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, 0x0000000f);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	stencil = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	const RenderColorWriteMask colorWrite = Renderer::Get_Color_Write_Mask();
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Stencil_Enable(false);
+	Renderer::Set_Color_Write_Mask(RenderColorWrite_RGB | RenderColorWrite_Alpha);
+	Renderer::Set_Fog_Enable(false);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	Renderer::Set_Texture_Sample_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Transform_Count(0, 0);
 
-	DX8Wrapper::Set_Pixel_Shader(Shader);
+	Renderer::Set_Pixel_Shader(Shader);
 	const Vector4 encode(SOFTENING, ENCODE_SCALE, ENCODE_CENTRE, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(1, &encode, 1);
+	Renderer::Set_Pixel_Shader_Constant(1, &encode, 1);
 
 	size_t next = 0;
 	for (Int built = 0; next < Queue.size() && built < MAX_BUILDS_PER_FRAME; next++)
@@ -386,14 +355,14 @@ void W3DSlopeMap::update(RenderInfoClass &rinfo)
 	}
 	Queue.erase(Queue.begin(), Queue.begin() + next);
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	DX8Wrapper::Set_DX8_Texture(0, nullptr);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
-	DX8Wrapper::Set_DX8_Render_Target_Surfaces(sceneTarget, sceneDepth);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Immediate(0, nullptr);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Render_Surfaces_Raw(sceneTarget, sceneDepth);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Stencil_Enable(stencil);
+	Renderer::Set_Color_Write_Mask(colorWrite);
 	if (sceneDepth != nullptr)
 	{
 		sceneDepth->Release();
@@ -403,15 +372,11 @@ void W3DSlopeMap::update(RenderInfoClass &rinfo)
 	// Blend, cull and fog are ShaderClass state, so the next shader set restores them in full.
 	ShaderClass::Invalidate();
 	rinfo.Camera.Apply();
-	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
+	Renderer::Apply_Render_State_Changes();
 }
 
 void W3DSlopeMap::releaseResources()
 {
-#if defined(BUILD_WITH_D3D9)
 	for (SlopeMapCache::iterator it = Cache.begin(); it != Cache.end(); ++it)
 	{
 		Release_Entry(it->second);
@@ -429,5 +394,4 @@ void W3DSlopeMap::releaseResources()
 	Format = D3DFMT_UNKNOWN;
 	Acquired = FALSE;
 	Failed = FALSE;
-#endif
 }

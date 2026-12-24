@@ -581,9 +581,9 @@ neighbouring images in their atlas. Set the environment variable `CONTRA_IMAGEFI
 the old way.
 
 Shadow mapping, specular, terrain glint, HQ sky cloud shadows, stochastic terrain, normal and glow maps, per-pixel lights, soft particles, flame
-and laser shading, per-map colour grading, planar mirrors and the other features that need the Direct3D 9 build are on [Direct3D 9 Features](dx9feat.md).
+and laser shading, per-map colour grading, planar mirrors and the other shader features are on [Direct3D 9 Features](dx9feat.md).
 
-The Direct3D 9 build retries its embedded shader when a loose or archived override is rejected.
+The game retries its embedded shader when a loose or archived override is rejected.
 This lets the original DX8 tree shader coexist with the DX9 renderer.
 
 HQ sky cloud shadows preserve the contrast of object shadows as clouds pass over them.
@@ -633,8 +633,7 @@ setting when options reload or at launch; the preview uses its strength, thresho
 
 Notes:
 * Replays the glowing object meshes, then blurs the glow at half resolution and adds it to the scene.
-* Off while `AntiAliasing` is above 1 on the Direct3D 8 build. The Direct3D 9 build glows with MSAA
-on too, and blurs through a pixel shader where the card has one.
+* Glows with MSAA on too, and blurs through a pixel shader where the card has one.
 * Particle systems can opt out with [`Bloom = No`](contraZH-ParticleSystems.md#bloom).
 Their normal drawing and any glow painted into their textures stay unchanged.
 * Additive meshes on skinned models (infantry and other bone-deformed meshes) do not glow.

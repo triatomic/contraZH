@@ -20,6 +20,7 @@
 #include "WBFontAtlas.h"
 
 #include "WW3D2/dx8wrapper.h"	// d3d8.h or, on the D3D9 backend, d3d9.h + the DX8_* compat macros
+#include "WW3D2/Renderer.h"
 #include "WW3D2/dx8wrapper.h"
 
 // Atlas layout: glyphs are packed left-to-right into rows of fixed cell height.
@@ -345,17 +346,12 @@ void WBFontAtlas::ensureTexture()
 
 	if (m_texture) { m_texture->Release(); m_texture = NULL; }
 
-#if defined(BUILD_WITH_D3D9)
 	// A D3D9Ex device has no managed pool: a dynamic default-pool texture is lockable and
 	// survives ResetEx. Plain D3D9 keeps the managed pool.
 	const DWORD texUsage = DX8Wrapper::Is_Ex() ? D3DUSAGE_DYNAMIC : 0;
 	const D3DPOOL texPool = DX8Wrapper::Is_Ex() ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED;
-	if (FAILED(DX8_CREATE_TEXTURE(m_dev, m_atlasW, m_atlasH, 1, texUsage, D3DFMT_A8R8G8B8,
+	if (FAILED(Renderer::Create_Texture_Raw(m_atlasW, m_atlasH, 1, texUsage, D3DFMT_A8R8G8B8,
 			texPool, &m_texture)) || !m_texture) {
-#else
-	if (FAILED(m_dev->CreateTexture(m_atlasW, m_atlasH, 1, 0, D3DFMT_A8R8G8B8,
-			D3DPOOL_MANAGED, &m_texture)) || !m_texture) {
-#endif
 		m_texture = NULL;
 		return;
 	}
@@ -456,114 +452,90 @@ void WBFontAtlas::flushBatch()
 
 	// Save the render/texture/sampler states we touch.
 	DWORD oldAlphaBlend, oldSrcBlend, oldDestBlend, oldZEnable, oldZWrite, oldCull, oldLighting, oldFog, oldAlphaTest;
-	dev->GetRenderState(D3DRS_ALPHABLENDENABLE, &oldAlphaBlend);
-	dev->GetRenderState(D3DRS_SRCBLEND,         &oldSrcBlend);
-	dev->GetRenderState(D3DRS_DESTBLEND,        &oldDestBlend);
-	dev->GetRenderState(D3DRS_ZENABLE,          &oldZEnable);
-	dev->GetRenderState(D3DRS_ZWRITEENABLE,     &oldZWrite);
-	dev->GetRenderState(D3DRS_CULLMODE,         &oldCull);
-	dev->GetRenderState(D3DRS_LIGHTING,         &oldLighting);
-	dev->GetRenderState(D3DRS_FOGENABLE,        &oldFog);
-	dev->GetRenderState(D3DRS_ALPHATESTENABLE,  &oldAlphaTest);
+	oldAlphaBlend = Renderer::Get_Render_State_Raw(D3DRS_ALPHABLENDENABLE);
+	oldSrcBlend = Renderer::Get_Render_State_Raw(D3DRS_SRCBLEND);
+	oldDestBlend = Renderer::Get_Render_State_Raw(D3DRS_DESTBLEND);
+	oldZEnable = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	oldZWrite = Renderer::Get_Render_State_Raw(D3DRS_ZWRITEENABLE);
+	oldCull = Renderer::Get_Render_State_Raw(D3DRS_CULLMODE);
+	oldLighting = Renderer::Get_Render_State_Raw(D3DRS_LIGHTING);
+	oldFog = Renderer::Get_Render_State_Raw(D3DRS_FOGENABLE);
+	oldAlphaTest = Renderer::Get_Render_State_Raw(D3DRS_ALPHATESTENABLE);
 
 	DWORD oldColorOp, oldColorArg1, oldColorArg2, oldAlphaOp, oldAlphaArg1, oldAlphaArg2;
-	dev->GetTextureStageState(0, D3DTSS_COLOROP,   &oldColorOp);
-	dev->GetTextureStageState(0, D3DTSS_COLORARG1, &oldColorArg1);
-	dev->GetTextureStageState(0, D3DTSS_COLORARG2, &oldColorArg2);
-	dev->GetTextureStageState(0, D3DTSS_ALPHAOP,   &oldAlphaOp);
-	dev->GetTextureStageState(0, D3DTSS_ALPHAARG1, &oldAlphaArg1);
-	dev->GetTextureStageState(0, D3DTSS_ALPHAARG2, &oldAlphaArg2);
+	oldColorOp = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLOROP);
+	oldColorArg1 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1);
+	oldColorArg2 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2);
+	oldAlphaOp = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP);
+	oldAlphaArg1 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1);
+	oldAlphaArg2 = Renderer::Get_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG2);
 
 	DWORD oldMin, oldMag, oldMip, oldAddrU, oldAddrV;
-#if defined(BUILD_WITH_D3D9)
 	// D3D9 moved the filter/address states from the texture stage to the sampler.
-	dev->GetSamplerState(0, D3DSAMP_MINFILTER, &oldMin);
-	dev->GetSamplerState(0, D3DSAMP_MAGFILTER, &oldMag);
-	dev->GetSamplerState(0, D3DSAMP_MIPFILTER, &oldMip);
-	dev->GetSamplerState(0, D3DSAMP_ADDRESSU,  &oldAddrU);
-	dev->GetSamplerState(0, D3DSAMP_ADDRESSV,  &oldAddrV);
-#else
-	dev->GetTextureStageState(0, D3DTSS_MINFILTER, &oldMin);
-	dev->GetTextureStageState(0, D3DTSS_MAGFILTER, &oldMag);
-	dev->GetTextureStageState(0, D3DTSS_MIPFILTER, &oldMip);
-	dev->GetTextureStageState(0, D3DTSS_ADDRESSU,  &oldAddrU);
-	dev->GetTextureStageState(0, D3DTSS_ADDRESSV,  &oldAddrV);
-#endif
+	oldMin = Renderer::Get_Sampler_State_Raw(0, D3DSAMP_MINFILTER);
+	oldMag = Renderer::Get_Sampler_State_Raw(0, D3DSAMP_MAGFILTER);
+	oldMip = Renderer::Get_Sampler_State_Raw(0, D3DSAMP_MIPFILTER);
+	oldAddrU = Renderer::Get_Sampler_State_Raw(0, D3DSAMP_ADDRESSU);
+	oldAddrV = Renderer::Get_Sampler_State_Raw(0, D3DSAMP_ADDRESSV);
 
 	IDirect3DBaseTexture8 *oldTex = NULL;
-	dev->GetTexture(0, &oldTex);
+	oldTex = Renderer::Get_Texture_Raw(0);
 
 	// Set our state: alpha-blended, no z, no cull, MODULATE(tex.alpha, diffuse).
-	dev->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-	dev->SetRenderState(D3DRS_SRCBLEND,  D3DBLEND_SRCALPHA);
-	dev->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-	dev->SetRenderState(D3DRS_ZENABLE,      D3DZB_FALSE);
-	dev->SetRenderState(D3DRS_ZWRITEENABLE, FALSE);
-	dev->SetRenderState(D3DRS_CULLMODE,     D3DCULL_NONE);
-	dev->SetRenderState(D3DRS_LIGHTING,     FALSE);
-	dev->SetRenderState(D3DRS_FOGENABLE,    FALSE);
-	dev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE, TRUE);
+	Renderer::Set_Render_State_Raw(D3DRS_SRCBLEND,  D3DBLEND_SRCALPHA);
+	Renderer::Set_Render_State_Raw(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	Renderer::Set_Render_State_Raw(D3DRS_ZENABLE,      D3DZB_FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE, FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE,     D3DCULL_NONE);
+	Renderer::Set_Render_State_Raw(D3DRS_LIGHTING,     FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_FOGENABLE,    FALSE);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHATESTENABLE, FALSE);
 
-	dev->SetTextureStageState(0, D3DTSS_COLOROP,   D3DTOP_MODULATE);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAOP,   D3DTOP_MODULATE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
-#if defined(BUILD_WITH_D3D9)
-	dev->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-	dev->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-	dev->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-	dev->SetSamplerState(0, D3DSAMP_ADDRESSU,  D3DTADDRESS_CLAMP);
-	dev->SetSamplerState(0, D3DSAMP_ADDRESSV,  D3DTADDRESS_CLAMP);
-#else
-	dev->SetTextureStageState(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
-	dev->SetTextureStageState(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-	dev->SetTextureStageState(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-	dev->SetTextureStageState(0, D3DTSS_ADDRESSU,  D3DTADDRESS_CLAMP);
-	dev->SetTextureStageState(0, D3DTSS_ADDRESSV,  D3DTADDRESS_CLAMP);
-#endif
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP,   D3DTOP_MODULATE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP,   D3DTOP_MODULATE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_ADDRESSU,  D3DTADDRESS_CLAMP);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_ADDRESSV,  D3DTADDRESS_CLAMP);
 
-	dev->SetTexture(0, m_texture);
-	DX8_SET_FVF(dev, D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
+	Renderer::Bind_Texture_Raw(0, m_texture);
+	Renderer::Set_Vertex_Format_Raw(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
 
 	dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, m_vertCount / 3, m_verts, sizeof(TLVertex));
 
 	// Restore.
-	dev->SetTexture(0, oldTex);
+	Renderer::Bind_Texture_Raw(0, oldTex);
 	if (oldTex) oldTex->Release();
 
-	dev->SetTextureStageState(0, D3DTSS_COLOROP,   oldColorOp);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG1, oldColorArg1);
-	dev->SetTextureStageState(0, D3DTSS_COLORARG2, oldColorArg2);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAOP,   oldAlphaOp);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG1, oldAlphaArg1);
-	dev->SetTextureStageState(0, D3DTSS_ALPHAARG2, oldAlphaArg2);
-#if defined(BUILD_WITH_D3D9)
-	dev->SetSamplerState(0, D3DSAMP_MINFILTER, oldMin);
-	dev->SetSamplerState(0, D3DSAMP_MAGFILTER, oldMag);
-	dev->SetSamplerState(0, D3DSAMP_MIPFILTER, oldMip);
-	dev->SetSamplerState(0, D3DSAMP_ADDRESSU,  oldAddrU);
-	dev->SetSamplerState(0, D3DSAMP_ADDRESSV,  oldAddrV);
-#else
-	dev->SetTextureStageState(0, D3DTSS_MINFILTER, oldMin);
-	dev->SetTextureStageState(0, D3DTSS_MAGFILTER, oldMag);
-	dev->SetTextureStageState(0, D3DTSS_MIPFILTER, oldMip);
-	dev->SetTextureStageState(0, D3DTSS_ADDRESSU,  oldAddrU);
-	dev->SetTextureStageState(0, D3DTSS_ADDRESSV,  oldAddrV);
-#endif
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP,   oldColorOp);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG1, oldColorArg1);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLORARG2, oldColorArg2);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAOP,   oldAlphaOp);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG1, oldAlphaArg1);
+	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG2, oldAlphaArg2);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MINFILTER, oldMin);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MAGFILTER, oldMag);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_MIPFILTER, oldMip);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_ADDRESSU,  oldAddrU);
+	Renderer::Set_Sampler_State_Raw(0, D3DSAMP_ADDRESSV,  oldAddrV);
 
-	dev->SetRenderState(D3DRS_ALPHABLENDENABLE, oldAlphaBlend);
-	dev->SetRenderState(D3DRS_SRCBLEND,         oldSrcBlend);
-	dev->SetRenderState(D3DRS_DESTBLEND,        oldDestBlend);
-	dev->SetRenderState(D3DRS_ZENABLE,          oldZEnable);
-	dev->SetRenderState(D3DRS_ZWRITEENABLE,     oldZWrite);
-	dev->SetRenderState(D3DRS_CULLMODE,         oldCull);
-	dev->SetRenderState(D3DRS_LIGHTING,         oldLighting);
-	dev->SetRenderState(D3DRS_FOGENABLE,        oldFog);
-	dev->SetRenderState(D3DRS_ALPHATESTENABLE,  oldAlphaTest);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE, oldAlphaBlend);
+	Renderer::Set_Render_State_Raw(D3DRS_SRCBLEND,         oldSrcBlend);
+	Renderer::Set_Render_State_Raw(D3DRS_DESTBLEND,        oldDestBlend);
+	Renderer::Set_Render_State_Raw(D3DRS_ZENABLE,          oldZEnable);
+	Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE,     oldZWrite);
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE,         oldCull);
+	Renderer::Set_Render_State_Raw(D3DRS_LIGHTING,         oldLighting);
+	Renderer::Set_Render_State_Raw(D3DRS_FOGENABLE,        oldFog);
+	Renderer::Set_Render_State_Raw(D3DRS_ALPHATESTENABLE,  oldAlphaTest);
 
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Invalidate_Cached_Render_States();
 }
 
 void WBFontAtlas::end()

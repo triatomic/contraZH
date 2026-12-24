@@ -102,18 +102,11 @@ DX8Caps::DX8Caps(
 void DX8Caps::Init_Caps(IDirect3DDevice8* D3DDevice)
 {
 	// D3D9 caps do not depend on software vertex processing
-#if !defined(BUILD_WITH_D3D9)
-	D3DDevice->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING,TRUE);
-#endif
 	DX8CALL(GetDeviceCaps(&Caps));
 
 	if ((Caps.DevCaps&D3DDEVCAPS_HWTRANSFORMANDLIGHT)==D3DDEVCAPS_HWTRANSFORMANDLIGHT) {
 		SupportTnL=true;
 
-#if !defined(BUILD_WITH_D3D9)
-		D3DDevice->SetRenderState(D3DRS_SOFTWAREVERTEXPROCESSING,FALSE);
-		DX8CALL(GetDeviceCaps(&Caps));
-#endif
 	} else {
 		SupportTnL=false;
 	}

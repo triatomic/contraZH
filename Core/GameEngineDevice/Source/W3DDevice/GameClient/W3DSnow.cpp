@@ -79,15 +79,13 @@ Bool W3DSnowManager::ReAcquireResources()
 
 	if (TheWeatherSetting->m_usePointSprites && Renderer::Supports_Point_Sprites())
 	{
-		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
-
-		DEBUG_ASSERTCRASH(m_pDev, ("Trying to ReAcquireResources on W3DSnowManager without device"));
+		DEBUG_ASSERTCRASH(Renderer::Has_Device(), ("Trying to ReAcquireResources on W3DSnowManager without device"));
 
 		if (m_VertexBufferD3D == nullptr)
 		{
 			// Create vertex buffer
 
-			if (FAILED(DX8_CREATE_VERTEX_BUFFER(m_pDev, 
+			if (FAILED(Renderer::Create_Vertex_Buffer_Raw(
 				SNOW_BUFFER_SIZE*sizeof(POINTVERTEX),
 				D3DUSAGE_WRITEONLY|D3DUSAGE_DYNAMIC|D3DUSAGE_POINTS,
 				D3DFVF_POINTVERTEX,
@@ -419,17 +417,13 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 	Renderer::Apply_Render_State_Changes();
 
     // Set the render states for using point sprites
-	DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSPRITEENABLE, TRUE );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALEENABLE,  TRUE );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSIZE,     F2DW(m_pointSize) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSIZE_MIN, F2DW(m_minPointSize) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSIZE_MAX, F2DW(m_maxPointSize) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALE_A,  F2DW(0.00f) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALE_B,  F2DW(0.00f) );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALE_C,  F2DW(1.00f) );
+	Renderer::Set_Point_Sprite_Enable(true);
+    Renderer::Set_Point_Scale_Enable(true);
+    Renderer::Set_Point_Size(m_pointSize, m_minPointSize, m_maxPointSize);
+    Renderer::Set_Point_Scale(0.00f, 0.00f, 1.00f);
 
-	DX8Wrapper::Set_DX8_Stream_Source(0, m_VertexBufferD3D, 0, sizeof(POINTVERTEX));
-    DX8_SET_FVF(DX8Wrapper::_Get_D3D_Device8(), D3DFVF_POINTVERTEX);
+	Renderer::Set_Stream_Source_Raw(0, m_VertexBufferD3D, 0, sizeof(POINTVERTEX));
+    Renderer::Set_Vertex_Format_Raw(D3DFVF_POINTVERTEX);
 	m_dwBase = SNOW_BUFFER_SIZE;	//start with a new vertex buffer each frame.
 
 	m_leafDim = 45;	//cull boxes that are 20x20 emitters in size. Making them much smaller will result in too many draw calls.
@@ -441,8 +435,8 @@ void W3DSnowManager::render(RenderInfoClass &rinfo)
 	renderSubBox(rinfo,cubeOriginX,cubeOriginY,cubeDimX,cubeDimY);
 
 	// Reset render states
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSPRITEENABLE, FALSE );
-    DX8Wrapper::Set_DX8_Render_State( D3DRS_POINTSCALEENABLE,  FALSE );
+    Renderer::Set_Point_Sprite_Enable(false);
+    Renderer::Set_Point_Scale_Enable(false);
 
 }
 

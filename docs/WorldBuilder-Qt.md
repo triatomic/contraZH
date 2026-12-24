@@ -29,7 +29,6 @@ an `Options_InstanceXX.ini` file.
 
 | Exe | Renderer |
 |---|---|
-| `WorldBuilderZH_Qt.exe` | Direct3D 8 |
 | `WorldBuilderZH_Qt_D3D9.exe` | Direct3D 9, draws the D3D9 effects |
 | `WorldBuilderZH_Qt_D3D9_x64.exe` | Direct3D 9, 64-bit |
 
@@ -63,8 +62,6 @@ cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
 cmake --build --preset win32-qt-d3d9 --target rts_shaders
 ```
 
-Use the `win32-qt` preset for the Direct3D 8 exe.
-
 ### 64-bit build
 
 The CMake option `RTS_BUILD_64BIT` builds the Zero Hour game, WorldBuilder and
@@ -87,7 +84,6 @@ cmake --build --preset win64-qt --target z_generals z_worldbuilder z_w3dview
 
 * The exe names end in `_x64`. The game is `generalszh_x64.exe`.
 * GUIEdit and the other tools stay 32-bit.
-* It always draws with Direct3D 9, because Windows has no 64-bit Direct3D 8.
 * The game and WorldBuilder play sound through OpenAL Soft, and the game plays its Bink movies through FFmpeg, because `mss32.dll` and `binkw32.dll` are 32-bit. Both libraries are linked into the exe.
 * The game maps its `.big` archives into memory and reads the files in place. Tools that show the working set report more memory for it, but Windows can drop these pages at any time. While the game runs, no other program can shorten or replace an archive. The game reads archives the usual way on Windows 7 and on network or removable drives. `CONTRA_MAPARCHIVES=0` turns the mapping off for one run.
 * W3DView plays no sound.

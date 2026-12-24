@@ -514,7 +514,7 @@ W3DDisplay::W3DDisplay()
 #endif
 }
 
-#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+#if RTS_ZEROHOUR
 static DWORD ImageFilterVertexShader = 0;
 static DWORD ImageFilterPixelShader = 0;
 static DWORD ImageFilterGrayPixelShader = 0;
@@ -538,9 +538,8 @@ static void releaseImageFilter()
 static void loadImageFilter()
 {
 	const char *setting = getenv("CONTRA_IMAGEFILTER");
-	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-	if ((setting != nullptr && atoi(setting) == 0) || caps == nullptr ||
-		caps->Get_Vertex_Shader_Major_Version() < 2 || caps->Get_Pixel_Shader_Major_Version() < 2)
+	if ((setting != nullptr && atoi(setting) == 0) ||
+		!Renderer::Supports_Vertex_Shader_Model(2) || !Renderer::Supports_Pixel_Shader_Model(2))
 	{
 		return;
 	}
@@ -608,7 +607,7 @@ W3DDisplay::~W3DDisplay()
 	}
 
 	releaseImageTextures();
-#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+#if RTS_ZEROHOUR
 	releaseImageFilter();
 #endif
 
@@ -1270,7 +1269,7 @@ void W3DDisplay::init()
 			return;
 		}
 		WW3D::Set_Texture_Bitdepth(getBitDepth());
-#if RTS_ZEROHOUR && defined(BUILD_WITH_D3D9)
+#if RTS_ZEROHOUR
 		loadImageFilter();
 #endif
 		clock.mark("render device");

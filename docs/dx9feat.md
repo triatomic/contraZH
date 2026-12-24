@@ -1,8 +1,8 @@
 # Direct3D 9 Features
 
-Graphics features that need the Direct3D 9 build. The Direct3D 8 build ignores their settings.
+Graphics features that draw with shaders.
 Options live in `Options.ini` and the advanced display options; tuning keys live in the mod's
-`GameData.ini`. Bloom, vertical sync and laser ground glow work on both builds and are on
+`GameData.ini`. Bloom, vertical sync and laser ground glow are on
 [contraZH Options.ini](contraZH-Options.md#rendering).
 
 Cheat builds reload `Data\INI\GameData.ini` about half a second after it is saved, so these tuning
@@ -124,7 +124,6 @@ End
 
 ### Troubleshooting
 
-* The Direct3D 8 build ignores every shader in these pages.
 * `FlameShaders`, `ElectricShaders`, `LaserShaders` and `CryoShaders` in `Options.ini` default to Yes.
 No turns that shader off everywhere.
 * Flame haze, heat smudges, shockwaves and disruption need the `Shaders` option on. Bloom needs `Bloom = Yes`.

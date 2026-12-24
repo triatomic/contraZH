@@ -189,6 +189,6 @@ draws the lists they return.
 * The simulation still runs on one thread, except that map-wide searches for a target measure their
 distances on several. Their results come back in the same order, so replays and network matches do
 not change.
-* Processors with fewer than four threads, plain Direct3D 9 devices (`-d3d9`) and Direct3D 8 builds
+* Processors with fewer than four threads, and plain Direct3D 9 devices (`-d3d9`),
 have no render thread.
 * `CONTRA_RENDERTHREAD=0` turns the render thread off for one run, and `WB_PARALLEL=0` the rest.

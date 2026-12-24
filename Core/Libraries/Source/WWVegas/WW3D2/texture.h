@@ -47,14 +47,7 @@
 #include "WWMath/vector3.h"
 #include "texturefilter.h"
 
-#if defined(BUILD_WITH_D3D9)
 #include "WW3D2/dx8compat.h"
-#else
-struct IDirect3DBaseTexture8;
-struct IDirect3DTexture8;
-struct IDirect3DCubeTexture8;
-struct IDirect3DVolumeTexture8;
-#endif
 
 class DX8Wrapper;
 class TextureLoader;
@@ -70,6 +63,7 @@ class TextureBaseClass : public RefCountClass
 	friend class LoaderThreadClass;
 	friend class DX8TextureTrackerClass;  //(gth) so it can call Poke_Texture,
 	friend class DX8ZTextureTrackerClass;
+	friend class Renderer;
 
 public:
 

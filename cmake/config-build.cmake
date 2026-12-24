@@ -12,9 +12,6 @@ option(RTS_BUILD_GENERALS_ONLINE "Build the Generals Online services stack for Z
 option(RTS_GENERALS_ONLINE_60HZ "Run the Generals Online simulation at 60 Hz like the official client; OFF runs the classic 30 Hz" ON)
 option(RTS_GENERALS_ONLINE_DETERMINISTIC_MATH "Use GameMath in the Generals Online build, for a client that must match other operating systems; OFF uses the CPU's float math" OFF)
 
-set(RTS_D3D_BACKEND "D3D8" CACHE STRING "Direct3D backend to render with.")
-set_property(CACHE RTS_D3D_BACKEND PROPERTY STRINGS "D3D8" "D3D9")
-
 # Experimental: build WorldBuilder (Zero Hour) with an embedded Qt event loop that
 # coexists with MFC (Phase 1 of an incremental MFC -> Qt migration). OFF leaves the
 # normal MFC build completely unchanged. Requires a Qt5 of the same architecture (-DCMAKE_PREFIX_PATH).

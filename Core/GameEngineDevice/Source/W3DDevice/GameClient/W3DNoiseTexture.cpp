@@ -24,6 +24,7 @@
 #include "WWLib/always.h"
 #include "W3DDevice/GameClient/W3DNoiseTexture.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/formconv.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/vramtracker.h"
@@ -141,15 +142,14 @@ TextureClass *W3DNoiseTexture::wrapTexture(IDirect3DTexture8 *texture)
 
 TextureClass *W3DNoiseTexture::createTexture(const UnsignedInt *pixels, Int size)
 {
-#if defined(BUILD_WITH_D3D9)
-	IDirect3DTexture8 *texture = DX8Wrapper::_Create_DX8_Texture(size, size, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL, D3DPOOL_MANAGED, false);
+	IDirect3DTexture8 *texture = Renderer::Create_Managed_Texture(size, size, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL);
 	if (texture == nullptr)
 	{
 		return nullptr;
 	}
 	VramTrackerClass::Set_Label(texture, "noise");
 
-	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(texture);
+	IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(texture);
 	D3DLOCKED_RECT locked;
 	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 	{
@@ -164,7 +164,7 @@ TextureClass *W3DNoiseTexture::createTexture(const UnsignedInt *pixels, Int size
 
 	// Box-filtered mips keep distant reads from shimmering.
 	Filter_Texture_Mipmaps(lockable);
-	DX8Wrapper::_Upload_Lockable_Texture(texture);
+	Renderer::Upload_Lockable_Texture(texture);
 
 	TextureClass *wrapped = wrapTexture(texture);
 	wrapped->Get_Filter().Set_Min_Filter(TextureFilterClass::FILTER_TYPE_BEST);
@@ -173,9 +173,4 @@ TextureClass *W3DNoiseTexture::createTexture(const UnsignedInt *pixels, Int size
 	wrapped->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	wrapped->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	return wrapped;
-#else
-	(void)pixels;
-	(void)size;
-	return nullptr;
-#endif
 }

@@ -36,7 +36,7 @@
 #include "w3d_file.h"
 #include "WWDebug/wwdebug.h"
 #include "dx8wrapper.h"
-#include "dx8caps.h"
+#include "Renderer.h"
 #include <Utility/bit_adapter.h>
 
 
@@ -50,7 +50,7 @@ static bool _FilterAdditive=true;
 static bool _FilterAlphaTest=true;
 static bool _FilterAlphaBlend=true;
 static bool _FilterAlphaBlendTest=true;
-unsigned long _PolygonCullMode = D3DCULL_CW;
+RenderCull _PolygonCullMode = RenderCull_CW;
 
 
 /*
@@ -329,33 +329,33 @@ class Blend
 {
 public:
 
-	Blend(D3DBLEND f, bool ab)
+	Blend(RenderBlend f, bool ab)
 	{
 		func = f;
 		useAlpha = ab;
 	}
 
-	D3DBLEND	func;
+	RenderBlend	func;
 	bool		useAlpha;
 };
 
 const Blend srcBlendLUT[] =
 {
-	Blend(D3DBLEND_ZERO, false),
-	Blend(D3DBLEND_ONE, false),
-	Blend(D3DBLEND_SRCALPHA, true),
- 	Blend(D3DBLEND_DESTCOLOR, true)
+	Blend(RenderBlend_Zero, false),
+	Blend(RenderBlend_One, false),
+	Blend(RenderBlend_SrcAlpha, true),
+ 	Blend(RenderBlend_DestColor, true)
 };
 static_assert(ARRAY_SIZE(srcBlendLUT) == ShaderClass::SRCBLEND_MAX, "Incorrect array size");
 
 const Blend dstBlendLUT[] =
 {
-	Blend(D3DBLEND_ZERO, false),
-	Blend(D3DBLEND_ONE, false),
- 	Blend(D3DBLEND_SRCCOLOR, false),
- 	Blend(D3DBLEND_INVSRCCOLOR, false),
- 	Blend(D3DBLEND_SRCALPHA, true),
- 	Blend(D3DBLEND_INVSRCALPHA, true)
+	Blend(RenderBlend_Zero, false),
+	Blend(RenderBlend_One, false),
+ 	Blend(RenderBlend_SrcColor, false),
+ 	Blend(RenderBlend_InvSrcColor, false),
+ 	Blend(RenderBlend_SrcAlpha, true),
+ 	Blend(RenderBlend_InvSrcAlpha, true)
 };
 static_assert(ARRAY_SIZE(dstBlendLUT) == ShaderClass::DSTBLEND_MAX, "Incorrect array size");
 
@@ -365,8 +365,6 @@ void ShaderClass::Apply()
 	unsigned long diff;
 	bool suppressAlphaTest = false;
 	bool suppressBlend = false;
-
-	unsigned int TextureOpCaps=DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps().TextureOpCaps;
 
 	if (ShaderDirty)
 	{
@@ -412,19 +410,19 @@ void ShaderClass::Apply()
 				suppressBlend = true;
 		}
 
-		D3DBLEND	sf;
-		D3DBLEND	df;
+		RenderBlend	sf;
+		RenderBlend	df;
 		bool	blendAlpha = false;
 
 		if(!planeMask)
 		{
-			sf = D3DBLEND_ZERO;
-			df = D3DBLEND_ONE;
+			sf = RenderBlend_Zero;
+			df = RenderBlend_One;
 		}
 		else if (suppressBlend)
 		{
-			sf = D3DBLEND_ONE;
-			df = D3DBLEND_ZERO;
+			sf = RenderBlend_One;
+			df = RenderBlend_Zero;
 		}
 		else
 		{
@@ -436,23 +434,21 @@ void ShaderClass::Apply()
 
 		BOOL blendOn = FALSE;
 
-		if(sf != D3DBLEND_ONE || df != D3DBLEND_ZERO)
+		if(sf != RenderBlend_One || df != RenderBlend_Zero)
 		{
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND,sf);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND,df);
+			Renderer::Set_Blend_Factors(sf, df);
 			blendOn = TRUE;
 		}
 
 		// TheSuperHackers @feature xezon 17/04/2026 Force alpha blending for texture transparency preview.
 		if (_ForceAlphaBlending && !blendOn && !suppressAlphaTest && !suppressBlend)
 		{
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+			Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
 			blendOn = TRUE;
 			blendAlpha = true;
 		}
 
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE,blendOn);
+		Renderer::Set_Alpha_Blend_Enable(blendOn);
 
 		BOOL alphaTest = FALSE;
 
@@ -460,20 +456,20 @@ void ShaderClass::Apply()
 		{
 			unsigned char alphareference = 0x60;	// Alpha reference value that produces best results with mip-mapped textures.
 
-			if(sf == D3DBLEND_INVSRCALPHA)
+			if(sf == RenderBlend_InvSrcAlpha)
 			{
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAREF,0xff - alphareference);
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAFUNC,D3DCMP_LESSEQUAL);
+				Renderer::Set_Alpha_Test_Reference(0xff - alphareference);
+				Renderer::Set_Alpha_Test_Compare(RenderCompare_LessEqual);
 			}
 			else
 			{
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAREF,alphareference);
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAFUNC,D3DCMP_GREATEREQUAL);
+				Renderer::Set_Alpha_Test_Reference(alphareference);
+				Renderer::Set_Alpha_Test_Compare(RenderCompare_GreaterEqual);
 			}
 			blendAlpha = true;
 			alphaTest = TRUE;
 		}
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE,alphaTest);
+		Renderer::Set_Alpha_Test_Enable(alphaTest);
 
 		diff &= ~(ShaderClass::MASK_COLORMASK | ShaderClass::MASK_SRCBLEND | ShaderClass::MASK_DSTBLEND | ShaderClass::MASK_ALPHATEST);
 		if(!diff)
@@ -507,15 +503,15 @@ void ShaderClass::Apply()
 				break;
 			}
 
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE,fm);
+			Renderer::Set_Fog_Enable(fm);
 
 			if(fm)
 			{
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGCOLOR,fogColor);
+				Renderer::Set_Fog_Color(fogColor);
 			}
 
 		} else {
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE,FALSE);
+			Renderer::Set_Fog_Enable(false);
 		}
 
 		diff &= ~(ShaderClass::MASK_FOG);
@@ -525,21 +521,21 @@ void ShaderClass::Apply()
 
 	// Defaults
 
-	D3DTEXTUREOP	PricOp	= D3DTOP_SELECTARG1;
-	DWORD				PricArg1 = D3DTA_DIFFUSE;
-	DWORD				PricArg2 = D3DTA_DIFFUSE;
+	RenderTextureOp	PricOp	= RenderTextureOp_SelectArg1;
+	RenderTextureArg				PricArg1 = RenderTextureArg_Diffuse;
+	RenderTextureArg				PricArg2 = RenderTextureArg_Diffuse;
 
-	D3DTEXTUREOP	PriaOp	 = D3DTOP_SELECTARG1;
-	DWORD			PriaArg1 = D3DTA_DIFFUSE;
-	DWORD			PriaArg2 = D3DTA_DIFFUSE;
+	RenderTextureOp	PriaOp	 = RenderTextureOp_SelectArg1;
+	RenderTextureArg			PriaArg1 = RenderTextureArg_Diffuse;
+	RenderTextureArg			PriaArg2 = RenderTextureArg_Diffuse;
 
-	D3DTEXTUREOP	SeccOp	 = D3DTOP_DISABLE;
-	DWORD			SeccArg1 = D3DTA_TEXTURE;
-	DWORD			SeccArg2 = D3DTA_CURRENT;
+	RenderTextureOp	SeccOp	 = RenderTextureOp_Disable;
+	RenderTextureArg			SeccArg1 = RenderTextureArg_Texture;
+	RenderTextureArg			SeccArg2 = RenderTextureArg_Current;
 
-	D3DTEXTUREOP	SecaOp	 = D3DTOP_DISABLE;
-	DWORD			SecaArg1 = D3DTA_TEXTURE;
-	DWORD			SecaArg2 = D3DTA_CURRENT;
+	RenderTextureOp	SecaOp	 = RenderTextureOp_Disable;
+	RenderTextureArg			SecaArg1 = RenderTextureArg_Texture;
+	RenderTextureArg			SecaArg2 = RenderTextureArg_Current;
 
 	int pri_mask=ShaderClass::MASK_PRIGRADIENT|ShaderClass::MASK_TEXTURING;
 	int sec_mask=ShaderClass::MASK_POSTDETAILALPHAFUNC|ShaderClass::MASK_POSTDETAILCOLORFUNC|ShaderClass::MASK_TEXTURING;
@@ -552,86 +548,86 @@ void ShaderClass::Apply()
 			{
 			case ShaderClass::GRADIENT_DISABLE:
 				//Decal
-				PricOp = D3DTOP_SELECTARG1;
-				PricArg1 = D3DTA_TEXTURE;
-				PricArg2 = D3DTA_CURRENT;
-				PriaOp = D3DTOP_SELECTARG1;
-				PriaArg1 = D3DTA_TEXTURE;
-				PriaArg2 = D3DTA_CURRENT;
+				PricOp = RenderTextureOp_SelectArg1;
+				PricArg1 = RenderTextureArg_Texture;
+				PricArg2 = RenderTextureArg_Current;
+				PriaOp = RenderTextureOp_SelectArg1;
+				PriaArg1 = RenderTextureArg_Texture;
+				PriaArg2 = RenderTextureArg_Current;
 				break;
 			default:
 			case ShaderClass::GRADIENT_MODULATE:
-				PricOp = D3DTOP_MODULATE;
-				PricArg1 = D3DTA_TEXTURE;
-				PricArg2 = D3DTA_DIFFUSE;
-				PriaOp = D3DTOP_MODULATE;
-				PriaArg1 = D3DTA_TEXTURE;
-				PriaArg2 = D3DTA_DIFFUSE;
+				PricOp = RenderTextureOp_Modulate;
+				PricArg1 = RenderTextureArg_Texture;
+				PricArg2 = RenderTextureArg_Diffuse;
+				PriaOp = RenderTextureOp_Modulate;
+				PriaArg1 = RenderTextureArg_Texture;
+				PriaArg2 = RenderTextureArg_Diffuse;
 				break;
 			case ShaderClass::GRADIENT_ADD:
 				//Modulate Alpha
-				if(!(TextureOpCaps & D3DTEXOPCAPS_ADD))
-					PricOp = D3DTOP_MODULATE;
+				if(!(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)))
+					PricOp = RenderTextureOp_Modulate;
 				else
-					PricOp = D3DTOP_ADD;
-				PricArg1 = D3DTA_TEXTURE;
-				PricArg2 = D3DTA_DIFFUSE;
-				PriaOp = D3DTOP_MODULATE;
-				PriaArg1 = D3DTA_TEXTURE;
-				PriaArg2 = D3DTA_DIFFUSE;
+					PricOp = RenderTextureOp_Add;
+				PricArg1 = RenderTextureArg_Texture;
+				PricArg2 = RenderTextureArg_Diffuse;
+				PriaOp = RenderTextureOp_Modulate;
+				PriaArg1 = RenderTextureArg_Texture;
+				PriaArg2 = RenderTextureArg_Diffuse;
 				break;
 
 			// Bump map is a hack currently as we only have two stages in use!
 			case ShaderClass::GRADIENT_BUMPENVMAP:
-				if(TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAP)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BumpEnvMap))
 				{
-					PricOp=D3DTOP_BUMPENVMAP;
-					PricArg1=D3DTA_TEXTURE;
-					PricArg2=D3DTA_DIFFUSE;
-					PriaOp = D3DTOP_DISABLE;
-					PriaArg1 = D3DTA_TEXTURE;
-					PriaArg2 = D3DTA_CURRENT;
+					PricOp=RenderTextureOp_BumpEnvMap;
+					PricArg1=RenderTextureArg_Texture;
+					PricArg2=RenderTextureArg_Diffuse;
+					PriaOp = RenderTextureOp_Disable;
+					PriaArg1 = RenderTextureArg_Texture;
+					PriaArg2 = RenderTextureArg_Current;
 				} else {
-					PricOp = D3DTOP_SELECTARG1;
-					PricArg1 = D3DTA_DIFFUSE;
-					PricArg2 = D3DTA_DIFFUSE;
-					PriaOp = D3DTOP_SELECTARG1;
-					PriaArg1 = D3DTA_DIFFUSE;
-					PriaArg2 = D3DTA_DIFFUSE;
+					PricOp = RenderTextureOp_SelectArg1;
+					PricArg1 = RenderTextureArg_Diffuse;
+					PricArg2 = RenderTextureArg_Diffuse;
+					PriaOp = RenderTextureOp_SelectArg1;
+					PriaArg1 = RenderTextureArg_Diffuse;
+					PriaArg2 = RenderTextureArg_Diffuse;
 				}
 				break;
 
 			// Bump map is a hack currently as we only have two stages in use!
 			case ShaderClass::GRADIENT_BUMPENVMAPLUMINANCE:
-				if(TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAPLUMINANCE)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BumpEnvMapLuminance))
 				{
-					PricOp=D3DTOP_BUMPENVMAPLUMINANCE;
-					PricArg1=D3DTA_TEXTURE;
-					PricArg2=D3DTA_DIFFUSE;
-					PriaOp = D3DTOP_DISABLE;
-					PriaArg1 = D3DTA_TEXTURE;
-					PriaArg2 = D3DTA_CURRENT;
+					PricOp=RenderTextureOp_BumpEnvMapLuminance;
+					PricArg1=RenderTextureArg_Texture;
+					PricArg2=RenderTextureArg_Diffuse;
+					PriaOp = RenderTextureOp_Disable;
+					PriaArg1 = RenderTextureArg_Texture;
+					PriaArg2 = RenderTextureArg_Current;
 				} else {
-					PricOp = D3DTOP_SELECTARG1;
-					PricArg1 = D3DTA_DIFFUSE;
-					PricArg2 = D3DTA_DIFFUSE;
-					PriaOp = D3DTOP_SELECTARG1;
-					PriaArg1 = D3DTA_DIFFUSE;
-					PriaArg2 = D3DTA_DIFFUSE;
+					PricOp = RenderTextureOp_SelectArg1;
+					PricArg1 = RenderTextureArg_Diffuse;
+					PricArg2 = RenderTextureArg_Diffuse;
+					PriaOp = RenderTextureOp_SelectArg1;
+					PriaArg1 = RenderTextureArg_Diffuse;
+					PriaArg2 = RenderTextureArg_Diffuse;
 				}
 				break;
 
 			case ShaderClass::GRADIENT_MODULATE2X:
 				//Modulate Alpha
-				if(!(TextureOpCaps & D3DTOP_MODULATE2X))
-					PricOp = D3DTOP_MODULATE;
+				if(!Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate2X))
+					PricOp = RenderTextureOp_Modulate;
 				else
-					PricOp = D3DTOP_MODULATE2X;
-				PricArg1 = D3DTA_TEXTURE;
-				PricArg2 = D3DTA_DIFFUSE;
-				PriaOp = D3DTOP_MODULATE;
-				PriaArg1 = D3DTA_TEXTURE;
-				PriaArg2 = D3DTA_DIFFUSE;
+					PricOp = RenderTextureOp_Modulate2X;
+				PricArg1 = RenderTextureArg_Texture;
+				PricArg2 = RenderTextureArg_Diffuse;
+				PriaOp = RenderTextureOp_Modulate;
+				PriaArg1 = RenderTextureArg_Texture;
+				PriaArg2 = RenderTextureArg_Diffuse;
 				break;
 			}
 
@@ -641,29 +637,29 @@ void ShaderClass::Apply()
 			switch(Get_Primary_Gradient())
 			{
 			case ShaderClass::GRADIENT_DISABLE:
-				PricOp = D3DTOP_DISABLE;
-				PricArg1 = D3DTA_TEXTURE;
-				PricArg2 = D3DTA_CURRENT;
-				PriaOp = D3DTOP_DISABLE;
-				PriaArg1 = D3DTA_TEXTURE;
-				PriaArg2 = D3DTA_CURRENT;
+				PricOp = RenderTextureOp_Disable;
+				PricArg1 = RenderTextureArg_Texture;
+				PricArg2 = RenderTextureArg_Current;
+				PriaOp = RenderTextureOp_Disable;
+				PriaArg1 = RenderTextureArg_Texture;
+				PriaArg2 = RenderTextureArg_Current;
 				break;
 			default:
 			case ShaderClass::GRADIENT_MODULATE:
-				PricOp = D3DTOP_SELECTARG2;
-				PricArg1 = D3DTA_TEXTURE;
-				PricArg2 = D3DTA_DIFFUSE;
-				PriaOp = D3DTOP_SELECTARG2;
-				PriaArg1 = D3DTA_TEXTURE;
-				PriaArg2 = D3DTA_DIFFUSE;
+				PricOp = RenderTextureOp_SelectArg2;
+				PricArg1 = RenderTextureArg_Texture;
+				PricArg2 = RenderTextureArg_Diffuse;
+				PriaOp = RenderTextureOp_SelectArg2;
+				PriaArg1 = RenderTextureArg_Texture;
+				PriaArg2 = RenderTextureArg_Diffuse;
 				break;
 			case ShaderClass::GRADIENT_ADD:
-				PricOp = D3DTOP_SELECTARG2;
-				PricArg1 = D3DTA_TEXTURE;
-				PricArg2 = D3DTA_DIFFUSE;
-				PriaOp = D3DTOP_SELECTARG2;
-				PriaArg1 = D3DTA_TEXTURE;
-				PriaArg2 = D3DTA_DIFFUSE;
+				PricOp = RenderTextureOp_SelectArg2;
+				PricArg1 = RenderTextureArg_Texture;
+				PricArg2 = RenderTextureArg_Diffuse;
+				PriaOp = RenderTextureOp_SelectArg2;
+				PriaArg1 = RenderTextureArg_Texture;
+				PriaArg2 = RenderTextureArg_Diffuse;
 				break;
 			}
 		}
@@ -680,11 +676,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_DETAIL:
-				if(TextureOpCaps & D3DTEXOPCAPS_SELECTARG1)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_SelectArg1))
 				{
-					SeccOp = D3DTOP_SELECTARG1;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+					SeccOp = RenderTextureOp_SelectArg1;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: SELECTARG1"));
@@ -692,11 +688,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_SCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_MODULATE)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate))
 				{
-					SeccOp = D3DTOP_MODULATE;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+					SeccOp = RenderTextureOp_Modulate;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: MODULATE"));
@@ -704,15 +700,15 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_INVSCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_ADDSMOOTH)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSmooth))
 				{
-					SeccOp = D3DTOP_ADDSMOOTH;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
-				} else if(TextureOpCaps & D3DTEXOPCAPS_ADD) {
-					SeccOp = D3DTOP_ADD;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+					SeccOp = RenderTextureOp_AddSmooth;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
+				} else if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
+					SeccOp = RenderTextureOp_Add;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: ADDSMOOTH"));
@@ -720,11 +716,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_ADD:
-				if(TextureOpCaps & D3DTEXOPCAPS_ADD)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add))
 				{
-					SeccOp = D3DTOP_ADD;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+					SeccOp = RenderTextureOp_Add;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: ADD"));
@@ -732,11 +728,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_SUB:
-				if(TextureOpCaps & D3DTEXOPCAPS_SUBTRACT)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Subtract))
 				{
-					SeccOp = D3DTOP_SUBTRACT;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+					SeccOp = RenderTextureOp_Subtract;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: SUBTRACT"));
@@ -744,11 +740,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_SUBR:
-				if(TextureOpCaps & D3DTEXOPCAPS_SUBTRACT)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Subtract))
 				{
-					SeccOp = D3DTOP_SUBTRACT;
-					SeccArg1 = D3DTA_CURRENT;
-					SeccArg2 = D3DTA_TEXTURE;
+					SeccOp = RenderTextureOp_Subtract;
+					SeccArg1 = RenderTextureArg_Current;
+					SeccArg2 = RenderTextureArg_Texture;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: SUBTRACT"));
@@ -756,11 +752,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_BLEND:
-				if(TextureOpCaps & D3DTEXOPCAPS_BLENDTEXTUREALPHA)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BlendTextureAlpha))
 				{
-					SeccOp = D3DTOP_BLENDTEXTUREALPHA;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+					SeccOp = RenderTextureOp_BlendTextureAlpha;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: BLENDTEXTUREALPHA"));
@@ -768,11 +764,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_DETAILBLEND:
-				if(TextureOpCaps & D3DTEXOPCAPS_BLENDCURRENTALPHA)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BlendCurrentAlpha))
 				{
-					SeccOp = D3DTOP_BLENDCURRENTALPHA;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+					SeccOp = RenderTextureOp_BlendCurrentAlpha;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: BLENDCURRENTALPHA"));
@@ -780,46 +776,46 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_ADDSIGNED:
-				if (TextureOpCaps & D3DTEXOPCAPS_ADDSIGNED) {
-					SeccOp = D3DTOP_ADDSIGNED;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
-				}  else if (TextureOpCaps & D3DTEXOPCAPS_ADD) {
-					SeccOp = D3DTOP_ADD;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+				if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSigned)) {
+					SeccOp = RenderTextureOp_AddSigned;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
+				}  else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
+					SeccOp = RenderTextureOp_Add;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				} else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: ADDSIGNED"));
 				}
 				break;
 
 			case ShaderClass::DETAILCOLOR_ADDSIGNED2X:
-				if (TextureOpCaps & D3DTEXOPCAPS_ADDSIGNED2X) {
-					SeccOp = D3DTOP_ADDSIGNED2X;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
-				} else if (TextureOpCaps & D3DTEXOPCAPS_ADDSIGNED) {
-					SeccOp = D3DTOP_ADDSIGNED;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
-				}  else if (TextureOpCaps & D3DTEXOPCAPS_ADD) {
-					SeccOp = D3DTOP_ADD;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+				if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSigned2X)) {
+					SeccOp = RenderTextureOp_AddSigned2X;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
+				} else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSigned)) {
+					SeccOp = RenderTextureOp_AddSigned;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
+				}  else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
+					SeccOp = RenderTextureOp_Add;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				} else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: ADDSIGNED2X"));
 				}
 				break;
 
 			case ShaderClass::DETAILCOLOR_SCALE2X:
-				if(TextureOpCaps & D3DTEXOPCAPS_MODULATE2X) {
-					SeccOp = D3DTOP_MODULATE2X;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
-				} else if(TextureOpCaps & D3DTEXOPCAPS_MODULATE) {
-					SeccOp = D3DTOP_MODULATE;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate2X)) {
+					SeccOp = RenderTextureOp_Modulate2X;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
+				} else if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate)) {
+					SeccOp = RenderTextureOp_Modulate;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: MODULATE2X"));
@@ -827,14 +823,14 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_MODALPHAADDCOLOR:
-				if (DX8Wrapper::Get_Current_Caps()->Support_ModAlphaAddClr()) {
-					SeccOp = D3DTOP_MODULATEALPHA_ADDCOLOR;
-					SeccArg1 = D3DTA_CURRENT;
-					SeccArg2 = D3DTA_TEXTURE;
-				} else if (TextureOpCaps & D3DTEXOPCAPS_ADD) {
-					SeccOp = D3DTOP_ADD;
-					SeccArg1 = D3DTA_TEXTURE;
-					SeccArg2 = D3DTA_CURRENT;
+				if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_ModulateAlphaAddColor)) {
+					SeccOp = RenderTextureOp_ModulateAlphaAddColor;
+					SeccArg1 = RenderTextureArg_Current;
+					SeccArg2 = RenderTextureArg_Texture;
+				} else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
+					SeccOp = RenderTextureOp_Add;
+					SeccArg1 = RenderTextureArg_Texture;
+					SeccArg2 = RenderTextureArg_Current;
 				} else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: MODULATEALPHA_ADDCOLOR"));
 				}
@@ -848,11 +844,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILALPHA_DETAIL:
-				if(TextureOpCaps & D3DTEXOPCAPS_SELECTARG1)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_SelectArg1))
 				{
-					SecaOp = D3DTOP_SELECTARG1;
-					SecaArg1 = D3DTA_TEXTURE;
-					SecaArg2 = D3DTA_CURRENT;
+					SecaOp = RenderTextureOp_SelectArg1;
+					SecaArg1 = RenderTextureArg_Texture;
+					SecaArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: SELECTARG1"));
@@ -860,11 +856,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILALPHA_SCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_MODULATE)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate))
 				{
-					SecaOp = D3DTOP_MODULATE;
-					SecaArg1 = D3DTA_TEXTURE;
-					SecaArg2 = D3DTA_CURRENT;
+					SecaOp = RenderTextureOp_Modulate;
+					SecaArg1 = RenderTextureArg_Texture;
+					SecaArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: MODULATE"));
@@ -872,11 +868,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILALPHA_INVSCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_ADDSMOOTH)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSmooth))
 				{
-					SecaOp = D3DTOP_ADDSMOOTH;
-					SecaArg1 = D3DTA_TEXTURE;
-					SecaArg2 = D3DTA_CURRENT;
+					SecaOp = RenderTextureOp_AddSmooth;
+					SecaArg1 = RenderTextureArg_Texture;
+					SecaArg2 = RenderTextureArg_Current;
 				}
 				else {
 					SNAPSHOT_SAY(("Warning: Using unsupported texture op: ADDSMOOTH"));
@@ -885,12 +881,12 @@ void ShaderClass::Apply()
 			}
 
 			// if color is enabled and alpha is disabled set to pass alpha through
-			if ((SeccOp!=D3DTOP_DISABLE) && (SecaOp==D3DTOP_DISABLE)) {
-				SecaOp = D3DTOP_SELECTARG2;
-				SecaArg2 = D3DTA_CURRENT;
-			} else if ((SeccOp==D3DTOP_DISABLE) && (SecaOp!=D3DTOP_DISABLE)) {
-				SeccOp = D3DTOP_SELECTARG2;
-				SeccArg2 = D3DTA_CURRENT;
+			if ((SeccOp!=RenderTextureOp_Disable) && (SecaOp==RenderTextureOp_Disable)) {
+				SecaOp = RenderTextureOp_SelectArg2;
+				SecaArg2 = RenderTextureArg_Current;
+			} else if ((SeccOp==RenderTextureOp_Disable) && (SecaOp!=RenderTextureOp_Disable)) {
+				SeccOp = RenderTextureOp_SelectArg2;
+				SeccArg2 = RenderTextureArg_Current;
 			}
 		}
 	}
@@ -899,26 +895,26 @@ void ShaderClass::Apply()
 	if (diff & pri_mask) {
 		if (WW3D::Is_Coloring_Enabled())
 		{
-			PricArg2=PriaArg2=D3DTA_TFACTOR;
-			PricOp=PriaOp=D3DTOP_SELECTARG2;
+			PricArg2=PriaArg2=RenderTextureArg_TextureFactor;
+			PricOp=PriaOp=RenderTextureOp_SelectArg2;
 		}
 
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_COLOROP,PricOp);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_COLORARG1,PricArg1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_COLORARG2,PricArg2);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_ALPHAOP,PriaOp);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_ALPHAARG1,PriaArg1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0,D3DTSS_ALPHAARG2,PriaArg2);
+		Renderer::Set_Texture_Color_Operation(0, PricOp);
+		Renderer::Set_Texture_Color_Argument(0, 1, PricArg1);
+		Renderer::Set_Texture_Color_Argument(0, 2, PricArg2);
+		Renderer::Set_Texture_Alpha_Operation(0, PriaOp);
+		Renderer::Set_Texture_Alpha_Argument(0, 1, PriaArg1);
+		Renderer::Set_Texture_Alpha_Argument(0, 2, PriaArg2);
 		diff &= ~(ShaderClass::MASK_PRIGRADIENT);
 	}
 
 	if (diff & sec_mask) {
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,D3DTSS_COLOROP,SeccOp);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,D3DTSS_COLORARG1,SeccArg1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,D3DTSS_COLORARG2,SeccArg2);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,D3DTSS_ALPHAOP,SecaOp);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,D3DTSS_ALPHAARG1,SecaArg1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,D3DTSS_ALPHAARG2,SecaArg2);
+		Renderer::Set_Texture_Color_Operation(1, SeccOp);
+		Renderer::Set_Texture_Color_Argument(1, 1, SeccArg1);
+		Renderer::Set_Texture_Color_Argument(1, 2, SeccArg2);
+		Renderer::Set_Texture_Alpha_Operation(1, SecaOp);
+		Renderer::Set_Texture_Alpha_Argument(1, 1, SecaArg1);
+		Renderer::Set_Texture_Alpha_Argument(1, 2, SecaArg2);
 		diff &= ~(ShaderClass::MASK_POSTDETAILCOLORFUNC);
 		diff &= ~(ShaderClass::MASK_POSTDETAILALPHAFUNC);
 		diff &= ~(ShaderClass::MASK_TEXTURING);
@@ -927,13 +923,13 @@ void ShaderClass::Apply()
 	if(!diff)
 		return;
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SPECULARENABLE,BOOL(Get_Secondary_Gradient()));
+	Renderer::Set_Specular_Enable(BOOL(Get_Secondary_Gradient()));
 
 	// DEPTH COMPARE FUNCTION
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC,D3DCMPFUNC(int(Get_Depth_Compare())+1));
+	Renderer::Set_Depth_Compare(static_cast<RenderCompare>(Get_Depth_Compare()));
 
 	// DEPTH MASK
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE,BOOL(Get_Depth_Mask()));
+	Renderer::Set_Depth_Write_Enable(BOOL(Get_Depth_Mask()));
 
 	// DITHERING
 //	DX8Wrapper::Set_DX8_Render_State(D3DRS_DITHERENABLE,BOOL(Get_Dither_Mask()));
@@ -943,20 +939,20 @@ void ShaderClass::Apply()
 	// TheSuperHackers @feature Tria Backface-tint pass culls FRONT faces so only the
 	// normally-hidden back faces draw (the caller sets up the flat colour around it).
 	if (_ForceBackfaceTint) {
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_CCW);
+		Renderer::Set_Cull_Mode(RenderCull_CCW);
 	} else {
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, (_ForceDoubleSided || !Get_Cull_Mode()) ? D3DCULL_NONE : _PolygonCullMode);
+		Renderer::Set_Cull_Mode((_ForceDoubleSided || !Get_Cull_Mode()) ? RenderCull_None : _PolygonCullMode);
 	}
 
 	// NPATCHES
 	if (diff&ShaderClass::MASK_NPATCHENABLE) {
 		float level=1.0f;
 		if (Get_NPatch_Enable()) level=float(WW3D::Get_NPatches_Level());
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_PATCHSEGMENTS,std::bit_cast<DWORD>(level));
+		Renderer::Set_Patch_Segments(level);
 	}
 
 	// Enable/disable alpha test
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE,BOOL(Get_Alpha_Test()) && !suppressAlphaTest);
+	Renderer::Set_Alpha_Test_Enable(BOOL(Get_Alpha_Test()) && !suppressAlphaTest);
 
 	// Enable/disable stencil test
 	// Not supported yet
@@ -967,9 +963,9 @@ void ShaderClass::Apply()
 void ShaderClass::Invert_Backface_Culling(bool onoff)
 {
 	if (onoff == true) {
-		_PolygonCullMode = D3DCULL_CCW;
+		_PolygonCullMode = RenderCull_CCW;
 	} else {
-		_PolygonCullMode = D3DCULL_CW;
+		_PolygonCullMode = RenderCull_CW;
 	}
 	Invalidate();
 }
@@ -1025,7 +1021,7 @@ int ShaderClass::Guess_Sort_Level() const
 
 bool ShaderClass::Is_Backface_Culling_Inverted()
 {
-	return (_PolygonCullMode == D3DCULL_CCW);
+	return (_PolygonCullMode == RenderCull_CCW);
 }
 
 // TheSuperHackers @feature xezon 17/04/2026 Global alpha blending override for previewing texture transparency.

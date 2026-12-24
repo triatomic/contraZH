@@ -37,8 +37,8 @@ DXT2-DXT4, uncompressed DDS and newer DX10/BC7 formats are unsupported.
 3,136 tile slots before gaps from packing texture classes. Source-tile storage rises from 1,024 to 4,096.
 * WorldBuilder reports texture usage against the atlas slot count. High-resolution textures use
 more slots, and a full atlas uses about four times the texture memory of the previous limit.
-* Requires support for 4096-pixel textures. Use matching D3D9 game and WorldBuilder builds for maps
-that exceed the old capacity. D3D8 builds keep the old limits.
+* Requires support for 4096-pixel textures. Use matching game and WorldBuilder builds for maps
+that exceed the old capacity.
 * Saved cliff texture coordinates keep their existing scale, so maps with adjusted cliffs render
 and edit consistently with either atlas size.
 

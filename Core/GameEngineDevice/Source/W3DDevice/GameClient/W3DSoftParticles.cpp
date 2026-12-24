@@ -37,6 +37,7 @@
 #include "GameClient/CycloneShader.h"
 #include "W3DDevice/GameClient/Module/W3DLaserDraw.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/dx8caps.h"
 #include "WW3D2/formconv.h"
 #include "WW3D2/shader.h"
@@ -279,7 +280,7 @@ void W3DSoftParticles::beginPass(RenderInfoClass &rinfo)
 
 	// Apply defers the view to the next state flush, so it is read from the camera, not the device.
 	m_view = To_D3DMATRIX(rinfo.Camera.Get_View_Matrix());
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, m_projection);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, m_projection);
 
 	float det;
 	Invert_D3DMATRIX(m_toWorld, &det, m_view);
@@ -374,7 +375,6 @@ static void Load_Pixel_Shader(const char *path, DWORD &shader)
 	}
 }
 
-#if defined(BUILD_WITH_D3D9)
 static void Load_Mesh_Vertex_Shader(const char *path, DWORD &shader)
 {
 	// The draw keeps its fixed-function vertex format bound, so the declaration only has to be valid.
@@ -389,17 +389,14 @@ static void Load_Mesh_Vertex_Shader(const char *path, DWORD &shader)
 		shader = 0;
 	}
 }
-#endif
 
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DSoftParticles::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (caps != nullptr && caps->Get_Pixel_Shader_Major_Version() >= 2)
+		if (Renderer::Supports_Pixel_Shader_Model(2))
 		{
 			Load_Pixel_Shader("shaders\\softparticledepth.pso", m_depthShader);
 			Load_Pixel_Shader("shaders\\softparticleheight.pso", m_heightShader);
@@ -454,12 +451,12 @@ Bool W3DSoftParticles::loadShaders()
 			{
 				Load_Pixel_Shader("shaders\\heatsmudge.pso", m_smudgeShader);
 			}
-			if (TornadoShaderMode != 0 && caps->Get_Vertex_Shader_Major_Version() >= 2)
+			if (TornadoShaderMode != 0 && Renderer::Supports_Vertex_Shader_Model(2))
 			{
 				Load_Mesh_Vertex_Shader("shaders\\tornado.vso", m_tornadoVertexShader);
 				Load_Pixel_Shader("shaders\\tornado.pso", m_tornadoPixelShader);
 			}
-			if (CycloneShaderMode != 0 && caps->Get_Vertex_Shader_Major_Version() >= 3 && caps->Get_Pixel_Shader_Major_Version() >= 3)
+			if (CycloneShaderMode != 0 && Renderer::Supports_Vertex_Shader_Model(3) && Renderer::Supports_Pixel_Shader_Model(3))
 			{
 				Load_Mesh_Vertex_Shader("shaders\\cyclone.vso", m_cycloneVertexShader);
 				Load_Pixel_Shader("shaders\\cyclone.pso", m_cyclonePixelShader);
@@ -477,9 +474,6 @@ Bool W3DSoftParticles::loadShaders()
 	}
 	return m_depthShader != 0 || m_heightShader != 0 || m_flameShader != 0 || m_electricShaders[ELECTRIC_STYLE_CLASSIC].plain != 0 || m_laserShader != 0 ||
 		m_cryoShader != 0 || m_cryoBeamShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 static UnsignedInt Hash_Lattice(Int x, Int y, Int seed)
@@ -515,14 +509,13 @@ static Real Value_Noise(Int x, Int y, Int cells, Int seed)
 // Three unrelated noise fields, one per colour channel, two octaves each.
 void W3DSoftParticles::createNoise()
 {
-#if defined(BUILD_WITH_D3D9)
-	m_noise = DX8Wrapper::_Create_DX8_Texture(NOISE_SIZE, NOISE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	m_noise = Renderer::Create_Managed_Texture(NOISE_SIZE, NOISE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
 	if (m_noise == nullptr)
 	{
 		return;
 	}
 
-	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(m_noise);
+	IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(m_noise);
 	D3DLOCKED_RECT locked;
 	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 	{
@@ -547,21 +540,19 @@ void W3DSoftParticles::createNoise()
 	}
 
 	lockable->UnlockRect(0);
-	DX8Wrapper::_Upload_Lockable_Texture(m_noise);
-#endif
+	Renderer::Upload_Lockable_Texture(m_noise);
 }
 
 // Each texel sums four bytes of one random sequence, so the grain bunches about middle grey as film's does.
 void W3DSoftParticles::createGrain()
 {
-#if defined(BUILD_WITH_D3D9)
-	m_grain = DX8Wrapper::_Create_DX8_Texture(GRAIN_SIZE, GRAIN_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	m_grain = Renderer::Create_Managed_Texture(GRAIN_SIZE, GRAIN_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
 	if (m_grain == nullptr)
 	{
 		return;
 	}
 
-	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(m_grain);
+	IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(m_grain);
 	D3DLOCKED_RECT locked;
 	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 	{
@@ -588,8 +579,7 @@ void W3DSoftParticles::createGrain()
 	}
 
 	lockable->UnlockRect(0);
-	DX8Wrapper::_Upload_Lockable_Texture(m_grain);
-#endif
+	Renderer::Upload_Lockable_Texture(m_grain);
 }
 
 struct BoltTexel
@@ -664,14 +654,13 @@ static void Draw_Bolt(BoltTexel *texels, const Vector2 *points, Int segments, Bo
 // Forked lightning that tiles, one BoltTexel value per colour channel.
 void W3DSoftParticles::createBolts()
 {
-#if defined(BUILD_WITH_D3D9)
-	m_bolts = DX8Wrapper::_Create_DX8_Texture(BOLT_SIZE, BOLT_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	m_bolts = Renderer::Create_Managed_Texture(BOLT_SIZE, BOLT_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
 	if (m_bolts == nullptr)
 	{
 		return;
 	}
 
-	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(m_bolts);
+	IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(m_bolts);
 	D3DLOCKED_RECT locked;
 	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 	{
@@ -725,8 +714,7 @@ void W3DSoftParticles::createBolts()
 	}
 
 	lockable->UnlockRect(0);
-	DX8Wrapper::_Upload_Lockable_Texture(m_bolts);
-#endif
+	Renderer::Upload_Lockable_Texture(m_bolts);
 }
 
 // Camera space to clip space, then to a texture of the given size, at c0 to c3. Returns the mapping at c3.
@@ -738,10 +726,10 @@ Vector4 W3DSoftParticles::setClipConstants(Real width, Real height)
 	const Vector4 clipW(p.m[0][3], p.m[1][3], p.m[2][3], p.m[3][3]);
 	const Vector4 screenMap = W3DShaderManager::getClipToTargetMapping(width, height);
 
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, &clipX, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(1, &clipY, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(2, &clipW, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(3, &screenMap, 1);
+	Renderer::Set_Pixel_Shader_Constant(0, &clipX, 1);
+	Renderer::Set_Pixel_Shader_Constant(1, &clipY, 1);
+	Renderer::Set_Pixel_Shader_Constant(2, &clipW, 1);
+	Renderer::Set_Pixel_Shader_Constant(3, &screenMap, 1);
 	return screenMap;
 }
 
@@ -752,16 +740,15 @@ void W3DSoftParticles::setWorldConstants(Int firstRegister)
 	const Vector4 worldX(w.m[0][0], w.m[1][0], w.m[2][0], w.m[3][0]);
 	const Vector4 worldY(w.m[0][1], w.m[1][1], w.m[2][1], w.m[3][1]);
 	const Vector4 worldZ(w.m[0][2], w.m[1][2], w.m[2][2], w.m[3][2]);
-	DX8Wrapper::Set_Pixel_Shader_Constant(firstRegister, &worldX, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(firstRegister + 1, &worldY, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(firstRegister + 2, &worldZ, 1);
+	Renderer::Set_Pixel_Shader_Constant(firstRegister, &worldX, 1);
+	Renderer::Set_Pixel_Shader_Constant(firstRegister + 1, &worldY, 1);
+	Renderer::Set_Pixel_Shader_Constant(firstRegister + 2, &worldZ, 1);
 }
 
 // Only while the scene's depth is the bound one, which leaves out reflections and shadow maps.
 // It stays bound as the depth buffer, which INTZ allows while depth writes are off.
 IDirect3DTexture8 *W3DSoftParticles::peekReadableSceneDepth()
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (depthTexture == nullptr || SoftParticleMode != SOFT_PARTICLES_AUTO)
 	{
@@ -771,7 +758,7 @@ IDirect3DTexture8 *W3DSoftParticles::peekReadableSceneDepth()
 	IDirect3DSurface8 *bound = RenderThreadClass::Peek_Depth_Surface();
 	if (bound == nullptr)
 	{
-		if (FAILED(DX8Wrapper::_Get_D3D_Device8()->GetDepthStencilSurface(&bound)) || bound == nullptr)
+		if (FAILED(Renderer::Get_Depth_Surface_Raw(&bound)) || bound == nullptr)
 		{
 			return nullptr;
 		}
@@ -779,19 +766,15 @@ IDirect3DTexture8 *W3DSoftParticles::peekReadableSceneDepth()
 	}
 	const Bool sceneDepth = (bound == DX8Wrapper::Peek_Scene_Depth_Surface());
 
-	if (!sceneDepth || DX8Wrapper::Get_Device_Render_State(D3DRS_ZWRITEENABLE) != FALSE)
+	if (!sceneDepth || Renderer::Get_Sent_Render_State(D3DRS_ZWRITEENABLE) != FALSE)
 	{
 		return nullptr;
 	}
 	return depthTexture;
-#else
-	return nullptr;
-#endif
 }
 
 Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = (shader != 0) ? peekReadableSceneDepth() : nullptr;
 	if (depthTexture == nullptr)
 	{
@@ -802,21 +785,16 @@ Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
 	const Vector4 linearize(p.m[3][2], p.m[3][3], p.m[2][3], p.m[2][2]);
 
 	setClipConstants((Real)DX8Wrapper::Get_Scene_Depth_Width(), (Real)DX8Wrapper::Get_Scene_Depth_Height());
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &linearize, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &linearize, 1);
 
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, depthTexture);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MINFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_Pixel_Shader(shader);
+	Renderer::Bind_Texture_Raw(SOFT_STAGE, depthTexture);
+	Renderer::Set_Texture_Min_Mag_Filter(SOFT_STAGE, RenderTextureFilter_Point, RenderTextureFilter_Point);
+	Renderer::Set_Pixel_Shader(shader);
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 Bool W3DSoftParticles::bindTerrainHeight(DWORD shader)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (shader == 0 || TheWaterRenderObj == nullptr)
 	{
 		return FALSE;
@@ -832,18 +810,14 @@ Bool W3DSoftParticles::bindTerrainHeight(DWORD shader)
 
 	// Camera space back to world, where the terrain heights are.
 	setWorldConstants(0);
-	DX8Wrapper::Set_Pixel_Shader_Constant(3, &heightMap, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &heightDecode, 1);
+	Renderer::Set_Pixel_Shader_Constant(3, &heightMap, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &heightDecode, 1);
 
 	// Filtering each byte on its own still blends the heights linearly.
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, heightTexture->Peek_D3D_Texture());
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_Pixel_Shader(shader);
+	Renderer::Bind_Texture_Raw(SOFT_STAGE, heightTexture->Peek_D3D_Texture());
+	Renderer::Set_Texture_Min_Mag_Filter(SOFT_STAGE, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
+	Renderer::Set_Pixel_Shader(shader);
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // The shaders scroll this times 1, 1.3 or 1.4, all whole tiles at 10, so the wrap is seamless for any rate.
@@ -854,12 +828,9 @@ static Real Noise_Rise(Real tilesPerSecond)
 
 static void Bind_Tiling(Int stage, IDirect3DTexture8 *texture)
 {
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(stage, texture);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Bind_Texture_Raw(stage, texture);
+	Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
+	Renderer::Set_Texture_Sample_Filter(stage, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
 }
 
 static void Bind_Noise(IDirect3DTexture8 *noise)
@@ -872,12 +843,11 @@ static void Bind_Camera_Position()
 {
 	D3DMATRIX identity;
 	Set_D3DMATRIX_Identity(identity);
-	DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + SOFT_STAGE), identity);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT3);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Legacy_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + SOFT_STAGE), identity);
+	Renderer::Set_Texture_Coord_Source(SOFT_STAGE, RenderTexcoordSource_CameraSpacePosition);
+	Renderer::Set_Texture_Transform_Count(SOFT_STAGE, 3);
+	Renderer::Set_Texture_Mip_Filter(SOFT_STAGE, RenderTextureFilter_None);
+	Renderer::Set_Texture_Address_Mode(SOFT_STAGE, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 }
 
 // World units across a noise tile, as the scale from world units to tiles.
@@ -912,9 +882,9 @@ void W3DSoftParticles::bindFlame(const FlameShaderTuning &tuning, Bool beam, Boo
 	const Vector4 flame(Noise_Rise(tuning.rise), tuning.warp, Noise_Scale(tuning.noiseSize), tuning.heat);
 	const Vector4 shape(tuning.flicker, tuning.breakup, Default_Camera_Distance(), 0.0f);
 	const Vector4 clamp = Warp_Clamp(beam, mesh);
-	DX8Wrapper::Set_Pixel_Shader_Constant(6, &flame, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(10, &shape, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(11, &clamp, 1);
+	Renderer::Set_Pixel_Shader_Constant(6, &flame, 1);
+	Renderer::Set_Pixel_Shader_Constant(10, &shape, 1);
+	Renderer::Set_Pixel_Shader_Constant(11, &clamp, 1);
 	setWorldConstants(7);
 	Bind_Noise(m_noise);
 }
@@ -939,10 +909,10 @@ void W3DSoftParticles::bindElectric(const BeamShaderTuning &tuning, Bool beam, B
 	const Vector4 shape(tuning.electricFlicker, tuning.electricArcSharpness, tuning.electricArcs * 0.5f, Default_Camera_Distance());
 	const Vector4 clamp = Warp_Clamp(beam, mesh);
 	const Vector4 strobe(1.0f - 0.5f * tuning.electricFlicker, (Real)(crackles - jump), 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(6, &electric, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(7, &shape, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(8, &clamp, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(9, &strobe, 1);
+	Renderer::Set_Pixel_Shader_Constant(6, &electric, 1);
+	Renderer::Set_Pixel_Shader_Constant(7, &shape, 1);
+	Renderer::Set_Pixel_Shader_Constant(8, &clamp, 1);
+	Renderer::Set_Pixel_Shader_Constant(9, &strobe, 1);
 	Bind_Noise(m_noise);
 	if (m_bolts != nullptr)
 	{
@@ -958,13 +928,13 @@ void W3DSoftParticles::bindLaser(const BeamShaderTuning &tuning)
 
 	const Vector4 laser(pulse.X, pulse.Y, -3.0f / (coreWidth * coreWidth), tuning.laserCore);
 	const Vector4 shape(waver, pulse.Z, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(6, &laser, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(7, &shape, 1);
+	Renderer::Set_Pixel_Shader_Constant(6, &laser, 1);
+	Renderer::Set_Pixel_Shader_Constant(7, &shape, 1);
 	Bind_Noise(m_noise);
 
 	// The beam coordinates are the second uv set, and reach the pixel shader as TEXCOORD2.
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_TEXCOORDINDEX, 1);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	Renderer::Set_Texture_Coord_Source(NOISE_STAGE, RenderTexcoordSource_MeshUV, 1);
+	Renderer::Set_Texture_Transform_Count(NOISE_STAGE, 0);
 }
 
 // A beam's frost bands drift CryoFrostSpeed world units a second. A sprite's glints twinkle about CryoGlintRate times a second.
@@ -974,7 +944,7 @@ void W3DSoftParticles::bindCryo(const BeamShaderTuning &tuning, Bool beam)
 	const Real strength = W3DLaserDrawModuleData::getIceTint(tuning, tint);
 	const Vector4 ice(tint.red, tint.green, tint.blue, strength);
 	const Real shards = max(tuning.cryoShards, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(8, &ice, 1);
+	Renderer::Set_Pixel_Shader_Constant(8, &ice, 1);
 	Bind_Noise(m_noise);
 
 	if (beam)
@@ -984,12 +954,12 @@ void W3DSoftParticles::bindCryo(const BeamShaderTuning &tuning, Bool beam)
 		const Real toothScale = Noise_Scale(tuning.cryoShardSize);
 		const Vector4 cryo(Noise_Rise(tuning.cryoFrostSpeed * frostScale), frostScale, -3.0f / (coreWidth * coreWidth), tuning.cryoCore);
 		const Vector4 shape(tuning.cryoFrost, shards * 2.0f, toothScale, toothScale * 0.3f);
-		DX8Wrapper::Set_Pixel_Shader_Constant(6, &cryo, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(7, &shape, 1);
+		Renderer::Set_Pixel_Shader_Constant(6, &cryo, 1);
+		Renderer::Set_Pixel_Shader_Constant(7, &shape, 1);
 
 		// The beam coordinates are the second uv set, and reach the pixel shader as TEXCOORD2.
-		DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_TEXCOORDINDEX, 1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+		Renderer::Set_Texture_Coord_Source(NOISE_STAGE, RenderTexcoordSource_MeshUV, 1);
+		Renderer::Set_Texture_Transform_Count(NOISE_STAGE, 0);
 		return;
 	}
 
@@ -1004,9 +974,9 @@ void W3DSoftParticles::bindCryo(const BeamShaderTuning &tuning, Bool beam)
 	const Vector4 cryo(-m_view.m[3][0], -m_view.m[3][1], shardScale, shardScale * 2.7f);
 	const Vector4 shape(glintScale, glintScale * 1.7f, twinkle, twinkle * 1.3f);
 	const Vector4 glint((tint.red * 0.3f + 0.7f) * glints, (tint.green * 0.3f + 0.7f) * glints, (tint.blue * 0.3f + 0.7f) * glints, shards);
-	DX8Wrapper::Set_Pixel_Shader_Constant(6, &cryo, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(7, &shape, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(9, &glint, 1);
+	Renderer::Set_Pixel_Shader_Constant(6, &cryo, 1);
+	Renderer::Set_Pixel_Shader_Constant(7, &shape, 1);
+	Renderer::Set_Pixel_Shader_Constant(9, &glint, 1);
 }
 
 IDirect3DTexture8 *W3DSoftParticles::getLaserPulse(const BeamShaderTuning *pulses, Vector4 &pulse)
@@ -1038,27 +1008,23 @@ Bool W3DSoftParticles::beginHaze()
 
 void W3DSoftParticles::bindSceneCopy()
 {
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(SCENE_STAGE, m_sceneCopy);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SCENE_STAGE, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SCENE_STAGE, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SCENE_STAGE, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SCENE_STAGE, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SCENE_STAGE, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Bind_Texture_Raw(SCENE_STAGE, m_sceneCopy);
+	Renderer::Set_Texture_Address_Mode(SCENE_STAGE, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+	Renderer::Set_Texture_Sample_Filter(SCENE_STAGE, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
 }
 
 // The flame's shader tells the mask whether alpha counts. Fog is off because the scene copy already carries it.
 Bool W3DSoftParticles::bindHaze(const ShaderClass &shader, const FlameShaderTuning &tuning)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_hazeShader == 0 || m_noise == nullptr || m_sceneCopy == nullptr)
 	{
 		return FALSE;
 	}
 
-	DX8Wrapper::Set_Texture(SOFT_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(NOISE_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(SCENE_STAGE, nullptr);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Texture(SOFT_STAGE, nullptr);
+	Renderer::Set_Texture(NOISE_STAGE, nullptr);
+	Renderer::Set_Texture(SCENE_STAGE, nullptr);
+	Renderer::Apply_Render_State_Changes();
 
 	D3DSURFACE_DESC desc;
 	m_sceneCopy->GetLevelDesc(0, &desc);
@@ -1068,26 +1034,22 @@ Bool W3DSoftParticles::bindHaze(const ShaderClass &shader, const FlameShaderTuni
 	// A world unit at unit depth, in scene uv. The shader divides by the sprite's depth.
 	const Real bend = tuning.hazeBend * fabs(m_projection.m[0][0] * screenMap.X);
 	const Vector4 haze(Noise_Rise(tuning.hazeRise), bend, Noise_Scale(tuning.hazeNoiseSize), tuning.hazeMask);
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &haze, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &haze, 1);
 
 	const Bool addsColor = shader.Get_Src_Blend_Func() == ShaderClass::SRCBLEND_ONE;
 	const Vector4 params(0.0f, addsColor ? 1.0f : 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(5, &params, 1);
+	Renderer::Set_Pixel_Shader_Constant(5, &params, 1);
 
 	Bind_Noise(m_noise);
 	bindSceneCopy();
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+	Renderer::Set_Fog_Enable(false);
 	Bind_Camera_Position();
-	DX8Wrapper::Set_Pixel_Shader(m_hazeShader);
+	Renderer::Set_Pixel_Shader(m_hazeShader);
 	m_bound = EFFECT_HAZE;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 bool W3DSoftParticles::Can_Disrupt()
@@ -1109,7 +1071,6 @@ void W3DSoftParticles::endDisruption()
 // Blend, alpha test, depth write and fog are overridden as the haze does, and End puts them back the same way.
 Bool W3DSoftParticles::bindDisruption(const ShaderClass &shader, const DisruptionShaderInfo &info)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_disrupting || m_sceneCopy == nullptr || info.shape < 0 || info.shape > DisruptionShaderInfo::SHAPE_BEAM)
 	{
 		return FALSE;
@@ -1119,11 +1080,10 @@ Bool W3DSoftParticles::bindDisruption(const ShaderClass &shader, const Disruptio
 	info.resolveTuning(tuning);
 
 	// The rings start at the draw's own origin, so its transforms are read before anything here changes state.
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	D3DMATRIX world;
 	D3DMATRIX view;
-	device->GetTransform(D3DTS_WORLD, &world);
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Transform_Raw(RenderTransform_World, world);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
 	const D3DMATRIX worldView = world * view;
 	Vector4 center(worldView.m[3][0], worldView.m[3][1], worldView.m[3][2], 0.0f);
 
@@ -1136,10 +1096,10 @@ Bool W3DSoftParticles::bindDisruption(const ShaderClass &shader, const Disruptio
 		center.Z = placed->X * view.m[0][2] + placed->Y * view.m[1][2] + placed->Z * view.m[2][2] + view.m[3][2];
 	}
 
-	DX8Wrapper::Set_Texture(SOFT_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(NOISE_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(SCENE_STAGE, nullptr);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Texture(SOFT_STAGE, nullptr);
+	Renderer::Set_Texture(NOISE_STAGE, nullptr);
+	Renderer::Set_Texture(SCENE_STAGE, nullptr);
+	Renderer::Apply_Render_State_Changes();
 
 	D3DSURFACE_DESC desc;
 	m_sceneCopy->GetLevelDesc(0, &desc);
@@ -1165,54 +1125,49 @@ Bool W3DSoftParticles::bindDisruption(const ShaderClass &shader, const Disruptio
 	// A world unit at unit depth, in scene uv. The shader divides by the shape's depth.
 	const Vector4 bend(fabs(m_projection.m[0][0] * screenMap.X), fabs(m_projection.m[1][1] * screenMap.Y), 1.0f + tuning.chroma, 1.0f - tuning.chroma);
 
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &rings, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(5, &params, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(6, &wobble, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(10, &glitch, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(11, &bend, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(12, &center, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &rings, 1);
+	Renderer::Set_Pixel_Shader_Constant(5, &params, 1);
+	Renderer::Set_Pixel_Shader_Constant(6, &wobble, 1);
+	Renderer::Set_Pixel_Shader_Constant(10, &glitch, 1);
+	Renderer::Set_Pixel_Shader_Constant(11, &bend, 1);
+	Renderer::Set_Pixel_Shader_Constant(12, &center, 1);
 
 	Bind_Noise(m_noise);
 	bindSceneCopy();
 
 	// Texture coordinates arrive packed by textured stage, so the later ones keep their places only with stage 1 filled.
-	device->SetTexture(SOFT_STAGE, m_noise);
+	Renderer::Bind_Texture_Raw(SOFT_STAGE, m_noise);
 
 	const Bool beam = info.shape == DisruptionShaderInfo::SHAPE_BEAM;
 	if (beam)
 	{
 		// The beam coordinates are the second uv set, and reach the pixel shader as TEXCOORD2.
-		DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_TEXCOORDINDEX, 1);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+		Renderer::Set_Texture_Coord_Source(NOISE_STAGE, RenderTexcoordSource_MeshUV, 1);
+		Renderer::Set_Texture_Transform_Count(NOISE_STAGE, 0);
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Depth_Write_Enable(false);
+	Renderer::Set_Fog_Enable(false);
 	Bind_Camera_Position();
-	DX8Wrapper::Set_Pixel_Shader(m_disruptionShaders[info.shape]);
+	Renderer::Set_Pixel_Shader(m_disruptionShaders[info.shape]);
 	m_bound = beam ? (EFFECT_DISRUPT | EFFECT_BEAM) : EFFECT_DISRUPT;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // Only the area the heat sprites cover is copied, which is all their shader reads.
 Bool W3DSoftParticles::beginSmudges(const Vector4 &clipArea)
 {
 	m_smudging = FALSE;
-#if defined(BUILD_WITH_D3D9)
 	if (!smudgeEnabled())
 	{
 		return FALSE;
 	}
 
 	IDirect3DSurface8 *target = nullptr;
-	if (FAILED(DX8Wrapper::_Get_D3D_Device8()->GetRenderTarget(0, &target)))
+	if (FAILED(Renderer::Get_Render_Target_Raw(&target)))
 	{
 		return FALSE;
 	}
@@ -1221,7 +1176,7 @@ Bool W3DSoftParticles::beginSmudges(const Vector4 &clipArea)
 	target->Release();
 
 	D3DVIEWPORT8 viewport;
-	DX8Wrapper::Get_Viewport(viewport);
+	Renderer::Get_Viewport_Raw(viewport);
 	const Vector4 map = W3DShaderManager::getClipToTargetMapping((Real)desc.Width, (Real)desc.Height);
 
 	// The mapping lands on texel centres, and clip y runs up where the target's runs down.
@@ -1250,9 +1205,6 @@ Bool W3DSoftParticles::beginSmudges(const Vector4 &clipArea)
 	m_smudgeBounds[2] = (area.right - 0.5f) / desc.Width;
 	m_smudgeBounds[3] = (area.bottom - 0.5f) / desc.Height;
 	m_smudging = TRUE;
-#else
-	(void)clipArea;
-#endif
 	return m_smudging;
 }
 
@@ -1264,15 +1216,14 @@ void W3DSoftParticles::endSmudges()
 // Blend, alpha test, depth write and fog are overridden as the haze does, and End puts them back the same way.
 Bool W3DSoftParticles::bindSmudge()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_smudging || m_smudgeShader == 0 || m_sceneCopy == nullptr)
 	{
 		return FALSE;
 	}
 
-	DX8Wrapper::Set_Texture(SOFT_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(SCENE_STAGE, nullptr);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Texture(SOFT_STAGE, nullptr);
+	Renderer::Set_Texture(SCENE_STAGE, nullptr);
+	Renderer::Apply_Render_State_Changes();
 
 	D3DSURFACE_DESC desc;
 	m_sceneCopy->GetLevelDesc(0, &desc);
@@ -1284,28 +1235,24 @@ Bool W3DSoftParticles::bindSmudge()
 
 	// Retail read the copy half a texel off the texel centres, which is the slight blur a smudge has.
 	const Vector4 lookup(screenMap.X, screenMap.Y, screenMap.Z - 0.5f / desc.Width, screenMap.W - 0.5f / desc.Height);
-	DX8Wrapper::Set_Pixel_Shader_Constant(3, &lookup, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &bend, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(5, &bounds, 1);
+	Renderer::Set_Pixel_Shader_Constant(3, &lookup, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &bend, 1);
+	Renderer::Set_Pixel_Shader_Constant(5, &bounds, 1);
 
 	bindSceneCopy();
 
 	// Texture coordinates arrive packed by textured stage, so the camera position reaches TEXCOORD1 only with stage 1 filled.
-	DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, m_noise);
+	Renderer::Bind_Texture_Raw(SOFT_STAGE, m_noise);
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Depth_Write_Enable(false);
+	Renderer::Set_Fog_Enable(false);
 	Bind_Camera_Position();
-	DX8Wrapper::Set_Pixel_Shader(m_smudgeShader);
+	Renderer::Set_Pixel_Shader(m_smudgeShader);
 	m_bound = EFFECT_SMUDGE;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // The funnel's lobes, bulges and writhing repeat by this many world units of height, however tall the model.
@@ -1335,13 +1282,12 @@ static Real Cycle_Phase(Real timesPerSecond)
 	return (Real)(turns - floor(turns));
 }
 
-#if defined(BUILD_WITH_D3D9)
 // The bound transforms, and from them the vertex constants 0 to 6, which are the view projection's columns and the world's rows.
 static void Get_Mesh_Transforms(D3DMATRIX &world, D3DMATRIX &view, D3DMATRIX &projection, Vector4 *constants)
 {
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_WORLD, world);
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_WORLD, world);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 
 	for (Int column = 0; column < 4; column++)
 	{
@@ -1356,11 +1302,9 @@ static void Get_Mesh_Transforms(D3DMATRIX &world, D3DMATRIX &view, D3DMATRIX &pr
 		constants[4 + axis].Set(world.m[0][axis], world.m[1][axis], world.m[2][axis], world.m[3][axis]);
 	}
 }
-#endif
 
 Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (draw.tuning == nullptr || draw.height <= 0.0f || !tornadoEnabled())
 	{
 		return FALSE;
@@ -1430,55 +1374,49 @@ Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 		m_tornadoSwirlFacing = tuning.swirlOpacity * max(tuning.edgeFade, 0.01f);
 		pass = TORNADO_PASS_SWIRL;
 	}
-	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, 17);
+	Renderer::Set_Vertex_Shader_Constant(0, constants, 17);
 
 	const Vector4 tint(tuning.color.red * tuning.brightness, tuning.color.green * tuning.brightness, tuning.color.blue * tuning.brightness,
 		strength * min(max(draw.fade, 0.0f), 1.0f));
 	const Vector4 edge(1.0f / max(tuning.edgeFade, 0.01f), chaos * 0.14f, min(chaos * 0.7f, 1.0f), draw.ring ? 1.0f : 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, &tint, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(1, &edge, 1);
+	Renderer::Set_Pixel_Shader_Constant(0, &tint, 1);
+	Renderer::Set_Pixel_Shader_Constant(1, &edge, 1);
 
 	// A grain texel covers a pixel of the back buffer, sampled at its centre, and the whole grain jumps by whole texels.
 	D3DVIEWPORT8 viewport;
-	DX8Wrapper::Get_Viewport(viewport);
+	Renderer::Get_Viewport_Raw(viewport);
 	const Real across = 0.5f * viewport.Width / (GRAIN_SIZE * DX8Wrapper::Get_Super_Sampling());
 	const Real down = 0.5f * viewport.Height / (GRAIN_SIZE * DX8Wrapper::Get_Super_Sampling());
 	const UnsignedInt step = (UnsignedInt)(WW3D::Get_Sync_Time() / 1000.0 * GRAIN_STEPS_PER_SECOND);
 	const Vector4 screen(across, -down, across + ((step * 73u) % GRAIN_SIZE + 0.5f) / GRAIN_SIZE, down + ((step * 151u) % GRAIN_SIZE + 0.5f) / GRAIN_SIZE);
-	DX8Wrapper::Set_Vertex_Shader_Constant(19, &screen, 1);
+	Renderer::Set_Vertex_Shader_Constant(19, &screen, 1);
 	const Vector4 grain((m_grain != nullptr) ? max(tuning.grain, 0.0f) : 0.0f, 0.0f, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(2, &grain, 1);
+	Renderer::Set_Pixel_Shader_Constant(2, &grain, 1);
 	Bind_Noise(m_grain);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MINFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+	Renderer::Set_Texture_Min_Mag_Filter(NOISE_STAGE, RenderTextureFilter_Point, RenderTextureFilter_Point);
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
-	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));
-	DX8Wrapper::Set_Pixel_Shader(m_tornadoPixelShader);
+	Renderer::Set_Fog_Enable(false);
+	Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(m_tornadoVertexShader));
+	Renderer::Set_Pixel_Shader(m_tornadoPixelShader);
 	setTornadoPass(pass);
 	m_bound = EFFECT_TORNADO;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // The swirl draws first and the wall's inner face next, so the outer face blends over both whatever order the mesh's triangles come in.
 void W3DSoftParticles::setTornadoPass(Int pass)
 {
-#if defined(BUILD_WITH_D3D9)
 	const Coord3D &lightPos = TheGlobalData->m_terrainLightPos[0];
 	Vector3 toSun(-lightPos.x, -lightPos.y, -lightPos.z);
 	toSun.Normalize();
 	Vector4 constants[2];
 	constants[0].Set(toSun.X, toSun.Y, toSun.Z, (pass == TORNADO_PASS_INNER) ? -1.0f : 1.0f);
 	constants[1].Set((pass == TORNADO_PASS_SWIRL) ? 1.0f : 0.0f, m_tornadoSwirlFacing, toSun.Z, 0.0f);
-	DX8Wrapper::Set_Vertex_Shader_Constant(17, constants, 2);
+	Renderer::Set_Vertex_Shader_Constant(17, constants, 2);
 
 	const bool cullClockwise = ShaderClass::Is_Backface_Culling_Inverted() != (pass != TORNADO_PASS_INNER);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, cullClockwise ? D3DCULL_CW : D3DCULL_CCW);
+	Renderer::Set_Cull_Mode(cullClockwise ? RenderCull_CW : RenderCull_CCW);
 	m_tornadoPass = pass;
-#endif
 }
 
 // Texels across the cloud texture, which set the mip level the cyclone reads.
@@ -1490,7 +1428,6 @@ static const Real CYCLONE_SWING_RATE = 0.07f;
 
 Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (draw.tuning == nullptr || draw.radius <= 0.0f || !cycloneEnabled())
 	{
 		return FALSE;
@@ -1522,9 +1459,9 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 		constants[4 + row].W += center[row] * (1.0f - growth);
 	}
 
-	DX8Wrapper::Set_Texture(SOFT_STAGE, nullptr);
-	DX8Wrapper::Apply_Render_State_Changes();
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
+	Renderer::Set_Texture(SOFT_STAGE, nullptr);
+	Renderer::Apply_Render_State_Changes();
+	Renderer::Set_Depth_Write_Enable(false);
 	IDirect3DTexture8 *depthTexture = peekReadableSceneDepth();
 
 	// With the scene's depth to read the test only drops what hides the whole ball, and without it the ball tests at its middle.
@@ -1542,7 +1479,7 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 	}
 	constants[7].Set(camera.X, camera.Y, camera.Z, 1.0f / radius);
 	constants[8].Set(center.X, center.Y, center.Z, testDepth);
-	DX8Wrapper::Set_Vertex_Shader_Constant(0, constants, 9);
+	Renderer::Set_Vertex_Shader_Constant(0, constants, 9);
 
 	// The disc leans off the world's up axis, and which way it leans swings back and forth.
 	const Real lean = (Real)tan(min(max(tuning.tilt, 0.0f), 1.4f));
@@ -1567,7 +1504,7 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 	const Real pulse = 1.0f + 0.06f * (Real)sin(Cycle_Phase(0.64f) * 2.0f * PI);
 
 	D3DVIEWPORT8 viewport;
-	DX8Wrapper::Get_Viewport(viewport);
+	Renderer::Get_Viewport_Raw(viewport);
 	const Vector4 middle(center.X, center.Y, center.Z, 1.0f);
 	const Real pixel = 2.0f * (Real)fabs(constants[3] * middle) / ((Real)fabs(projection.m[1][1]) * max((Real)viewport.Height, 1.0f) * radius);
 	const Real mip = max((Real)(log(CYCLONE_CLOUD_TEXELS * pixel) / log(2.0)), 0.0f);
@@ -1588,29 +1525,22 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 		depthTexture->GetLevelDesc(0, &desc);
 		pixelConstants[6] = W3DShaderManager::getClipToTargetMapping((Real)desc.Width, (Real)desc.Height);
 
-		DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, depthTexture);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+		Renderer::Bind_Texture_Raw(SOFT_STAGE, depthTexture);
+		Renderer::Set_Texture_Address_Mode(SOFT_STAGE, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+		Renderer::Set_Texture_Sample_Filter(SOFT_STAGE, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
 	}
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, pixelConstants, 9);
+	Renderer::Set_Pixel_Shader_Constant(0, pixelConstants, 9);
 
 	// The shader's colour is already weighed by its opacity. The ball's far side covers each pixel once, from inside it too.
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, ShaderClass::Is_Backface_Culling_Inverted() ? D3DCULL_CW : D3DCULL_CCW);
-	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_cycloneVertexShader));
-	DX8Wrapper::Set_Pixel_Shader(m_cyclonePixelShader);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_InvSrcAlpha);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Fog_Enable(false);
+	Renderer::Set_Cull_Mode(ShaderClass::Is_Backface_Culling_Inverted() ? RenderCull_CW : RenderCull_CCW);
+	Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(m_cycloneVertexShader));
+	Renderer::Set_Pixel_Shader(m_cyclonePixelShader);
 	m_bound = EFFECT_CYCLONE;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 bool W3DSoftParticles::Next_Pass()
@@ -1619,12 +1549,10 @@ bool W3DSoftParticles::Next_Pass()
 	{
 		return false;
 	}
-#if defined(BUILD_WITH_D3D9)
 	if (m_tornadoPass == TORNADO_PASS_SWIRL)
 	{
-		DX8Wrapper::Set_Vertex_Shader_Constant(8, m_tornadoFunnel, 9);
+		Renderer::Set_Vertex_Shader_Constant(8, m_tornadoFunnel, 9);
 	}
-#endif
 	setTornadoPass(m_tornadoPass + 1);
 	return true;
 }
@@ -1702,16 +1630,16 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	}
 
 	// Cleared through the wrapper, so its record of the stages matches the device once End unbinds them.
-	DX8Wrapper::Set_Texture(SOFT_STAGE, nullptr);
+	Renderer::Set_Texture(SOFT_STAGE, nullptr);
 	if (flame || electric || laser || cryo)
 	{
-		DX8Wrapper::Set_Texture(NOISE_STAGE, nullptr);
+		Renderer::Set_Texture(NOISE_STAGE, nullptr);
 	}
 	if (electric)
 	{
-		DX8Wrapper::Set_Texture(BOLT_STAGE, nullptr);
+		Renderer::Set_Texture(BOLT_STAGE, nullptr);
 	}
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 
 	BeamShaderTuning beamTuning;
 	if (electric || laser || cryo)
@@ -1764,11 +1692,11 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	// Without the variants that also fade, shaded sprites keep their shading and lose the fade.
 	if (!bound && shadedShader != 0)
 	{
-		DX8Wrapper::Set_Pixel_Shader(shadedShader);
+		Renderer::Set_Pixel_Shader(shadedShader);
 		bound = TRUE;
 
 		// Texture coordinates arrive packed by textured stage, so the camera position reaches TEXCOORD1 only with stage 1 filled.
-		DX8Wrapper::_Get_D3D_Device8()->SetTexture(SOFT_STAGE, m_noise);
+		Renderer::Bind_Texture_Raw(SOFT_STAGE, m_noise);
 	}
 	if (!bound)
 	{
@@ -1800,7 +1728,7 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 			// LaserDebug subtracts the beam from the scene, so its core, pulses and edges show dark on anything.
 			if (TheGlobalData->m_laserDebug)
 			{
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_BLENDOP, D3DBLENDOP_REVSUBTRACT);
+				Renderer::Set_Blend_Op(RenderBlendOp_RevSubtract);
 			}
 		}
 	}
@@ -1813,7 +1741,7 @@ bool W3DSoftParticles::Begin(const ShaderClass &shader, unsigned effects, const 
 	const Real forward = (m_projection.m[2][2] < 0.0f) ? -1.0f : 1.0f;
 	const Real fadeRate = soft ? 1.0f / TheGlobalData->m_softParticleDistance : 0.0f;
 	const Vector4 params(fadeRate, addsColor ? 1.0f : 0.0f, multiplies ? 1.0f : 0.0f, forward);
-	DX8Wrapper::Set_Pixel_Shader_Constant(5, &params, 1);
+	Renderer::Set_Pixel_Shader_Constant(5, &params, 1);
 	return true;
 }
 
@@ -1834,13 +1762,11 @@ void W3DSoftParticles::End()
 	}
 #endif
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	DX8Wrapper::Set_Pixel_Shader(0);
-#if defined(BUILD_WITH_D3D9)
+	Renderer::Set_Pixel_Shader(0);
 	if ((m_bound & EFFECT_TORNADO) != 0)
 	{
-		DX8Wrapper::Bind_Vertex_Shader(nullptr);
-		device->SetTexture(NOISE_STAGE, nullptr);
+		Renderer::Bind_Vertex_Shader_Raw(nullptr);
+		Renderer::Bind_Texture_Raw(NOISE_STAGE, nullptr);
 
 		// Fog and culling are ShaderClass state, so the next shader set restores them.
 		ShaderClass::Invalidate();
@@ -1849,37 +1775,36 @@ void W3DSoftParticles::End()
 	}
 	if ((m_bound & EFFECT_CYCLONE) != 0)
 	{
-		DX8Wrapper::Bind_Vertex_Shader(nullptr);
-		device->SetTexture(SOFT_STAGE, nullptr);
+		Renderer::Bind_Vertex_Shader_Raw(nullptr);
+		Renderer::Bind_Texture_Raw(SOFT_STAGE, nullptr);
 
 		// Blend, depth write, fog and culling are ShaderClass state, so the next shader set restores them.
 		ShaderClass::Invalidate();
 		m_bound = 0;
 		return;
 	}
-#endif
-	device->SetTexture(SOFT_STAGE, nullptr);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | SOFT_STAGE);
+	Renderer::Bind_Texture_Raw(SOFT_STAGE, nullptr);
+	Renderer::Set_Texture_Transform_Count(SOFT_STAGE, 0);
+	Renderer::Set_Texture_Coord_Source(SOFT_STAGE, RenderTexcoordSource_MeshUV, SOFT_STAGE);
 
 	if (m_bound != 0)
 	{
-		device->SetTexture(NOISE_STAGE, nullptr);
+		Renderer::Bind_Texture_Raw(NOISE_STAGE, nullptr);
 	}
 	if ((m_bound & EFFECT_ELECTRIC) != 0)
 	{
-		device->SetTexture(BOLT_STAGE, nullptr);
+		Renderer::Bind_Texture_Raw(BOLT_STAGE, nullptr);
 	}
 	if ((m_bound & (EFFECT_LASER | EFFECT_BEAM)) != 0)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(NOISE_STAGE, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | NOISE_STAGE);
+		Renderer::Set_Texture_Coord_Source(NOISE_STAGE, RenderTexcoordSource_MeshUV, NOISE_STAGE);
 
 		// ShaderClass never sets the blend op, so it is put back here.
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		Renderer::Set_Blend_Op(RenderBlendOp_Add);
 	}
 	if ((m_bound & (EFFECT_HAZE | EFFECT_DISRUPT | EFFECT_SMUDGE)) != 0)
 	{
-		device->SetTexture(SCENE_STAGE, nullptr);
+		Renderer::Bind_Texture_Raw(SCENE_STAGE, nullptr);
 
 		// Blend and fog are ShaderClass state, so the next shader set restores them.
 		ShaderClass::Invalidate();

@@ -104,7 +104,6 @@ void W3DLaserGlow::ReleaseResources()
 
 Bool W3DLaserGlow::isEnabled()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (LaserGlowMode == 0)
 	{
 		return FALSE;
@@ -112,8 +111,7 @@ Bool W3DLaserGlow::isEnabled()
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (caps != nullptr && caps->Get_Pixel_Shader_Major_Version() >= 2 &&
+		if (Renderer::Supports_Pixel_Shader_Model(2) &&
 			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\laserglow.pso", nullptr, 0, false, &m_shader)))
 		{
 			m_shader = 0;
@@ -131,9 +129,6 @@ Bool W3DLaserGlow::isEnabled()
 		}
 	}
 	return m_shader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DLaserGlow::appendObjectLights(std::vector<W3DShaderManager::PixelLight> &lights) const
@@ -235,7 +230,6 @@ static Vector4 Glow_Shape()
 
 void W3DLaserGlow::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	const Int count = m_count;
 	m_count = 0;
 	if (count == 0 || !TheGlobalData->m_laserRef || !isEnabled() || TheTerrainRenderObject == nullptr || TheTerrainRenderObject->getMap() == nullptr)
@@ -249,12 +243,12 @@ void W3DLaserGlow::render(RenderInfoClass &rinfo)
 	rinfo.Camera.Apply();
 	Matrix4x4 identity(true);
 	Renderer::Set_Transform(RenderTransform_World, identity);
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
-	DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaque2DShader);
+	Renderer::Set_Shader(ShaderClass::_PresetOpaque2DShader);
 
 	// Every glow reads the same noise texture.
 	Vector4 pulses[MAX_GLOWS];
@@ -320,14 +314,13 @@ void W3DLaserGlow::render(RenderInfoClass &rinfo)
 		}
 	}
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Set_Blend_Op(RenderBlendOp_Add);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
 
 	// Z, blend, cull and fog are ShaderClass state, so the next shader set restores them in full.
 	ShaderClass::Invalidate();
-#endif
 }
 
 // The heightmap samples under the beam's reach, clamped to the map.
@@ -380,7 +373,6 @@ Bool W3DLaserGlow::reachesCell(const Glow *const *glows, const Footprint *footpr
 
 void W3DLaserGlow::drawGlow(WorldHeightMap *map, const Glow &glow, const Vector3 &sceneLight, const Vector4 &pulse, IDirect3DTexture8 *noise)
 {
-#if defined(BUILD_WITH_D3D9)
 	Vector4 constants[5];
 	beamConstants(glow, sceneLight, pulse, constants);
 	constants[4] = Glow_Shape();
@@ -388,13 +380,11 @@ void W3DLaserGlow::drawGlow(WorldHeightMap *map, const Glow &glow, const Vector3
 	// A footprint past the limits is left dark.
 	const Glow *glows[1] = { &glow };
 	drawCells(map, glows, 1, findFootprint(map, glow), m_shader, constants, 5, noise);
-#endif
 }
 
 // Lights the group's cells once, with the shader combining its glows. False leaves them to draw one at a time.
 Bool W3DLaserGlow::drawGroup(WorldHeightMap *map, const Int *members, Int count, const Vector3 &sceneLight, const Vector4 *pulses, IDirect3DTexture8 *noise)
 {
-#if defined(BUILD_WITH_D3D9)
 	Int order[MAX_GLOWS];
 	Real brightness[MAX_GLOWS];
 	for (Int i = 0; i < count; i++)
@@ -464,9 +454,6 @@ Bool W3DLaserGlow::drawGroup(WorldHeightMap *map, const Int *members, Int count,
 	}
 
 	return drawCells(map, glows, kept, box, m_groupShaders[shader], constants, 1 + GroupShaderBeams[shader] * 4, noise);
-#else
-	return FALSE;
-#endif
 }
 
 // Lights the box's cells that any of the glows reach, each once. False draws nothing, when the box or its
@@ -474,7 +461,6 @@ Bool W3DLaserGlow::drawGroup(WorldHeightMap *map, const Int *members, Int count,
 Bool W3DLaserGlow::drawCells(WorldHeightMap *map, const Glow *const *glows, Int count, const Footprint &box, DWORD shader,
 	const Vector4 *constants, Int constantCount, IDirect3DTexture8 *noise)
 {
-#if defined(BUILD_WITH_D3D9)
 	const Int border = map->getBorderSizeInline();
 	const Int loX = box.loX;
 	const Int loY = box.loY;
@@ -586,46 +572,38 @@ Bool W3DLaserGlow::drawCells(WorldHeightMap *map, const Glow *const *glows, Int 
 		}
 	}
 
-	DX8Wrapper::Set_Vertex_Buffer(vbAccess);
-	DX8Wrapper::Set_Index_Buffer(ibAccess, 0);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Vertex_Buffer(vbAccess);
+	Renderer::Set_Index_Buffer(ibAccess, 0);
+	Renderer::Apply_Render_State_Changes();
 
 	// Lights what is already drawn: dest * (1 + light). Units in front hide it, and it writes no depth.
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_ONE);
+	Renderer::Set_Depth_Test_Enable(true);
+	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
+	Renderer::Set_Depth_Write_Enable(false);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_DestColor, RenderBlend_One);
 	// LaserGroundGlowDebug turns it into dest * (1 - light), a shadow the shape of the light.
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_BLENDOP, TheGlobalData->m_laserGlowDebug ? D3DBLENDOP_REVSUBTRACT : D3DBLENDOP_ADD);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	Renderer::Set_Blend_Op(TheGlobalData->m_laserGlowDebug ? RenderBlendOp_RevSubtract : RenderBlendOp_Add);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Cull_Mode(RenderCull_None);
+	Renderer::Set_Fog_Enable(false);
 
 	// Both stages hold a texture, so their coordinates arrive as TEXCOORD0 and TEXCOORD1.
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	for (Int stage = 0; stage < 2; stage++)
 	{
-		device->SetTexture(stage, noise);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, stage);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+		Renderer::Bind_Texture_Raw(stage, noise);
+		Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_MeshUV, stage);
+		Renderer::Set_Texture_Transform_Count(stage, 0);
+		Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
+		Renderer::Set_Texture_Sample_Filter(stage, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
 	}
 
-	DX8Wrapper::Set_Pixel_Shader(shader);
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, constants, constantCount);
-	DX8Wrapper::Draw_Triangles(0, cells * 2, 0, width * height);
+	Renderer::Set_Pixel_Shader(shader);
+	Renderer::Set_Pixel_Shader_Constant(0, constants, constantCount);
+	Renderer::Draw_Triangles(0, cells * 2, 0, width * height);
 
-	device->SetTexture(0, nullptr);
-	device->SetTexture(1, nullptr);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | 1);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Bind_Texture_Raw(1, nullptr);
+	Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }

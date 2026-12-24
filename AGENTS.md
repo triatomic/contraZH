@@ -46,8 +46,8 @@ GenOnlineServicesManager::GetInstance() and null-check.
 
 Build
 
-build/d3d9 (default, D3D9, cheats on), win32 (D3D8), win32-cheats, win32-d3d9 are the
-offline trees. win32-genonline (D3D9, cheats on) and win32-genonline-nocheats are the
+build/d3d9 (default, cheats on) and win32-d3d9 (cheats off) are the offline trees. The renderer
+is Direct3D 9 only. win32-genonline (cheats on) and win32-genonline-nocheats are the
 GenOnline trees; they need vcpkg and are configured by build/genonline-port/configure_on*.bat
 or build-all.ps1. Ninja Multi-Config via vcvars, x86 only. Verify with z_generals only;
 GenOnline changes in win32-genonline and in d3d9.

@@ -226,12 +226,11 @@ Laser beams light the ground per pixel, with one light shaped like the beam. The
 the distance to the nearest point on the beam, so a beam skimming the ground lights a bright strip
 and a beam climbing into the sky lights only the ground near the shooter. Slopes facing the beam
 catch more light, and the laser shader's pulses brighten the ground as they pass. Beams drawn plain,
-electric or cryo light the ground steadily, and cryo beams light it in their ice colour. The Direct3D 8
-build keeps the strip of dynamic lights described in
+electric or cryo light the ground steadily, and cryo beams light it in their ice colour. Cards without shader model 2 keep the strip of dynamic lights described in
 [Laser ground glow](contraZH-Options.md#laser-ground-glow). Needs a shader model 2 card. Each key is
 pictured on [Electric & Laser Shading](Laser-Shading.md#laser-ground-glow).
 
-Uses the same switches and keys as the Direct3D 8 glow: `LaserRef`, `DynamicLights`,
+Uses the same switches and keys as that strip: `LaserRef`, `DynamicLights`,
 `LaserGroundGlowColor`, `LaserGroundGlowIntensity`, `LaserGroundGlowRadius`, and `GroundGlow`,
 `GroundGlowColor`, `GroundGlowIntensity` and `GroundGlowRadius` on the `W3DLaserDraw` module. Shaped
 further in the mod's `GameData.ini`:
@@ -450,7 +449,7 @@ has no texture to mask the disruption.
 * The bend follows the mask at the size the sprite draws, so `CryoParticleScale` and
 `ElectricParticleScale` scale it too. On a model it fades with the object's opacity.
 * An `FXList` disc lies flat and ignores depth, like a shockwave. At most 32 show at once.
-* With the `Shaders` option off or on the Direct3D 8 build, `Yes` and `Only` both draw the plain art, so
+* With the `Shaders` option off, `Yes` and `Only` both draw the plain art, so
 the effect never vanishes.
 * Launch with `CONTRA_DISRUPTSHADER=0` to turn disruption off.
 
@@ -628,7 +627,7 @@ list every particle update.
 
 Notes:
 * The heat still bends the particles behind it, since it draws after them.
-* On the Direct3D 8 build or a card without shader model 2.0a, the original smudges draw.
+* On a card without shader model 2.0a, the original smudges draw.
 * Launch with `CONTRA_SMUDGESHADER=0` to bring the original smudges back.
 
 # Shockwave (FXList.ini)

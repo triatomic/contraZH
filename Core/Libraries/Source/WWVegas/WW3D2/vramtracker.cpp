@@ -20,7 +20,7 @@
 #include "dx8wrapper.h"
 #include <stdio.h>
 
-#if defined(BUILD_WITH_D3D9) && (defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE))
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 #define VRAM_TRACKER_ACTIVE
 #endif
 

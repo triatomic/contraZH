@@ -23,8 +23,6 @@
 #ifndef __WB_D3DX9_FONT_H_
 #define __WB_D3DX9_FONT_H_
 
-#if defined(BUILD_WITH_D3D9)
-
 #include <windows.h>
 #include <unknwn.h>
 
@@ -85,7 +83,5 @@ DECLARE_INTERFACE_(ID3DXFont, IUnknown)
 // NULL when the DLL or the export is missing, so callers fall back to the atlas renderers.
 ID3DXFont *WBD3DX9CreateFont(IDirect3DDevice9 *device, const LOGFONTA &logFont);
 ID3DXSprite *WBD3DX9CreateSprite(IDirect3DDevice9 *device);
-
-#endif // BUILD_WITH_D3D9
 
 #endif // __WB_D3DX9_FONT_H_

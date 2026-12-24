@@ -264,7 +264,6 @@ void W3DSkyClouds::getTextureMatrix(D3DMATRIX &dest, const D3DMATRIX &inverseVie
 // Made on first use, once the device can say whether it runs the shader.
 Bool W3DSkyClouds::acquire()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_failed)
 	{
 		return FALSE;
@@ -272,8 +271,7 @@ Bool W3DSkyClouds::acquire()
 
 	if (m_shader == 0)
 	{
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (caps == nullptr || caps->Get_Pixel_Shader_Major_Version() < 2 ||
+		if (!Renderer::Supports_Pixel_Shader_Model(2) ||
 			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\skyclouds.pso", nullptr, 0, false, &m_shader)))
 		{
 			m_shader = 0;
@@ -296,7 +294,7 @@ Bool W3DSkyClouds::acquire()
 
 	if (m_target == nullptr)
 	{
-		m_target = DX8Wrapper::Create_Render_Target(MAP_SIZE, MAP_SIZE, WW3D_FORMAT_A8R8G8B8);
+		m_target = Renderer::Create_Render_Target(MAP_SIZE, MAP_SIZE, WW3D_FORMAT_A8R8G8B8);
 		if (m_target == nullptr)
 		{
 			m_failed = TRUE;
@@ -318,9 +316,6 @@ Bool W3DSkyClouds::acquire()
 		m_drawn = FALSE;
 	}
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // Moves each read along its own drift, kept in its noise texcoords so a long match loses no precision.
@@ -346,7 +341,6 @@ void W3DSkyClouds::advance(Real seconds)
 
 void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &terrain)
 {
-#if defined(BUILD_WITH_D3D9)
 	const UnsignedInt frame = WW3D::Get_Frame_Count();
 	if (frame == m_updateFrame)
 	{
@@ -355,7 +349,7 @@ void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &t
 	m_updateFrame = frame;
 
 	// One level of render target nesting is all the wrapper allows.
-	if (SkyCloudsMode == 0 || !TheGlobalData->m_useHQSky || DX8Wrapper::Is_Render_To_Texture() || !acquire())
+	if (SkyCloudsMode == 0 || !TheGlobalData->m_useHQSky || Renderer::Is_Render_To_Texture() || !acquire())
 	{
 		return;
 	}
@@ -410,20 +404,19 @@ void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &t
 	const RGBColor &tint = TheGlobalData->m_skyCloudShadowTint;
 	constants[8].Set(tint.red * light, tint.green * light, tint.blue * light, 1.0f);
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *sceneTarget = nullptr;
 	IDirect3DSurface8 *sceneDepth = nullptr;
-	if (FAILED(device->GetRenderTarget(0, &sceneTarget)) || sceneTarget == nullptr)
+	if (FAILED(Renderer::Get_Render_Target_Raw(&sceneTarget)) || sceneTarget == nullptr)
 	{
 		return;
 	}
-	device->GetDepthStencilSurface(&sceneDepth);
+	Renderer::Get_Depth_Surface_Raw(&sceneDepth);
 	IDirect3DSurface8 *mapSurface = m_target->Get_D3D_Surface_Level();
 
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	Matrix4x4 identity(true);
 	Renderer::Set_World_Identity();
@@ -432,36 +425,32 @@ void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &t
 
 	ShaderClass replace = ShaderClass::_PresetOpaque2DShader;
 	replace.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-	DX8Wrapper::Set_Shader(replace);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Shader(replace);
+	Renderer::Apply_Render_State_Changes();
 
 	// The device is read because the wrapper's cache can hold a placeholder after an invalidate.
 	// Alpha is written too, since the legacy terrain shaders multiply the ground's alpha by the map's.
 	DWORD depthTest = D3DZB_TRUE;
 	DWORD stencil = FALSE;
-	DWORD colorWrite = 0x0000000f;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	device->GetRenderState(D3DRS_STENCILENABLE, &stencil);
-	device->GetRenderState(D3DRS_COLORWRITEENABLE, &colorWrite);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, 0x0000000f);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	stencil = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	const RenderColorWriteMask colorWrite = Renderer::Get_Color_Write_Mask();
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Stencil_Enable(false);
+	Renderer::Set_Color_Write_Mask(RenderColorWrite_RGB | RenderColorWrite_Alpha);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	device->SetTexture(0, m_noise->Peek_D3D_Texture());
+	Renderer::Set_Texture_Sample_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Transform_Count(0, 0);
+	Renderer::Bind_Texture_Raw(0, m_noise->Peek_D3D_Texture());
 
 	// No depth is bound, and the new target starts with a full viewport.
-	if (mapSurface != nullptr && SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(mapSurface, nullptr)))
+	if (mapSurface != nullptr && SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(mapSurface, nullptr)))
 	{
 		const Real size = (Real)m_mapSize;
-		DX8Wrapper::Set_Pixel_Shader(m_shader);
-		DX8Wrapper::Set_Pixel_Shader_Constant(0, constants, 9);
+		Renderer::Set_Pixel_Shader(m_shader);
+		Renderer::Set_Pixel_Shader_Constant(0, constants, 9);
 		W3DShaderManager::drawClipQuad(W3DShaderManager::getClipToTargetMapping(size, size));
 
 		m_originX = originX;
@@ -471,14 +460,14 @@ void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &t
 		m_drawnFrame = frame;
 	}
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	device->SetTexture(0, nullptr);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
-	DX8Wrapper::Set_DX8_Render_Target_Surfaces(sceneTarget, sceneDepth);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, colorWrite);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Render_Surfaces_Raw(sceneTarget, sceneDepth);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Stencil_Enable(stencil);
+	Renderer::Set_Color_Write_Mask(colorWrite);
 	if (mapSurface != nullptr)
 	{
 		mapSurface->Release();
@@ -494,9 +483,5 @@ void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &t
 	rinfo.Camera.Apply();
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
-	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-	(void)terrain;
-#endif
+	Renderer::Apply_Render_State_Changes();
 }

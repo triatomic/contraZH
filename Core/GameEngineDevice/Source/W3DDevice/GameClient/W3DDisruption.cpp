@@ -104,14 +104,13 @@ Bool W3DDisruptionManager::update()
 // White at the middle, easing to black at the rim, so the shader's mask fades the same way.
 void W3DDisruptionManager::createMask()
 {
-#if defined(BUILD_WITH_D3D9)
-	m_mask = DX8Wrapper::_Create_DX8_Texture(MASK_SIZE, MASK_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	m_mask = Renderer::Create_Managed_Texture(MASK_SIZE, MASK_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
 	if (m_mask == nullptr)
 	{
 		return;
 	}
 
-	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(m_mask);
+	IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(m_mask);
 	D3DLOCKED_RECT locked;
 	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 	{
@@ -136,13 +135,11 @@ void W3DDisruptionManager::createMask()
 	}
 
 	lockable->UnlockRect(0);
-	DX8Wrapper::_Upload_Lockable_Texture(m_mask);
-#endif
+	Renderer::Upload_Lockable_Texture(m_mask);
 }
 
 void W3DDisruptionManager::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_count == 0 || TheW3DSoftParticles == nullptr)
 	{
 		return;
@@ -156,17 +153,16 @@ void W3DDisruptionManager::render(RenderInfoClass &rinfo)
 		}
 	}
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	const UnsignedInt now = WW3D::Get_Sync_Time();
 	rinfo.Camera.Apply();
 
-	DX8Wrapper::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(0, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	// An additive shader makes the hook read the mask from the disc's colour alone.
 	const ShaderClass shader = ShaderClass::_PresetAdditiveSpriteShader;
-	DX8Wrapper::Set_Shader(shader);
+	Renderer::Set_Shader(shader);
 
 	DynamicVBAccessClass vbAccess(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, m_count * 4);
 	{
@@ -221,12 +217,12 @@ void W3DDisruptionManager::render(RenderInfoClass &rinfo)
 		}
 	}
 
-	DX8Wrapper::Set_Vertex_Buffer(vbAccess);
-	DX8Wrapper::Set_Index_Buffer(ibAccess, 0);
+	Renderer::Set_Vertex_Buffer(vbAccess);
+	Renderer::Set_Index_Buffer(ibAccess, 0);
 
 	// No shader restores ZENABLE, so it is put back after.
 	DWORD depthTest = D3DZB_TRUE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
 
 	for (Int i = 0; i < m_count; i++)
 	{
@@ -234,34 +230,30 @@ void W3DDisruptionManager::render(RenderInfoClass &rinfo)
 		Matrix3D transform(true);
 		transform.Set_Translation(Vector3(field.position.x, field.position.y, field.position.z));
 		Renderer::Set_Transform(RenderTransform_World, transform);
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Apply_Render_State_Changes();
 
 		if (!TheW3DSoftParticles->Begin(shader, SoftParticleHookClass::EFFECT_DISRUPT, field.info))
 		{
 			continue;
 		}
 
-		device->SetTexture(0, m_mask);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+		Renderer::Bind_Texture_Raw(0, m_mask);
+		Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+		Renderer::Set_Texture_Sample_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
 
 		// The field ripples the air over uneven ground, so nothing in front of the flat disc hides it.
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-		DX8Wrapper::Draw_Triangles(i * 6, 2, i * 4, 4);
+		Renderer::Set_Depth_Test_Enable(false);
+		Renderer::Set_Cull_Mode(RenderCull_None);
+		Renderer::Draw_Triangles(i * 6, 2, i * 4, 4);
 		TheW3DSoftParticles->End();
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
+	Renderer::Set_Depth_Test_Enable(depthTest);
 	Renderer::Set_Transform(RenderTransform_World, Matrix3D(true));
-	device->SetTexture(0, nullptr);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
 
 	// Cull is ShaderClass state, so the next shader set restores it.
 	ShaderClass::Invalidate();
-#endif
 }

@@ -4,7 +4,7 @@ Lakes, seas and rivers are shaded per pixel. The seabed ripples through the wave
 the water colour with depth, the surface mirrors the cliffs, trees, units and buildings around it
 against the map's skybox, the sun glints off the waves, and foam gathers along the shore and on swell
 crests. Unit, building and cliff shadows darken the water when shadow mapping is on. Needs the
-Direct3D 9 build and shader model 2.0a; other cards get the old water.
+shader model 2.0a; other cards get the old water.
 
 Shader model 3 cards draw the full look. Twelve wind waves are summed for every pixel, each with
 its own heading, length and speed, so the surface never repeats and changes shape as it travels. The
@@ -33,7 +33,7 @@ surface.
 An object can also draw a marker through `Shadow = SHADOW_DECAL` and a `ShadowTexture` whose name does
 not start with `shadow`, as the Spy Satellite's eye does. These markers draw after the water too, with
 white as the clear part. They keep their own colours but take the brightness of what lies under them,
-so they stay subtle on dark ground and in fog. They need the Direct3D 9 build and shader model 2.0a.
+so they stay subtle on dark ground and in fog. They need shader model 2.0a.
 Without them the texture multiplies the ground, so water tints the marker.
 
 # Options.ini

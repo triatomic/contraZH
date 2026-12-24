@@ -49,24 +49,14 @@ include(cmake/debug_strip.cmake)
 
 include(FetchContent)
 
-# MinGW-w64 specific configuration
-if(MINGW)
-    include(cmake/mingw.cmake)
-endif()
-
 # Find/Add build dependencies and stubs shared by all projects
 set(RTS_EMBEDDED_SHADERS_SOURCE "${CMAKE_BINARY_DIR}/generated/EmbeddedShaders.cpp")
 if((WIN32 OR "${CMAKE_SYSTEM}" MATCHES "Windows") AND (${CMAKE_SIZEOF_VOID_P} EQUAL 4 OR RTS_BUILD_64BIT))
-    if(RTS_D3D_BACKEND STREQUAL "D3D9")
-        include(cmake/dx9.cmake)
-        # Shadow mapping needs shaders, which only the D3D9 backend can use
-        include(cmake/shaders.cmake)
-    else()
-        include(cmake/dx8.cmake)
-    endif()
+    include(cmake/dx9.cmake)
+    include(cmake/shaders.cmake)
 endif()
 if(NOT TARGET rts_shaders)
-    # Without the D3D9 shaders the engine still links the lookup, so it gets an empty table.
+    # Without the shaders the engine still links the lookup, so it gets an empty table.
     execute_process(COMMAND "${CMAKE_COMMAND}"
         "-DOUTPUT_FILE=${RTS_EMBEDDED_SHADERS_SOURCE}"
         -P "${CMAKE_SOURCE_DIR}/cmake/embed_shaders.cmake")

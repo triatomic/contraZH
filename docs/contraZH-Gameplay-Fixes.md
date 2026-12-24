@@ -490,8 +490,8 @@ changes. A LAN host refuses a joiner on another version, and a joiner leaves a h
 version. Both see the CRC mismatch message. Previously, Zero Hour let any build join a LAN game,
 and the two sides then could not understand each other.
 
-Builds of the same code share a version, so a cheats build can join a normal build and a D3D8 build
-can join a D3D9 build. A Generals Online build has its own version, because its packet size differs.
+Builds of the same code share a version, so a cheats build can join a normal build.
+A Generals Online build has its own version, because its packet size differs.
 
 ## Map transfer
 

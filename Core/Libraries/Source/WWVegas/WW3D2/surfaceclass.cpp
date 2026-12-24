@@ -37,6 +37,7 @@
 #include "surfaceclass.h"
 #include "formconv.h"
 #include "dx8wrapper.h"
+#include "Renderer.h"
 #include "renderthread.h"
 #include "WWMath/vector2i.h"
 #include "colorspace.h"
@@ -418,7 +419,7 @@ void SurfaceClass::Copy(
 		POINT dst;
 		dst.x=dstx;
 		dst.y=dsty;
-		DX8Wrapper::_Copy_DX8_Rects(other->D3DSurface,&src,1,D3DSurface,&dst);
+		Renderer::Copy_Surface_Raw(other->D3DSurface,&src,1,D3DSurface,&dst);
 	}
 	else
 	{
@@ -647,7 +648,7 @@ void SurfaceClass::Upload()
 {
 	// Only what the locks marked dirty is copied, so reads cost nothing
 	if (UploadTexture != nullptr) {
-		DX8Wrapper::_Upload_Lockable_Texture(UploadTexture, false);
+		Renderer::Upload_Lockable_Texture(UploadTexture, false);
 	}
 }
 

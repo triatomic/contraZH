@@ -556,15 +556,13 @@ protected:
 
 	ID3DXFont*							m3DFont;		// in-frame label font (Old renderer mode)
 	WBFontAtlas							m_fontAtlas;	// GDI-built glyph atlas -> D3D quads
-#if defined(BUILD_WITH_D3D9)
 	WBFontAtlas							m_hudAtlas;		// D3D9 has no ID3DXFont: HUD/ruler text draws from this atlas instead
 	ID3DXSprite*						m_labelSprite;	// Old (D3DX) labels: one batch for every DrawText between Begin/End
 	Bool								m_labelSpriteOpen;	// between m_labelSprite Begin/End; fontDrawText joins the batch
 	IDirect3DTexture8*					m_labelLayer;		// Old (D3DX) labels with shadow: drawn once here, composited as shadow + text
 	Bool drawLabelsLayered();				///< Old-mode labels through m_labelLayer; FALSE when the layer is unavailable
-#endif
 	Bool hasFrameFont() const;				///< true when fontDrawText() can draw in-frame text
-	void fontDrawText(const char *str, Int len, const RECT *rct, DWORD flags, DWORD color);	///< ID3DXFont on D3D8, the HUD atlas on D3D9
+	void fontDrawText(const char *str, Int len, const RECT *rct, DWORD flags, DWORD color);	///< draws from the HUD atlas
 
 	// --- viewport-label change-detection key --------------------------------
 	// Snapshot of everything that affects label geometry/colour. Built per frame

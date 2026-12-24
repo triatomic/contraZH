@@ -55,7 +55,7 @@ typedef struct {
 #define TILE_PIXEL_EXTENT_MIP4 4
 #define TILE_PIXEL_EXTENT_MIP5 2
 #define TILE_PIXEL_EXTENT_MIP6 1
-#if defined(RTS_ZEROHOUR) && defined(BUILD_WITH_D3D9)
+#if defined(RTS_ZEROHOUR)
 #define TEXTURE_WIDTH 4096
 #else
 #define TEXTURE_WIDTH 2048 // was 1024 jba

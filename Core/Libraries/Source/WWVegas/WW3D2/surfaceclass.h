@@ -39,12 +39,7 @@
 #include "WWLib/always.h"
 #include "ww3dformat.h"
 
-#if defined(BUILD_WITH_D3D9)
 #include "WW3D2/dx8compat.h"
-#else
-struct IDirect3DSurface8;
-struct IDirect3DBaseTexture8;
-#endif
 class Vector2i;
 class Vector3;
 
@@ -161,5 +156,5 @@ class SurfaceClass : public RefCountClass
 		bool RawAccess;
 
 		WW3DFormat SurfaceFormat;
-	friend class TextureClass;
+	friend class Renderer;
 };

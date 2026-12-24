@@ -46,7 +46,7 @@ class RenderInfoClass;
 class TextureClass;
 struct IDirect3DVertexShader9;
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 struct BillboardInstance
 {
 	Vector3 Position;
@@ -154,7 +154,7 @@ public:
 	void						RenderVolumeParticle(RenderInfoClass &rinfo, unsigned int depth);
 
 protected:
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	bool Render_Instanced();
 #endif
 
@@ -250,7 +250,7 @@ protected:
 public:
 	static void				_Init();
 	static void				_Shutdown();
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	static void Set_Billboard_Shader(IDirect3DVertexShader9 *shader);
 	static void Release_Billboard_Resources();
 	static void Draw_Billboards(const BillboardInstance *instances, unsigned count, bool triangles);

@@ -794,22 +794,13 @@ static void updateGameOptionsEnables()
 
 	const Bool bloom = getCheck( checkBloom, TRUE );
 	enableWindow( controlBloomStrength, bloom );
-#if defined(BUILD_WITH_D3D9)
 	enableWindow( controlBloomThreshold, bloom );
-#else
-	enableWindow( controlBloomThreshold, FALSE );
-#endif
 	enableWindow( controlBloomSize, bloom );
 	enableWindow( checkBloomDebug, bloom );
 
 	enableWindow( checkPixelLights, getCheck( checkDynamicLights, TRUE ) );
-#if defined(BUILD_WITH_D3D9)
 	enableWindow( checkPathTracing, getCheck( checkDynamicLights, TRUE ) && getCheck( checkPixelLights, TRUE ) );
 	enableWindow( comboBoxPathTracing, getCheck( checkDynamicLights, TRUE ) && getCheck( checkPixelLights, TRUE ) );
-#else
-	enableWindow( checkPathTracing, FALSE );
-	enableWindow( comboBoxPathTracing, FALSE );
-#endif
 	enableWindow( checkDynamicLightsDebug, getCheck( checkDynamicLights, TRUE ) && getCheck( checkPixelLights, TRUE ) );
 	// the specular pass also draws normal maps, so its debug tint shows while either is on
 	enableWindow( checkSpecularDebug, getCheck( checkSpecular, TRUE ) || getCheck( checkNormalMaps, FALSE ) );
@@ -1336,10 +1327,7 @@ static void saveOptions()
 		prefString.format("%d", mode);
 		(*pref)["AntiAliasing"] = prefString;
 		GlobalData::setInAllOverrides( &GlobalData::m_smaa, smaa );
-#if defined(BUILD_WITH_D3D9)
-		// The Direct3D 8 build has no SMAA entry, so it leaves the saved choice alone.
 		(*pref)["SMAA"] = smaa ? "yes" : "no";
-#endif
   }
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)
@@ -2872,9 +2860,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	// populate anti aliasing modes
 	AsciiString selectedAliasingMode = (*pref)["AntiAliasing"];
 	addComboEntries( comboBoxAntiAliasing, "GUI:AntiAliasing", OptionPreferences::AntiAliasingMode_SMAA );
-#if defined(BUILD_WITH_D3D9)
 	GadgetComboBoxAddEntry( comboBoxAntiAliasing, TheGameText->FETCH_OR_SUBSTITUTE( "GUI:AntiAliasing4", L"SMAA" ), GameMakeColor( 255, 255, 255, 255 ) );
-#endif
 	setLabelText( "OptionsMenu.wnd:AntiAliasingLabel", "GUI:AntiAliasing" );
 	setTooltip( comboBoxAntiAliasing, "TOOLTIP:AntiAliasing" );
 	Int val = atoi(selectedAliasingMode.str());
@@ -2896,12 +2882,10 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	{
 		TheWritableGlobalData->m_antiAliasLevel = pos = 0;
 	}
-#if defined(BUILD_WITH_D3D9)
 	if (pos == OptionPreferences::AntiAliasingMode_OFF && pref->getSmaaEnabled())
 	{
 		pos = OptionPreferences::AntiAliasingMode_SMAA;
 	}
-#endif
 	GadgetComboBoxSetSelectedPos(comboBoxAntiAliasing, pos);
 
 	// get resolution from saved preferences file
