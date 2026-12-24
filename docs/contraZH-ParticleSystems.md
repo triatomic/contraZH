@@ -23,6 +23,7 @@ for the syntax, lifetime requirements and migration from smoke-only condition tr
 At `MaxParticleCount`, a new particle replaces the oldest one from the lowest priority below
 its own. Retail removed the old particle but often refused the new one as well, so even
 `CRITICAL` effects had gaps. This changes only what is drawn.
+If too few lower-priority particles exist, the new one is still refused.
 
 `Priority = ALWAYS_RENDER` ignores the cap and the detail level. Use it for ground fields that
 mark a danger area. These particles still count toward the cap, so many of them leave less
