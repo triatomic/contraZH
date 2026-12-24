@@ -163,7 +163,6 @@ void GenOnlineReplayGenerations::FetchOnce(const std::string& origin)
 		{
 			return;
 		}
-		s_bFetched = true;
 	}
 	const std::string url = origin + "/api/v1/replay_generations?client=" GENONLINE_CLIENT_ID;
 	std::map<std::string, std::string> headers;
@@ -183,6 +182,7 @@ void GenOnlineReplayGenerations::FetchOnce(const std::string& origin)
 			}
 			std::lock_guard<std::mutex> guard(s_lock);
 			s_bLoaded = true;
+			s_bFetched = true;
 			s_releases.swap(releases);
 			StoreCache(strBody);
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "[REPLAY]: Read %u releases from the replay generation table", static_cast<unsigned>(s_releases.size()));

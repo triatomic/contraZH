@@ -54,6 +54,8 @@ static uint32_t AddToCRC(uint32_t crc, const void* bytes, size_t length)
 }
 
 static bool s_bApplied = false;
+// The service that does not know this binary, so a later sign-in there does not ask again.
+static std::string s_unknownToOrigin;
 
 static uint32_t AddFileToCRC(uint32_t crc, const char* path)
 {
@@ -146,7 +148,7 @@ void GenOnlineReleaseBuild::ApplyOnce(const std::string& origin, std::function<v
 	next();
 #else
 	GenOnlineServicesManager* pManager = GenOnlineServicesManager::GetInstance();
-	if (s_bApplied || origin.empty() || pManager == nullptr || pManager->GetHTTPManager() == nullptr)
+	if (s_bApplied || origin.empty() || origin == s_unknownToOrigin || pManager == nullptr || pManager->GetHTTPManager() == nullptr)
 	{
 		next();
 		return;
@@ -161,7 +163,7 @@ void GenOnlineReleaseBuild::ApplyOnce(const std::string& origin, std::function<v
 	const std::string url = origin + "/api/v1/release_build?client=" GENONLINE_CLIENT_ID "&sha256=" + hash;
 	std::map<std::string, std::string> headers;
 	pManager->GetHTTPManager()->SendGETRequest(url.c_str(), EIPProtocolVersion::DONT_CARE, headers,
-		[next, hash](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+		[next, hash, origin](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
 		{
 			if (!s_bApplied && bSuccess && statusCode == 200)
 			{
@@ -180,6 +182,10 @@ void GenOnlineReleaseBuild::ApplyOnce(const std::string& origin, std::function<v
 			}
 			else if (!s_bApplied)
 			{
+				if (bSuccess && statusCode == 404)
+				{
+					s_unknownToOrigin = origin;
+				}
 				NetworkLog(ELogVerbosity::LOG_RELEASE, "[AUTH]: The service named no release build for binary %s (status %d), keeping the exe CRC %08X", hash.c_str(), statusCode, TheGlobalData->m_exeCRC);
 			}
 			next();

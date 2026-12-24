@@ -27,7 +27,7 @@
 // table and the client keeps the last copy it read, so replays play offline too.
 namespace GenOnlineReplayGenerations
 {
-// Reads the table from the service once per process and stores it. It never waits for the answer.
+// Reads the table from the service and stores it, until one read of this process succeeds. It never waits for the answer.
 void FetchOnce(const std::string& origin);
 
 // TRUE when both pairs of checksums belong to releases of the same logic generation.
