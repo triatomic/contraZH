@@ -7351,12 +7351,12 @@ static unsigned GroundTintSavedAmbient = 0;
  * ambient material, fixed-function vertex processing hands the shaders vertex colour times ambient.
  */
 //=============================================================================
-Bool W3DShaderManager::beginGroundTint()
+void W3DShaderManager::beginGroundTint()
 {
 	const Vector3 tint = getLightingModifierScale();
 	if (tint.X > 0.999f && tint.Y > 0.999f && tint.Z > 0.999f)
 	{
-		return FALSE;
+		return;
 	}
 
 	GroundTint = tint;
@@ -7373,11 +7373,15 @@ Bool W3DShaderManager::beginGroundTint()
 	material->Set_Lighting(true);
 	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
-	return TRUE;
 }
 
 void W3DShaderManager::endGroundTint()
 {
+	if (!GroundTinted)
+	{
+		return;
+	}
+
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
 	material->Set_Ambient_Color_Source(VertexMaterialClass::MATERIAL);
 	material->Set_Lighting(false);

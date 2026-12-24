@@ -96,8 +96,8 @@ public:
 	static Bool setLightingModifierTint(Int stage);	///<Multiply a texture stage by the map's lighting modifier.
 	static void clearLightingModifierTint(Int stage);
 	static Vector3 getLightingModifierScale();	///<The map's lighting modifier as a multiplier of the sun and ambient light, 0 to 1.
-	static Bool beginGroundTint();	///<Dims the light baked into the ground's vertices by the map's lighting modifier, and not the lights shaders add.
-	static void endGroundTint();
+	static void beginGroundTint();	///<Dims the light baked into the ground's vertices by the map's lighting modifier, and not the lights shaders add.
+	static void endGroundTint();	///<Does nothing when no tint is on.
 	static void resetShader(ShaderTypes shader);	///<make sure W3D2 gets restored to normal
 	/// The shader texture slot the terrain's normal atlas goes in.
 	enum { TERRAIN_NORMAL_TEXTURE = 4 };

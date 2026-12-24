@@ -157,7 +157,7 @@ protected:
 	///update vertex buffers associated with the given rectangle
 	void initDestAlphaLUT();	///<initialize water depth LUT stored in m_destAlphaTexture
 	void renderTerrainPass(CameraClass *pCamera);	///< renders additional terrain pass.
-	void renderLightingModifierOverlay(void);	///< draw-time global lighting tint over the terrain footprint (no re-bake).
+	void renderLightingModifierOverlay(void);	///< adds the lighting modifier's extra light over the terrain footprint (no re-bake).
 	virtual Int	getNumExtraBlendTiles(Bool visible) override { return visible?m_numVisibleExtraBlendTiles:m_numExtraBlendTiles;}
 	void freeIndexVertexBuffers();
 	void renderExtraBlendTiles();	///< render 3-way blend tiles that have blend of 3 textures.

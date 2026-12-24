@@ -2332,7 +2332,6 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 	Renderer::Set_Index_Buffer(m_indexBuffer,0);
 
 	Bool doMultiPassWireFrame=FALSE;
-	Bool groundTinted = FALSE;
 
 	if (((RTS3DScene *)rinfo.Camera.Get_User_Data())->getCustomPassMode() == SCENE_PASS_ALPHA_MASK ||
 		((SceneClass *)rinfo.Camera.Get_User_Data())->Get_Extra_Pass_Polygon_Mode() == SceneClass::EXTRA_PASS_CLEAR_LINE)
@@ -2372,7 +2371,10 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 	else
 	{
 		Renderer::Set_Material(m_vertexMaterialClass);
-		groundTinted = !ShaderClass::Is_Backface_Culling_Inverted() && W3DShaderManager::beginGroundTint();
+		if (!ShaderClass::Is_Backface_Culling_Inverted())
+		{
+			W3DShaderManager::beginGroundTint();
+		}
 		Renderer::Set_Shader(m_shaderClass);
 		cullTiles(rinfo.Camera.Get_Frustum());
 
@@ -2559,10 +2561,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 		if (TheTerrainTracksRenderObjClassSystem)
 			TheTerrainTracksRenderObjClassSystem->flush();
 
-		if (groundTinted)
-		{
-			W3DShaderManager::endGroundTint();
-		}
+		W3DShaderManager::endGroundTint();
 
 		// Phase 2: draw-time global light added over the terrain footprint (terrain + roads + scorches +
 		// bridges). Skipped on the reflection pass. Drawn before the shroud so fog-of-war stays black.

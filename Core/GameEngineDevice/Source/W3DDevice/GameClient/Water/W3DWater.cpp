@@ -61,7 +61,6 @@
 
 #include "GameClient/Color.h"
 #include "GameClient/Water.h"
-#include "GameClient/GlobalLightingModifier.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/PolygonTrigger.h"
 #include "GameLogic/ScriptEngine.h"
@@ -1137,14 +1136,6 @@ TextureClass *WaterRenderObjClass::getTerrainHeightTexture(Vector4 &mapping, Vec
 	return m_heightTexture;
 }
 
-// The terrain's lighting tint is drawn before the water, so the water scales its own light.
-static RGBColor Get_Lighting_Modifier_Scale()
-{
-	RGBColor mul, add;
-	GlobalLightingModifierManager::get().computeCombined(mul, add);
-	return mul;
-}
-
 // The hex cells' 1 / spacing, weight exponent, shift and twice the tangent of half the widest turn, 170 degrees, as the shaders take them.
 static Vector4 Get_Hex_Params()
 {
@@ -1380,8 +1371,8 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	// The map's whole light colours the glint, sparkles and skybox, since some maps light mostly by ambient and tint a dim sun.
 	const RGBColor &sunDiffuse = TheGlobalData->m_terrainDiffuse[0];
 	const RGBColor &ambient = TheGlobalData->m_terrainAmbient[0];
-	const RGBColor lightScale = Get_Lighting_Modifier_Scale();
-	const Vector3 sceneLight(WWMath::Clamp((ambient.red + sunDiffuse.red) * lightScale.red), WWMath::Clamp((ambient.green + sunDiffuse.green) * lightScale.green), WWMath::Clamp((ambient.blue + sunDiffuse.blue) * lightScale.blue));
+	const Vector3 lightScale = W3DShaderManager::getLightingModifierScale();
+	const Vector3 sceneLight(WWMath::Clamp((ambient.red + sunDiffuse.red) * lightScale.X), WWMath::Clamp((ambient.green + sunDiffuse.green) * lightScale.Y), WWMath::Clamp((ambient.blue + sunDiffuse.blue) * lightScale.Z));
 	const Real specular = TheWaterTransparency->m_shaderWaterSpecular;
 	const Vector4 sunColor(sceneLight.X * specular, sceneLight.Y * specular, sceneLight.Z * specular, WATER_FOAM_REACH);
 	// Their gentler Fresnel curve reflects more at the same strength, so the strength comes down to match.
@@ -5702,10 +5693,10 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 		}
 	}
 
-	const RGBColor lightScale = Get_Lighting_Modifier_Scale();
-	shadeR *= lightScale.red;
-	shadeG *= lightScale.green;
-	shadeB *= lightScale.blue;
+	const Vector3 lightScale = W3DShaderManager::getLightingModifierScale();
+	shadeR *= lightScale.X;
+	shadeG *= lightScale.Y;
+	shadeB *= lightScale.Z;
 
 	Int diffuse=REAL_TO_INT(shadeB) | (REAL_TO_INT(shadeG) << 8) | (REAL_TO_INT(shadeR) << 16);
 
@@ -6001,10 +5992,10 @@ Int WaterRenderObjClass::standingWaterDiffuse() const
 		}
 	}
 
-	const RGBColor lightScale = Get_Lighting_Modifier_Scale();
-	shadeR *= lightScale.red;
-	shadeG *= lightScale.green;
-	shadeB *= lightScale.blue;
+	const Vector3 lightScale = W3DShaderManager::getLightingModifierScale();
+	shadeR *= lightScale.X;
+	shadeG *= lightScale.Y;
+	shadeB *= lightScale.Z;
 
 	Int diffuse=REAL_TO_INT(shadeB) | (REAL_TO_INT(shadeG) << 8) | (REAL_TO_INT(shadeR) << 16);
 
