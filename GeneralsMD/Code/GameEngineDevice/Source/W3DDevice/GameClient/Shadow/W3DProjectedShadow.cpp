@@ -1557,6 +1557,7 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 		//keep track of active decal texture so we can render all decals at once.
 		W3DShadowTexture *lastShadowDecalTexture=nullptr;
 		ShadowType lastShadowType = SHADOW_NONE;
+		Bool receiversQueued = FALSE;
 
 		for( shadow = m_shadowList; shadow; shadow = shadow->m_next )
 		{
@@ -1666,6 +1667,7 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 												rinfo.Pop_Override_Flags();
 												rinfo.Pop_Material_Pass();
 												projectionCount++;	//keep track of number of shadow projections
+												receiversQueued = TRUE;
 											}
 									}
 								}
@@ -1676,7 +1678,11 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 		}
 
 		flushDecals(lastShadowDecalTexture,lastShadowType);	//make sure there are not any unrendered decals left over.
-		TheDX8MeshRenderer.Flush();	//draw all the shadow receiving objects
+		// The flush also draws the scene's waiting meshes, which would miss the instancing, leaf and skin shaders the scene turns on next.
+		if (receiversQueued)
+		{
+			TheDX8MeshRenderer.Flush();	//draw all the shadow receiving objects
+		}
 	}
 	// Draw the below-water subset of the decal list here (before water). The above-water subset is
 	// drawn later, after the water pass, by a second renderDecals() call from RTS3DScene::Flush.
