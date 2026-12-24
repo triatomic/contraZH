@@ -78,12 +78,13 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		void updateRenderTargetTextures();	///<render into any textures that need updating.
 		void queueDecal(W3DProjectedShadow *shadow);	///<add shadow decal to render list - decal conforms to terrain.
 		void queueSimpleDecal(W3DProjectedShadow *shadow);	///< add shadow decal to render list - decal floats on terrain.
-		void flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint = nullptr, Bool isMarker = FALSE);	///<empty queue by rendering all decals with given texture, or one footprint or marker with its shader
+		void flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *shaderDecal = nullptr, Bool isMarker = FALSE);	///<empty queue by rendering all decals with given texture, or one footprint, animated decal or marker with its shader
 
 	private:
 		Bool isGroundMarker(const W3DProjectedShadow *shadow) const;	///<whether this is a marker that draws after the water, rather than a shadow.
 		Int renderMarkers();	///<draw the markers that renderShadows left for after the water.
 		void applyFootprintShader(const W3DProjectedShadow *shadow);	///<bind the footprint pixel shader with this decal's shape.
+		void applyAnimationShader(const W3DProjectedShadow *shadow);	///<bind the animated decal pixel shader at this moment of its movement.
 		void applyMarkerShader();	///<bind the marker pixel shader with the scene copy on stage 1.
 		void clearMarkerShader();	///<unbind what applyMarkerShader bound.
 		Int renderProjectedTerrainShadow(W3DProjectedShadow *shadow, AABoxClass &box);	///<render shadow on map terrain.
@@ -135,6 +136,7 @@ class W3DProjectedShadow	: public Shadow
 		virtual void getRenderCost(RenderCost & rc) const override;
 		#endif
 		W3DShadowTexture *getTexture(Int lightIndex) {return m_shadowTexture[lightIndex];}
+		Bool usesAnimationShader() const;	///<whether the pixel shader moves this decal.
 
 
 	protected:
@@ -156,5 +158,6 @@ class W3DProjectedShadow	: public Shadow
 		Real	m_footprintTip;		/// distance along the pointed axis to the points
 		Real	m_footprintDottedRadius;	/// radius of the ring's dotted companion, 0 for none
 		UnsignedInt	m_footprintDottedColor;	/// ARGB tint of the dotted ring
+		DecalAnimation	m_animation;	/// movement of a decal that follows no object
 		virtual void release() override	{TheW3DProjectedShadowManager->removeShadow(this);}	///<release shadow from manager
 };

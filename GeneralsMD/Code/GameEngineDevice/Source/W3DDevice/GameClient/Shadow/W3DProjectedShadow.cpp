@@ -125,9 +125,13 @@ static const Real FOOTPRINT_DOT_RADIUS = 0.6f;
 static const Real FOOTPRINT_DOT_SPACING = 4.0f;	//world units between dot centres
 static const Real FOOTPRINT_NO_RING = -10000.0f;	//a radius no pixel reaches, for a ring the decal lacks
 
+static const Int DECAL_RIPPLE_TIME = 2600;	//milliseconds a sweep's ripple takes to reach its edge
+static const Real DECAL_MIN_SIZE = 0.01f;	//keeps a pulsing decal from shrinking to nothing
+
 static DWORD footprintShader = 0;
 static DWORD footprintRingShader = 0;
 static DWORD markerOverWaterShader = 0;
+static DWORD animatedDecalShader = 0;
 static Bool decalShadersLoaded = FALSE;
 
 static void releaseDecalShaders()
@@ -144,9 +148,14 @@ static void releaseDecalShaders()
 	{
 		DX8_DELETE_PIXEL_SHADER(DX8Wrapper::_Get_D3D_Device8(), markerOverWaterShader);
 	}
+	if (animatedDecalShader != 0)
+	{
+		DX8_DELETE_PIXEL_SHADER(DX8Wrapper::_Get_D3D_Device8(), animatedDecalShader);
+	}
 	footprintShader = 0;
 	footprintRingShader = 0;
 	markerOverWaterShader = 0;
+	animatedDecalShader = 0;
 	decalShadersLoaded = FALSE;
 }
 
@@ -158,13 +167,32 @@ static Bool canDrawShaderDecals()
 		if (!W3DShaderManager::supportsPixelShader2a() ||
 			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\footprint.pso", nullptr, 0, false, &footprintShader)) ||
 			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\footprintring.pso", nullptr, 0, false, &footprintRingShader)) ||
-			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\markeroverwater.pso", nullptr, 0, false, &markerOverWaterShader)))
+			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\markeroverwater.pso", nullptr, 0, false, &markerOverWaterShader)) ||
+			FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\animateddecal.pso", nullptr, 0, false, &animatedDecalShader)))
 		{
 			releaseDecalShaders();
 		}
 		decalShadersLoaded = TRUE;
 	}
 	return footprintShader != 0;
+}
+
+// The share of a cycle done by now, negative for a cycle that runs backwards.
+static Real getCyclePhase(Int cycleTime)
+{
+	if (cycleTime == 0)
+	{
+		return 0.0f;
+	}
+	const UnsignedInt length = (UnsignedInt)abs(cycleTime);
+	const Real phase = (Real)(timeGetTime() % length) / (Real)length;
+	return (cycleTime < 0) ? -phase : phase;
+}
+
+static Real getDecalSizeScale(const DecalAnimation &animation)
+{
+	const Real percent = (animation.m_sizeThrobTime == 0) ? 1.0f : 0.5f * (sin(2.0f * PI * getCyclePhase(animation.m_sizeThrobTime)) + 1.0f);
+	return max(DECAL_MIN_SIZE, animation.m_sizeMin + percent * (animation.m_sizeMax - animation.m_sizeMin));
 }
 
 
@@ -382,6 +410,31 @@ void W3DProjectedShadowManager::applyFootprintShader(const W3DProjectedShadow *s
 
 	Renderer::Set_Pixel_Shader(shadow->m_footprintRing ? footprintRingShader : footprintShader);
 	Renderer::Set_Pixel_Shader_Constant(0, constants, 6);
+}
+
+// Whether the pixel shader moves this decal. It turns the texture itself, so the decal's quad must not turn too.
+Bool W3DProjectedShadow::usesAnimationShader() const
+{
+	const Bool turnsRing = m_animation.m_rotationTime != 0 && m_animation.m_stillCenter > 0.0f;
+	return (turnsRing || m_animation.m_sweepTime != 0) &&
+		(m_type == SHADOW_ALPHA_DECAL || m_type == SHADOW_ADDITIVE_DECAL) &&
+		canDrawShaderDecals();
+}
+
+void W3DProjectedShadowManager::applyAnimationShader(const W3DProjectedShadow *shadow)
+{
+	const DecalAnimation &animation = shadow->m_animation;
+	const Real turn = 2.0f * PI * getCyclePhase(animation.m_rotationTime);
+	const Real sweep = 2.0f * PI * getCyclePhase(animation.m_sweepTime);
+	const Real ripple = getCyclePhase(DECAL_RIPPLE_TIME);
+
+	Vector4 constants[3];
+	constants[0] = Vector4(cos(turn), sin(turn), animation.m_stillCenter, (shadow->m_type == SHADOW_ADDITIVE_DECAL) ? 1.0f : 0.0f);
+	constants[1] = Vector4(cos(sweep), sin(sweep), (animation.m_sweepTime != 0) ? 1.0f : 0.0f, animation.m_sweepRadius);
+	constants[2] = Vector4(ripple, fmod(ripple + 0.5f, 1.0f), (animation.m_sweepTime < 0) ? -1.0f : 1.0f, 0.0f);
+
+	Renderer::Set_Pixel_Shader(animatedDecalShader);
+	Renderer::Set_Pixel_Shader_Constant(0, constants, 3);
 }
 
 void W3DProjectedShadowManager::applyMarkerShader()
@@ -781,7 +834,7 @@ void TestBlendRender(RenderInfoClass & rinfo)
 }
 #endif
 
-void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *footprint, Bool isMarker)
+void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *shaderDecal, Bool isMarker)
 {
 	static	Matrix4x4 mWorld(true);	//initialize to identity matrix
 
@@ -860,9 +913,13 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 	Renderer::Set_Vertex_Format_Raw(SHADOW_DECAL_FVF);
 
 	// The texture stays bound so the fixed function pipeline still hands the shader its coordinates.
-	if (footprint)
+	if (shaderDecal && shaderDecal->m_isFootprint)
 	{
-		applyFootprintShader(footprint);
+		applyFootprintShader(shaderDecal);
+	}
+	else if (shaderDecal)
+	{
+		applyAnimationShader(shaderDecal);
 	}
 	else if (isMarker)
 	{
@@ -891,7 +948,7 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 		DX8Wrapper::Draw_DX8_Indexed_Primitive(D3DPT_TRIANGLELIST,0,nShadowDecalVertsInBatch,nShadowDecalStartBatchIndex,nShadowDecalPolysInBatch);
 	}
 
-	if (footprint)
+	if (shaderDecal)
 	{
 		Renderer::Set_Pixel_Shader(0);
 	}
@@ -1010,7 +1067,12 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
 		{
 			//no render object so use shadow's local position and default orientation
 			objPos.Set(shadow->m_x,shadow->m_y,shadow->m_z);
-			objXform.Rotate_Z(shadow->m_localAngle);
+			Real angle = shadow->m_localAngle;
+			if (shadow->m_animation.m_stillCenter <= 0.0f && !shadow->usesAnimationShader())
+			{
+				angle -= 2.0f * PI * getCyclePhase(shadow->m_animation.m_rotationTime);
+			}
+			objXform.Rotate_Z(angle);
 		}
 
 		//Find size of heightmap sub-rectangle affected by shadow
@@ -1043,8 +1105,9 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
 
 		//Compute bounding box of projection
 		Vector3 boxCorners[4];	//top-left, top-right, bottom-right, bottom-left
-		dx = shadow->m_decalSizeX;
-		dy = shadow->m_decalSizeY;
+		const Real sizeScale = getDecalSizeScale(shadow->m_animation);
+		dx = shadow->m_decalSizeX * sizeScale;
+		dy = shadow->m_decalSizeY * sizeScale;
 		Vector3 left_x=-dx * (uVector * (0.5f + shadow->m_decalOffsetU));
 		Vector3 right_x = dx * (uVector * (0.5f - shadow->m_decalOffsetU));
 		Vector3 top_y = -dy * (vVector * (0.5f + shadow->m_decalOffsetV));
@@ -1067,8 +1130,8 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
 			min_y = std::min(boxCorners[bi].Y, min_y);
 		}
 
-		uVector *= shadow->m_oowDecalSizeX;
-		vVector *= shadow->m_oowDecalSizeY;
+		uVector *= shadow->m_oowDecalSizeX / sizeScale;
+		vVector *= shadow->m_oowDecalSizeY / sizeScale;
 		uOffset = shadow->m_decalOffsetU + 0.5f;
 		vOffset = shadow->m_decalOffsetV + 0.5f;
 
@@ -1777,8 +1840,8 @@ Int W3DProjectedShadowManager::renderDecals(RenderInfoClass & rinfo, Bool aboveW
 
 		if (shadow->m_isEnabled && !shadow->m_isInvisibleEnabled)
 		{
-			// A footprint carries its own shader constants, so it draws alone.
-			if (shadow->m_isFootprint)
+			// A footprint or animated decal carries its own shader constants, so it draws alone.
+			if (shadow->m_isFootprint || shadow->usesAnimationShader())
 			{
 				if (canDrawShaderDecals() && isDecalVisible(shadow->m_robj))
 				{
@@ -1878,6 +1941,7 @@ Shadow* W3DProjectedShadowManager::addDecal(Shadow::ShadowTypeInfo *shadowInfo)
 	shadow->m_type = shadowType;		/// type of projection
 	shadow->m_allowWorldAlign=allowWorldAlign;	/// wrap shadow around world geometry - else align perpendicular to local z-axis.
 	shadow->setWaterRenderMode(shadowInfo->m_waterRenderMode);
+	shadow->m_animation = shadowInfo->m_animation;
 
 	shadow->m_oowDecalSizeX = 1.0f/decalSizeX;	//one over width
 	shadow->m_oowDecalSizeY = 1.0f/decalSizeY;	//one over height

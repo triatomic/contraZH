@@ -30,6 +30,8 @@
 
 #pragma once
 
+#include "GameClient/DecalAnimation.h"
+
 //
 // skeleton definition of shadow types
 //
@@ -125,6 +127,7 @@ public:
 				Real	m_footprintMinor;	//half length along the object's y axis
 				Real	m_footprintDottedRadius;	//radius of a second, dotted ring around a ring, 0 for none
 				Color	m_footprintDottedColor;	//tint of the dotted ring
+				DecalAnimation	m_animation;	//movement of a decal that follows no object
 		};
 
 		Shadow(void) : m_diffuse(0xffffffff), m_color(0xffffffff), m_opacity (0x000000ff), m_localAngle(0.0f), m_waterRenderMode(SHADOW_WATER_DEFAULT) {}

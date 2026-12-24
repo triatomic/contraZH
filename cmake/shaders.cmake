@@ -371,7 +371,8 @@ rts_add_shader("${RTS_SHADER_DIR}/laserglow.hlsl"      ps_2_0 main laserglow.pso
 rts_add_shader("${RTS_SHADER_DIR}/laserglow.hlsl"      ps_2_a main laserglow2.pso               BEAMS=2)
 rts_add_shader("${RTS_SHADER_DIR}/laserglow.hlsl"      ps_2_a main laserglow4.pso               BEAMS=4)
 rts_add_shader("${RTS_SHADER_DIR}/laserglow.hlsl"      ps_2_a main laserglow7.pso               BEAMS=7)
-# The footprint outline antialiases with screen derivatives, which ps_2_0 lacks.
+# The footprint outline and the sweep antialias with screen derivatives, which ps_2_0 lacks.
+rts_add_shader("${RTS_SHADER_DIR}/animateddecal.hlsl"  ps_2_a main animateddecal.pso)
 rts_add_shader("${RTS_SHADER_DIR}/footprint.hlsl"      ps_2_a main footprint.pso)
 rts_add_shader("${RTS_SHADER_DIR}/footprint.hlsl"      ps_2_a main footprintring.pso            RING=1)
 rts_add_shader("${RTS_SHADER_DIR}/markeroverwater.hlsl" ps_2_0 main markeroverwater.pso)

@@ -337,6 +337,42 @@ uses Contra's Widow jump decal. The circle takes its size from `RadiusCursorRadi
 existing command-button radius overrides. `AnchorRadiusCursorType` also accepts custom names.
 A custom cursor changes the decal, not target legality or the power's effects.
 
+### Animated radius decals
+
+A radius decal can spin, pulse in size and carry a radar-style sweep. The keys work in every radius
+decal block: the cursors in `InGameUI.ini`, and the decals of modules such as `RadiusDecalBehavior` and `DeliverPayloadAIUpdate`.
+A decal without them does not change.
+
+```ini
+RadiusCursor CONTRA_CUSTOM_TELEPORT_CURSOR
+  Texture = SCCNuclearMissile_China
+  Style = SHADOW_ALPHA_DECAL
+  Color = R:255 G:0 B:0 A:255
+  RotationTime = 6000         ; ms per clockwise turn, negative turns the other way
+  RotationStillCenter = 62%   ; the inner 62% stays upright and only the ring turns
+  SizeMin = 90%
+  SizeMax = 100%
+  SizeThrobTime = 1000        ; ms per size pulse
+  SweepTime = 6000            ; ms per clockwise turn of the sweep, negative turns the other way
+  SweepRadius = 91%           ; where the sweep and its ripples end
+End
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `RotationTime` | `0` | Time of one turn. `0` does not turn. |
+| `RotationStillCenter` | `0%` | Share of the radius that stays upright. `0%` turns the whole texture. |
+| `SizeMin`, `SizeMax` | `100%` | Range of the size pulse, as a share of the decal's radius. |
+| `SizeThrobTime` | `0` | Time of one size pulse. `0` holds `SizeMax`. |
+| `SweepTime` | `0` | Time of one turn of the sweep. `0` draws no sweep. |
+| `SweepRadius` | `90%` | Share of the radius the sweep fills. Match it to the outline in the texture. |
+
+* The size pulse changes only the picture. The area the power hits stays the same, so keep `SizeMax` at `100%` if the ring marks that area.
+* `RotationStillCenter` and the sweep need a pixel shader 2.a card and `Style = SHADOW_ALPHA_DECAL` or
+  `SHADOW_ADDITIVE_DECAL`. Without those the decal is drawn still. The full spin and the size pulse work everywhere.
+* While a sweep runs, the texture's lines are a little dimmer until the sweep passes over them.
+* The animation runs on real time and never affects the simulation, so it is safe in multiplayer and replays.
+
 ### Registration and compatibility
 
 * Names are case-insensitive. Built-in names always retain their compiled identities.

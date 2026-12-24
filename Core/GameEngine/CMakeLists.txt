@@ -225,6 +225,7 @@ set(GAMEENGINE_SRC
     Include/GameClient/ParticleSys.h
     Include/GameClient/PlaceEventTranslator.h
     Include/GameClient/ProcessAnimateWindow.h
+    Include/GameClient/DecalAnimation.h
     Include/GameClient/RadiusDecal.h
     Include/GameClient/RayEffect.h
     Include/GameClient/SaveLoadFeedback.h

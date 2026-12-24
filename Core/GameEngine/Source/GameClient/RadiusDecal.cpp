@@ -106,6 +106,7 @@ void RadiusDecalTemplate::createRadiusDecal(const Coord3D& pos, Real radius, con
 		decalInfo.m_sizeY = radius*2;									// world space dimensions
 #if RTS_ZEROHOUR
 		decalInfo.m_waterRenderMode = SHADOW_WATER_UNTINTED;
+		decalInfo.m_animation = m_animation;
 #endif
 
 		result.m_decal = TheProjectedShadowManager->addDecal(&decalInfo);
@@ -132,8 +133,14 @@ void RadiusDecalTemplate::createRadiusDecal(const Coord3D& pos, Real radius, con
 void RadiusDecalTemplate::xferRadiusDecalTemplate( Xfer *xfer )
 {
   // version
-  XferVersion currentVersion = 1;
+  // 2: Added m_animation
+  XferVersion currentVersion = 2;
   XferVersion version = currentVersion;
+  // A decal that does not move keeps the retail layout.
+  if (xfer->getXferMode() != XFER_LOAD && m_animation.isDefault())
+  {
+    version = 1;
+  }
   xfer->xferVersion( &version, currentVersion );
 
 	xfer->xferAsciiString(&m_name);
@@ -143,6 +150,21 @@ void RadiusDecalTemplate::xferRadiusDecalTemplate( Xfer *xfer )
 	xfer->xferUnsignedInt(&m_opacityThrobTime);
 	xfer->xferColor(&m_color);
 	xfer->xferBool(&m_onlyVisibleToOwningPlayer);
+
+	if (version >= 2)
+	{
+		xfer->xferInt(&m_animation.m_rotationTime);
+		xfer->xferReal(&m_animation.m_stillCenter);
+		xfer->xferReal(&m_animation.m_sizeMin);
+		xfer->xferReal(&m_animation.m_sizeMax);
+		xfer->xferInt(&m_animation.m_sizeThrobTime);
+		xfer->xferInt(&m_animation.m_sweepTime);
+		xfer->xferReal(&m_animation.m_sweepRadius);
+	}
+	else
+	{
+		m_animation = DecalAnimation();
+	}
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -157,6 +179,13 @@ void RadiusDecalTemplate::xferRadiusDecalTemplate( Xfer *xfer )
 		{ "OpacityThrobTime",						INI::parseDurationUnsignedInt,nullptr,							offsetof( RadiusDecalTemplate, m_opacityThrobTime ) },
 		{ "Color",											INI::parseColorInt,						nullptr,							offsetof( RadiusDecalTemplate, m_color ) },
 		{ "OnlyVisibleToOwningPlayer",	INI::parseBool,								nullptr,							offsetof( RadiusDecalTemplate, m_onlyVisibleToOwningPlayer ) },
+		{ "RotationTime",								INI::parseInt,								nullptr,							offsetof( RadiusDecalTemplate, m_animation.m_rotationTime ) },
+		{ "RotationStillCenter",				INI::parsePercentToReal,			nullptr,							offsetof( RadiusDecalTemplate, m_animation.m_stillCenter ) },
+		{ "SizeMin",										INI::parsePercentToReal,			nullptr,							offsetof( RadiusDecalTemplate, m_animation.m_sizeMin ) },
+		{ "SizeMax",										INI::parsePercentToReal,			nullptr,							offsetof( RadiusDecalTemplate, m_animation.m_sizeMax ) },
+		{ "SizeThrobTime",							INI::parseInt,								nullptr,							offsetof( RadiusDecalTemplate, m_animation.m_sizeThrobTime ) },
+		{ "SweepTime",									INI::parseInt,								nullptr,							offsetof( RadiusDecalTemplate, m_animation.m_sweepTime ) },
+		{ "SweepRadius",								INI::parsePercentToReal,			nullptr,							offsetof( RadiusDecalTemplate, m_animation.m_sweepRadius ) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 

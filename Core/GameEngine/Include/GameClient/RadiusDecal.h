@@ -30,6 +30,7 @@
 #include "Common/GameCommon.h"
 #include "Common/GameType.h"
 #include "GameClient/Color.h"
+#include "GameClient/DecalAnimation.h"
 
 enum ShadowType CPP_11(: Int);
 class Player;
@@ -74,6 +75,7 @@ private:
 	UnsignedInt		m_opacityThrobTime;
 	Color					m_color;
 	Bool					m_onlyVisibleToOwningPlayer;
+	DecalAnimation	m_animation;
 
 public:
 	RadiusDecalTemplate();
