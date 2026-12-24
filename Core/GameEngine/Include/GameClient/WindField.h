@@ -57,6 +57,9 @@ public:
 	/// The breeze's phase that many waves downwind, from 0 to 2 PI.
 	Real getWavePhase( Real waveCount ) const;
 
+	/// The running phase of anything that flutters, from 0 to 2 PI.
+	Real getFlutterPhase() const { return m_flutterPhase; }
+
 	/// The tilt at a position. The jitters, -1 to 1, tell plants apart by the breeze's randomness.
 	void getTilt( const Coord3D &pos, Real strengthJitter, Real phaseJitter, Coord2D &tilt ) const;
 

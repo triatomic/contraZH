@@ -117,17 +117,33 @@ The breeze sways shrubbery that has a [SwayClientUpdate](contraZH-Objects-and-Mo
 and trees drawn by `W3DTreeDraw`. It rolls over the map in waves along the wind.
 
 ```ini
+GameData
+  TreeSwayDirection = 60     ; degrees the breeze blows towards; 0 is the map's +X and 90 is +Y
+  TreeSwayAngle = 3.15       ; degrees plants sway back and forth
+  TreeSwayLean = 3.15        ; degrees plants lean with the breeze
+  TreeSwayTime = 5000        ; ms one sway takes
+  TreeSwayRandomness = 20%   ; how much plants differ in strength and timing
   TreeSwayWaveLength = 600   ; world units from one wave to the next
-  TreeSwayGusts = 30         ; percent the sway swells and drops as gusts pass
+  TreeSwayGusts = 30%        ; how much the sway swells and drops as gusts pass
+  TreeLeafBend = 100%        ; how far leaves bend past the plant's lean
+  TreeLeafFlutter = 100%     ; strength of the leaves' flutter
+End
 ```
 
-These are the defaults. `TreeSwayWaveLength = 0` sways everything at the same time. One wave passes in
-the script action's `frames to take to sway once`, so a longer wave also travels faster.
-`TreeSwayGusts` does not apply to `W3DTreeDraw` trees. Cheat builds reload both keys while a map runs.
+These are the defaults. Set them for every map in `GameData.ini`, or for one map in a `GameData` block
+of its `map.ini`. A map needs only the keys it changes.
 
-The script action `Set wind sway amount and direction` still sets the direction, sway, lean, time and
-randomness. A direction of 0 degrees blows towards the map's +X and 90 towards +Y. Randomness varies
-each plant's strength and timing, except for `W3DTreeDraw` trees.
+The script action `Set wind sway amount and direction` overrides the first five keys from the moment it
+runs until the map ends. Its time is in frames, 30 to a second, and its randomness runs from 0 to 1.
+The other four keys have no script action and always apply.
+
+- `TreeSwayAngle = 0` and `TreeSwayLean = 0` together turn the breeze off.
+- `TreeSwayWaveLength = 0` sways everything at the same time. One wave passes in `TreeSwayTime`, so a
+  longer wave also travels faster.
+- `TreeSwayRandomness`, `TreeSwayGusts` and the `TreeLeaf` keys do not apply to `W3DTreeDraw` trees.
+- Leaves keep still, and only lean with the plant, while it fades, is shrouded or is lit by a point light.
+- Cheat builds reload these keys when `GameData.ini` is saved while a map runs. The saved values then
+  replace the map's own until the map is loaded again.
 
 ## Unknown keys and blocks are skipped
 

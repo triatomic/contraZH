@@ -32,4 +32,11 @@ if(TARGET z_ww3d2)
         [["dx8wrapper.h"]])
     target_link_libraries(dds_file_test PRIVATE core_wwdebug core_wwlib core_wwmath z_wwcommon zi_always)
     add_test(NAME dds_file COMMAND dds_file_test)
+
+    add_executable(foliage_flex_test
+        FoliageFlexTest.cpp
+        ../Core/Libraries/Source/WWVegas/WW3D2/foliageflex.cpp)
+    target_include_directories(foliage_flex_test PRIVATE ../Core/Libraries/Source/WWVegas/WW3D2)
+    target_link_libraries(foliage_flex_test PRIVATE core_wwdebug core_wwlib core_wwmath z_wwcommon zi_always)
+    add_test(NAME foliage_flex COMMAND foliage_flex_test)
 endif()

@@ -5522,6 +5522,33 @@ Int W3DModelDraw::getCurrentBonePositions(
 	return posCount;
 }
 
+#if RTS_ZEROHOUR
+//-------------------------------------------------------------------------------------------------
+void W3DModelDraw::setFoliageWind(Real bendX, Real bendY, Real flutter, Real phase)
+{
+	if (m_renderObject == nullptr)
+	{
+		return;
+	}
+
+	const Vector4 wind(bendX, bendY, flutter, phase);
+	if (m_renderObject->Class_ID() == RenderObjClass::CLASSID_MESH)
+	{
+		static_cast<MeshClass *>(m_renderObject)->Set_Foliage_Wind(wind);
+		return;
+	}
+	for (Int i = 0; i < m_renderObject->Get_Num_Sub_Objects(); i++)
+	{
+		RenderObjClass *mesh = m_renderObject->Get_Sub_Object(i);
+		if (mesh->Class_ID() == RenderObjClass::CLASSID_MESH)
+		{
+			static_cast<MeshClass *>(mesh)->Set_Foliage_Wind(wind);
+		}
+		mesh->Release_Ref();
+	}
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 void W3DModelDraw::reactToTeleport()
 {

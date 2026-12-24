@@ -226,6 +226,16 @@ MeshClass::~MeshClass()
 }
 
 
+void MeshClass::Set_Foliage_Wind(const Vector4 & wind)
+{
+	FoliageWind = wind;
+	if (Model != nullptr)
+	{
+		Model->Prepare_Foliage();
+	}
+}
+
+
 // The point is in world space. This function will NOT work for skins.
 // WARNING: Assumes mesh is a closed manifold - results are undefined otherwise.
 bool MeshClass::Contains(const Vector3 &point)

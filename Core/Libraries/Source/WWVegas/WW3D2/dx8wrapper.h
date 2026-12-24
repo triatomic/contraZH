@@ -89,6 +89,7 @@ class CameraClass;
 class LightEnvironmentClass;
 class RenderDeviceDescClass;
 class VertexBufferClass;
+class DX8VertexBufferClass;
 class DynamicVBAccessClass;
 class IndexBufferClass;
 class DynamicIBAccessClass;
@@ -419,6 +420,8 @@ public:
 		unsigned short vertex_count);
 	// Instanced draws go between Begin and End, with no other state changes in between.
 	static void Begin_Instanced_Drawing(IDirect3DVertexDeclaration9* declaration, IDirect3DVertexShader9* shader);
+	// Binds a flex per vertex for the draws until End_Instanced_Drawing. first_vertex is where the mesh starts in the shared vertex buffer.
+	static void Set_Instanced_Flex(DX8VertexBufferClass* flex, unsigned first_vertex);
 	static void Draw_Instanced_Triangles(
 		unsigned short start_index,
 		unsigned short polygon_count,

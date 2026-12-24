@@ -2678,6 +2678,8 @@ void DX8Wrapper::Draw_Strip(
 
 static IDirect3DVertexDeclaration9* InstancedDeclaration = nullptr;
 static IDirect3DVertexShader9* InstancedShader = nullptr;
+static DX8VertexBufferClass* InstancedFlex = nullptr;
+static unsigned InstancedFlexStart = 0;
 
 void DX8Wrapper::Begin_Instanced_Drawing(IDirect3DVertexDeclaration9* declaration, IDirect3DVertexShader9* shader)
 {
@@ -2689,6 +2691,12 @@ void DX8Wrapper::Begin_Instanced_Drawing(IDirect3DVertexDeclaration9* declaratio
 	Bind_Vertex_Declaration(declaration);
 	Bind_Vertex_Shader(shader);
 	Bind_Stream_Frequency(1, D3DSTREAMSOURCE_INSTANCEDATA | 1u);
+}
+
+void DX8Wrapper::Set_Instanced_Flex(DX8VertexBufferClass* flex, unsigned first_vertex)
+{
+	InstancedFlex = flex;
+	InstancedFlexStart = first_vertex;
 }
 
 void DX8Wrapper::Draw_Instanced_Triangles(
@@ -2723,6 +2731,19 @@ void DX8Wrapper::Draw_Instanced_Triangles(
 	Set_DX8_Stream_Source(1, instance_buffer, instance_offset, instance_stride);
 	Bind_Stream_Frequency(0, D3DSTREAMSOURCE_INDEXEDDATA | instance_count);
 
+	// The indices count from the shared buffer's start and the flex holds one mesh, so the base index steps back to the mesh and the shared stream forward.
+	VertexBufferClass* shared = render_state.vertex_buffers[0];
+	const bool flexed = InstancedFlex != nullptr && shared != nullptr;
+	const UINT base_vertex_index = CurrentBaseVertexIndex;
+	if (flexed)
+	{
+		const unsigned stride = shared->FVF_Info().Get_FVF_Size();
+		Set_DX8_Stream_Source(0, static_cast<DX8VertexBufferClass*>(shared)->Get_DX8_Vertex_Buffer(), InstancedFlexStart * stride, stride);
+		CurrentBaseVertexIndex = base_vertex_index - InstancedFlexStart;
+		Set_DX8_Stream_Source(2, InstancedFlex->Get_DX8_Vertex_Buffer(), 0, InstancedFlex->FVF_Info().Get_FVF_Size());
+		Bind_Stream_Frequency(2, D3DSTREAMSOURCE_INDEXEDDATA | instance_count);
+	}
+
 	DX8_RECORD_RENDER(polygon_count*instance_count,vertex_count*instance_count,render_state.shader);
 	DX8_RECORD_DRAW_CALLS();
 	Draw_DX8_Indexed_Primitive(
@@ -2731,6 +2752,13 @@ void DX8Wrapper::Draw_Instanced_Triangles(
 		vertex_count,
 		start_index+render_state.iba_offset,
 		polygon_count);
+
+	if (flexed)
+	{
+		const unsigned stride = shared->FVF_Info().Get_FVF_Size();
+		Set_DX8_Stream_Source(0, static_cast<DX8VertexBufferClass*>(shared)->Get_DX8_Vertex_Buffer(), 0, stride);
+		CurrentBaseVertexIndex = base_vertex_index;
+	}
 }
 
 bool DX8Wrapper::Is_Instanced_Drawing()
@@ -2744,6 +2772,12 @@ void DX8Wrapper::End_Instanced_Drawing()
 	Bind_Stream_Frequency(0, 1);
 	Bind_Stream_Frequency(1, 1);
 	Set_DX8_Stream_Source(1, nullptr, 0, 0);
+	if (InstancedFlex != nullptr)
+	{
+		Bind_Stream_Frequency(2, 1);
+		Set_DX8_Stream_Source(2, nullptr, 0, 0);
+		InstancedFlex = nullptr;
+	}
 	Set_Vertex_Shader(Vertex_Shader);
 	InstancedDeclaration = nullptr;
 	InstancedShader = nullptr;

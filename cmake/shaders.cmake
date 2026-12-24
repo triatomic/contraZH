@@ -110,7 +110,8 @@ set(RTS_SHADER_INCLUDES
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/skybox.hlsli"
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/groundnoise.hlsli"
     "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/heightblend.hlsli"
-    "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/terrainglint.hlsli")
+    "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/terrainglint.hlsli"
+    "${CMAKE_SOURCE_DIR}/${RTS_SHADER_DIR}/foliage.hlsli")
 
 rts_add_shader("${RTS_SHADER_DIR}/shadowdepth.hlsl"   ps_2_0 mainPackedPS  shadowdepthpacked.pso)
 rts_add_shader("${RTS_SHADER_DIR}/instancedepth.hlsl" vs_2_0 main instancedepth.vso             PACKED=0)
@@ -120,6 +121,10 @@ rts_add_shader("${RTS_SHADER_DIR}/particlebillboard.hlsl" vs_2_0 main particlebi
 rts_add_shader("${RTS_SHADER_DIR}/instancedepth.hlsl" vs_2_0 main skindepth.vso                 PACKED=0 SKINNED=1)
 rts_add_shader("${RTS_SHADER_DIR}/instancedepth.hlsl" vs_2_0 main skindepthpacked.vso           PACKED=1 SKINNED=1)
 rts_add_shader("${RTS_SHADER_DIR}/instancemain.hlsl"  vs_2_0 main skinmain.vso                  SKINNED=1)
+rts_add_shader("${RTS_SHADER_DIR}/instancedepth.hlsl" vs_2_0 main foliagedepth.vso              PACKED=0 FOLIAGE=1)
+rts_add_shader("${RTS_SHADER_DIR}/instancedepth.hlsl" vs_2_0 main foliagedepthpacked.vso        PACKED=1 FOLIAGE=1)
+rts_add_shader("${RTS_SHADER_DIR}/instancemain.hlsl"  vs_2_0 main foliagemain.vso               FOLIAGE=1)
+rts_add_shader("${RTS_SHADER_DIR}/instancemain.hlsl"  vs_3_0 main foliagemain3.vso              WORLD_POSITION=1 FOLIAGE=1)
 # The depth spike checks a shader model 3 pass lands on the vs_2_0 base pass's depth, with a vs_2_0 control.
 rts_add_shader("${RTS_SHADER_DIR}/instancemain.hlsl"  vs_3_0 main instancemain3.vso             WORLD_POSITION=1)
 rts_add_shader("${RTS_SHADER_DIR}/depthspike.hlsl"    ps_3_0 main depthspike3.pso)

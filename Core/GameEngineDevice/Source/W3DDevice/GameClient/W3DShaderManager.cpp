@@ -2304,7 +2304,7 @@ static HRESULT Load_Vertex_Shading_Shader(const char *file, DWORD *handle)
 class ShadowDepthShader : public W3DShaderInterface
 {
 public:
-	ShadowDepthShader() : m_dwPixelShader(0), m_dwInstanceShader(0), m_dwSkinShader(0) {}
+	ShadowDepthShader() : m_dwPixelShader(0), m_dwInstanceShader(0), m_dwFoliageShader(0), m_dwSkinShader(0) {}
 
 	virtual Int set(Int pass) override;
 	virtual Int init() override;
@@ -2317,6 +2317,7 @@ protected:
 
 	DWORD m_dwPixelShader;	///<packed path only; the hardware path writes depth with no shader.
 	DWORD m_dwInstanceShader;	///<draws groups of identical casters in one call; the pass runs without it.
+	DWORD m_dwFoliageShader;	///<draws trees with the wind in their leaves; without it the leaves cast a still shadow.
 	DWORD m_dwSkinShader;	///<deforms skinned casters on the GPU; the pass runs without it.
 } shadowDepthShader;
 
@@ -2357,6 +2358,10 @@ Int ShadowDepthShader::init()
 	{
 		m_dwInstanceShader = 0;
 	}
+	if (FAILED(Load_Vertex_Shading_Shader(packed ? "shaders\\foliagedepthpacked.vso" : "shaders\\foliagedepth.vso", &m_dwFoliageShader)))
+	{
+		m_dwFoliageShader = 0;
+	}
 	if (FAILED(Load_Vertex_Shading_Shader(packed ? "shaders\\skindepthpacked.vso" : "shaders\\skindepth.vso", &m_dwSkinShader)))
 	{
 		m_dwSkinShader = 0;
@@ -2374,7 +2379,8 @@ Int ShadowDepthShader::set(Int pass)
 	DX8Wrapper::Set_Apply_Hook(&Apply_Shadow_Depth_Override);
 	if (m_dwInstanceShader != 0)
 	{
-		DX8InstancingClass::Begin_Shadow_Depth_Pass(Peek_D3D9_Vertex_Shader(m_dwInstanceShader));
+		DX8InstancingClass::Begin_Shadow_Depth_Pass(Peek_D3D9_Vertex_Shader(m_dwInstanceShader),
+			m_dwFoliageShader != 0 ? Peek_D3D9_Vertex_Shader(m_dwFoliageShader) : nullptr);
 	}
 	if (m_dwSkinShader != 0)
 	{
@@ -2479,11 +2485,13 @@ Int ShadowDepthShader::shutdown()
 	{
 		DX8_DELETE_PIXEL_SHADER(device, m_dwPixelShader);
 		DX8_DELETE_VERTEX_SHADER(device, m_dwInstanceShader);
+		DX8_DELETE_VERTEX_SHADER(device, m_dwFoliageShader);
 		DX8_DELETE_VERTEX_SHADER(device, m_dwSkinShader);
 	}
 
 	m_dwPixelShader = 0;
 	m_dwInstanceShader = 0;
+	m_dwFoliageShader = 0;
 	m_dwSkinShader = 0;
 
 	// Cleared so a failed init after a device reset leaves the pass disabled.
@@ -6204,6 +6212,8 @@ void RoadShader2Stage::reset()
 */
 static DWORD InstancedMainShader = 0;	///<main scene meshes and their passes drawn in groups; the scene draws without it.
 static DWORD SkinnedMainShader = 0;	///<main scene skins and their passes deformed on the GPU; the scene draws without it.
+static DWORD FoliageMainShader = 0;	///<foliagemain.vso, for trees with the wind in their leaves
+static DWORD FoliageWorldPositionShader = 0;	///<foliagemain3.vso, the same for GPU lighting's passes
 static DWORD WorldPositionMainShader = 0;	///<instancemain3.vso, for GPU lighting's passes
 static DWORD SpikeVertexShader = 0;	///<CONTRA_DEPTHSPIKE's pass vertex shader; the control keeps instancemain.vso.
 static DWORD SpikePixelShader = 0;
@@ -6356,6 +6366,17 @@ void W3DShaderManager::init()
 		WorldPositionMainShader = 0;
 	}
 
+	if (InstancedMainShader == 0 || FAILED(Load_Vertex_Shading_Shader("shaders\\foliagemain.vso", &FoliageMainShader)))
+	{
+		FoliageMainShader = 0;
+	}
+	if (WorldPositionMainShader == 0 || FAILED(Load_Vertex_Shading_Shader("shaders\\foliagemain3.vso", &FoliageWorldPositionShader)))
+	{
+		FoliageWorldPositionShader = 0;
+	}
+	DX8InstancingClass::Set_Foliage_Shaders(FoliageMainShader != 0 ? Peek_D3D9_Vertex_Shader(FoliageMainShader) : nullptr,
+		FoliageWorldPositionShader != 0 ? Peek_D3D9_Vertex_Shader(FoliageWorldPositionShader) : nullptr);
+
 	// CONTRA_DEPTHSPIKE=1 paints instanced passes green through vs_3_0 and ps_3_0, and 2 through vs_2_0 and ps_2_0 as the control.
 	const char *spike = getenv("CONTRA_DEPTHSPIKE");
 	const Int spikeMode = (spike != nullptr && InstancedMainShader != 0) ? atoi(spike) : 0;
@@ -6468,6 +6489,17 @@ void W3DShaderManager::shutdown()
 	DX8InstancingClass::Set_Main_Shader(nullptr);
 	DX8InstancingClass::Set_Full_Coverage(false);
 	DX8InstancingClass::Set_World_Position_Shader(nullptr);
+	DX8InstancingClass::Set_Foliage_Shaders(nullptr, nullptr);
+	if (FoliageMainShader != 0)
+	{
+		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), FoliageMainShader);
+		FoliageMainShader = 0;
+	}
+	if (FoliageWorldPositionShader != 0)
+	{
+		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), FoliageWorldPositionShader);
+		FoliageWorldPositionShader = 0;
+	}
 	if (WorldPositionMainShader != 0)
 	{
 		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), WorldPositionMainShader);

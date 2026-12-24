@@ -56,6 +56,7 @@
 #include "Common/version.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/BodyModule.h"
 
@@ -440,8 +441,15 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "DisruptionMask",						INI::parseReal,				nullptr,			offsetof( GlobalData, m_disruptionTuning.mask ) },
 	STORM_TUNING_FIELDS("SandStorm", StormShaderInfo::TYPE_SAND)
 	STORM_TUNING_FIELDS("SnowStorm", StormShaderInfo::TYPE_SNOW)
+	{ "TreeSwayDirection",				INI::parseAngleReal,	nullptr,			offsetof( GlobalData, m_treeSwayDirection ) },
+	{ "TreeSwayAngle",						INI::parseAngleReal,	nullptr,			offsetof( GlobalData, m_treeSwayAngle ) },
+	{ "TreeSwayLean",							INI::parseAngleReal,	nullptr,			offsetof( GlobalData, m_treeSwayLean ) },
+	{ "TreeSwayTime",							INI::parseDurationUnsignedInt,	nullptr,	offsetof( GlobalData, m_treeSwayTime ) },
+	{ "TreeSwayRandomness",				INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeSwayRandomness ) },
 	{ "TreeSwayWaveLength",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_treeSwayWaveLength ) },
 	{ "TreeSwayGusts",						INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeSwayGusts ) },
+	{ "TreeLeafBend",							INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeLeafBend ) },
+	{ "TreeLeafFlutter",					INI::parsePercentToReal,	nullptr,	offsetof( GlobalData, m_treeLeafFlutter ) },
 	{ "HeadlightShader",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_headlightTuning.enabled ) },
 	{ "HeadlightColor",						INI::parseRGBColor,			nullptr,			offsetof( GlobalData, m_headlightTuning.color ) },
 	{ "HeadlightBeamIntensity",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_headlightTuning.beamIntensity ) },
@@ -1284,8 +1292,15 @@ GlobalData::GlobalData()
 	m_disruptionTuning.mask = 2.0f;
 	m_stormTuning[StormShaderInfo::TYPE_SAND].setTypeDefaults(StormShaderInfo::TYPE_SAND);
 	m_stormTuning[StormShaderInfo::TYPE_SNOW].setTypeDefaults(StormShaderInfo::TYPE_SNOW);
+	m_treeSwayDirection = PI/3;
+	m_treeSwayAngle = 0.07f*PI/4;
+	m_treeSwayLean = 0.07f*PI/4;
+	m_treeSwayTime = LOGICFRAMES_PER_SECOND * 5;
+	m_treeSwayRandomness = 0.2f;
 	m_treeSwayWaveLength = 600.0f;
 	m_treeSwayGusts = 0.3f;
+	m_treeLeafBend = 1.0f;
+	m_treeLeafFlutter = 1.0f;
 	m_headlightTuning.setDefaults();
 	m_headlightForbiddenKindOf.clear();
 	m_rotrHack = FALSE;
@@ -2064,7 +2079,8 @@ static const char *const LiveGameDataKeys[] =
 	"DisruptionRingStrength", "DisruptionRingSize", "DisruptionRingSpeed", "DisruptionWobble", "DisruptionWobbleSize", "DisruptionWobbleSpeed",
 	"DisruptionGlitch", "DisruptionGlitchSize", "DisruptionGlitchRate", "DisruptionChroma", "DisruptionChromaSpread", "DisruptionMask",
 	STORM_TUNING_KEYS("SandStorm"), STORM_TUNING_KEYS("SnowStorm"),
-	"TreeSwayWaveLength", "TreeSwayGusts",
+	"TreeSwayDirection", "TreeSwayAngle", "TreeSwayLean", "TreeSwayTime", "TreeSwayRandomness",
+	"TreeSwayWaveLength", "TreeSwayGusts", "TreeLeafBend", "TreeLeafFlutter",
 	"HeadlightColor", "HeadlightBeamIntensity", "HeadlightBeamLength", "HeadlightBeamWidth", "HeadlightBeamFalloff", "HeadlightBeamSoftness",
 	"HeadlightPoolIntensity", "HeadlightPoolRange", "HeadlightPoolAngle", "HeadlightPoolPitch", "HeadlightPoolFalloff",
 	"HeadlightPoolClampBrightness",
@@ -2142,10 +2158,12 @@ void GlobalData::reloadEditedIni()
 	catch (...)
 	{
 		LiveReloadTable = nullptr;
+		TheScriptEngine->refreshBreeze();
 		RENDER_LOG(("GameData.ini stopped at an error, so only the keys above it took effect until the next save"));
 		return;
 	}
 	LiveReloadTable = nullptr;
+	TheScriptEngine->refreshBreeze();
 	RENDER_LOG(("GameData.ini render tuning reloaded"));
 #endif
 }

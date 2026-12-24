@@ -148,6 +148,10 @@ public:
 	void								Set_Base_Vertex_Offset(int base) { BaseVertexOffset = base; }
 	int								Get_Base_Vertex_Offset() { return BaseVertexOffset; }
 
+	// The bend toward the world's x and y in radians, the flutter's strength and its phase.
+	void								Set_Foliage_Wind(const Vector4 & wind);
+	const Vector4 &				Get_Foliage_Wind() const { return FoliageWind; }
+
 	void								Set_Instanced_Fragment(int index) { InstancedFragment = index; }
 	int								Get_Instanced_Fragment() const { return InstancedFragment; }
 
@@ -196,6 +200,7 @@ protected:
 	int								BaseVertexOffset;		// offset to our first vertex in whatever vb this mesh is in.
 	MeshClass *						NextVisibleSkin;		// linked list of visible skins
 	int								InstancedFragment = -1;	// the mesh's last fragment in the mesh renderer's instanced list
+	Vector4							FoliageWind = Vector4(0.0f, 0.0f, 0.0f, 0.0f);
 
 	unsigned							MeshDebugId;
 	bool								IsDisabledByDebugger;

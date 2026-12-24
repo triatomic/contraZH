@@ -36,6 +36,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 #include "meshmdl.h"
+#include "foliage.h"
 #include "matinfo.h"
 #include "aabtree.h"
 #include "htree.h"
@@ -71,7 +72,9 @@ MeshModelClass::MeshModelClass() :
 	AlternateMatDesc(nullptr),
 	CurMatDesc(nullptr),
 	MatInfo(nullptr),
-	GapFiller(nullptr)
+	GapFiller(nullptr),
+	Foliage(nullptr),
+	FoliagePrepared(false)
 {
 	Set_Flag(DIRTY_BOUNDS,true);
 
@@ -88,7 +91,9 @@ MeshModelClass::MeshModelClass(const MeshModelClass & that) :
 	CurMatDesc(nullptr),
 	MatInfo(nullptr),
 	GapFiller(nullptr),
-	HasBeenInUse(false)
+	HasBeenInUse(false),
+	Foliage(nullptr),
+	FoliagePrepared(false)
 {
 	DefMatDesc = W3DNEW MeshMatDescClass(*(that.DefMatDesc));
 	if (that.AlternateMatDesc != nullptr) {
@@ -119,6 +124,10 @@ MeshModelClass & MeshModelClass::operator = (const MeshModelClass & that)
 
 		MeshGeometryClass::operator = (that);
 
+		delete Foliage;
+		Foliage = nullptr;
+		FoliagePrepared = false;
+
 		*DefMatDesc = *(that.DefMatDesc);
 		CurMatDesc = DefMatDesc;
 
@@ -148,6 +157,10 @@ void MeshModelClass::Reset(int polycount,int vertcount,int passcount)
 	delete GapFiller;
 	GapFiller=nullptr;
 
+	delete Foliage;
+	Foliage = nullptr;
+	FoliagePrepared = false;
+
 	Reset_Geometry(polycount,vertcount);
 
 	// Release everything we have and reset to initial state
@@ -161,6 +174,16 @@ void MeshModelClass::Reset(int polycount,int vertcount,int passcount)
 	AlternateMatDesc = nullptr;
 
 	CurMatDesc = DefMatDesc;
+}
+
+void MeshModelClass::Prepare_Foliage()
+{
+	if (FoliagePrepared || !FoliageClass::Is_Ready(this))
+	{
+		return;
+	}
+	FoliagePrepared = true;
+	Foliage = FoliageClass::Create(this);
 }
 
 void MeshModelClass::Register_For_Rendering()

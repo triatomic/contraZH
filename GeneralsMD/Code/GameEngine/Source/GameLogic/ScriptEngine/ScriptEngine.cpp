@@ -465,7 +465,8 @@ m_minFade(0.0f),
 m_numAttackInfo(0),
 m_shownMPLocalDefeatWindow(FALSE),
 m_objectsShouldReceiveDifficultyBonus(TRUE),
-m_ChooseVictimAlwaysUsesNormal(false)
+m_ChooseVictimAlwaysUsesNormal(false),
+m_breezeRevision(0)
 {
 	st_CanAppCont = true;
 	st_LastCurrentFrame = st_CurrentFrame = 0;
@@ -5795,14 +5796,8 @@ void ScriptEngine::reset()
 		m_flags[i].name.clear();
 	}
 
-	m_breezeInfo.m_direction = PI/3;
-	m_breezeInfo.m_directionVec.x = Sin(m_breezeInfo.m_direction);
-	m_breezeInfo.m_directionVec.y = Cos(m_breezeInfo.m_direction);
-	m_breezeInfo.m_intensity = 0.07f*PI/4;
-	m_breezeInfo.m_lean = 0.07f*PI/4;
-	m_breezeInfo.m_breezePeriod = LOGICFRAMES_PER_SECOND * 5;
-	m_breezeInfo.m_randomness = 0.2f;
 	m_breezeInfo.m_breezeVersion = 0;
+	refreshBreeze();
 
 	m_freezeByScript = FALSE;
 	m_objectsShouldReceiveDifficultyBonus = TRUE;
@@ -5989,6 +5984,9 @@ void ScriptEngine::newMap()
 	m_fadeFramesDecrease = FRAMES_TO_FADE_IN_AT_START;
 #endif
 	m_curFadeValue = 0.0f;
+
+	// The map.ini is loaded by now, but was not at reset.
+	refreshBreeze();
 
 }
 
@@ -7031,6 +7029,7 @@ void ScriptEngine::setSway( ScriptAction *pAction )
 {
 	DEBUG_ASSERTCRASH(pAction->getNumParameters() >= 5, ("Not enough parameters."));
 	++m_breezeInfo.m_breezeVersion;
+	++m_breezeRevision;
 	m_breezeInfo.m_direction = pAction->getParameter(0)->getReal();
 	m_breezeInfo.m_directionVec.x = Sin(m_breezeInfo.m_direction);
 	m_breezeInfo.m_directionVec.y = Cos(m_breezeInfo.m_direction);
@@ -7046,6 +7045,26 @@ void ScriptEngine::setSway( ScriptAction *pAction )
 		m_breezeInfo.m_breezePeriod = 1;
 	m_breezeInfo.m_randomness = pAction->getParameter(4)->getReal();
 
+}
+
+//-------------------------------------------------------------------------------------------------
+void ScriptEngine::refreshBreeze()
+{
+	++m_breezeRevision;
+
+	// Only the script action raises the version, and its wind outranks the keys.
+	if (m_breezeInfo.m_breezeVersion != 0)
+	{
+		return;
+	}
+
+	m_breezeInfo.m_direction = TheGlobalData->m_treeSwayDirection;
+	m_breezeInfo.m_directionVec.x = Sin(m_breezeInfo.m_direction);
+	m_breezeInfo.m_directionVec.y = Cos(m_breezeInfo.m_direction);
+	m_breezeInfo.m_intensity = TheGlobalData->m_treeSwayAngle;
+	m_breezeInfo.m_lean = TheGlobalData->m_treeSwayLean;
+	m_breezeInfo.m_breezePeriod = (Short)clamp<UnsignedInt>(1, TheGlobalData->m_treeSwayTime, 32767);
+	m_breezeInfo.m_randomness = TheGlobalData->m_treeSwayRandomness;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -10049,6 +10068,8 @@ void ScriptEngine::loadPostProcess()
 	// Now that we've loaded everything, go through and set them all back in sync with what we
 	// currently think they should be.
 	TheScriptActions->doEnableOrDisableObjectDifficultyBonuses(m_objectsShouldReceiveDifficultyBonus);
+
+	refreshBreeze();
 
 	if (m_currentTrackName.isNotEmpty())
 	{

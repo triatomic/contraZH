@@ -61,6 +61,12 @@ public:
 	static bool			Is_Full_Coverage() { return FullCoverage; }
 	static int			Get_Min_Group_Size();
 
+	// Bend the leaves of meshes that have them. The second draws the passes that want the world position.
+	static void			Set_Foliage_Shaders(IDirect3DVertexShader9 * shader, IDirect3DVertexShader9 * world_position_shader);
+
+	// Whether the active pass bends the mesh's leaves, which it does for a single mesh too.
+	static bool			Draws_Foliage(MeshClass * mesh);
+
 	// The most meshes one Draw_Groups or Draw_Material_Pass_Groups call takes.
 	enum { MAX_INSTANCES = 8192 };
 
@@ -95,7 +101,7 @@ public:
 
 	// Whether the pass is one the vertex shaders can redraw, whatever instancing's own state.
 	static bool			Is_Vertex_Shader_Material_Pass(const MaterialPassClass * pass);
-	static void			Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader);
+	static void			Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader, IDirect3DVertexShader9 * foliage_shader);
 	static void			Begin_Lit_Pass();
 	static void			End_Pass();
 	static PassType	Get_Pass() { return Pass; }
@@ -123,7 +129,10 @@ private:
 
 	static PassType					Pass;
 	static IDirect3DVertexShader9 *	PassShader;
+	static IDirect3DVertexShader9 *	PassFoliageShader;
 	static IDirect3DVertexShader9 *	MainShader;
+	static IDirect3DVertexShader9 *	FoliageShader;
+	static IDirect3DVertexShader9 *	FoliageWorldPositionShader;
 	static IDirect3DVertexShader9 *	WorldPositionShader;
 	static IDirect3DVertexShader9 *	SpikeVertexShader;
 	static DWORD						SpikePixelShader;
