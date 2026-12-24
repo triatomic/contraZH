@@ -60,9 +60,9 @@ End
 
 Notes:
 * A `DEFAULT` line resets that value for every damage type, wiping the inherited ones. List it
-first, then the types that differ from it.
-* Entries for a [single status](#fx-per-status) are inherited too. `DEFAULT` and `STATUS` lines in
-the child do not replace them.
+first, then the types that differ from it. It does not reset inherited entries for a
+[single status](#fx-per-status), and neither does a `STATUS` line. To change one of those, repeat
+its `STATUS_<Status>` line in the child, for example with `None` to silence it.
 * A missing parent is an INI error.
 
 ### FX per status
@@ -85,7 +85,9 @@ its major FX.
 * The order of `STATUS` and `STATUS_<Status>` lines does not matter.
 * The rider statuses are written as they are named, such as `STATUS_RIDER1`.
 * An unknown status name is an INI error.
-* A status with an entry of its own is throttled apart from other statuses.
+* A unit has one throttle timer. A hit by a status with an entry of its own can play at once after a
+different status, as different damage types do, and then restarts the timer. Two such statuses that
+hit in turn are therefore not throttled.
 
 ## CommandSet.ini
 

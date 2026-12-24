@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/DamageFXEntry.h"
 #include "Common/GameCommon.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/STLTypedefs.h"
@@ -99,47 +100,15 @@ private:
 	static void parseMinorFXList( INI* ini, void *instance, void*, const void* );
 	static void parseTime( INI* ini, void *instance, void*, const void* );
 
+	DamageFXEntry getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
+
 	/*
 		this isn't terribly efficient since this is pretty sparsely populated
 		and with lots of redundancy, but since we allocate very few of these,
 		it's not worth more effort at this time...
 	*/
-	struct DFX
-	{
-		Real									m_amountForMajorFX;				///< if damage done is >= this, use major fx
-		ConstFXListPtr				m_majorDamageFXList;			///< fx to make
-		ConstFXListPtr				m_minorDamageFXList;			///< fx to make
-		UnsignedInt						m_damageFXThrottleTime;
-
-		// Fields the INI sets. A status entry takes the others from STATUS.
-		Bool									m_hasAmountForMajorFX;
-		Bool									m_hasMajorDamageFXList;
-		Bool									m_hasMinorDamageFXList;
-		Bool									m_hasDamageFXThrottleTime;
-
-		DFX()
-		{
-			clear();
-		}
-
-		void clear()
-		{
-			m_amountForMajorFX = 0.0f;
-			m_majorDamageFXList = nullptr;
-			m_minorDamageFXList = nullptr;
-			m_damageFXThrottleTime = 0;
-			m_hasAmountForMajorFX = FALSE;
-			m_hasMajorDamageFXList = FALSE;
-			m_hasMinorDamageFXList = FALSE;
-			m_hasDamageFXThrottleTime = FALSE;
-		}
-	};
-
 	enum { DFX_COUNT = DAMAGE_NUM_TYPES + OBJECT_STATUS_COUNT };
-
-	DFX getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
-
-	DFX m_dfx[DFX_COUNT][LEVEL_COUNT];		///< one entry per damage type, then one per status for STATUS damage
+	DamageFXEntry m_dfx[DFX_COUNT][LEVEL_COUNT];		///< one entry per damage type, then one per status for STATUS damage
 };
 
 //-------------------------------------------------------------------------------------------------

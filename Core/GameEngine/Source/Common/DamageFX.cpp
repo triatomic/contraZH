@@ -82,30 +82,14 @@ void DamageFX::clear()
 }
 
 //-------------------------------------------------------------------------------------------------
-DamageFX::DFX DamageFX::getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const
+DamageFXEntry DamageFX::getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const
 {
 	const VeterancyLevel level = source ? source->getVeterancyLevel() : LEVEL_REGULAR;
-	DFX dfx = m_dfx[t][level];
+	DamageFXEntry dfx = m_dfx[t][level];
 
 	if (t == DAMAGE_STATUS)
 	{
-		const DFX& own = m_dfx[DAMAGE_NUM_TYPES + status][level];
-		if (own.m_hasAmountForMajorFX)
-		{
-			dfx.m_amountForMajorFX = own.m_amountForMajorFX;
-		}
-		if (own.m_hasMajorDamageFXList)
-		{
-			dfx.m_majorDamageFXList = own.m_majorDamageFXList;
-		}
-		if (own.m_hasMinorDamageFXList)
-		{
-			dfx.m_minorDamageFXList = own.m_minorDamageFXList;
-		}
-		if (own.m_hasDamageFXThrottleTime)
-		{
-			dfx.m_damageFXThrottleTime = own.m_damageFXThrottleTime;
-		}
+		dfx.applySetFields(m_dfx[DAMAGE_NUM_TYPES + status][level]);
 	}
 
 	return dfx;
@@ -119,9 +103,8 @@ ObjectStatusTypes DamageFX::getStatusWithOwnFX(DamageType t, const Object* sourc
 		return OBJECT_STATUS_NONE;
 	}
 
-	const DFX& own = m_dfx[DAMAGE_NUM_TYPES + status][source ? source->getVeterancyLevel() : LEVEL_REGULAR];
-	const Bool hasOwn = own.m_hasAmountForMajorFX || own.m_hasMajorDamageFXList || own.m_hasMinorDamageFXList || own.m_hasDamageFXThrottleTime;
-	return hasOwn ? status : OBJECT_STATUS_NONE;
+	const DamageFXEntry& own = m_dfx[DAMAGE_NUM_TYPES + status][source ? source->getVeterancyLevel() : LEVEL_REGULAR];
+	return own.m_setFields != 0 ? status : OBJECT_STATUS_NONE;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -151,7 +134,7 @@ ConstFXListPtr DamageFX::getDamageFXList(DamageType t, Real damageAmount, const 
 	if (damageAmount == 0.0f)
 		return nullptr;
 
-	const DFX dfx = getDFX(t, source, status);
+	const DamageFXEntry dfx = getDFX(t, source, status);
 	ConstFXListPtr fx =
 		damageAmount >= dfx.m_amountForMajorFX ?
 		dfx.m_majorDamageFXList :
@@ -239,8 +222,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_amountForMajorFX = amt;
-			self->m_dfx[dt][v].m_hasAmountForMajorFX = TRUE;
+			self->m_dfx[dt][v].setAmountForMajorFX(amt);
 		}
 	}
 }
@@ -262,8 +244,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_majorDamageFXList = fx;
-			self->m_dfx[dt][v].m_hasMajorDamageFXList = TRUE;
+			self->m_dfx[dt][v].setMajorFX(fx);
 		}
 	}
 }
@@ -285,8 +266,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_minorDamageFXList = fx;
-			self->m_dfx[dt][v].m_hasMinorDamageFXList = TRUE;
+			self->m_dfx[dt][v].setMinorFX(fx);
 		}
 	}
 }
@@ -308,8 +288,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_damageFXThrottleTime = t;
-			self->m_dfx[dt][v].m_hasDamageFXThrottleTime = TRUE;
+			self->m_dfx[dt][v].setThrottleTime(t);
 		}
 	}
 }

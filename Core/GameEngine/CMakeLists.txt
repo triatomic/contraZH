@@ -28,6 +28,7 @@ set(GAMEENGINE_SRC
 #    Include/Common/CriticalSection.h
 #    Include/Common/CustomMatchPreferences.h
     Include/Common/DamageFX.h
+    Include/Common/DamageFXEntry.h
 #    Include/Common/DataChunk.h
     Include/Common/Debug.h
     Include/Common/DedicatedGpuExports.h
