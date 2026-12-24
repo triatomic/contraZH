@@ -44,7 +44,8 @@ in place of the tire bone fields for these pivots.
 
 A pod can hang from an arm. The arm swings up and down about its own pivot to carry the pod
 over the terrain, and only the pod steers and tilts. Each pod's bone must be a direct child
-of its arm's bone in the model. A pod without an arm moves up and down by itself.
+of its arm's bone in the model, and each pod needs its own arm. A pod without an arm moves
+up and down by itself.
 
 ```ini
   LeftFrontTreadArmBone  = ARML01

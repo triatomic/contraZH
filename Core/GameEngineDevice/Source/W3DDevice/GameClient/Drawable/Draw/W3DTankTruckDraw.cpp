@@ -49,6 +49,7 @@
 #include "GameClient/ParticleSys.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/Module/W3DTankTruckDraw.h"
+#include "W3DDevice/GameClient/TreadArm.h"
 #include "WW3D2/htree.h"
 #include "WW3D2/matinfo.h"
 
@@ -402,7 +403,7 @@ void W3DTankTruckDraw::updateBones() {
 		const AsciiString& armName = data->m_treadArmBoneNames[i];
 		const Int arm = bone == 0 || armName.isEmpty() ? 0 : getRenderObject()->Get_Bone_Index(armName.str());
 		const Bool carriesPod = arm != 0 && getRenderObject()->Get_HTree()->Get_Parent_Index(bone) == arm;
-		DEBUG_ASSERTCRASH(arm == 0 || carriesPod, ("Tread arm bone %s is not the parent of %s in model %s", armName.str(), name.str(), getRenderObject()->Get_Name()));
+		DEBUG_ASSERTCRASH(armName.isEmpty() || carriesPod, ("Tread arm bone %s is not the parent of %s in model %s", armName.str(), name.str(), getRenderObject()->Get_Name()));
 		m_treadArmBones[i] = carriesPod ? arm : 0;
 	}
 #endif
@@ -528,7 +529,8 @@ void W3DTankTruckDraw::onRenderObjRecreated()
 #if RTS_ZEROHOUR
 //-------------------------------------------------------------------------------------------------
 /** Returns the world space rotation about the arm's hinge that raises the pod's pivot by the lift. */
-static Matrix3D getTreadArmSwing(const Matrix3D& arm, const Vector3& podPivot, const Matrix3D& chassis, const Matrix3D& chassisInverse, Real lift)
+static Matrix3D getTreadArmSwing(const Matrix3D& arm, const Vector3& podPivot, const Matrix3D& chassis, const Matrix3D& chassisInverse,
+	Real lift, Real lowestLift, Real highestLift)
 {
 	Vector3 hinge;
 	Matrix3D::Transform_Vector(chassisInverse, arm.Get_Translation(), &hinge);
@@ -536,20 +538,9 @@ static Matrix3D getTreadArmSwing(const Matrix3D& arm, const Vector3& podPivot, c
 	Matrix3D::Transform_Vector(chassisInverse, podPivot, &reach);
 	reach -= hinge;
 
-	Real angle = 0.0f;
-	const Real length = Sqrt(reach.X * reach.X + reach.Z * reach.Z);
-	if (length > 0.0f)
-	{
-		angle = ASin(WWMath::Clamp(reach.Z / length, -1.0f, 1.0f)) - ASin(WWMath::Clamp((reach.Z + lift) / length, -1.0f, 1.0f));
-		if (reach.X < 0.0f)
-		{
-			angle = -angle;
-		}
-	}
-
 	Matrix3D turned(chassis);
 	turned.Translate(hinge);
-	turned.Rotate_Y(angle);
+	turned.Rotate_Y(getTiltedTreadArmAngle(reach.X, reach.Z, chassis.Get_X_Vector().Z, chassis.Get_Z_Vector().Z, lift, lowestLift, highestLift));
 	turned.Translate(-hinge);
 	Matrix3D swing;
 	swing.mul(turned, chassisInverse);
@@ -583,14 +574,15 @@ static Matrix3D getTreadPodControl(const Matrix3D& bone, const Matrix3D* arm, co
 
 	Vector3 localPivot;
 	Matrix3D::Transform_Vector(chassisInverse, pivot, &localPivot);
-	const Real lift = WWMath::Clamp(ground + localPivot.Z - pivot.Z,
-		std::min(0.0f, locomotor->getMaxWheelExtension()), std::max(0.0f, locomotor->getMaxWheelCompression()));
+	const Real lowestLift = std::min(0.0f, locomotor->getMaxWheelExtension());
+	const Real highestLift = std::max(0.0f, locomotor->getMaxWheelCompression());
+	const Real lift = WWMath::Clamp(ground + localPivot.Z - pivot.Z, lowestLift, highestLift);
 
 	Matrix3D carried(bone);
 	Vector3 position(pivot.X, pivot.Y, pivot.Z + lift);
 	if (arm != nullptr)
 	{
-		const Matrix3D swing = getTreadArmSwing(*arm, pivot, chassis, chassisInverse, lift);
+		const Matrix3D swing = getTreadArmSwing(*arm, pivot, chassis, chassisInverse, lift, lowestLift, highestLift);
 		carried.mul(swing, bone);
 		position = carried.Get_Translation();
 
