@@ -25,6 +25,7 @@
 #pragma once
 
 #include "Lib/BaseType.h"
+#include "Common/GlobalData.h"
 #include "Common/STLTypedefs.h"
 
 //-------------------------------------------------------------------------------------------------
@@ -51,13 +52,30 @@ public:
 	void unregisterContributor( const LightingModifierContributor* c );
 
 	/** Combined multiply (component-wise product) and additive (sum) across all contributors.
-		Returns identity (mul = 1,1,1  add = 0,0,0) when there are none. */
+		Returns identity (mul = 1,1,1  add = 0,0,0) when there are none. Zero Hour keeps the map between
+		GameData's MapBrightnessMin and MapBrightnessMax. */
 	void computeCombined( RGBColor& outMul, RGBColor& outAdd ) const;
 
 	Bool hasActiveContributors( void ) const { return !m_contributors.empty(); }
 
+#if defined(RTS_ZEROHOUR)
+	/// Brightness of the map's own lighting, for a contributor that replaces the lighting tables; 0 reads the tables.
+	void setMapBrightness( Real brightness ) { m_mapBrightness = brightness; }
+
+	/// Brightness these lights give flat ground, 0 to 1.
+	static Real groundBrightness( const GlobalData::TerrainLighting lights[MAX_GLOBAL_LIGHTS] );
+#endif
+
 private:
+#if defined(RTS_ZEROHOUR)
+	GlobalLightingModifierManager() : m_mapBrightness( 0.0f ) {}
+
+	void clampBrightness( RGBColor& mul, RGBColor& add ) const;
+
+	Real m_mapBrightness;
+#else
 	GlobalLightingModifierManager() {}
+#endif
 
 	std::vector<const LightingModifierContributor*> m_contributors;
 };

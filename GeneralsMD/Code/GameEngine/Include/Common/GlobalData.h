@@ -687,6 +687,8 @@ public:
 	Bool m_smaa;                           ///< Options.ini SMAA: smooths the finished 3D scene's edges, see W3DSmaa
 	Int m_superSampling;                   ///< Options.ini SuperSampling: the world's render size as a percent of the screen's, 100 to 200; 16K lives here for one run and is never saved
 	Int m_dayNightCycleMinutes;            ///< GameData.ini: real minutes of one game day under the Dynamic Time lobby rule
+	Real m_mapBrightnessMin;               ///< GameData.ini: darkest the lighting modifiers can make flat ground
+	Real m_mapBrightnessMax;               ///< GameData.ini: brightest the lighting modifiers can make flat ground
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)

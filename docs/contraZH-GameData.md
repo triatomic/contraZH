@@ -145,6 +145,26 @@ The other four keys have no script action and always apply.
 - Cheat builds reload these keys when `GameData.ini` is saved while a map runs. The saved values then
   replace the map's own until the map is loaded again.
 
+## Map brightness limits
+
+`GameData.ini` limits how dark or bright the map can get while something changes its light. This covers
+[Dynamic Time](contraZH-Maps-and-Setup.md#dynamic-time), `TornadoUpdate`, a fading
+`TimeOfDayOverrideUpdate` and `GlobalLightingModifierUpdate`, alone or together.
+
+```ini
+GameData
+  MapBrightnessMin = 30%   ; (default = 30%; darkest flat ground can get; 0% removes the limit)
+  MapBrightnessMax = 85%   ; (default = 85%; brightest flat ground can get; 100% stops at full brightness)
+End
+```
+
+* The percentage is the light on flat, open ground, where 100% is full brightness. The stock night is
+about 28% and most day maps are around 70%.
+* A map whose own light is outside the limits keeps it, and its own light becomes the limit.
+* Maps without any of these effects look the same as before.
+* `map.ini` can set both keys for one map.
+* Client-side; does not affect replays.
+
 ## Unknown keys and blocks are skipped
 
 An INI key or block the game does not know is logged to `DebugLogFile.txt` (player builds need `-log`) and skipped instead of

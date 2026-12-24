@@ -461,6 +461,8 @@ through the map's own sun, so the first frame looks like the map.
 * The light fades between the map's four lightings: night, morning from dawn, afternoon around
 noon, evening toward sunset, and night again after dusk. The fading uses upstream's global
 lighting modifier, the one the tornado's `MapLight` uses.
+* The light stays between `MapBrightnessMin` and `MapBrightnessMax`, two `GameData.ini` keys. See
+[Map brightness limits](contraZH-GameData.md#map-brightness-limits).
 * One day lasts `DayNightCycleMinutes` real minutes, a `GameData.ini` key (default `40`).
 * The top right corner of the radar shows the hour on a 24-hour clock in steps of five minutes, with
 a sun by day and a moon by night. Every radar look has it, and maps without the rule do not. The

@@ -631,6 +631,8 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "ForceModelsToFollowTimeOfDay",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowTimeOfDay ) },
 	{ "ForceModelsToFollowWeather",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowWeather ) },
 	{ "DayNightCycleMinutes",						INI::parseInt,				nullptr,			offsetof( GlobalData, m_dayNightCycleMinutes ) },
+	{ "MapBrightnessMin",						INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_mapBrightnessMin ) },
+	{ "MapBrightnessMax",						INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_mapBrightnessMax ) },
 
 	{ "LevelGainAnimationName",		INI::parseAsciiString,	nullptr,	offsetof( GlobalData, m_levelGainAnimationName ) },
 	{ "LevelGainAnimationTime",		INI::parseReal,					nullptr, offsetof( GlobalData, m_levelGainAnimationDisplayTimeInSeconds ) },
@@ -1645,6 +1647,8 @@ GlobalData::GlobalData()
 	m_smaa = FALSE;
 	m_superSampling = 100;
 	m_dayNightCycleMinutes = 40;
+	m_mapBrightnessMin = 0.30f;
+	m_mapBrightnessMax = 0.85f;
 #if defined(GENONLINE)
 
 #if !defined(GENONLINE_DISABLE_TEXTURE_FILTERING_AND_AA)

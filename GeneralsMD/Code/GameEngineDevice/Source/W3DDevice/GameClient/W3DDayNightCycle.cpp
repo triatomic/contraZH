@@ -308,6 +308,8 @@ namespace
 			}
 		}
 
+		GlobalLightingModifierManager::get().setMapBrightness( GlobalLightingModifierManager::groundBrightness( m_savedTerrain[ m_mapTimeOfDay ] ) );
+
 		pickStartHour();
 		holdBase( m_timeOfDay );
 
@@ -326,6 +328,7 @@ namespace
 	void DayNightCycle::stop( Bool restoreTables )
 	{
 		GlobalLightingModifierManager::get().unregisterContributor( this );
+		GlobalLightingModifierManager::get().setMapBrightness( 0.0f );
 		m_running = FALSE;
 
 		if( !restoreTables || TheWritableGlobalData == nullptr )
