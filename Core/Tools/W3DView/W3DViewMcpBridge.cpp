@@ -29,6 +29,7 @@
 #include "WW3D2/assetmgr.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/hanim.h"
 #include "WW3D2/htree.h"
 #include "WW3D2/rendobj.h"
@@ -643,7 +644,7 @@ std::wstring Widen(const std::string &text)
 // Writes the back buffer as a 32-bit top-down BMP.
 bool Save_Back_Buffer(const std::wstring &path, unsigned int &width, unsigned int &height)
 {
-	SurfaceClass *surface = DX8Wrapper::_Get_DX8_Back_Buffer();
+	SurfaceClass *surface = Renderer::Get_Back_Buffer();
 	if (surface == nullptr) {
 		return false;
 	}
@@ -656,7 +657,7 @@ bool Save_Back_Buffer(const std::wstring &path, unsigned int &width, unsigned in
 	}
 
 	SurfaceClass *copy = NEW_REF(SurfaceClass, (description.Width, description.Height, description.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, copy->Peek_D3D_Surface(), nullptr);
+	Renderer::Copy_Surface_Raw(surface->Peek_D3D_Surface(), nullptr, 0, copy->Peek_D3D_Surface(), nullptr);
 	surface->Release_Ref();
 
 	int pitch = 0;

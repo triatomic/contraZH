@@ -128,22 +128,19 @@ static Bool Draws_With_Alpha(const ShaderClass &shader)
 	return shader.Get_Alpha_Test() == ShaderClass::ALPHATEST_ENABLE || shader.Get_Src_Blend_Func() == ShaderClass::SRCBLEND_SRC_ALPHA;
 }
 
-static void Set_Camera_Space_Texcoord(Int stage, DWORD source)
+static void Set_Camera_Space_Texcoord(Int stage, RenderTexcoordSource source)
 {
 	D3DMATRIX identity;
 	Set_D3DMATRIX_Identity(identity);
-	DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), identity);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, source);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT3);
+	Renderer::Set_Legacy_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), identity);
+	Renderer::Set_Texture_Coord_Source(stage, source);
+	Renderer::Set_Texture_Transform_Count(stage, 3);
 }
 
 static void Set_Clamped_Linear(Int stage)
 {
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+	Renderer::Set_Texture_Sample_Filter(stage, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
 }
 
 W3DPlanarMirrorManager::W3DPlanarMirrorManager()
@@ -242,15 +239,10 @@ Bool W3DPlanarMirrorManager::isAvailable()
 // Loaded on first use, once the device can say whether it runs them. Both variants need ps_2_a.
 Bool W3DPlanarMirrorManager::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		const Bool ps2a = caps != nullptr && caps->Get_Pixel_Shader_Major_Version() >= 2 &&
-			(caps->Get_DX8_Caps().PS20Caps.Caps & D3DPS20CAPS_GRADIENTINSTRUCTIONS) != 0 &&
-			caps->Get_DX8_Caps().PS20Caps.NumTemps >= 22 && caps->Get_DX8_Caps().PS20Caps.NumInstructionSlots >= 512;
-		if (ps2a)
+		if (Renderer::Supports_Pixel_Shader_2a())
 		{
 			if (FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\planarmirror.pso", nullptr, 0, false, &m_overlayShader)))
 			{
@@ -265,7 +257,7 @@ Bool W3DPlanarMirrorManager::loadShaders()
 				m_glassShader = 0;
 			}
 		}
-		RENDER_LOG(("W3DPlanarMirror: ps_2_a %s, overlay shader %s, refraction shader %s, glass shader %s", ps2a ? "yes" : "no",
+		RENDER_LOG(("W3DPlanarMirror: ps_2_a %s, overlay shader %s, refraction shader %s, glass shader %s", Renderer::Supports_Pixel_Shader_2a() ? "yes" : "no",
 			(m_overlayShader != 0) ? "loaded" : "missing", (m_refractShader != 0) ? "loaded" : "missing", (m_glassShader != 0) ? "loaded" : "missing"));
 
 		// A null texture does not read as white in a pixel shader, so the empty stages get this one.
@@ -281,9 +273,6 @@ Bool W3DPlanarMirrorManager::loadShaders()
 		}
 	}
 	return m_overlayShader != 0 && m_refractShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DPlanarMirrorManager::beginScenePass(Bool fresh)
@@ -384,7 +373,6 @@ Bool W3DPlanarMirrorManager::takeSceneCopy()
 
 Bool W3DPlanarMirrorManager::ensureTargets(UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_mirrors[0] != nullptr)
 	{
 		D3DSURFACE_DESC desc;
@@ -397,15 +385,14 @@ Bool W3DPlanarMirrorManager::ensureTargets(UnsignedInt width, UnsignedInt height
 	}
 
 	// The planes share one depth buffer, kept clear of multisampling.
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	for (Int i = 0; i < MAX_PLANES; i++)
 	{
-		if (FAILED(device->CreateTexture(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_mirrors[i], nullptr)))
+		if (FAILED(Renderer::Create_Texture_Raw(width, height, 1, D3DUSAGE_RENDERTARGET, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &m_mirrors[i])))
 		{
 			m_mirrors[i] = nullptr;
 		}
 	}
-	if (FAILED(device->CreateDepthStencilSurface(width, height, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, &m_depth, nullptr)))
+	if (FAILED(Renderer::Create_Depth_Surface_Raw(width, height, D3DFMT_D24S8, D3DMULTISAMPLE_NONE, 0, TRUE, &m_depth)))
 	{
 		m_depth = nullptr;
 	}
@@ -420,11 +407,6 @@ Bool W3DPlanarMirrorManager::ensureTargets(UnsignedInt width, UnsignedInt height
 	}
 	VramTrackerClass::Set_Label(m_depth, "planar mirror depth");
 	return TRUE;
-#else
-	(void)width;
-	(void)height;
-	return FALSE;
-#endif
 }
 
 void W3DPlanarMirrorManager::releaseTargets()
@@ -438,14 +420,14 @@ void W3DPlanarMirrorManager::releaseTargets()
 
 void W3DPlanarMirrorManager::renderReflections(CameraClass *camera)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	m_planeCount = 0;
 
 	// The coming main scene notes its mirrors afresh.
 	std::vector<Sighting> sightings;
 	sightings.swap(m_sightings);
 	if (sightings.empty() || camera == nullptr || TheTacticalView == nullptr || W3DDisplay::m_3DScene == nullptr ||
-		DX8Wrapper::Is_Render_To_Texture() || !isAvailable())
+		Renderer::Is_Render_To_Texture() || !isAvailable())
 	{
 		return;
 	}
@@ -500,7 +482,7 @@ void W3DPlanarMirrorManager::renderReflections(CameraClass *camera)
 	}
 
 	IDirect3DSurface8 *target = nullptr;
-	if (FAILED(DX8Wrapper::_Get_D3D_Device8()->GetRenderTarget(0, &target)))
+	if (FAILED(Renderer::Get_Render_Target_Raw(&target)))
 	{
 		m_planeCount = 0;
 		return;
@@ -542,8 +524,7 @@ void W3DPlanarMirrorManager::renderReflections(CameraClass *camera)
 
 void W3DPlanarMirrorManager::renderPlane(CameraClass *camera, Int plane, const Sighting &sighting, UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
+#if RTS_ZEROHOUR
 	IDirect3DSurface8 *surface = nullptr;
 	if (FAILED(m_mirrors[plane]->GetSurfaceLevel(0, &surface)))
 	{
@@ -567,11 +548,11 @@ void W3DPlanarMirrorManager::renderPlane(CameraClass *camera, Int plane, const S
 
 	for (Int i = 0; i < MAX_PLANES; i++)
 	{
-		device->SetTexture(MIRROR_STAGE + i, nullptr);
+		Renderer::Bind_Texture_Raw(MIRROR_STAGE + i, nullptr);
 	}
-	DX8Wrapper::Set_Render_Target(surface, m_depth);
+	Renderer::Set_Render_Target_Raw(surface, m_depth);
 	surface->Release();
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
+	Renderer::Set_Stencil_Enable(false);
 	Renderer::Clear(true, true, Vector3(0.0f, 0.0f, 0.0f), 0.0f, 1.0f, 0);
 	if (bounded)
 	{
@@ -594,7 +575,6 @@ void W3DPlanarMirrorManager::renderPlane(CameraClass *camera, Int plane, const S
 // The flag is c8's w: an adding mesh for the refraction, a mesh drawn with alpha for glass.
 void W3DPlanarMirrorManager::bindShading(const PlanarMirrorShaderTuning *own, DWORD shader, Bool refract, Bool flag)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (own != nullptr)
 	{
 		own->resolve(m_tuning);
@@ -606,28 +586,27 @@ void W3DPlanarMirrorManager::bindShading(const PlanarMirrorShaderTuning *own, DW
 
 	// Texture coordinates arrive packed by textured, enabled stage, so stages 1 and 2 hold the white texture.
 	// The bare textures are cleared through the wrapper first, so its record of the stages matches the device once they go.
-	DX8Wrapper::Set_Texture(1, m_white);
-	DX8Wrapper::Set_Texture(2, m_white);
-	DX8Wrapper::Set_Texture(NORMAL_STAGE, m_white);
-	DX8Wrapper::Set_Texture(MIRROR_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(MIRROR_STAGE + 1, nullptr);
-	DX8Wrapper::Set_Texture(SCENE_STAGE, nullptr);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Texture(1, m_white);
+	Renderer::Set_Texture(2, m_white);
+	Renderer::Set_Texture(NORMAL_STAGE, m_white);
+	Renderer::Set_Texture(MIRROR_STAGE, nullptr);
+	Renderer::Set_Texture(MIRROR_STAGE + 1, nullptr);
+	Renderer::Set_Texture(SCENE_STAGE, nullptr);
+	Renderer::Apply_Render_State_Changes();
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	D3DMATRIX view;
 	D3DMATRIX projection;
 	D3DMATRIX toWorld;
 	float det;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 	Invert_D3DMATRIX(toWorld, &det, view);
 
 	IDirect3DSurface8 *target = nullptr;
 	D3DSURFACE_DESC targetDesc;
 	targetDesc.Width = 1;
 	targetDesc.Height = 1;
-	if (SUCCEEDED(device->GetRenderTarget(0, &target)))
+	if (SUCCEEDED(Renderer::Get_Render_Target_Raw(&target)))
 	{
 		target->GetDesc(&targetDesc);
 		target->Release();
@@ -645,121 +624,114 @@ void W3DPlanarMirrorManager::bindShading(const PlanarMirrorShaderTuning *own, DW
 		Vector4(p.m[0][3], p.m[1][3], p.m[2][3], p.m[3][3]),
 		W3DShaderManager::getClipToTargetMapping((Real)targetDesc.Width, (Real)targetDesc.Height)
 	};
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, rows, 7);
+	Renderer::Set_Pixel_Shader_Constant(0, rows, 7);
 
 	// The planes belong to this frame, and a missing one lies out of every pixel's reach.
 	const Int planes = (m_planeFrame == WW3D::Get_Frame_Count()) ? m_planeCount : 0;
 	const Vector4 planeHeights((planes > 0) ? m_planeZ[0] : NO_PLANE, (planes > 1) ? m_planeZ[1] : NO_PLANE, 1.0f / PLANE_FADE, PLANE_TOLERANCE);
-	DX8Wrapper::Set_Pixel_Shader_Constant(7, &planeHeights, 1);
+	Renderer::Set_Pixel_Shader_Constant(7, &planeHeights, 1);
 
 	const Real reflectivity = WWMath::Clamp(m_tuning.reflectivity);
 	m_mirrorParams.Set(reflectivity, 1.0f - reflectivity, 0.0f, flag ? 1.0f : 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(8, &m_mirrorParams, 1);
+	Renderer::Set_Pixel_Shader_Constant(8, &m_mirrorParams, 1);
 	const Vector4 tint(m_tuning.tint.red, m_tuning.tint.green, m_tuning.tint.blue, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(9, &tint, 1);
+	Renderer::Set_Pixel_Shader_Constant(9, &tint, 1);
 
 	// The map's whole light colours the skybox, as on the water.
 	const RGBColor &sunDiffuse = TheGlobalData->m_terrainDiffuse[0];
 	const RGBColor &ambient = TheGlobalData->m_terrainAmbient[0];
 	const Vector4 skyTint(WWMath::Clamp(ambient.red + sunDiffuse.red), WWMath::Clamp(ambient.green + sunDiffuse.green),
 		WWMath::Clamp(ambient.blue + sunDiffuse.blue), 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(10, &skyTint, 1);
+	Renderer::Set_Pixel_Shader_Constant(10, &skyTint, 1);
 
 	// The blur's height in uv matches its width in pixels.
 	const Real frost = WWMath::Clamp(m_tuning.frost);
 	const Real radius = frost * FROST_RADIUS;
 	const Vector4 frostParams(radius, radius * targetDesc.Width / max(targetDesc.Height, 1u), frost * FROST_CLOUD, 1.0f / FROST_GRAIN_TILE);
 	const Vector4 frostStep((Real)targetDesc.Width / FROST_SIZE, (Real)targetDesc.Height / FROST_SIZE, 0.0f, 0.0f);
-	DX8Wrapper::Set_Pixel_Shader_Constant(11, &frostParams, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(12, &frostStep, 1);
-	DX8Wrapper::Set_Pixel_Shader_Constant(13, FrostSpirals, 9);
+	Renderer::Set_Pixel_Shader_Constant(11, &frostParams, 1);
+	Renderer::Set_Pixel_Shader_Constant(12, &frostStep, 1);
+	Renderer::Set_Pixel_Shader_Constant(13, FrostSpirals, 9);
 
 	// A pixel shader alone reads this sampler, past the fixed-function stages.
 	TextureClass *frostTexture = findFrostTexture();
-	device->SetTexture(FROST_SAMPLER, (frostTexture != nullptr) ? frostTexture->Peek_D3D_Texture() : m_white->Peek_D3D_Texture());
-	device->SetSamplerState(FROST_SAMPLER, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
-	device->SetSamplerState(FROST_SAMPLER, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
-	device->SetSamplerState(FROST_SAMPLER, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
-	device->SetSamplerState(FROST_SAMPLER, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
-	device->SetSamplerState(FROST_SAMPLER, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+	Renderer::Bind_Texture_Raw(FROST_SAMPLER, (frostTexture != nullptr) ? frostTexture->Peek_D3D_Texture() : m_white->Peek_D3D_Texture());
+	Renderer::Set_Sampler_State_Raw(FROST_SAMPLER, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
+	Renderer::Set_Sampler_State_Raw(FROST_SAMPLER, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+	Renderer::Set_Sampler_State_Raw(FROST_SAMPLER, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+	Renderer::Set_Sampler_State_Raw(FROST_SAMPLER, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	Renderer::Set_Sampler_State_Raw(FROST_SAMPLER, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
 
 	IDirect3DTexture8 *white = m_white->Peek_D3D_Texture();
 	for (Int i = 0; i < MAX_PLANES; i++)
 	{
-		device->SetTexture(MIRROR_STAGE + i, (i < planes) ? m_mirrors[i] : white);
+		Renderer::Bind_Texture_Raw(MIRROR_STAGE + i, (i < planes) ? m_mirrors[i] : white);
 		Set_Clamped_Linear(MIRROR_STAGE + i);
 	}
 	if (refract)
 	{
-		device->SetTexture(SCENE_STAGE, (m_sceneCopy != nullptr) ? m_sceneCopy : white);
+		Renderer::Bind_Texture_Raw(SCENE_STAGE, (m_sceneCopy != nullptr) ? m_sceneCopy : white);
 		Set_Clamped_Linear(SCENE_STAGE);
 	}
 
 	// The water object comes up with the mirrors, and planarmirror.hlsl reads the skybox on its samplers.
 	TheWaterRenderObj->bindSkyboxFaces(FALSE);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	Set_Camera_Space_Texcoord(1, D3DTSS_TCI_CAMERASPACENORMAL);
-	Set_Camera_Space_Texcoord(2, D3DTSS_TCI_CAMERASPACEPOSITION);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Transform_Count(0, 0);
+	Set_Camera_Space_Texcoord(1, RenderTexcoordSource_CameraSpaceNormal);
+	Set_Camera_Space_Texcoord(2, RenderTexcoordSource_CameraSpacePosition);
 	for (Int stage = 1; stage <= 2; stage++)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLORARG2, D3DTA_CURRENT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
+		Renderer::Set_Texture_Color_Operation(stage, RenderTextureOp_SelectArg2);
+		Renderer::Set_Texture_Color_Argument(stage, 2, RenderTextureArg_Current);
+		Renderer::Set_Texture_Alpha_Operation(stage, RenderTextureOp_SelectArg2);
+		Renderer::Set_Texture_Alpha_Argument(stage, 2, RenderTextureArg_Current);
 	}
 	for (Int stage = NORMAL_STAGE; stage <= SCENE_STAGE; stage++)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, 0);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+		Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_MeshUV);
+		Renderer::Set_Texture_Transform_Count(stage, 0);
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
-	DX8Wrapper::Set_Pixel_Shader(shader);
-#else
-	(void)own;
-	(void)shader;
-	(void)refract;
-	(void)flag;
-#endif
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Fog_Enable(false);
+	Renderer::Set_Pixel_Shader(shader);
 }
 
 // A texture without a normal map leaves the mirror unbent.
 void W3DPlanarMirrorManager::bindNormalMap(TextureClass *texture)
 {
 	TextureClass *normalMap = (texture != nullptr) ? W3DShaderManager::findNormalMap(texture) : nullptr;
-	DX8Wrapper::Set_Texture(NORMAL_STAGE, (normalMap != nullptr) ? normalMap : m_white);
+	Renderer::Set_Texture(NORMAL_STAGE, (normalMap != nullptr) ? normalMap : m_white);
 	m_mirrorParams.Z = (normalMap != nullptr) ? m_tuning.distortion : 0.0f;
-	DX8Wrapper::Set_Pixel_Shader_Constant(8, &m_mirrorParams, 1);
+	Renderer::Set_Pixel_Shader_Constant(8, &m_mirrorParams, 1);
 }
 
 void W3DPlanarMirrorManager::unbindShading(Bool refract)
 {
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	DX8Wrapper::Set_Pixel_Shader(0);
+	Renderer::Set_Pixel_Shader(0);
 	for (Int i = 0; i < MAX_PLANES; i++)
 	{
-		device->SetTexture(MIRROR_STAGE + i, nullptr);
+		Renderer::Bind_Texture_Raw(MIRROR_STAGE + i, nullptr);
 	}
 	if (refract)
 	{
-		device->SetTexture(SCENE_STAGE, nullptr);
+		Renderer::Bind_Texture_Raw(SCENE_STAGE, nullptr);
 	}
-	DX8Wrapper::Set_Texture(1, nullptr);
-	DX8Wrapper::Set_Texture(2, nullptr);
-	DX8Wrapper::Set_Texture(NORMAL_STAGE, nullptr);
+	Renderer::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(2, nullptr);
+	Renderer::Set_Texture(NORMAL_STAGE, nullptr);
 
 	for (Int stage = 1; stage <= 2; stage++)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, D3DTOP_DISABLE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+		Renderer::Set_Texture_Transform_Count(stage, 0);
+		Renderer::Set_Texture_Color_Operation(stage, RenderTextureOp_Disable);
+		Renderer::Set_Texture_Alpha_Operation(stage, RenderTextureOp_Disable);
 	}
 	for (Int stage = 1; stage <= SCENE_STAGE; stage++)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | stage);
+		Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_MeshUV, stage);
 	}
 
 	// Z, blend, fog and the first stages' ops are ShaderClass state, so the next shader set restores them in full.
@@ -777,31 +749,30 @@ void W3DPlanarMirrorManager::beginOverlay(const PlanarMirrorShaderTuning *own, B
 		takeSceneCopy();
 	}
 	bindShading(own, m_overlayGlass ? m_glassShader : m_overlayShader, m_overlayGlass, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, m_overlayGlass ? D3DCMP_LESSEQUAL : D3DCMP_EQUAL);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, m_overlayGlass);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	Renderer::Set_Depth_Test_Enable(true);
+	Renderer::Set_Depth_Compare(m_overlayGlass ? RenderCompare_LessEqual : RenderCompare_Equal);
+	Renderer::Set_Depth_Write_Enable(m_overlayGlass);
+	Renderer::Set_Alpha_Blend_Enable(true);
+	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
 }
 
 void W3DPlanarMirrorManager::setOverlayTexture(TextureClass *texture, const ShaderClass &shader)
 {
-	DX8Wrapper::Set_Texture(0, texture);
+	Renderer::Set_Texture(0, texture);
 	m_mirrorParams.W = (m_overlayGlass && Draws_With_Alpha(shader)) ? 1.0f : 0.0f;
 	bindNormalMap(texture);
 	if (m_overlayGlass)
 	{
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, (shader.Get_Cull_Mode() == ShaderClass::CULL_MODE_ENABLE) ? D3DCULL_CW : D3DCULL_NONE);
+		Renderer::Set_Cull_Mode((shader.Get_Cull_Mode() == ShaderClass::CULL_MODE_ENABLE) ? RenderCull_CW : RenderCull_None);
 
 		// An alpha-tested mesh keeps its hard outline as ShaderClass draws it, and its cut-away texels write no depth.
 		const Bool tested = shader.Get_Alpha_Test() == ShaderClass::ALPHATEST_ENABLE;
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, tested);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, !tested);
+		Renderer::Set_Alpha_Test_Enable(tested);
+		Renderer::Set_Alpha_Blend_Enable(!tested);
 		if (tested)
 		{
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAREF, 0x60);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAFUNC, D3DCMP_GREATEREQUAL);
+			Renderer::Set_Alpha_Test_Reference(0x60);
+			Renderer::Set_Alpha_Test_Compare(RenderCompare_GreaterEqual);
 		}
 	}
 }
@@ -815,7 +786,6 @@ void W3DPlanarMirrorManager::endOverlay()
 // The draw keeps its depth test and writes.
 Bool W3DPlanarMirrorManager::beginTranslucent(const ShaderClass &shader, const void *effectData)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_sceneArmed || !isAvailable())
 	{
 		return FALSE;
@@ -836,23 +806,17 @@ Bool W3DPlanarMirrorManager::beginTranslucent(const ShaderClass &shader, const v
 	if (glass)
 	{
 		bindShading(own, m_glassShader, TRUE, Draws_With_Alpha(shader));
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+		Renderer::Set_Alpha_Blend_Enable(true);
+		Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
 	}
 	else
 	{
 		const Bool adds = shader.Get_Src_Blend_Func() == ShaderClass::SRCBLEND_ONE && shader.Get_Dst_Blend_Func() == ShaderClass::DSTBLEND_ONE;
 		bindShading(own, m_refractShader, TRUE, adds);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, FALSE);
+		Renderer::Set_Alpha_Blend_Enable(false);
 	}
 	bindNormalMap(texture);
 	return TRUE;
-#else
-	(void)shader;
-	(void)effectData;
-	return FALSE;
-#endif
 }
 
 void W3DPlanarMirrorManager::endTranslucent()

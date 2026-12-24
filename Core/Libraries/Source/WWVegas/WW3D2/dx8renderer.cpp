@@ -535,7 +535,7 @@ void DX8FVFCategoryContainer::Render_Material_Pass_Window()
 		}
 
 		pass->Install_Materials();
-		DX8Wrapper::Set_Index_Buffer(index_buffer,0);
+		Renderer::Set_Index_Buffer(index_buffer,0);
 
 		int instanced_calls = 0;
 		if (!instanced.empty())
@@ -677,7 +677,7 @@ void DX8RigidFVFCategoryContainer::Render_Delayed_Procedural_Material_Passes()
 	Renderer::Set_Vertex_Buffer(vertex_buffer);
 	Renderer::Set_Index_Buffer(index_buffer,0);
 
-	SNAPSHOT_SAY(("DX8RigidFVFCategoryContainer::Render_Delayed_Procedural_Material_Passes()"));
+	SNAPSHOT_SAY(("RigidFVFCategoryContainer::Render_Delayed_Procedural_Material_Passes()"));
 
 	// additional passes
 	MatPassTaskClass * mpr = delayed_matpass_head;
@@ -699,7 +699,7 @@ void DX8TextureCategoryClass::Log(bool only_visible)
 {
 #ifdef ENABLE_CATEGORY_LOG
 	StringClass work(255,true);
-	work.Format("	DX8TextureCategoryClass");
+	work.Format("	TextureCategoryClass");
 
 	StringClass work2(255,true);
 	for (int stage=0;stage<MeshMatDescClass::MAX_TEX_STAGES;++stage) {
@@ -1089,7 +1089,7 @@ DX8RigidFVFCategoryContainer::~DX8RigidFVFCategoryContainer()
 void DX8RigidFVFCategoryContainer::Log(bool only_visible)
 {
 #ifdef ENABLE_CATEGORY_LOG
-	RENDER_LOG(("DX8RigidFVFCategoryContainer --------------"));
+	RENDER_LOG(("RigidFVFCategoryContainer --------------"));
 	if (vertex_buffer) {
 		StringClass fvfname(255,true);
 		vertex_buffer->FVF_Info().Get_FVF_Name(fvfname);
@@ -1125,8 +1125,8 @@ void DX8RigidFVFCategoryContainer::Log(bool only_visible)
 
 bool DX8RigidFVFCategoryContainer::Bind_Static_Buffers()
 {
-	DX8Wrapper::Set_Vertex_Buffer(vertex_buffer);
-	DX8Wrapper::Set_Index_Buffer(index_buffer,0);
+	Renderer::Set_Vertex_Buffer(vertex_buffer);
+	Renderer::Set_Index_Buffer(index_buffer,0);
 	return true;
 }
 
@@ -1159,9 +1159,9 @@ void DX8RigidFVFCategoryContainer::Draw_Copied(DX8PolygonRendererClass* renderer
 		}
 	}
 
-	DX8Wrapper::Set_Vertex_Buffer(vb);
-	DX8Wrapper::Set_Index_Buffer(ib,0);
-	DX8Wrapper::Draw_Triangles(0,index_count/3,0,vertex_count);
+	Renderer::Set_Vertex_Buffer(vb);
+	Renderer::Set_Index_Buffer(ib,0);
+	Renderer::Draw_Triangles(0,index_count/3,0,vertex_count);
 }
 
 void DX8RigidFVFCategoryContainer::Render()
@@ -1172,7 +1172,7 @@ void DX8RigidFVFCategoryContainer::Render()
 	Renderer::Set_Vertex_Buffer(vertex_buffer);
 	Renderer::Set_Index_Buffer(index_buffer,0);
 
-	SNAPSHOT_SAY(("DX8RigidFVFCategoryContainer::Render()"));
+	SNAPSHOT_SAY(("RigidFVFCategoryContainer::Render()"));
 	for (unsigned p=0;p<passes;++p) {
 		SNAPSHOT_SAY(("Pass: %d",p));
 		while (DX8TextureCategoryClass * tex = visible_texture_category_list[p].Remove_Head()) {
@@ -1804,7 +1804,7 @@ void DX8SkinFVFCategoryContainer::Add_Skinned_Vertices(MeshModelClass* mmc)
 void DX8SkinFVFCategoryContainer::Log(bool only_visible)
 {
 #ifdef ENABLE_CATEGORY_LOG
-	RENDER_LOG(("DX8SkinFVFCategoryContainer --------------"));
+	RENDER_LOG(("SkinFVFCategoryContainer --------------"));
 
 	if (index_buffer) {
 		RENDER_LOG(("IB size (used/total): %d/%d",used_indices,index_buffer->Get_Index_Count()));
@@ -1827,7 +1827,7 @@ void DX8SkinFVFCategoryContainer::Log(bool only_visible)
 
 void DX8SkinFVFCategoryContainer::Render()
 {
-	SNAPSHOT_SAY(("DX8SkinFVFCategoryContainer::Render()"));
+	SNAPSHOT_SAY(("SkinFVFCategoryContainer::Render()"));
 	if (!Anything_To_Render()) {
 		SNAPSHOT_SAY(("Nothing to render"));
 		return;
@@ -2067,8 +2067,8 @@ void DX8SkinFVFCategoryContainer::Render_Skinned_Meshes()
 	{
 		return;
 	}
-	DX8Wrapper::Set_Vertex_Buffer(SkinnedVertexBuffer);
-	DX8Wrapper::Set_Index_Buffer(index_buffer,0);
+	Renderer::Set_Vertex_Buffer(SkinnedVertexBuffer);
+	Renderer::Set_Index_Buffer(index_buffer,0);
 	for (unsigned pass=0;pass<passes;++pass)
 	{
 		TextureCategoryListIterator it(&visible_texture_category_list[pass]);
@@ -2173,7 +2173,7 @@ void DX8SkinFVFCategoryContainer::Render_Skinned_Material_Passes()
 	{
 		MaterialPassClass * pass = runs[r];
 		pass->Install_Materials();
-		DX8Wrapper::Set_Index_Buffer(index_buffer,0);
+		Renderer::Set_Index_Buffer(index_buffer,0);
 		Renderer::Set_World_Identity();
 
 		for (size_t i=0;i<tasks.size();++i)
@@ -2660,7 +2660,6 @@ void DX8TextureCategoryClass::Render()
 	}
 	#endif
 
-	SNAPSHOT_SAY(("Set_Material(%s)",Peek_Material() ? Peek_Material()->Get_Name() : "null"));
 	VertexMaterialClass *vmaterial=(VertexMaterialClass *)Peek_Material();	//ugly cast from const but we'll restore it after changes so okay. -MW
 	Renderer::Set_Material(vmaterial);
 
@@ -2736,7 +2735,7 @@ void DX8TextureCategoryClass::Render()
 					// Disable texturing on all stages and passes.
 					for (i = 0; i < MeshMatDescClass::MAX_TEX_STAGES; i++)
 					{
-						DX8Wrapper::Set_Texture (i, nullptr);
+						Renderer::Set_Texture (i, nullptr);
 					}
 					break;
 
@@ -2746,11 +2745,11 @@ void DX8TextureCategoryClass::Render()
 					if (pass == mesh->Peek_Model()->Get_Pass_Count() - 1) {
 						for (i = 0; i < MeshMatDescClass::MAX_TEX_STAGES; i++)
 						{
-							DX8Wrapper::Set_Texture (i, Peek_Texture (i));
+							Renderer::Set_Texture (i, Peek_Texture (i));
 						}
 					} else {
 						for (i = 0; i < MAX_TEXTURE_STAGES; i++) {
-							DX8Wrapper::Set_Texture (i, nullptr);
+							Renderer::Set_Texture (i, nullptr);
 						}
 					}
 					break;
@@ -2758,17 +2757,17 @@ void DX8TextureCategoryClass::Render()
 				case MeshGeometryClass::PRELIT_LIGHTMAP_MULTI_TEXTURE:
 
 					// Disable texturing on all but the zeroth stage of each pass.
-					DX8Wrapper::Set_Texture (0, Peek_Texture (0));
+					Renderer::Set_Texture (0, Peek_Texture (0));
 					for (i = 1; i < MeshMatDescClass::MAX_TEX_STAGES; i++)
 					{
-						DX8Wrapper::Set_Texture (i, nullptr);
+						Renderer::Set_Texture (i, nullptr);
 					}
 					break;
 
 				default:
 					for (i = 0; i < MeshMatDescClass::MAX_TEX_STAGES; i++)
 					{
-						DX8Wrapper::Set_Texture (i, Peek_Texture (i));
+						Renderer::Set_Texture (i, Peek_Texture (i));
 					}
 					break;
 			}
@@ -2837,11 +2836,11 @@ void DX8TextureCategoryClass::Render_Bloom()
 		{
 			texture = (i == 0) ? texture->Peek_Emissive_Map() : nullptr;
 		}
-		DX8Wrapper::Set_Texture(i,texture);
+		Renderer::Set_Texture(i,texture);
 	}
 
 	VertexMaterialClass *vmaterial=(VertexMaterialClass *)Peek_Material();
-	DX8Wrapper::Set_Material(vmaterial);
+	Renderer::Set_Material(vmaterial);
 
 	ShaderClass theShader = Get_Shader();
 	if (glow)
@@ -2850,26 +2849,24 @@ void DX8TextureCategoryClass::Render_Bloom()
 		theShader = ShaderClass::_PresetAdditiveShader;
 		theShader.Set_Cull_Mode(cullMode);
 	}
-	DX8Wrapper::Set_Shader(theShader);
+	Renderer::Set_Shader(theShader);
 
 	// the mask is scaled by the texture factor in place of the lit vertex colour
 	if (glow)
 	{
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Apply_Render_State_Changes();
 		const float intensity = WWMath::Clamp(DX8MeshRendererClass::Get_Bloom_Emissive_Intensity(), 0.0f, 1.0f);
 		const unsigned level = (unsigned)(intensity * 255.0f);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, D3DCOLOR_ARGB(255, level, level, level));
-		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+		Renderer::Set_Texture_Factor(D3DCOLOR_ARGB(255, level, level, level));
+		Renderer::Set_Texture_Color_Argument(0, 2, RenderTextureArg_TextureFactor);
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// Under full coverage a vertex shader may have laid the depth this fixed-function replay tests against, a few units off.
 	const float depthBias = DX8InstancingClass::Is_Full_Coverage() ? -BLOOM_REPLAY_DEPTH_BIAS : 0.0f;
 	if (depthBias != 0.0f)
 	{
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DEPTHBIAS, *(const DWORD *)&depthBias);
+		Renderer::Set_Depth_Bias(depthBias, 0.0f);
 	}
-#endif
 
 	while (bloom_task_head != nullptr)
 	{
@@ -2879,12 +2876,10 @@ void DX8TextureCategoryClass::Render_Bloom()
 		delete prt;
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	if (depthBias != 0.0f)
 	{
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DEPTHBIAS, 0);
+		Renderer::Set_Depth_Bias(0.0f, 0.0f);
 	}
-#endif
 
 	if (glow)
 	{
@@ -3044,7 +3039,7 @@ void DX8TextureCategoryClass::Render_Task(PolyRenderTaskClass * prt, VertexMater
 
 //--------------------------------------------------------------------
 	if (mesh->Get_ObjectScale() != 1.0f)
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, TRUE);
+		Renderer::Set_Normalize_Normals(true);
 //--------------------------------------------------------------------
 	/*
 	** Render mesh using either sorting or immediate pipeline
@@ -3066,14 +3061,14 @@ void DX8TextureCategoryClass::Render_Task(PolyRenderTaskClass * prt, VertexMater
 			VertexMaterialClass * faded = Create_Faded_Material(vmaterial,theShader,mesh);
 			if (faded != nullptr)
 			{
-				DX8Wrapper::Set_Material(faded);
+				Renderer::Set_Material(faded);
 			}
 			SortingRendererClass::Set_Insert_Effects(mesh->Get_Shader_Effects(),mesh->Peek_Shader_Effect_Data());
 			renderer->Render_Sorted(mesh->Get_Base_Vertex_Offset(),mesh->Get_Bounding_Sphere());
 			SortingRendererClass::Set_Insert_Effects(0,nullptr);
 			if (faded != nullptr)
 			{
-				DX8Wrapper::Set_Material(vmaterial);
+				Renderer::Set_Material(vmaterial);
 				faded->Release_Ref();
 			}
 		}
@@ -3127,14 +3122,14 @@ void DX8TextureCategoryClass::Render_Task(PolyRenderTaskClass * prt, VertexMater
 					theAlphaShader = theShader;	//keep using additive blending.
 				}
 				vmaterial->Set_Opacity(mesh->Get_Alpha_Override());
-				DX8Wrapper::Set_Shader(theAlphaShader);
-				DX8Wrapper::Apply_Render_State_Changes();
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAREF,(int)((float)0x60*mesh->Get_Alpha_Override()));
+				Renderer::Set_Shader(theAlphaShader);
+				Renderer::Apply_Render_State_Changes();
+				Renderer::Set_Alpha_Test_Reference((int)((float)0x60*mesh->Get_Alpha_Override()));
 				if (unlitLayer)
 				{
 					const unsigned level = (unsigned)(WWMath::Clamp(mesh->Get_Alpha_Override(), 0.0f, 1.0f) * 255.0f);
-					DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, D3DCOLOR_ARGB(255, level, level, level));
-					DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
+					Renderer::Set_Texture_Factor(D3DCOLOR_ARGB(255, level, level, level));
+					Renderer::Set_Texture_Color_Argument(0, 2, RenderTextureArg_TextureFactor);
 				}
 
 				Draw_Polygons(container,renderer,mesh,vmaterial,replay);
@@ -3143,13 +3138,13 @@ void DX8TextureCategoryClass::Render_Task(PolyRenderTaskClass * prt, VertexMater
 				{
 					ShaderClass::Invalidate();
 				}
-				DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHAREF,0x60);
+				Renderer::Set_Alpha_Test_Reference(0x60);
 				vmaterial->Set_Opacity(oldOpacity);	//restore previous value
 				vmaterial->Set_Diffuse(oldDiffuse.X,oldDiffuse.Y,oldDiffuse.Z);
 
 				vmaterial->Set_Emissive(oldEmissive.X, oldEmissive.Y, oldEmissive.Z);
 
-				DX8Wrapper::Set_Shader(theShader);	//restore previous value
+				Renderer::Set_Shader(theShader);	//restore previous value
 			}
 			else
 				Draw_Polygons(container,renderer,mesh,vmaterial,replay);
@@ -3158,15 +3153,15 @@ void DX8TextureCategoryClass::Render_Task(PolyRenderTaskClass * prt, VertexMater
 			{	oldMapper->Set_LastUsedSyncTime(oldUVOffsetSyncTime);
 				oldMapper->Set_Current_UV_Offset(oldUVOffset);
 			}
-			DX8Wrapper::Set_Material(nullptr);	//force a reset of vertex material since we secretly changed opacity
-			DX8Wrapper::Set_Material(vmaterial);	//restore previous material.
+			Renderer::Set_Material(nullptr);	//force a reset of vertex material since we secretly changed opacity
+			Renderer::Set_Material(vmaterial);	//restore previous material.
 		}
 		else
 			Draw_Polygons(container,renderer,mesh,vmaterial,replay);
 	}
 //--------------------------------------------------------------------
 	if (mesh->Get_ObjectScale() != 1.0f)
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, FALSE);
+		Renderer::Set_Normalize_Normals(false);
 //--------------------------------------------------------------------
 
 
@@ -3293,8 +3288,8 @@ void DX8MeshRendererClass::Flush_Bloom()
 	}
 	Clear_Bloom_Lists();
 
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr,0);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr,0);
 }
 
 void DX8MeshRendererClass::Clear_Bloom_Lists()
@@ -3567,7 +3562,7 @@ void DX8MeshRendererClass::Render_Decal_Meshes()
 	DecalMeshClass * decal_mesh = visible_decal_meshes;
 	if (!decal_mesh) return;
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,8);
+	Renderer::Set_Z_Bias(8);
 
 	while (decal_mesh != nullptr) {
 		decal_mesh->Render();
@@ -3575,7 +3570,7 @@ void DX8MeshRendererClass::Render_Decal_Meshes()
 	}
 	visible_decal_meshes = nullptr;
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,0);
+	Renderer::Set_Z_Bias(0);
 }
 
 // ----------------------------------------------------------------------------

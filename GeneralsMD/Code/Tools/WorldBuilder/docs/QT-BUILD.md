@@ -23,17 +23,17 @@ the Qt version you must install a Qt5 of the same architecture and turn the opti
 
 ## Configure + build (Ninja, recommended)
 
-The project ships `CMakePresets.json`. Use the **`win32-qt`** preset (the `win32` preset with
+The project ships `CMakePresets.json`. Use the **`win32-qt-d3d9`** preset (the `win32` preset with
 `RTS_ENABLE_WORLDBUILDER_QT=ON`) and point CMake at your Qt install. Run inside an **x86** MSVC
 environment (`vcvarsall.bat x86`):
 
 ```
-cmake --preset win32-qt -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
+cmake --preset win32-qt-d3d9 -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
 
-cmake --build --preset win32-qt --target z_worldbuilder
+cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
 ```
 
-Output: `build/win32-qt/GeneralsMD/Release/WorldBuilderZH_Qt.exe`
+Output: `build/win32-qt-d3d9/GeneralsMD/Release/WorldBuilderZH_Qt_D3D9.exe`
 
 The build automatically deploys the needed Qt runtime DLLs (via `windeployqt`) next to the exe.
 
@@ -65,31 +65,21 @@ cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
 - The engine keeps its own zlib 1.1.4 next to the zlib inside Qt. `cmake/zlib.cmake` prefixes
   the names the two would otherwise share.
 
-## D3D9 backend (experimental, side by side)
+## Rendering
 
-The engine can render through Direct3D 9 (`RTS_D3D_BACKEND=D3D9`, D3D9Ex + FLIPEX where
-available). The `win32-qt-d3d9` preset builds that variant as **`WorldBuilderZH_Qt_D3D9.exe`**,
-which ships next to the D3D8 exe and shares its Qt runtime:
-
-```
-cmake --preset win32-qt-d3d9 -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
-
-cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
-```
-
-Output: `build/win32-qt-d3d9/GeneralsMD/Release/WorldBuilderZH_Qt_D3D9.exe`
+The engine renders through Direct3D 9, with D3D9Ex and FLIPEX where available.
 
 The shaders are linked into the exe, `Trees.vso` included, so no shader files ship with it. A file
 of the same name in the game's `shaders\` folder or in a `.big` overrides the linked copy. Direct3D 9
-rejects the D3D8 `Trees.vso` in `ShadersZH.big`, and the linked copy is used instead.
+rejects the retail `Trees.vso` in `ShadersZH.big`, and the linked copy is used instead.
 
 Loose shader files and the engine share one constant-register layout, so they must come from the
 same source tree as the exe. Files from another branch still load, but every shader
 whose layout moved (lit, bump and seabed
 terrain, lit roads, point lights, water swell) renders wrong while the rest look fine.
 
-Differences from the D3D8 build: no D3DX, so the "Old" label renderer (ID3DXFont) is unavailable
-and maps to the atlas renderer; HUD/ruler/tooltip text draws from a glyph atlas; PNG tracing
+The build uses no D3DX import library. The "Old" label renderer loads the D3DX 9 runtime when it is
+installed and falls back to the atlas renderer. HUD/ruler/tooltip text draws from a glyph atlas; PNG tracing
 overlays are decoded with `stb_image`.
 
 The game's D3D9 effects are switched from **Level Of Detail > FX Shaders**: shadow mapping,
@@ -104,7 +94,6 @@ mapping still needs View > Show Shadows, and HQ sky needs View > Show Clouds. Ob
 the shadow map and the terrain receives it; the objects themselves keep their classic shadows.
 Water reflections, ambient occlusion, laser ground glow and planar mirrors are listed as
 unavailable because their rendering passes are not connected to the editor.
-In the D3D8 exe Bloom and Dynamic Lights are available.
 
 ## Configure + build (Visual Studio generator, alternative)
 
@@ -144,8 +133,8 @@ as a command or passed to a Qt widget) can be traced with an opt-in facility. Co
 `-DWB_QT_KEYDEBUG=ON` and rebuild:
 
 ```
-cmake --preset win32-qt -DWB_QT_KEYDEBUG=ON -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
-cmake --build --preset win32-qt --target z_worldbuilder
+cmake --preset win32-qt-d3d9 -DWB_QT_KEYDEBUG=ON -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
+cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
 ```
 
 It emits `[WBDBG] ...` lines via `OutputDebugString` -- read them with DebugView, cdb, or the

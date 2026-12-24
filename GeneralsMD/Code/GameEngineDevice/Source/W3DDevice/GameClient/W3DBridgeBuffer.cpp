@@ -1509,12 +1509,12 @@ void W3DBridgeBuffer::drawBridges(CameraClass * camera, Bool wireframe, TextureC
 	// that multiplies it into the first, set up the same way as the shroud pass below.
 	if (shadowPass)
 	{
-		DX8Wrapper::Invalidate_Cached_Render_States();
-		DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueShader);
-		DX8Wrapper::Set_Material(m_vertexMaterial);
-		DX8Wrapper::Set_Index_Buffer(m_indexBridge,0);
-		DX8Wrapper::Set_Vertex_Buffer(m_vertexBridge);
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Invalidate_Cached_Render_States();
+		Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
+		Renderer::Set_Material(m_vertexMaterial);
+		Renderer::Set_Index_Buffer(m_indexBridge,0);
+		Renderer::Set_Vertex_Buffer(m_vertexBridge);
+		Renderer::Apply_Render_State_Changes();
 		if (W3DShaderManager::setShader(W3DShaderManager::ST_SHADOW_MULTIPLY, W3DShaderManager::SHADOW_MULTIPLY_PASS_CLOUDS))
 		{
 			for (curBridge=0; curBridge<m_numBridges; curBridge++) {
@@ -1530,12 +1530,12 @@ void W3DBridgeBuffer::drawBridges(CameraClass * camera, Bool wireframe, TextureC
 	// Bridges take the structures' highlight and bumps but derive bumps as roads do, and the mirror stays flat.
 	if (!wireframe && m_numBridges > 0 && W3DShaderManager::getSpecularPass() != nullptr && !ShaderClass::Is_Backface_Culling_Inverted())
 	{
-		DX8Wrapper::Invalidate_Cached_Render_States();
-		DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueShader);
-		DX8Wrapper::Set_Material(m_vertexMaterial);
-		DX8Wrapper::Set_Index_Buffer(m_indexBridge,0);
-		DX8Wrapper::Set_Vertex_Buffer(m_vertexBridge);
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Invalidate_Cached_Render_States();
+		Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
+		Renderer::Set_Material(m_vertexMaterial);
+		Renderer::Set_Index_Buffer(m_indexBridge,0);
+		Renderer::Set_Vertex_Buffer(m_vertexBridge);
+		Renderer::Apply_Render_State_Changes();
 		if (W3DShaderManager::setShader(W3DShaderManager::ST_SPECULAR, 0))
 		{
 			W3DShaderManager::setSpecularBumpHeight(TheGlobalData->m_roadBumpHeight);
@@ -1553,12 +1553,12 @@ void W3DBridgeBuffer::drawBridges(CameraClass * camera, Bool wireframe, TextureC
 	// Bridges bake only the sun into their vertices, so a pass adds the dynamic lights that reach each one.
 	if (!wireframe && W3DShaderManager::getShaderPasses(W3DShaderManager::ST_POINT_LIGHTS) > 0)
 	{
-		DX8Wrapper::Invalidate_Cached_Render_States();
-		DX8Wrapper::Set_Shader(detailAlphaShader);
-		DX8Wrapper::Set_Material(m_vertexMaterial);
-		DX8Wrapper::Set_Index_Buffer(m_indexBridge,0);
-		DX8Wrapper::Set_Vertex_Buffer(m_vertexBridge);
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Invalidate_Cached_Render_States();
+		Renderer::Set_Shader(detailAlphaShader);
+		Renderer::Set_Material(m_vertexMaterial);
+		Renderer::Set_Index_Buffer(m_indexBridge,0);
+		Renderer::Set_Vertex_Buffer(m_vertexBridge);
+		Renderer::Apply_Render_State_Changes();
 		if (W3DShaderManager::setShader(W3DShaderManager::ST_POINT_LIGHTS, 0))
 		{
 			for (curBridge=0; curBridge<m_numBridges; curBridge++) {
@@ -1615,10 +1615,10 @@ void W3DBridgeBuffer::renderShadowMapCaster()
 	}
 
 	Renderer::Set_Transform(RenderTransform_World, Matrix3D(true));
-	DX8Wrapper::Set_Material(m_vertexMaterial);
-	DX8Wrapper::Set_Index_Buffer(m_indexBridge,0);
-	DX8Wrapper::Set_Vertex_Buffer(m_vertexBridge);
-	DX8Wrapper::Set_Shader(detailAlphaShader);
+	Renderer::Set_Material(m_vertexMaterial);
+	Renderer::Set_Index_Buffer(m_indexBridge,0);
+	Renderer::Set_Vertex_Buffer(m_vertexBridge);
+	Renderer::Set_Shader(detailAlphaShader);
 
 	for (Int curBridge=0; curBridge<m_numBridges; curBridge++)
 	{

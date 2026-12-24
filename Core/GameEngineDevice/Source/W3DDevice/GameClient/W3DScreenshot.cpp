@@ -21,6 +21,7 @@
 #include "GameClient/GameText.h"
 #include "GameClient/InGameUI.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/surfaceclass.h"
 #include "WWLib/mpsc_intrusive_queue.h"
 #include <stb_image_write.h>
@@ -183,7 +184,7 @@ static ScreenshotThreadData* captureBackBuffer(ScreenshotFormat format, Int jpeg
 	// TheSuperHackers @bugfix xezon 21/05/2025 Get the back buffer and create a copy of the surface.
 	// Originally this code took the front buffer and tried to lock it. This does not work when the
 	// render view clips outside the desktop boundaries. It crashed the game.
-	SurfaceClass* surface = DX8Wrapper::_Get_DX8_Back_Buffer();
+	SurfaceClass* surface = Renderer::Get_Back_Buffer();
 	SurfaceClass::SurfaceDescription surfaceDesc;
 	surface->Get_Description(surfaceDesc);
 
@@ -200,7 +201,7 @@ static ScreenshotThreadData* captureBackBuffer(ScreenshotFormat format, Int jpeg
 	}
 
 	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
-	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
+	Renderer::Copy_Surface_Raw(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
 
 	surface->Release_Ref();
 	surface = nullptr;
@@ -238,8 +239,6 @@ static ScreenshotThreadData* captureBackBuffer(ScreenshotFormat format, Int jpeg
 
 	return threadData;
 }
-
-#if defined(BUILD_WITH_D3D9)
 
 // A band of the scene this tall passes through system memory at a time.
 enum { SCENE_BAND_ROWS = 256 };
@@ -316,8 +315,8 @@ static bool writeSceneTargetPng(IDirect3DSurface8* scene, const char* pathname)
 	IDirect3DSurface8* band = nullptr;
 	IDirect3DSurface8* readback = nullptr;
 	FILE* file = nullptr;
-	bool ok = SUCCEEDED(device->CreateRenderTarget(desc.Width, bandRows, desc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &band, nullptr))
-		&& SUCCEEDED(device->CreateOffscreenPlainSurface(desc.Width, bandRows, desc.Format, D3DPOOL_SYSTEMMEM, &readback, nullptr))
+	bool ok = SUCCEEDED(Renderer::Create_Render_Surface_Raw(desc.Width, bandRows, desc.Format, D3DMULTISAMPLE_NONE, 0, FALSE, &band))
+		&& SUCCEEDED(Renderer::Create_System_Surface_Raw(desc.Width, bandRows, desc.Format, &readback))
 		&& (file = fopen(pathname, "wb")) != nullptr;
 
 	z_stream stream;
@@ -427,21 +426,17 @@ static bool saveSceneScreenshot(IDirect3DSurface8* scene, const char* leafname)
 	return true;
 }
 
-#endif // BUILD_WITH_D3D9
-
 void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 {
 	static constexpr const char* const ScreenshotFormatExtensions[] = { "jpg", "png" };
 	static_assert(ARRAY_SIZE(ScreenshotFormatExtensions) == SCREENSHOT_FORMAT_COUNT, "Incorrect array size");
 
-#if defined(BUILD_WITH_D3D9)
 	// A scene of a fixed width is saved at its own size, without the interface, and always as a PNG.
 	IDirect3DSurface8* scene = (DX8Wrapper::Get_Super_Sample_Width() != 0) ? DX8Wrapper::_Peek_Scene_Target() : nullptr;
 	if (scene != nullptr)
 	{
 		format = SCREENSHOT_PNG;
 	}
-#endif
 
 	// The filename is created here so the timestamp matches the capture time.
 	char leafname[_MAX_FNAME];
@@ -452,12 +447,10 @@ void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 	sprintf(leafname, "sshot_%04d%02d%02d_%02d%02d%02d_%03d.%s",
 		st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, extension);
 
-#if defined(BUILD_WITH_D3D9)
 	if (scene != nullptr && saveSceneScreenshot(scene, leafname))
 	{
 		return;
 	}
-#endif
 
 	ScreenshotThreadData* threadData = captureBackBuffer(format, jpegQuality);
 	if (threadData == nullptr)

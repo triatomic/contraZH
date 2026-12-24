@@ -70,15 +70,10 @@
 
 const unsigned MAX_TEXTURE_STAGES=8;
 const unsigned MAX_VERTEX_STREAMS=2;
-#if defined(BUILD_WITH_D3D9)
 // Skinning's bone palette fills the whole vs_2_0 register file.
 const unsigned MAX_VERTEX_SHADER_CONSTANTS=256;
 // The ps_3_0 register file; the ps_3_0 water reaches past the 32 of ps_2_0.
 const unsigned MAX_PIXEL_SHADER_CONSTANTS=224;
-#else
-const unsigned MAX_VERTEX_SHADER_CONSTANTS=96;
-const unsigned MAX_PIXEL_SHADER_CONSTANTS=8;
-#endif
 const unsigned MAX_SHADOW_MAPS=1;
 
 enum {
@@ -142,12 +137,10 @@ struct DX8FrameStatistics
 
 extern bool _DX8SingleThreaded;
 
-#if defined(BUILD_WITH_D3D9)
 // Converts a D3D8 ZBIAS level to a D3D9 depth bias. There is no correct formula,
-// because ZBIAS was driver defined, so this is tuned against the D3D8 build.
+// because ZBIAS was driver defined, so this is tuned by eye.
 // Only levels 7 and 8 are ever set; see the decal and water track passes.
 extern float DX8_DEPTH_BIAS_SCALE;
-#endif
 
 void DX8_Assert();
 void Log_DX8_ErrorCode(unsigned res,const char * file,int line);
@@ -364,7 +357,6 @@ public:
 	static void Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigned value);
 	static void Set_DX8_Clip_Plane(DWORD Index, CONST float* pPlane);
 	static void Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURESTAGESTATETYPE state, unsigned value);
-#if defined(BUILD_WITH_D3D9)
 	// The moved sampler states have their own type, so only the wrapper accepts them
 	static void Set_DX8_Texture_Stage_State(unsigned stage, D3D8SamplerStageState state, unsigned value)
 	{
@@ -372,14 +364,11 @@ public:
 	}
 	// Forces the next shader set to reach the device when a released handle was cached
 	static void Forget_Shader_Handle(DWORD handle);
-#endif
-#if defined(BUILD_WITH_D3D9)
 	// Remaps the states D3D9 renamed, moved to the sampler, or dropped, so the
 	// call sites keep using the D3D8 names.
 	static void Set_D3D9_Render_State(D3DRENDERSTATETYPE state, unsigned value);
 	static void Set_D3D9_Texture_Stage_State(unsigned stage, D3DTEXTURESTAGESTATETYPE state, unsigned value);
 	static unsigned Filter_To_D3D9(unsigned value);
-#endif
 	static void Set_DX8_Texture(unsigned int stage, IDirect3DBaseTexture8* texture);
 
 	// Single funnels for the binding calls whose signatures differ between D3D8 and D3D9
@@ -387,9 +376,7 @@ public:
 	static void Set_DX8_Indices(IDirect3DIndexBuffer8* index_buffer, UINT base_vertex_index);
 	static HRESULT Set_DX8_Render_Target_Surfaces(IDirect3DSurface8* render_target, IDirect3DSurface8* depth_stencil);
 	static void Draw_DX8_Indexed_Primitive(D3DPRIMITIVETYPE type, UINT min_index, UINT vertex_count, UINT start_index, UINT primitive_count);
-#if defined(BUILD_WITH_D3D9)
 	static void Set_Additional_Pass_Callback(bool (*callback)(unsigned pass));
-#endif
 
 	static void Set_Light_Environment(LightEnvironmentClass* light_env);
 	static LightEnvironmentClass* Get_Light_Environment() { return Light_Environment; }
@@ -430,7 +417,6 @@ public:
 		unsigned short index_count,
 		unsigned short min_vertex_index,
 		unsigned short vertex_count);
-#if defined(BUILD_WITH_D3D9)
 	// Instanced draws go between Begin and End, with no other state changes in between.
 	static void Begin_Instanced_Drawing(IDirect3DVertexDeclaration9* declaration, IDirect3DVertexShader9* shader);
 	static void Draw_Instanced_Triangles(
@@ -450,7 +436,6 @@ public:
 	typedef void (*DrawHookType)();
 	static void Begin_Vertex_Shader_Override(IDirect3DVertexDeclaration9* declaration, IDirect3DVertexShader9* shader, DrawHookType hook);
 	static void End_Vertex_Shader_Override();
-#endif
 
 	/*
 	** Resources
@@ -506,6 +491,7 @@ public:
 	static void _Upload_Lockable_Texture(IDirect3DBaseTexture8* texture, bool whole_texture=true);
 
 	static bool Is_Ex() { return IsEx; }
+	static const char * Get_Backend_Name() { return IsEx ? "Direct3D 9Ex" : "Direct3D 9"; }
 
 	// The scene's depth as a readable INTZ texture, and its surface, or null when the scene has none
 	static IDirect3DTexture8 * Peek_Scene_Depth_Texture() { return SceneDepthTexture; }
@@ -631,14 +617,12 @@ public:
 	static void Set_Vertex_Shader_Constant(int reg, const void* data, int count);
 	static void Set_Pixel_Shader_Constant(int reg, const void* data, int count);
 
-#if defined(BUILD_WITH_D3D9)
 	// Binds that skip what the device already has. Code that binds these any other way must call Forget_Bindings after.
 	static void Bind_Vertex_Shader(IDirect3DVertexShader9* shader);
 	static void Bind_Vertex_Declaration(IDirect3DVertexDeclaration9* declaration);
 	static void Bind_FVF(DWORD fvf);
 	static void Bind_Stream_Frequency(UINT stream, UINT setting);
 	static void Forget_Bindings();
-#endif
 
 	// What the wrapper last bound, for passes that write the device directly and put it back.
 	static DWORD Get_Pixel_Shader() { return Pixel_Shader; }
@@ -828,7 +812,6 @@ protected:
 
 	static bool								world_identity;
 	static unsigned						RenderStates[256];
-#if defined(BUILD_WITH_D3D9)
 	// D3D9 takes the base vertex index at the draw call rather than at SetIndices
 	static UINT							CurrentBaseVertexIndex;
 	static bool (*AdditionalPassCallback)(unsigned pass);
@@ -849,7 +832,6 @@ protected:
 
 	// CONTRA_BINDCACHE=0 sends every bind, to rule the cache in or out of a rendering fault.
 	static bool								BindFilter;
-#endif
 	static unsigned						TextureStageStates[MAX_TEXTURE_STAGES][32];
 	static void Set_Cached_Texture(unsigned int stage, IDirect3DBaseTexture8* texture);
 	static IDirect3DBaseTexture8 *	Textures[MAX_TEXTURE_STAGES];
@@ -896,11 +878,9 @@ protected:
 	static void Release_Scene_Target();
 	static void Bind_Scene_Target();
 
-#if defined(BUILD_WITH_D3D9)
 	// Without D3D9Ex, waiting on the last frame's event query holds the CPU to one frame ahead
 	static IDirect3DQuery9 *				FrameQuery;
 	static bool								FrameQueryIssued;
-#endif
 
 	static IDirect3DSurface8 *			CurrentRenderTarget;
 	static IDirect3DSurface8 *			CurrentDepthBuffer;
@@ -934,7 +914,6 @@ WWINLINE void DX8Wrapper::Set_Vertex_Shader(DWORD vertex_shader)
 #endif
 
 	Vertex_Shader=vertex_shader;
-#if defined(BUILD_WITH_D3D9)
 	// D3D8 overloaded this with either an FVF code or a shader handle; D3D9 splits them.
 	if (Vertex_Shader & DX8_SHADER_HANDLE_TAG)
 	{
@@ -946,12 +925,8 @@ WWINLINE void DX8Wrapper::Set_Vertex_Shader(DWORD vertex_shader)
 		Bind_Vertex_Shader(nullptr);
 		Bind_FVF(Vertex_Shader);
 	}
-#else
-	DX8CALL(SetVertexShader(Vertex_Shader));
-#endif
 }
 
-#if defined(BUILD_WITH_D3D9)
 WWINLINE void DX8Wrapper::Bind_Vertex_Shader(IDirect3DVertexShader9* shader)
 {
 	if (BoundVertexShaderValid && BoundVertexShader == shader) return;
@@ -989,7 +964,6 @@ WWINLINE void DX8Wrapper::Bind_Stream_Frequency(UINT stream, UINT setting)
 	}
 	DX8CALL(SetStreamSourceFreq(stream, setting));
 }
-#endif
 
 WWINLINE void DX8Wrapper::Set_Pixel_Shader(DWORD pixel_shader)
 {
@@ -997,11 +971,7 @@ WWINLINE void DX8Wrapper::Set_Pixel_Shader(DWORD pixel_shader)
 	if (Pixel_Shader==pixel_shader) return;
 
 	Pixel_Shader=pixel_shader;
-#if defined(BUILD_WITH_D3D9)
 	DX8CALL(SetPixelShader(Peek_D3D9_Pixel_Shader(Pixel_Shader)));
-#else
-	DX8CALL(SetPixelShader(Pixel_Shader));
-#endif
 }
 
 WWINLINE void DX8Wrapper::Set_Vertex_Shader_Constant(int reg, const void* data, int count)
@@ -1013,12 +983,8 @@ WWINLINE void DX8Wrapper::Set_Vertex_Shader_Constant(int reg, const void* data, 
 	if (memcmp(data, &Vertex_Shader_Constants[reg],memsize)==0) return;
 
 	memcpy(&Vertex_Shader_Constants[reg],data,memsize);
-#if defined(BUILD_WITH_D3D9)
 	// D3D9 splits the untyped setter by constant type; the engine only uses floats
 	DX8CALL(SetVertexShaderConstantF(reg,static_cast<const float*>(data),count));
-#else
-	DX8CALL(SetVertexShaderConstant(reg,data,count));
-#endif
 }
 
 WWINLINE void DX8Wrapper::Set_Pixel_Shader_Constant(int reg, const void* data, int count)
@@ -1034,11 +1000,7 @@ WWINLINE void DX8Wrapper::Set_Pixel_Shader_Constant(int reg, const void* data, i
 	if (memcmp(data, &Pixel_Shader_Constants[reg],memsize)==0) return;
 
 	memcpy(&Pixel_Shader_Constants[reg],data,memsize);
-#if defined(BUILD_WITH_D3D9)
 	DX8CALL(SetPixelShaderConstantF(reg,static_cast<const float*>(data),count));
-#else
-	DX8CALL(SetPixelShaderConstant(reg,data,count));
-#endif
 }
 // shader system updates KJM ^
 
@@ -1050,7 +1012,7 @@ WWINLINE void DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE transform, co
 #endif
 	{
 		DX8Transforms[transform]=m;
-		SNAPSHOT_SAY(("DX8 - SetTransform %d [%f,%f,%f,%f][%f,%f,%f,%f][%f,%f,%f,%f]",
+		SNAPSHOT_SAY(("SetTransform %d [%f,%f,%f,%f][%f,%f,%f,%f][%f,%f,%f,%f]",
 			transform,
 			m.m[0][0],m.m[0][1],m.m[0][2],m.m[0][3],
 			m.m[1][0],m.m[1][1],m.m[1][2],m.m[1][3],
@@ -1175,7 +1137,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Material(const D3DMATERIAL8* mat)
 {
 	DX8_RECORD_MATERIAL_CHANGE();
 	WWASSERT(mat);
-	SNAPSHOT_SAY(("DX8 - SetMaterial"));
+	SNAPSHOT_SAY(("SetMaterial"));
 	DX8CALL(SetMaterial(mat));
 }
 
@@ -1191,13 +1153,13 @@ WWINLINE void DX8Wrapper::Set_DX8_Light(int index, D3DLIGHT8* light)
 		DX8CALL(LightEnable(index,TRUE));
 		CurrentDX8LightEnables[index]=true;
 		CurrentDX8Lights[index]=*light;
-		SNAPSHOT_SAY(("DX8 - SetLight %d",index));
+		SNAPSHOT_SAY(("SetLight %d",index));
 	}
 	else if (CurrentDX8LightEnables[index]) {
 		DX8_RECORD_LIGHT_CHANGE();
 		CurrentDX8LightEnables[index]=false;
 		DX8CALL(LightEnable(index,FALSE));
-		SNAPSHOT_SAY(("DX8 - DisableLight %d",index));
+		SNAPSHOT_SAY(("DisableLight %d",index));
 	}
 }
 
@@ -1215,22 +1177,17 @@ WWINLINE void DX8Wrapper::Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigne
 	if (WW3D::Is_Snapshot_Activated()) {
 		StringClass value_name(0,true);
 		Get_DX8_Render_State_Value_Name(value_name,state,value);
-		SNAPSHOT_SAY(("DX8 - SetRenderState(state: %s, value: %s)",
+		SNAPSHOT_SAY(("SetRenderState(state: %s, value: %s)",
 			Get_DX8_Render_State_Name(state),
 			value_name.str()));
 	}
 #endif
 
 	RenderStates[state]=value;
-#if defined(BUILD_WITH_D3D9)
 	Set_D3D9_Render_State(state, value);
-#else
-	DX8CALL(SetRenderState( state, value ));
-#endif
 	DX8_RECORD_RENDER_STATE_CHANGE();
 }
 
-#if defined(BUILD_WITH_D3D9)
 WWINLINE void DX8Wrapper::Set_D3D9_Render_State(D3DRENDERSTATETYPE state, unsigned value)
 {
 	switch (state)
@@ -1265,7 +1222,6 @@ WWINLINE void DX8Wrapper::Set_D3D9_Render_State(D3DRENDERSTATETYPE state, unsign
 		return;
 	}
 }
-#endif
 
 WWINLINE void DX8Wrapper::Set_DX8_Clip_Plane(DWORD Index, CONST float* pPlane)
 {
@@ -1286,7 +1242,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 	if (WW3D::Is_Snapshot_Activated()) {
 		StringClass value_name(0,true);
 		Get_DX8_Texture_Stage_State_Value_Name(value_name,state,value);
-		SNAPSHOT_SAY(("DX8 - SetTextureStageState(stage: %d, state: %s, value: %s)",
+		SNAPSHOT_SAY(("SetTextureStageState(stage: %d, state: %s, value: %s)",
 			stage,
 			Get_DX8_Texture_Stage_State_Name(state),
 			value_name.str()));
@@ -1294,15 +1250,10 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 #endif
 
 	TextureStageStates[stage][(unsigned int)state]=value;
-#if defined(BUILD_WITH_D3D9)
 	Set_D3D9_Texture_Stage_State(stage, state, value);
-#else
-	DX8CALL(SetTextureStageState( stage, state, value ));
-#endif
 	DX8_RECORD_TEXTURE_STAGE_STATE_CHANGE();
 }
 
-#if defined(BUILD_WITH_D3D9)
 WWINLINE void DX8Wrapper::Set_D3D9_Texture_Stage_State(unsigned stage, D3DTEXTURESTAGESTATETYPE state, unsigned value)
 {
 	switch (state)
@@ -1340,17 +1291,14 @@ WWINLINE unsigned DX8Wrapper::Filter_To_D3D9(unsigned value)
 	}
 	return value;
 }
-#endif
 
 WWINLINE void DX8Wrapper::Set_Cached_Texture(unsigned int stage, IDirect3DBaseTexture8* texture)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (RenderThreadClass::Hold_Cached_Texture(stage, texture))
 	{
 		Textures[stage] = texture;
 		return;
 	}
-#endif
 	if (Textures[stage]) Textures[stage]->Release();
 	Textures[stage] = texture;
 	if (Textures[stage]) Textures[stage]->AddRef();
@@ -1365,7 +1313,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
 
 	if (Textures[stage]==texture) return;
 
-	SNAPSHOT_SAY(("DX8 - SetTexture(%x) ",texture));
+	SNAPSHOT_SAY(("SetTexture(%x) ",texture));
 
 	Set_Cached_Texture(stage, texture);
 	DX8CALL(SetTexture(stage, texture));
@@ -1374,7 +1322,6 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
 
 WWINLINE void DX8Wrapper::Set_DX8_Stream_Source(UINT stream, IDirect3DVertexBuffer8* vertex_buffer, UINT offset, UINT stride)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (stream > 0 && stream < MAX_VERTEX_STREAMS)
 	{
 		if (BoundStreamValid[stream] && BoundStreamBuffer[stream] == vertex_buffer &&
@@ -1388,27 +1335,17 @@ WWINLINE void DX8Wrapper::Set_DX8_Stream_Source(UINT stream, IDirect3DVertexBuff
 		BoundStreamValid[stream] = BindFilter;
 	}
 	DX8CALL(SetStreamSource(stream, vertex_buffer, offset, stride));
-#else
-	// D3D8 has no stream offset; callers must rebase the buffer pointer instead
-	WWASSERT(offset == 0);
-	DX8CALL(SetStreamSource(stream, vertex_buffer, stride));
-#endif
 }
 
 WWINLINE void DX8Wrapper::Set_DX8_Indices(IDirect3DIndexBuffer8* index_buffer, UINT base_vertex_index)
 {
-#if defined(BUILD_WITH_D3D9)
 	// D3D9 takes the base vertex index at the draw call instead, so hold it until then.
 	CurrentBaseVertexIndex = base_vertex_index;
 	DX8CALL(SetIndices(index_buffer));
-#else
-	DX8CALL(SetIndices(index_buffer, base_vertex_index));
-#endif
 }
 
 WWINLINE void DX8Wrapper::Draw_DX8_Indexed_Primitive(D3DPRIMITIVETYPE type, UINT min_index, UINT vertex_count, UINT start_index, UINT primitive_count)
 {
-#if defined(BUILD_WITH_D3D9)
 	// D3D9 takes the base vertex index here rather than at SetIndices, so it comes
 	// from whichever caller bound the index buffer last.
 	DX8CALL(DrawIndexedPrimitive(type, (INT)CurrentBaseVertexIndex, min_index, vertex_count, start_index, primitive_count));
@@ -1417,47 +1354,20 @@ WWINLINE void DX8Wrapper::Draw_DX8_Indexed_Primitive(D3DPRIMITIVETYPE type, UINT
 		DX8CALL(DrawIndexedPrimitive(type, (INT)CurrentBaseVertexIndex, min_index, vertex_count, start_index, primitive_count));
 		DX8_RECORD_DRAW_CALLS();
 	}
-#else
-	DX8CALL(DrawIndexedPrimitive(type, min_index, vertex_count, start_index, primitive_count));
-#endif
 }
 
 WWINLINE HRESULT DX8Wrapper::Set_DX8_Render_Target_Surfaces(IDirect3DSurface8* render_target, IDirect3DSurface8* depth_stencil)
 {
 	HRESULT hr;
 	CurrentViewportValid = false;
-#if defined(BUILD_WITH_D3D9)
 	DX8CALL_HRES(SetRenderTarget(0, render_target), hr);
 	if (SUCCEEDED(hr))
 	{
 		// D3D8 passed the depth stencil alongside the target; D3D9 sets it separately
 		DX8CALL_HRES(SetDepthStencilSurface(depth_stencil), hr);
 	}
-#else
-	DX8CALL_HRES(SetRenderTarget(render_target, depth_stencil), hr);
-#endif
 	return hr;
 }
-
-#if !defined(BUILD_WITH_D3D9)
-WWINLINE HRESULT DX8Wrapper::_Copy_DX8_Rects(
-  IDirect3DSurface8* pSourceSurface,
-  CONST RECT* pSourceRectsArray,
-  UINT cRects,
-  IDirect3DSurface8* pDestinationSurface,
-  CONST POINT* pDestPointsArray
-)
-{
-	HRESULT hr;
-	DX8CALL_HRES(CopyRects(
-  pSourceSurface,
-  pSourceRectsArray,
-  cRects,
-  pDestinationSurface,
-  pDestPointsArray), hr);
-	return hr;
-}
-#endif
 
 WWINLINE Vector4 DX8Wrapper::Convert_Color(unsigned color)
 {
@@ -1701,7 +1611,7 @@ WWINLINE void DX8Wrapper::Set_Material(const VertexMaterialClass* material)
 //	}
 	REF_PTR_SET(render_state.material,const_cast<VertexMaterialClass*>(material));
 	render_state_changed|=MATERIAL_CHANGED;
-	SNAPSHOT_SAY(("DX8Wrapper::Set_Material(%s)",material ? material->Get_Name() : "null"));
+	SNAPSHOT_SAY(("Set_Material(%s)",material ? material->Get_Name() : "null"));
 }
 
 WWINLINE void DX8Wrapper::Set_Shader(const ShaderClass& shader)
@@ -1712,7 +1622,7 @@ WWINLINE void DX8Wrapper::Set_Shader(const ShaderClass& shader)
 	render_state.shader=shader;
 	render_state_changed|=SHADER_CHANGED;
 
-	SNAPSHOT_SAY(("DX8Wrapper::Set_Shader(%s)",shader.Get_Description().str()));
+	SNAPSHOT_SAY(("Set_Shader(%s)",shader.Get_Description().str()));
 }
 
 WWINLINE void DX8Wrapper::Set_Projection_Transform_With_Z_Bias(const Matrix4x4& matrix, float znear, float zfar)

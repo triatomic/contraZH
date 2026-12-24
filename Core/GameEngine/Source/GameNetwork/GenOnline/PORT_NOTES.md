@@ -97,9 +97,17 @@ Stacked on `genonline-sync/v2026.12.3-rc.1`, so the next re-sync counts them as 
 
 - `04244c0407` reverts `d1362f0aa5`. A hijacked Overlord no longer ejects the Battle Bunker's passengers, and `TransportContain.cpp` is the fork's file again.
 
+## Picked from main after release/2026.12.6
+
+Stacked on `genonline-sync/v2026.12.6`, so the next re-sync counts them as taken.
+
+- `c5708de4fd` puts the reason into the AntiCheat plugin error. That dialog needs `GENONLINE_FORK_PLUGIN_ANTICHEAT` 1; with 0 only the log line changes.
+- `e861f7b7a2` accepts replays of releases with the same logic generation. The service had no `replay_generations` route on 2026-12-24, and a replay matches only when the table lists the checksums of both builds.
+- `b38ca7fd10` with its base `d941bc3bae`, skipped before as a macOS commit. The 64-bit client sends the SHA-256 of its exe to `release_build` before it registers a session, and takes the release's exe checksum only when the service knows that hash. The x86 client sends nothing.
+
 ## Not taken from release/2026.12.6
 
-GenOnline's `release/2026.12.6` at `6b27198c02` (untagged; `v2026.12.6-rc.1` is the newest tag) is v2026.12.5 plus 145 commits. 111 are on the stack. Left out: the bottom-up ASLR commit `f546adf5b7` (user's call), 8 bgfx, 17 web build, 3 CI and 5 macOS plugin platform commits. `build/genonline-port/2026.12.6/REPORT.md` lists every commit and how each conflict was resolved.
+GenOnline's `release/2026.12.6` at `6b27198c02` (untagged; `v2026.12.6-rc.1` is the newest tag) is v2026.12.5 plus 145 commits. 111 are on the stack. Left out: the bottom-up ASLR commit `f546adf5b7` (user's call), 8 bgfx, 17 web build, 3 CI and 5 macOS plugin platform commits. One of those five, `d941bc3bae`, was picked later. `build/genonline-port/2026.12.6/REPORT.md` lists every commit and how each conflict was resolved.
 
 - Terrain block culling and the camera height draw window (`e825540247`, `334dbf9e7a`, `fc601ac01f`). The fork culls terrain per tile with its own lights and seabed, and sizes the draw window from the camera's ground footprint.
 - The LAN half of the ready field lock (`088d0c1e7a`). LAN keeps the fork's Unready button.

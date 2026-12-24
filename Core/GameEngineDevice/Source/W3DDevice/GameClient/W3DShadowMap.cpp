@@ -53,9 +53,7 @@
 
 W3DShadowMap* TheW3DShadowMap = nullptr;
 
-#if defined(BUILD_WITH_D3D9)
 static const D3DFORMAT D3DFMT_NULL_TARGET = (D3DFORMAT)MAKEFOURCC('N', 'U', 'L', 'L');
-#endif
 
 // Depth range of the sun frustum. Shallow, because an RTS view covers a bounded
 // slab of ground rather than a deep scene.
@@ -211,35 +209,29 @@ Bool W3DShadowMap::ReAcquireResources()
 		return FALSE;
 	}
 
-	const DX8Caps* caps = DX8Wrapper::Get_Current_Caps();
-	if (caps == nullptr)
-	{
-		return FALSE;
-	}
-
 	// Checked against the device caps because the engine's chipset table files every
 	// NVIDIA card since 2002 under GeForce4.
-	if (caps->Get_Vertex_Shader_Major_Version() < 2 || caps->Get_Pixel_Shader_Major_Version() < 2)
+	if (!Renderer::Supports_Vertex_Shader_Model(2) || !Renderer::Supports_Pixel_Shader_Model(2))
 	{
 		RENDER_LOG(("W3DShadowMap: shader model 2 unavailable, falling back to legacy shadows"));
 		return FALSE;
 	}
 
 	// Every target shares one size, so it is capped here rather than by each creator.
-	const D3DCAPS8 &deviceCaps = caps->Get_DX8_Caps();
+	const RenderTextureLimits limits = Renderer::Get_Texture_Limits();
 	m_resolution = m_requestedResolution;
-	if (m_resolution > (Int)deviceCaps.MaxTextureWidth)
+	if (m_resolution > (Int)limits.max_width)
 	{
-		m_resolution = (Int)deviceCaps.MaxTextureWidth;
+		m_resolution = (Int)limits.max_width;
 	}
-	if (m_resolution > (Int)deviceCaps.MaxTextureHeight)
+	if (m_resolution > (Int)limits.max_height)
 	{
-		m_resolution = (Int)deviceCaps.MaxTextureHeight;
+		m_resolution = (Int)limits.max_height;
 	}
 
 	// Prefer sampling depth directly: the sampler does the compare and its bilinear
 	// filter gives 2x2 PCF for one instruction.
-	if (caps->Support_Depth_Stencil_Format(WW3D_ZFORMAT_D24S8))
+	if (Renderer::Supports_Depth_Stencil_Format(WW3D_ZFORMAT_D24S8))
 	{
 		// D3DUSAGE_DEPTHSTENCIL requires the default pool.
 		m_depthTarget = NEW_REF(ZTextureClass,
@@ -258,20 +250,18 @@ Bool W3DShadowMap::ReAcquireResources()
 		}
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// The wrapper cannot bind a depth surface alone, so the hardware path still needs a
 	// colour target. Called on the device directly, because an unsupported format is an
 	// expected answer here rather than an error worth logging.
 	if (m_depthMode == DEPTH_MODE_HARDWARE)
 	{
-		DX8Wrapper::_Get_D3D_Device8()->CreateRenderTarget(m_resolution, m_resolution,
-			D3DFMT_NULL_TARGET, D3DMULTISAMPLE_NONE, 0, FALSE, &m_nullTarget, nullptr);
+		Renderer::Create_Render_Surface_Raw(m_resolution, m_resolution,
+			D3DFMT_NULL_TARGET, D3DMULTISAMPLE_NONE, 0, FALSE, &m_nullTarget);
 	}
-#endif
 
 	if (m_nullTarget == nullptr)
 	{
-		m_colorTarget = DX8Wrapper::Create_Render_Target(m_resolution, m_resolution,
+		m_colorTarget = Renderer::Create_Render_Target(m_resolution, m_resolution,
 			WW3D_FORMAT_A8R8G8B8);
 
 		if (m_colorTarget == nullptr)
@@ -285,14 +275,12 @@ Bool W3DShadowMap::ReAcquireResources()
 	if (m_depthMode == DEPTH_MODE_NONE)
 	{
 		// Fall back to encoding depth into the colour target.
-#if defined(BUILD_WITH_D3D9)
 		const D3DFORMAT depthFormats[2] = { D3DFMT_D24S8, D3DFMT_D16 };
 		for (Int i = 0; i < 2 && m_packedDepth == nullptr; ++i)
 		{
-			DX8Wrapper::_Get_D3D_Device8()->CreateDepthStencilSurface(m_resolution, m_resolution,
-				depthFormats[i], D3DMULTISAMPLE_NONE, 0, FALSE, &m_packedDepth, nullptr);
+			Renderer::Create_Depth_Surface_Raw(m_resolution, m_resolution,
+				depthFormats[i], D3DMULTISAMPLE_NONE, 0, FALSE, &m_packedDepth);
 		}
-#endif
 		if (m_packedDepth == nullptr)
 		{
 			ReleaseResources();
@@ -565,23 +553,23 @@ Bool W3DShadowMap::bindReceiver(Int stage) const
 	// The view is read from the device, because every invalidate zeroes the wrapper's copy
 	// and receivers drawn after the terrain would otherwise invert a zero matrix.
 	D3DMATRIX view;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
 
 	D3DMATRIX inverseView;
 	float det;
 	Invert_D3DMATRIX(inverseView, &det, view);
 
 	D3DMATRIX textureTransform = inverseView * worldToMap;
-	DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), textureTransform);
+	Renderer::Set_Legacy_Transform((D3DTRANSFORMSTATETYPE)(D3DTS_TEXTURE0 + stage), textureTransform);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_CAMERASPACEPOSITION);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_COUNT4);
+	Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_CameraSpacePosition);
+	Renderer::Set_Texture_Transform_Count(stage, 4);
 
 	const Vector4 params = getReceiverParams();
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, &params, 1);
+	Renderer::Set_Pixel_Shader_Constant(0, &params, 1);
 
 	const Vector4 color = getReceiverColor();
-	DX8Wrapper::Set_Pixel_Shader_Constant(4, &color, 1);
+	Renderer::Set_Pixel_Shader_Constant(4, &color, 1);
 
 	return TRUE;
 }
@@ -610,19 +598,17 @@ Bool W3DShadowMap::bindWorldReceiver(Int stage, D3DMATRIX& worldToMap) const
 	// since a receiver pass can run between two ordinary passes with no invalidate. The
 	// first call forces the change through when the map is already the cached texture,
 	// and it is applied now because applying a texture also applies its own sampler state.
-	DX8Wrapper::Set_Texture(stage, nullptr);
-	DX8Wrapper::Set_Texture(stage, texture);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Texture(stage, nullptr);
+	Renderer::Set_Texture(stage, texture);
+	Renderer::Apply_Render_State_Changes();
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+	Renderer::Set_Texture_Mip_Filter(stage, RenderTextureFilter_None);
 
 	// Linear filtering on a depth texture is what gives the hardware path its PCF. The
 	// packed path filters by hand, since blending packed channels corrupts the depth.
-	const DWORD filter = (m_depthMode == DEPTH_MODE_HARDWARE) ? D3DTEXF_LINEAR : D3DTEXF_POINT;
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, filter);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, filter);
+	const RenderTextureFilter filter = (m_depthMode == DEPTH_MODE_HARDWARE) ? RenderTextureFilter_Linear : RenderTextureFilter_Point;
+	Renderer::Set_Texture_Min_Mag_Filter(stage, filter, filter);
 
 	// World into the sun's clip space, then onto the map. The half texel lines D3D9's
 	// texel centres up with the pixels the depth pass wrote.
@@ -641,9 +627,9 @@ Bool W3DShadowMap::bindWorldReceiver(Int stage, D3DMATRIX& worldToMap) const
 
 void W3DShadowMap::unbindReceiver(Int stage) const
 {
-	DX8Wrapper::Set_Texture(stage, nullptr);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | stage);
+	Renderer::Set_Texture(stage, nullptr);
+	Renderer::Set_Texture_Transform_Count(stage, 0);
+	Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_MeshUV, stage);
 }
 
 Bool W3DShadowMap::canMultiplyReceive() const
@@ -663,7 +649,6 @@ MaterialPassClass* W3DShadowMap::getReceivePass()
 // Needs the hardware map for its sampler compare, a stencil for the object mark, and the scene's depth as a texture, which multisampling rules out.
 Bool W3DShadowMap::canUseScreenReceiver()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!ScreenShadowEnabled || m_depthMode != DEPTH_MODE_HARDWARE || !Renderer::Has_Stencil() ||
 		DX8Wrapper::Peek_Scene_Depth_Texture() == nullptr)
 	{
@@ -687,14 +672,10 @@ Bool W3DShadowMap::canUseScreenReceiver()
 		RENDER_LOG(("W3DShadowMap: full-screen receiver %s", m_screenShader != 0 ? "on" : "unavailable"));
 	}
 	return m_screenShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (!m_screenReceiver || depthTexture == nullptr)
 	{
@@ -703,9 +684,8 @@ void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 
 	// Only while the scene's depth is the bound one, which leaves out reflections.
 	// It stays bound for its stencil, which INTZ allows while depth writes are off.
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *bound = nullptr;
-	if (FAILED(device->GetDepthStencilSurface(&bound)) || bound == nullptr)
+	if (FAILED(Renderer::Get_Depth_Surface_Raw(&bound)) || bound == nullptr)
 	{
 		return;
 	}
@@ -717,11 +697,11 @@ void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 	}
 
 	rinfo.Camera.Apply();
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 	D3DMATRIX view;
 	D3DMATRIX projection;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, view);
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 
 	// The depth buffer shares the target's pixels, so the viewport maps onto it whatever the target's size.
 	D3DSURFACE_DESC depthDesc;
@@ -746,10 +726,10 @@ void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 	D3DMATRIX cameraToCloud;
 	const Bool clouded = m_screenCloudShader != 0 && W3DShaderManager::bindCloudMap(2, cameraToCloud);
 
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	Matrix4x4 identity(true);
 	Renderer::Set_World_Identity();
@@ -757,7 +737,7 @@ void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 	Renderer::Set_Transform(RenderTransform_Projection, identity);
 	ShaderClass multiply = ShaderClass::_PresetMultiplicative2DShader;
 	multiply.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
-	DX8Wrapper::Set_Shader(multiply);
+	Renderer::Set_Shader(multiply);
 
 	// Applies the state above with the map's own sampler state.
 	D3DMATRIX worldToMap;
@@ -767,44 +747,41 @@ void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 	// The device is read because the wrapper's cache can hold a placeholder after an invalidate.
 	DWORD depthTest = D3DZB_TRUE;
 	DWORD stencil = FALSE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	device->GetRenderState(D3DRS_STENCILENABLE, &stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_ALWAYS);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	stencil = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	Renderer::Set_Depth_Test_Enable(true);
+	Renderer::Set_Depth_Compare(RenderCompare_Always);
+	Renderer::Set_Depth_Write_Enable(false);
+	Renderer::Set_Alpha_Test_Enable(false);
+	Renderer::Set_Fog_Enable(false);
 
 	// Only the pixels the object flushes marked. The ground, roads and bridges shadow themselves.
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, TRUE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILREF, SCREEN_RECEIVER_STENCIL_BIT);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILMASK, SCREEN_RECEIVER_STENCIL_BIT);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILWRITEMASK, 0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILFAIL, D3DSTENCILOP_KEEP);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
+	Renderer::Set_Stencil_Enable(true);
+	Renderer::Set_Stencil_Compare(RenderCompare_Equal);
+	Renderer::Set_Stencil_Ref(SCREEN_RECEIVER_STENCIL_BIT);
+	Renderer::Set_Stencil_Mask(SCREEN_RECEIVER_STENCIL_BIT);
+	Renderer::Set_Stencil_Write_Mask(0);
+	Renderer::Set_Stencil_ZFail_Op(RenderStencilOp_Keep);
+	Renderer::Set_Stencil_Fail_Op(RenderStencilOp_Keep);
+	Renderer::Set_Stencil_Pass_Op(RenderStencilOp_Keep);
 
 	// Depth reads stay point sampled, so a pixel takes its own surface and not a blend across an edge.
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	Renderer::Set_Texture_Sample_Filter(0, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Transform_Count(0, 0);
 
 	if (mapped)
 	{
-		device->SetTexture(0, depthTexture);
-		DX8Wrapper::Set_Pixel_Shader(clouded ? m_screenCloudShader : m_screenShader);
+		Renderer::Bind_Texture_Raw(0, depthTexture);
+		Renderer::Set_Pixel_Shader(clouded ? m_screenCloudShader : m_screenShader);
 
 		const Vector4 params = getReceiverParams();
 		const Vector4 color = getReceiverColor();
-		DX8Wrapper::Set_Pixel_Shader_Constant(0, &params, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(4, &color, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(5, &toView, 4);
-		DX8Wrapper::Set_Pixel_Shader_Constant(9, &toMap, 4);
+		Renderer::Set_Pixel_Shader_Constant(0, &params, 1);
+		Renderer::Set_Pixel_Shader_Constant(4, &color, 1);
+		Renderer::Set_Pixel_Shader_Constant(5, &toView, 4);
+		Renderer::Set_Pixel_Shader_Constant(9, &toMap, 4);
 		if (clouded)
 		{
 			const D3DMATRIX &c = cameraToCloud;
@@ -813,31 +790,28 @@ void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 				Vector4(c.m[0][0], c.m[1][0], c.m[2][0], c.m[3][0]),
 				Vector4(c.m[0][1], c.m[1][1], c.m[2][1], c.m[3][1])
 			};
-			DX8Wrapper::Set_Pixel_Shader_Constant(13, cloudColumns, 2);
+			Renderer::Set_Pixel_Shader_Constant(13, cloudColumns, 2);
 		}
 		W3DShaderManager::drawClipQuad(depthMap);
 	}
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	device->SetTexture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
-	DX8Wrapper::Set_Texture(2, nullptr);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILMASK, 0xffffffff);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILWRITEMASK, 0xffffffff);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(2, nullptr);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Stencil_Enable(stencil);
+	Renderer::Set_Stencil_Mask(0xffffffff);
+	Renderer::Set_Stencil_Write_Mask(0xffffffff);
 
 	// Blend, depth compare, alpha test, fog and cull are ShaderClass state, so the next shader set restores them in full.
 	ShaderClass::Invalidate();
 	rinfo.Camera.Apply();
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
-	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
+	Renderer::Apply_Render_State_Changes();
 }
 
 void W3DShadowReceiveMaterialPassClass::Install_Materials() const
@@ -862,7 +836,7 @@ void W3DShadowMap::renderDepthPass(RenderInfoClass& rinfo)
 
 	// One level of render target nesting is all the wrapper allows, so this pass must
 	// not run inside another one.
-	if (DX8Wrapper::Is_Render_To_Texture())
+	if (Renderer::Is_Render_To_Texture())
 	{
 		return;
 	}
@@ -870,18 +844,18 @@ void W3DShadowMap::renderDepthPass(RenderInfoClass& rinfo)
 	if (m_nullTarget != nullptr)
 	{
 		IDirect3DSurface8 *depthSurface = m_depthTarget->Get_D3D_Surface_Level();
-		DX8Wrapper::Set_Render_Target(m_nullTarget, depthSurface);
+		Renderer::Set_Render_Target_Raw(m_nullTarget, depthSurface);
 		depthSurface->Release();
 	}
 	else if (m_packedDepth != nullptr)
 	{
 		IDirect3DSurface8 *colorSurface = m_colorTarget->Get_D3D_Surface_Level();
-		DX8Wrapper::Set_Render_Target(colorSurface, m_packedDepth);
+		Renderer::Set_Render_Target_Raw(colorSurface, m_packedDepth);
 		colorSurface->Release();
 	}
 	else
 	{
-		DX8Wrapper::Set_Render_Target_With_Z(m_colorTarget, m_depthTarget);
+		Renderer::Set_Render_Target_With_Z(m_colorTarget, m_depthTarget);
 	}
 
 	// A null colour target has nothing to clear.
@@ -891,8 +865,8 @@ void W3DShadowMap::renderDepthPass(RenderInfoClass& rinfo)
 	// could reject casters. Read from the device because the wrapper's cache holds a
 	// sentinel after every invalidate, and restoring that would switch stencil on.
 	DWORD stencilEnable = FALSE;
-	DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_STENCILENABLE, &stencilEnable);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
+	stencilEnable = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	Renderer::Set_Stencil_Enable(false);
 
 	// Fixed-function casters and the instancing and skinning shaders all read the sun from these.
 	Renderer::Set_Transform(RenderTransform_View, m_sunView);
@@ -971,10 +945,10 @@ void W3DShadowMap::renderDepthPass(RenderInfoClass& rinfo)
 	W3DShaderManager::resetShader(W3DShaderManager::ST_SHADOW_DEPTH);
 
 	WW3D::Enable_Static_Sort_Lists(staticSortLists);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencilEnable);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, 0x0000000f);
-	DX8Wrapper::Set_Render_Target((IDirect3DSurface8 *)nullptr);
-	DX8Wrapper::Invalidate_Cached_Render_States();
+	Renderer::Set_Stencil_Enable(stencilEnable);
+	Renderer::Set_Color_Write_Mask(RenderColorWrite_RGB | RenderColorWrite_Alpha);
+	Renderer::Set_Default_Render_Target();
+	Renderer::Invalidate_Cached_Render_States();
 
 	// Restores the viewport, view and projection the scene was rendering with.
 	rinfo.Camera.Apply();

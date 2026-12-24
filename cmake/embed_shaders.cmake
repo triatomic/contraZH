@@ -1,6 +1,6 @@
 # Writes the compiled shaders into a C++ table that links into the executables.
 # Run with cmake -P, passing -DOUTPUT_FILE=<source to write> and -DLIST_FILE=<one shader path per line>.
-# Without LIST_FILE the table is empty, which suits the D3D8 backend.
+# Without LIST_FILE the table is empty.
 
 set(shader_names "")
 if(LIST_FILE)

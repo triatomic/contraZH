@@ -25,8 +25,6 @@ static bool Enabled = false;
 static char Lines[ShaderDrawCounterClass::MAX_LINES][ShaderDrawCounterClass::MAX_LINE_LENGTH];
 static int LineCount = 0;
 
-#if defined(BUILD_WITH_D3D9)
-
 // IDirect3DDevice9 vtable slots, fixed by the COM ABI
 enum
 {
@@ -298,13 +296,9 @@ static void Publish()
 	LineCount = line;
 }
 
-#endif
-
 void ShaderDrawCounterClass::Set_Enabled(bool enabled)
 {
-#if defined(BUILD_WITH_D3D9)
 	Enabled = enabled;
-#endif
 }
 
 bool ShaderDrawCounterClass::Is_Enabled()
@@ -314,7 +308,6 @@ bool ShaderDrawCounterClass::Is_Enabled()
 
 void ShaderDrawCounterClass::End_Frame()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!Enabled)
 	{
 		Uninstall();
@@ -333,22 +326,17 @@ void ShaderDrawCounterClass::End_Frame()
 
 	Publish();
 	Reset_Counts();
-#endif
 }
 
 void ShaderDrawCounterClass::Release_Device()
 {
-#if defined(BUILD_WITH_D3D9)
 	Uninstall();
-#endif
 }
 
 void ShaderDrawCounterClass::Device_Reset()
 {
-#if defined(BUILD_WITH_D3D9)
 	CurrentVertexShader = nullptr;
 	CurrentPixelShader = nullptr;
-#endif
 }
 
 int ShaderDrawCounterClass::Get_Line_Count()

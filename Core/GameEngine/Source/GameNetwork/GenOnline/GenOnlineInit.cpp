@@ -24,6 +24,7 @@
 #include "GameClient/Display.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/dx8wrapper.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/formconv.h"
 #include <algorithm>
 #include <climits>
@@ -1603,7 +1604,7 @@ void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::f
 	bool bLocked = false;
 
 	// contraZH: the wrapper's surface helpers serve both D3D8 and D3D9, and the frame being drawn can live in the scene target.
-	SurfaceClass* backBufferSurface = device != nullptr ? DX8Wrapper::_Get_DX8_Back_Buffer() : nullptr;
+	SurfaceClass* backBufferSurface = device != nullptr ? Renderer::Get_Back_Buffer() : nullptr;
 	if (backBufferSurface != nullptr)
 	{
 		backBuffer = backBufferSurface->Peek_D3D_Surface();
@@ -1634,7 +1635,7 @@ void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::f
 			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Screenshot] The back buffer format %d is not supported, so no screenshot is taken", (int)surfaceDesc.Format);
 		}
 		else if ((copy = DX8Wrapper::_Create_DX8_Surface(surfaceDesc.Width, surfaceDesc.Height, D3DFormat_To_WW3DFormat(surfaceDesc.Format))) != nullptr
-			&& SUCCEEDED(DX8Wrapper::_Copy_DX8_Rects(backBuffer, nullptr, 0, copy, nullptr))
+			&& SUCCEEDED(Renderer::Copy_Surface_Raw(backBuffer, nullptr, 0, copy, nullptr))
 			&& SUCCEEDED(copy->LockRect(&locked, nullptr, D3DLOCK_READONLY)) && locked.pBits != nullptr)
 		{
 			bLocked = true;

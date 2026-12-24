@@ -147,24 +147,22 @@ Bool W3DBloom::acquireTargets(Int width, Int height, WW3DFormat format, Int samp
 		REF_PTR_RELEASE(surface);
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// a multisampled scene depth buffer only pairs with a multisampled target
 	if (sampleType != D3DMULTISAMPLE_NONE &&
-		FAILED(DX8Wrapper::_Get_D3D_Device8()->CreateRenderTarget(width, height, WW3DFormat_To_D3DFormat(format),
-			(D3DMULTISAMPLE_TYPE)sampleType, sampleQuality, FALSE, &m_sampledSurface, nullptr)))
+		FAILED(Renderer::Create_Render_Surface_Raw(width, height, WW3DFormat_To_D3DFormat(format),
+			(D3DMULTISAMPLE_TYPE)sampleType, sampleQuality, FALSE, &m_sampledSurface)))
 	{
 		releaseTargets();
 		return false;
 	}
 	m_sampleType = sampleType;
 
-	if (DX8Wrapper::Get_Current_Caps()->Get_Pixel_Shader_Major_Version() >= 2 &&
+	if (Renderer::Supports_Pixel_Shader_Model(2) &&
 		(FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\bloomblur.pso", nullptr, 0, false, &m_blurShader)) ||
 		FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\bloomshrink.pso", nullptr, 0, false, &m_shrinkShader))))
 	{
 		releaseShaders();
 	}
-#endif
 
 	// quad k uses vertices k*4 to k*4+3, so every pass indexes the same buffer
 	m_quadIndices = NEW_REF(DX8IndexBufferClass, (BLOOM_MAX_TAPS * 6));
@@ -239,7 +237,7 @@ void W3DBloom::releaseDefaults()
 // every target borrows the screen's depth buffer, which DX8 allows because none is larger; a multisampled one fits none
 Bool W3DBloom::setTarget(Int target)
 {
-	return SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(m_targetSurface[target], m_sampledSurface ? nullptr : m_defaultDepth));
+	return SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(m_targetSurface[target], m_sampledSurface ? nullptr : m_defaultDepth));
 }
 
 Bool W3DBloom::begin(RenderInfoClass &rinfo, Bool anythingToDraw)
@@ -260,8 +258,7 @@ Bool W3DBloom::begin(RenderInfoClass &rinfo, Bool anythingToDraw)
 		return false;
 	}
 
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	if (FAILED(device->GetRenderTarget(DX8_SWAPCHAIN &m_defaultTarget)) || FAILED(device->GetDepthStencilSurface(&m_defaultDepth)))
+	if (FAILED(Renderer::Get_Render_Target_Raw(&m_defaultTarget)) || FAILED(Renderer::Get_Depth_Surface_Raw(&m_defaultDepth)))
 	{
 		releaseDefaults();
 		return false;
@@ -272,16 +269,9 @@ Bool W3DBloom::begin(RenderInfoClass &rinfo, Bool anythingToDraw)
 	m_defaultTarget->GetDesc(&targetDesc);
 	m_defaultDepth->GetDesc(&depthDesc);
 
-#if defined(BUILD_WITH_D3D9)
 	// the targets follow the scene's multisampling, which its depth buffer has to share
 	const UnsignedInt sampleQuality = (UnsignedInt)targetDesc.MultiSampleQuality;
 	if (targetDesc.MultiSampleType != depthDesc.MultiSampleType)
-#else
-	const UnsignedInt sampleQuality = 0;
-
-	// DX8 cannot redirect a multisampled scene into a texture
-	if (targetDesc.MultiSampleType != D3DMULTISAMPLE_NONE || depthDesc.MultiSampleType != D3DMULTISAMPLE_NONE)
-#endif
 	{
 		releaseDefaults();
 		return false;
@@ -302,7 +292,7 @@ Bool W3DBloom::begin(RenderInfoClass &rinfo, Bool anythingToDraw)
 	}
 
 	const Bool bound = m_sampledSurface
-		? SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(m_sampledSurface, m_defaultDepth))
+		? SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(m_sampledSurface, m_defaultDepth))
 		: setTarget(TARGET_FULL);
 	if (!bound)
 	{
@@ -323,15 +313,13 @@ void W3DBloom::end(RenderInfoClass &rinfo)
 	// Replay the captured additive and emissive object meshes into the bloom target.
 	TheDX8MeshRenderer.Flush_Bloom();
 
-#if defined(BUILD_WITH_D3D9)
 	if (m_sampledSurface)
 	{
 		DX8CALL(StretchRect(m_sampledSurface, nullptr, m_targetSurface[TARGET_FULL], nullptr, D3DTEXF_NONE));
 	}
-#endif
 
 	// the passes below may run with no depth buffer bound
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
+	Renderer::Set_Depth_Test_Enable(false);
 
 	// the quads are already in clip space
 	Matrix4x4 identity(true);
@@ -340,9 +328,9 @@ void W3DBloom::end(RenderInfoClass &rinfo)
 	Renderer::Set_Transform(RenderTransform_Projection, identity);
 
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
-	DX8Wrapper::Set_Index_Buffer(m_quadIndices, 0);
+	Renderer::Set_Index_Buffer(m_quadIndices, 0);
 
 	// shrink the scene into the first blur target, averaging a 2x2 block per texel
 	TextureClass *full = m_target[TARGET_FULL];
@@ -365,7 +353,7 @@ void W3DBloom::end(RenderInfoClass &rinfo)
 			FALSE);
 	}
 
-	DX8Wrapper::Set_DX8_Render_Target_Surfaces(m_defaultTarget, m_defaultDepth);
+	Renderer::Set_Render_Surfaces_Raw(m_defaultTarget, m_defaultDepth);
 
 	if (drawn)
 	{
@@ -395,9 +383,9 @@ void W3DBloom::end(RenderInfoClass &rinfo)
 		drawTaps(m_target[TARGET_BLUR + (BLOOM_BLUR_PASSES & 1)], &composite, 1, debug ? m_copyShader : m_screenShader);
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, TRUE);
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Depth_Test_Enable(true);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
 	rinfo.Camera.Apply();
 	releaseDefaults();
 }
@@ -488,10 +476,10 @@ void W3DBloom::drawShaderTaps(TextureClass *source, const Tap *taps, Int count, 
 	quad.v1 = 1.0f;
 	quad.brightness = 1.0f;
 
-	DX8Wrapper::Set_Pixel_Shader_Constant(0, constants, BLOOM_MAX_TAPS + 1);
-	DX8Wrapper::Set_Pixel_Shader(pixelShader);
+	Renderer::Set_Pixel_Shader_Constant(0, constants, BLOOM_MAX_TAPS + 1);
+	Renderer::Set_Pixel_Shader(pixelShader);
 	drawTaps(source, &quad, 1, m_copyShader);
-	DX8Wrapper::Set_Pixel_Shader(0);
+	Renderer::Set_Pixel_Shader(0);
 }
 
 // every quad of a pass shares one vertex lock; the quads fill the viewport in clip space, so no half
@@ -527,11 +515,11 @@ void W3DBloom::drawTaps(TextureClass *source, const Tap *taps, Int count, const 
 		}
 	}
 
-	DX8Wrapper::Set_Vertex_Buffer(vb);
-	DX8Wrapper::Set_Texture(0, source);
+	Renderer::Set_Vertex_Buffer(vb);
+	Renderer::Set_Texture(0, source);
 	for (Int quad = 0; quad < count; ++quad)
 	{
-		DX8Wrapper::Set_Shader(quad == 0 ? firstShader : m_addShader);
-		DX8Wrapper::Draw_Triangles((UnsignedShort)(quad * 6), 2, (UnsignedShort)(quad * 4), 4);
+		Renderer::Set_Shader(quad == 0 ? firstShader : m_addShader);
+		Renderer::Draw_Triangles((UnsignedShort)(quad * 6), 2, (UnsignedShort)(quad * 4), 4);
 	}
 }

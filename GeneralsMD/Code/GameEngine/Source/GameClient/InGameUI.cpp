@@ -1454,9 +1454,7 @@ struct ShaderDebugValue
 
 const ShaderDebugValue ShaderDebugValues[] =
 {
-#if defined(BUILD_WITH_D3D9)
 	{ L"Bloom threshold", &GlobalData::m_bloomThreshold, 0.0f, 1.0f, 0.05f },
-#endif
 	{ L"Bloom size", &GlobalData::m_bloomSize, 0.25f, 4.0f, 0.25f }
 };
 

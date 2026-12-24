@@ -160,6 +160,7 @@ private:
 	void CompleteSignIn(const GenOnlineRealtime::TokenResponse& tokens, int loginAttempt);
 	void ApplyTokens(const GenOnlineRealtime::TokenResponse& tokens);
 	void RegisterSession(std::function<void(int statusCode, const std::string& strBody)> fnDone);
+	void SendSessionRegistration(std::function<void(int statusCode, const std::string& strBody)> fnDone);
 	void RefreshTokens(std::function<void(bool bRefreshed)> fnDone);
 	void FailLogin(const wchar_t* szText);
 	void ClearSession();

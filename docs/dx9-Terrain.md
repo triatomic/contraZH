@@ -19,7 +19,7 @@ times smaller.)
 
 Notes:
 * The pattern repeats only across four `GroundNoiseSize` spans, 4000 world units at the default.
-* The Direct3D 8 build and the lower terrain detail settings keep `TSNoiseUrb`.
+* The lower terrain detail settings keep `TSNoiseUrb`.
 * On cards without shader model 2.0a, terrain and road shadows turn off while `Ground Lighting` is on.
 
 # Height blending

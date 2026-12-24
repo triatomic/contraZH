@@ -24,6 +24,5 @@ class TextureClass;
 
 // Decodes a PNG with stb_image and uploads it as an A8R8G8B8 texture with a full mip
 // chain (nearest or 2x2 box filtered). Returns NULL when the file cannot be read.
-// The D3D9 backend has no D3DX, so this replaces D3DXCreateTextureFromFileEx for the
-// tracing overlay; the D3D8 build keeps D3DX and never calls this.
+// The game links no D3DX, so this replaces D3DXCreateTextureFromFileEx for the tracing overlay.
 TextureClass *WBPngTexture_Load(const char *path, Bool nearestFilter);

@@ -27,11 +27,11 @@ merges the ticked layers into one red, to answer whether a unit can stand on a c
 
 # Direct3D 9 effects
 
-Level Of Detail > FX Shaders switches the game's D3D9 effects in the Direct3D 9 exe:
+Level Of Detail > FX Shaders switches the game's D3D9 effects:
 
 * Shadow Mapping - (Needs View > Models > Show Shadows. Objects cast into the shadow map and the
 terrain receives it.)
-* Bloom - (Available in both Direct3D 8 and Direct3D 9.)
+* Bloom
 * Effect Shaders - (Switches soft particles, flame, electric, laser, cryo and fluid together. Each also
 has its own switch.)
 * HQ Sky Cloud Shadows - (Needs Show Clouds.)
@@ -40,10 +40,9 @@ has its own switch.)
 * Path Tracing - (Emissive models and additive particles light nearby terrain and models.
 Needs Dynamic Lights and Pixel Lights. Glow masks also need Specular & Glint; particle lights
 need Render Particles. Uses the game's shared light grouping.)
-* Shoreline Foam - (Applies to shader water in Direct3D 9.)
+* Shoreline Foam - (Applies to shader water.)
 
 Each item starts from the player's `Options.ini` and is then remembered in `WorldBuilder.ini`.
-Bloom and Dynamic Lights are available in Direct3D 8; other switches need Direct3D 9.
 Water Reflections, Ambient Occlusion, Laser Ground Glow and Planar Mirrors appear disabled
 and marked Unavailable because their rendering passes are not connected to the editor.
 Shockwaves require game FX events and are not previewed.

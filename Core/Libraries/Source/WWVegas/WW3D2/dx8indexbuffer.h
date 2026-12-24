@@ -42,11 +42,7 @@
 
 class DX8Wrapper;
 class SortingRendererClass;
-#if defined(BUILD_WITH_D3D9)
 #include "WW3D2/dx8compat.h"
-#else
-struct IDirect3DIndexBuffer8;
-#endif
 class DX8IndexBufferClass;
 class SortingIndexBufferClass;
 
@@ -130,6 +126,8 @@ public:
 
 	unsigned Get_Type() const { return Type; }
 	unsigned short Get_Index_Count() const { return IndexCount; }
+	unsigned short Get_Index_Buffer_Offset() const { return IndexBufferOffset; }
+	IndexBufferClass* Get_Index_Buffer() const { return IndexBuffer; }
 
 	// Call at the end of the execution, or at whatever time you wish to release
 	// the recycled dynamic index buffer.
@@ -178,9 +176,11 @@ public:
 	void Copy(unsigned short* indices,unsigned start_index,unsigned index_count);
 
 	IDirect3DIndexBuffer8* Get_DX8_Index_Buffer()	{ return index_buffer; }
+	void Set_DX8_Index_Buffer(IDirect3DIndexBuffer8* buffer) { index_buffer = buffer; }
 
-	/// Copies a range of the system memory copy into the buffer.
-	void Upload_Shadow(unsigned first_index, unsigned count);
+	/// The system memory copy a static buffer is written through on D3D9Ex, or null.
+	unsigned short* Peek_Shadow() { return shadow; }
+	void Set_Shadow(unsigned short* shadow_) { shadow = shadow_; }
 
 private:
 	IDirect3DIndexBuffer8*	index_buffer;		// actual dx8 index buffer

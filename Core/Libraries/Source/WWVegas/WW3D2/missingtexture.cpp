@@ -20,6 +20,7 @@
 #include "missingtexture.h"
 #include "texture.h"
 #include "dx8wrapper.h"
+#include "Renderer.h"
 
 static unsigned missing_image_width=128;
 static unsigned missing_image_height=128;
@@ -40,13 +41,12 @@ IDirect3DTexture8* MissingTexture::_Get_Missing_Texture()
 IDirect3DSurface8* MissingTexture::_Create_Missing_Surface()
 {
 	IDirect3DSurface8 *texture_surface = nullptr;
-	DX8_ErrorCode(DX8Wrapper::_Peek_Lockable_Texture(_MissingTexture)->GetSurfaceLevel(0, &texture_surface));
+	DX8_ErrorCode(Renderer::Get_Lockable_Texture(_MissingTexture)->GetSurfaceLevel(0, &texture_surface));
 	D3DSURFACE_DESC texture_surface_desc;
 	::ZeroMemory(&texture_surface_desc, sizeof(D3DSURFACE_DESC));
 	DX8_ErrorCode(texture_surface->GetDesc(&texture_surface_desc));
 
 	IDirect3DSurface8 *surface = nullptr;
-#if defined(BUILD_WITH_D3D9)
 	// Read back on the CPU, so it has to be system memory
 	DX8CALL(CreateOffscreenPlainSurface(
 		texture_surface_desc.Width,
@@ -55,14 +55,7 @@ IDirect3DSurface8* MissingTexture::_Create_Missing_Surface()
 		D3DPOOL_SYSTEMMEM,
 		&surface,
 		nullptr));
-#else
-	DX8CALL(CreateImageSurface(
-		texture_surface_desc.Width,
-		texture_surface_desc.Height,
-		texture_surface_desc.Format,
-		&surface));
-#endif
-	DX8Wrapper::_Copy_DX8_Rects(texture_surface, nullptr, 0, surface, nullptr);
+	Renderer::Copy_Surface_Raw(texture_surface, nullptr, 0, surface, nullptr);
 	texture_surface->Release();
 	return surface;
 }
@@ -81,7 +74,7 @@ void MissingTexture::_Init()
 		WW3D_FORMAT_A8R8G8B8,
 		MIP_LEVELS_ALL
 	);
-	IDirect3DTexture8* lockable=DX8Wrapper::_Peek_Lockable_Texture(tex);
+	IDirect3DTexture8* lockable=Renderer::Get_Lockable_Texture(tex);
 
 	// TheSuperHackers @fix bobtista 09/10/2026 Fill every mip level with the solid color.
 	for (unsigned level=0;level<tex->GetLevelCount();++level)
@@ -102,7 +95,7 @@ void MissingTexture::_Init()
 
 		DX8_ErrorCode(lockable->UnlockRect(level));
 	}
-	DX8Wrapper::_Upload_Lockable_Texture(tex);
+	Renderer::Upload_Lockable_Texture(tex);
 
 	_MissingTexture=tex;
 /*

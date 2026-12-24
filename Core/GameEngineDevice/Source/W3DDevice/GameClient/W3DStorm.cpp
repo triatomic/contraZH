@@ -263,39 +263,20 @@ void W3DStormManager::applyWind(const Coord3D &pos, Real flutter, Coord2D &tilt)
 	}
 }
 
-#if defined(BUILD_WITH_D3D9)
 // Vertex texture fetch support varies by format even on shader model 3 cards.
 static Bool Supports_Vertex_Texture(D3DFORMAT format)
 {
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
-	IDirect3D9 *d3d = nullptr;
-	if (device == nullptr || FAILED(device->GetDirect3D(&d3d)))
-	{
-		return FALSE;
-	}
-	D3DDEVICE_CREATION_PARAMETERS params;
-	D3DDISPLAYMODE mode;
-	Bool supported = FALSE;
-	if (SUCCEEDED(device->GetCreationParameters(&params)) && SUCCEEDED(d3d->GetAdapterDisplayMode(params.AdapterOrdinal, &mode)))
-	{
-		supported = SUCCEEDED(d3d->CheckDeviceFormat(params.AdapterOrdinal, params.DeviceType, mode.Format,
-			D3DUSAGE_QUERY_VERTEXTEXTURE, D3DRTYPE_TEXTURE, format));
-	}
-	d3d->Release();
-	return supported;
+	return Renderer::Supports_Texture_Usage_Raw(format, D3DUSAGE_QUERY_VERTEXTEXTURE);
 }
-#endif
 
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DStormManager::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
-		const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
-		if (StormShaderMode != 0 && caps != nullptr && caps->Get_Vertex_Shader_Major_Version() >= 3 &&
-			caps->Get_Pixel_Shader_Major_Version() >= 3 && Supports_Vertex_Texture(D3DFMT_A8R8G8B8))
+		if (StormShaderMode != 0 && Renderer::Supports_Vertex_Shader_Model(3) &&
+			Renderer::Supports_Pixel_Shader_Model(3) && Supports_Vertex_Texture(D3DFMT_A8R8G8B8))
 		{
 			// The draws keep their fixed-function vertex formats bound, so the declaration only has to be valid.
 			DWORD declaration[] =
@@ -323,9 +304,6 @@ Bool W3DStormManager::loadShaders()
 		}
 	}
 	return m_hazeVertexShader != 0 && m_hazePixelShader != 0 && m_grainVertexShader != 0 && m_grainPixelShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 static UnsignedInt Hash_Lattice(Int x, Int y, Int seed)
@@ -362,14 +340,13 @@ static Real Value_Noise(Int x, Int y, Int cells, Int seed)
 // Unrelated noise fields in red, green and blue, four octaves each, so the haze billows at every size.
 void W3DStormManager::createNoise()
 {
-#if defined(BUILD_WITH_D3D9)
-	m_noise = DX8Wrapper::_Create_DX8_Texture(NOISE_SIZE, NOISE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
+	m_noise = Renderer::Create_Managed_Texture(NOISE_SIZE, NOISE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
 	if (m_noise == nullptr)
 	{
 		return;
 	}
 
-	IDirect3DTexture8 *lockable = DX8Wrapper::_Peek_Lockable_Texture(m_noise);
+	IDirect3DTexture8 *lockable = Renderer::Get_Lockable_Texture(m_noise);
 	D3DLOCKED_RECT locked;
 	if (FAILED(lockable->LockRect(0, &locked, nullptr, 0)))
 	{
@@ -404,14 +381,12 @@ void W3DStormManager::createNoise()
 	}
 
 	lockable->UnlockRect(0);
-	DX8Wrapper::_Upload_Lockable_Texture(m_noise);
-#endif
+	Renderer::Upload_Lockable_Texture(m_noise);
 }
 
 // Each grain is a quad of four vertices that share a seed. The shader places them from the seed and the time.
 Bool W3DStormManager::createGrains()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_grainVertices = NEW_REF(DX8VertexBufferClass, (DX8_FVF_XYZUV2, (unsigned short)(GRAINS_PER_DRAW * 4)));
 	m_grainIndices = NEW_REF(DX8IndexBufferClass, ((unsigned short)(GRAINS_PER_DRAW * 6)));
 
@@ -451,12 +426,8 @@ Bool W3DStormManager::createGrains()
 		}
 	}
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
-#if defined(BUILD_WITH_D3D9)
 // What one storm needs for both of its draws this frame.
 struct StormDraw
 {
@@ -531,28 +502,23 @@ static Vector3 Storm_Light()
 
 static void Set_Sampler(IDirect3DDevice8 *device, DWORD sampler, IDirect3DBaseTexture8 *texture, DWORD address, DWORD filter)
 {
-	device->SetTexture(sampler, texture);
-	device->SetSamplerState(sampler, D3DSAMP_ADDRESSU, address);
-	device->SetSamplerState(sampler, D3DSAMP_ADDRESSV, address);
-	device->SetSamplerState(sampler, D3DSAMP_MINFILTER, filter);
-	device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, filter);
-	device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Bind_Texture_Raw(sampler, texture);
+	Renderer::Set_Sampler_State_Raw(sampler, D3DSAMP_ADDRESSU, address);
+	Renderer::Set_Sampler_State_Raw(sampler, D3DSAMP_ADDRESSV, address);
+	Renderer::Set_Sampler_State_Raw(sampler, D3DSAMP_MINFILTER, filter);
+	Renderer::Set_Sampler_State_Raw(sampler, D3DSAMP_MAGFILTER, filter);
+	Renderer::Set_Sampler_State_Raw(sampler, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
 }
 
-static void Set_Stage(IDirect3DDevice8 *device, Int stage, IDirect3DBaseTexture8 *texture, DWORD address, DWORD filter)
+static void Set_Stage(IDirect3DDevice8 *device, Int stage, IDirect3DBaseTexture8 *texture, RenderTextureAddress address, RenderTextureFilter filter)
 {
-	device->SetTexture(stage, texture);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, address);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, address);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, filter);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, filter);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+	Renderer::Bind_Texture_Raw(stage, texture);
+	Renderer::Set_Texture_Address_Mode(stage, address, address);
+	Renderer::Set_Texture_Sample_Filter(stage, filter, filter, RenderTextureFilter_None);
 }
-#endif
 
 void W3DStormManager::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!update() || !loadShaders())
 	{
 		return;
@@ -576,7 +542,7 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 	// Apply defers the view to the next state flush, so it is read from the camera, not the device.
 	const D3DMATRIX view = To_D3DMATRIX(rinfo.Camera.Get_View_Matrix());
 	D3DMATRIX projection;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
 	if (fabs(projection.m[2][3]) < 1.0e-6f || fabs(projection.m[0][0]) < 1.0e-6f || fabs(projection.m[1][1]) < 1.0e-6f)
 	{
 		return;
@@ -643,7 +609,7 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 	if (depthTexture != nullptr)
 	{
 		IDirect3DSurface8 *bound = nullptr;
-		if (FAILED(device->GetDepthStencilSurface(&bound)) || bound == nullptr)
+		if (FAILED(Renderer::Get_Depth_Surface_Raw(&bound)) || bound == nullptr)
 		{
 			depthTexture = nullptr;
 		}
@@ -674,18 +640,18 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 	const Vector3 light = Storm_Light();
 
 	// Cleared through the wrapper, so its record of the stages matches the device once they are unbound below.
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(HEIGHT_STAGE, nullptr);
-	DX8Wrapper::Set_Texture(NOISE_STAGE, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(HEIGHT_STAGE, nullptr);
+	Renderer::Set_Texture(NOISE_STAGE, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
-	DX8Wrapper::Set_Shader(ShaderClass::_PresetAlphaSpriteShader);
+	Renderer::Set_Shader(ShaderClass::_PresetAlphaSpriteShader);
 	Renderer::Set_Transform(RenderTransform_World, Matrix3D(true));
 
 	// No shader restores ZENABLE, so it is put back after.
 	DWORD depthTest = D3DZB_TRUE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
 
 	// The haze, one quad per storm over its place on screen.
 	{
@@ -733,31 +699,30 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 			}
 		}
 
-		DX8Wrapper::Set_Vertex_Buffer(vbAccess);
-		DX8Wrapper::Set_Index_Buffer(ibAccess, 0);
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Set_Vertex_Buffer(vbAccess);
+		Renderer::Set_Index_Buffer(ibAccess, 0);
+		Renderer::Apply_Render_State_Changes();
 
 		// The fixed-function vertex format stays bound and feeds the shader's inputs.
-		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_hazeVertexShader));
-		DX8Wrapper::Set_Pixel_Shader(m_hazePixelShader);
-		Set_Stage(device, 0, depthTexture, D3DTADDRESS_CLAMP, D3DTEXF_POINT);
-		Set_Stage(device, HEIGHT_STAGE, heights, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR);
-		Set_Stage(device, NOISE_STAGE, m_noise, D3DTADDRESS_WRAP, D3DTEXF_LINEAR);
+		Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(m_hazeVertexShader));
+		Renderer::Set_Pixel_Shader(m_hazePixelShader);
+		Set_Stage(device, 0, depthTexture, RenderTextureAddress_Clamp, RenderTextureFilter_Point);
+		Set_Stage(device, HEIGHT_STAGE, heights, RenderTextureAddress_Clamp, RenderTextureFilter_Linear);
+		Set_Stage(device, NOISE_STAGE, m_noise, RenderTextureAddress_Wrap, RenderTextureFilter_Linear);
 
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+		Renderer::Set_Depth_Test_Enable(false);
+		Renderer::Set_Depth_Write_Enable(false);
+		Renderer::Set_Cull_Mode(RenderCull_None);
+		Renderer::Set_Alpha_Blend_Enable(true);
+		Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+		Renderer::Set_Alpha_Test_Enable(false);
+		Renderer::Set_Fog_Enable(false);
 
 		const Vector4 eyePosition(eye.X, eye.Y, eye.Z, 0.0f);
 		const Vector4 linearize(projection.m[3][2], projection.m[3][3], projection.m[2][3], projection.m[2][2]);
-		DX8Wrapper::Set_Pixel_Shader_Constant(0, &eyePosition, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(3, &linearize, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(6, &heightMap, 1);
+		Renderer::Set_Pixel_Shader_Constant(0, &eyePosition, 1);
+		Renderer::Set_Pixel_Shader_Constant(3, &linearize, 1);
+		Renderer::Set_Pixel_Shader_Constant(6, &heightMap, 1);
 
 		for (Int i = 0; i < drawCount; i++)
 		{
@@ -774,40 +739,39 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 				info.hazeDensity * 0.01f * draw.level);
 			const Vector4 decode(heightDecode.X, heightDecode.Y, heightDecode.Z, draw.position.z);
 			const Vector4 color(info.hazeColor.red * light.X, info.hazeColor.green * light.Y, info.hazeColor.blue * light.Z, info.hazeMaxOpacity);
-			DX8Wrapper::Set_Pixel_Shader_Constant(1, &center, 1);
-			DX8Wrapper::Set_Pixel_Shader_Constant(2, &shape, 1);
-			DX8Wrapper::Set_Pixel_Shader_Constant(4, &params, 1);
-			DX8Wrapper::Set_Pixel_Shader_Constant(5, &noise, 1);
-			DX8Wrapper::Set_Pixel_Shader_Constant(7, &decode, 1);
-			DX8Wrapper::Set_Pixel_Shader_Constant(8, &color, 1);
-			DX8Wrapper::Draw_Triangles(i * 6, 2, i * 4, 4);
+			Renderer::Set_Pixel_Shader_Constant(1, &center, 1);
+			Renderer::Set_Pixel_Shader_Constant(2, &shape, 1);
+			Renderer::Set_Pixel_Shader_Constant(4, &params, 1);
+			Renderer::Set_Pixel_Shader_Constant(5, &noise, 1);
+			Renderer::Set_Pixel_Shader_Constant(7, &decode, 1);
+			Renderer::Set_Pixel_Shader_Constant(8, &color, 1);
+			Renderer::Draw_Triangles(i * 6, 2, i * 4, 4);
 		}
 
-		device->SetTexture(0, nullptr);
-		device->SetTexture(HEIGHT_STAGE, nullptr);
-		device->SetTexture(NOISE_STAGE, nullptr);
+		Renderer::Bind_Texture_Raw(0, nullptr);
+		Renderer::Bind_Texture_Raw(HEIGHT_STAGE, nullptr);
+		Renderer::Bind_Texture_Raw(NOISE_STAGE, nullptr);
 	}
 
 	// The grains, which the scene in front of them hides.
 	{
-		DX8Wrapper::Set_Vertex_Buffer(m_grainVertices);
-		DX8Wrapper::Set_Index_Buffer(m_grainIndices, 0);
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Set_Vertex_Buffer(m_grainVertices);
+		Renderer::Set_Index_Buffer(m_grainIndices, 0);
+		Renderer::Apply_Render_State_Changes();
 
-		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_grainVertexShader));
-		DX8Wrapper::Set_Pixel_Shader(m_grainPixelShader);
+		Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(m_grainVertexShader));
+		Renderer::Set_Pixel_Shader(m_grainPixelShader);
 		Set_Sampler(device, D3DVERTEXTEXTURESAMPLER0, heights, D3DTADDRESS_CLAMP, D3DTEXF_LINEAR);
 		Set_Sampler(device, D3DVERTEXTEXTURESAMPLER1, m_noise, D3DTADDRESS_WRAP, D3DTEXF_LINEAR);
 
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, D3DZB_TRUE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, D3DCULL_NONE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHABLENDENABLE, TRUE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
+		Renderer::Set_Depth_Test_Enable(true);
+		Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
+		Renderer::Set_Depth_Write_Enable(false);
+		Renderer::Set_Cull_Mode(RenderCull_None);
+		Renderer::Set_Alpha_Blend_Enable(true);
+		Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+		Renderer::Set_Alpha_Test_Enable(false);
+		Renderer::Set_Fog_Enable(false);
 
 		float clipColumns[4][4];
 		for (Int column = 0; column < 4; column++)
@@ -818,13 +782,13 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 			}
 		}
 		D3DVIEWPORT8 viewport;
-		DX8Wrapper::Get_Viewport(viewport);
+		Renderer::Get_Viewport_Raw(viewport);
 		const Real minHalfSize = 0.5f * MIN_GRAIN_PIXELS * 2.0f / (fabs(projection.m[1][1]) * max((Real)viewport.Height, 1.0f));
 		const Vector4 eyePosition(eye.X, eye.Y, eye.Z, 0.0f);
 		const Vector3 middleRay = View_Ray(projection, toWorld, 0.0f, 0.0f);
-		DX8Wrapper::Set_Vertex_Shader_Constant(0, clipColumns, 4);
-		DX8Wrapper::Set_Vertex_Shader_Constant(10, &eyePosition, 1);
-		DX8Wrapper::Set_Vertex_Shader_Constant(11, &heightMap, 1);
+		Renderer::Set_Vertex_Shader_Constant(0, clipColumns, 4);
+		Renderer::Set_Vertex_Shader_Constant(10, &eyePosition, 1);
+		Renderer::Set_Vertex_Shader_Constant(11, &heightMap, 1);
 
 		for (Int i = 0; i < drawCount; i++)
 		{
@@ -875,38 +839,37 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 			const Vector4 decode(heightDecode.X, heightDecode.Y, heightDecode.Z, draw.position.z);
 			const Vector4 color(info.grainColor.red * light.X, info.grainColor.green * light.Y, info.grainColor.blue * light.Z, 1.0f);
 			const Vector4 gustNoise(noiseScale, (Real)fmod(seconds * windX * noiseScale, 1.0), (Real)fmod(seconds * windY * noiseScale, 1.0), 0.0f);
-			DX8Wrapper::Set_Vertex_Shader_Constant(4, &center, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(5, &box, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(6, &focus, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(7, &travel, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(8, &motion, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(9, &grain, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(12, &decode, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(13, &color, 1);
-			DX8Wrapper::Set_Vertex_Shader_Constant(15, &gustNoise, 1);
+			Renderer::Set_Vertex_Shader_Constant(4, &center, 1);
+			Renderer::Set_Vertex_Shader_Constant(5, &box, 1);
+			Renderer::Set_Vertex_Shader_Constant(6, &focus, 1);
+			Renderer::Set_Vertex_Shader_Constant(7, &travel, 1);
+			Renderer::Set_Vertex_Shader_Constant(8, &motion, 1);
+			Renderer::Set_Vertex_Shader_Constant(9, &grain, 1);
+			Renderer::Set_Vertex_Shader_Constant(12, &decode, 1);
+			Renderer::Set_Vertex_Shader_Constant(13, &color, 1);
+			Renderer::Set_Vertex_Shader_Constant(15, &gustNoise, 1);
 
 			Int left = min(info.grainCount, GRAINS_PER_DRAW * MAX_GRAIN_DRAWS);
 			for (Int pass = 0; left > 0; pass++)
 			{
 				const Int grains = min(left, GRAINS_PER_DRAW);
 				const Vector4 seedShift(pass * 0.37f, pass * 0.61f, pass * 0.83f, 0.0f);
-				DX8Wrapper::Set_Vertex_Shader_Constant(14, &seedShift, 1);
-				DX8Wrapper::Draw_Triangles(0, (unsigned short)(grains * 2), 0, (unsigned short)(grains * 4));
+				Renderer::Set_Vertex_Shader_Constant(14, &seedShift, 1);
+				Renderer::Draw_Triangles(0, (unsigned short)(grains * 2), 0, (unsigned short)(grains * 4));
 				left -= grains;
 			}
 		}
 
-		device->SetTexture(D3DVERTEXTEXTURESAMPLER0, nullptr);
-		device->SetTexture(D3DVERTEXTEXTURESAMPLER1, nullptr);
+		Renderer::Bind_Texture_Raw(D3DVERTEXTEXTURESAMPLER0, nullptr);
+		Renderer::Bind_Texture_Raw(D3DVERTEXTEXTURESAMPLER1, nullptr);
 	}
 
-	DX8Wrapper::Bind_Vertex_Shader(nullptr);
-	DX8Wrapper::Set_Pixel_Shader(0);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
+	Renderer::Bind_Vertex_Shader_Raw(nullptr);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
 
 	// Blend, cull, fog and the depth states are ShaderClass state, so the next shader set restores them.
 	ShaderClass::Invalidate();
-#endif
 }

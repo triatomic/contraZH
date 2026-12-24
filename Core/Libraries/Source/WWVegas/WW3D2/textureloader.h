@@ -41,11 +41,7 @@
 #include "texture.h"
 
 class StringClass;
-#if defined(BUILD_WITH_D3D9)
 #include "WW3D2/dx8compat.h"
-#else
-struct IDirect3DTexture8;
-#endif
 class TextureLoadTaskClass;
 class TextureLoadTaskListClass;
 
@@ -267,6 +263,8 @@ class TextureLoadTaskClass : public TextureLoadTaskListNodeClass
 		TaskType					Type;
 		PriorityType			Priority;
 		StateType				State;
+
+		friend class Renderer;
 };
 
 class CubeTextureLoadTaskClass : public TextureLoadTaskClass

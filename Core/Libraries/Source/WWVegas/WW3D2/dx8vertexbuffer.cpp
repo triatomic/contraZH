@@ -40,8 +40,7 @@
 #include "dx8vertexbuffer.h"
 #include "dx8wrapper.h"
 #include "dx8fvf.h"
-#include "dx8caps.h"
-#include "renderthread.h"
+#include "Renderer.h"
 #include "WWLib/thread.h"
 #include "WWDebug/wwmemlog.h"
 
@@ -161,11 +160,6 @@ VertexBufferClass::WriteLockClass::WriteLockClass(VertexBufferClass* VertexBuffe
 	VertexBuffer->Add_Ref();
 	switch (VertexBuffer->Type()) {
 	case BUFFER_TYPE_DX8:
-		if (static_cast<DX8VertexBufferClass*>(VertexBuffer)->Peek_Shadow() != nullptr)
-		{
-			Vertices = static_cast<DX8VertexBufferClass*>(VertexBuffer)->Peek_Shadow();
-			break;
-		}
 #ifdef VERTEX_BUFFER_LOG
 		{
 		StringClass fvf_name;
@@ -176,12 +170,7 @@ VertexBufferClass::WriteLockClass::WriteLockClass(VertexBufferClass* VertexBuffe
 			fvf_name));
 		}
 #endif
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Lock(
-			0,
-			0,
-			(DX8LockPointer)&Vertices,
-			flags));	//flags
+		Vertices = Renderer::Lock_Vertex_Buffer(VertexBuffer, flags);
 		break;
 	case BUFFER_TYPE_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(VertexBuffer)->VertexBuffer;
@@ -199,17 +188,10 @@ VertexBufferClass::WriteLockClass::~WriteLockClass()
 	DX8_THREAD_ASSERT();
 	switch (VertexBuffer->Type()) {
 	case BUFFER_TYPE_DX8:
-		if (static_cast<DX8VertexBufferClass*>(VertexBuffer)->Peek_Shadow() != nullptr)
-		{
-			static_cast<DX8VertexBufferClass*>(VertexBuffer)->Upload_Shadow(0,
-				VertexBuffer->Get_Vertex_Count()*VertexBuffer->FVF_Info().Get_FVF_Size());
-			break;
-		}
 #ifdef VERTEX_BUFFER_LOG
 		RENDER_LOG(("VertexBuffer->Unlock()"));
 #endif
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
+		Renderer::Unlock_Vertex_Buffer(VertexBuffer, Vertices);
 		break;
 	case BUFFER_TYPE_SORTING:
 		break;
@@ -239,11 +221,6 @@ VertexBufferClass::AppendLockClass::AppendLockClass(VertexBufferClass* VertexBuf
 	VertexBuffer->Add_Ref();
 	switch (VertexBuffer->Type()) {
 	case BUFFER_TYPE_DX8:
-		if (static_cast<DX8VertexBufferClass*>(VertexBuffer)->Peek_Shadow() != nullptr)
-		{
-			Vertices = static_cast<DX8VertexBufferClass*>(VertexBuffer)->Peek_Shadow() + start_index*VertexBuffer->FVF_Info().Get_FVF_Size();
-			break;
-		}
 #ifdef VERTEX_BUFFER_LOG
 		{
 		StringClass fvf_name;
@@ -255,12 +232,7 @@ VertexBufferClass::AppendLockClass::AppendLockClass(VertexBufferClass* VertexBuf
 			fvf_name));
 		}
 #endif
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Lock(
-			start_index*VertexBuffer->FVF_Info().Get_FVF_Size(),
-			index_range*VertexBuffer->FVF_Info().Get_FVF_Size(),
-			(DX8LockPointer)&Vertices,
-			0));	// Default (no) flags
+		Vertices = Renderer::Lock_Vertex_Buffer_Range(VertexBuffer, start_index, index_range, 0);	// Default (no) flags
 		break;
 	case BUFFER_TYPE_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(VertexBuffer)->VertexBuffer+start_index;
@@ -278,17 +250,10 @@ VertexBufferClass::AppendLockClass::~AppendLockClass()
 	DX8_THREAD_ASSERT();
 	switch (VertexBuffer->Type()) {
 	case BUFFER_TYPE_DX8:
-		if (static_cast<DX8VertexBufferClass*>(VertexBuffer)->Peek_Shadow() != nullptr)
-		{
-			static_cast<DX8VertexBufferClass*>(VertexBuffer)->Upload_Shadow(StartIndex*VertexBuffer->FVF_Info().Get_FVF_Size(),
-				IndexRange*VertexBuffer->FVF_Info().Get_FVF_Size());
-			break;
-		}
-		DX8_Assert();
 #ifdef VERTEX_BUFFER_LOG
 		RENDER_LOG(("VertexBuffer->Unlock()"));
 #endif
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
+		Renderer::Unlock_Vertex_Buffer_Range(VertexBuffer, Vertices, StartIndex, IndexRange);
 		break;
 	case BUFFER_TYPE_SORTING:
 		break;
@@ -431,30 +396,7 @@ DX8VertexBufferClass::~DX8VertexBufferClass()
 	_DX8VertexBufferCount--;
 	RENDER_LOG(("Current vertex buffer count: %d",_DX8VertexBufferCount));
 #endif
-	VertexBuffer->Release();
-	delete[] Shadow;
-}
-
-// ----------------------------------------------------------------------------
-
-void DX8VertexBufferClass::Upload_Shadow(unsigned first_byte, unsigned byte_count)
-{
-	// A zero size would lock the whole buffer.
-	if (byte_count == 0)
-	{
-		return;
-	}
-	DX8_Assert();
-#if defined(BUILD_WITH_D3D9)
-	if (RenderThreadClass::Upload_Buffer(VertexBuffer, first_byte, Shadow + first_byte, byte_count))
-	{
-		return;
-	}
-#endif
-	void *data = nullptr;
-	DX8_ErrorCode(VertexBuffer->Lock(first_byte, byte_count, (DX8LockPointer)&data, 0));
-	memcpy(data, Shadow + first_byte, byte_count);
-	DX8_ErrorCode(VertexBuffer->Unlock());
+	Renderer::Release_Vertex_Buffer(this);
 }
 
 // ----------------------------------------------------------------------------
@@ -467,16 +409,6 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 {
 	DX8_THREAD_ASSERT();
 	WWASSERT(!VertexBuffer);
-
-#if defined(BUILD_WITH_D3D9)
-	// Every lock then writes the whole range it locks, as the managed pool's own copy made sure.
-	if (DX8Wrapper::Is_Ex() && !(usage & USAGE_DYNAMIC))
-	{
-		const unsigned size = FVF_Info().Get_FVF_Size()*VertexCount;
-		Shadow = W3DNEWARRAY unsigned char[size];
-		memset(Shadow, 0, size);
-	}
-#endif
 
 #ifdef VERTEX_BUFFER_LOG
 	StringClass fvf_name;
@@ -492,67 +424,7 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 	RENDER_LOG(("Current vertex buffer count: %d",_DX8VertexBufferCount));
 #endif
 
-	unsigned usage_flags=
-		D3DUSAGE_WRITEONLY|
-		((usage&USAGE_DYNAMIC) ? D3DUSAGE_DYNAMIC : 0)|
-		((usage&USAGE_NPATCHES) ? D3DUSAGE_NPATCHES : 0)|
-		((usage&USAGE_SOFTWAREPROCESSING) ? D3DUSAGE_SOFTWAREPROCESSING : 0);
-	// New Code
-	if (!DX8Wrapper::Get_Current_Caps()->Support_TnL()) {
-		usage_flags|=D3DUSAGE_SOFTWAREPROCESSING;
-	}
-
-	HRESULT ret=DX8_CREATE_VERTEX_BUFFER(DX8Wrapper::_Get_D3D_Device8(),
-		FVF_Info().Get_FVF_Size()*VertexCount,
-		usage_flags,
-		FVF_Info().Get_FVF(),
-		(usage&USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
-		&VertexBuffer);
-	if (SUCCEEDED(ret)) {
-		return;
-	}
-
-	RENDER_LOG(("Vertex buffer creation failed, trying to release assets..."));
-
-	// Vertex buffer creation failed, so try releasing least used textures and flushing the mesh cache.
-
-	// Free all textures that haven't been used in the last 5 seconds
-	TextureClass::Invalidate_Old_Unused_Textures(5000);
-
-	// Invalidate the mesh cache
-	WW3D::_Invalidate_Mesh_Cache();
-
-	//@todo: Find some way to invalidate the textures too
-#if defined(BUILD_WITH_D3D9)
-	// D3D9 evicts the whole managed pool; there is no byte count
-	ret = DX8Wrapper::_Get_D3D_Device8()->EvictManagedResources();
-#else
-	ret = DX8Wrapper::_Get_D3D_Device8()->ResourceManagerDiscardBytes(0);
-#endif
-
-	// Try again...
-	ret=DX8_CREATE_VERTEX_BUFFER(DX8Wrapper::_Get_D3D_Device8(),
-		FVF_Info().Get_FVF_Size()*VertexCount,
-		usage_flags,
-		FVF_Info().Get_FVF(),
-		(usage&USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
-		&VertexBuffer);
-
-	if (SUCCEEDED(ret)) {
-		RENDER_LOG(("...Vertex buffer creation successful"));
-	}
-
-	// If it still fails it is fatal
-	DX8_ErrorCode(ret);
-
-	/* Old Code
-	DX8CALL(CreateVertexBuffer(
-		FVF_Info().Get_FVF_Size()*VertexCount,
-		usage_flags,
-		FVF_Info().Get_FVF(),
-		(usage&USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
-		&VertexBuffer));
-	*/
+	Renderer::Create_Vertex_Buffer(this, usage);
 }
 
 // ----------------------------------------------------------------------------
@@ -844,7 +716,7 @@ void DynamicVBAccessClass::Allocate_DX8_Dynamic_Buffer()
 	// Create a new vb if one doesn't exist currently
 	if (!_DynamicDX8VertexBuffer) {
 		unsigned usage=DX8VertexBufferClass::USAGE_DYNAMIC;
-		if (DX8Wrapper::Get_Current_Caps()->Support_NPatches()) {
+		if (Renderer::Supports_NPatches()) {
 			usage|=DX8VertexBufferClass::USAGE_NPATCHES;
 		}
 
@@ -912,13 +784,7 @@ DynamicVBAccessClass::WriteLockClass::WriteLockClass(DynamicVBAccessClass* dynam
 		WWASSERT(_DynamicDX8VertexBuffer);
 //		WWASSERT(!_DynamicDX8VertexBuffer->Engine_Refs());
 
-		DX8_Assert();
-		// Lock with discard contents if the buffer offset is zero
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(DynamicVBAccess->VertexBuffer)->Get_DX8_Vertex_Buffer()->Lock(
-			DynamicVBAccess->VertexBufferOffset*_DynamicDX8VertexBuffer->FVF_Info().Get_FVF_Size(),
-			DynamicVBAccess->Get_Vertex_Count()*DynamicVBAccess->VertexBuffer->FVF_Info().Get_FVF_Size(),
-			(DX8LockPointer)&Vertices,
-			D3DLOCK_NOSYSLOCK | (!DynamicVBAccess->VertexBufferOffset ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE)));
+		Vertices = static_cast<VertexFormatXYZNDUV2*>(Renderer::Lock_Dynamic_Vertex_Buffer(DynamicVBAccess));
 		break;
 	case BUFFER_TYPE_DYNAMIC_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(DynamicVBAccess->VertexBuffer)->VertexBuffer;
@@ -943,8 +809,7 @@ DynamicVBAccessClass::WriteLockClass::~WriteLockClass()
 		WWASSERT(!dx8_lock);
 		RENDER_LOG(("DynamicVertexBuffer->Unlock()"));
 #endif
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(DynamicVBAccess->VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
+		Renderer::Unlock_Dynamic_Vertex_Buffer(DynamicVBAccess, Vertices);
 		break;
 	case BUFFER_TYPE_DYNAMIC_SORTING:
 		break;

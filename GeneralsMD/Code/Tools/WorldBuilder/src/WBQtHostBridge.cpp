@@ -33,7 +33,6 @@ extern "C" void WBQt_OnViewportHostResized(int width, int height)
 	{
 		int maxWidth = ::GetSystemMetrics(SM_CXSCREEN);
 		int maxHeight = ::GetSystemMetrics(SM_CYSCREEN);
-#ifdef BUILD_WITH_D3D9
 		// D3D9 presents on any monitor, so the view's own screen may hold a larger backbuffer.
 		WbView3d *view = CWorldBuilderDoc::GetActive3DView();
 		if (view != NULL && view->GetSafeHwnd() != NULL)
@@ -54,7 +53,6 @@ extern "C" void WBQt_OnViewportHostResized(int width, int height)
 				}
 			}
 		}
-#endif
 		if (maxWidth > 0 && width > maxWidth)
 		{
 			width = maxWidth;

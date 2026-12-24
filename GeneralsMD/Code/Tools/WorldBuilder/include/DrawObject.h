@@ -272,9 +272,7 @@ protected:
 	static Int polygonTriggerColor(const PolygonTrigger *pTrig, Bool selected);
 	static void emitOutlineSegment(const Coord3D &loc1, const Coord3D &loc2, Int diffuse, VertexFormatXYZDUV1 *&curVb, UnsignedShort *&curIb, Int &vertexCount, Int &indexCount);
 	void updatePolygonVB(PolygonTrigger *pTrig, Bool selected, Bool isOpen);
-#if defined(BUILD_WITH_D3D9)
 	void renderPolygonTriggersBatched(RenderInfoClass &rinfo);	///< every trigger's diamonds and outline in one buffer fill and draw
-#endif
 	void updateFeedbackVB(void);
 	void updateMeshVB(void);
 	void updateRampVB(void);

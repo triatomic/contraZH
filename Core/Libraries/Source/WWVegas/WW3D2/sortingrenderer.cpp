@@ -47,7 +47,7 @@
 #include "dx8compat.h"
 #include "formconv.h"
 #include "statistics.h"
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 #include "pointgr.h"
 #endif
 #include <WWDebug/wwprofile.h>
@@ -116,8 +116,6 @@ static unsigned DEFAULT_SORTING_VERTEX_COUNT = 32768;	// count must be less than
 // CONTRA_BLENDSORT: 0 sorts every triangle, 1 batches additive and merges state, 2 sorts rigid meshes per object.
 enum { BLENDSORT_OFF = 0, BLENDSORT_BATCH = 1, BLENDSORT_FULL = 2 };
 
-#if defined(BUILD_WITH_D3D9)
-
 static int Get_Blend_Sort_Mode()
 {
 	const char *value = getenv("CONTRA_BLENDSORT");
@@ -125,12 +123,6 @@ static int Get_Blend_Sort_Mode()
 }
 
 static const int BlendSortMode = Get_Blend_Sort_Mode();
-
-#else
-
-static const int BlendSortMode = BLENDSORT_OFF;
-
-#endif
 
 static const bool BlendBatching = BlendSortMode >= BLENDSORT_BATCH;
 
@@ -253,7 +245,7 @@ public:
 	unsigned short polygon_count;			// Polygon count to process (3 indices = one polygon)
 	unsigned short min_vertex_index;		// First index used in the vb
 	unsigned short vertex_count;			// Number of vertices used in vb
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	std::vector<BillboardInstance> billboards;
 #endif
 };
@@ -303,7 +295,7 @@ static bool Begin_Soft(const SortingNodeStruct* state)
 	if (state->effects == 0 || SoftHook == nullptr) {
 		return false;
 	}
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Apply_Render_State_Changes();
 	return SoftHook->Begin(state->sorting_state.shader, state->effects, state->effect_data);
 }
 
@@ -319,7 +311,7 @@ static void Draw_Object_Node(SortingNodeStruct* state)
 {
 	DX8Wrapper::Set_Render_State(state->sorting_state);
 	const bool soft = Begin_Soft(state);
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	if (!state->billboards.empty())
 	{
 		PointGroupClass::Draw_Billboards(&state->billboards[0], state->billboards.size(), false);
@@ -327,9 +319,9 @@ static void Draw_Object_Node(SortingNodeStruct* state)
 		return;
 	}
 #endif
-	DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+	Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
 	while (soft && SoftHook->Next_Pass()) {
-		DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+		Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
 	}
 	End_Soft(soft);
 }
@@ -385,7 +377,7 @@ static bool Same_Render_State(const RenderStateStruct& a, const RenderStateStruc
 	if (a.shader.Get_Bits() != b.shader.Get_Bits() || a.material != b.material) {
 		return false;
 	}
-	for (int i=first_texture;i<DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();++i) {
+	for (int i=first_texture;i<Renderer::Get_Max_Textures_Per_Pass();++i) {
 		if (a.Textures[i] != b.Textures[i]) {
 			return false;
 		}
@@ -412,7 +404,7 @@ static bool Same_Render_State(const RenderStateStruct& a, const RenderStateStruc
 
 static bool Same_Node_State(const SortingNodeStruct* a, const SortingNodeStruct* b, int first_texture=0)
 {
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	if (a->billboards.empty() != b->billboards.empty())
 	{
 		return false;
@@ -600,7 +592,7 @@ void SortingRendererClass::Insert_Triangles(
 
 void Release_Refs(SortingNodeStruct* state)
 {
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	state->billboards.clear();
 #endif
 	int i;
@@ -652,7 +644,7 @@ void SortingRendererClass::Insert_To_Sorting_Pool(SortingNodeStruct* state)
 	overlapping_node_count++;
 }
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 
 void SortingRendererClass::Insert_Billboards(const BillboardInstance *instances, unsigned count)
 {
@@ -706,8 +698,8 @@ static void Apply_Render_State(RenderStateStruct& render_state)
 		Renderer::Set_Texture(i,render_state.Textures[i]);
 	}
 
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_WORLD,render_state.world);
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_VIEW,render_state.view);
+	Renderer::Set_Legacy_Transform(D3DTS_WORLD,render_state.world);
+	Renderer::Set_Legacy_Transform(D3DTS_VIEW,render_state.view);
 
 
 	if (!render_state.material->Get_Lighting())
@@ -715,28 +707,28 @@ static void Apply_Render_State(RenderStateStruct& render_state)
   //prevLight = render_state.lightsHash;
 
 	if (render_state.LightEnable[0]) {
-		DX8Wrapper::Set_DX8_Light(0,&render_state.Lights[0]);
+		Renderer::Set_Light_Raw(0,&render_state.Lights[0]);
 		if (render_state.LightEnable[1]) {
-			DX8Wrapper::Set_DX8_Light(1,&render_state.Lights[1]);
+			Renderer::Set_Light_Raw(1,&render_state.Lights[1]);
 			if (render_state.LightEnable[2]) {
-				DX8Wrapper::Set_DX8_Light(2,&render_state.Lights[2]);
+				Renderer::Set_Light_Raw(2,&render_state.Lights[2]);
 				if (render_state.LightEnable[3]) {
-					DX8Wrapper::Set_DX8_Light(3,&render_state.Lights[3]);
+					Renderer::Set_Light_Raw(3,&render_state.Lights[3]);
 				}
 				else {
-					DX8Wrapper::Set_DX8_Light(3,nullptr);
+					Renderer::Set_Light_Raw(3,nullptr);
 				}
 			}
 			else {
-				DX8Wrapper::Set_DX8_Light(2,nullptr);
+				Renderer::Set_Light_Raw(2,nullptr);
 			}
 		}
 		else {
-			DX8Wrapper::Set_DX8_Light(1,nullptr);
+			Renderer::Set_Light_Raw(1,nullptr);
 		}
 	}
 	else {
-		DX8Wrapper::Set_DX8_Light(0,nullptr);
+		Renderer::Set_Light_Raw(0,nullptr);
 	}
 
 
@@ -744,7 +736,7 @@ static void Apply_Render_State(RenderStateStruct& render_state)
 
 // ----------------------------------------------------------------------------
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 
 // ----------------------------------------------------------------------------
 //
@@ -802,7 +794,7 @@ static bool Draw_Pool_Sprites(const TempIndexStruct *sorted, unsigned count, con
 static void Draw_Pool_Run(SortingNodeStruct* state, unsigned start_index, unsigned polygon_count, unsigned first_vertex, unsigned end_vertex, const TempIndexStruct *sorted, const TempIndexStruct *sorted_end)
 {
 	if (Keeps_Pool_Soft(state)) {
-		DX8Wrapper::Set_Texture(0,state->sorting_state.Textures[0]);
+		Renderer::Set_Texture(0,state->sorting_state.Textures[0]);
 	}
 	else {
 		End_Pool_Soft();
@@ -812,7 +804,7 @@ static void Draw_Pool_Run(SortingNodeStruct* state, unsigned start_index, unsign
 		}
 	}
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	if (!state->billboards.empty())
 	{
 		if (Draw_Pool_Sprites(sorted, polygon_count, sorted_end))
@@ -832,7 +824,7 @@ static void Draw_Pool_Run(SortingNodeStruct* state, unsigned start_index, unsign
 	}
 #endif
 
-	DX8Wrapper::Draw_Triangles(
+	Renderer::Draw_Triangles(
 		start_index*3,
 		polygon_count,
 		first_vertex,
@@ -865,7 +857,7 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 		unsigned vertex_array_offset=0;
 		for (unsigned node_id=first_node;node_id<end_node;++node_id) {
 			SortingNodeStruct* state=overlapping_nodes[node_id];
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 			if (!state->billboards.empty())
 			{
 				for (unsigned i = 0; i < state->polygon_count; ++i)
@@ -994,7 +986,7 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 
 		Renderer::Apply_Render_State_Changes();
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 		Reset_Pool_Sprites();
 #endif
 
@@ -1010,8 +1002,8 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 				!(BlendBatching && Same_Node_State(overlapping_nodes[node_id], node));
 
 			if (count_to_render && (object_first || new_state)) {
-				DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0);
-				DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access);
+				Renderer::Set_Index_Buffer(dyn_ib_access,0);
+				Renderer::Set_Vertex_Buffer(dyn_vb_access);
 				Draw_Pool_Run(overlapping_nodes[node_id],start_index,count_to_render,first_vertex,end_vertex,tis + chunkOffset + start_index,tis + chunkEnd);
 				count_to_render=0;
 			}
@@ -1020,8 +1012,8 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 			if (object_first) {
 				End_Pool_Soft();
 				Draw_Objects_Before(tis[i].z);
-				DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0);
-				DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access);
+				Renderer::Set_Index_Buffer(dyn_ib_access,0);
+				Renderer::Set_Vertex_Buffer(dyn_vb_access);
 			}
 
 			if (!count_to_render) {
@@ -1121,7 +1113,7 @@ void SortingRendererClass::Flush_Disruption()
 			DX8Wrapper::Set_Render_State(state->sorting_state);
 			const bool soft=Begin_Soft(state);
 			if (soft) {
-				DX8Wrapper::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+				Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
 			}
 			End_Soft(soft);
 			continue;
@@ -1142,12 +1134,12 @@ void SortingRendererClass::Flush_Disruption()
 			}
 		}
 
-		DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0);
-		DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access);
+		Renderer::Set_Index_Buffer(dyn_ib_access,0);
+		Renderer::Set_Vertex_Buffer(dyn_vb_access);
 		Apply_Render_State(state->sorting_state);
 		const bool soft=Begin_Soft(state);
 		if (soft) {
-			DX8Wrapper::Draw_Triangles(0,state->polygon_count,0,state->vertex_count);
+			Renderer::Draw_Triangles(0,state->polygon_count,0,state->vertex_count);
 		}
 		End_Soft(soft);
 	}
@@ -1156,8 +1148,8 @@ void SortingRendererClass::Flush_Disruption()
 	DisruptionStrength=1.0f;
 	Recycle_Nodes(disrupt_list);
 
-	DX8Wrapper::Set_Index_Buffer(nullptr,0);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr,0);
+	Renderer::Set_Vertex_Buffer(nullptr);
 	Renderer::Set_Transform(RenderTransform_View,old_view);
 	Renderer::Set_Transform(RenderTransform_World,old_world);
 }

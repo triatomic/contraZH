@@ -225,7 +225,8 @@ void GenOnlineStartPatchCheck()
         std::string pluginPath = std::format("plugins/{}/{}.dll", strPlugin.c_str(), strPlugin.c_str());
 
 		UnicodeString strErrorMssage;
-        strErrorMssage.format(L"Failed to load the AntiCheat plugin from path: %hs. Please make sure the plugin is installed correctly.", pluginPath.c_str());
+        strErrorMssage.format(L"Failed to load the AntiCheat plugin from path: %hs. Reason: %hs. Please make sure the plugin is installed correctly.",
+            pluginPath.c_str(), GenOnlinePluginHost::GetPluginLoadError().c_str());
 
         showOnlineError(TheGameText->fetchOrSubstitute("GUI:ACErrorHeader", L"AntiCheat Error"),
 			strErrorMssage,

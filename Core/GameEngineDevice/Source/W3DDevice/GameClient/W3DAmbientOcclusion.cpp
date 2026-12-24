@@ -111,7 +111,6 @@ void W3DAmbientOcclusion::releaseTargets()
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DAmbientOcclusion::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -128,14 +127,10 @@ Bool W3DAmbientOcclusion::loadShaders()
 		}
 	}
 	return m_occlusionShader != 0 && m_blurShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	// Switched off or without readable depth, the targets are freed rather than held for nothing.
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (AmbientOcclusionMode == 0 || !TheGlobalData->m_useAmbientOcclusion ||
@@ -147,14 +142,13 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	}
 
 	// Only while the scene's depth is the bound one, which leaves out reflections and shadow maps.
-	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *sceneDepth = nullptr;
 	IDirect3DSurface8 *sceneTarget = nullptr;
-	if (FAILED(device->GetDepthStencilSurface(&sceneDepth)) || sceneDepth == nullptr)
+	if (FAILED(Renderer::Get_Depth_Surface_Raw(&sceneDepth)) || sceneDepth == nullptr)
 	{
 		return;
 	}
-	if (sceneDepth != DX8Wrapper::Peek_Scene_Depth_Surface() || FAILED(device->GetRenderTarget(0, &sceneTarget)) || sceneTarget == nullptr)
+	if (sceneDepth != DX8Wrapper::Peek_Scene_Depth_Surface() || FAILED(Renderer::Get_Render_Target_Raw(&sceneTarget)) || sceneTarget == nullptr)
 	{
 		sceneDepth->Release();
 		return;
@@ -183,8 +177,8 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	rinfo.Camera.Apply();
 	D3DMATRIX projection;
 	D3DVIEWPORT8 cameraViewport;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_PROJECTION, projection);
-	DX8Wrapper::Get_Viewport(cameraViewport);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
+	Renderer::Get_Viewport_Raw(cameraViewport);
 	const Vector4 cameraMap = W3DShaderManager::getClipToTargetMapping(width, height);
 
 	// Texel uv to the camera's clip space, then back through the projection to camera space.
@@ -207,10 +201,10 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	const Vector4 linearize(p.m[3][2], p.m[3][3], p.m[2][3], p.m[2][2]);
 
 	// Depth reads stay point sampled; filtering the occlusion would blur it across depth edges.
-	DX8Wrapper::Set_Texture(0, nullptr);
-	DX8Wrapper::Set_Texture(1, nullptr);
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Set_Texture(1, nullptr);
 	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
-	DX8Wrapper::Set_Material(material);
+	Renderer::Set_Material(material);
 	REF_PTR_RELEASE(material);
 	Matrix4x4 identity(true);
 	Renderer::Set_World_Identity();
@@ -222,77 +216,73 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	ShaderClass multiply = ShaderClass::_PresetMultiplicative2DShader;
 	multiply.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
 
-	DX8Wrapper::Set_Shader(replace);
-	DX8Wrapper::Apply_Render_State_Changes();
+	Renderer::Set_Shader(replace);
+	Renderer::Apply_Render_State_Changes();
 
 	// The device is read because the wrapper's cache can hold a placeholder after an invalidate.
 	DWORD depthTest = D3DZB_TRUE;
 	DWORD stencil = FALSE;
-	device->GetRenderState(D3DRS_ZENABLE, &depthTest);
-	device->GetRenderState(D3DRS_STENCILENABLE, &stencil);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, FALSE);
+	depthTest = Renderer::Get_Render_State_Raw(D3DRS_ZENABLE);
+	stencil = Renderer::Get_Render_State_Raw(D3DRS_STENCILENABLE);
+	Renderer::Set_Depth_Test_Enable(false);
+	Renderer::Set_Stencil_Enable(false);
 	for (Int stage = 0; stage < 2; stage++)
 	{
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		Renderer::Set_Texture_Sample_Filter(stage, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
+		Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	}
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXCOORDINDEX, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV);
+	Renderer::Set_Texture_Transform_Count(0, 0);
 
 	// No depth is bound while the passes read it, and each new target starts with a full viewport.
-	device->SetTexture(0, depthTexture);
-	if (SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(m_targetSurface[TARGET_OCCLUSION], nullptr)))
+	Renderer::Bind_Texture_Raw(0, depthTexture);
+	if (SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(m_targetSurface[TARGET_OCCLUSION], nullptr)))
 	{
 		const Vector4 fullMap = W3DShaderManager::getClipToTargetMapping(width, height);
-		DX8Wrapper::Set_Pixel_Shader(m_occlusionShader);
-		DX8Wrapper::Set_Pixel_Shader_Constant(0, &toView, 4);
-		DX8Wrapper::Set_Pixel_Shader_Constant(4, &radiusConstant, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(5, &params, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(6, &targetSize, 1);
-		DX8Wrapper::Set_Pixel_Shader_Constant(7, Spiral, SPIRAL_SAMPLES / 2);
+		Renderer::Set_Pixel_Shader(m_occlusionShader);
+		Renderer::Set_Pixel_Shader_Constant(0, &toView, 4);
+		Renderer::Set_Pixel_Shader_Constant(4, &radiusConstant, 1);
+		Renderer::Set_Pixel_Shader_Constant(5, &params, 1);
+		Renderer::Set_Pixel_Shader_Constant(6, &targetSize, 1);
+		Renderer::Set_Pixel_Shader_Constant(7, Spiral, SPIRAL_SAMPLES / 2);
 		W3DShaderManager::drawClipQuad(fullMap);
 
-		if (SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(m_targetSurface[TARGET_BLUR], nullptr)))
+		if (SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(m_targetSurface[TARGET_BLUR], nullptr)))
 		{
 			const Vector4 across(1.0f / width, 0.0f, 1.0f / BLUR_DEPTH_TOLERANCE, 0.0f);
-			DX8Wrapper::Set_Pixel_Shader(m_blurShader);
-			DX8Wrapper::Set_Pixel_Shader_Constant(0, &linearize, 1);
-			DX8Wrapper::Set_Pixel_Shader_Constant(1, &across, 1);
-			device->SetTexture(1, m_target[TARGET_OCCLUSION]);
+			Renderer::Set_Pixel_Shader(m_blurShader);
+			Renderer::Set_Pixel_Shader_Constant(0, &linearize, 1);
+			Renderer::Set_Pixel_Shader_Constant(1, &across, 1);
+			Renderer::Bind_Texture_Raw(1, m_target[TARGET_OCCLUSION]);
 			W3DShaderManager::drawClipQuad(fullMap);
 
 			// The last pass blurs down and lays the result over the camera's part of the scene.
-			if (SUCCEEDED(DX8Wrapper::Set_DX8_Render_Target_Surfaces(sceneTarget, nullptr)))
+			if (SUCCEEDED(Renderer::Set_Render_Surfaces_Raw(sceneTarget, nullptr)))
 			{
-				DX8Wrapper::Set_Viewport(&cameraViewport);
-				DX8Wrapper::Set_Shader(TheGlobalData->m_ambientOcclusionDebug ? replace : multiply);
-				DX8Wrapper::Apply_Render_State_Changes();
+				Renderer::Set_Viewport_Raw(cameraViewport);
+				Renderer::Set_Shader(TheGlobalData->m_ambientOcclusionDebug ? replace : multiply);
+				Renderer::Apply_Render_State_Changes();
 
 				const Vector4 down(0.0f, 1.0f / height, 1.0f / BLUR_DEPTH_TOLERANCE, 0.0f);
-				DX8Wrapper::Set_Pixel_Shader_Constant(1, &down, 1);
-				device->SetTexture(1, m_target[TARGET_BLUR]);
+				Renderer::Set_Pixel_Shader_Constant(1, &down, 1);
+				Renderer::Bind_Texture_Raw(1, m_target[TARGET_BLUR]);
 				if (occlusionWidth != depthDesc.Width)
 				{
-					DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-					DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+					Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 				}
 				W3DShaderManager::drawClipQuad(sceneMap);
 			}
 		}
 	}
 
-	DX8Wrapper::Set_Pixel_Shader(0);
-	device->SetTexture(0, nullptr);
-	device->SetTexture(1, nullptr);
-	DX8Wrapper::Set_Vertex_Buffer(nullptr);
-	DX8Wrapper::Set_Index_Buffer(nullptr, 0);
-	DX8Wrapper::Set_DX8_Render_Target_Surfaces(sceneTarget, sceneDepth);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, depthTest);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_STENCILENABLE, stencil);
+	Renderer::Set_Pixel_Shader(0);
+	Renderer::Bind_Texture_Raw(0, nullptr);
+	Renderer::Bind_Texture_Raw(1, nullptr);
+	Renderer::Set_Vertex_Buffer(nullptr);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+	Renderer::Set_Render_Surfaces_Raw(sceneTarget, sceneDepth);
+	Renderer::Set_Depth_Test_Enable(depthTest);
+	Renderer::Set_Stencil_Enable(stencil);
 	sceneTarget->Release();
 	sceneDepth->Release();
 
@@ -301,8 +291,5 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	rinfo.Camera.Apply();
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
-	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
+	Renderer::Apply_Render_State_Changes();
 }

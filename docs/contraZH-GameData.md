@@ -422,7 +422,7 @@ For a colour of your own, use `DistanceFogPreset = Custom` and, for example,
 `DistanceFogColor = R:100 G:150 B:145`. A map can explicitly turn global fog off with
 `DistanceFog = No`. Cheat builds also reload these keys from the mod's `GameData.ini` while running.
 
-The pass needs shader model 2 and a readable INTZ depth buffer. It is inactive on D3D8, with MSAA,
+The pass needs shader model 2 and a readable INTZ depth buffer. It is inactive with MSAA
 or when readable depth is unavailable. Supersampling works. Translucent effects take the depth of
 the opaque surface behind them. Very dark pixels receive less haze to preserve the black shroud.
 Health bars, icons and captions draw over the fog.

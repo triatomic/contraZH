@@ -76,7 +76,7 @@ class SortingRendererClass
 	static const unsigned short* Source_Indices(const SortingNodeStruct* state);
 
 public:
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	static void Insert_Billboards(const BillboardInstance *instances, unsigned count);
 #endif
 
