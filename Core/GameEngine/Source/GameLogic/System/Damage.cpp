@@ -107,6 +107,19 @@ const char* const DamageTypeFlags::s_bitNameList[] =
 	"SUBDUAL_FROZEN",
 	"SUBDUAL_FROZEN_UNRESISTABLE",
 	"GAS",
+	// Generic additional damage types (no special logic)
+	"THERMITE",
+	"TORNADO",
+	"EXTRA_1",
+	"EXTRA_2",
+	"EXTRA_3",
+	"EXTRA_4",
+	"EXTRA_5",
+	"EXTRA_6",
+	"EXTRA_7",
+	"EXTRA_8",
+	"EXTRA_9",
+	"EXTRA_10",
 	//"ZOMBIE_VIRUS",  // TODO
 	//"MIND_CONTROL",  // TODO
 	nullptr
