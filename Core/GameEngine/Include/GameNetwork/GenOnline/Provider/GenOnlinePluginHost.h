@@ -98,6 +98,9 @@ public:
 	// True when the anticheat plugin was configured but could not be loaded. Online play stays blocked then.
 	static bool DidPluginFailToLoad();
 
+	// Why the last LoadPlugin did not load its plugin, empty when it loaded or none was configured.
+	static const std::string& GetPluginLoadError();
+
 	// True when the plugin chosen for its transport only could not be loaded. The game uses the standard connection and
 	// GenOnline Anti-Cheat then.
 	static bool DidTransportPluginFailToLoad();

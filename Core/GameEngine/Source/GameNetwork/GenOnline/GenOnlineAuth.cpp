@@ -3,6 +3,8 @@
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameNetwork/GenOnline/HTTP/HTTPRequest.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#include "GameNetwork/GenOnline/GenOnlineReleaseBuild.h"
+#include "GameNetwork/GenOnline/GenOnlineReplayGenerations.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeRest.h"
 #include "GameNetwork/GenOnline/json.hpp"
@@ -921,8 +923,17 @@ static std::vector<std::string> GameFolderArchiveNames()
 	return names;
 }
 
-// The session carries the build identity, so the lobby and queue calls of this session do not.
 void GenOnlineAuthInterface::RegisterSession(std::function<void(int statusCode, const std::string& strBody)> fnDone)
+{
+	GenOnlineReplayGenerations::FetchOnce(ServiceOrigin());
+	GenOnlineReleaseBuild::ApplyOnce(ServiceOrigin(), [this, fnDone]()
+		{
+			SendSessionRegistration(fnDone);
+		});
+}
+
+// The session carries the build identity, so the lobby and queue calls of this session do not.
+void GenOnlineAuthInterface::SendSessionRegistration(std::function<void(int statusCode, const std::string& strBody)> fnDone)
 {
 	GenOnlineRealtime::AuthSessionRequest request;
 #if GENONLINE_FORK_HW_FINGERPRINT
