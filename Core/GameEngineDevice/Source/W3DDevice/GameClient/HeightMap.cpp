@@ -2332,6 +2332,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 	Renderer::Set_Index_Buffer(m_indexBuffer,0);
 
 	Bool doMultiPassWireFrame=FALSE;
+	Bool groundTinted = FALSE;
 
 	if (((RTS3DScene *)rinfo.Camera.Get_User_Data())->getCustomPassMode() == SCENE_PASS_ALPHA_MASK ||
 		((SceneClass *)rinfo.Camera.Get_User_Data())->Get_Extra_Pass_Polygon_Mode() == SceneClass::EXTRA_PASS_CLEAR_LINE)
@@ -2371,6 +2372,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 	else
 	{
 		Renderer::Set_Material(m_vertexMaterialClass);
+		groundTinted = !ShaderClass::Is_Backface_Culling_Inverted() && W3DShaderManager::beginGroundTint();
 		Renderer::Set_Shader(m_shaderClass);
 		cullTiles(rinfo.Camera.Get_Frustum());
 
@@ -2557,7 +2559,12 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
 		if (TheTerrainTracksRenderObjClassSystem)
 			TheTerrainTracksRenderObjClassSystem->flush();
 
-		// Phase 2: draw-time global lighting tint over the terrain footprint (terrain + roads + scorches +
+		if (groundTinted)
+		{
+			W3DShaderManager::endGroundTint();
+		}
+
+		// Phase 2: draw-time global light added over the terrain footprint (terrain + roads + scorches +
 		// bridges). Skipped on the reflection pass. Drawn before the shroud so fog-of-war stays black.
 		if (!ShaderClass::Is_Backface_Culling_Inverted() && GlobalLightingModifierManager::get().hasActiveContributors())
 			renderLightingModifierOverlay();
@@ -2602,36 +2609,31 @@ static UnsignedInt packLightingColor01( Real r, Real g, Real b )
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Draw-time global lighting tint: re-draws the terrain tiles as flat-color overlay passes that
-	multiply and/or add the combined lighting-modifier color over whatever is already in the frame
-	buffer within the terrain footprint (terrain + roads + scorches + bridges). Cheap (no vertex
-	re-bake); only runs when a modifier is active. Depth test is ALWAYS so on-terrain features at a
-	slight z-offset are tinted too; z-write is off and objects render afterwards, so objects are
-	unaffected (they get their own tint from the object light-environment path). */
+/** Draw-time global light: re-draws the terrain tiles as a flat-color overlay pass that adds the
+	lighting modifier's additive color over whatever is already in the frame buffer within the terrain
+	footprint (terrain + roads + scorches + bridges). W3DShaderManager::beginGroundTint does the multiply.
+	Depth test is ALWAYS so on-terrain features at a slight z-offset are covered too; z-write is off and
+	objects render afterwards, so objects are unaffected (they get their own from the object
+	light-environment path). */
 //-------------------------------------------------------------------------------------------------
 void HeightMapRenderObjClass::renderLightingModifierOverlay(void)
 {
 	RGBColor mul, add;
 	GlobalLightingModifierManager::get().computeCombined( mul, add );
 
-	const Bool doMul = (mul.red < 0.999f || mul.green < 0.999f || mul.blue < 0.999f);
-	const Bool doAdd = (add.red > 0.001f || add.green > 0.001f || add.blue > 0.001f);
-	if (!doMul && !doAdd)
+	if (add.red <= 0.001f && add.green <= 0.001f && add.blue <= 0.001f)
+	{
 		return;
+	}
 
-	// build the multiply / additive overlay shaders once (untextured solid, depth-test always, no z-write)
+	// build the additive overlay shader once (untextured solid, depth-test always, no z-write)
 	static Bool s_init = false;
-	static ShaderClass s_mulShader;
 	static ShaderClass s_addShader;
 	if (!s_init)
 	{
-		s_mulShader = ShaderClass::_PresetOpaqueSolidShader;
-		s_mulShader.Set_Depth_Mask( ShaderClass::DEPTH_WRITE_DISABLE );
-		s_mulShader.Set_Depth_Compare( ShaderClass::PASS_ALWAYS );
-		s_mulShader.Set_Src_Blend_Func( ShaderClass::SRCBLEND_ZERO );
-		s_mulShader.Set_Dst_Blend_Func( ShaderClass::DSTBLEND_SRC_COLOR );
-
-		s_addShader = s_mulShader;
+		s_addShader = ShaderClass::_PresetOpaqueSolidShader;
+		s_addShader.Set_Depth_Mask( ShaderClass::DEPTH_WRITE_DISABLE );
+		s_addShader.Set_Depth_Compare( ShaderClass::PASS_ALWAYS );
 		s_addShader.Set_Src_Blend_Func( ShaderClass::SRCBLEND_ONE );
 		s_addShader.Set_Dst_Blend_Func( ShaderClass::DSTBLEND_ONE );
 
@@ -2647,34 +2649,27 @@ void HeightMapRenderObjClass::renderLightingModifierOverlay(void)
 	Renderer::Set_Transform(RenderTransform_World, tm);
 	Renderer::Set_Index_Buffer(m_indexBuffer, 0);
 
-	for (Int passIndex = 0; passIndex < 2; passIndex++)
+	Renderer::Set_Shader( s_addShader );
+	Renderer::Set_Texture(0, nullptr);
+	Renderer::Apply_Render_State_Changes();
+
+	// force stage 0 to emit a flat constant color from TFACTOR (ignore vertex diffuse / textures)
+	Renderer::Set_Texture_Color_Operation(0, RenderTextureOp_SelectArg1);
+	Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_TextureFactor);
+	Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Disable);
+	Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
+	Renderer::Set_Texture_Factor(packLightingColor01(add.red, add.green, add.blue));
+
+	for (Int j = 0; j < m_numVBTilesY; j++)
 	{
-		if (passIndex == 0 && !doMul) continue;
-		if (passIndex == 1 && !doAdd) continue;
-
-		Renderer::Set_Shader( passIndex == 0 ? s_mulShader : s_addShader );
-		Renderer::Set_Texture(0, nullptr);
-		Renderer::Apply_Render_State_Changes();
-
-		// force stage 0 to emit a flat constant color from TFACTOR (ignore vertex diffuse / textures)
-		Renderer::Set_Texture_Color_Operation(0, RenderTextureOp_SelectArg1);
-		Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_TextureFactor);
-		Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Disable);
-		Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
-
-		UnsignedInt col = (passIndex == 0) ? packLightingColor01(mul.red, mul.green, mul.blue)
-										   : packLightingColor01(add.red, add.green, add.blue);
-		Renderer::Set_Texture_Factor(col);
-
-		for (Int j = 0; j < m_numVBTilesY; j++)
-			for (Int i = 0; i < m_numVBTilesX; i++)
+		for (Int i = 0; i < m_numVBTilesX; i++)
+		{
+			Renderer::Set_Vertex_Buffer(getVertexBufferTile(i, j));
+			if (Is_Hidden() == 0 && !isTileCulled(i, j))
 			{
-				Renderer::Set_Vertex_Buffer(getVertexBufferTile(i, j));
-				if (Is_Hidden() == 0 && !isTileCulled(i, j))
-				{
-					Renderer::Draw_Triangles(0, HEIGHTMAP_POLYGON_NUM, 0, HEIGHTMAP_VERTEX_NUM);
-				}
+				Renderer::Draw_Triangles(0, HEIGHTMAP_POLYGON_NUM, 0, HEIGHTMAP_VERTEX_NUM);
 			}
+		}
 	}
 
 	// leave the pipeline in a sane state for subsequent draws

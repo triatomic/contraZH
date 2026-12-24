@@ -1592,12 +1592,13 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 	if (TheW3DShadowManager != nullptr)
 	{
 		const GlobalData::TerrainLighting &sun = TheGlobalData->m_terrainObjectsLighting[TheGlobalData->m_timeOfDay][0];
+		const Vector3 modifier = W3DShaderManager::getLightingModifierScale();
 		W3DShaderManager::setSpecularLight(TheW3DShadowManager->getLightPosWorld(0),
-			Vector3(sun.diffuse.red, sun.diffuse.green, sun.diffuse.blue),
+			Vector3(sun.diffuse.red * modifier.X, sun.diffuse.green * modifier.Y, sun.diffuse.blue * modifier.Z),
 			TheGlobalData->m_useSpecular ? TheGlobalData->m_unitSpecularIntensity : 0.0f,
 			TheGlobalData->m_unitSpecularPower, TheGlobalData->m_specularDebug);
 		W3DShaderManager::setSurfaceBumps(TheGlobalData->m_useNormalMaps,
-			Vector3(sun.ambient.red, sun.ambient.green, sun.ambient.blue),
+			Vector3(sun.ambient.red * modifier.X, sun.ambient.green * modifier.Y, sun.ambient.blue * modifier.Z),
 			TheGlobalData->m_unitBumpHeight, TheGlobalData->m_unitNormalMapStrength);
 		W3DShaderManager::setTerrainBumps(TheGlobalData->m_useNormalMaps, TheGlobalData->m_terrainNormalMapStrength,
 			TheGlobalData->m_normalMapDebug, TheGlobalData->m_roadBumpHeight);

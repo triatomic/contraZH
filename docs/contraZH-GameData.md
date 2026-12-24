@@ -161,6 +161,8 @@ End
 * The percentage is the light on flat, open ground, where 100% is full brightness. The stock night is
 about 28% and most day maps are around 70%.
 * A map whose own light is outside the limits keeps it, and its own light becomes the limit.
+* Only the sun and ambient light change. Per-pixel dynamic lights, path tracing lights and glowing ground
+textures keep their full brightness, so lamps stand out in the dark.
 * Maps without any of these effects look the same as before.
 * `map.ini` can set both keys for one map.
 * Client-side; does not affect replays.

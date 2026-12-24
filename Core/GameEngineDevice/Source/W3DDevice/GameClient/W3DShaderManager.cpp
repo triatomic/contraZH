@@ -2184,6 +2184,11 @@ static Bool Terrain_Glint_Wanted()
 		!ShaderClass::Is_Backface_Culling_Inverted();
 }
 
+// What the ground draws under way multiply the sun and ambient light by.
+static Vector3 GroundTint(1.0f, 1.0f, 1.0f);
+// Vertex lighting carries the tint, so ground shaders leave it on.
+static Bool GroundTinted = FALSE;
+
 // The vertex lighting's first light is the sun, which the bump and the glint redo per pixel.
 static void Set_Terrain_Sun(Int reg)
 {
@@ -2192,7 +2197,7 @@ static void Set_Terrain_Sun(Int reg)
 	toSun.Normalize();
 	const RGBColor &sunColor = TheGlobalData->m_terrainDiffuse[0];
 	Vector4 sunDirection(toSun.X, toSun.Y, toSun.Z, TerrainBumpStrength);
-	Vector4 sunDiffuse(sunColor.red, sunColor.green, sunColor.blue, TerrainBumpDebug ? 1.0f : 0.0f);
+	Vector4 sunDiffuse(sunColor.red * GroundTint.X, sunColor.green * GroundTint.Y, sunColor.blue * GroundTint.Z, TerrainBumpDebug ? 1.0f : 0.0f);
 	Renderer::Set_Pixel_Shader_Constant(reg, &sunDirection, 1);
 	Renderer::Set_Pixel_Shader_Constant(reg + 1, &sunDiffuse, 1);
 }
@@ -5760,7 +5765,7 @@ Bool RoadShaderPixelShader::setPixelPath()
 
 	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	Renderer::Set_Depth_Write_Enable(false);
-	Renderer::Set_Lighting_Enable(false);
+	Renderer::Set_Lighting_Enable(GroundTinted);
 
 	Renderer::Set_Alpha_Blend_Enable(true);	//blend roads into terrain
 	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
@@ -5926,7 +5931,7 @@ Int RoadShaderPixelShader::set(Int pass)
 
 	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	Renderer::Set_Depth_Write_Enable(false);
-	Renderer::Set_Lighting_Enable(false);
+	Renderer::Set_Lighting_Enable(GroundTinted);
 
 	Renderer::Set_Alpha_Blend_Enable(true);	//blend roads into terrain
 	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
@@ -6057,7 +6062,7 @@ Int RoadShader2Stage::set(Int pass)
 
 	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	Renderer::Set_Depth_Write_Enable(false);
-	Renderer::Set_Lighting_Enable(false);
+	Renderer::Set_Lighting_Enable(GroundTinted);
 
 	// Modulate the diffuse color with the texture as lighting comes from diffuse.
 	Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
@@ -7316,11 +7321,7 @@ Bool W3DShaderManager::setLightingModifierTint(Int stage)
 		return FALSE;
 	}
 
-	RGBColor mul, add;
-	GlobalLightingModifierManager::get().computeCombined(mul, add);
-	const Vector3 tint(WWMath::Clamp(mul.red), WWMath::Clamp(mul.green), WWMath::Clamp(mul.blue));
-
-	Renderer::Set_Texture_Factor(DX8Wrapper::Convert_Color(tint, 1.0f));
+	Renderer::Set_Texture_Factor(DX8Wrapper::Convert_Color(getLightingModifierScale(), 1.0f));
 	Renderer::Set_Texture_Color_Argument(stage, 1, RenderTextureArg_Current);
 	Renderer::Set_Texture_Color_Argument(stage, 2, RenderTextureArg_TextureFactor);
 	Renderer::Set_Texture_Color_Operation(stage, RenderTextureOp_Modulate);
@@ -7334,6 +7335,58 @@ void W3DShaderManager::clearLightingModifierTint(Int stage)
 	Renderer::Set_Texture_Color_Operation(stage, RenderTextureOp_Disable);
 	Renderer::Set_Texture_Alpha_Operation(stage, RenderTextureOp_Disable);
 	Renderer::Set_Texture_Factor(0xffffffff);
+}
+
+Vector3 W3DShaderManager::getLightingModifierScale()
+{
+	RGBColor mul, add;
+	GlobalLightingModifierManager::get().computeCombined(mul, add);
+	return Vector3(WWMath::Clamp(mul.red), WWMath::Clamp(mul.green), WWMath::Clamp(mul.blue));
+}
+
+static unsigned GroundTintSavedAmbient = 0;
+
+// W3DShaderManager::beginGroundTint ===========================================
+/** Every ground draw uses the prelit preset. With lighting on, no lights and the vertex colour as the
+ * ambient material, fixed-function vertex processing hands the shaders vertex colour times ambient.
+ */
+//=============================================================================
+Bool W3DShaderManager::beginGroundTint()
+{
+	const Vector3 tint = getLightingModifierScale();
+	if (tint.X > 0.999f && tint.Y > 0.999f && tint.Z > 0.999f)
+	{
+		return FALSE;
+	}
+
+	GroundTint = tint;
+	GroundTinted = TRUE;
+	GroundTintSavedAmbient = Renderer::Get_Render_State_Raw(D3DRS_AMBIENT);
+	Renderer::Set_Legacy_Render_State(D3DRS_AMBIENT, DX8Wrapper::Convert_Color(tint, 0.0f));
+	for (Int light = 0; light < 4; light++)
+	{
+		Renderer::Clear_Light(light);
+	}
+
+	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+	material->Set_Ambient_Color_Source(VertexMaterialClass::COLOR1);
+	material->Set_Lighting(true);
+	Renderer::Set_Material(material);
+	REF_PTR_RELEASE(material);
+	return TRUE;
+}
+
+void W3DShaderManager::endGroundTint()
+{
+	VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+	material->Set_Ambient_Color_Source(VertexMaterialClass::MATERIAL);
+	material->Set_Lighting(false);
+	Renderer::Set_Material(material);
+	REF_PTR_RELEASE(material);
+
+	Renderer::Set_Legacy_Render_State(D3DRS_AMBIENT, GroundTintSavedAmbient);
+	GroundTint.Set(1.0f, 1.0f, 1.0f);
+	GroundTinted = FALSE;
 }
 
 

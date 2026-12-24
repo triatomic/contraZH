@@ -192,6 +192,10 @@ static Vector3 Scene_Light()
 		const RGBColor &diffuse = TheGlobalData->m_terrainDiffuse[i];
 		light += Vector3(diffuse.red, diffuse.green, diffuse.blue) * facing;
 	}
+	const Vector3 modifier = W3DShaderManager::getLightingModifierScale();
+	light.X *= modifier.X;
+	light.Y *= modifier.Y;
+	light.Z *= modifier.Z;
 	light.X = max(light.X, MIN_SCENE_LIGHT);
 	light.Y = max(light.Y, MIN_SCENE_LIGHT);
 	light.Z = max(light.Z, MIN_SCENE_LIGHT);
