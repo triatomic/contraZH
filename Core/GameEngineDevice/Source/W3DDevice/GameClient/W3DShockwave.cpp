@@ -121,7 +121,6 @@ void W3DShockwaveManager::add(const Coord3D &position, Real radius, Real width, 
 
 void W3DShockwaveManager::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	const UnsignedInt now = WW3D::Get_Sync_Time();
 	Int live = 0;
 	for (Int i = 0; i < m_count; i++)
@@ -300,5 +299,4 @@ void W3DShockwaveManager::render(RenderInfoClass &rinfo)
 
 	// Z, blend, cull and fog are ShaderClass state, so the next shader set restores them in full.
 	ShaderClass::Invalidate();
-#endif
 }

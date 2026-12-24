@@ -374,7 +374,6 @@ static void Load_Pixel_Shader(const char *path, DWORD &shader)
 	}
 }
 
-#if defined(BUILD_WITH_D3D9)
 static void Load_Mesh_Vertex_Shader(const char *path, DWORD &shader)
 {
 	// The draw keeps its fixed-function vertex format bound, so the declaration only has to be valid.
@@ -389,12 +388,10 @@ static void Load_Mesh_Vertex_Shader(const char *path, DWORD &shader)
 		shader = 0;
 	}
 }
-#endif
 
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DSoftParticles::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -477,9 +474,6 @@ Bool W3DSoftParticles::loadShaders()
 	}
 	return m_depthShader != 0 || m_heightShader != 0 || m_flameShader != 0 || m_electricShaders[ELECTRIC_STYLE_CLASSIC].plain != 0 || m_laserShader != 0 ||
 		m_cryoShader != 0 || m_cryoBeamShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 static UnsignedInt Hash_Lattice(Int x, Int y, Int seed)
@@ -515,7 +509,6 @@ static Real Value_Noise(Int x, Int y, Int cells, Int seed)
 // Three unrelated noise fields, one per colour channel, two octaves each.
 void W3DSoftParticles::createNoise()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_noise = DX8Wrapper::_Create_DX8_Texture(NOISE_SIZE, NOISE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
 	if (m_noise == nullptr)
 	{
@@ -548,13 +541,11 @@ void W3DSoftParticles::createNoise()
 
 	lockable->UnlockRect(0);
 	DX8Wrapper::_Upload_Lockable_Texture(m_noise);
-#endif
 }
 
 // Each texel sums four bytes of one random sequence, so the grain bunches about middle grey as film's does.
 void W3DSoftParticles::createGrain()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_grain = DX8Wrapper::_Create_DX8_Texture(GRAIN_SIZE, GRAIN_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
 	if (m_grain == nullptr)
 	{
@@ -589,7 +580,6 @@ void W3DSoftParticles::createGrain()
 
 	lockable->UnlockRect(0);
 	DX8Wrapper::_Upload_Lockable_Texture(m_grain);
-#endif
 }
 
 struct BoltTexel
@@ -664,7 +654,6 @@ static void Draw_Bolt(BoltTexel *texels, const Vector2 *points, Int segments, Bo
 // Forked lightning that tiles, one BoltTexel value per colour channel.
 void W3DSoftParticles::createBolts()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_bolts = DX8Wrapper::_Create_DX8_Texture(BOLT_SIZE, BOLT_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
 	if (m_bolts == nullptr)
 	{
@@ -726,7 +715,6 @@ void W3DSoftParticles::createBolts()
 
 	lockable->UnlockRect(0);
 	DX8Wrapper::_Upload_Lockable_Texture(m_bolts);
-#endif
 }
 
 // Camera space to clip space, then to a texture of the given size, at c0 to c3. Returns the mapping at c3.
@@ -761,7 +749,6 @@ void W3DSoftParticles::setWorldConstants(Int firstRegister)
 // It stays bound as the depth buffer, which INTZ allows while depth writes are off.
 IDirect3DTexture8 *W3DSoftParticles::peekReadableSceneDepth()
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (depthTexture == nullptr || SoftParticleMode != SOFT_PARTICLES_AUTO)
 	{
@@ -784,14 +771,10 @@ IDirect3DTexture8 *W3DSoftParticles::peekReadableSceneDepth()
 		return nullptr;
 	}
 	return depthTexture;
-#else
-	return nullptr;
-#endif
 }
 
 Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = (shader != 0) ? peekReadableSceneDepth() : nullptr;
 	if (depthTexture == nullptr)
 	{
@@ -809,14 +792,10 @@ Bool W3DSoftParticles::bindSceneDepth(DWORD shader)
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MAGFILTER, D3DTEXF_POINT);
 	DX8Wrapper::Set_Pixel_Shader(shader);
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 Bool W3DSoftParticles::bindTerrainHeight(DWORD shader)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (shader == 0 || TheWaterRenderObj == nullptr)
 	{
 		return FALSE;
@@ -841,9 +820,6 @@ Bool W3DSoftParticles::bindTerrainHeight(DWORD shader)
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
 	DX8Wrapper::Set_Pixel_Shader(shader);
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // The shaders scroll this times 1, 1.3 or 1.4, all whole tiles at 10, so the wrap is seamless for any rate.
@@ -1049,7 +1025,6 @@ void W3DSoftParticles::bindSceneCopy()
 // The flame's shader tells the mask whether alpha counts. Fog is off because the scene copy already carries it.
 Bool W3DSoftParticles::bindHaze(const ShaderClass &shader, const FlameShaderTuning &tuning)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_hazeShader == 0 || m_noise == nullptr || m_sceneCopy == nullptr)
 	{
 		return FALSE;
@@ -1085,9 +1060,6 @@ Bool W3DSoftParticles::bindHaze(const ShaderClass &shader, const FlameShaderTuni
 	DX8Wrapper::Set_Pixel_Shader(m_hazeShader);
 	m_bound = EFFECT_HAZE;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 bool W3DSoftParticles::Can_Disrupt()
@@ -1109,7 +1081,6 @@ void W3DSoftParticles::endDisruption()
 // Blend, alpha test, depth write and fog are overridden as the haze does, and End puts them back the same way.
 Bool W3DSoftParticles::bindDisruption(const ShaderClass &shader, const DisruptionShaderInfo &info)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_disrupting || m_sceneCopy == nullptr || info.shape < 0 || info.shape > DisruptionShaderInfo::SHAPE_BEAM)
 	{
 		return FALSE;
@@ -1196,16 +1167,12 @@ Bool W3DSoftParticles::bindDisruption(const ShaderClass &shader, const Disruptio
 	DX8Wrapper::Set_Pixel_Shader(m_disruptionShaders[info.shape]);
 	m_bound = beam ? (EFFECT_DISRUPT | EFFECT_BEAM) : EFFECT_DISRUPT;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // Only the area the heat sprites cover is copied, which is all their shader reads.
 Bool W3DSoftParticles::beginSmudges(const Vector4 &clipArea)
 {
 	m_smudging = FALSE;
-#if defined(BUILD_WITH_D3D9)
 	if (!smudgeEnabled())
 	{
 		return FALSE;
@@ -1250,9 +1217,6 @@ Bool W3DSoftParticles::beginSmudges(const Vector4 &clipArea)
 	m_smudgeBounds[2] = (area.right - 0.5f) / desc.Width;
 	m_smudgeBounds[3] = (area.bottom - 0.5f) / desc.Height;
 	m_smudging = TRUE;
-#else
-	(void)clipArea;
-#endif
 	return m_smudging;
 }
 
@@ -1264,7 +1228,6 @@ void W3DSoftParticles::endSmudges()
 // Blend, alpha test, depth write and fog are overridden as the haze does, and End puts them back the same way.
 Bool W3DSoftParticles::bindSmudge()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_smudging || m_smudgeShader == 0 || m_sceneCopy == nullptr)
 	{
 		return FALSE;
@@ -1303,9 +1266,6 @@ Bool W3DSoftParticles::bindSmudge()
 	DX8Wrapper::Set_Pixel_Shader(m_smudgeShader);
 	m_bound = EFFECT_SMUDGE;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // The funnel's lobes, bulges and writhing repeat by this many world units of height, however tall the model.
@@ -1335,7 +1295,6 @@ static Real Cycle_Phase(Real timesPerSecond)
 	return (Real)(turns - floor(turns));
 }
 
-#if defined(BUILD_WITH_D3D9)
 // The bound transforms, and from them the vertex constants 0 to 6, which are the view projection's columns and the world's rows.
 static void Get_Mesh_Transforms(D3DMATRIX &world, D3DMATRIX &view, D3DMATRIX &projection, Vector4 *constants)
 {
@@ -1356,11 +1315,9 @@ static void Get_Mesh_Transforms(D3DMATRIX &world, D3DMATRIX &view, D3DMATRIX &pr
 		constants[4 + axis].Set(world.m[0][axis], world.m[1][axis], world.m[2][axis], world.m[3][axis]);
 	}
 }
-#endif
 
 Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (draw.tuning == nullptr || draw.height <= 0.0f || !tornadoEnabled())
 	{
 		return FALSE;
@@ -1458,15 +1415,11 @@ Bool W3DSoftParticles::bindTornado(const TornadoShaderDraw &draw)
 	setTornadoPass(pass);
 	m_bound = EFFECT_TORNADO;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // The swirl draws first and the wall's inner face next, so the outer face blends over both whatever order the mesh's triangles come in.
 void W3DSoftParticles::setTornadoPass(Int pass)
 {
-#if defined(BUILD_WITH_D3D9)
 	const Coord3D &lightPos = TheGlobalData->m_terrainLightPos[0];
 	Vector3 toSun(-lightPos.x, -lightPos.y, -lightPos.z);
 	toSun.Normalize();
@@ -1478,7 +1431,6 @@ void W3DSoftParticles::setTornadoPass(Int pass)
 	const bool cullClockwise = ShaderClass::Is_Backface_Culling_Inverted() != (pass != TORNADO_PASS_INNER);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, cullClockwise ? D3DCULL_CW : D3DCULL_CCW);
 	m_tornadoPass = pass;
-#endif
 }
 
 // Texels across the cloud texture, which set the mip level the cyclone reads.
@@ -1490,7 +1442,6 @@ static const Real CYCLONE_SWING_RATE = 0.07f;
 
 Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (draw.tuning == nullptr || draw.radius <= 0.0f || !cycloneEnabled())
 	{
 		return FALSE;
@@ -1608,9 +1559,6 @@ Bool W3DSoftParticles::bindCyclone(const CycloneShaderDraw &draw)
 	DX8Wrapper::Set_Pixel_Shader(m_cyclonePixelShader);
 	m_bound = EFFECT_CYCLONE;
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 bool W3DSoftParticles::Next_Pass()
@@ -1619,12 +1567,10 @@ bool W3DSoftParticles::Next_Pass()
 	{
 		return false;
 	}
-#if defined(BUILD_WITH_D3D9)
 	if (m_tornadoPass == TORNADO_PASS_SWIRL)
 	{
 		DX8Wrapper::Set_Vertex_Shader_Constant(8, m_tornadoFunnel, 9);
 	}
-#endif
 	setTornadoPass(m_tornadoPass + 1);
 	return true;
 }
@@ -1836,7 +1782,6 @@ void W3DSoftParticles::End()
 
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	DX8Wrapper::Set_Pixel_Shader(0);
-#if defined(BUILD_WITH_D3D9)
 	if ((m_bound & EFFECT_TORNADO) != 0)
 	{
 		DX8Wrapper::Bind_Vertex_Shader(nullptr);
@@ -1857,7 +1802,6 @@ void W3DSoftParticles::End()
 		m_bound = 0;
 		return;
 	}
-#endif
 	device->SetTexture(SOFT_STAGE, nullptr);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(SOFT_STAGE, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | SOFT_STAGE);

@@ -179,12 +179,8 @@ Int copyRect(unsigned char *buf, Int bufSize, int oX, int oY, int width, int hei
 	dstPoint.x=0;
 	dstPoint.y=0;
 
-#if defined(BUILD_WITH_D3D9)
 	// The surface is locked and read back on the CPU, so it must be system memory
 	hr=m_pDev->CreateOffscreenPlainSurface(width, height, desc.Format, D3DPOOL_SYSTEMMEM, &tempSurface, nullptr);
-#else
- 	hr=m_pDev->CreateImageSurface(  width, height, desc.Format, &tempSurface);
-#endif
 
 	if (hr != S_OK)
 		goto error;

@@ -52,7 +52,7 @@
 #include "camera.h"
 #include "dx8fvf.h"
 #include "sortingrenderer.h"
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 #include "dx8caps.h"
 #include "dx8vertexshading.h"
 #include <stddef.h>
@@ -103,7 +103,7 @@ VectorClass<Vector2>			VertexUV;		// vertex texture coords
 DX8IndexBufferClass			*Tris, *Quads;						// Index buffers.
 SortingIndexBufferClass		*SortingTris, *SortingQuads;	// Sorting index buffers.
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 
 enum { BILLBOARD_BUFFER_COUNT = PointGroupClass::MAX_BILLBOARD_UPLOAD };
 
@@ -768,7 +768,7 @@ void PointGroupClass::Render(RenderInfoClass &rinfo)
 		Shader.Set_Texturing(ShaderClass::TEXTURING_DISABLE);
 	}
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	if (Render_Instanced())
 	{
 		return;
@@ -1606,7 +1606,7 @@ void PointGroupClass::_Init()
 // Destroy static data.
 void PointGroupClass::_Shutdown()
 {
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	Release_Billboard_Resources();
 	BillboardShader = nullptr;
 #endif

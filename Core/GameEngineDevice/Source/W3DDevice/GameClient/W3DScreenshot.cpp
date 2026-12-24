@@ -239,8 +239,6 @@ static ScreenshotThreadData* captureBackBuffer(ScreenshotFormat format, Int jpeg
 	return threadData;
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 // A band of the scene this tall passes through system memory at a time.
 enum { SCENE_BAND_ROWS = 256 };
 
@@ -427,21 +425,17 @@ static bool saveSceneScreenshot(IDirect3DSurface8* scene, const char* leafname)
 	return true;
 }
 
-#endif // BUILD_WITH_D3D9
-
 void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 {
 	static constexpr const char* const ScreenshotFormatExtensions[] = { "jpg", "png" };
 	static_assert(ARRAY_SIZE(ScreenshotFormatExtensions) == SCREENSHOT_FORMAT_COUNT, "Incorrect array size");
 
-#if defined(BUILD_WITH_D3D9)
 	// A scene of a fixed width is saved at its own size, without the interface, and always as a PNG.
 	IDirect3DSurface8* scene = (DX8Wrapper::Get_Super_Sample_Width() != 0) ? DX8Wrapper::_Peek_Scene_Target() : nullptr;
 	if (scene != nullptr)
 	{
 		format = SCREENSHOT_PNG;
 	}
-#endif
 
 	// The filename is created here so the timestamp matches the capture time.
 	char leafname[_MAX_FNAME];
@@ -452,12 +446,10 @@ void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 	sprintf(leafname, "sshot_%04d%02d%02d_%02d%02d%02d_%03d.%s",
 		st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond, st.wMilliseconds, extension);
 
-#if defined(BUILD_WITH_D3D9)
 	if (scene != nullptr && saveSceneScreenshot(scene, leafname))
 	{
 		return;
 	}
-#endif
 
 	ScreenshotThreadData* threadData = captureBackBuffer(format, jpegQuality);
 	if (threadData == nullptr)

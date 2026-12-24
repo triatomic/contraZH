@@ -312,12 +312,8 @@ bool Rasterize_Text(int width, int height, const char *const *text, const RECT *
 IDirect3DTexture8 *Create_Overlay_Texture(IDirect3DDevice8 *dev, int width, int height, const DWORD *pixels)
 {
 	IDirect3DTexture8 *texture = nullptr;
-#if defined(BUILD_WITH_D3D9)
 	// D3D9Ex has no managed pool, and a dynamic texture locks in the default one
 	HRESULT result = dev->CreateTexture(width, height, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &texture, nullptr);
-#else
-	HRESULT result = dev->CreateTexture(width, height, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture);
-#endif
 	if (FAILED(result) || texture == nullptr)
 	{
 		return nullptr;

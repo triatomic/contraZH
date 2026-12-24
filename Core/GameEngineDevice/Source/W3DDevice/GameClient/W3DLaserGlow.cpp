@@ -104,7 +104,6 @@ void W3DLaserGlow::ReleaseResources()
 
 Bool W3DLaserGlow::isEnabled()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (LaserGlowMode == 0)
 	{
 		return FALSE;
@@ -131,9 +130,6 @@ Bool W3DLaserGlow::isEnabled()
 		}
 	}
 	return m_shader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DLaserGlow::appendObjectLights(std::vector<W3DShaderManager::PixelLight> &lights) const
@@ -235,7 +231,6 @@ static Vector4 Glow_Shape()
 
 void W3DLaserGlow::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	const Int count = m_count;
 	m_count = 0;
 	if (count == 0 || !TheGlobalData->m_laserRef || !isEnabled() || TheTerrainRenderObject == nullptr || TheTerrainRenderObject->getMap() == nullptr)
@@ -327,7 +322,6 @@ void W3DLaserGlow::render(RenderInfoClass &rinfo)
 
 	// Z, blend, cull and fog are ShaderClass state, so the next shader set restores them in full.
 	ShaderClass::Invalidate();
-#endif
 }
 
 // The heightmap samples under the beam's reach, clamped to the map.
@@ -380,7 +374,6 @@ Bool W3DLaserGlow::reachesCell(const Glow *const *glows, const Footprint *footpr
 
 void W3DLaserGlow::drawGlow(WorldHeightMap *map, const Glow &glow, const Vector3 &sceneLight, const Vector4 &pulse, IDirect3DTexture8 *noise)
 {
-#if defined(BUILD_WITH_D3D9)
 	Vector4 constants[5];
 	beamConstants(glow, sceneLight, pulse, constants);
 	constants[4] = Glow_Shape();
@@ -388,13 +381,11 @@ void W3DLaserGlow::drawGlow(WorldHeightMap *map, const Glow &glow, const Vector3
 	// A footprint past the limits is left dark.
 	const Glow *glows[1] = { &glow };
 	drawCells(map, glows, 1, findFootprint(map, glow), m_shader, constants, 5, noise);
-#endif
 }
 
 // Lights the group's cells once, with the shader combining its glows. False leaves them to draw one at a time.
 Bool W3DLaserGlow::drawGroup(WorldHeightMap *map, const Int *members, Int count, const Vector3 &sceneLight, const Vector4 *pulses, IDirect3DTexture8 *noise)
 {
-#if defined(BUILD_WITH_D3D9)
 	Int order[MAX_GLOWS];
 	Real brightness[MAX_GLOWS];
 	for (Int i = 0; i < count; i++)
@@ -464,9 +455,6 @@ Bool W3DLaserGlow::drawGroup(WorldHeightMap *map, const Int *members, Int count,
 	}
 
 	return drawCells(map, glows, kept, box, m_groupShaders[shader], constants, 1 + GroupShaderBeams[shader] * 4, noise);
-#else
-	return FALSE;
-#endif
 }
 
 // Lights the box's cells that any of the glows reach, each once. False draws nothing, when the box or its
@@ -474,7 +462,6 @@ Bool W3DLaserGlow::drawGroup(WorldHeightMap *map, const Int *members, Int count,
 Bool W3DLaserGlow::drawCells(WorldHeightMap *map, const Glow *const *glows, Int count, const Footprint &box, DWORD shader,
 	const Vector4 *constants, Int constantCount, IDirect3DTexture8 *noise)
 {
-#if defined(BUILD_WITH_D3D9)
 	const Int border = map->getBorderSizeInline();
 	const Int loX = box.loX;
 	const Int loY = box.loY;
@@ -625,7 +612,4 @@ Bool W3DLaserGlow::drawCells(WorldHeightMap *map, const Glow *const *glows, Int 
 	device->SetTexture(1, nullptr);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | 1);
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }

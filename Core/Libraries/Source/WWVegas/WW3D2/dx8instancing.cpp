@@ -126,8 +126,6 @@ bool DX8InstancingClass::Allows_Mesh(MeshClass * mesh)
 	return Pass == PASS_SHADOW_DEPTH || !DX8VertexShadingClass::Has_Point_Light(mesh->Get_Lighting_Environment());
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 // Bisects instancing faults without a rebuild. CONTRA_INSTANCING=0 draws every mesh on its own,
 // 1 instances only the shadow depth pass, and 2 adds the main scene's meshes without material passes.
 enum { INSTANCING_OFF = 0, INSTANCING_SHADOW_DEPTH = 1, INSTANCING_BASE = 2, INSTANCING_FULL = 3 };
@@ -814,32 +812,3 @@ void DX8InstancingClass::Shutdown()
 	DeclarationCount = 0;
 	End_Pass();
 }
-
-#else
-
-void DX8InstancingClass::Shutdown() {}
-void DX8InstancingClass::Release_Resources() {}
-void DX8InstancingClass::Take_Rejections(int * counts)
-{
-	for (int i=0;i<REJECT_COUNT;++i)
-	{
-		counts[i] = 0;
-	}
-}
-void DX8InstancingClass::Add_Rejections(RejectionType type, int count) {}
-void DX8InstancingClass::Set_Main_Shader(IDirect3DVertexShader9 * shader) {}
-void DX8InstancingClass::Set_Depth_Spike(IDirect3DVertexShader9 * vertex_shader, DWORD pixel_shader) {}
-void DX8InstancingClass::Set_Instanced_Material_Passes(const MaterialPassClass * first, const MaterialPassClass * second, const MaterialPassClass * third) {}
-bool DX8InstancingClass::Is_Instanced_Material_Pass(const MaterialPassClass * pass) { return false; }
-bool DX8InstancingClass::Draw_Material_Pass_Groups(const MaterialPassClass * pass, DX8PolygonRendererClass * const * renderers, const int * counts, int group_count, MeshClass * const * meshes, unsigned fvf) { return false; }
-void DX8InstancingClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader) {}
-void DX8InstancingClass::Begin_Lit_Pass() {}
-void DX8InstancingClass::End_Pass() {}
-bool DX8InstancingClass::Is_Supported() { return false; }
-bool DX8InstancingClass::Allows_Category(const ShaderClass & shader, VertexMaterialClass * material, unsigned fvf, bool second_stage_textured) { return false; }
-bool DX8InstancingClass::Can_Share_Group(MeshClass * reference, MeshClass * mesh) { return true; }
-bool DX8InstancingClass::Draw_Groups(DX8PolygonRendererClass * const * renderers, const int * counts, int group_count, MeshClass * const * meshes, VertexMaterialClass * material, unsigned fvf) { return false; }
-bool DX8InstancingClass::Is_Solid_Caster(MeshClass * mesh) { return false; }
-bool DX8InstancingClass::Draw_Solid_Casters(const DX8SolidCasterStruct * casters, int count) { return false; }
-
-#endif

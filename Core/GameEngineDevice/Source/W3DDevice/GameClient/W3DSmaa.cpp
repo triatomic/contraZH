@@ -31,17 +31,14 @@
 #include "WW3D2/shader.h"
 #include "WW3D2/camera.h"
 
-#if defined(BUILD_WITH_D3D9)
 #include "Shaders/SMAA/AreaTex.h"
 #include "Shaders/SMAA/SearchTex.h"
-#endif
 
 W3DSmaa *TheW3DSmaa = nullptr;
 
 // Stages the passes read: the scene or edges, then the area table or weights, then the search table.
 enum { STAGE_COUNT = 3, SEARCH_STAGE = 2 };
 
-#if defined(BUILD_WITH_D3D9)
 static IDirect3DTexture8 *Create_Table(D3DFORMAT format, Int width, Int height, Int pitch, const UnsignedByte *bytes)
 {
 	IDirect3DTexture8 *table = nullptr;
@@ -63,7 +60,6 @@ static IDirect3DTexture8 *Create_Table(D3DFORMAT format, Int width, Int height, 
 	table->UnlockRect(0);
 	return table;
 }
-#endif
 
 W3DSmaa::W3DSmaa()
 	: m_sceneCopy(nullptr),
@@ -117,7 +113,6 @@ void W3DSmaa::releaseTargets()
 // Loaded on first use, once the device can say whether it runs the shaders.
 Bool W3DSmaa::loadResources()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -158,14 +153,11 @@ Bool W3DSmaa::loadResources()
 		}
 	}
 	return m_areaTable != nullptr && m_searchTable != nullptr;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DSmaa::render(CameraClass &camera)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	// MSAA and supersampling smooth the scene themselves. While it is off, the targets are freed rather than held for nothing.
 	if (!TheGlobalData->m_smaa || WW3D::Get_MSAA_Mode() != WW3D::MULTISAMPLE_MODE_NONE || DX8Wrapper::Get_Super_Sampling() > 1.0f || !loadResources())
 	{

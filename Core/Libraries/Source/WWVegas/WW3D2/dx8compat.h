@@ -22,8 +22,6 @@
 
 #pragma once
 
-#if defined(BUILD_WITH_D3D9)
-
 #include <d3d9.h>
 
 typedef IDirect3D9             IDirect3D8;
@@ -181,34 +179,3 @@ bool Set_D3D9_Debug_Pixel_Shaders(bool on);
 
 // Builds a D3D9 declaration from a D3D8 D3DVSD_* token stream
 HRESULT Create_D3D9_Declaration_From_D3D8(const DWORD* d3d8_declaration, IDirect3DVertexDeclaration9** out);
-
-#else
-
-#include <d3d8.h>
-
-typedef unsigned char** DX8LockPointer;
-
-#define DX8_CREATE_INDEX_BUFFER(dev, length, usage, format, pool, out) \
-	(dev)->CreateIndexBuffer(length, usage, format, pool, out)
-#define DX8_CREATE_VERTEX_BUFFER(dev, length, usage, fvf, pool, out) \
-	(dev)->CreateVertexBuffer(length, usage, fvf, pool, out)
-#define DX8_CREATE_TEXTURE(dev, w, h, mips, usage, fmt, pool, out) \
-	(dev)->CreateTexture(w, h, mips, usage, fmt, pool, out)
-
-#define DX8_SET_FVF(dev, fvf) (dev)->SetVertexShader(fvf)
-#define DX8_DELETE_PIXEL_SHADER(dev, handle)  (dev)->DeletePixelShader(handle)
-#define DX8_DELETE_VERTEX_SHADER(dev, handle) (dev)->DeleteVertexShader(handle)
-#define DX8_CREATE_IMAGE_SURFACE(dev, w, h, fmt, out) (dev)->CreateImageSurface(w, h, fmt, out)
-#define DX8_GET_FRONT_BUFFER(dev, surface) (dev)->GetFrontBuffer(surface)
-
-#define DX8_SWAPCHAIN
-#define DX8_ENUM_FORMAT(fmt)
-#define DX8_MSAA_QUALITY
-#define DX8_SWAPEFFECT_COPY_VSYNC D3DSWAPEFFECT_COPY_VSYNC
-
-#define DX8_D3D_DLL_NAME    "D3D8.DLL"
-#define DX8_D3D_CREATE_NAME "Direct3DCreate8"
-
-inline unsigned Surface_Size(const D3DSURFACE_DESC& desc) { return desc.Size; }
-
-#endif

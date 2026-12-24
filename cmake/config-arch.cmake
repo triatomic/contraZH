@@ -18,9 +18,6 @@ if(CMAKE_GENERATOR MATCHES "Visual Studio" AND NOT CMAKE_GENERATOR_PLATFORM)
 endif()
 
 if(RTS_BUILD_64BIT)
-    # Windows has no 64-bit d3d8.dll.
-    set(RTS_D3D_BACKEND "D3D9" CACHE STRING "Direct3D backend to render with." FORCE)
-
     # The remaining tools are 32-bit only.
     set(RTS_BUILD_ZEROHOUR ON)
     set(RTS_BUILD_ZEROHOUR_TOOLS ON)

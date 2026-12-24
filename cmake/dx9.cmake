@@ -1,4 +1,4 @@
-# Direct3D 9 comes from the Windows SDK, so unlike dx8.cmake there is nothing to fetch.
+# Direct3D 9 comes from the Windows SDK, so there is nothing to fetch.
 # D3DX is deliberately not used; its only distribution is an import library needing
 # the deprecated d3dx9_43.dll at runtime.
 
@@ -17,10 +17,7 @@ if(MSVC)
     endif()
 endif()
 
-target_compile_definitions(d3d9lib INTERFACE -DBUILD_WITH_D3D9)
-
-# Consumers keep naming the D3D8 targets so this backend switch stays a one-line
-# change and the per-target CMakeLists continue to merge cleanly from upstream.
+# Consumers name the D3D8 targets so that the per-target CMakeLists merge cleanly from upstream.
 add_library(d3d8lib ALIAS d3d9lib)
 add_library(d3d8 ALIAS d3d9lib)
 add_library(d3dx8 INTERFACE)

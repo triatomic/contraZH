@@ -48,8 +48,6 @@ static Int Get_Deferred_Lights_Mode()
 
 static const Int DeferredLightsMode = Get_Deferred_Lights_Mode();
 
-#if defined(BUILD_WITH_D3D9)
-
 enum { LIGHT_BUFFER_COUNT = 4096 };
 
 // A light split at the ground fades over this height between its ground and object halves.
@@ -68,8 +66,6 @@ static IDirect3DVertexBuffer9 *LightInstances = nullptr;
 static DX8VertexBufferClass *LightQuad = nullptr;
 static DX8IndexBufferClass *LightQuadIndices = nullptr;
 
-#endif
-
 W3DDeferredLights::W3DDeferredLights()
 	: m_vertexShader(0),
 	  m_pixelShader(0),
@@ -85,7 +81,6 @@ W3DDeferredLights::~W3DDeferredLights()
 
 void W3DDeferredLights::ReleaseResources()
 {
-#if defined(BUILD_WITH_D3D9)
 	REF_PTR_RELEASE(LightQuad);
 	REF_PTR_RELEASE(LightQuadIndices);
 	SAFE_RELEASE(LightInstances);
@@ -97,7 +92,6 @@ void W3DDeferredLights::ReleaseResources()
 		DX8_DELETE_VERTEX_SHADER(device, m_vertexShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_pixelShader);
 	}
-#endif
 	m_vertexShader = 0;
 	m_pixelShader = 0;
 	m_loaded = FALSE;
@@ -107,7 +101,6 @@ void W3DDeferredLights::ReleaseResources()
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DDeferredLights::loadResources()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -181,18 +174,11 @@ Bool W3DDeferredLights::loadResources()
 	}
 	return m_vertexShader != 0 && m_pixelShader != 0 && LightDeclaration != nullptr && LightInstances != nullptr &&
 		LightQuad != nullptr && LightQuadIndices != nullptr;
-#else
-	return FALSE;
-#endif
 }
 
 Bool W3DDeferredLights::isEnabled()
 {
-#if defined(BUILD_WITH_D3D9)
 	return DeferredLightsMode != 0 && !m_failed && DX8Wrapper::Peek_Scene_Depth_Texture() != nullptr && loadResources();
-#else
-	return FALSE;
-#endif
 }
 
 void W3DDeferredLights::setLights(const std::vector<W3DShaderManager::PixelLight> &lights)
@@ -202,7 +188,6 @@ void W3DDeferredLights::setLights(const std::vector<W3DShaderManager::PixelLight
 
 void W3DDeferredLights::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_lights.empty())
 	{
 		return;
@@ -386,7 +371,4 @@ void W3DDeferredLights::render(RenderInfoClass &rinfo)
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
 	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
 }

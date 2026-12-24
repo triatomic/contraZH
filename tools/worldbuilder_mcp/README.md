@@ -10,13 +10,13 @@ rewrite the compressed `.map` format outside the editor.
 Build the editor with its tools enabled:
 
 ```powershell
-cmake --preset win32-qt `
+cmake --preset win32-qt-d3d9 `
   -DCMAKE_PREFIX_PATH="C:/Qt/5.15.2/msvc2019"
-cmake --build --preset win32-qt --target z_worldbuilder
+cmake --build --preset win32-qt-d3d9 --target z_worldbuilder
 ```
 
 The build must run inside an **x86** MSVC environment (`vcvarsall.bat x86`).
-Output: `build/win32-qt/GeneralsMD/Release/WorldBuilderZH_Qt.exe`.
+Output: `build/win32-qt-d3d9/GeneralsMD/Release/WorldBuilderZH_Qt_D3D9.exe`.
 
 Start WorldBuilder. The MCP server can discover and open maps itself, so no map
 has to be opened or saved manually first. From the repository root, run:

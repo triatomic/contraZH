@@ -21,8 +21,6 @@
 #include "StdAfx.h"
 #include "WBPngTexture.h"
 
-#if defined(BUILD_WITH_D3D9)
-
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #define STBI_NO_FAILURE_STRINGS
@@ -139,5 +137,3 @@ TextureClass *WBPngTexture_Load(const char *path, Bool nearestFilter)
 	delete [] cur;
 	return tex;
 }
-
-#endif // BUILD_WITH_D3D9

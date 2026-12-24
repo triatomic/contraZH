@@ -219,7 +219,6 @@ static ShaderClass shaderWaterShader(SC_SHADER_WATER);
 static_assert(CLIPMAP_CELLS % 4 == 0 && CLIPMAP_CELLS * CLIPMAP_CELLS * 6 <= 65535, "clipmap index counts must fit 16 bits");
 #define RADIAL_LEVEL_COUNT 8
 
-#if defined(BUILD_WITH_D3D9)
 // CONTRA_WATER picks 0 legacy, 1 ps_2_a shader water, 2 ps_3_0 water with vertex waves per polygon, or 3 vertex waves on a polar grid.
 static Int Get_Shader_Water_Mode()
 {
@@ -482,7 +481,6 @@ static TextureClass *Load_Swell_Texture(const char *name)
 	DX8Wrapper::_Upload_Lockable_Texture(texture->Peek_D3D_Texture());
 	return texture;
 }
-#endif
 
 // Standing water whose points lie within a unit of each other can share the polar grid at one level.
 static Bool Get_Flat_Water_Level(const PolygonTrigger *pTrig, Real &level)
@@ -618,14 +616,10 @@ void WaterRenderObjClass::setupJbaWaterShader()
 
 Bool WaterRenderObjClass::useShaderWater() const
 {
-#if defined(BUILD_WITH_D3D9)
 	return ShaderWaterMode != 0 && m_shaderWaterPixelShader[0] != 0 && m_shaderWaterPixelShader[1] != 0 &&
 		m_shaderRiverPixelShader[0] != 0 && m_shaderRiverPixelShader[1] != 0 &&
 		m_normalTexture != nullptr && TheTerrainRenderObject != nullptr &&
 		TheGlobalData->m_showSoftWaterEdge && !TheWaterTransparency->m_additiveBlend && TheWaterTransparency->m_isWater;
-#else
-	return FALSE;
-#endif
 }
 
 Bool WaterRenderObjClass::isWaterVisible(PolygonTrigger *pTrig) const
@@ -763,7 +757,6 @@ static Real Caustic_Texel(Real u, Real v)
 
 void WaterRenderObjClass::createNormalTexture()
 {
-#if defined(BUILD_WITH_D3D9)
 	REF_PTR_RELEASE(m_normalTexture);
 	m_normalTexture = MSGNEW("TextureClass") TextureClass(NORMAL_TEXTURE_SIZE, NORMAL_TEXTURE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL, TextureClass::POOL_MANAGED, false, false);
 	VramTrackerClass::Set_Label(m_normalTexture->Peek_D3D_Texture(), "water normals");
@@ -919,13 +912,11 @@ void WaterRenderObjClass::createNormalTexture()
 
 	m_normalTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	m_normalTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
-#endif
 }
 
 // Mods often blank the old sparkle texture, so the foam draws from its own web of cell edges, clumped by a coarser noise.
 void WaterRenderObjClass::createFoamTexture()
 {
-#if defined(BUILD_WITH_D3D9)
 	REF_PTR_RELEASE(m_foamTexture);
 	m_foamTexture = MSGNEW("TextureClass") TextureClass(FOAM_TEXTURE_SIZE, FOAM_TEXTURE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL, TextureClass::POOL_MANAGED, false, false);
 	VramTrackerClass::Set_Label(m_foamTexture->Peek_D3D_Texture(), "water foam");
@@ -1052,12 +1043,10 @@ void WaterRenderObjClass::createFoamTexture()
 
 	m_foamTexture->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	m_foamTexture->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
-#endif
 }
 
 void WaterRenderObjClass::updateHeightTexture()
 {
-#if defined(BUILD_WITH_D3D9)
 	WorldHeightMap *map = TheTerrainRenderObject->getMap();
 	if (map == nullptr)
 	{
@@ -1120,7 +1109,6 @@ void WaterRenderObjClass::updateHeightTexture()
 	m_heightTextureDirty = FALSE;
 	m_heightTextureVersion++;
 	m_seabedCellsStale = TRUE;
-#endif
 }
 
 TextureClass *WaterRenderObjClass::getTerrainHeightTexture(Vector4 &mapping, Vector4 &decode)
@@ -1175,7 +1163,6 @@ Vector4 WaterRenderObjClass::getStochasticHex()
 
 TextureClass *WaterRenderObjClass::getSeabedMask(Vector4 &mapping, Vector4 &hex)
 {
-#if defined(BUILD_WITH_D3D9)
 	hex = Get_Hex_Params();
 	Vector4 decode;
 	if (!TheWaterTransparency->m_shaderWaterStochasticSeabed || hex.X <= 0.0f || !useShaderWater() ||
@@ -1186,11 +1173,6 @@ TextureClass *WaterRenderObjClass::getSeabedMask(Vector4 &mapping, Vector4 &hex)
 	updateWaterMask();
 	updateSeabedCells();
 	return (m_waterMaskCells != nullptr) ? m_waterMaskTexture : nullptr;
-#else
-	(void)mapping;
-	(void)hex;
-	return nullptr;
-#endif
 }
 
 Bool WaterRenderObjClass::isSeabedPoint(Int x, Int y) const
@@ -1205,7 +1187,6 @@ Bool WaterRenderObjClass::isSeabedPoint(Int x, Int y) const
 // A mask point shades the cells around it, so it counts when the highest water there stands over their lowest corner.
 void WaterRenderObjClass::updateSeabedCells()
 {
-#if defined(BUILD_WITH_D3D9)
 	WorldHeightMap *map = TheTerrainRenderObject->getMap();
 	if (!m_seabedCellsStale || m_waterMaskCells == nullptr || m_seabedCells == nullptr || map == nullptr)
 	{
@@ -1236,12 +1217,10 @@ void WaterRenderObjClass::updateSeabedCells()
 	}
 	m_seabedCellsStale = FALSE;
 	m_seabedCellsVersion++;
-#endif
 }
 
 void WaterRenderObjClass::grabRefraction()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_refractionTexture != nullptr && m_refractionFrame == WW3D::Get_Frame_Count())
 	{
 		return;
@@ -1253,12 +1232,10 @@ void WaterRenderObjClass::grabRefraction()
 	{
 		m_refractionFrame = WW3D::Get_Frame_Count();
 	}
-#endif
 }
 
 void WaterRenderObjClass::setupShaderWater(Bool river)
 {
-#if defined(BUILD_WITH_D3D9)
 	updateHeightTexture();
 
 	DX8Wrapper::Set_Shader(shaderWaterShader);
@@ -1649,12 +1626,10 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	{
 		DX8Wrapper::Set_Pixel_Shader(river ? m_shaderRiverPixelShader[packed] : m_shaderWaterPixelShader[packed]);
 	}
-#endif
 }
 
 void WaterRenderObjClass::setupSwell(const D3DMATRIX &clip)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	TextureClass *swellTexture = findSwellTexture();
 	if (!swellTexture->Is_Initialized())
@@ -1742,7 +1717,6 @@ void WaterRenderObjClass::setupSwell(const D3DMATRIX &clip)
 
 	// The fixed-function vertex format stays bound and feeds the shader's inputs.
 	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_shaderWaterSwellVertexShader));
-#endif
 }
 
 // The skybox mesh lists its textures north, east, south, west and top, as new_skybox.w3d does.
@@ -1761,7 +1735,6 @@ TextureClass *WaterRenderObjClass::peekSkyboxFace(Int face)
 // The skybox faces sit past the fixed-function stages, on samplers only a pixel shader reads.
 void WaterRenderObjClass::bindSkyboxFaces(Bool mipmapped)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	for (Int face=0; face<SKYBOX_FACE_COUNT; face++)
 	{
@@ -1778,12 +1751,10 @@ void WaterRenderObjClass::bindSkyboxFaces(Bool mipmapped)
 		device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
 		device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, mipmapped ? D3DTEXF_LINEAR : D3DTEXF_NONE);
 	}
-#endif
 }
 
 TextureClass *WaterRenderObjClass::findSwellTexture()
 {
-#if defined(BUILD_WITH_D3D9)
 	// Looks for <water texture>_hgt.dds once per water texture.
 	if (m_swellSource != m_riverTexture)
 	{
@@ -1804,15 +1775,11 @@ TextureClass *WaterRenderObjClass::findSwellTexture()
 		}
 	}
 	return (m_swellTexture != nullptr) ? m_swellTexture : m_normalTexture;
-#else
-	return m_normalTexture;
-#endif
 }
 
 // Looks for <water texture>_foam.dds, then WaterFoam.dds for every water texture, once per water texture.
 TextureClass *WaterRenderObjClass::findFoamTexture()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_foamSource != m_riverTexture)
 	{
 		REF_PTR_RELEASE(m_foamFile);
@@ -1842,13 +1809,11 @@ TextureClass *WaterRenderObjClass::findFoamTexture()
 	{
 		return m_foamFile;
 	}
-#endif
 	return (m_foamTexture != nullptr) ? m_foamTexture : m_waterSparklesTexture;
 }
 
 void WaterRenderObjClass::cleanupShaderWater()
 {
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::Set_Pixel_Shader(0);
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	if (m_shaderWaterSwellActive || m_shaderWaterRichActive)
@@ -1881,13 +1846,11 @@ void WaterRenderObjClass::cleanupShaderWater()
 
 	// Stage 1's ops came from here, not the shader, so the next shader must set them again.
 	ShaderClass::Invalidate();
-#endif
 }
 
 // A square lattice drawn once per level at double the cell size, whole for the finest and as rings around the finer one.
 Bool WaterRenderObjClass::buildRadialGrid()
 {
-#if defined(BUILD_WITH_D3D9)
 	const Int size = CLIPMAP_CELLS;
 	const Int hole = CLIPMAP_CELLS / 2;
 	m_radialVertexCount = (size + 1) * (size + 1);
@@ -1938,9 +1901,6 @@ Bool WaterRenderObjClass::buildRadialGrid()
 		}
 	}
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // Scripts can raise and lower water, so the polygons' points are hashed every frame.
@@ -1968,7 +1928,6 @@ static UnsignedInt Water_Area_Signature()
 // Flat standing water cells get alpha 1 and their level at 1/16 unit in red and green, on the height texture's layout.
 void WaterRenderObjClass::updateWaterMask()
 {
-#if defined(BUILD_WITH_D3D9)
 	WorldHeightMap *map = TheTerrainRenderObject->getMap();
 	if (map == nullptr || m_heightTexture == nullptr)
 	{
@@ -2109,13 +2068,11 @@ void WaterRenderObjClass::updateWaterMask()
 
 	m_waterMaskSignature = signature;
 	m_waterMaskMap = map;
-#endif
 }
 
 // Chamfer distances from dry ground over the mask's cells. Water under its polygon's level counts, and so does every river and sloping pool.
 TextureClass *WaterRenderObjClass::updateOpenWater()
 {
-#if defined(BUILD_WITH_D3D9)
 	updateWaterMask();
 	WorldHeightMap *map = TheTerrainRenderObject->getMap();
 	if (m_waterCells == nullptr || map == nullptr)
@@ -2272,15 +2229,11 @@ TextureClass *WaterRenderObjClass::updateOpenWater()
 	m_openWaterMap = map;
 	m_openWaterHeightVersion = m_heightTextureVersion;
 	return m_openWaterTexture;
-#else
-	return nullptr;
-#endif
 }
 
 // Rivers and sloping water carry no level in the mask, so only flat standing water is measured.
 Real WaterRenderObjClass::getDeepestWater()
 {
-#if defined(BUILD_WITH_D3D9)
 	updateWaterMask();
 	WorldHeightMap *map = TheTerrainRenderObject->getMap();
 	if (m_waterCells == nullptr || map == nullptr)
@@ -2312,15 +2265,11 @@ Real WaterRenderObjClass::getDeepestWater()
 	m_deepestWaterMap = map;
 	m_deepestWaterHeightVersion = m_heightTextureVersion;
 	return m_deepestWater;
-#else
-	return 0.0f;
-#endif
 }
 
 // The vertex shaders read each point's distance from shore, and rivers count as enclosed.
 void WaterRenderObjClass::setupOpenWater(Bool river)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	const Bool measure = TheWaterTransparency->m_shaderWaterAutoMeasure;
 	Vector4 groundMapping(0.0f, 0.0f, 0.0f, 0.0f);
@@ -2345,14 +2294,10 @@ void WaterRenderObjClass::setupOpenWater(Bool river)
 	const Vector4 openParams(255.0f * MAP_XY_FACTOR / reach, (openTexture != nullptr) ? 1.0f : 0.0f, (measure && river) ? 0.0f : 1.0f,
 		1.0f - 0.8f * WWMath::Clamp(TheWaterTransparency->m_shaderWaterEnclosedCalm));
 	DX8Wrapper::Set_Vertex_Shader_Constant(15, &openParams, 1);
-#else
-	(void)river;
-#endif
 }
 
 void WaterRenderObjClass::drawRadialWater(Real planeZ)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_radialVertices == nullptr && !buildRadialGrid())
 	{
 		return;
@@ -2412,14 +2357,10 @@ void WaterRenderObjClass::drawRadialWater(Real planeZ)
 	cleanupShaderWater();
 	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, cull);
 	m_drawingRadial = FALSE;
-#else
-	(void)planeZ;
-#endif
 }
 
 Bool WaterRenderObjClass::ensureReflectionTargets(UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_reflectionTexture != nullptr)
 	{
 		D3DSURFACE_DESC desc;
@@ -2448,9 +2389,6 @@ Bool WaterRenderObjClass::ensureReflectionTargets(UnsignedInt width, UnsignedInt
 	VramTrackerClass::Set_Label(m_reflectionTexture, "water reflection");
 	VramTrackerClass::Set_Label(m_reflectionDepth, "water reflection depth");
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // The part of the view the water may read its mirror from: every visible water area, raised and lowered by the swell,
@@ -2555,7 +2493,7 @@ void WaterRenderObjClass::narrowReflectionCamera(CameraClass *mirror, CameraClas
 // The copy goes field by field, because the assignment operator leaves out the aspect ratio and depth range.
 void WaterRenderObjClass::reflectCamera(CameraClass *mirror, CameraClass *view, Real planeZ, Real clipZ)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	Vector2 rangeMin;
 	Vector2 rangeMax;
 	view->Get_View_Plane(rangeMin, rangeMax);
@@ -2588,7 +2526,7 @@ void WaterRenderObjClass::reflectCamera(CameraClass *mirror, CameraClass *view, 
 
 void WaterRenderObjClass::renderMirroredScene(RTS3DScene *scene, CameraClass *mirror, CameraClass *view, Real planeZ, UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	// Drawables outside the view region kept last frame's transforms, so they stay out of the mirror.
 	Region3D region;
 	((W3DView *)TheTacticalView)->getAxisAlignedViewRegion(region);
@@ -2631,7 +2569,6 @@ void WaterRenderObjClass::renderMirroredScene(RTS3DScene *scene, CameraClass *mi
 // Sets alpha to 1 where the mirror drew anything and to 0 over the empty sky, whatever alpha the scene wrote.
 void WaterRenderObjClass::drawReflectionCoverage(UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9)
 	struct CoverageVertex
 	{
 		float x, y, z, rhw;
@@ -2674,12 +2611,11 @@ void WaterRenderObjClass::drawReflectionCoverage(UnsignedInt width, UnsignedInt 
 	device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(CoverageVertex));
 
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE, 0x0000000f);
-#endif
 }
 
 void WaterRenderObjClass::renderPlanarReflection(CameraClass *cam)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	m_reflectionSource = nullptr;
 	if (!TheGlobalData->m_waterReflections || cam == nullptr || TheTacticalView == nullptr || Is_Hidden() || m_parentScene == nullptr ||
 		(m_waterType != WATER_TYPE_0_TRANSLUCENT && m_waterType != WATER_TYPE_3_GRIDMESH) ||
@@ -3726,7 +3662,6 @@ void WaterRenderObjClass::ReAcquireResources()
 		W3DShaderManager::LoadAndCreateD3DShader("shaders\\trapezoidwater.pso", water_declaration, 0, false, &m_trapezoidWaterPixelShader);
 		clock.mark("classic water shaders");
 
-#if defined(BUILD_WITH_D3D9)
 		if (W3DShaderManager::supportsPixelShader2a())
 		{
 			const char *waterFiles[2] = { "shaders\\shaderwater.pso", "shaders\\shaderwaterpacked.pso" };
@@ -3809,7 +3744,6 @@ void WaterRenderObjClass::ReAcquireResources()
 			}
 			clock.mark("swell and radial shaders");
 		}
-#endif
 	}
 
 	//W3D Invalidate textures after losing the device and since we peek at the textures directly, it won't
@@ -4916,19 +4850,16 @@ void WaterRenderObjClass::drawSea(RenderInfoClass & rinfo)
 void WaterRenderObjClass::renderWater()
 {
 	m_shaderWaterActive = useShaderWater();
-#if defined(BUILD_WITH_D3D9)
 	m_shaderWaterSwellActive = m_shaderWaterActive && ShaderWaterMode >= 2 && m_shaderWaterSwellVertexShader != 0 &&
 		m_shaderWaterSwellPixelShader[0] != 0 && m_shaderWaterSwellPixelShader[1] != 0 && TheWaterTransparency->m_shaderWaterSwellHeight > 0.0f;
 	m_shaderWaterRichActive = m_shaderWaterActive && ShaderWaterMode >= 2 && m_shaderWaterFlatVertexShader != 0 &&
 		m_shaderWaterRichPixelShader[0] != 0 && m_shaderWaterRichPixelShader[1] != 0 &&
 		m_shaderRiverRichPixelShader[0] != 0 && m_shaderRiverRichPixelShader[1] != 0;
-#endif
 
 	// Flat standing water is gathered by level and drawn afterwards on the polar grid.
 	Bool radial = FALSE;
 	Real radialLevels[RADIAL_LEVEL_COUNT];
 	Int radialLevelCount = 0;
-#if defined(BUILD_WITH_D3D9)
 	if (m_shaderWaterSwellActive && ShaderWaterMode >= 3 && m_shaderWaterRadialVertexShader != 0 &&
 		m_shaderWaterRadialPixelShader[0] != 0 && m_shaderWaterRadialPixelShader[1] != 0 && m_renderCamera != nullptr)
 	{
@@ -4936,7 +4867,6 @@ void WaterRenderObjClass::renderWater()
 		updateWaterMask();
 		radial = m_waterMaskTexture != nullptr;
 	}
-#endif
 
 	for (PolygonTrigger *pTrig=PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext()) {
 		if (pTrig->isWaterArea()) {

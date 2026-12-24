@@ -38,8 +38,6 @@
 #include <map>
 #include <vector>
 
-#if defined(BUILD_WITH_D3D9)
-
 // CONTRA_SLOPEMAP bisects faults: 0 no slope maps, so no derived bumps, 1 slope maps.
 static const Int SlopeMapMode = (getenv("CONTRA_SLOPEMAP") != nullptr) ? atoi(getenv("CONTRA_SLOPEMAP")) : 1;
 
@@ -252,11 +250,8 @@ static void Build(IDirect3DDevice8 *device, TextureClass *texture, SlopeEntry &e
 	}
 }
 
-#endif
-
 TextureClass *W3DSlopeMap::find(TextureClass *texture, Real &scaleU, Real &scaleV)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (SlopeMapMode == 0 || Failed || texture == nullptr || texture->Peek_D3D_Texture() == nullptr)
 	{
 		return nullptr;
@@ -281,17 +276,10 @@ TextureClass *W3DSlopeMap::find(TextureClass *texture, Real &scaleU, Real &scale
 	scaleU = entry.scaleU;
 	scaleV = entry.scaleV;
 	return entry.slopeMap;
-#else
-	(void)texture;
-	scaleU = 0.0f;
-	scaleV = 0.0f;
-	return nullptr;
-#endif
 }
 
 void W3DSlopeMap::update(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	const UnsignedInt frame = WW3D::Get_Frame_Count();
 	if (frame == UpdateFrame)
 	{
@@ -404,14 +392,10 @@ void W3DSlopeMap::update(RenderInfoClass &rinfo)
 	ShaderClass::Invalidate();
 	rinfo.Camera.Apply();
 	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
 }
 
 void W3DSlopeMap::releaseResources()
 {
-#if defined(BUILD_WITH_D3D9)
 	for (SlopeMapCache::iterator it = Cache.begin(); it != Cache.end(); ++it)
 	{
 		Release_Entry(it->second);
@@ -429,5 +413,4 @@ void W3DSlopeMap::releaseResources()
 	Format = D3DFMT_UNKNOWN;
 	Acquired = FALSE;
 	Failed = FALSE;
-#endif
 }

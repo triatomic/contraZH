@@ -362,7 +362,6 @@ Int W3DFluidPools::findOutline(const AsciiString &name, TextureClass &source, Bo
 	return (Int)m_outlines.size() - 1;
 }
 
-#if defined(BUILD_WITH_D3D9)
 // The field sums particles past 1, which needs a float target that blends and filters.
 static Bool Supports_Field_Format()
 {
@@ -383,11 +382,9 @@ static Bool Supports_Field_Format()
 	d3d->Release();
 	return supported;
 }
-#endif
 
 Bool W3DFluidPools::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -419,9 +416,6 @@ Bool W3DFluidPools::loadShaders()
 		}
 	}
 	return m_fieldShader != 0 && m_surfaceVertexShader != 0 && m_surfacePixelShader != 0 && m_ripples != nullptr && m_white != nullptr;
-#else
-	return FALSE;
-#endif
 }
 
 Bool W3DFluidPools::takes(ParticleSystem &system)
@@ -548,7 +542,6 @@ Bool W3DFluidPools::add(ParticleSystem &system, TextureClass *texture)
 
 Bool W3DFluidPools::acquireField(UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_field != nullptr)
 	{
 		D3DSURFACE_DESC desc;
@@ -568,9 +561,6 @@ Bool W3DFluidPools::acquireField(UnsignedInt width, UnsignedInt height)
 	}
 	VramTrackerClass::Set_Label(m_field, "fluid field");
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DFluidPools::releaseField()
@@ -590,7 +580,6 @@ void W3DFluidPools::releaseField()
 Bool W3DFluidPools::render(RenderInfoClass &rinfo, W3DTerrainParticles &terrainParticles, const AABoxClass &visible)
 {
 	Bool drawn = FALSE;
-#if defined(BUILD_WITH_D3D9)
 	if (!m_systems.empty())
 	{
 		IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
@@ -643,11 +632,6 @@ Bool W3DFluidPools::render(RenderInfoClass &rinfo, W3DTerrainParticles &terrainP
 		}
 		m_scene = nullptr;
 	}
-#else
-	(void)rinfo;
-	(void)terrainParticles;
-	(void)visible;
-#endif
 	m_groups.clear();
 	m_systems.clear();
 	m_particles.clear();
@@ -656,7 +640,6 @@ Bool W3DFluidPools::render(RenderInfoClass &rinfo, W3DTerrainParticles &terrainP
 
 void W3DFluidPools::drawGroup(Int group, RenderInfoClass &rinfo, W3DTerrainParticles &terrainParticles, IDirect3DSurface8 *target, IDirect3DSurface8 *depth)
 {
-#if defined(BUILD_WITH_D3D9)
 	m_drawGroup = &m_groups[group];
 	m_patches.clear();
 
@@ -729,13 +712,6 @@ void W3DFluidPools::drawGroup(Int group, RenderInfoClass &rinfo, W3DTerrainParti
 	m_draw = DRAW_SURFACE;
 	terrainParticles.setTexture(m_ripples);
 	terrainParticles.renderCover(m_patches);
-#else
-	(void)group;
-	(void)rinfo;
-	(void)terrainParticles;
-	(void)target;
-	(void)depth;
-#endif
 }
 
 Bool W3DFluidPools::bindDraw()
@@ -778,7 +754,6 @@ static void Bind_Stage(Int stage, IDirect3DBaseTexture8 *texture, DWORD address,
 
 void W3DFluidPools::bindField()
 {
-#if defined(BUILD_WITH_D3D9)
 	// Cleared through the wrapper, so its record of the stages matches the device once endDraw unbinds them.
 	DX8Wrapper::Set_Texture(RIPPLE_STAGE, nullptr);
 	DX8Wrapper::Set_Texture(OUTLINE_STAGE, nullptr);
@@ -814,12 +789,10 @@ void W3DFluidPools::bindField()
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);
 	DX8Wrapper::Set_Pixel_Shader(m_fieldShader);
-#endif
 }
 
 void W3DFluidPools::bindSurface()
 {
-#if defined(BUILD_WITH_D3D9)
 	// Cleared through the wrapper, so its record of the stages matches the device once endDraw unbinds them.
 	for (Int stage = 0; stage <= SHROUD_STAGE; stage++)
 	{
@@ -891,12 +864,10 @@ void W3DFluidPools::bindSurface()
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZWRITEENABLE, FALSE);
 	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(m_surfaceVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(m_surfacePixelShader);
-#endif
 }
 
 void W3DFluidPools::endDraw()
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	DX8Wrapper::Set_Pixel_Shader(0);
 	device->SetTexture(RIPPLE_STAGE, nullptr);
@@ -915,7 +886,6 @@ void W3DFluidPools::endDraw()
 
 	// Blend and fog are ShaderClass state, so the next shader set restores them.
 	ShaderClass::Invalidate();
-#endif
 }
 
 #endif

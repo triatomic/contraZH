@@ -147,7 +147,6 @@ Bool W3DBloom::acquireTargets(Int width, Int height, WW3DFormat format, Int samp
 		REF_PTR_RELEASE(surface);
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// a multisampled scene depth buffer only pairs with a multisampled target
 	if (sampleType != D3DMULTISAMPLE_NONE &&
 		FAILED(DX8Wrapper::_Get_D3D_Device8()->CreateRenderTarget(width, height, WW3DFormat_To_D3DFormat(format),
@@ -164,7 +163,6 @@ Bool W3DBloom::acquireTargets(Int width, Int height, WW3DFormat format, Int samp
 	{
 		releaseShaders();
 	}
-#endif
 
 	// quad k uses vertices k*4 to k*4+3, so every pass indexes the same buffer
 	m_quadIndices = NEW_REF(DX8IndexBufferClass, (BLOOM_MAX_TAPS * 6));
@@ -272,16 +270,9 @@ Bool W3DBloom::begin(RenderInfoClass &rinfo, Bool anythingToDraw)
 	m_defaultTarget->GetDesc(&targetDesc);
 	m_defaultDepth->GetDesc(&depthDesc);
 
-#if defined(BUILD_WITH_D3D9)
 	// the targets follow the scene's multisampling, which its depth buffer has to share
 	const UnsignedInt sampleQuality = (UnsignedInt)targetDesc.MultiSampleQuality;
 	if (targetDesc.MultiSampleType != depthDesc.MultiSampleType)
-#else
-	const UnsignedInt sampleQuality = 0;
-
-	// DX8 cannot redirect a multisampled scene into a texture
-	if (targetDesc.MultiSampleType != D3DMULTISAMPLE_NONE || depthDesc.MultiSampleType != D3DMULTISAMPLE_NONE)
-#endif
 	{
 		releaseDefaults();
 		return false;
@@ -323,12 +314,10 @@ void W3DBloom::end(RenderInfoClass &rinfo)
 	// Replay the captured additive and emissive object meshes into the bloom target.
 	TheDX8MeshRenderer.Flush_Bloom();
 
-#if defined(BUILD_WITH_D3D9)
 	if (m_sampledSurface)
 	{
 		DX8CALL(StretchRect(m_sampledSurface, nullptr, m_targetSurface[TARGET_FULL], nullptr, D3DTEXF_NONE));
 	}
-#endif
 
 	// the passes below may run with no depth buffer bound
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZENABLE, FALSE);

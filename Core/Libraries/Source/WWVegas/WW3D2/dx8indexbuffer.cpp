@@ -310,13 +310,11 @@ DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType u
 	DX8_THREAD_ASSERT();
 	WWASSERT(index_count);
 
-#if defined(BUILD_WITH_D3D9)
 	if (DX8Wrapper::Is_Ex() && !(usage&USAGE_DYNAMIC))
 	{
 		shadow = W3DNEWARRAY unsigned short[index_count];
 		memset(shadow, 0, sizeof(unsigned short)*index_count);
 	}
-#endif
 
 	unsigned usage_flags=
 		D3DUSAGE_WRITEONLY|

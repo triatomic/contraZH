@@ -120,10 +120,8 @@ bool								DX8Wrapper::IsWindowed									= false;
 int								DX8Wrapper::VSyncMode									= -1;
 unsigned							DX8Wrapper::VSyncRefreshRate							= 0;
 bool								DX8Wrapper::LowLatency									= false;
-#if defined(BUILD_WITH_D3D9)
 IDirect3DQuery9*				DX8Wrapper::FrameQuery									= nullptr;
 bool								DX8Wrapper::FrameQueryIssued							= false;
-#endif
 D3DFORMAT					DX8Wrapper::DisplayFormat	= D3DFMT_UNKNOWN;
 D3DMULTISAMPLE_TYPE DX8Wrapper::MultiSampleAntiAliasing	= DEFAULT_MSAA;
 float						DX8Wrapper::SuperSampleScale					= 1.0f;
@@ -149,7 +147,6 @@ Vector3							DX8Wrapper::Ambient_Color;
 
 bool								DX8Wrapper::world_identity;
 unsigned							DX8Wrapper::RenderStates[256];
-#if defined(BUILD_WITH_D3D9)
 UINT								DX8Wrapper::CurrentBaseVertexIndex						= 0;
 IDirect3DVertexShader9*			DX8Wrapper::BoundVertexShader							= nullptr;
 IDirect3DVertexDeclaration9*	DX8Wrapper::BoundDeclaration							= nullptr;
@@ -163,7 +160,6 @@ bool								DX8Wrapper::BoundStreamValid[MAX_VERTEX_STREAMS];
 UINT								DX8Wrapper::BoundStreamFrequency[MAX_VERTEX_STREAMS];
 bool								DX8Wrapper::BoundStreamFrequencyValid[MAX_VERTEX_STREAMS];
 bool								DX8Wrapper::BindFilter										= getenv("CONTRA_BINDCACHE") == nullptr || atoi(getenv("CONTRA_BINDCACHE")) != 0;
-#endif
 unsigned							DX8Wrapper::TextureStageStates[MAX_TEXTURE_STAGES][32];
 IDirect3DBaseTexture8 *		DX8Wrapper::Textures[MAX_TEXTURE_STAGES];
 D3DVIEWPORT8					DX8Wrapper::CurrentViewport;
@@ -209,9 +205,7 @@ unsigned long DX8Wrapper::FrameCount = 0;
 
 bool								_DX8SingleThreaded										= false;
 
-#if defined(BUILD_WITH_D3D9)
 float								DX8_DEPTH_BIAS_SCALE									= 0.000005f;
-#endif
 
 static D3DPRESENT_PARAMETERS								_PresentParameters;
 static DynamicVectorClass<StringClass>					_RenderDeviceNameTable;
@@ -233,7 +227,6 @@ IDirect3DTexture8 *			DX8Wrapper::SceneDepthTexture							= nullptr;
 unsigned					DX8Wrapper::SceneDepthWidth								= 0;
 unsigned					DX8Wrapper::SceneDepthHeight							= 0;
 
-#if defined(BUILD_WITH_D3D9)
 // {5B1A4E0C-7C2D-4F3B-9A61-2E8D3C4B7F10}
 static const GUID LockableCopyGuid = { 0x5b1a4e0c, 0x7c2d, 0x4f3b, { 0x9a, 0x61, 0x2e, 0x8d, 0x3c, 0x4b, 0x7f, 0x10 } };
 
@@ -277,11 +270,9 @@ static D3DDISPLAYMODEEX* Get_Fullscreen_Mode(const D3DPRESENT_PARAMETERS& params
 	mode.ScanLineOrdering = D3DSCANLINEORDERING_PROGRESSIVE;
 	return &mode;
 }
-#endif
 
 static HRESULT Create_D3D_Device(UINT adapter, HWND hwnd, DWORD behavior, D3DPRESENT_PARAMETERS& params, IDirect3DDevice8** device)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (DX8Wrapper::Is_Ex())
 	{
 		D3DDISPLAYMODEEX mode;
@@ -300,20 +291,17 @@ static HRESULT Create_D3D_Device(UINT adapter, HWND hwnd, DWORD behavior, D3DPRE
 		*device = device_ex;
 		return hr;
 	}
-#endif
 	return DX8Wrapper::_Get_D3D8()->CreateDevice(adapter, WW3D_DEVTYPE, hwnd, behavior, &params, device);
 }
 
 static HRESULT Reset_D3D_Device(D3DPRESENT_PARAMETERS& params)
 {
 	ShaderDrawCounterClass::Device_Reset();
-#if defined(BUILD_WITH_D3D9)
 	if (DX8Wrapper::Is_Ex())
 	{
 		D3DDISPLAYMODEEX mode;
 		return static_cast<IDirect3DDevice9Ex*>(DX8Wrapper::_Get_D3D_Device8())->ResetEx(&params, Get_Fullscreen_Mode(params, mode));
 	}
-#endif
 	return DX8Wrapper::_Get_D3D_Device8()->Reset(&params);
 }
 
@@ -412,9 +400,6 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 		if (D3D8Lib == nullptr)
 		{
 #if defined(GENONLINE)
-#if !defined(BUILD_WITH_D3D9)
-			LoadLibrary("dxwrapper_go.dll");
-#endif
 #endif
 			D3D8Lib = LoadLibrary(DX8_D3D_DLL_NAME);
 		}
@@ -437,7 +422,6 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 			// the graphics driver from potentially loading the old game dbghelp.dll and then crashing the game process.
 			DbgHelpGuard dbgHelpGuard;
 
-#if defined(BUILD_WITH_D3D9)
 			D3DInterface = Create_Ex_Interface();
 			IsEx = (D3DInterface != nullptr);
 			if (!IsEx)
@@ -445,9 +429,6 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 				D3DInterface = Direct3DCreate8Ptr(D3D_SDK_VERSION);
 			}
 			RENDER_LOG(("Direct3D 9%s interface", IsEx ? "Ex" : ""));
-#else
-			D3DInterface = Direct3DCreate8Ptr(D3D_SDK_VERSION);		// TODO: handle failure cases...
-#endif
 		}
 		if (D3DInterface == nullptr) {
 			Shutdown();
@@ -540,7 +521,6 @@ void DX8Wrapper::Set_Default_Global_Render_States()
 	// Set dither mode here?
 }
 
-#if defined(BUILD_WITH_D3D9)
 void DX8Wrapper::Forget_Bindings()
 {
 	BoundVertexShaderValid = false;
@@ -563,14 +543,11 @@ void DX8_Bind_FVF(IDirect3DDevice8 *dev, DWORD fvf)
 		dev->SetFVF(fvf);
 	}
 }
-#endif
 
 void DX8Wrapper::Invalidate_Cached_Render_States()
 {
 	render_state_changed=0;
-#if defined(BUILD_WITH_D3D9)
 	Forget_Bindings();
-#endif
 
 	int a;
 	for (a=0;a<sizeof(RenderStates)/sizeof(unsigned);++a) {
@@ -743,14 +720,9 @@ bool DX8Wrapper::Create_Device()
 		return false;
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// Nothing switches to software processing, and a mixed-mode device creates large pixel shaders about 40 times slower
 	Vertex_Processing_Behavior=(caps.DevCaps&D3DDEVCAPS_HWTRANSFORMANDLIGHT) ?
 		D3DCREATE_HARDWARE_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING;
-#else
-	Vertex_Processing_Behavior=(caps.DevCaps&D3DDEVCAPS_HWTRANSFORMANDLIGHT) ?
-		D3DCREATE_MIXED_VERTEXPROCESSING : D3DCREATE_SOFTWARE_VERTEXPROCESSING;
-#endif
 
 	// enable this when all 'get' dx calls are removed KJM
 	/*if (caps.DevCaps&D3DDEVCAPS_PUREDEVICE)
@@ -778,7 +750,6 @@ bool DX8Wrapper::Create_Device()
 
 	HRESULT hr=Create_D3D_Device(CurRenderDevice, _Hwnd, Vertex_Processing_Behavior, _PresentParameters, &D3DDevice);
 
-#if defined(BUILD_WITH_D3D9)
 	if (FAILED(hr) && IsEx)
 	{
 		// A device from the Ex interface still refuses the managed pool, so the fallback needs a plain one
@@ -794,7 +765,6 @@ bool DX8Wrapper::Create_Device()
 		}
 		hr=Create_D3D_Device(CurRenderDevice, _Hwnd, Vertex_Processing_Behavior, _PresentParameters, &D3DDevice);
 	}
-#endif
 
 	if (FAILED(hr))
 	{
@@ -841,9 +811,7 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 	RENDER_LOG(("Resetting device."));
 	DX8_THREAD_ASSERT();
 	if ((IsInitted) && (D3DDevice != nullptr)) {
-#if defined(BUILD_WITH_D3D9)
 		Forget_Bindings();
-#endif
 		// Release all non-MANAGED stuff
 		WW3D::_Invalidate_Textures();
 
@@ -858,7 +826,7 @@ bool DX8Wrapper::Reset_Device(bool reload_assets)
 		DynamicVBAccessClass::_Deinit();
 		DynamicIBAccessClass::_Deinit();
 		DX8InstancingClass::Release_Resources();
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 		PointGroupClass::Release_Billboard_Resources();
 #endif
 		DX8TextureManagerClass::Release_Textures();
@@ -965,9 +933,7 @@ void DX8Wrapper::Release_Device()
 	if (D3DDevice) {
 		ShaderDrawCounterClass::Release_Device();
 		VramTrackerClass::Release_Device();
-#if defined(BUILD_WITH_D3D9)
 		Forget_Bindings();
-#endif
 
 #if defined(GENONLINE)
 		if (!DeviceResetFailed)
@@ -1060,15 +1026,11 @@ void DX8Wrapper::Enumerate_Devices()
 			** Enumerate the resolutions
 			*/
 			desc.reset_resolution_list();
-#if defined(BUILD_WITH_D3D9)
 			// D3D9 enumerates one format at a time, so walk the ones the game offers
 			static const D3DFORMAT enum_formats[]={ D3DFMT_X8R8G8B8, D3DFMT_R5G6B5, D3DFMT_X1R5G5B5 };
 			for (int format_index=0; format_index<3; format_index++) {
 			const D3DFORMAT enum_format = enum_formats[format_index];
 			int mode_count = D3DInterface->GetAdapterModeCount(adapter_index, enum_format);
-#else
-			int mode_count = D3DInterface->GetAdapterModeCount(adapter_index);
-#endif
 			for (int mode_index=0; mode_index<mode_count; mode_index++) {
 				D3DDISPLAYMODE d3dmode;
 				::ZeroMemory(&d3dmode, sizeof(D3DDISPLAYMODE));
@@ -1095,9 +1057,7 @@ void DX8Wrapper::Enumerate_Devices()
 					}
 				}
 			}
-#if defined(BUILD_WITH_D3D9)
 			}
-#endif
 
 			// IML: If the device has one or more valid resolutions add it to the device list.
 			// NOTE: Testing has shown that there are drivers with zero resolutions.
@@ -1476,7 +1436,6 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 
 	_PresentParameters.MultiSampleType = MultiSampleAntiAliasing;
 
-#if defined(BUILD_WITH_D3D9)
 	// Flip model skips the DWM copy and lets borderless take independent flip; it cannot be multisampled
 	if (IsEx && IsWindowed)
 	{
@@ -1485,7 +1444,6 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 		_PresentParameters.MultiSampleType = D3DMULTISAMPLE_NONE;
 	}
 	RENDER_LOG(("Swap effect: %s, MSAA %d", _PresentParameters.SwapEffect == D3DSWAPEFFECT_FLIPEX ? "FLIPEX" : "DISCARD", (int)MultiSampleAntiAliasing));
-#endif
 
 	/*
 	** Time to actually create the device.
@@ -1596,13 +1554,11 @@ UINT DX8Wrapper::Choose_Present_Interval()
 	{
 		return VSyncMode ? D3DPRESENT_INTERVAL_ONE : D3DPRESENT_INTERVAL_IMMEDIATE;
 	}
-#if defined(BUILD_WITH_D3D9)
 	// D3D8 presented windowed frames without waiting; D3D9 waits for vsync on DEFAULT
 	if (IsWindowed)
 	{
 		return D3DPRESENT_INTERVAL_IMMEDIATE;
 	}
-#endif
 	return D3DPRESENT_INTERVAL_DEFAULT;
 }
 
@@ -1629,20 +1585,11 @@ void DX8Wrapper::Update_VSync_Refresh_Rate()
 		return;
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	D3DDISPLAYMODE mode;
 	if (SUCCEEDED(D3DDevice->GetDisplayMode(0, &mode)))
 	{
 		VSyncRefreshRate = mode.RefreshRate;
 	}
-#else
-	// Direct3D 8 presents windowed frames without waiting.
-	D3DDISPLAYMODE mode;
-	if (!IsWindowed && SUCCEEDED(D3DDevice->GetDisplayMode(&mode)))
-	{
-		VSyncRefreshRate = mode.RefreshRate;
-	}
-#endif
 }
 
 void DX8Wrapper::Set_Low_Latency(bool on)
@@ -1654,7 +1601,6 @@ void DX8Wrapper::Set_Low_Latency(bool on)
 void DX8Wrapper::Apply_Frame_Latency()
 {
 	Release_Frame_Query();
-#if defined(BUILD_WITH_D3D9)
 	if (D3DDevice == nullptr)
 	{
 		return;
@@ -1668,19 +1614,16 @@ void DX8Wrapper::Apply_Frame_Latency()
 	{
 		FrameQuery = nullptr;
 	}
-#endif
 }
 
 void DX8Wrapper::Release_Frame_Query()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (FrameQuery != nullptr)
 	{
 		FrameQuery->Release();
 		FrameQuery = nullptr;
 	}
 	FrameQueryIssued = false;
-#endif
 }
 
 bool DX8Wrapper::Has_Stencil()
@@ -2004,12 +1947,8 @@ bool DX8Wrapper::Find_Color_Mode(D3DFORMAT colorbuffer, int resx, int resy, UINT
 
 	bool found=false;
 
-	#if defined(BUILD_WITH_D3D9)
 	// D3D9 enumerates separately per format
 	modemax=D3DInterface->GetAdapterModeCount(D3DADAPTER_DEFAULT, colorbuffer);
-#else
-	modemax=D3DInterface->GetAdapterModeCount(D3DADAPTER_DEFAULT);
-#endif
 
 	i=0;
 
@@ -2169,7 +2108,6 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 		VramTrackerClass::End_Frame();
 		DX8_Assert();
 		HRESULT hr;
-#if defined(BUILD_WITH_D3D9)
 		if (SceneRenderTarget != nullptr && SuperSampleScale > 1.0f)
 		{
 			Resolve_Scene_Target();
@@ -2184,10 +2122,8 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 				back_buffer->Release();
 			}
 		}
-#endif
 		{
 			WWPROFILE("DX8Device::Present()");
-#if defined(BUILD_WITH_D3D9)
 			// The GPU finishes the last frame before this one is queued behind it.
 			if (FrameQuery != nullptr && FrameQueryIssued)
 			{
@@ -2204,20 +2140,15 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 			{
 				hr=_Get_D3D_Device8()->Present(nullptr, nullptr, nullptr, nullptr);
 			}
-#else
-			hr=_Get_D3D_Device8()->Present(nullptr, nullptr, nullptr, nullptr);
-#endif
 		}
 
 		DX8_RECORD_DX8_CALLS();
 
 		if (SUCCEEDED(hr)) {
-#if defined(BUILD_WITH_D3D9)
 			if (FrameQuery != nullptr)
 			{
 				FrameQueryIssued = SUCCEEDED(FrameQuery->Issue(D3DISSUE_END));
 			}
-#endif
 #ifdef EXTENDED_STATS
 			if (stats.m_sleepTime) {
 				::Sleep(stats.m_sleepTime);
@@ -2237,18 +2168,15 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 				RENDER_LOG(("DX8Wrapper::End_Scene is resetting the device."));
 				Reset_Device();
 			}
-#if defined(BUILD_WITH_D3D9)
 			else if (hr==D3DERR_DEVICEREMOVED) {
 				DX8_ErrorCode(hr);
 				IsDeviceRemoved=true;
 			}
-#endif
 			else {
 				// Sleep it not active
 				ThreadClass::Sleep_Ms(200);
 			}
 		}
-#if defined(BUILD_WITH_D3D9)
 		else if (hr==S_PRESENT_MODE_CHANGED) {
 			RENDER_LOG(("DX8Wrapper::End_Scene is rebuilding the device for the new desktop mode."));
 			Set_Render_Device(-1, -1, -1, -1, -1, false, true, true);
@@ -2266,11 +2194,6 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 		else if (hr!=S_PRESENT_OCCLUDED) {
 			DX8_ErrorCode(hr);
 		}
-#else
-		else {
-			DX8_ErrorCode(hr);
-		}
-#endif
 	}
 
 	// Each frame, release all of the buffers and textures.
@@ -2589,20 +2512,16 @@ void DX8Wrapper::Draw_Sorting_IB_VB(
 //
 // ----------------------------------------------------------------------------
 
-#if defined(BUILD_WITH_D3D9)
 static IDirect3DVertexDeclaration9* OverrideDeclaration = nullptr;
 static IDirect3DVertexShader9* OverrideShader = nullptr;
 static DX8Wrapper::DrawHookType OverrideHook = nullptr;
-#endif
 
-#if defined(BUILD_WITH_D3D9)
 bool (*DX8Wrapper::AdditionalPassCallback)(unsigned pass) = nullptr;
 
 void DX8Wrapper::Set_Additional_Pass_Callback(bool (*callback)(unsigned pass))
 {
 	AdditionalPassCallback = callback;
 }
-#endif
 
 void DX8Wrapper::Draw(
 	unsigned primitive_type,
@@ -2617,7 +2536,6 @@ void DX8Wrapper::Draw(
 	SNAPSHOT_SAY(("DX8 - draw"));
 
 	Apply_Render_State_Changes();
-#if defined(BUILD_WITH_D3D9)
 	// Set on every draw, since a vertex buffer change or a pass may have put an FVF in its place.
 	if (OverrideShader != nullptr)
 	{
@@ -2625,7 +2543,6 @@ void DX8Wrapper::Draw(
 		Bind_Vertex_Shader(OverrideShader);
 		OverrideHook();
 	}
-#endif
 
 	// Debug feature to disable triangle drawing...
 	if (!_Is_Triangle_Draw_Enabled()) return;
@@ -2759,8 +2676,6 @@ void DX8Wrapper::Draw_Strip(
 	Draw(D3DPT_TRIANGLESTRIP,start_index,polygon_count,min_vertex_index,vertex_count);
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 static IDirect3DVertexDeclaration9* InstancedDeclaration = nullptr;
 static IDirect3DVertexShader9* InstancedShader = nullptr;
 
@@ -2852,8 +2767,6 @@ void DX8Wrapper::End_Vertex_Shader_Override()
 	OverrideShader = nullptr;
 	OverrideHook = nullptr;
 }
-
-#endif
 
 // ----------------------------------------------------------------------------
 //
@@ -3112,9 +3025,7 @@ static HRESULT Create_D3D_Texture(
 		WW3DFormat_To_D3DFormat(actual),
 		pool,
 		texture
-#if defined(BUILD_WITH_D3D9)
 		, nullptr
-#endif
 		);
 }
 
@@ -3136,9 +3047,7 @@ static HRESULT Create_D3D_Cube_Texture(
 		WW3DFormat_To_D3DFormat(actual),
 		pool,
 		texture
-#if defined(BUILD_WITH_D3D9)
 		, nullptr
-#endif
 		);
 }
 
@@ -3163,13 +3072,10 @@ static HRESULT Create_D3D_Volume_Texture(
 		WW3DFormat_To_D3DFormat(actual),
 		pool,
 		texture
-#if defined(BUILD_WITH_D3D9)
 		, nullptr
-#endif
 		);
 }
 
-#if defined(BUILD_WITH_D3D9)
 // The texture holds the copy, so both go away together
 static void Attach_Lockable_Copy(IDirect3DBaseTexture8* texture)
 {
@@ -3218,11 +3124,9 @@ static void Attach_Lockable_Copy(IDirect3DBaseTexture8* texture)
 		copy->Release();
 	}
 }
-#endif
 
 void DX8Wrapper::Create_Scene_Target()
 {
-#if defined(BUILD_WITH_D3D9)
 	WWASSERT(SceneRenderTarget == nullptr && SceneDepthBuffer == nullptr && SceneDepthTexture == nullptr);
 	SceneResolved = false;
 	DX8CALL(GetDepthStencilSurface(&DeviceDepthBuffer));
@@ -3324,13 +3228,11 @@ void DX8Wrapper::Create_Scene_Target()
 	DX8CALL(SetDepthStencilSurface(SceneDepthBuffer));
 	CurrentViewportValid = false;
 	RENDER_LOG(("Rendering to a %dx MSAA scene target", (int)MultiSampleAntiAliasing));
-#endif
 }
 
 // CONTRA_SOFTPARTICLES=0 or 2 keeps the plain depth buffer, which the soft particles then do without.
 void DX8Wrapper::Create_Scene_Depth_Texture(unsigned width, unsigned height)
 {
-#if defined(BUILD_WITH_D3D9)
 	const char *mode = getenv("CONTRA_SOFTPARTICLES");
 	if (mode != nullptr && atoi(mode) != 1)
 	{
@@ -3370,13 +3272,11 @@ void DX8Wrapper::Create_Scene_Depth_Texture(unsigned width, unsigned height)
 
 	DX8CALL(SetDepthStencilSurface(SceneDepthBuffer));
 	RENDER_LOG(("Rendering the scene's depth to a %ux%u INTZ texture", width, height));
-#endif
 }
 
 // Points the device at the scene target for the frame's 3D part. Harmless when it is bound already.
 void DX8Wrapper::Bind_Scene_Target()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (SceneRenderTarget == nullptr || !SceneResolved)
 	{
 		return;
@@ -3385,12 +3285,10 @@ void DX8Wrapper::Bind_Scene_Target()
 	DX8CALL(SetDepthStencilSurface(SceneDepthBuffer));
 	CurrentViewportValid = false;
 	SceneResolved = false;
-#endif
 }
 
 void DX8Wrapper::Resolve_Scene_Target()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (SceneRenderTarget == nullptr || SceneResolved || SuperSampleScale <= 1.0f)
 	{
 		return;
@@ -3413,7 +3311,6 @@ void DX8Wrapper::Resolve_Scene_Target()
 	back_buffer->Release();
 	CurrentViewportValid = false;
 	SceneResolved = true;
-#endif
 }
 
 void DX8Wrapper::Release_Scene_Target()
@@ -3451,7 +3348,6 @@ void DX8Wrapper::Release_Scene_Target()
 
 static IDirect3DBaseTexture8* Peek_Lockable_Copy(IDirect3DBaseTexture8* texture)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (DX8Wrapper::Is_Ex() && texture != nullptr)
 	{
 		IUnknown* copy = nullptr;
@@ -3463,7 +3359,6 @@ static IDirect3DBaseTexture8* Peek_Lockable_Copy(IDirect3DBaseTexture8* texture)
 			return (IDirect3DBaseTexture8*)copy;
 		}
 	}
-#endif
 	return texture;
 }
 
@@ -3475,7 +3370,6 @@ IDirect3DBaseTexture8* DX8Wrapper::_Peek_Lockable_Texture(IDirect3DBaseTexture8*
 
 void DX8Wrapper::_Upload_Lockable_Texture(IDirect3DBaseTexture8* texture, bool whole_texture)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DBaseTexture8* copy = Peek_Lockable_Copy(texture);
 	if (copy == texture)
 	{
@@ -3501,15 +3395,12 @@ void DX8Wrapper::_Upload_Lockable_Texture(IDirect3DBaseTexture8* texture, bool w
 		break;
 	}
 	DX8CALL(UpdateTexture(copy, texture));
-#endif
 }
 
-#if defined(BUILD_WITH_D3D9)
 D3DPOOL DX8_Buffer_Pool(D3DPOOL pool)
 {
 	return (DX8Wrapper::Is_Ex() && pool == D3DPOOL_MANAGED) ? D3DPOOL_DEFAULT : pool;
 }
-#endif
 
 IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 (
@@ -3570,13 +3461,11 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		return texture;
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	const bool lockable_copy = IsEx && pool == D3DPOOL_MANAGED;
 	if (lockable_copy)
 	{
 		pool = D3DPOOL_DEFAULT;
 	}
-#endif
 
 	// We should never run out of video memory when allocating a non-rendertarget texture.
 	// However, it seems to happen sometimes when there are a lot of textures in memory and so
@@ -3605,12 +3494,10 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 	}
 	DX8_ErrorCode(ret);
 
-#if defined(BUILD_WITH_D3D9)
 	if (lockable_copy && texture != nullptr)
 	{
 		Attach_Lockable_Copy(texture);
 	}
-#endif
 	return texture;
 }
 
@@ -3787,13 +3674,11 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 		return texture;
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	const bool lockable_copy = IsEx && pool == D3DPOOL_MANAGED;
 	if (lockable_copy)
 	{
 		pool = D3DPOOL_DEFAULT;
 	}
-#endif
 
 	// We should never run out of video memory when allocating a non-rendertarget texture.
 	// However, it seems to happen sometimes when there are a lot of textures in memory and so
@@ -3825,12 +3710,10 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 	}
 	DX8_ErrorCode(ret);
 
-#if defined(BUILD_WITH_D3D9)
 	if (lockable_copy && texture != nullptr)
 	{
 		Attach_Lockable_Copy(texture);
 	}
-#endif
 	return texture;
 }
 
@@ -3858,13 +3741,11 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 	// format that is supported and use that instead.
 
 
-#if defined(BUILD_WITH_D3D9)
 	const bool lockable_copy = IsEx && pool == D3DPOOL_MANAGED;
 	if (lockable_copy)
 	{
 		pool = D3DPOOL_DEFAULT;
 	}
-#endif
 
 	// We should never run out of video memory when allocating a non-rendertarget texture.
 	// However, it seems to happen sometimes when there are a lot of textures in memory and so
@@ -3896,12 +3777,10 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 	}
 	DX8_ErrorCode(ret);
 
-#if defined(BUILD_WITH_D3D9)
 	if (lockable_copy && texture != nullptr)
 	{
 		Attach_Lockable_Copy(texture);
 	}
-#endif
 	return texture;
 }
 
@@ -3916,15 +3795,11 @@ IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(unsigned int width, unsigned
 	// Paletted surfaces not supported!
 	WWASSERT(format!=D3DFMT_P8);
 
-#if defined(BUILD_WITH_D3D9)
 	// SYSTEMMEM lets the device copy from the surface; SCRATCH takes the formats it rejects, such as DXT and A8
 	if (FAILED(_Get_D3D_Device8()->CreateOffscreenPlainSurface(width, height, WW3DFormat_To_D3DFormat(format), D3DPOOL_SYSTEMMEM, &surface, nullptr)))
 	{
 		DX8CALL(CreateOffscreenPlainSurface(width, height, WW3DFormat_To_D3DFormat(format), D3DPOOL_SCRATCH, &surface, nullptr));
 	}
-#else
-	DX8CALL(CreateImageSurface(width, height, WW3DFormat_To_D3DFormat(format), &surface));
-#endif
 
 	return surface;
 }
@@ -3982,7 +3857,6 @@ void DX8Wrapper::_Update_Texture(TextureClass *system, TextureClass *video)
 	DX8CALL(UpdateTexture(system->Peek_D3D_Base_Texture(),video->Peek_D3D_Base_Texture()));
 }
 
-#if defined(BUILD_WITH_D3D9)
 void DX8Wrapper::Forget_Shader_Handle(DWORD handle)
 {
 	// No handle or FVF code is all ones, so this never matches a real value
@@ -4126,7 +4000,6 @@ HRESULT DX8Wrapper::_Copy_DX8_Rects(
 	}
 	return result;
 }
-#endif
 
 void DX8Wrapper::Compute_Caps(WW3DFormat display_format)
 {
@@ -4318,26 +4191,14 @@ IDirect3DSurface8 * DX8Wrapper::_Get_DX8_Front_Buffer()
 	DX8_THREAD_ASSERT();
 	D3DDISPLAYMODE mode;
 
-#if defined(BUILD_WITH_D3D9)
 	DX8CALL(GetDisplayMode(0,&mode));
-#else
-	DX8CALL(GetDisplayMode(&mode));
-#endif
 
 	IDirect3DSurface8 * fb=nullptr;
 
-#if defined(BUILD_WITH_D3D9)
 	// GetFrontBufferData only writes into system memory
 	DX8CALL(CreateOffscreenPlainSurface(mode.Width,mode.Height,D3DFMT_A8R8G8B8,D3DPOOL_SYSTEMMEM,&fb,nullptr));
-#else
-	DX8CALL(CreateImageSurface(mode.Width,mode.Height,D3DFMT_A8R8G8B8,&fb));
-#endif
 
-#if defined(BUILD_WITH_D3D9)
 	DX8CALL(GetFrontBufferData(0,fb));
-#else
-	DX8CALL(GetFrontBuffer(fb));
-#endif
 	return fb;
 }
 
@@ -4827,12 +4688,8 @@ DX8Wrapper::Create_Additional_Swap_Chain (HWND render_window)
 void DX8Wrapper::Flush_DX8_Resource_Manager(unsigned int bytes)
 {
 	DX8_Assert();
-#if defined(BUILD_WITH_D3D9)
 	// D3D9 evicts the whole managed pool; there is no byte count
 	DX8CALL(EvictManagedResources());
-#else
-	DX8CALL(ResourceManagerDiscardBytes(bytes));
-#endif
 }
 
 unsigned int DX8Wrapper::Get_Free_Texture_RAM()

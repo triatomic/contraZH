@@ -111,7 +111,6 @@ void W3DAmbientOcclusion::releaseTargets()
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DAmbientOcclusion::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -128,14 +127,10 @@ Bool W3DAmbientOcclusion::loadShaders()
 		}
 	}
 	return m_occlusionShader != 0 && m_blurShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	// Switched off or without readable depth, the targets are freed rather than held for nothing.
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (AmbientOcclusionMode == 0 || !TheGlobalData->m_useAmbientOcclusion ||
@@ -302,7 +297,4 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
 	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
 }

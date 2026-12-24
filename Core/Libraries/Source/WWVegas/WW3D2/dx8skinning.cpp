@@ -47,8 +47,6 @@ unsigned DX8SkinningClass::Get_Vertex_FVF()
 	return SKIN_VERTEX_FVF;
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 // Bisects skinning faults without a rebuild. CONTRA_GPU_SKINNING=0 deforms every skin on the CPU,
 // 1 skins only the shadow depth pass, and 2 adds the main scene's skins without material passes.
 enum { SKINNING_OFF = 0, SKINNING_SHADOW_DEPTH = 1, SKINNING_BASE = 2, SKINNING_FULL = 3 };
@@ -329,25 +327,3 @@ void DX8SkinningClass::Shutdown()
 	Sweeping = false;
 	End_Pass();
 }
-
-#else
-
-void DX8SkinningClass::Take_Stats(StatsStruct & stats) { memset(&stats, 0, sizeof(stats)); }
-bool DX8SkinningClass::Is_Supported() { return false; }
-void DX8SkinningClass::Shutdown() {}
-void DX8SkinningClass::Set_Main_Shader(IDirect3DVertexShader9 * shader) {}
-void DX8SkinningClass::Begin_Shadow_Depth_Pass(IDirect3DVertexShader9 * shader) {}
-void DX8SkinningClass::Begin_Lit_Pass() {}
-void DX8SkinningClass::End_Pass() {}
-bool DX8SkinningClass::Allows_Mesh(MeshClass * mesh) { return false; }
-bool DX8SkinningClass::Allows_Category(const ShaderClass & shader, VertexMaterialClass * material, bool second_stage_textured) { return false; }
-bool DX8SkinningClass::Allows_Material_Pass(const MaterialPassClass * pass) { return false; }
-void DX8SkinningClass::Record_Rejection(RejectionType reason) {}
-void DX8SkinningClass::Record_Skinned_Meshes(int count) {}
-bool DX8SkinningClass::Begin_Sweep() { return false; }
-void DX8SkinningClass::End_Sweep() {}
-void DX8SkinningClass::Set_Mesh(MeshClass * mesh, const PaletteStruct & palette, VertexMaterialClass * material) {}
-void DX8SkinningClass::Begin_Material_Passes() {}
-void DX8SkinningClass::Apply_Draw_Constants() {}
-
-#endif

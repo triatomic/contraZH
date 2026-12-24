@@ -141,7 +141,6 @@ TextureClass *W3DNoiseTexture::wrapTexture(IDirect3DTexture8 *texture)
 
 TextureClass *W3DNoiseTexture::createTexture(const UnsignedInt *pixels, Int size)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *texture = DX8Wrapper::_Create_DX8_Texture(size, size, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_ALL, D3DPOOL_MANAGED, false);
 	if (texture == nullptr)
 	{
@@ -173,9 +172,4 @@ TextureClass *W3DNoiseTexture::createTexture(const UnsignedInt *pixels, Int size
 	wrapped->Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	wrapped->Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_REPEAT);
 	return wrapped;
-#else
-	(void)pixels;
-	(void)size;
-	return nullptr;
-#endif
 }

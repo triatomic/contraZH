@@ -445,12 +445,10 @@ void DX8VertexBufferClass::Upload_Shadow(unsigned first_byte, unsigned byte_coun
 		return;
 	}
 	DX8_Assert();
-#if defined(BUILD_WITH_D3D9)
 	if (RenderThreadClass::Upload_Buffer(VertexBuffer, first_byte, Shadow + first_byte, byte_count))
 	{
 		return;
 	}
-#endif
 	void *data = nullptr;
 	DX8_ErrorCode(VertexBuffer->Lock(first_byte, byte_count, (DX8LockPointer)&data, 0));
 	memcpy(data, Shadow + first_byte, byte_count);
@@ -468,7 +466,6 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 	DX8_THREAD_ASSERT();
 	WWASSERT(!VertexBuffer);
 
-#if defined(BUILD_WITH_D3D9)
 	// Every lock then writes the whole range it locks, as the managed pool's own copy made sure.
 	if (DX8Wrapper::Is_Ex() && !(usage & USAGE_DYNAMIC))
 	{
@@ -476,7 +473,6 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 		Shadow = W3DNEWARRAY unsigned char[size];
 		memset(Shadow, 0, size);
 	}
-#endif
 
 #ifdef VERTEX_BUFFER_LOG
 	StringClass fvf_name;
@@ -523,12 +519,8 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 	WW3D::_Invalidate_Mesh_Cache();
 
 	//@todo: Find some way to invalidate the textures too
-#if defined(BUILD_WITH_D3D9)
 	// D3D9 evicts the whole managed pool; there is no byte count
 	ret = DX8Wrapper::_Get_D3D_Device8()->EvictManagedResources();
-#else
-	ret = DX8Wrapper::_Get_D3D_Device8()->ResourceManagerDiscardBytes(0);
-#endif
 
 	// Try again...
 	ret=DX8_CREATE_VERTEX_BUFFER(DX8Wrapper::_Get_D3D_Device8(),

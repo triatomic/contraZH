@@ -264,7 +264,6 @@ void W3DSkyClouds::getTextureMatrix(D3DMATRIX &dest, const D3DMATRIX &inverseVie
 // Made on first use, once the device can say whether it runs the shader.
 Bool W3DSkyClouds::acquire()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_failed)
 	{
 		return FALSE;
@@ -318,9 +317,6 @@ Bool W3DSkyClouds::acquire()
 		m_drawn = FALSE;
 	}
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
 // Moves each read along its own drift, kept in its noise texcoords so a long match loses no precision.
@@ -346,7 +342,6 @@ void W3DSkyClouds::advance(Real seconds)
 
 void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &terrain)
 {
-#if defined(BUILD_WITH_D3D9)
 	const UnsignedInt frame = WW3D::Get_Frame_Count();
 	if (frame == m_updateFrame)
 	{
@@ -495,8 +490,4 @@ void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &t
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
 	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-	(void)terrain;
-#endif
 }

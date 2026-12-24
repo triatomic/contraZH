@@ -97,7 +97,6 @@ void W3DHeadlightManager::ReleaseResources()
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DHeadlightManager::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -142,9 +141,6 @@ Bool W3DHeadlightManager::loadShaders()
 		}
 	}
 	return m_beamVertexShader != 0 && m_beamPixelShader != 0 && m_poolVertexShader != 0 && m_poolPixelShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 Bool W3DHeadlightManager::isActive()
@@ -640,7 +636,6 @@ Int W3DHeadlightManager::findBeams(RenderObjClass &mesh, const Vector3 &modelMid
 	return count;
 }
 
-#if defined(BUILD_WITH_D3D9)
 // What one headlight's pool draws with.
 struct PoolDraw
 {
@@ -740,11 +735,9 @@ static void Write_Quad_Indices(UnsignedShort *indices, Int quads)
 		indices[i * 6 + 5] = base + 3;
 	}
 }
-#endif
 
 void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	const Int count = m_count;
 	m_count = 0;
 	if (count == 0 || !isActive())
@@ -1065,7 +1058,4 @@ void W3DHeadlightManager::render(RenderInfoClass &rinfo)
 
 	// Blend, cull, fog and the depth states are ShaderClass state, so the next shader set restores them.
 	ShaderClass::Invalidate();
-#else
-	m_count = 0;
-#endif
 }

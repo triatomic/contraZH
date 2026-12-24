@@ -239,13 +239,8 @@ CMaterialPreviewPane::Create_Swap_Chain()
 				}
 				default_z->Release();
 			}
-#if defined(BUILD_WITH_D3D9)
 			device->CreateDepthStencilSurface(rect.Width(), rect.Height(),
 				zformat, D3DMULTISAMPLE_NONE, 0, FALSE, &m_DepthBuffer, nullptr);
-#else
-			device->CreateDepthStencilSurface(rect.Width(), rect.Height(),
-				zformat, D3DMULTISAMPLE_NONE, &m_DepthBuffer);
-#endif
 		}
 	}
 
@@ -1721,11 +1716,7 @@ CMaterialPreviewPane::Render()
 
 	WW3D::End_Render(false);
 
-#if defined(BUILD_WITH_D3D9)
 	HRESULT hr = m_SwapChain->Present(nullptr, nullptr, nullptr, nullptr, 0);
-#else
-	HRESULT hr = m_SwapChain->Present(nullptr, nullptr, nullptr, nullptr);
-#endif
 	DX8Wrapper::Set_Render_Target((IDirect3DSurface8 *)nullptr);
 
 	if (FAILED(hr)) {

@@ -112,7 +112,6 @@ void W3DColorLut::ReleaseResources()
 // The file is read here, texel for texel, because the texture loader would shrink or compress it with the detail settings.
 void W3DColorLut::loadTable(const AsciiString &name)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_table != nullptr)
 	{
 		m_table->Release();
@@ -171,14 +170,10 @@ void W3DColorLut::loadTable(const AsciiString &name)
 	DX8Wrapper::_Upload_Lockable_Texture(table);
 	m_table = table;
 	m_tableSize = size;
-#else
-	(void)name;
-#endif
 }
 
 void W3DColorLut::render(CameraClass &camera)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (ColorLutMode == 0)
 	{
 		return;
@@ -335,7 +330,4 @@ void W3DColorLut::render(CameraClass &camera)
 	ShaderClass::Invalidate();
 	camera.Apply();
 	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)camera;
-#endif
 }

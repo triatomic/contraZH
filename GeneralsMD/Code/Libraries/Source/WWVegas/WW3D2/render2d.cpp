@@ -821,7 +821,6 @@ void Render2DClass::Render()
 
 bool Render2DClass::Begin_Image_Filter()
 {
-#if defined(BUILD_WITH_D3D9)
 	// Applied first, so the vertex buffer's FVF is bound for the vertex shader to read through
 	Renderer::Apply_Render_State_Changes();
 
@@ -844,18 +843,13 @@ bool Render2DClass::Begin_Image_Filter()
 	DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(ImageVertexShader));
 	DX8Wrapper::Set_Pixel_Shader(IsGrayScale ? ImageGrayPixelShader : ImagePixelShader);
 	return true;
-#else
-	return false;
-#endif
 }
 
 void Render2DClass::End_Image_Filter()
 {
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::Bind_Vertex_Shader(nullptr);
 	DX8Wrapper::Set_Pixel_Shader(0);
 	Texture->Get_Filter().Apply(0);
-#endif
 }
 
 

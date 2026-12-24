@@ -57,7 +57,7 @@ void W3DDistanceFog::ReleaseResources()
 
 void W3DDistanceFog::render(CameraClass &camera)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	const GlobalData *data = TheGlobalData;
 	IDirect3DTexture8 *depth = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (data == nullptr || !data->m_distanceFog || !(data->m_distanceFogStrength > 0.0f) ||

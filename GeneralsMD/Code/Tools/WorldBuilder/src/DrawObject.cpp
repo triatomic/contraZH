@@ -67,11 +67,7 @@
 #include "WW3D2/render2d.h"
 #include "GameLogic/Weapon.h"
 #include "Common/AudioEventInfo.h"
-#if defined(BUILD_WITH_D3D9)
 #include "WBPngTexture.h"		// stb_image PNG decode for tracing overlays (no D3DX on D3D9)
-#else
-#include <d3dx8tex.h>		// D3DXCreateTextureFromFileExA, for PNG tracing overlays
-#endif
 
 #ifdef RTS_DEBUG
 #define NO_INTENSE_DEBUG 1
@@ -1974,8 +1970,6 @@ void DrawObject::updatePolygonVB(PolygonTrigger *pTrig, Bool selected, Bool isOp
 	}
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 // Fills m_vertexFeedback/m_indexFeedback in chunks: when an item would not fit,
 // the chunk so far is drawn and the buffers are discarded and reopened.
 class FeedbackBatch
@@ -2115,9 +2109,6 @@ void DrawObject::renderPolygonTriggersBatched(RenderInfoClass &rinfo)
 		}
 	}
 }
-
-#endif // BUILD_WITH_D3D9
-
 
 /** updateFeedbackVB puts brush feedback triangles into m_vertexFeedback. */
 
@@ -3836,77 +3827,11 @@ if (_skip_drawobject_render) {
 			count++;
 		}
 	}
-#if defined(BUILD_WITH_D3D9)
 	if (m_drawPolygonAreas) {
 		WBPerfScope perfTriggers("triggers");
 		renderPolygonTriggersBatched(rinfo);
 		DX8Wrapper::Set_Index_Buffer(m_indexBuffer,0);
 	}
-#else
-	if (m_drawPolygonAreas) {
- 		Renderer::Set_Vertex_Buffer(m_vertexBufferWater);
-		Int selected;
-		for (selected = 0; selected < 2; selected++) {
-			for (PolygonTrigger *pTrig=PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext()) {
-				Renderer::Set_Index_Buffer(m_indexBuffer,0);
-				if (!pTrig->getShouldRender()) continue;
-				Bool polySelected = PolygonTool::isSelected(pTrig);
-				if (polySelected && !selected) continue;
-				if (!polySelected && selected) continue;
-				for (i=0; i<pTrig->getNumPoints(); i++) {
-					Bool pointSelected = (polySelected && PolygonTool::getSelectedPointNdx()==i);
-					ICoord3D iLoc = *pTrig->getPoint(i);
-					Coord3D loc;
-					loc.x = iLoc.x;
-					loc.y = iLoc.y;
-					loc.z = TheTerrainRenderObject->getHeightMapHeight(loc.x, loc.y, nullptr);
-					SphereClass bounds(Vector3(loc.x, loc.y, loc.z), THE_RADIUS);
-					if (rinfo.Camera.Cull_Sphere(bounds)) {
-						continue;
-					}
-					const Bool ARROW=false;
-					const Bool DIAMOND=true;
-					const Int RED = 0x0000FF; // red in BGR.
-					const Int BLUE = 0xFF7f00; // bright blue.
-					Int color = RED;
-					if (pTrig->isWaterArea()) {
-						color = BLUE;
-					}
-					if (count&1) {
-						updateVB(m_vertexBufferTile1, color, ARROW, DIAMOND);
-						Renderer::Set_Vertex_Buffer(m_vertexBufferTile1);
-					} else {
-						updateVB(m_vertexBufferTile2, color, ARROW, DIAMOND);
-						Renderer::Set_Vertex_Buffer(m_vertexBufferTile2);
-					}
-					count++;
-
-					Vector3 vec(loc.x, loc.y, loc.z);
-					Matrix3D tm = Transform;
-					tm.Set_Translation(vec);
-
-					int polyCount = NUM_TRI;
-					if (!pointSelected) {
-						polyCount -= NUM_ARROW_TRI+NUM_SELECT_TRI;
-					}
-
-					Renderer::Set_Index_Buffer(m_indexBuffer,0);
-					Renderer::Set_Transform(RenderTransform_World,tm);
-					Renderer::Draw_Triangles(	0,polyCount, 0,	(m_numTriangles*3));
-				}
-				Renderer::Set_Transform(RenderTransform_World,Transform);
-				Renderer::Set_Vertex_Buffer(m_vertexBufferTile1);
-				updatePolygonVB(pTrig, polySelected, polySelected && PolygonTool::isSelectedOpen());
- 				Renderer::Set_Vertex_Buffer(m_vertexFeedback);
-				if (m_feedbackIndexCount>0) {
-					Renderer::Set_Index_Buffer(m_indexFeedback,0);
-					Renderer::Draw_Triangles(	0, m_feedbackIndexCount/3, 0,	m_feedbackVertexCount);
-				}
-			}
-			Renderer::Set_Index_Buffer(m_indexBuffer,0);
-		}
-	}
-#endif
 
 
  	if (BuildListTool::isActive()) for (i=0; i<TheSidesList->getNumSides(); i++) {
@@ -4192,13 +4117,6 @@ if (_skip_drawobject_render) {
 
 		if (!overlayPath.isEmpty()) {
 			if (isPng) {
-#if !defined(BUILD_WITH_D3D9)
-				// The resize interpolation is baked in at decode time, so picking
-				// the D3DX filter from the current setting (1=nearest -> POINT,
-				// else LINEAR for both the resize and the mip chain).
-				DWORD d3dxFilter = (m_tracingOverlayFilter == 1)
-					? D3DX_FILTER_POINT : D3DX_FILTER_LINEAR;
-#endif
 
 				// (Re)load the PNG when the resolved path OR the filter changes.
 				if (m_tracingOverlayTexture == NULL ||
@@ -4208,7 +4126,6 @@ if (_skip_drawobject_render) {
 					m_tracingOverlayLoadedPath.clear();
 					m_tracingOverlayLoadedFilter = -1;
 
-#if defined(BUILD_WITH_D3D9)
 					// No D3DX on the D3D9 backend: decode with stb_image and build the mip
 					// chain ourselves (nearest or box filtered, mirroring the D3DX choice).
 					TextureClass *pngTex = WBPngTexture_Load(overlayPath.str(), m_tracingOverlayFilter == 1);
@@ -4217,27 +4134,6 @@ if (_skip_drawobject_render) {
 						m_tracingOverlayLoadedPath = overlayPath;
 						m_tracingOverlayLoadedFilter = m_tracingOverlayFilter;
 					}
-#else
-					IDirect3DTexture8 *d3dTex = NULL;
-					HRESULT hr = D3DXCreateTextureFromFileExA(
-						DX8Wrapper::_Get_D3D_Device8(),
-						overlayPath.str(),
-						D3DX_DEFAULT, D3DX_DEFAULT,
-						D3DX_DEFAULT,					// full mip chain
-						0,
-						D3DFMT_A8R8G8B8,			// force a format that carries alpha
-						D3DPOOL_MANAGED,
-						d3dxFilter, d3dxFilter,
-						0, NULL, NULL,
-						&d3dTex);
-					if (SUCCEEDED(hr) && d3dTex != NULL) {
-						m_tracingOverlayTexture = new TextureClass(d3dTex);
-						m_tracingOverlayLoadedPath = overlayPath;
-						m_tracingOverlayLoadedFilter = m_tracingOverlayFilter;
-						// TextureClass AddRefs the D3D texture; drop our extra ref.
-						d3dTex->Release();
-					}
-#endif
 				}
 				overlayTex = m_tracingOverlayTexture;
 			} else {

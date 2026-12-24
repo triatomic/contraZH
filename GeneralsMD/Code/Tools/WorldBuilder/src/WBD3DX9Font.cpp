@@ -19,8 +19,6 @@
 #include "StdAfx.h"
 #include "WBD3DX9Font.h"
 
-#if defined(BUILD_WITH_D3D9)
-
 typedef HRESULT (WINAPI *D3DXCreateFontAType)(IDirect3DDevice9 *device, INT height, UINT width,
 	UINT weight, UINT mipLevels, BOOL italic, DWORD charSet, DWORD outputPrecision, DWORD quality,
 	DWORD pitchAndFamily, LPCSTR faceName, ID3DXFont **font);
@@ -97,5 +95,3 @@ ID3DXSprite *WBD3DX9CreateSprite(IDirect3DDevice9 *device)
 	}
 	return sprite;
 }
-
-#endif // BUILD_WITH_D3D9

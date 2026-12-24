@@ -242,7 +242,6 @@ Bool W3DPlanarMirrorManager::isAvailable()
 // Loaded on first use, once the device can say whether it runs them. Both variants need ps_2_a.
 Bool W3DPlanarMirrorManager::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -281,9 +280,6 @@ Bool W3DPlanarMirrorManager::loadShaders()
 		}
 	}
 	return m_overlayShader != 0 && m_refractShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DPlanarMirrorManager::beginScenePass(Bool fresh)
@@ -384,7 +380,6 @@ Bool W3DPlanarMirrorManager::takeSceneCopy()
 
 Bool W3DPlanarMirrorManager::ensureTargets(UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_mirrors[0] != nullptr)
 	{
 		D3DSURFACE_DESC desc;
@@ -420,11 +415,6 @@ Bool W3DPlanarMirrorManager::ensureTargets(UnsignedInt width, UnsignedInt height
 	}
 	VramTrackerClass::Set_Label(m_depth, "planar mirror depth");
 	return TRUE;
-#else
-	(void)width;
-	(void)height;
-	return FALSE;
-#endif
 }
 
 void W3DPlanarMirrorManager::releaseTargets()
@@ -438,7 +428,7 @@ void W3DPlanarMirrorManager::releaseTargets()
 
 void W3DPlanarMirrorManager::renderReflections(CameraClass *camera)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	m_planeCount = 0;
 
 	// The coming main scene notes its mirrors afresh.
@@ -542,7 +532,7 @@ void W3DPlanarMirrorManager::renderReflections(CameraClass *camera)
 
 void W3DPlanarMirrorManager::renderPlane(CameraClass *camera, Int plane, const Sighting &sighting, UnsignedInt width, UnsignedInt height)
 {
-#if defined(BUILD_WITH_D3D9) && RTS_ZEROHOUR
+#if RTS_ZEROHOUR
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *surface = nullptr;
 	if (FAILED(m_mirrors[plane]->GetSurfaceLevel(0, &surface)))
@@ -594,7 +584,6 @@ void W3DPlanarMirrorManager::renderPlane(CameraClass *camera, Int plane, const S
 // The flag is c8's w: an adding mesh for the refraction, a mesh drawn with alpha for glass.
 void W3DPlanarMirrorManager::bindShading(const PlanarMirrorShaderTuning *own, DWORD shader, Bool refract, Bool flag)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (own != nullptr)
 	{
 		own->resolve(m_tuning);
@@ -718,12 +707,6 @@ void W3DPlanarMirrorManager::bindShading(const PlanarMirrorShaderTuning *own, DW
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_ALPHATESTENABLE, FALSE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, FALSE);
 	DX8Wrapper::Set_Pixel_Shader(shader);
-#else
-	(void)own;
-	(void)shader;
-	(void)refract;
-	(void)flag;
-#endif
 }
 
 // A texture without a normal map leaves the mirror unbent.
@@ -815,7 +798,6 @@ void W3DPlanarMirrorManager::endOverlay()
 // The draw keeps its depth test and writes.
 Bool W3DPlanarMirrorManager::beginTranslucent(const ShaderClass &shader, const void *effectData)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_sceneArmed || !isAvailable())
 	{
 		return FALSE;
@@ -848,11 +830,6 @@ Bool W3DPlanarMirrorManager::beginTranslucent(const ShaderClass &shader, const v
 	}
 	bindNormalMap(texture);
 	return TRUE;
-#else
-	(void)shader;
-	(void)effectData;
-	return FALSE;
-#endif
 }
 
 void W3DPlanarMirrorManager::endTranslucent()

@@ -29,7 +29,6 @@ public:
 	static void Set_Enabled(bool enabled) { Enabled = enabled; }
 	static bool Is_Enabled();
 
-#if defined(BUILD_WITH_D3D9)
 	// Returns a device that owns the given one, which must be created with D3DCREATE_MULTITHREADED.
 	static IDirect3DDevice9Ex * Wrap_Device(IDirect3DDevice9Ex * device);
 
@@ -42,7 +41,6 @@ public:
 
 	// The bound depth surface without a reference, or null if it is not known.
 	static IDirect3DSurface9 * Peek_Depth_Surface();
-#endif
 
 	// Waits for the texture uploads recorded so far, before their system memory source is written again.
 	static void Wait_For_Uploads();
@@ -54,7 +52,5 @@ private:
 	static bool Enabled;
 };
 
-#if defined(BUILD_WITH_D3D9)
 // Writes the first rows of a dynamic texture in order with the recorded calls, and leaves the rest of it undefined. The data has no gaps between rows.
 bool Update_Dynamic_Texture(IDirect3DTexture9 * texture, const void * data, unsigned row_size, unsigned rows);
-#endif

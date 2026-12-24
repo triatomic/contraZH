@@ -41,8 +41,6 @@ bool DX8VertexShadingClass::Has_Point_Light(LightEnvironmentClass * environment)
 	return false;
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 DWORD DX8VertexShadingClass::Get_Device_Render_State(D3DRENDERSTATETYPE state)
 {
 	return DX8Wrapper::Get_Device_Render_State(state);
@@ -296,5 +294,3 @@ void DX8VertexShadingClass::Get_Material_Constants(PassType pass, VertexMaterial
 	constants[CONSTANT_STAGE_SOURCE].Set(1.0f, 0.0f, 0.0f, 0.0f);
 	constants[CONSTANT_STAGE_SOURCE + 1].Set(1.0f - second_source, second_source, 0.0f, 0.0f);
 }
-
-#endif

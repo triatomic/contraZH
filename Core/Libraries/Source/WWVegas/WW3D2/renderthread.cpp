@@ -29,8 +29,6 @@ bool RenderThreadClass::Is_Enabled()
 	return Enabled && (value == nullptr || atoi(value) != 0) && std::thread::hardware_concurrency() >= 4;
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 #include <atomic>
 #include <mutex>
 #include <string.h>
@@ -1099,15 +1097,3 @@ bool Update_Dynamic_Texture(IDirect3DTexture9 * texture, const void * data, unsi
 	}, data, row_size * rows);
 	return true;
 }
-
-#else
-
-void RenderThreadClass::Wait_For_Uploads()
-{
-}
-
-void RenderThreadClass::Wait_Before_Input()
-{
-}
-
-#endif

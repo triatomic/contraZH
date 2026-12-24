@@ -47,7 +47,7 @@
 #include "dx8compat.h"
 #include "formconv.h"
 #include "statistics.h"
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 #include "pointgr.h"
 #endif
 #include <WWDebug/wwprofile.h>
@@ -116,8 +116,6 @@ static unsigned DEFAULT_SORTING_VERTEX_COUNT = 32768;	// count must be less than
 // CONTRA_BLENDSORT: 0 sorts every triangle, 1 batches additive and merges state, 2 sorts rigid meshes per object.
 enum { BLENDSORT_OFF = 0, BLENDSORT_BATCH = 1, BLENDSORT_FULL = 2 };
 
-#if defined(BUILD_WITH_D3D9)
-
 static int Get_Blend_Sort_Mode()
 {
 	const char *value = getenv("CONTRA_BLENDSORT");
@@ -125,12 +123,6 @@ static int Get_Blend_Sort_Mode()
 }
 
 static const int BlendSortMode = Get_Blend_Sort_Mode();
-
-#else
-
-static const int BlendSortMode = BLENDSORT_OFF;
-
-#endif
 
 static const bool BlendBatching = BlendSortMode >= BLENDSORT_BATCH;
 
@@ -253,7 +245,7 @@ public:
 	unsigned short polygon_count;			// Polygon count to process (3 indices = one polygon)
 	unsigned short min_vertex_index;		// First index used in the vb
 	unsigned short vertex_count;			// Number of vertices used in vb
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	std::vector<BillboardInstance> billboards;
 #endif
 };
@@ -319,7 +311,7 @@ static void Draw_Object_Node(SortingNodeStruct* state)
 {
 	DX8Wrapper::Set_Render_State(state->sorting_state);
 	const bool soft = Begin_Soft(state);
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	if (!state->billboards.empty())
 	{
 		PointGroupClass::Draw_Billboards(&state->billboards[0], state->billboards.size(), false);
@@ -412,7 +404,7 @@ static bool Same_Render_State(const RenderStateStruct& a, const RenderStateStruc
 
 static bool Same_Node_State(const SortingNodeStruct* a, const SortingNodeStruct* b, int first_texture=0)
 {
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	if (a->billboards.empty() != b->billboards.empty())
 	{
 		return false;
@@ -600,7 +592,7 @@ void SortingRendererClass::Insert_Triangles(
 
 void Release_Refs(SortingNodeStruct* state)
 {
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	state->billboards.clear();
 #endif
 	int i;
@@ -652,7 +644,7 @@ void SortingRendererClass::Insert_To_Sorting_Pool(SortingNodeStruct* state)
 	overlapping_node_count++;
 }
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 
 void SortingRendererClass::Insert_Billboards(const BillboardInstance *instances, unsigned count)
 {
@@ -744,7 +736,7 @@ static void Apply_Render_State(RenderStateStruct& render_state)
 
 // ----------------------------------------------------------------------------
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 
 // ----------------------------------------------------------------------------
 //
@@ -812,7 +804,7 @@ static void Draw_Pool_Run(SortingNodeStruct* state, unsigned start_index, unsign
 		}
 	}
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	if (!state->billboards.empty())
 	{
 		if (Draw_Pool_Sprites(sorted, polygon_count, sorted_end))
@@ -865,7 +857,7 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 		unsigned vertex_array_offset=0;
 		for (unsigned node_id=first_node;node_id<end_node;++node_id) {
 			SortingNodeStruct* state=overlapping_nodes[node_id];
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 			if (!state->billboards.empty())
 			{
 				for (unsigned i = 0; i < state->polygon_count; ++i)
@@ -994,7 +986,7 @@ void SortingRendererClass::Flush_Pool_Batch(unsigned first_node,unsigned end_nod
 
 		Renderer::Apply_Render_State_Changes();
 
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 		Reset_Pool_Sprites();
 #endif
 

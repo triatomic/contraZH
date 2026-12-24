@@ -148,11 +148,7 @@ extern "C" int WBQtObject_GetRenderParticles(void);
 // #include "CUndoable.h"
 
 
-#if defined(BUILD_WITH_D3D9)
 #include "WBD3DX9Font.h"
-#else
-#include <d3dx8.h>
-#endif
 #include "WBPerf.h"
 
 #include <Utility/algorithm_adapter.h>
@@ -746,11 +742,9 @@ WbView3d::WbView3d() :
 	// a _DEBUG build leaves it as 0xcdcdcdcd and the first createLabelFont() call
 	// dereferences that bogus pointer -> access violation.
 	m3DFont = NULL;
-#if defined(BUILD_WITH_D3D9)
 	m_labelSprite = NULL;
 	m_labelSpriteOpen = false;
 	m_labelLayer = NULL;
-#endif
 #ifdef RTS_HAS_QT
 	m_deviceResetFailed = false;
 #endif
@@ -767,11 +761,9 @@ WbView3d::WbView3d() :
 	m_textAntialias = ::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "TextAntialias", 1) != 0;
 	m_labelAnchorMode = ::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "LabelAnchorMode", 0);
 	m_labelRenderer = ::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "LabelRenderer", 0);
-#if defined(BUILD_WITH_D3D9)
 	if (m_labelRenderer == 1) {
 		m_labelRenderer = 2;	// GDI text on the window never shows under the D3D9 flip model
 	}
-#endif
 	m_labelCull = ::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "LabelCull", 0);
 	m_fpsCap = ::AfxGetApp()->GetProfileInt(MAIN_FRAME_SECTION, "FpsCap", 60);
 	m_fpsCapTimerSet = false;
@@ -5174,13 +5166,8 @@ Bool WbView3d::renderTopView(Int size, UnsignedByte *bgra)
 		LPDIRECT3DDEVICE8 dev = DX8Wrapper::_Get_D3D_Device8();
 		D3DSURFACE_DESC desc;
 		rt->GetDesc(&desc);
-#if defined(BUILD_WITH_D3D9)
 		ok = SUCCEEDED(dev->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM, &copy, nullptr))
 			&& SUCCEEDED(dev->GetRenderTargetData(rt, copy));
-#else
-		ok = SUCCEEDED(dev->CreateImageSurface(desc.Width, desc.Height, desc.Format, &copy))
-			&& SUCCEEDED(dev->CopyRects(rt, nullptr, 0, copy, nullptr));
-#endif
 		D3DLOCKED_RECT lrect;
 		if (ok && SUCCEEDED(copy->LockRect(&lrect, nullptr, D3DLOCK_READONLY)))
 		{
@@ -5249,27 +5236,15 @@ Bool WbView3d::presentTopView(Int size, void *window, const Real area[4])
 	{
 		D3DSURFACE_DESC desc;
 		back->GetDesc(&desc);
-#if defined(BUILD_WITH_D3D9)
 		LPDIRECT3DDEVICE8 dev = DX8Wrapper::_Get_D3D_Device8();
 		dev->ColorFill(back, NULL, D3DCOLOR_XRGB(0, 0, 0));
-#else
-		const D3DCOLOR black = D3DCOLOR_XRGB(0, 0, 0);
-		const RECT pixel = { 0, 0, 1, 1 };
-		ok = SUCCEEDED(D3DXLoadSurfaceFromMemory(back, NULL, NULL, &black, D3DFMT_A8R8G8B8,
-			sizeof(black), NULL, &pixel, D3DX_FILTER_POINT, 0));
-#endif
 		RECT dst;
 		dst.left = (LONG)(area[0] * desc.Width);
 		dst.top = (LONG)(area[1] * desc.Height);
 		dst.right = (LONG)(area[2] * desc.Width + 0.5f);
 		dst.bottom = (LONG)(area[3] * desc.Height + 0.5f);
-#if defined(BUILD_WITH_D3D9)
 		ok = SUCCEEDED(dev->StretchRect(rt, NULL, back, &dst, D3DTEXF_LINEAR))
 			&& SUCCEEDED(s.swapChain->Present(NULL, NULL, NULL, NULL, 0));
-#else
-		ok = ok && SUCCEEDED(D3DXLoadSurfaceFromSurface(back, NULL, &dst, rt, NULL, NULL, D3DX_FILTER_LINEAR, 0))
-			&& SUCCEEDED(s.swapChain->Present(NULL, NULL, NULL, NULL));
-#endif
 		if (!ok)
 		{
 			m_topViewError = "couldn't show the frame in the preview";
@@ -5359,7 +5334,6 @@ Bool WbView3d::captureTopView(Int size, const TopViewCapture &capture, Bool abov
 	return ok;
 }
 
-#if defined(BUILD_WITH_D3D9)
 // Full-target quad sampling the label layer 1:1, shifted by (dx, dy) pixels.
 static void drawLabelLayerQuad(IDirect3DDevice8 *dev, Int w, Int h, Real dx, Real dy)
 {
@@ -5516,7 +5490,6 @@ Bool WbView3d::drawLabelsLayered()
 	DX8Wrapper::Invalidate_Cached_Render_States();
 	return drawn;
 }
-#endif
 
 // ----------------------------------------------------------------------------
 // Draws a one-pixel rectangle outline into the D3D frame as pre-transformed lines.
@@ -5563,7 +5536,6 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 	IDirect3DBaseTexture8 *oldTex = NULL;
 	dev->GetTexture(0, &oldTex);
 
-#if defined(BUILD_WITH_D3D9)
 	// A bound shader pair would ignore the pre-transformed vertices; draw fixed-function.
 	IDirect3DVertexShader9 *oldVS = NULL;
 	IDirect3DPixelShader9 *oldPS = NULL;
@@ -5571,11 +5543,6 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 	dev->GetPixelShader(&oldPS);
 	DX8Wrapper::Bind_Vertex_Shader(NULL);
 	dev->SetPixelShader(NULL);
-#else
-	DWORD oldPS = 0;
-	dev->GetPixelShader(&oldPS);
-	dev->SetPixelShader(0);
-#endif
 
 	dev->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
 	dev->SetRenderState(D3DRS_ZENABLE,          D3DZB_FALSE);
@@ -5595,7 +5562,6 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 	DX8_SET_FVF(dev, D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
 	dev->DrawPrimitiveUP(D3DPT_LINESTRIP, 4, verts, sizeof(TLVertex));
 
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::Bind_Vertex_Shader(oldVS);
 	dev->SetPixelShader(oldPS);
 	if (oldVS) {
@@ -5604,9 +5570,6 @@ static void drawFrameRect2D(IDirect3DDevice8 *dev, const RECT &box, UnsignedInt 
 	if (oldPS) {
 		oldPS->Release();
 	}
-#else
-	dev->SetPixelShader(oldPS);
-#endif
 
 	dev->SetTexture(0, oldTex);
 	if (oldTex) {
@@ -5898,7 +5861,6 @@ void WbView3d::render()
 			drawLabels(NULL);
 			m_fontAtlas.end();
 		} else if (m3DFont && m_labelRenderer == 0) {
-#if defined(BUILD_WITH_D3D9)
 			// D3DX9 flushes every DrawText that has no sprite; a shared sprite batches
 			// the whole emit into one flush at End(), which is what the 11 ms was.
 			const Bool savedShadow = m_textShadow;
@@ -5918,13 +5880,6 @@ void WbView3d::render()
 				}
 				m_textShadow = savedShadow;
 			}
-#else
-			// D3D8 has no label layer, so an outline shows as the per-string shadow.
-			const Bool savedShadow = m_textShadow;
-			m_textShadow = savedShadow || m_textOutline;
-			drawLabels(NULL);
-			m_textShadow = savedShadow;
-#endif
 		}
 		if (WBPerf::isEnabled()) {
 			WBPerf::addSection("labels", WBPerf::nowMs() - labelsStart);
@@ -6493,15 +6448,6 @@ void WbView3d::OnPaint()
 	// (the next flip wipes it) -- accepted trade-off. Old (D3DX) mode draws labels
 	// inside the frame in render(), so we must NOT also draw them here. The D3D9
 	// flip model never shows GDI on the window, so that build has no GDI mode.
-#if !defined(BUILD_WITH_D3D9)
-	if (m_labelRenderer == 1) {
-		// GDI has no outline pass, so an outline shows as the shadow.
-		const Bool savedShadow = m_textShadow;
-		m_textShadow = savedShadow || m_textOutline;
-		drawLabels(ps.hdc);
-		m_textShadow = savedShadow;
-	}
-#endif
 	::EndPaint(m_hWnd, &ps);
 #ifndef RTS_HAS_QT
 	// The legacy timer skips unchanged frames to keep GDI labels from flickering.
@@ -9420,11 +9366,7 @@ static void updateFxItem(CCmdUI* pCmdUI, Bool checked, Bool available)
 
 static Bool fxD3D9Available()
 {
-#if defined(BUILD_WITH_D3D9)
 	return true;
-#else
-	return false;
-#endif
 }
 
 void WbView3d::loadFxShaderSettings()
@@ -9767,34 +9709,23 @@ void WbView3d::createLabelFont()
 	logFont.lfPitchAndFamily = DEFAULT_PITCH;
 	strcpy(logFont.lfFaceName, "Arial");
 
-#if defined(BUILD_WITH_D3D9)
 	m3DFont = WBD3DX9CreateFont(pDev, logFont);
 	if (m3DFont != NULL) {
 		((ID3DXFont*)m3DFont)->PreloadCharacters(32, 126);	// rasterize the ASCII glyphs now, not on first use
 		m_labelSprite = WBD3DX9CreateSprite(pDev);
 	}
-#else
-	HFONT hFont = CreateFontIndirect(&logFont);
-	if (hFont) {
-		D3DXCreateFont(pDev, hFont, &m3DFont);
-		DeleteObject(hFont);
-	}
-#endif
 
 	// Also (re)build the glyph atlas for the Atlas renderer mode, matching the
 	// D3DX font above (Arial 20, regular) so the modes look comparable. Honors
 	// the same antialias toggle.
 	m_fontAtlas.build("Arial", 20, false, m_textAntialias ? true : false, m_textOutline ? true : false);
-#if defined(BUILD_WITH_D3D9)
 	// Without the d3dx9 DLL the HUD text draws from its own atlas, whose per-frame
 	// mini batches never disturb the label batch that reissue() replays.
 	m_hudAtlas.build("Arial", 20, false, m_textAntialias ? true : false);
-#endif
 }
 
 void WbView3d::releaseD3DXFont()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_labelSprite != NULL) {
 		m_labelSprite->Release();
 		m_labelSprite = NULL;
@@ -9804,7 +9735,6 @@ void WbView3d::releaseD3DXFont()
 		m_labelLayer->Release();
 		m_labelLayer = NULL;
 	}
-#endif
 	if (m3DFont) {
 		((ID3DXFont*)m3DFont)->Release();
 	}
@@ -9813,11 +9743,7 @@ void WbView3d::releaseD3DXFont()
 
 Bool WbView3d::hasFrameFont() const
 {
-#if defined(BUILD_WITH_D3D9)
 	return m3DFont != NULL || m_hudAtlas.isValid();
-#else
-	return m3DFont != NULL;
-#endif
 }
 
 // In-frame text for the HUD and ruler: the D3DX font, or on D3D9 without the d3dx9
@@ -9828,7 +9754,6 @@ void WbView3d::fontDrawText(const char *str, Int len, const RECT *rct, DWORD fla
 	if (str == NULL || len <= 0 || rct == NULL) {
 		return;
 	}
-#if defined(BUILD_WITH_D3D9)
 	if (m3DFont != NULL) {
 		ID3DXSprite *sprite = m_labelSpriteOpen ? m_labelSprite : NULL;
 		((ID3DXFont*)m3DFont)->DrawTextA(sprite, str, len, (RECT*)rct, flags, color);
@@ -9854,11 +9779,6 @@ void WbView3d::fontDrawText(const char *str, Int len, const RECT *rct, DWORD fla
 		}
 	}
 	m_hudAtlas.end();
-#else
-	if (m3DFont != NULL) {
-		((ID3DXFont*)m3DFont)->DrawText(str, len, (RECT*)rct, flags, color);
-	}
-#endif
 }
 
 void WbView3d::OnTextAntialias()
@@ -9926,23 +9846,13 @@ void WbView3d::OnUpdateTextRendererOld(CCmdUI* pCmdUI)
 
 void WbView3d::OnTextRendererNew()
 {
-#if defined(BUILD_WITH_D3D9)
 	OnTextRendererAtlas();
-#else
-	m_labelRenderer = 1;
-	::AfxGetApp()->WriteProfileInt(MAIN_FRAME_SECTION, "LabelRenderer", 1);
-	Invalidate();
-#endif
 }
 
 void WbView3d::OnUpdateTextRendererNew(CCmdUI* pCmdUI)
 {
-#if defined(BUILD_WITH_D3D9)
 	pCmdUI->Enable(FALSE);
 	pCmdUI->SetCheck(0);
-#else
-	pCmdUI->SetCheck(m_labelRenderer == 1);
-#endif
 }
 
 void WbView3d::OnTextRendererAtlas()

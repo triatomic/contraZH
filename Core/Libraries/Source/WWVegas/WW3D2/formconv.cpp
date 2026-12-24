@@ -39,10 +39,8 @@
 #include "dx8wrapper.h"
 #include "dx8caps.h"
 #include "bitmaphandler.h"
-#if defined(BUILD_WITH_D3D9)
 #include <map>
 #include <string>
-#endif
 
 D3DFORMAT WW3DFormatToD3DFormatConversionArray[] = {
 	D3DFMT_UNKNOWN,
@@ -232,7 +230,6 @@ void Init_D3D_To_WW3_Conversion()
 	D3DFormatToWW3DZFormatConversionArray[D3DFMT_D24X4S4]=WW3D_ZFORMAT_D24X4S4;
 };
 
-#if defined(BUILD_WITH_D3D9)
 unsigned Surface_Size(const D3DSURFACE_DESC& desc)
 {
 	// Block compressed formats round up to whole 4x4 blocks
@@ -256,7 +253,6 @@ unsigned Surface_Size(const D3DSURFACE_DESC& desc)
 	}
 	return desc.Width*desc.Height*Get_Bytes_Per_Pixel(format);
 }
-#endif
 
 void Invert_D3DMATRIX(D3DMATRIX& out, float* det_out, const D3DMATRIX& m)
 {
@@ -370,7 +366,6 @@ const char* Get_D3D_Error_Name(unsigned res)
 	case D3DERR_INVALIDDEVICE:					return "D3DERR_INVALIDDEVICE";
 	case D3DERR_INVALIDCALL:					return "D3DERR_INVALIDCALL";
 	case D3DERR_DRIVERINVALIDCALL:				return "D3DERR_DRIVERINVALIDCALL";
-#if defined(BUILD_WITH_D3D9)
 	case D3DERR_DEVICEHUNG:						return "D3DERR_DEVICEHUNG";
 	case D3DERR_DEVICEREMOVED:					return "D3DERR_DEVICEREMOVED";
 	case D3DERR_WASSTILLDRAWING:				return "D3DERR_WASSTILLDRAWING";
@@ -379,7 +374,6 @@ const char* Get_D3D_Error_Name(unsigned res)
 	case D3DERR_CANNOTPROTECTCONTENT:			return "D3DERR_CANNOTPROTECTCONTENT";
 	case D3DERR_UNSUPPORTEDCRYPTO:				return "D3DERR_UNSUPPORTEDCRYPTO";
 	case D3DERR_PRESENT_STATISTICS_DISJOINT:	return "D3DERR_PRESENT_STATISTICS_DISJOINT";
-#endif
 	case E_OUTOFMEMORY:							return "E_OUTOFMEMORY";
 	case E_INVALIDARG:							return "E_INVALIDARG";
 	case E_FAIL:								return "E_FAIL";
@@ -871,8 +865,6 @@ HRESULT Load_Surface_From_Surface(
 	return D3D_OK;
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 // D3D9 shader objects behind the DWORD handles the engine still passes around.
 struct D3D9ShaderEntry
 {
@@ -1185,5 +1177,3 @@ HRESULT Create_D3D9_Declaration_From_D3D8(const DWORD* d3d8_declaration, IDirect
 
 	return DX8Wrapper::_Get_D3D_Device8()->CreateVertexDeclaration(elements, out);
 }
-
-#endif

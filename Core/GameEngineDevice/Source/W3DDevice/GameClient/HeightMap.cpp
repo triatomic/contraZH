@@ -2435,7 +2435,7 @@ void HeightMapRenderObjClass::Render(RenderInfoClass & rinfo)
  		W3DShaderManager::setTexture(W3DShaderManager::TERRAIN_NORMAL_TEXTURE,
  			(ShaderClass::Is_Backface_Culling_Inverted() || !W3DShaderManager::wantsTerrainNormalAtlas()) ? nullptr : m_map->getTerrainNormalTexture());
 		W3DShaderManager::setTexture(W3DShaderManager::TERRAIN_HEIGHT_TEXTURE, Height_Blend_Texture(m_map));
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 		W3DShaderManager::setTexture(W3DShaderManager::TERRAIN_EMISSIVE_TEXTURE,
 			ShaderClass::Is_Backface_Culling_Inverted() ? nullptr : m_map->getTerrainEmissiveTexture());
 		W3DShaderManager::setTerrainEmissiveScale(m_map->getTerrainEmissiveScale());
@@ -2934,7 +2934,7 @@ void HeightMapRenderObjClass::renderExtraBlendTiles()
 			W3DShaderManager::setTexture(1,cloudMapTexture());	//cloud
 			W3DShaderManager::setTexture(2,m_stageThreeTexture);	//noise/lightmap
 			W3DShaderManager::setTexture(W3DShaderManager::TERRAIN_HEIGHT_TEXTURE, Height_Blend_Texture(m_map));
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 			W3DShaderManager::setTexture(W3DShaderManager::TERRAIN_EMISSIVE_TEXTURE,
 				ShaderClass::Is_Backface_Culling_Inverted() ? nullptr : m_map->getTerrainEmissiveTexture());
 			W3DShaderManager::setTerrainEmissiveScale(m_map->getTerrainEmissiveScale());

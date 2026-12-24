@@ -28,15 +28,9 @@
 class RenderObjClass;
 
 // D3D9 moved the filter states to the sampler and split the FVF from the vertex shader
-#if defined(BUILD_WITH_D3D9)
 #define VIEW_GET_FILTER(dev, state, out)		(dev)->GetSamplerState (0, D3DSAMP_##state, out)
 #define VIEW_SET_FILTER(dev, state, value)	(dev)->SetSamplerState (0, D3DSAMP_##state, value)
 #define VIEW_GET_FVF(dev, out)					(dev)->GetFVF (out)
-#else
-#define VIEW_GET_FILTER(dev, state, out)		(dev)->GetTextureStageState (0, D3DTSS_##state, out)
-#define VIEW_SET_FILTER(dev, state, value)	(dev)->SetTextureStageState (0, D3DTSS_##state, value)
-#define VIEW_GET_FVF(dev, out)					(dev)->GetVertexShader (out)
-#endif
 
 // 3ds Max style cube at the top right of a viewport. A click on a face, edge or
 // corner turns the camera to that side, and a drag on the cube orbits.

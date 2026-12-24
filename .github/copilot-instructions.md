@@ -14,7 +14,7 @@ This is the **GeneralsGameCode** project - a community-driven effort to fix and 
 ### Key Components
 - **Core/GameEngine/**: Base game engine with GameClient/GameLogic separation
 - **Core/Libraries/**: Internal libraries including WWVegas graphics framework
-- **Core/GameEngineDevice/**: Platform-specific rendering (DirectX 8)
+- **Core/GameEngineDevice/**: Platform-specific rendering (Direct3D 9)
 - **Core/Tools/**: Development tools (W3DView, texture compression, etc.)
 - **Dependencies/**: External dependencies (MaxSDK for VC6, utilities)
 
@@ -110,7 +110,7 @@ Core/
 - **vcpkg** (optional): zlib, ffmpeg for enhanced builds
 
 ### Platform-Specific
-- **Windows**: DirectX 8, Miles Sound System, Bink Video
+- **Windows**: Direct3D 9, Miles Sound System, Bink Video
 - **Registry detection**: Automatic game install path detection from EA registry keys
 
 ## Tools and Utilities

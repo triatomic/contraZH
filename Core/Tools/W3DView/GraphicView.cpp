@@ -138,12 +138,8 @@ static void Render_Name_Labels (CGraphicView *view, CameraClass *camera,
 	}
 
 	IDirect3DTexture8 *tex = nullptr;
-#if defined(BUILD_WITH_D3D9)
 	// D3D9Ex has no managed pool, and a dynamic texture locks in the default one
 	HRESULT texResult = dev->CreateTexture (viewW, viewH, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &tex, nullptr);
-#else
-	HRESULT texResult = dev->CreateTexture (viewW, viewH, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &tex);
-#endif
 	if (SUCCEEDED (texResult) && tex != nullptr) {
 		D3DLOCKED_RECT lr;
 		if (SUCCEEDED (tex->LockRect (0, &lr, nullptr, 0))) {

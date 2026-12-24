@@ -64,7 +64,6 @@ static Real BuiltBrightness = 0.0f;
 
 static TextureClass *Build_Ground_Noise(Real strength, Real tint, Real brightness)
 {
-#if defined(BUILD_WITH_D3D9)
 	std::vector<UnsignedInt> pixels(NOISE_SIZE * NOISE_SIZE, 0);
 	std::vector<Real> field(NOISE_SIZE * NOISE_SIZE);
 
@@ -85,12 +84,6 @@ static TextureClass *Build_Ground_Noise(Real strength, Real tint, Real brightnes
 	}
 
 	return W3DNoiseTexture::createTexture(&pixels[0], NOISE_SIZE);
-#else
-	(void)strength;
-	(void)tint;
-	(void)brightness;
-	return nullptr;
-#endif
 }
 
 TextureClass *W3DGroundNoise::getTexture()
@@ -118,7 +111,6 @@ TextureClass *W3DGroundNoise::getTexture()
 
 TextureClass *W3DGroundNoise::getWhiteTexture()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (WhiteTexture == nullptr)
 	{
 		IDirect3DTexture8 *texture = DX8Wrapper::_Create_DX8_Texture(1, 1, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
@@ -139,7 +131,6 @@ TextureClass *W3DGroundNoise::getWhiteTexture()
 		DX8Wrapper::_Upload_Lockable_Texture(texture);
 		WhiteTexture = W3DNoiseTexture::wrapTexture(texture);
 	}
-#endif
 	return WhiteTexture;
 }
 

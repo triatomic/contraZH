@@ -1528,7 +1528,7 @@ void W3DShaderManager::setTerrainEmissiveScale(Real scale)
 
 static Real Bind_Terrain_Emissive(Bool terrain)
 {
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 	TextureClass *atlas = terrain ? W3DShaderManager::getShaderTexture(W3DShaderManager::TERRAIN_EMISSIVE_TEXTURE) : nullptr;
 	const Bool enabled = atlas != nullptr && atlas->Peek_D3D_Texture() != nullptr && EmissiveIntensity > 0.0f;
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
@@ -1689,15 +1689,12 @@ static Bool RoadHeightBlendTiles = FALSE;
 
 static void Unbind_Height_Atlas()
 {
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::_Get_D3D_Device8()->SetTexture(HEIGHT_ATLAS_SAMPLER, nullptr);
-#endif
 }
 
 // Binds the heights or nothing and returns their constants; a sharpness under 1 would spill the blend into unblended cells.
 static Vector4 Bind_Height_Blend(TextureClass *heights)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	if (heights == nullptr || heights->Peek_D3D_Texture() == nullptr)
 	{
@@ -1713,10 +1710,6 @@ static Vector4 Bind_Height_Blend(TextureClass *heights)
 	device->SetSamplerState(HEIGHT_ATLAS_SAMPLER, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
 	return Vector4(4.0f * max(TheGlobalData->m_terrainHeightBlendStrength, 0.0f),
 		max(TheGlobalData->m_terrainHeightBlendSharpness, 1.0f), 0.5f, 0.0f);
-#else
-	(void)heights;
-	return Vector4(0.0f, 1.0f, 0.5f, 0.0f);
-#endif
 }
 
 // The lights of the object whose specular pass is installed.
@@ -1744,7 +1737,6 @@ static Int Get_Pixel_Light_Mode()
 // Whether any lit shader carries its lights-only twin.
 static Bool LightsDebugAvailable = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 struct AdditionalLightShaders
 {
 	AdditionalLightShaders() : normal(nullptr), debug(nullptr) {}
@@ -1822,7 +1814,6 @@ static std::vector<PixelLightRect> PixelLightRects;
 static UnsignedInt PixelLightRectGeneration = 1;
 static D3DVIEWPORT9 PixelLightRectViewport;
 static D3DMATRIX PixelLightRectWorldToClip;
-#endif
 
 // DynamicLightsDebug draws every lightable surface through its lit shader, so unlit ground and objects go black too.
 static Bool Get_Lights_Debug()
@@ -1847,7 +1838,6 @@ static Bool Get_Lights_Debug_Path(const char *path, char *debugPath, size_t size
 	return TRUE;
 }
 
-#if defined(BUILD_WITH_D3D9)
 // Hangs a lit shader's lights-only twin on its handle, which binds it while the debug view is on.
 static void Attach_Lights_Debug_Twin(const char *path, DWORD handle)
 {
@@ -1870,17 +1860,14 @@ static void Attach_Lights_Debug_Twin(const char *path, DWORD handle)
 		RENDER_LOG(("LoadAndCreateD3DShader: could not create %s", debugPath));
 	}
 }
-#endif
 
 // Switches the lit shaders to their twins or back as the frame starts, and rebinds whatever was bound.
 static void Update_Lights_Debug()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (Set_D3D9_Debug_Pixel_Shaders(Get_Lights_Debug() != FALSE))
 	{
 		DX8Wrapper::Set_Pixel_Shader(0);
 	}
-#endif
 }
 
 // Packs the given lights, or the first count without indices, as pointlights.hlsli reads them in a shader
@@ -1918,7 +1905,6 @@ static Int Pack_Pixel_Lights(Vector4 *constants, Int slots, const Int *indices, 
 	return slots * 2 + (slots + 3) / 4;
 }
 
-#if defined(BUILD_WITH_D3D9)
 static bool Pixel_Light_Screen_Rect(const W3DShaderManager::PixelLight &light, const D3DMATRIX &transform,
 	const D3DVIEWPORT9 &viewport, RECT &rectangle)
 {
@@ -2096,21 +2082,17 @@ static bool Draw_Additional_Light_Pass(unsigned pass)
 	device->SetPixelShaderConstantF(AdditionalLightRegister, &constants[0].X, registers);
 	return true;
 }
-#endif
 
-#if defined(BUILD_WITH_D3D9)
 static bool Pixel_Light_Nearer_First(Int a, Int b)
 {
 	const UnsignedInt keyA = (a >= 0 && a < (Int)PixelLightOrder.size()) ? PixelLightOrder[a] : 0xffffffff;
 	const UnsignedInt keyB = (b >= 0 && b < (Int)PixelLightOrder.size()) ? PixelLightOrder[b] : 0xffffffff;
 	return keyA < keyB;
 }
-#endif
 
 // The first slots lights are the base pass's, and each extra pass takes extraSlots from extraRegister on.
 static void Set_Additional_Pixel_Lights(DWORD shader, const Int *indices, Int count, Int slots, Int extraSlots, Int extraRegister, const D3DMATRIX *view)
 {
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::Set_Additional_Pass_Callback(nullptr);
 	Bool enabled = FALSE;
 #if defined(RTS_ZEROHOUR)
@@ -2138,7 +2120,6 @@ static void Set_Additional_Pixel_Lights(DWORD shader, const Int *indices, Int co
 		AdditionalLightView = *view;
 	}
 	DX8Wrapper::Set_Additional_Pass_Callback(Draw_Additional_Light_Pass);
-#endif
 }
 
 // Every ground shader reads its world-space lights from c5.
@@ -2225,16 +2206,13 @@ static void Set_Terrain_Sun(Int reg)
 
 static void Unbind_Glint_Maps()
 {
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::_Get_D3D_Device8()->SetTexture(GLINT_NORMAL_SAMPLER, nullptr);
 	DX8Wrapper::_Get_D3D_Device8()->SetTexture(GLINT_MATERIAL_SAMPLER, nullptr);
-#endif
 }
 
 // Past the fixed-function stages, the maps only a pixel shader reads.
 static void Bind_Glint_Map(DWORD sampler, TextureClass *map, D3DTEXTUREFILTERTYPE filter)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	device->SetTexture(sampler, map->Peek_D3D_Texture());
 	device->SetSamplerState(sampler, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
@@ -2242,18 +2220,12 @@ static void Bind_Glint_Map(DWORD sampler, TextureClass *map, D3DTEXTUREFILTERTYP
 	device->SetSamplerState(sampler, D3DSAMP_MINFILTER, filter);
 	device->SetSamplerState(sampler, D3DSAMP_MAGFILTER, filter);
 	device->SetSamplerState(sampler, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-#else
-	(void)sampler;
-	(void)map;
-	(void)filter;
-#endif
 }
 
 // Every ground shader with the world position reads the sun and the glint's constants, so they go up even when
 // off, with no strength and a gloss of at least 1, as Glint needs. The terrain's materials scale both.
 static void Bind_Terrain_Glint(Int sunRegister, Bool on, Bool materials)
 {
-#if defined(BUILD_WITH_D3D9)
 	Set_Terrain_Sun(sunRegister);
 
 	D3DMATRIX view;
@@ -2283,11 +2255,6 @@ static void Bind_Terrain_Glint(Int sunRegister, Bool on, Bool materials)
 	{
 		Bind_Glint_Map(GLINT_MATERIAL_SAMPLER, TerrainGlintMaterials, D3DTEXF_POINT);
 	}
-#else
-	(void)sunRegister;
-	(void)on;
-	(void)materials;
-#endif
 }
 
 static void Release_Ground_Variants(DWORD shaders[2][3])
@@ -2304,8 +2271,6 @@ static void Release_Ground_Variants(DWORD shaders[2][3])
 		}
 	}
 }
-
-#if defined(BUILD_WITH_D3D9)
 
 // Loads a ground shader's variants, such as roadglint, by shadow and noise count, and says whether all of them loaded.
 static Bool Load_Ground_Variants(const char *variant, Bool shadowMap, Bool packed, DWORD shaders[2][3])
@@ -3544,8 +3509,6 @@ static Int Size_Light_Group(MeshClass * const *meshes, Int count, std::vector<In
 	return taken;
 }
 
-#endif	// BUILD_WITH_D3D9
-
 ///Adds the specular pass to one mesh, with that mesh's own texture on stage 0.
 class W3DSpecularMaterialPassClass : public MaterialPassClass
 {
@@ -3596,16 +3559,11 @@ public:
 	{
 		DX8TextureCategoryClass *category = renderer->Get_Texture_Category();
 		TextureClass *texture = (category != nullptr) ? category->Peek_Texture(0) : nullptr;
-#if defined(BUILD_WITH_D3D9)
 		specularShader.setTexture(texture, renderer->Get_Mesh_Model_Class(), mesh != nullptr ? &mesh->Get_Bounding_Box() : nullptr,
 			mesh == nullptr || !mesh->Is_Emission_Disabled(), category != nullptr ? (VertexMaterialClass *)category->Peek_Material() : nullptr,
 			m_lights.perMesh ? &Mesh_Lights(mesh) : nullptr);
-#else
-		DX8Wrapper::Set_Texture(0, texture);
-#endif
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// Copies sharing the pass draw together under every light reaching any of them, as Size_Light_Group splits them.
 	virtual int Install_Instance_Materials(DX8PolygonRendererClass *renderer, MeshClass * const *meshes, int count) const override
 	{
@@ -3634,7 +3592,6 @@ public:
 	{
 		return m_lights.perMesh && specularShader.isClustered();
 	}
-#endif
 
 private:
 
@@ -3685,9 +3642,7 @@ void W3DShaderManager::setPixelLights(const PixelLight *lights, Int count)
 	PixelLightCount = count;
 	PixelLights.resize(count);
 	PixelLightGeneration++;
-#if defined(BUILD_WITH_D3D9)
 	PixelLightRectGeneration++;
-#endif
 	Real minX = 0.0f;
 	Real minY = 0.0f;
 	for (Int i = 0; i < PixelLightCount; i++)
@@ -3999,30 +3954,18 @@ void W3DShaderManager::setTerrainGlintMaps(TextureClass *normals, const Vector4 
 
 Bool W3DShaderManager::supportsPixelShader2a()
 {
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	return caps != nullptr && Supports_Pixel_Shader_2_a(caps);
-#else
-	return FALSE;
-#endif
 }
 
 TextureClass *W3DShaderManager::findNormalMap(TextureClass *texture)
 {
-#if defined(BUILD_WITH_D3D9)
 	return (texture != nullptr) ? Find_Normal_Map(texture) : nullptr;
-#else
-	return nullptr;
-#endif
 }
 
 TextureClass *W3DShaderManager::findEmissiveMap(TextureClass *texture)
 {
-#if defined(BUILD_WITH_D3D9)
 	return texture != nullptr ? Find_Emissive_Map(texture) : nullptr;
-#else
-	return nullptr;
-#endif
 }
 
 Int W3DShaderManager::takeTerrainBumpCount()
@@ -4077,7 +4020,7 @@ MaterialPassClass *W3DShaderManager::getSpecularPass(const Int *lights, Int ligh
 
 	// The lit shaders have no constants left for the receiver's work.
 	receivesShadow = FALSE;
-#if defined(RTS_ZEROHOUR) && defined(BUILD_WITH_D3D9)
+#if defined(RTS_ZEROHOUR)
 	// Every light reaching an object draws, so each mesh can pick its own at draw time.
 	if (TheGlobalData->m_usePathTracing)
 	{
@@ -4095,7 +4038,6 @@ MaterialPassClass *W3DShaderManager::getSpecularPass(const Int *lights, Int ligh
 
 Bool W3DShaderManager::canSpecularReceiveShadow()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!SpecularReceiveLoaded || TheW3DShadowMap == nullptr)
 	{
 		return FALSE;
@@ -4104,9 +4046,6 @@ Bool W3DShaderManager::canSpecularReceiveShadow()
 	const Vector4 color = TheW3DShadowMap->getReceiverColor();
 	const Real tolerance = 0.5f / 255.0f;
 	return fabs(color.X - color.Y) <= tolerance && fabs(color.Y - color.Z) <= tolerance;
-#else
-	return FALSE;
-#endif
 }
 
 const MaterialPassClass *W3DShaderManager::getSpecularPassKey()
@@ -4116,20 +4055,12 @@ const MaterialPassClass *W3DShaderManager::getSpecularPassKey()
 
 void W3DShaderManager::setSpecularTexture(TextureClass *texture)
 {
-#if defined(BUILD_WITH_D3D9)
 	specularShader.setTexture(texture);
-#else
-	DX8Wrapper::Set_Texture(0, texture);
-#endif
 }
 
 void W3DShaderManager::setSpecularBumpHeight(Real height)
 {
-#if defined(BUILD_WITH_D3D9)
 	specularShader.setBumpHeight(height);
-#else
-	(void)height;
-#endif
 }
 
 /*===========================================================================================*/
@@ -4713,7 +4644,6 @@ static void Load_Shadow_Receiver_Shaders(const char *const files[3][2], DWORD sh
 		shaders[i]=0;
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	if (TheW3DShadowMap == nullptr || !TheW3DShadowMap->isAvailable())
 	{
 		return;
@@ -4735,9 +4665,6 @@ static void Load_Shadow_Receiver_Shaders(const char *const files[3][2], DWORD sh
 			return;
 		}
 	}
-#else
-	(void)files;
-#endif
 }
 
 void TerrainShaderPixelShader::initShadowReceiver()
@@ -4784,7 +4711,6 @@ void TerrainShaderPixelShader::initBump()
 	m_bumpStage = -1;
 	TerrainBumpSupported = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps == nullptr || !Supports_Pixel_Shader_2_a(caps))
 	{
@@ -4821,7 +4747,6 @@ void TerrainShaderPixelShader::initBump()
 			TerrainBumpSupported = TRUE;
 		}
 	}
-#endif
 }
 
 // World position is camera space taken back through the view, because the terrain has no world transform.
@@ -4880,7 +4805,6 @@ void TerrainShaderPixelShader::initGlint()
 	m_glintStage = -1;
 	TerrainGlintLoaded = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps == nullptr || !Supports_Pixel_Shader_2_a(caps) || !Get_Terrain_Glint_Allowed())
 	{
@@ -4891,7 +4815,6 @@ void TerrainShaderPixelShader::initGlint()
 	const Bool shadowMap = (m_dwShadowPixelShader[0] != 0 && TheW3DShadowMap != nullptr);
 	const Bool packed = shadowMap && TheW3DShadowMap->getDepthMode() == W3DShadowMap::DEPTH_MODE_PACKED;
 	TerrainGlintLoaded = Load_Ground_Variants("terrainglint", shadowMap, packed, m_dwGlintPixelShader);
-#endif
 }
 
 // Expects the shadow map and bump already bound, since the stage after them is this one's. The variants
@@ -4931,7 +4854,6 @@ void TerrainShaderPixelShader::initPixelLights()
 	m_lightStage = -1;
 	TerrainPixelLightsLoaded = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps == nullptr || !Supports_Pixel_Shader_2_a(caps) || Get_Pixel_Light_Mode() < PIXEL_LIGHTS_TERRAIN)
 	{
@@ -4963,7 +4885,6 @@ void TerrainShaderPixelShader::initPixelLights()
 		}
 	}
 	TerrainPixelLightsLoaded = complete;
-#endif
 }
 
 // Expects the shadow map, bump and glint already bound, since the stages after them are this one's. Each
@@ -5005,7 +4926,6 @@ void TerrainShaderPixelShader::initSeabed()
 	m_seabedStage = -1;
 	TerrainSeabedLoaded = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps == nullptr || !Supports_Pixel_Shader_2_a(caps))
 	{
@@ -5040,13 +4960,11 @@ void TerrainShaderPixelShader::initSeabed()
 		}
 	}
 	TerrainSeabedLoaded = complete;
-#endif
 }
 
 // Expects the shadow map, bump and glint already bound. Draws with standing water then take these variants in setDrawTerrain.
 void TerrainShaderPixelShader::setSeabed(Int noiseCount, Bool shadowed, Bool bumped, Bool positioned, DWORD unlit)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!TerrainSeabedLoaded || SeabedClassMap == nullptr || SeabedWaterMask == nullptr || SeabedPainted == nullptr ||
 		SeabedClassMap->Peek_D3D_Texture() == nullptr || SeabedWaterMask->Peek_D3D_Texture() == nullptr ||
 		SeabedPainted->Peek_D3D_Texture() == nullptr)
@@ -5103,13 +5021,6 @@ void TerrainShaderPixelShader::setSeabed(Int noiseCount, Bool shadowed, Bool bum
 	DrawGroundShader = unlit;
 	DrawSeabedUnlitShader = seabedUnlit;
 	DrawSeabedLitShader = m_dwSeabedPixelShader[1][bumped ? 1 : 0][shadowed ? 1 : 0][noiseCount];
-#else
-	(void)noiseCount;
-	(void)shadowed;
-	(void)bumped;
-	(void)positioned;
-	(void)unlit;
-#endif
 }
 
 Int TerrainShaderPixelShader::init()
@@ -5152,7 +5063,6 @@ Int TerrainShaderPixelShader::init()
 
 			// Every terrain draw takes one of these or a variant with more, so the height blend reaches them all.
 			TerrainHeightBlendLoaded = FALSE;
-#if defined(BUILD_WITH_D3D9)
 			static const char *const plainFiles[3] =
 			{
 				"shaders\\terrainnoshadow.pso", "shaders\\terrainnoisenoshadow.pso", "shaders\\terrainnoise2noshadow.pso"
@@ -5166,14 +5076,13 @@ Int TerrainShaderPixelShader::init()
 					TerrainHeightBlendLoaded = FALSE;
 				}
 			}
-#endif
 
 			initShadowReceiver();
 			initBump();
 			initPixelLights();
 			initSeabed();
 			initGlint();
-#if defined(BUILD_WITH_D3D9) && defined(RTS_ZEROHOUR)
+#if defined(RTS_ZEROHOUR)
 			if (Supports_Pixel_Shader_2_a(DX8Wrapper::Get_Current_Caps()))
 			{
 				W3DShaderManager::LoadAndCreateD3DShader("shaders\\terrainemissive.pso", nullptr, 0, false, &m_dwEmissivePixelShader[0]);
@@ -5203,7 +5112,6 @@ Bool W3DShaderManager::setTerrainEmissive()
 
 Bool TerrainShaderPixelShader::setEmissive()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_dwEmissivePixelShader[0] == 0 || ShaderClass::Is_Backface_Culling_Inverted())
 	{
 		return FALSE;
@@ -5245,9 +5153,6 @@ Bool TerrainShaderPixelShader::setEmissive()
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_ONE);
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_ONE);
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 #endif
 
@@ -5589,11 +5494,7 @@ static Bool bindCloudTexture(Int stage, D3DMATRIX &cameraToCloud)
 
 Bool W3DShaderManager::bindCloudMap(Int stage, D3DMATRIX &cameraToCloud)
 {
-#if defined(BUILD_WITH_D3D9)
 	return UnitCloudsEnabled && bindCloudTexture(stage, cameraToCloud);
-#else
-	return FALSE;
-#endif
 }
 
 // Projects the terrain's cloud map onto a fixed-function receiver, the way the terrain samples it.
@@ -5739,7 +5640,6 @@ void RoadShaderPixelShader::initPixelLights()
 	m_lightStage = -1;
 	RoadPixelLightsLoaded = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	static const char *const noiseNames[3] = { "", "noise", "noise2" };
 
 	// The ground noise draws through these too, so they load on any device that runs them.
@@ -5780,7 +5680,6 @@ void RoadShaderPixelShader::initPixelLights()
 		}
 	}
 	RoadPixelLightsLoaded = complete;
-#endif
 }
 
 void RoadShaderPixelShader::initGlint()
@@ -5794,7 +5693,6 @@ void RoadShaderPixelShader::initGlint()
 	}
 	RoadGlintLoaded = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps == nullptr || !Supports_Pixel_Shader_2_a(caps) || !Get_Terrain_Glint_Allowed())
 	{
@@ -5805,7 +5703,6 @@ void RoadShaderPixelShader::initGlint()
 	const Bool shadowMap = (m_dwShadowPixelShader[0] != 0 && TheW3DShadowMap != nullptr);
 	const Bool packed = shadowMap && TheW3DShadowMap->getDepthMode() == W3DShadowMap::DEPTH_MODE_PACKED;
 	RoadGlintLoaded = Load_Ground_Variants("roadglint", shadowMap, packed, m_dwGlintPixelShader);
-#endif
 }
 
 void RoadShaderPixelShader::initBump()
@@ -5824,7 +5721,6 @@ void RoadShaderPixelShader::initBump()
 	RoadBumpLoaded = FALSE;
 	RoadDerivedLoaded = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps == nullptr || !Supports_Pixel_Shader_2_a(caps))
 	{
@@ -5838,7 +5734,6 @@ void RoadShaderPixelShader::initBump()
 		(!RoadPixelLightsLoaded || Load_Ground_Variants("roadlitbump", shadowMap, packed, m_dwLitBumpPixelShader));
 	RoadDerivedLoaded = Load_Ground_Variants("roadderived", shadowMap, packed, m_dwDerivedPixelShader) &&
 		(!RoadPixelLightsLoaded || Load_Ground_Variants("roadlitderived", shadowMap, packed, m_dwLitDerivedPixelShader));
-#endif
 }
 
 // Sets up the shaders that receive the shadow map, add the point lights or the glint, or all three. Each
@@ -6398,7 +6293,6 @@ void RoadShader2Stage::reset()
 /** List of all custom shader lists - each list in this list contains variations of the same
 	shader to allow it to work on different hardware configurations.
 */
-#if defined(BUILD_WITH_D3D9)
 static DWORD InstancedMainShader = 0;	///<main scene meshes and their passes drawn in groups; the scene draws without it.
 static DWORD SkinnedMainShader = 0;	///<main scene skins and their passes deformed on the GPU; the scene draws without it.
 static DWORD WorldPositionMainShader = 0;	///<instancemain3.vso, for GPU lighting's passes
@@ -6406,7 +6300,6 @@ static DWORD SpikeVertexShader = 0;	///<CONTRA_DEPTHSPIKE's pass vertex shader; 
 static DWORD SpikePixelShader = 0;
 #if defined(RTS_ZEROHOUR)
 static DWORD ParticleBillboardShader = 0;
-#endif
 #endif
 
 W3DShaderInterface **MasterShaderList[]=
@@ -6417,12 +6310,10 @@ W3DShaderInterface **MasterShaderList[]=
 	MaskShaderList,
 	CloudShaderList,
 	FlatTerrainShaderList,
-#if defined(BUILD_WITH_D3D9)
 	ShadowDepthShaderList,
 	ShadowMultiplyShaderList,
 	SpecularShaderList,
 	PointLightPassShaderList,
-#endif
 	nullptr
 };
 
@@ -6533,7 +6424,6 @@ void W3DShaderManager::init()
 				break;	//found a working shader
 		}
 	}
-#if defined(BUILD_WITH_D3D9)
 	if (SUCCEEDED(Load_Vertex_Shading_Shader("shaders\\instancemain.vso", &InstancedMainShader)))
 	{
 		DX8InstancingClass::Set_Main_Shader(Peek_D3D9_Vertex_Shader(InstancedMainShader));
@@ -6597,7 +6487,6 @@ void W3DShaderManager::init()
 		PointGroupClass::Set_Billboard_Shader(Peek_D3D9_Vertex_Shader(ParticleBillboardShader));
 	}
 #endif
-#endif
 
 	W3DFilterInterface **filters;
 
@@ -6619,7 +6508,6 @@ void W3DShaderManager::init()
 //=============================================================================
 void W3DShaderManager::shutdown()
 {
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::Set_Additional_Pass_Callback(nullptr);
 	for (std::map<DWORD, AdditionalLightShaders>::iterator it = AdditionalShaders.begin(); it != AdditionalShaders.end(); ++it)
 	{
@@ -6629,7 +6517,6 @@ void W3DShaderManager::shutdown()
 		SAFE_RELEASE(it->second.debug);
 	}
 	AdditionalShaders.clear();
-#endif
 	SAFE_RELEASE(m_newRenderSurface);
 	SAFE_RELEASE(m_renderTexture);
 	SAFE_RELEASE(m_oldRenderSurface);
@@ -6662,7 +6549,6 @@ void W3DShaderManager::shutdown()
 	W3DGroundNoise::releaseResources();
 	W3DSlopeMap::releaseResources();
 
-#if defined(BUILD_WITH_D3D9)
 #if defined(RTS_ZEROHOUR)
 	PointGroupClass::Set_Billboard_Shader(nullptr);
 	if (ParticleBillboardShader != 0)
@@ -6701,7 +6587,6 @@ void W3DShaderManager::shutdown()
 		DX8_DELETE_VERTEX_SHADER(DX8Wrapper::_Get_D3D_Device8(), SkinnedMainShader);
 		SkinnedMainShader = 0;
 	}
-#endif
 }
 
 //=============================================================================
@@ -6935,7 +6820,6 @@ IDirect3DTexture8 *W3DShaderManager::getRenderTexture()
 
 Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *area, Bool mipmapped)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8 *target = nullptr;
 	if (FAILED(device->GetRenderTarget(0, &target)))
@@ -6984,17 +6868,10 @@ Bool W3DShaderManager::copyRenderTarget(IDirect3DTexture8 *&copy, const RECT *ar
 	}
 	target->Release();
 	return copied;
-#else
-	(void)copy;
-	(void)area;
-	(void)mipmapped;
-	return FALSE;
-#endif
 }
 
 Bool W3DShaderManager::acquireTargets(Int count, UnsignedInt width, UnsignedInt height, IDirect3DTexture8 **textures, IDirect3DSurface8 **surfaces)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (textures[0] != nullptr)
 	{
 		D3DSURFACE_DESC desc;
@@ -7018,14 +6895,6 @@ Bool W3DShaderManager::acquireTargets(Int count, UnsignedInt width, UnsignedInt 
 		VramTrackerClass::Set_Label(textures[i], "screen effect");
 	}
 	return TRUE;
-#else
-	(void)count;
-	(void)width;
-	(void)height;
-	(void)textures;
-	(void)surfaces;
-	return FALSE;
-#endif
 }
 
 void W3DShaderManager::releaseTargets(Int count, IDirect3DTexture8 **textures, IDirect3DSurface8 **surfaces)
@@ -7093,21 +6962,17 @@ void W3DShaderManager::drawClipQuad(const Vector4 &clipToTarget, DWORD vertexSha
 
 	DX8Wrapper::Set_Vertex_Buffer(vbAccess);
 	DX8Wrapper::Set_Index_Buffer(ibAccess, 0);
-#if defined(BUILD_WITH_D3D9)
 	if (vertexShader != 0)
 	{
 		// Applying the buffers unbinds any vertex shader, so it goes in after them.
 		DX8Wrapper::Apply_Render_State_Changes();
 		DX8Wrapper::Bind_Vertex_Shader(Peek_D3D9_Vertex_Shader(vertexShader));
 	}
-#endif
 	DX8Wrapper::Draw_Triangles(0, 2, 0, 4);
-#if defined(BUILD_WITH_D3D9)
 	if (vertexShader != 0)
 	{
 		DX8Wrapper::Bind_Vertex_Shader(nullptr);
 	}
-#endif
 }
 
 enum GraphicsVenderID CPP_11(: Int)
@@ -7275,7 +7140,6 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(const char* strFilePath, const 
 
 		do
 		{
-#if defined(BUILD_WITH_D3D9)
 			// D3D9 separates the declaration from the shader and hands back COM objects,
 			// so both go into the table the DWORD handle indexes.
 			if (ShaderType) // SHADERTYPE_VERTEX
@@ -7321,18 +7185,7 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(const char* strFilePath, const 
 					}
 				}
 			}
-#else
-			if (ShaderType) // SHADERTYPE_VERTEX
-			{
-				hr = DX8Wrapper::_Get_D3D_Device8()->CreateVertexShader(pDeclaration, pShader, pHandle, Usage);
-			}
-			else // SHADERTYPE_PIXEL
-			{
-				hr = DX8Wrapper::_Get_D3D_Device8()->CreatePixelShader(pShader, pHandle);
-			}
-#endif
 
-#if defined(BUILD_WITH_D3D9)
 			if (FAILED(hr) && pFileData != nullptr && Find_Embedded_Shader(strFilePath, pData, dwSize))
 			{
 				HeapFree(GetProcessHeap(), 0, pFileData);
@@ -7341,7 +7194,6 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(const char* strFilePath, const 
 				RENDER_LOG(("LoadAndCreateD3DShader: rejected file %s, hr=0x%08X, retrying the embedded copy", strFilePath, hr));
 				continue;
 			}
-#endif
 			break;
 		} while (true);
 
@@ -7809,7 +7661,6 @@ void FlatTerrainShaderPixelShader::initPixelLights()
 	m_lightStage = -1;
 	FlatPixelLightsLoaded = FALSE;
 
-#if defined(BUILD_WITH_D3D9)
 	const DX8Caps *caps = DX8Wrapper::Get_Current_Caps();
 	if (caps == nullptr || !Supports_Pixel_Shader_2_a(caps) || Get_Pixel_Light_Mode() < PIXEL_LIGHTS_TERRAIN)
 	{
@@ -7829,7 +7680,6 @@ void FlatTerrainShaderPixelShader::initPixelLights()
 		}
 	}
 	FlatPixelLightsLoaded = complete;
-#endif
 }
 
 Int FlatTerrainShaderPixelShader::init()

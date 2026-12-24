@@ -75,8 +75,6 @@ static Bool Reaches_Grid(const W3DShaderManager::PixelLight &light)
 	return !light.terrainOnly && light.outerRadius > 0.0f;
 }
 
-#if defined(BUILD_WITH_D3D9)
-
 static IDirect3DTexture8 *LightTexture = nullptr;
 static IDirect3DTexture8 *CellTexture = nullptr;
 static IDirect3DTexture8 *IndexTexture = nullptr;
@@ -102,8 +100,6 @@ static Bool Ensure_Texture(IDirect3DTexture8 *&texture, Int &rows, Int needed, I
 	}
 	return TRUE;
 }
-
-#endif
 
 W3DGpuLights::W3DGpuLights()
 	: m_lightCount(0),
@@ -131,7 +127,6 @@ W3DGpuLights::~W3DGpuLights()
 
 void W3DGpuLights::ReleaseResources()
 {
-#if defined(BUILD_WITH_D3D9)
 	SAFE_RELEASE(LightTexture);
 	SAFE_RELEASE(CellTexture);
 	SAFE_RELEASE(IndexTexture);
@@ -142,7 +137,6 @@ void W3DGpuLights::ReleaseResources()
 		DX8_DELETE_VERTEX_SHADER(device, m_debugVertexShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_debugPixelShader);
 	}
-#endif
 	m_debugVertexShader = 0;
 	m_debugPixelShader = 0;
 	m_lightRows = 0;
@@ -155,7 +149,6 @@ void W3DGpuLights::ReleaseResources()
 // Loaded on first use, once the device can say whether it runs shader model 3.
 Bool W3DGpuLights::loadResources()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -185,14 +178,10 @@ Bool W3DGpuLights::loadResources()
 		}
 	}
 	return !m_failed;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DGpuLights::update()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_uploaded = FALSE;
 	Bool quality = FALSE;
 #if defined(RTS_ZEROHOUR)
@@ -223,7 +212,6 @@ void W3DGpuLights::update()
 		m_frames = 0;
 		m_buildSeconds = 0.0;
 	}
-#endif
 }
 
 Int W3DGpuLights::column(Real x) const
@@ -336,7 +324,6 @@ void W3DGpuLights::buildGrid()
 
 Bool W3DGpuLights::upload()
 {
-#if defined(BUILD_WITH_D3D9)
 	const Int lightRows = max((m_lightCount + LIGHTS_PER_ROW - 1) / LIGHTS_PER_ROW, 1);
 	const Int indexRows = max(((Int)m_cellIndexes.size() + INDEXES_PER_ROW - 1) / INDEXES_PER_ROW, 1);
 	Int cellRows = (CellTexture != nullptr) ? MAX_GRID_SIDE : 0;
@@ -394,15 +381,11 @@ Bool W3DGpuLights::upload()
 	texels.assign(m_cellIndexes.begin(), m_cellIndexes.end());
 	texels.resize(indexRows * INDEXES_PER_ROW, 0.0f);
 	return Update_Dynamic_Texture(IndexTexture, &texels[0], INDEXES_PER_ROW * sizeof(float), indexRows);
-#else
-	return FALSE;
-#endif
 }
 
 // Logs how full the cells run, and checks against every light at sample points that no cell misses a light reaching them.
 void W3DGpuLights::logCells()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_gridWidth == 0)
 	{
 		RENDER_LOG(("GPU lights: %d lights, none reach objects", m_lightCount));
@@ -469,7 +452,6 @@ void W3DGpuLights::logCells()
 		m_lightCount, m_gridWidth, m_gridHeight, m_cell, (Int)m_cellIndexes.size(), used, most,
 		(used > 0) ? (double)m_cellIndexes.size() / used : 0.0, over, (Int)MAX_CELL_LIGHTS,
 		samples, missed, dropped, m_buildSeconds * 1000.0 / max(m_frames, 1)));
-#endif
 }
 
 void W3DGpuLights::gridConstants(Vector4 *constants) const
@@ -482,7 +464,6 @@ void W3DGpuLights::gridConstants(Vector4 *constants) const
 
 Bool W3DGpuLights::bindLights(Int firstStage, Int constantRegister)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_uploaded)
 	{
 		return FALSE;
@@ -505,29 +486,19 @@ Bool W3DGpuLights::bindLights(Int firstStage, Int constantRegister)
 	gridConstants(constants);
 	DX8Wrapper::Set_Pixel_Shader_Constant(constantRegister, constants, 4);
 	return TRUE;
-#else
-	(void)firstStage;
-	(void)constantRegister;
-	return FALSE;
-#endif
 }
 
 void W3DGpuLights::unbindLights(Int firstStage)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	for (Int i = 0; i < 3; i++)
 	{
 		device->SetTexture((DWORD)(firstStage + i), nullptr);
 	}
-#else
-	(void)firstStage;
-#endif
 }
 
 void W3DGpuLights::renderDebug(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (GpuLightsMode < 2 || !m_uploaded || m_debugVertexShader == 0 || m_debugPixelShader == 0 || depthTexture == nullptr)
 	{
@@ -652,7 +623,4 @@ void W3DGpuLights::renderDebug(RenderInfoClass &rinfo)
 	ShaderClass::Invalidate();
 	rinfo.Camera.Apply();
 	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
 }

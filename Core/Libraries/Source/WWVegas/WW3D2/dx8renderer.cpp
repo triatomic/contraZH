@@ -2862,14 +2862,12 @@ void DX8TextureCategoryClass::Render_Bloom()
 		DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_COLORARG2, D3DTA_TFACTOR);
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// Under full coverage a vertex shader may have laid the depth this fixed-function replay tests against, a few units off.
 	const float depthBias = DX8InstancingClass::Is_Full_Coverage() ? -BLOOM_REPLAY_DEPTH_BIAS : 0.0f;
 	if (depthBias != 0.0f)
 	{
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_DEPTHBIAS, *(const DWORD *)&depthBias);
 	}
-#endif
 
 	while (bloom_task_head != nullptr)
 	{
@@ -2879,12 +2877,10 @@ void DX8TextureCategoryClass::Render_Bloom()
 		delete prt;
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	if (depthBias != 0.0f)
 	{
 		DX8Wrapper::Set_DX8_Render_State(D3DRS_DEPTHBIAS, 0);
 	}
-#endif
 
 	if (glow)
 	{

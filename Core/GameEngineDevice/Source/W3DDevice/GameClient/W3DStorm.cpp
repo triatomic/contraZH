@@ -263,7 +263,6 @@ void W3DStormManager::applyWind(const Coord3D &pos, Real flutter, Coord2D &tilt)
 	}
 }
 
-#if defined(BUILD_WITH_D3D9)
 // Vertex texture fetch support varies by format even on shader model 3 cards.
 static Bool Supports_Vertex_Texture(D3DFORMAT format)
 {
@@ -284,12 +283,10 @@ static Bool Supports_Vertex_Texture(D3DFORMAT format)
 	d3d->Release();
 	return supported;
 }
-#endif
 
 // Loaded on first use, once the device can say whether it runs them.
 Bool W3DStormManager::loadShaders()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!m_loaded)
 	{
 		m_loaded = TRUE;
@@ -323,9 +320,6 @@ Bool W3DStormManager::loadShaders()
 		}
 	}
 	return m_hazeVertexShader != 0 && m_hazePixelShader != 0 && m_grainVertexShader != 0 && m_grainPixelShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 static UnsignedInt Hash_Lattice(Int x, Int y, Int seed)
@@ -362,7 +356,6 @@ static Real Value_Noise(Int x, Int y, Int cells, Int seed)
 // Unrelated noise fields in red, green and blue, four octaves each, so the haze billows at every size.
 void W3DStormManager::createNoise()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_noise = DX8Wrapper::_Create_DX8_Texture(NOISE_SIZE, NOISE_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
 	if (m_noise == nullptr)
 	{
@@ -405,13 +398,11 @@ void W3DStormManager::createNoise()
 
 	lockable->UnlockRect(0);
 	DX8Wrapper::_Upload_Lockable_Texture(m_noise);
-#endif
 }
 
 // Each grain is a quad of four vertices that share a seed. The shader places them from the seed and the time.
 Bool W3DStormManager::createGrains()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_grainVertices = NEW_REF(DX8VertexBufferClass, (DX8_FVF_XYZUV2, (unsigned short)(GRAINS_PER_DRAW * 4)));
 	m_grainIndices = NEW_REF(DX8IndexBufferClass, ((unsigned short)(GRAINS_PER_DRAW * 6)));
 
@@ -451,12 +442,8 @@ Bool W3DStormManager::createGrains()
 		}
 	}
 	return TRUE;
-#else
-	return FALSE;
-#endif
 }
 
-#if defined(BUILD_WITH_D3D9)
 // What one storm needs for both of its draws this frame.
 struct StormDraw
 {
@@ -548,11 +535,9 @@ static void Set_Stage(IDirect3DDevice8 *device, Int stage, IDirect3DBaseTexture8
 	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAGFILTER, filter);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
 }
-#endif
 
 void W3DStormManager::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!update() || !loadShaders())
 	{
 		return;
@@ -908,5 +893,4 @@ void W3DStormManager::render(RenderInfoClass &rinfo)
 
 	// Blend, cull, fog and the depth states are ShaderClass state, so the next shader set restores them.
 	ShaderClass::Invalidate();
-#endif
 }

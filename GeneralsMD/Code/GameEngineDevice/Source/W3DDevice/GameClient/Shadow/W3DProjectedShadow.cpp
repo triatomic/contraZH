@@ -129,7 +129,6 @@ static const Real FOOTPRINT_DOT_RADIUS = 0.6f;
 static const Real FOOTPRINT_DOT_SPACING = 4.0f;	//world units between dot centres
 static const Real FOOTPRINT_NO_RING = -10000.0f;	//a radius no pixel reaches, for a ring the decal lacks
 
-#if defined(BUILD_WITH_D3D9)
 static DWORD footprintShader = 0;
 static DWORD footprintRingShader = 0;
 static DWORD markerOverWaterShader = 0;
@@ -154,12 +153,10 @@ static void releaseDecalShaders()
 	markerOverWaterShader = 0;
 	decalShadersLoaded = FALSE;
 }
-#endif
 
 // Whether the decal pixel shaders are ready, loading them on first use.
 static Bool canDrawShaderDecals()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!decalShadersLoaded)
 	{
 		if (!W3DShaderManager::supportsPixelShader2a() ||
@@ -172,9 +169,6 @@ static Bool canDrawShaderDecals()
 		decalShadersLoaded = TRUE;
 	}
 	return footprintShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 
@@ -383,14 +377,11 @@ void W3DProjectedShadowManager::ReleaseResources()
 	shadowDecalIndexBufferD3D=nullptr;
 	shadowDecalVertexBufferD3D=nullptr;
 	SAFE_RELEASE(m_sceneCopy);
-#if defined(BUILD_WITH_D3D9)
 	releaseDecalShaders();
-#endif
 }
 
 void W3DProjectedShadowManager::applyFootprintShader(const W3DProjectedShadow *shadow)
 {
-#if defined(BUILD_WITH_D3D9)
 	const UnsignedInt now = timeGetTime();
 	const Real turn = (Real)(now % FOOTPRINT_SWEEP_TIME) / (Real)FOOTPRINT_SWEEP_TIME * 2.0f * PI;
 	const Real pulse = (Real)(now % FOOTPRINT_PULSE_TIME) / (Real)FOOTPRINT_PULSE_TIME * 2.0f * PI;
@@ -420,12 +411,10 @@ void W3DProjectedShadowManager::applyFootprintShader(const W3DProjectedShadow *s
 
 	DX8Wrapper::Set_Pixel_Shader(shadow->m_footprintRing ? footprintRingShader : footprintShader);
 	DX8Wrapper::Set_Pixel_Shader_Constant(0, constants, 6);
-#endif
 }
 
 void W3DProjectedShadowManager::applyMarkerShader()
 {
-#if defined(BUILD_WITH_D3D9)
 	D3DSURFACE_DESC copyDesc;
 	m_sceneCopy->GetLevelDesc(0, &copyDesc);
 	const Vector4 screenMap = W3DShaderManager::getClipToTargetMapping((Real)copyDesc.Width, (Real)copyDesc.Height);
@@ -446,17 +435,14 @@ void W3DProjectedShadowManager::applyMarkerShader()
 
 	DX8Wrapper::Set_Pixel_Shader(markerOverWaterShader);
 	DX8Wrapper::Set_Pixel_Shader_Constant(0, &screenMap, 1);
-#endif
 }
 
 void W3DProjectedShadowManager::clearMarkerShader()
 {
-#if defined(BUILD_WITH_D3D9)
 	DX8Wrapper::Set_Pixel_Shader(0);
 	DX8Wrapper::_Get_D3D_Device8()->SetTexture(1, nullptr);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 	DX8Wrapper::Set_DX8_Texture_Stage_State(1, D3DTSS_TEXCOORDINDEX, D3DTSS_TCI_PASSTHRU | 1);
-#endif
 }
 
 void W3DProjectedShadowManager::invalidateCachedLightPositions()

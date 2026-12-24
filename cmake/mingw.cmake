@@ -56,10 +56,10 @@ if(MINGW)
         )
     endif()
 
-    # Required Windows libraries for DX8 + COM
+    # Required Windows libraries for D3D9 + COM
     link_libraries(
         comctl32    # Common controls
-        d3d8        # Direct3D 8
+        d3d9        # Direct3D 9
         dinput8     # DirectInput 8
         dsound      # DirectSound
         gdi32       # GDI
@@ -71,19 +71,6 @@ if(MINGW)
         vfw32       # Video for Windows (AVIFile functions)
         winmm       # Multimedia (timeGetTime, etc.)
     )
-
-    # MinGW-w64 compatibility: Create d3dx8 as an alias to d3dx8d
-    # MinGW-w64 only provides libd3dx8d.a (debug library), not libd3dx8.a
-    # The min-dx8-sdk (dx8.cmake) handles this correctly via d3d8lib interface target,
-    # but for compatibility with direct library references in main executables,
-    # we create an alias so that linking to d3dx8 automatically uses d3dx8d
-    if(NOT TARGET d3dx8 AND NOT RTS_D3D_BACKEND STREQUAL "D3D9")
-        add_library(d3dx8 INTERFACE IMPORTED GLOBAL)
-        set_target_properties(d3dx8 PROPERTIES
-            INTERFACE_LINK_LIBRARIES "d3dx8d"
-        )
-        message(STATUS "Created d3dx8 -> d3dx8d alias for MinGW-w64")
-    endif()
 
     message(STATUS "MinGW-w64 configuration complete")
 endif()

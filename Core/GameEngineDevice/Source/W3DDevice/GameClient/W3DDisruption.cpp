@@ -104,7 +104,6 @@ Bool W3DDisruptionManager::update()
 // White at the middle, easing to black at the rim, so the shader's mask fades the same way.
 void W3DDisruptionManager::createMask()
 {
-#if defined(BUILD_WITH_D3D9)
 	m_mask = DX8Wrapper::_Create_DX8_Texture(MASK_SIZE, MASK_SIZE, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1, D3DPOOL_MANAGED, false);
 	if (m_mask == nullptr)
 	{
@@ -137,12 +136,10 @@ void W3DDisruptionManager::createMask()
 
 	lockable->UnlockRect(0);
 	DX8Wrapper::_Upload_Lockable_Texture(m_mask);
-#endif
 }
 
 void W3DDisruptionManager::render(RenderInfoClass &rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	if (m_count == 0 || TheW3DSoftParticles == nullptr)
 	{
 		return;
@@ -263,5 +260,4 @@ void W3DDisruptionManager::render(RenderInfoClass &rinfo)
 
 	// Cull is ShaderClass state, so the next shader set restores it.
 	ShaderClass::Invalidate();
-#endif
 }

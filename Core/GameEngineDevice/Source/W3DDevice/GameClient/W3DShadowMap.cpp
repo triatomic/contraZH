@@ -53,9 +53,7 @@
 
 W3DShadowMap* TheW3DShadowMap = nullptr;
 
-#if defined(BUILD_WITH_D3D9)
 static const D3DFORMAT D3DFMT_NULL_TARGET = (D3DFORMAT)MAKEFOURCC('N', 'U', 'L', 'L');
-#endif
 
 // Depth range of the sun frustum. Shallow, because an RTS view covers a bounded
 // slab of ground rather than a deep scene.
@@ -258,7 +256,6 @@ Bool W3DShadowMap::ReAcquireResources()
 		}
 	}
 
-#if defined(BUILD_WITH_D3D9)
 	// The wrapper cannot bind a depth surface alone, so the hardware path still needs a
 	// colour target. Called on the device directly, because an unsupported format is an
 	// expected answer here rather than an error worth logging.
@@ -267,7 +264,6 @@ Bool W3DShadowMap::ReAcquireResources()
 		DX8Wrapper::_Get_D3D_Device8()->CreateRenderTarget(m_resolution, m_resolution,
 			D3DFMT_NULL_TARGET, D3DMULTISAMPLE_NONE, 0, FALSE, &m_nullTarget, nullptr);
 	}
-#endif
 
 	if (m_nullTarget == nullptr)
 	{
@@ -285,14 +281,12 @@ Bool W3DShadowMap::ReAcquireResources()
 	if (m_depthMode == DEPTH_MODE_NONE)
 	{
 		// Fall back to encoding depth into the colour target.
-#if defined(BUILD_WITH_D3D9)
 		const D3DFORMAT depthFormats[2] = { D3DFMT_D24S8, D3DFMT_D16 };
 		for (Int i = 0; i < 2 && m_packedDepth == nullptr; ++i)
 		{
 			DX8Wrapper::_Get_D3D_Device8()->CreateDepthStencilSurface(m_resolution, m_resolution,
 				depthFormats[i], D3DMULTISAMPLE_NONE, 0, FALSE, &m_packedDepth, nullptr);
 		}
-#endif
 		if (m_packedDepth == nullptr)
 		{
 			ReleaseResources();
@@ -663,7 +657,6 @@ MaterialPassClass* W3DShadowMap::getReceivePass()
 // Needs the hardware map for its sampler compare, a stencil for the object mark, and the scene's depth as a texture, which multisampling rules out.
 Bool W3DShadowMap::canUseScreenReceiver()
 {
-#if defined(BUILD_WITH_D3D9)
 	if (!ScreenShadowEnabled || m_depthMode != DEPTH_MODE_HARDWARE || !Renderer::Has_Stencil() ||
 		DX8Wrapper::Peek_Scene_Depth_Texture() == nullptr)
 	{
@@ -687,14 +680,10 @@ Bool W3DShadowMap::canUseScreenReceiver()
 		RENDER_LOG(("W3DShadowMap: full-screen receiver %s", m_screenShader != 0 ? "on" : "unavailable"));
 	}
 	return m_screenShader != 0;
-#else
-	return FALSE;
-#endif
 }
 
 void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 {
-#if defined(BUILD_WITH_D3D9)
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 	if (!m_screenReceiver || depthTexture == nullptr)
 	{
@@ -835,9 +824,6 @@ void W3DShadowMap::renderScreenReceiver(RenderInfoClass& rinfo)
 
 	// The camera's view is deferred, and rivers invalidate the wrapper before drawing, which would drop it.
 	DX8Wrapper::Apply_Render_State_Changes();
-#else
-	(void)rinfo;
-#endif
 }
 
 void W3DShadowReceiveMaterialPassClass::Install_Materials() const

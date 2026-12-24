@@ -126,19 +126,11 @@
             }
         },
         {
-            "name": "win32-qt",
+            "name": "win32-qt-d3d9",
             "inherits": "win32",
             "displayName": "Windows 32bit Release + WorldBuilder Qt",
             "cacheVariables": {
                 "RTS_ENABLE_WORLDBUILDER_QT": "ON"
-            }
-        },
-        {
-            "name": "win32-qt-d3d9",
-            "inherits": "win32-qt",
-            "displayName": "Windows 32bit Release + WorldBuilder Qt (D3D9 backend)",
-            "cacheVariables": {
-                "RTS_D3D_BACKEND": "D3D9"
             }
         },
         {
@@ -303,16 +295,10 @@
             "configuration": "Debug"
         },
         {
-            "name": "win32-qt",
-            "configurePreset": "win32-qt",
-            "displayName": "Build Windows 32bit Release + WorldBuilder Qt",
-            "description": "Build Windows 32bit Release with the Qt WorldBuilder"
-        },
-        {
             "name": "win32-qt-d3d9",
             "configurePreset": "win32-qt-d3d9",
-            "displayName": "Build Windows 32bit Release + WorldBuilder Qt (D3D9)",
-            "description": "Build Windows 32bit Release with the Qt WorldBuilder on the D3D9 backend"
+            "displayName": "Build Windows 32bit Release + WorldBuilder Qt",
+            "description": "Build Windows 32bit Release with the Qt WorldBuilder"
         },
         {
             "name": "win64",
