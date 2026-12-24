@@ -91,6 +91,7 @@ StealthUpdateModuleData::StealthUpdateModuleData()
     m_enemyDetectionEvaEvent = EVA_Invalid;
     m_ownDetectionEvaEvent = EVA_Invalid;
     m_grantedBySpecialPower = FALSE;
+    m_useDefaultRulesWhenGranted = FALSE;
 }
 
 
@@ -123,6 +124,7 @@ void StealthUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
     { "OwnDetectionEvaEvent",		  		Eva::parseEvaMessageFromIni,  	nullptr, offsetof( StealthUpdateModuleData, m_ownDetectionEvaEvent ) },
 		{ "BlackMarketCheckDelay",				INI::parseDurationUnsignedInt,  nullptr, offsetof( StealthUpdateModuleData, m_blackMarketCheckFrames ) },
     { "GrantedBySpecialPower",        INI::parseBool,                 nullptr, offsetof( StealthUpdateModuleData, m_grantedBySpecialPower ) },
+		{ "UseDefaultRulesWhenGranted",		INI::parseBool,									nullptr, offsetof( StealthUpdateModuleData, m_useDefaultRulesWhenGranted ) },
 
 		{ nullptr, nullptr, nullptr, 0 }
 	};
@@ -154,6 +156,7 @@ StealthUpdate::StealthUpdate( Thing *thing, const ModuleData* moduleData ) : Upd
 	m_framesGranted = 0;
 	m_temporaryStealthEndFrame = 0;
 	m_temporaryStealthWoke = FALSE;
+	m_specialPowerGrant = FALSE;
 
 	m_stealthLevelOverride = 0;
 
@@ -203,7 +206,7 @@ void isBlackMarket( Object *obj, void *userData )
 }
 
 //---------------------------------------------------------------------------------------~-_-~-_-~-
-void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames )
+void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames, Bool bySpecialPower )
 {
   Object *obj = getObject();
   if ( obj == nullptr )
@@ -228,6 +231,10 @@ void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames )
 	  setWakeFrame( obj, UPDATE_SLEEP_NONE );
 		m_framesGranted = frames;
 		m_temporaryStealthWoke = FALSE;
+		if( bySpecialPower )
+		{
+			m_specialPowerGrant = TRUE;
+		}
 	}
 	else
 	{
@@ -235,6 +242,7 @@ void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames )
 		obj->clearStatus( MAKE_OBJECT_STATUS_MASK2( OBJECT_STATUS_CAN_STEALTH, OBJECT_STATUS_STEALTHED ) );
 		m_stealthAllowedFrame = FOREVER;
 		m_framesGranted = 0;
+		m_specialPowerGrant = FALSE;
 		Drawable *draw = obj->getDrawable();
 		if( draw )
 		{
@@ -256,7 +264,7 @@ void StealthUpdate::receiveGrant( Bool active, UnsignedInt frames )
     {
       StealthUpdate *riderStealth = rider->getStealth();
       if ( riderStealth )
-        riderStealth->receiveGrant( active, frames );
+        riderStealth->receiveGrant( active, frames, bySpecialPower );
     }
   }
 
@@ -328,7 +336,49 @@ void StealthUpdate::inheritGrant( const Object *source )
 		return;
 	}
 
-	receiveGrant( TRUE );
+	receiveGrant( TRUE, 0, sourceStealth && sourceStealth->m_specialPowerGrant );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The rules of the default object's StealthUpdate, or null when they do not apply to this unit. */
+//-------------------------------------------------------------------------------------------------
+const StealthUpdateModuleData *StealthUpdate::getGrantedRules() const
+{
+	if( !m_specialPowerGrant || !getStealthUpdateModuleData()->m_useDefaultRulesWhenGranted )
+	{
+		return nullptr;
+	}
+
+	const ThingTemplate *defaultTemplate = TheThingFactory->findTemplate( "DefaultThingTemplate", FALSE );
+	if( defaultTemplate == nullptr )
+	{
+		return nullptr;
+	}
+
+	const ModuleInfo& modules = defaultTemplate->getBehaviorModuleInfo();
+	for( Int i = 0; i < modules.getCount(); ++i )
+	{
+		if( modules.getNthName( i ) == "StealthUpdate" )
+		{
+			return static_cast<const StealthUpdateModuleData *>( modules.getNthData( i ) );
+		}
+	}
+
+	return nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+UnsignedInt StealthUpdate::getStealthDelay() const
+{
+	UnsignedInt delay = getStealthUpdateModuleData()->m_stealthDelay;
+
+	const StealthUpdateModuleData *grantedRules = getGrantedRules();
+	if( grantedRules && grantedRules->m_stealthDelay < delay )
+	{
+		delay = grantedRules->m_stealthDelay;
+	}
+
+	return delay;
 }
 
 
@@ -370,7 +420,6 @@ Bool StealthUpdate::allowedToStealth( Object *stealthOwner ) const
 {
 	const Object *self = getObject();
 	const StealthUpdateModuleData *data = getStealthUpdateModuleData();
-	UnsignedInt now = TheGameLogic->getFrame();
 
 	UnsignedInt flags = data->m_stealthLevel;
 	if (m_stealthLevelOverride > 0)
@@ -402,6 +451,22 @@ Bool StealthUpdate::allowedToStealth( Object *stealthOwner ) const
 			}
 		}
 	}
+
+	if( passesStealthRules( stealthOwner, flags, data ) )
+	{
+		return TRUE;
+	}
+
+	const StealthUpdate *ownerStealth = stealthOwner->getStealth();
+	const StealthUpdateModuleData *grantedRules = ownerStealth ? ownerStealth->getGrantedRules() : nullptr;
+	return grantedRules && passesStealthRules( stealthOwner, grantedRules->m_stealthLevel, grantedRules );
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool StealthUpdate::passesStealthRules( Object *stealthOwner, UnsignedInt flags, const StealthUpdateModuleData *data ) const
+{
+	const Object *self = getObject();
+	UnsignedInt now = TheGameLogic->getFrame();
 
 	if( flags & STEALTH_NOT_WHILE_ATTACKING && self->getStatusBits().test( OBJECT_STATUS_IS_FIRING_WEAPON ) )
 	{
@@ -571,7 +636,7 @@ Bool StealthUpdate::allowedToStealth( Object *stealthOwner ) const
 
 	const PhysicsBehavior *physics = self->getPhysics();
 	if ((flags & STEALTH_NOT_WHILE_MOVING) && physics != nullptr &&
-					physics->getVelocityMagnitude() > getStealthUpdateModuleData()->m_stealthSpeed)
+					physics->getVelocityMagnitude() > data->m_stealthSpeed)
 		return FALSE;
 
 	if( self->testScriptStatusBit(OBJECT_STATUS_SCRIPT_UNSTEALTHED))
@@ -778,8 +843,7 @@ UpdateSleepTime StealthUpdate::update()
 
 	if( self == stealthOwner )
 	{
-		const StealthUpdateModuleData *data = getStealthUpdateModuleData();
-		stealthDelay = data->m_stealthDelay;
+		stealthDelay = getStealthDelay();
 	}
 	else
 	{
@@ -1071,7 +1135,7 @@ void StealthUpdate::markAsDetected(UnsignedInt numFrames)
 	{
 		const StealthUpdateModuleData *data = getStealthUpdateModuleData();
 		//Use the standard module data information (because we stealth ourself)
-		stealthDelay = data->m_stealthDelay;
+		stealthDelay = getStealthDelay();
 		orderIdlesToAttack = data->m_orderIdleEnemiesToAttackMeUponReveal;
 	}
 	else
@@ -1333,13 +1397,14 @@ void StealthUpdate::crc( Xfer *xfer )
 	* 1: Initial version
 	* 2: Added m_framesGranted
 	* 3: Added m_lastUnitCreatedFrame
-	* 4: Added m_temporaryStealthEndFrame and m_temporaryStealthWoke */
+	* 4: Added m_temporaryStealthEndFrame and m_temporaryStealthWoke
+	* 5: Added m_specialPowerGrant */
 // ------------------------------------------------------------------------------------------------
 void StealthUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 4;
+	XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -1415,6 +1480,11 @@ void StealthUpdate::xfer( Xfer *xfer )
 	{
 		xfer->xferUnsignedInt( &m_temporaryStealthEndFrame );
 		xfer->xferBool( &m_temporaryStealthWoke );
+	}
+
+	if( version >= 5 )
+	{
+		xfer->xferBool( &m_specialPowerGrant );
 	}
 
 }  // end xfer
