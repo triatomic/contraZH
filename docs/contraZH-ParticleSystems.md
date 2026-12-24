@@ -18,6 +18,17 @@ Draw modules can use `WeaponFireParticleSys` to create smoke on each shot and ke
 emitter attached to the firing muzzle. See [Weapon fire particles](contraZH-Objects-and-Modules.md#weapon-fire-particles)
 for the syntax, lifetime requirements and migration from smoke-only condition transitions.
 
+## Priority at the particle cap
+
+At `MaxParticleCount`, a new particle replaces the oldest one from the lowest priority below
+its own. Retail removed the old particle but often refused the new one as well, so even
+`CRITICAL` effects had gaps. This changes only what is drawn.
+If too few lower-priority particles exist, the new one is still refused.
+
+`Priority = ALWAYS_RENDER` ignores the cap and the detail level. Use it for ground fields that
+mark a danger area. These particles still count toward the cap, so many of them leave less
+room for other effects.
+
 ## Stealth visibility
 
 Particle systems attached to an object or its drawable stop emitting while the object is
