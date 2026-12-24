@@ -4421,24 +4421,21 @@ void ParticleSystemManager::friend_removeParticleSystem( ParticleSystem *particl
 Int ParticleSystemManager::removeOldestParticles( UnsignedInt count,
 																									ParticlePriorityType priorityCap )
 {
-	Int countToRemove = count;
+	UnsignedInt removed = 0;
 
-	while (count-- && getParticleCount())
+	for( Int i = PARTICLE_PRIORITY_LOWEST;
+			 i < priorityCap;
+			 ++i )
 	{
-		for( Int i = PARTICLE_PRIORITY_LOWEST;
-				 i < priorityCap;
-				 ++i )
+		while( removed < count && m_allParticlesHead[ i ] )
 		{
-			if( m_allParticlesHead[ i ] )
-			{
-				deleteInstance(m_allParticlesHead[ i ]);
-				break;  // exit for
-			}
+			deleteInstance(m_allParticlesHead[ i ]);
+			++removed;
 		}
 	}
 
 	// return the number of particles actually removed
-	return countToRemove - count;
+	return removed;
 
 }
 
