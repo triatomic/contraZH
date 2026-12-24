@@ -41,6 +41,7 @@ water, and one that the water had left kept its water model on land.
 
 A GLA building that the water destroys on flooded ground no longer leaves a hole, so the GLA cannot
 rebuild it under water. Map scripts no longer need to flood the ground again to clear those holes.
+Ships can sail over the place where a drowned building stood within a second.
 
 Saves made with this version do not load in older versions.
 

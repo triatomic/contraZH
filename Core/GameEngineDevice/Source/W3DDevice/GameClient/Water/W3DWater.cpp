@@ -498,6 +498,16 @@ static void Get_Row_Crossings(const PolygonTrigger *pTrig, Int y, std::vector<Re
 	std::sort(crossings.begin(), crossings.end());
 }
 
+// Tells if x is inside the polygon. Call with rising x, and passed starting at 0 on each row.
+static Bool Is_Inside_Row(const std::vector<Real> &crossings, size_t &passed, Int x)
+{
+	while (passed < crossings.size() && crossings[passed] < x)
+	{
+		passed++;
+	}
+	return ((crossings.size() - passed) & 1) != 0;
+}
+
 WaterRenderObjClass *TheWaterRenderObj=nullptr; ///<global water rendering object
 
 static Int getRiverVertexDiffuse(W3DShroud *shroud, Real x, Real y, Real shadeR, Real shadeG, Real shadeB, Int diffuse)
@@ -1990,11 +2000,7 @@ void WaterRenderObjClass::updateWaterMask()
 			for (Int x=left; x<=right; x++)
 			{
 				const Int pointX = REAL_TO_INT(((Real)x - border) * MAP_XY_FACTOR);
-				while (passed < crossings.size() && crossings[passed] < pointX)
-				{
-					passed++;
-				}
-				if (((crossings.size() - passed) & 1) == 0)
+				if (!Is_Inside_Row(crossings, passed, pointX))
 				{
 					continue;
 				}
@@ -2740,11 +2746,7 @@ Bool WaterRenderObjClass::updateMirrorWaterSums()
 			for (Int x=left; x<=right; x++)
 			{
 				const Int pointX = REAL_TO_INT(((Real)x - border) * MAP_XY_FACTOR);
-				while (passed < crossings.size() && crossings[passed] < pointX)
-				{
-					passed++;
-				}
-				if (((crossings.size() - passed) & 1) != 0 && (!flat || level > map->getHeight(x, y) * MAP_HEIGHT_SCALE))
+				if (Is_Inside_Row(crossings, passed, pointX) && (!flat || level > map->getHeight(x, y) * MAP_HEIGHT_SCALE))
 				{
 					water[y * width + x] = 1;
 				}

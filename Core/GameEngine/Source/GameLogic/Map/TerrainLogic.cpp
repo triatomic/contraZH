@@ -2646,7 +2646,15 @@ Bool TerrainLogic::isUnderwater( Real x, Real y, Real *waterZ, Real *terrainZ )
 	if (terrainZ)
 		*terrainZ = terrainHeight;
 
-	return terrainHeight < wZ;
+	const Bool underwater = terrainHeight < wZ;
+
+	// a rising surface can glide in below ground that already counts as flooded
+	if( underwater && waterZ && *waterZ < terrainHeight )
+	{
+		*waterZ = terrainHeight;
+	}
+
+	return underwater;
 
 }
 

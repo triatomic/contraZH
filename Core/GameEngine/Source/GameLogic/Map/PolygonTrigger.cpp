@@ -403,7 +403,7 @@ void PolygonTrigger::startSurfaceGlide(Real fromHeight, UnsignedInt frame)
 {
 	const UnsignedInt MAX_GLIDE_FRAMES = 10 * LOGICFRAMES_PER_SECOND;
 	const UnsignedInt elapsed = frame - m_glideStartFrame;
-	if (elapsed > MAX_GLIDE_FRAMES) {
+	if (m_glideStartFrame == 0 || elapsed > MAX_GLIDE_FRAMES) {
 		m_glideFrames = LOGICFRAMES_PER_SECOND;
 	} else if (elapsed > 0) {
 		m_glideFrames = elapsed;

@@ -439,6 +439,7 @@ protected:
 
 	void classifyMap();					///< Classify all cells in grid as obstacles, etc
 	void applyTerrainTypes();		///< Build all cells and zones from m_terrainTypes
+	void noteObstacleRemoved( Int x, Int y );	///< Let updateWaterCells restore the water under a removed obstacle
 	void classifyObjectFootprint( Object *obj, Bool insert );	/** Classify the cells under the given object
 																																If 'insert' is true, object is being added
 																																If 'insert' is false, object is being removed */
@@ -481,6 +482,7 @@ private:
 	PathfindCell *m_blockOfMapCells;		///< Pathfinding map - contains iconic representation of the map
 	PathfindCell **m_map;		///< Pathfinding map indexes - contains matrix indexing into the map.
 	std::vector<UnsignedByte> m_terrainTypes;		///< classifyTerrain of each cell, ordered as m_blockOfMapCells
+	Bool m_waterUncovered;		///< True if an obstacle in water was removed since the last applyTerrainTypes
 	Bool m_waterMoved;		///< True if m_waterMovedRegion waits for updateWaterCells
 	Region3D m_waterMovedRegion;		///< Bounds of the moved water, and of its old and new heights
 	IRegion2D m_extent;														///< Grid extent limits
