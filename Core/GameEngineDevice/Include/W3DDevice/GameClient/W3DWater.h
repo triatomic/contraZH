@@ -345,7 +345,7 @@ protected:
 	Int m_waterMaskCellsWidth;
 	Int m_waterMaskCellsHeight;
 	Bool m_drawingRadial;				///< the standing water being drawn is the camera-centred grid
-	Real m_radialPlaneZ;
+	Real m_radialMaskLevel;
 	Real m_animationPendingStep;		///< water movement held back by WaterAnimationFps
 	Real m_animationPendingTime;		///< seconds since the water last moved under WaterAnimationFps
 	UnsignedInt *m_mirrorWaterSums;		///< water map cells, rivers included, summed from the map's corner
@@ -373,7 +373,7 @@ protected:
 	TextureClass *updateOpenWater();
 	Real getDeepestWater();
 	void setupOpenWater(Bool river);
-	void drawRadialWater(Real planeZ);
+	void drawRadialWater(Real planeZ, Real maskLevel);
 	void createNormalTexture();
 	void createFoamTexture();
 	void updateHeightTexture();

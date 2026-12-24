@@ -51,7 +51,8 @@ m_isWaterArea(false),
 m_shouldRender(true),
 m_selected(false),
 m_isRiver(FALSE),
-m_riverStart(0)
+m_riverStart(0),
+m_surfaceOffset(0.0f)
 {
 	if (initialAllocation < 2) initialAllocation = 2;
 	m_points = NEW ICoord3D[initialAllocation];		// pool[]ify
@@ -532,13 +533,14 @@ void PolygonTrigger::crc( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 /** Xfer method
 	* Version Info:
-	* 1: Initial version */
+	* 1: Initial version
+	* 2: Added the water surface offset */
 // ------------------------------------------------------------------------------------------------
 void PolygonTrigger::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 1;
+	XferVersion currentVersion = 2;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -566,6 +568,12 @@ void PolygonTrigger::xfer( Xfer *xfer )
 
 	// bounds need update
 	xfer->xferBool( &m_boundsNeedsUpdate );
+
+	// water surface offset
+	if( version >= 2 )
+	{
+		xfer->xferReal( &m_surfaceOffset );
+	}
 
 }
 

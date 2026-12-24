@@ -1578,7 +1578,7 @@ Real BaseHeightMapRenderObjClass::getWaterHeightIfUnderwater(Real x, Real y)
         }
 
         if (pTrig->pointInTrigger(iLoc)) {
-            Real waterZ = pTrig->getPoint(0)->z;
+            Real waterZ = pTrig->getSurfaceHeight(0);
             Real terrainZ = TheTerrainRenderObject->getHeightMapHeight(x, y, NULL);
             if (terrainZ < waterZ) {
                 return waterZ;
