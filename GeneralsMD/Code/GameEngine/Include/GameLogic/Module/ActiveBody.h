@@ -174,6 +174,7 @@ protected:
 
 	UnsignedInt						m_nextDamageFXTime;
 	DamageType						m_lastDamageFXDone;
+	ObjectStatusTypes			m_lastDamageFXStatus;		///< status of the last damage fx, if it has fx of its own. Not saved.
 	DamageInfo						m_lastDamageInfo;				///< store the last DamageInfo object that we received
 	UnsignedInt						m_lastDamageTimestamp; 	///< frame of last damage dealt
 	UnsignedInt						m_lastHealingTimestamp; ///< frame of last healing dealt

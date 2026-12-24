@@ -42,3 +42,9 @@
 	DamageFXStore::parseDamageFXDefinition(ini);
 }
 
+//-------------------------------------------------------------------------------------------------
+/*static */ void INI::parseDamageFXExtendDefinition(INI* ini)
+{
+	DamageFXStore::parseDamageFXExtendDefinition(ini);
+}
+

@@ -180,6 +180,7 @@ ActiveBody::ActiveBody( Thing *thing, const ModuleData* moduleData ) :
 	m_curDamageState(BODY_PRISTINE),
 	m_nextDamageFXTime(0),
 	m_lastDamageFXDone((DamageType)-1),
+	m_lastDamageFXStatus(OBJECT_STATUS_NONE),
 	m_lastDamageCleared(false),
 	m_particleSystems(nullptr),
 	m_currentSubdualDamage(0),
@@ -351,12 +352,15 @@ void ActiveBody::doDamageFX( const DamageInfo *damageInfo )
 	if (m_curDamageFX)
 	{
 		UnsignedInt now = TheGameLogic->getFrame();
-		if (damageTypeToUse == m_lastDamageFXDone && m_nextDamageFXTime > now)
-			return;
 		Object *source = TheGameLogic->findObjectByID(damageInfo->in.m_sourceID);	// might be null, I guess
+		const ObjectStatusTypes status = damageInfo->in.m_damageStatusType;
+		const ObjectStatusTypes statusWithOwnFX = m_curDamageFX->getStatusWithOwnFX(damageTypeToUse, source, status);
+		if (damageTypeToUse == m_lastDamageFXDone && statusWithOwnFX == m_lastDamageFXStatus && m_nextDamageFXTime > now)
+			return;
 		m_lastDamageFXDone = damageTypeToUse;
-		m_nextDamageFXTime = now + m_curDamageFX->getDamageFXThrottleTime(damageTypeToUse, source);
-		m_curDamageFX->doDamageFX(damageTypeToUse, damageInfo->out.m_actualDamageDealt, source, getObject());
+		m_lastDamageFXStatus = statusWithOwnFX;
+		m_nextDamageFXTime = now + m_curDamageFX->getDamageFXThrottleTime(damageTypeToUse, source, status);
+		m_curDamageFX->doDamageFX(damageTypeToUse, damageInfo->out.m_actualDamageDealt, source, getObject(), status);
 	}
 }
 

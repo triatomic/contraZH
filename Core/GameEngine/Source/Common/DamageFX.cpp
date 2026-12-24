@@ -72,7 +72,7 @@ DamageFX::DamageFX()
 //-------------------------------------------------------------------------------------------------
 void DamageFX::clear()
 {
-	for (Int dt = 0; dt < DAMAGE_NUM_TYPES; ++dt)
+	for (Int dt = 0; dt < DFX_COUNT; ++dt)
 	{
 		for (Int v = LEVEL_FIRST; v <= LEVEL_LAST; ++v)
 		{
@@ -82,15 +82,41 @@ void DamageFX::clear()
 }
 
 //-------------------------------------------------------------------------------------------------
-UnsignedInt DamageFX::getDamageFXThrottleTime(DamageType t, const Object* source) const
+DamageFXEntry DamageFX::getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const
 {
-	return m_dfx[t][source ? source->getVeterancyLevel() : LEVEL_REGULAR].m_damageFXThrottleTime;
+	const VeterancyLevel level = source ? source->getVeterancyLevel() : LEVEL_REGULAR;
+	DamageFXEntry dfx = m_dfx[t][level];
+
+	if (t == DAMAGE_STATUS)
+	{
+		dfx.applySetFields(m_dfx[DAMAGE_NUM_TYPES + status][level]);
+	}
+
+	return dfx;
 }
 
 //-------------------------------------------------------------------------------------------------
-void DamageFX::doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim) const
+ObjectStatusTypes DamageFX::getStatusWithOwnFX(DamageType t, const Object* source, ObjectStatusTypes status) const
 {
-	ConstFXListPtr fx = getDamageFXList(t, damageAmount, source);
+	if (t != DAMAGE_STATUS)
+	{
+		return OBJECT_STATUS_NONE;
+	}
+
+	const DamageFXEntry& own = m_dfx[DAMAGE_NUM_TYPES + status][source ? source->getVeterancyLevel() : LEVEL_REGULAR];
+	return own.m_setFields != 0 ? status : OBJECT_STATUS_NONE;
+}
+
+//-------------------------------------------------------------------------------------------------
+UnsignedInt DamageFX::getDamageFXThrottleTime(DamageType t, const Object* source, ObjectStatusTypes status) const
+{
+	return getDFX(t, source, status).m_damageFXThrottleTime;
+}
+
+//-------------------------------------------------------------------------------------------------
+void DamageFX::doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim, ObjectStatusTypes status) const
+{
+	ConstFXListPtr fx = getDamageFXList(t, damageAmount, source, status);
 	// since the victim is receiving the damage, it's the "primary" object.
 	// the source is the "secondary" object -- unused by most fx, but could be
 	// useful in some cases.
@@ -98,7 +124,7 @@ void DamageFX::doDamageFX(DamageType t, Real damageAmount, const Object* source,
 }
 
 //-------------------------------------------------------------------------------------------------
-ConstFXListPtr DamageFX::getDamageFXList(DamageType t, Real damageAmount, const Object* source) const
+ConstFXListPtr DamageFX::getDamageFXList(DamageType t, Real damageAmount, const Object* source, ObjectStatusTypes status) const
 {
 	/*
 		if damage is zero, never do damage fx. this is by design, since "zero" damage can happen
@@ -108,7 +134,7 @@ ConstFXListPtr DamageFX::getDamageFXList(DamageType t, Real damageAmount, const 
 	if (damageAmount == 0.0f)
 		return nullptr;
 
-	const DFX& dfx = m_dfx[t][source ? source->getVeterancyLevel() : LEVEL_REGULAR];
+	const DamageFXEntry dfx = getDFX(t, source, status);
 	ConstFXListPtr fx =
 		damageAmount >= dfx.m_amountForMajorFX ?
 		dfx.m_majorDamageFXList :
@@ -141,8 +167,8 @@ static void parseCommonStuff(
 	ConstCharPtrArray names,
 	VeterancyLevel& vetFirst,
 	VeterancyLevel& vetLast,
-	DamageType& damageFirst,
-	DamageType& damageLast
+	Int& damageFirst,
+	Int& damageLast
 )
 {
 	if (names)
@@ -159,12 +185,23 @@ static void parseCommonStuff(
 	const char* damageName = ini->getNextToken();
 	if (stricmp(damageName, "Default") == 0)
 	{
-		damageFirst = (DamageType)0;
-		damageLast = (DamageType)(DAMAGE_NUM_TYPES - 1);
+		damageFirst = 0;
+		damageLast = DAMAGE_NUM_TYPES - 1;
+	}
+	else if (strnicmp(damageName, "STATUS_", 7) == 0)
+	{
+		// The rider statuses already start with STATUS_, so look for the full name first.
+		Int status = ObjectStatusMaskType::getSingleBitFromName(damageName);
+		if (status < 0)
+		{
+			status = INI::scanIndexList(damageName + 7, ObjectStatusMaskType::getBitNames());
+		}
+		damageFirst = DAMAGE_NUM_TYPES + status;
+		damageLast = damageFirst;
 	}
 	else
 	{
-		damageFirst = (DamageType)INI::scanIndexList(damageName, DamageTypeFlags::getBitNames());
+		damageFirst = INI::scanIndexList(damageName, DamageTypeFlags::getBitNames());
 		damageLast = damageFirst;
 	}
 }
@@ -176,7 +213,7 @@ static void parseCommonStuff(
 	ConstCharPtrArray names = (ConstCharPtrArray)userData;
 
 	VeterancyLevel vetFirst, vetLast;
-	DamageType damageFirst, damageLast;
+	Int damageFirst, damageLast;
 	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
 
 	Real amt = INI::scanReal(ini->getNextToken());
@@ -185,7 +222,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_amountForMajorFX = amt;
+			self->m_dfx[dt][v].setAmountForMajorFX(amt);
 		}
 	}
 }
@@ -197,7 +234,7 @@ static void parseCommonStuff(
 	ConstCharPtrArray names = (ConstCharPtrArray)userData;
 
 	VeterancyLevel vetFirst, vetLast;
-	DamageType damageFirst, damageLast;
+	Int damageFirst, damageLast;
 	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
 
 	ConstFXListPtr fx;
@@ -207,7 +244,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_majorDamageFXList = fx;
+			self->m_dfx[dt][v].setMajorFX(fx);
 		}
 	}
 }
@@ -219,7 +256,7 @@ static void parseCommonStuff(
 	ConstCharPtrArray names = (ConstCharPtrArray)userData;
 
 	VeterancyLevel vetFirst, vetLast;
-	DamageType damageFirst, damageLast;
+	Int damageFirst, damageLast;
 	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
 
 	ConstFXListPtr fx;
@@ -229,7 +266,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_minorDamageFXList = fx;
+			self->m_dfx[dt][v].setMinorFX(fx);
 		}
 	}
 }
@@ -241,7 +278,7 @@ static void parseCommonStuff(
 	ConstCharPtrArray names = (ConstCharPtrArray)userData;
 
 	VeterancyLevel vetFirst, vetLast;
-	DamageType damageFirst, damageLast;
+	Int damageFirst, damageLast;
 	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
 
 	UnsignedInt t;
@@ -251,7 +288,7 @@ static void parseCommonStuff(
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].m_damageFXThrottleTime = t;
+			self->m_dfx[dt][v].setThrottleTime(t);
 		}
 	}
 }
@@ -320,5 +357,23 @@ void DamageFXStore::update()
 	NameKeyType key = TheNameKeyGenerator->nameToKey(c);
 	DamageFX& dfx = TheDamageFXStore->m_dfxmap[key];
 	dfx.clear();
+	ini->initFromINI(&dfx, dfx.getFieldParse());
+}
+
+//-------------------------------------------------------------------------------------------------
+/*static */ void DamageFXStore::parseDamageFXExtendDefinition(INI* ini)
+{
+	const char *c = ini->getNextToken();
+	const char *parentName = ini->getNextToken();
+	const DamageFX *parent = TheDamageFXStore->findDamageFX(parentName);
+	if (parent == nullptr)
+	{
+		DEBUG_CRASH(("DamageFXExtend '%s': parent '%s' does not exist", c, parentName));
+		throw INI_INVALID_DATA;
+	}
+
+	NameKeyType key = TheNameKeyGenerator->nameToKey(c);
+	DamageFX& dfx = TheDamageFXStore->m_dfxmap[key];
+	dfx = *parent;
 	ini->initFromINI(&dfx, dfx.getFieldParse());
 }

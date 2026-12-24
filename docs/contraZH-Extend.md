@@ -20,6 +20,7 @@ loads earlier.
 | Block | File | What the child changes |
 |---|---|---|
 | `ArmorExtend` | Armor.ini | Damage type values, set or multiplied |
+| `DamageFXExtend` | DamageFX.ini | FX, thresholds and throttle times per damage type |
 | `CommandSetExtend` | CommandSet.ini | Adds, replaces, or clears individual slots |
 | `LocomotorExtend` | Locomotor.ini | Any Locomotor key |
 | `WeaponExtend` | Weapon.ini | Any Weapon key |
@@ -46,6 +47,47 @@ Notes:
 child needs a new default, then the types that differ from it.
 * A missing parent is an INI error.
 * Contra's Armor.ini names the parent in the header instead of the old `;Base armor is` comment.
+
+## DamageFX.ini
+
+* `DamageFXExtend <NewDamageFX> <ParentDamageFX>` - (Copies every value of the parent.)
+
+```
+DamageFXExtend BigTankDamageFX TankDamageFX
+  MajorFX = STATUS FX_DamageFaerieFireBig
+End
+```
+
+Notes:
+* A `DEFAULT` line resets that value for every damage type, wiping the inherited ones. List it
+first, then the types that differ from it. It does not reset inherited entries for a
+[single status](#fx-per-status), and neither does a `STATUS` line. To change one of those, repeat
+its `STATUS_<Status>` line in the child, for example with `None` to silence it.
+* A missing parent is an INI error.
+
+### FX per status
+
+`STATUS_<Status>` in place of the damage type sets the FX for `STATUS` damage of one
+`DamageStatusType`. It works with every `DamageFX` key, including the `Veterancy` ones, in
+`DamageFX` and `DamageFXExtend` blocks.
+
+```
+DamageFX TankDamageFX
+  AmountForMajorFX = STATUS 2000.0
+  MajorFX          = STATUS FX_DamageFaerieFire
+  MinorFX          = STATUS None
+  MajorFX          = STATUS_UNSELECTABLE FX_DamageFaerieFireTest
+End
+```
+
+* A key not given for a status uses the `STATUS` value. Above, `UNSELECTABLE` also needs 2000.0 for
+its major FX.
+* The order of `STATUS` and `STATUS_<Status>` lines does not matter.
+* The rider statuses are written as they are named, such as `STATUS_RIDER1`.
+* An unknown status name is an INI error.
+* A unit has one throttle timer. A hit by a status with an entry of its own can play at once after a
+different status, as different damage types do, and then restarts the timer. Two such statuses that
+hit in turn are therefore not throttled.
 
 ## CommandSet.ini
 

@@ -8,6 +8,10 @@ target_compile_definitions(ini_name_registry_test PRIVATE _CRT_SECURE_NO_WARNING
 enable_testing()
 add_test(NAME ini_name_registry COMMAND ini_name_registry_test)
 
+add_executable(damage_fx_entry_test DamageFXEntryTest.cpp)
+target_include_directories(damage_fx_entry_test PRIVATE ../Core/GameEngine/Include)
+add_test(NAME damage_fx_entry COMMAND damage_fx_entry_test)
+
 # Only a 64-bit build maps archives.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     add_executable(archive_mapping_test

@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/DamageFXEntry.h"
 #include "Common/GameCommon.h"
 #include "Common/NameKeyGenerator.h"
 #include "Common/STLTypedefs.h"
@@ -81,48 +82,33 @@ public:
 		a/v fx used for a specific damage type, call this method. (It is OK for source and/or
 		victim to be null, but you should pass them when available.)
 	*/
-	void doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim) const;
+	void doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
 
-	UnsignedInt getDamageFXThrottleTime(DamageType t, const Object* source) const;
+	UnsignedInt getDamageFXThrottleTime(DamageType t, const Object* source, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
+
+	/// Returns the given status if STATUS damage of it has an entry of its own, else OBJECT_STATUS_NONE.
+	ObjectStatusTypes getStatusWithOwnFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
 
 	const FieldParse* getFieldParse() const;
 
 private:
 
-	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source) const;
+	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source, ObjectStatusTypes status) const;
 
 	static void parseAmount( INI* ini, void *instance, void*, const void* );
 	static void parseMajorFXList( INI* ini, void *instance, void*, const void* );
 	static void parseMinorFXList( INI* ini, void *instance, void*, const void* );
 	static void parseTime( INI* ini, void *instance, void*, const void* );
 
+	DamageFXEntry getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
+
 	/*
 		this isn't terribly efficient since this is pretty sparsely populated
 		and with lots of redundancy, but since we allocate very few of these,
 		it's not worth more effort at this time...
 	*/
-	struct DFX
-	{
-		Real									m_amountForMajorFX;				///< if damage done is >= this, use major fx
-		ConstFXListPtr				m_majorDamageFXList;			///< fx to make
-		ConstFXListPtr				m_minorDamageFXList;			///< fx to make
-		UnsignedInt						m_damageFXThrottleTime;
-
-		DFX()
-		{
-			clear();
-		}
-
-		void clear()
-		{
-			m_amountForMajorFX = 0.0f;
-			m_majorDamageFXList = nullptr;
-			m_minorDamageFXList = nullptr;
-			m_damageFXThrottleTime = 0;
-		}
-	};
-
-	DFX m_dfx[DAMAGE_NUM_TYPES][LEVEL_COUNT];
+	enum { DFX_COUNT = DAMAGE_NUM_TYPES + OBJECT_STATUS_COUNT };
+	DamageFXEntry m_dfx[DFX_COUNT][LEVEL_COUNT];		///< one entry per damage type, then one per status for STATUS damage
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -152,6 +138,7 @@ public:
 	const DamageFX *findDamageFX( const char* name ) const;
 
 	static void parseDamageFXDefinition(INI* ini);
+	static void parseDamageFXExtendDefinition(INI* ini);
 
 
 private:
