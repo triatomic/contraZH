@@ -42,6 +42,20 @@ travel, and `FrontWheelTurnAngle` sets how far the front pods steer. The front p
 their steering angle when the vehicle backs up, just like tires. Use the tread bone fields
 in place of the tire bone fields for these pivots.
 
+A pod can hang from an arm. The arm swings up and down about its own pivot to carry the pod
+over the terrain, and only the pod steers and tilts. Each pod's bone must be a direct child
+of its arm's bone in the model. A pod without an arm moves up and down by itself.
+
+```ini
+  LeftFrontTreadArmBone  = ARML01
+  RightFrontTreadArmBone = ARMR01
+  LeftRearTreadArmBone   = ARML02
+  RightRearTreadArmBone  = ARMR02
+```
+
+Place the arm's pivot where the arm joins the hull.
+[Issue #464](https://github.com/triatomic/contraZH/issues/464).
+
 ## Hover thrusters and strafing
 
 `HOVER` locomotors can bob and rock while stationary or in motion. The existing lift
