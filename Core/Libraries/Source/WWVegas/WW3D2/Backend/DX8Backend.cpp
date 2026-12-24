@@ -379,7 +379,7 @@ bool Renderer::Init(void * window, bool lite)
     }
 
     Init_D3D_To_WW3_Conversion();
-    RENDER_LOG(("Init DX8Wrapper"));
+    RENDER_LOG(("Init renderer"));
     if (!DX8Wrapper::Init(window, lite))
     {
         return false;

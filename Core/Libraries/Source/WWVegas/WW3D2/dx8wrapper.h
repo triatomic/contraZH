@@ -491,6 +491,7 @@ public:
 	static void _Upload_Lockable_Texture(IDirect3DBaseTexture8* texture, bool whole_texture=true);
 
 	static bool Is_Ex() { return IsEx; }
+	static const char * Get_Backend_Name() { return IsEx ? "Direct3D 9Ex" : "Direct3D 9"; }
 
 	// The scene's depth as a readable INTZ texture, and its surface, or null when the scene has none
 	static IDirect3DTexture8 * Peek_Scene_Depth_Texture() { return SceneDepthTexture; }
@@ -1011,7 +1012,7 @@ WWINLINE void DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE transform, co
 #endif
 	{
 		DX8Transforms[transform]=m;
-		SNAPSHOT_SAY(("DX8 - SetTransform %d [%f,%f,%f,%f][%f,%f,%f,%f][%f,%f,%f,%f]",
+		SNAPSHOT_SAY(("SetTransform %d [%f,%f,%f,%f][%f,%f,%f,%f][%f,%f,%f,%f]",
 			transform,
 			m.m[0][0],m.m[0][1],m.m[0][2],m.m[0][3],
 			m.m[1][0],m.m[1][1],m.m[1][2],m.m[1][3],
@@ -1136,7 +1137,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Material(const D3DMATERIAL8* mat)
 {
 	DX8_RECORD_MATERIAL_CHANGE();
 	WWASSERT(mat);
-	SNAPSHOT_SAY(("DX8 - SetMaterial"));
+	SNAPSHOT_SAY(("SetMaterial"));
 	DX8CALL(SetMaterial(mat));
 }
 
@@ -1152,13 +1153,13 @@ WWINLINE void DX8Wrapper::Set_DX8_Light(int index, D3DLIGHT8* light)
 		DX8CALL(LightEnable(index,TRUE));
 		CurrentDX8LightEnables[index]=true;
 		CurrentDX8Lights[index]=*light;
-		SNAPSHOT_SAY(("DX8 - SetLight %d",index));
+		SNAPSHOT_SAY(("SetLight %d",index));
 	}
 	else if (CurrentDX8LightEnables[index]) {
 		DX8_RECORD_LIGHT_CHANGE();
 		CurrentDX8LightEnables[index]=false;
 		DX8CALL(LightEnable(index,FALSE));
-		SNAPSHOT_SAY(("DX8 - DisableLight %d",index));
+		SNAPSHOT_SAY(("DisableLight %d",index));
 	}
 }
 
@@ -1176,7 +1177,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigne
 	if (WW3D::Is_Snapshot_Activated()) {
 		StringClass value_name(0,true);
 		Get_DX8_Render_State_Value_Name(value_name,state,value);
-		SNAPSHOT_SAY(("DX8 - SetRenderState(state: %s, value: %s)",
+		SNAPSHOT_SAY(("SetRenderState(state: %s, value: %s)",
 			Get_DX8_Render_State_Name(state),
 			value_name.str()));
 	}
@@ -1241,7 +1242,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 	if (WW3D::Is_Snapshot_Activated()) {
 		StringClass value_name(0,true);
 		Get_DX8_Texture_Stage_State_Value_Name(value_name,state,value);
-		SNAPSHOT_SAY(("DX8 - SetTextureStageState(stage: %d, state: %s, value: %s)",
+		SNAPSHOT_SAY(("SetTextureStageState(stage: %d, state: %s, value: %s)",
 			stage,
 			Get_DX8_Texture_Stage_State_Name(state),
 			value_name.str()));
@@ -1312,7 +1313,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
 
 	if (Textures[stage]==texture) return;
 
-	SNAPSHOT_SAY(("DX8 - SetTexture(%x) ",texture));
+	SNAPSHOT_SAY(("SetTexture(%x) ",texture));
 
 	Set_Cached_Texture(stage, texture);
 	DX8CALL(SetTexture(stage, texture));
@@ -1610,7 +1611,7 @@ WWINLINE void DX8Wrapper::Set_Material(const VertexMaterialClass* material)
 //	}
 	REF_PTR_SET(render_state.material,const_cast<VertexMaterialClass*>(material));
 	render_state_changed|=MATERIAL_CHANGED;
-	SNAPSHOT_SAY(("DX8Wrapper::Set_Material(%s)",material ? material->Get_Name() : "null"));
+	SNAPSHOT_SAY(("Set_Material(%s)",material ? material->Get_Name() : "null"));
 }
 
 WWINLINE void DX8Wrapper::Set_Shader(const ShaderClass& shader)
@@ -1621,7 +1622,7 @@ WWINLINE void DX8Wrapper::Set_Shader(const ShaderClass& shader)
 	render_state.shader=shader;
 	render_state_changed|=SHADER_CHANGED;
 
-	SNAPSHOT_SAY(("DX8Wrapper::Set_Shader(%s)",shader.Get_Description().str()));
+	SNAPSHOT_SAY(("Set_Shader(%s)",shader.Get_Description().str()));
 }
 
 WWINLINE void DX8Wrapper::Set_Projection_Transform_With_Z_Bias(const Matrix4x4& matrix, float znear, float zfar)

@@ -677,7 +677,7 @@ void DX8RigidFVFCategoryContainer::Render_Delayed_Procedural_Material_Passes()
 	Renderer::Set_Vertex_Buffer(vertex_buffer);
 	Renderer::Set_Index_Buffer(index_buffer,0);
 
-	SNAPSHOT_SAY(("DX8RigidFVFCategoryContainer::Render_Delayed_Procedural_Material_Passes()"));
+	SNAPSHOT_SAY(("RigidFVFCategoryContainer::Render_Delayed_Procedural_Material_Passes()"));
 
 	// additional passes
 	MatPassTaskClass * mpr = delayed_matpass_head;
@@ -699,7 +699,7 @@ void DX8TextureCategoryClass::Log(bool only_visible)
 {
 #ifdef ENABLE_CATEGORY_LOG
 	StringClass work(255,true);
-	work.Format("	DX8TextureCategoryClass");
+	work.Format("	TextureCategoryClass");
 
 	StringClass work2(255,true);
 	for (int stage=0;stage<MeshMatDescClass::MAX_TEX_STAGES;++stage) {
@@ -1089,7 +1089,7 @@ DX8RigidFVFCategoryContainer::~DX8RigidFVFCategoryContainer()
 void DX8RigidFVFCategoryContainer::Log(bool only_visible)
 {
 #ifdef ENABLE_CATEGORY_LOG
-	RENDER_LOG(("DX8RigidFVFCategoryContainer --------------"));
+	RENDER_LOG(("RigidFVFCategoryContainer --------------"));
 	if (vertex_buffer) {
 		StringClass fvfname(255,true);
 		vertex_buffer->FVF_Info().Get_FVF_Name(fvfname);
@@ -1172,7 +1172,7 @@ void DX8RigidFVFCategoryContainer::Render()
 	Renderer::Set_Vertex_Buffer(vertex_buffer);
 	Renderer::Set_Index_Buffer(index_buffer,0);
 
-	SNAPSHOT_SAY(("DX8RigidFVFCategoryContainer::Render()"));
+	SNAPSHOT_SAY(("RigidFVFCategoryContainer::Render()"));
 	for (unsigned p=0;p<passes;++p) {
 		SNAPSHOT_SAY(("Pass: %d",p));
 		while (DX8TextureCategoryClass * tex = visible_texture_category_list[p].Remove_Head()) {
@@ -1804,7 +1804,7 @@ void DX8SkinFVFCategoryContainer::Add_Skinned_Vertices(MeshModelClass* mmc)
 void DX8SkinFVFCategoryContainer::Log(bool only_visible)
 {
 #ifdef ENABLE_CATEGORY_LOG
-	RENDER_LOG(("DX8SkinFVFCategoryContainer --------------"));
+	RENDER_LOG(("SkinFVFCategoryContainer --------------"));
 
 	if (index_buffer) {
 		RENDER_LOG(("IB size (used/total): %d/%d",used_indices,index_buffer->Get_Index_Count()));
@@ -1827,7 +1827,7 @@ void DX8SkinFVFCategoryContainer::Log(bool only_visible)
 
 void DX8SkinFVFCategoryContainer::Render()
 {
-	SNAPSHOT_SAY(("DX8SkinFVFCategoryContainer::Render()"));
+	SNAPSHOT_SAY(("SkinFVFCategoryContainer::Render()"));
 	if (!Anything_To_Render()) {
 		SNAPSHOT_SAY(("Nothing to render"));
 		return;
@@ -2660,7 +2660,6 @@ void DX8TextureCategoryClass::Render()
 	}
 	#endif
 
-	SNAPSHOT_SAY(("Set_Material(%s)",Peek_Material() ? Peek_Material()->Get_Name() : "null"));
 	VertexMaterialClass *vmaterial=(VertexMaterialClass *)Peek_Material();	//ugly cast from const but we'll restore it after changes so okay. -MW
 	Renderer::Set_Material(vmaterial);
 

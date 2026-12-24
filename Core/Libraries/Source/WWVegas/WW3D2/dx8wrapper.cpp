@@ -317,14 +317,14 @@ DX8_Stats	 DX8Wrapper::stats;
 
 void Log_DX8_ErrorCode(unsigned res,const char * file,int line)
 {
-	RENDER_LOG(("DX8 Error: %s, File: %s, Line: %d",Get_D3D_Error_Name(res),file,line));
+	Non_Fatal_Log_DX8_ErrorCode(res,file,line);
 
 	WWASSERT(0);
 }
 
 void Non_Fatal_Log_DX8_ErrorCode(unsigned res,const char * file,int line)
 {
-	RENDER_LOG(("DX8 Error: %s, File: %s, Line: %d",Get_D3D_Error_Name(res),file,line));
+	RENDER_LOG(("%s error: %s, File: %s, Line: %d",DX8Wrapper::Get_Backend_Name(),Get_D3D_Error_Name(res),file,line));
 }
 
 // TheSuperHackers @info helmutbuhler 14/04/2025
@@ -368,7 +368,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	*/
 	_Hwnd = (HWND)hwnd;
 	_MainThreadID=ThreadClass::_Get_Current_Thread_ID();
-	RENDER_LOG(("DX8Wrapper main thread: 0x%x",_MainThreadID));
+	RENDER_LOG(("Renderer main thread: 0x%x",_MainThreadID));
 	CurRenderDevice = -1;
 	ResolutionWidth = DEFAULT_RESOLUTION_WIDTH;
 	ResolutionHeight = DEFAULT_RESOLUTION_HEIGHT;
@@ -390,7 +390,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 	D3DInterface = nullptr;
 	D3DDevice = nullptr;
 
-	RENDER_LOG(("Reset DX8Wrapper statistics"));
+	RENDER_LOG(("Reset renderer statistics"));
 	Reset_Statistics();
 
 	Invalidate_Cached_Render_States();
@@ -416,7 +416,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 		/*
 		** Create the D3D interface object
 		*/
-		RENDER_LOG(("Create Direct3D8"));
+		RENDER_LOG(("Create Direct3D interface"));
 		{
 			// TheSuperHackers @bugfix xezon 13/06/2025 Front load the system dbghelp.dll to prevent
 			// the graphics driver from potentially loading the old game dbghelp.dll and then crashing the game process.
@@ -428,7 +428,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 			{
 				D3DInterface = Direct3DCreate8Ptr(D3D_SDK_VERSION);
 			}
-			RENDER_LOG(("Direct3D 9%s interface", IsEx ? "Ex" : ""));
+			RENDER_LOG(("%s interface", Get_Backend_Name()));
 		}
 		if (D3DInterface == nullptr) {
 			Shutdown();
@@ -441,7 +441,7 @@ bool DX8Wrapper::Init(void * hwnd, bool lite)
 		*/
 		RENDER_LOG(("Enumerate devices"));
 		Enumerate_Devices();
-		RENDER_LOG(("DX8Wrapper Init completed"));
+		RENDER_LOG(("%s init completed", Get_Backend_Name()));
 	}
 
 	return(true);
@@ -753,7 +753,7 @@ bool DX8Wrapper::Create_Device()
 	if (FAILED(hr) && IsEx)
 	{
 		// A device from the Ex interface still refuses the managed pool, so the fallback needs a plain one
-		RENDER_LOG(("D3D9Ex device creation failed (0x%08x), falling back to D3D9", (unsigned)hr));
+		RENDER_LOG(("Direct3D 9Ex device creation failed (0x%08x), falling back to Direct3D 9", (unsigned)hr));
 		IsEx = false;
 		D3DInterface->Release();
 		D3DInterface = Direct3DCreate8Ptr(D3D_SDK_VERSION);
@@ -1460,7 +1460,7 @@ bool DX8Wrapper::Set_Render_Device(int dev, int width, int height, int bits, int
 
 	if (reset_device)
 	{
-		RENDER_LOG(("DX8Wrapper::Set_Render_Device is resetting the device."));
+		RENDER_LOG(("Set_Render_Device is resetting the device."));
 		ret = Reset_Device(restore_assets);	//reset device without restoring data - we're likely switching out of the app.
 	}
 	else
@@ -1539,7 +1539,7 @@ void DX8Wrapper::Set_Swap_Interval(int swap)
 		default: _PresentParameters.FullScreen_PresentationInterval = D3DPRESENT_INTERVAL_ONE ; break;
 	}
 
-	RENDER_LOG(("DX8Wrapper::Set_Swap_Interval is resetting the device."));
+	RENDER_LOG(("Set_Swap_Interval is resetting the device."));
 	Reset_Device();
 }
 
@@ -1571,7 +1571,7 @@ void DX8Wrapper::Set_VSync_Mode(int mode)
 		return;
 	}
 	_PresentParameters.FullScreen_PresentationInterval = interval;
-	RENDER_LOG(("DX8Wrapper::Set_VSync_Mode is resetting the device."));
+	RENDER_LOG(("Set_VSync_Mode is resetting the device."));
 	Reset_Device();
 }
 
@@ -1692,7 +1692,7 @@ bool DX8Wrapper::Set_Device_Resolution(int width,int height,int bits,int windowe
 			Resize_And_Position_Window();
 		}
 #pragma message("TODO: support changing the bit depth")
-		RENDER_LOG(("DX8Wrapper::Set_Device_Resolution is resetting the device."));
+		RENDER_LOG(("Set_Device_Resolution is resetting the device."));
 		return Reset_Device();
 	} else {
 		return false;
@@ -2165,7 +2165,7 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 		if (hr==D3DERR_DEVICELOST) {
 			hr=_Get_D3D_Device8()->TestCooperativeLevel();
 			if (hr==D3DERR_DEVICENOTRESET) {
-				RENDER_LOG(("DX8Wrapper::End_Scene is resetting the device."));
+				RENDER_LOG(("End_Scene is resetting the device."));
 				Reset_Device();
 			}
 			else if (hr==D3DERR_DEVICEREMOVED) {
@@ -2178,12 +2178,12 @@ void DX8Wrapper::End_Scene(bool flip_frames)
 			}
 		}
 		else if (hr==S_PRESENT_MODE_CHANGED) {
-			RENDER_LOG(("DX8Wrapper::End_Scene is rebuilding the device for the new desktop mode."));
+			RENDER_LOG(("End_Scene is rebuilding the device for the new desktop mode."));
 			Set_Render_Device(-1, -1, -1, -1, -1, false, true, true);
 		}
 		else if (hr==D3DERR_DEVICEHUNG) {
 			DX8_ErrorCode(hr);
-			RENDER_LOG(("DX8Wrapper::End_Scene is resetting the device after a GPU timeout."));
+			RENDER_LOG(("End_Scene is resetting the device after a GPU timeout."));
 			Reset_Device();
 		}
 		else if (hr==D3DERR_DEVICEREMOVED) {
@@ -2533,7 +2533,7 @@ void DX8Wrapper::Draw(
 	if (DrawPolygonLowBoundLimit && DrawPolygonLowBoundLimit>=polygon_count) return;
 
 	DX8_THREAD_ASSERT();
-	SNAPSHOT_SAY(("DX8 - draw"));
+	SNAPSHOT_SAY(("Draw"));
 
 	Apply_Render_State_Changes();
 	// Set on every draw, since a vertex buffer change or a pass may have put an FVF in its place.
@@ -2555,7 +2555,7 @@ void DX8Wrapper::Draw(
 		SNAPSHOT_SAY(("%s",Get_D3D_Error_Name(res)));
 	}
 
-	SNAPSHOT_SAY(("DX8 - draw %d polygons (%d vertices)",polygon_count,vertex_count));
+	SNAPSHOT_SAY(("Draw %d polygons (%d vertices)",polygon_count,vertex_count));
 #endif
 
 	if (vertex_count<3) {
@@ -2776,11 +2776,11 @@ void DX8Wrapper::End_Vertex_Shader_Override()
 
 void DX8Wrapper::Apply_Render_State_Changes()
 {
-	SNAPSHOT_SAY(("DX8Wrapper::Apply_Render_State_Changes()"));
+	SNAPSHOT_SAY(("Apply_Render_State_Changes()"));
 
 	if (!render_state_changed) return;
 	if (render_state_changed&SHADER_CHANGED) {
-		SNAPSHOT_SAY(("DX8 - apply shader"));
+		SNAPSHOT_SAY(("Apply shader"));
 		render_state.shader.Apply();
 	}
 
@@ -2790,7 +2790,7 @@ void DX8Wrapper::Apply_Render_State_Changes()
 	{
 		if (render_state_changed&mask)
 		{
-			SNAPSHOT_SAY(("DX8 - apply texture %d (%s)",i,render_state.Textures[i] ? render_state.Textures[i]->Get_Full_Path().str() : "null"));
+			SNAPSHOT_SAY(("Apply texture %d (%s)",i,render_state.Textures[i] ? render_state.Textures[i]->Get_Full_Path().str() : "null"));
 
 			if (render_state.Textures[i])
 			{
@@ -2805,7 +2805,7 @@ void DX8Wrapper::Apply_Render_State_Changes()
 
 	if (render_state_changed&MATERIAL_CHANGED)
 	{
-		SNAPSHOT_SAY(("DX8 - apply material"));
+		SNAPSHOT_SAY(("Apply material"));
 		VertexMaterialClass* material=const_cast<VertexMaterialClass*>(render_state.material);
 		if (material)
 		{
@@ -2848,7 +2848,7 @@ void DX8Wrapper::Apply_Render_State_Changes()
 		unsigned mask=LIGHT0_CHANGED;
 		for (unsigned index=0;index<4;++index,mask<<=1) {
 			if (render_state_changed&mask) {
-				SNAPSHOT_SAY(("DX8 - apply light %d",index));
+				SNAPSHOT_SAY(("Apply light %d",index));
 				if (render_state.LightEnable[index]) {
 #if defined(DEBUG_CRASHING) || defined(DEBUG_LOGGING)
 					if ( WW3D::Is_Snapshot_Activated() ) {
@@ -2878,15 +2878,15 @@ void DX8Wrapper::Apply_Render_State_Changes()
 	}
 
 	if (render_state_changed&WORLD_CHANGED) {
-		SNAPSHOT_SAY(("DX8 - apply world matrix"));
+		SNAPSHOT_SAY(("Apply world matrix"));
 		_Set_DX8_Transform(D3DTS_WORLD,render_state.world);
 	}
 	if (render_state_changed&VIEW_CHANGED) {
-		SNAPSHOT_SAY(("DX8 - apply view matrix"));
+		SNAPSHOT_SAY(("Apply view matrix"));
 		_Set_DX8_Transform(D3DTS_VIEW,render_state.view);
 	}
 	if (render_state_changed&VERTEX_BUFFER_CHANGED) {
-		SNAPSHOT_SAY(("DX8 - apply vb change"));
+		SNAPSHOT_SAY(("Apply vb change"));
 		for (i=0;i<MAX_VERTEX_STREAMS;++i) {
 			if (render_state.vertex_buffers[i]) {
 				switch (render_state.vertex_buffer_types[i]) {
@@ -2920,7 +2920,7 @@ void DX8Wrapper::Apply_Render_State_Changes()
 		}
 	}
 	if (render_state_changed&INDEX_BUFFER_CHANGED) {
-		SNAPSHOT_SAY(("DX8 - apply ib change"));
+		SNAPSHOT_SAY(("Apply ib change"));
 		if (render_state.index_buffer) {
 			switch (render_state.index_buffer_type) {
 				//->Type()) {
@@ -2953,7 +2953,7 @@ void DX8Wrapper::Apply_Render_State_Changes()
 		ApplyHook(render_state.shader);
 	}
 
-	SNAPSHOT_SAY(("DX8Wrapper::Apply_Render_State_Changes() - finished"));
+	SNAPSHOT_SAY(("Apply_Render_State_Changes() - finished"));
 }
 
 // Stands in for D3DXCreateTexture, which picked the nearest supported format when
@@ -4241,7 +4241,7 @@ DX8Wrapper::Create_Render_Target (int width, int height, WW3DFormat format)
 
 	// If render target format isn't supported return null
 	if (!Get_Current_Caps()->Support_Render_To_Texture_Format(format)) {
-		RENDER_LOG(("DX8Wrapper - Render target format is not supported"));
+		RENDER_LOG(("Render target format is not supported"));
 		return nullptr;
 	}
 
@@ -4273,7 +4273,7 @@ DX8Wrapper::Create_Render_Target (int width, int height, WW3DFormat format)
 	// that they support render targets!
 	if (tex->Peek_D3D_Base_Texture() == nullptr)
 	{
-		RENDER_LOG(("DX8Wrapper - Render target creation failed!"));
+		RENDER_LOG(("Render target creation failed!"));
 		REF_PTR_RELEASE(tex);
 	}
 
@@ -4313,7 +4313,7 @@ void DX8Wrapper::Create_Render_Target
 	if (!Get_Current_Caps()->Support_Render_To_Texture_Format(format) ||
 		 !Get_Current_Caps()->Support_Depth_Stencil_Format(zformat))
 	{
-		RENDER_LOG(("DX8Wrapper - Render target with depth format is not supported"));
+		RENDER_LOG(("Render target with depth format is not supported"));
 		return;
 	}
 
@@ -4345,7 +4345,7 @@ void DX8Wrapper::Create_Render_Target
 	// that they support render targets!
 	if (tex->Peek_D3D_Base_Texture() == nullptr)
 	{
-		RENDER_LOG(("DX8Wrapper - Render target creation failed!"));
+		RENDER_LOG(("Render target creation failed!"));
 		REF_PTR_RELEASE(tex);
 	}
 
@@ -4786,7 +4786,7 @@ void DX8Wrapper::Set_View_Identity()
 */
 void DX8Wrapper::Apply_Default_State()
 {
-	SNAPSHOT_SAY(("DX8Wrapper::Apply_Default_State()"));
+	SNAPSHOT_SAY(("Apply_Default_State()"));
 
 	// only set states used in game
 	Set_DX8_Render_State(D3DRS_ZENABLE, TRUE);
