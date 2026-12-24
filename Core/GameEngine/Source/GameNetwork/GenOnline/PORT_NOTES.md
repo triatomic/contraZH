@@ -202,6 +202,8 @@ Adapted to the fork's code:
 | `DiscordRichPresence.cpp`, `GenOnline/cmake/zerohour-main.cmake` | a 64-bit build ships and loads `discord-rpc_x64.dll`, which vcpkg builds |
 | `Common/ExceptionDetails.cpp` | the stack limits are read only where the 32-bit frame walk uses them |
 | `GenOnlineAuth.cpp`, `GenOnlineRoomsInterface.cpp` | fingerprint switch |
+| `GenOnlineReleaseBuild.cpp` | a service that answers 404 for this exe is not asked again until the game restarts |
+| `GenOnlineReplayGenerations.{h,cpp}` | a failed download of the table is tried again at the next session registration |
 | `GenOnlineAuth.cpp` | login file per extra game instance |
 | `GenOnlineGame.cpp` | saves the fork's render settings at match launch; the match hint names Shift+Insert |
 | `GenOnlineSocialInterface.cpp` | the communicator hint names Tab and Insert |
