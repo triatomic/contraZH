@@ -46,6 +46,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
+#include "GameLogic/TerrainLogic.h"
 #include "GameClient/SelectionXlat.h"
 
 
@@ -121,6 +122,12 @@ void RebuildHoleExposeDie::onDie( const DamageInfo *damageInfo )
 
 	const RebuildHoleExposeDieModuleData *modData = getRebuildHoleExposeDieModuleData();
 	Object *us = getObject();
+
+	// The ground check keeps holes for other water damage, such as cryo beams
+	if (damageInfo->in.m_damageType == DAMAGE_WATER && TheTerrainLogic->isUnderwater( us->getPosition()->x, us->getPosition()->y ))
+	{
+		return;
+	}
 
 	for (BuildListInfo *info = us->getControllingPlayer()->getBuildList(); info; info = info->getNext())
 	{

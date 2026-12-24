@@ -19,6 +19,32 @@ object also turns at the same pace at any frame rate. A LAN game no longer hangs
 lags during a scripted camera move. This changes what is drawn and how long scripts wait for
 a camera move to finish.
 
+## Scripted water rises and falls smoothly
+
+Water that a map script raises or lowers over time glides to its new height, and boats and other
+floating objects glide with it. Before, it moved in jumps of one height unit, and the game froze at
+every jump while it worked out again where units can go on the whole map.
+
+Now only the ground the water has reached or left is checked again, once a second while the water
+moves and once more when it stops. Units can take up to a second to notice a shore that is still
+moving.
+
+The script action that sets a new height without a time still floods or drains the ground at once,
+with a shorter pause. When it moves the water by two units or less, the surface glides to the new
+height. Maps that raise their water with a chain of such steps get one steady rise, because each
+glide lasts as long as the step before it took to come (one second for the first step). Larger
+changes still jump. Which ground counts as flooded still follows whole height units.
+
+Amphibious units such as the GLA BTR-50 change between their land and water models when the water
+reaches or leaves them, also while they are parked. Before, a parked unit kept its land model in the
+water, and one that the water had left kept its water model on land.
+
+A GLA building that the water destroys on flooded ground no longer leaves a hole, so the GLA cannot
+rebuild it under water. Map scripts no longer need to flood the ground again to clear those holes.
+Ships can sail over the place where a drowned building stood within a second.
+
+Saves made with this version do not load in older versions.
+
 ## Tank bunkers accept orders after a selected rider enters
 
 When a selected rider enters a tank bunker, the bunker becomes the sole selection

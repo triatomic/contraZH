@@ -470,15 +470,42 @@ static TextureClass *Load_Swell_Texture(const char *name)
 // Standing water whose points lie within a unit of each other can share the polar grid at one level.
 static Bool Get_Flat_Water_Level(const PolygonTrigger *pTrig, Real &level)
 {
-	Real low = (Real)pTrig->getPoint(0)->z;
+	Real low = pTrig->getSurfaceHeight(0);
 	Real high = low;
 	for (Int i=1; i<pTrig->getNumPoints(); i++)
 	{
-		low = min(low, (Real)pTrig->getPoint(i)->z);
-		high = max(high, (Real)pTrig->getPoint(i)->z);
+		low = min(low, pTrig->getSurfaceHeight(i));
+		high = max(high, pTrig->getSurfaceHeight(i));
 	}
 	level = low;
 	return high - low <= 1.0f;
+}
+
+// Sorted x of the polygon's edges on a row. A point with an odd number of them at or past it is inside, as in pointInTrigger.
+static void Get_Row_Crossings(const PolygonTrigger *pTrig, Int y, std::vector<Real> &crossings)
+{
+	crossings.clear();
+	const Int count = pTrig->getNumPoints();
+	for (Int i=0; i<count; i++)
+	{
+		const ICoord3D *pt1 = pTrig->getPoint(i);
+		const ICoord3D *pt2 = pTrig->getPoint((i + 1) % count);
+		if ((pt1->y < y) != (pt2->y < y))
+		{
+			crossings.push_back(pt1->x + ((pt2->x - pt1->x) * (y - pt1->y)) / (Real)(pt2->y - pt1->y));
+		}
+	}
+	std::sort(crossings.begin(), crossings.end());
+}
+
+// Tells if x is inside the polygon. Call with rising x, and passed starting at 0 on each row.
+static Bool Is_Inside_Row(const std::vector<Real> &crossings, size_t &passed, Int x)
+{
+	while (passed < crossings.size() && crossings[passed] < x)
+	{
+		passed++;
+	}
+	return ((crossings.size() - passed) & 1) != 0;
 }
 
 WaterRenderObjClass *TheWaterRenderObj=nullptr; ///<global water rendering object
@@ -608,12 +635,12 @@ Bool WaterRenderObjClass::isWaterVisible(PolygonTrigger *pTrig) const
 Bool WaterRenderObjClass::isWaterVisible(PolygonTrigger *pTrig, CameraClass *camera) const
 {
 	const ICoord3D *first = pTrig->getPoint(0);
-	Vector3 minCorner((Real)first->x, (Real)first->y, (Real)first->z);
+	Vector3 minCorner((Real)first->x, (Real)first->y, pTrig->getSurfaceHeight(0));
 	Vector3 maxCorner(minCorner);
 	for (Int i=1; i<pTrig->getNumPoints(); i++)
 	{
 		const ICoord3D *point = pTrig->getPoint(i);
-		Vector3 corner((Real)point->x, (Real)point->y, (Real)point->z);
+		Vector3 corner((Real)point->x, (Real)point->y, pTrig->getSurfaceHeight(i));
 		minCorner.Update_Min(corner);
 		maxCorner.Update_Max(corner);
 	}
@@ -1569,7 +1596,7 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 		Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
 		Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
 		Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
-		const Vector4 radialPlane(m_radialPlaneZ, 0.0f, 0.0f, 0.0f);
+		const Vector4 radialPlane(m_radialMaskLevel, 0.0f, 0.0f, 0.0f);
 		Renderer::Set_Pixel_Shader_Constant(20, &radialPlane, 1);
 		Renderer::Set_Pixel_Shader(m_shaderWaterRadialPixelShader[packed]);
 	}
@@ -1871,7 +1898,7 @@ Bool WaterRenderObjClass::buildRadialGrid()
 	return TRUE;
 }
 
-// Scripts can raise and lower water, so the polygons' points are hashed every frame.
+// Scripts can raise and lower water, so the polygons' points are hashed every frame, without the offset that changes with each.
 static UnsignedInt Water_Area_Signature()
 {
 	UnsignedInt signature = 2166136261u;
@@ -1937,6 +1964,7 @@ void WaterRenderObjClass::updateWaterMask()
 	memset(cells, 0, width * height * sizeof(UnsignedInt));
 
 	const Real border = (Real)map->getBorderSizeInline();
+	std::vector<Real> crossings;
 	for (PolygonTrigger *pTrig=PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext())
 	{
 		if (!pTrig->isWaterArea() || pTrig->getNumPoints() < 3)
@@ -1945,6 +1973,7 @@ void WaterRenderObjClass::updateWaterMask()
 		}
 		Real level = 0.0f;
 		const Bool flat = !pTrig->isRiver() && Get_Flat_Water_Level(pTrig, level);
+		level -= pTrig->getSurfaceOffset();
 		const UnsignedInt value = flat ? (UnsignedInt)WWMath::Clamp(level * 16.0f + 0.5f, 0.0f, 65535.0f) : 0;
 
 		Int minX = pTrig->getPoint(0)->x;
@@ -1966,13 +1995,12 @@ void WaterRenderObjClass::updateWaterMask()
 		for (Int y=bottom; y<=top; y++)
 		{
 			UnsignedInt *row = cells + y * width;
+			Get_Row_Crossings(pTrig, REAL_TO_INT(((Real)y - border) * MAP_XY_FACTOR), crossings);
+			size_t passed = 0;
 			for (Int x=left; x<=right; x++)
 			{
-				ICoord3D point;
-				point.x = REAL_TO_INT(((Real)x - border) * MAP_XY_FACTOR);
-				point.y = REAL_TO_INT(((Real)y - border) * MAP_XY_FACTOR);
-				point.z = REAL_TO_INT(level);
-				if (!pTrig->pointInTrigger(point))
+				const Int pointX = REAL_TO_INT(((Real)x - border) * MAP_XY_FACTOR);
+				if (!Is_Inside_Row(crossings, passed, pointX))
 				{
 					continue;
 				}
@@ -2263,7 +2291,7 @@ void WaterRenderObjClass::setupOpenWater(Bool river)
 	Renderer::Set_Vertex_Shader_Constant(15, &openParams, 1);
 }
 
-void WaterRenderObjClass::drawRadialWater(Real planeZ)
+void WaterRenderObjClass::drawRadialWater(Real planeZ, Real maskLevel)
 {
 	if (m_radialVertices == nullptr && !buildRadialGrid())
 	{
@@ -2276,7 +2304,7 @@ void WaterRenderObjClass::drawRadialWater(Real planeZ)
 	Renderer::Set_Vertex_Buffer(m_radialVertices);
 
 	m_drawingRadial = TRUE;
-	m_radialPlaneZ = planeZ;
+	m_radialMaskLevel = maskLevel;
 	setupShaderWater(FALSE);
 
 	DWORD cull;
@@ -2384,7 +2412,7 @@ Bool WaterRenderObjClass::getMirrorReadRect(CameraClass *camera, Vector2 &lo, Ve
 			const ICoord3D *point = pTrig->getPoint(i);
 			for (Int side=0; side<2; side++)
 			{
-				if (!widenReadRect(camera, Vector3((Real)point->x, (Real)point->y, (Real)point->z + (side ? swell : -swell)), lo, hi))
+				if (!widenReadRect(camera, Vector3((Real)point->x, (Real)point->y, pTrig->getSurfaceHeight(i) + (side ? swell : -swell)), lo, hi))
 				{
 					return FALSE;
 				}
@@ -2686,6 +2714,7 @@ Bool WaterRenderObjClass::updateMirrorWaterSums()
 	const Real border = (Real)map->getBorderSizeInline();
 	UnsignedByte *water = NEW UnsignedByte[width * height];
 	memset(water, 0, width * height);
+	std::vector<Real> crossings;
 	for (PolygonTrigger *pTrig=PolygonTrigger::getFirstPolygonTrigger(); pTrig; pTrig = pTrig->getNext())
 	{
 		if (!pTrig->isWaterArea() || pTrig->getNumPoints() < 3)
@@ -2694,6 +2723,7 @@ Bool WaterRenderObjClass::updateMirrorWaterSums()
 		}
 		Real level = 0.0f;
 		const Bool flat = !pTrig->isRiver() && Get_Flat_Water_Level(pTrig, level);
+		level -= pTrig->getSurfaceOffset();
 		Int minX = pTrig->getPoint(0)->x;
 		Int maxX = minX;
 		Int minY = pTrig->getPoint(0)->y;
@@ -2711,13 +2741,12 @@ Bool WaterRenderObjClass::updateMirrorWaterSums()
 		const Int top = min((Int)REAL_TO_INT_CEIL(maxY / MAP_XY_FACTOR + border), height - 1);
 		for (Int y=bottom; y<=top; y++)
 		{
+			Get_Row_Crossings(pTrig, REAL_TO_INT(((Real)y - border) * MAP_XY_FACTOR), crossings);
+			size_t passed = 0;
 			for (Int x=left; x<=right; x++)
 			{
-				ICoord3D point;
-				point.x = REAL_TO_INT(((Real)x - border) * MAP_XY_FACTOR);
-				point.y = REAL_TO_INT(((Real)y - border) * MAP_XY_FACTOR);
-				point.z = 0;
-				if (pTrig->pointInTrigger(point) && (!flat || level > map->getHeight(x, y) * MAP_HEIGHT_SCALE))
+				const Int pointX = REAL_TO_INT(((Real)x - border) * MAP_XY_FACTOR);
+				if (Is_Inside_Row(crossings, passed, pointX) && (!flat || level > map->getHeight(x, y) * MAP_HEIGHT_SCALE))
 				{
 					water[y * width + x] = 1;
 				}
@@ -2979,7 +3008,7 @@ WaterRenderObjClass::WaterRenderObjClass()
 	m_waterMaskCellsWidth=0;
 	m_waterMaskCellsHeight=0;
 	m_drawingRadial=FALSE;
-	m_radialPlaneZ=0.0f;
+	m_radialMaskLevel=0.0f;
 	m_shaderWaterSwellVertexShader=0;
 	m_shaderWaterSwellActive=FALSE;
 	m_swellTexture=nullptr;
@@ -4816,6 +4845,7 @@ void WaterRenderObjClass::renderWater()
 	// Flat standing water is gathered by level and drawn afterwards on the polar grid.
 	Bool radial = FALSE;
 	Real radialLevels[RADIAL_LEVEL_COUNT];
+	Real radialMaskLevels[RADIAL_LEVEL_COUNT];
 	Int radialLevelCount = 0;
 	if (m_shaderWaterSwellActive && ShaderWaterMode >= 3 && m_shaderWaterRadialVertexShader != 0 &&
 		m_shaderWaterRadialPixelShader[0] != 0 && m_shaderWaterRadialPixelShader[1] != 0 && m_renderCamera != nullptr)
@@ -4849,8 +4879,10 @@ void WaterRenderObjClass::renderWater()
 				Real level;
 				if (radial && m_shaderWaterActive && Get_Flat_Water_Level(pTrig, level))
 				{
+					// shortcut: moving water shares the surface of other water within the same unit, give the mask an area index if it shows.
+					const Real maskLevel = level - pTrig->getSurfaceOffset();
 					Int match = 0;
-					while (match < radialLevelCount && fabs(radialLevels[match] - level) > 0.5f)
+					while (match < radialLevelCount && fabs(radialMaskLevels[match] - maskLevel) > 0.5f)
 					{
 						match++;
 					}
@@ -4860,6 +4892,7 @@ void WaterRenderObjClass::renderWater()
 					}
 					if (radialLevelCount < RADIAL_LEVEL_COUNT)
 					{
+						radialMaskLevels[radialLevelCount] = maskLevel;
 						radialLevels[radialLevelCount++] = level;
 						continue;
 					}
@@ -4878,6 +4911,10 @@ void WaterRenderObjClass::renderWater()
 					points[1].Set(pt1.x, pt1.y, pt1.z);
 					points[2].Set(pt2.x, pt2.y, pt2.z);
 					points[3].Set(pt3.x, pt3.y, pt3.z);
+					for (Int p=0; p<4; p++)
+					{
+						points[p].Z += pTrig->getSurfaceOffset();
+					}
 
 					if ( TheGlobalData->m_featherWater && !m_shaderWaterActive )
 					{
@@ -4899,7 +4936,7 @@ void WaterRenderObjClass::renderWater()
 
 	for (Int i=0; i<radialLevelCount && m_shaderWaterActive; i++)
 	{
-		drawRadialWater(radialLevels[i]);
+		drawRadialWater(radialLevels[i], radialMaskLevels[i]);
 	}
 
 	m_shaderWaterActive = FALSE;
@@ -5733,7 +5770,7 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 			vb->x=x;
 			vb->y=y;
 
-			vb->z=innerPt.z;
+			vb->z=innerPt.z + pTrig->getSurfaceOffset();
 
 			vb->diffuse = getRiverVertexDiffuse(shroud, x, y, shadeR, shadeG, shadeB, diffuse);
 
@@ -5756,7 +5793,7 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 
 			vb->x=x;
 			vb->y=y;
-			vb->z=outerPt.z;
+			vb->z=outerPt.z + pTrig->getSurfaceOffset();
 
 			vb->diffuse = getRiverVertexDiffuse(shroud, x, y, shadeR, shadeG, shadeB, diffuse);
  			//old slower version

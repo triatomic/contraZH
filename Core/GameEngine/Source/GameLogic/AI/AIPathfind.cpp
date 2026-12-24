@@ -548,6 +548,9 @@ void Pathfinder::reset()
 
 	delete [] m_map;
 	m_map = nullptr;
+	m_terrainTypes.clear();
+	m_waterUncovered = false;
+	m_waterMoved = false;
 
 	Int i;
 	for (i=0; i<=LAYER_LAST; i++) {
@@ -806,6 +809,7 @@ void Pathfinder::classifyFence( Object *obj, Bool insert )
 				else {
 					if (m_map[cx][cy].removeObstacle(obj)) {
 						didAnything = true;
+						noteObstacleRemoved(cx, cy);
  						m_map[cx][cy].setZone(PathfindZoneManager::UNINITIALIZED_ZONE);
 					}
 				}
@@ -995,6 +999,7 @@ void Pathfinder::internal_classifyObjectFootprint( Object *obj, Bool insert )
 						}
 						else {
 							if (m_map[cx][cy].removeObstacle(obj)) {
+								noteObstacleRemoved(cx, cy);
  								m_map[cx][cy].setZone(PathfindZoneManager::UNINITIALIZED_ZONE);
 							}
 						}
@@ -1066,6 +1071,7 @@ void Pathfinder::internal_classifyObjectFootprint( Object *obj, Bool insert )
 							}
 							else {
 								if (m_map[i][j].removeObstacle(obj)) {
+									noteObstacleRemoved(i, j);
  									m_map[i][j].setZone(PathfindZoneManager::UNINITIALIZED_ZONE);
 								}
 							}
@@ -1201,20 +1207,15 @@ void Pathfinder::internal_classifyObjectFootprint( Object *obj, Bool insert )
  * OBSTACLE cells are classified only via objects.
  * @todo optimize this - lots of redundant computation
  */
-void Pathfinder::classifyMapCell( Int i, Int j , PathfindCell *cell)
+PathfindCell::CellType Pathfinder::classifyTerrain( Int i, Int j )
 {
 	Coord3D topLeftCorner, bottomRightCorner;
-
-	Bool hasObstacle =  (cell->getType() == PathfindCell::CELL_OBSTACLE) ;
 
 	topLeftCorner.y = (Real)j * PATHFIND_CELL_SIZE_F;
 	bottomRightCorner.y = topLeftCorner.y + PATHFIND_CELL_SIZE_F;
 
 	topLeftCorner.x = (Real)i * PATHFIND_CELL_SIZE_F;
 	bottomRightCorner.x = topLeftCorner.x + PATHFIND_CELL_SIZE_F;
-
-	cell->setPinched(false);
-	cell->setWaterLevel(0);
 
 	PathfindCell::CellType type = PathfindCell::CELL_CLEAR;
 	if (TheTerrainLogic->isCliffCell(topLeftCorner.x, topLeftCorner.y))
@@ -1236,11 +1237,7 @@ void Pathfinder::classifyMapCell( Int i, Int j , PathfindCell *cell)
 		type = PathfindCell::CELL_IMPASSABLE;
 	}
 #endif
-	if (hasObstacle) {
-		type =  PathfindCell::CELL_OBSTACLE;
-	}
-	cell->setType( type );
-	cell->releaseInfo();
+	return type;
 }
 
 struct Point {
@@ -1264,7 +1261,16 @@ static void calculateWaterLevels(IRegion2D bounds, PathfindCell** map)
 			if (cell.getType() != PathfindCell::CELL_WATER) {
 				// Found LAND/OBSTACLE inside the region
 				cell.setWaterLevel(0);
-				q.push({ i, j });
+				// Only a shore cell has water to propagate into
+				for (const auto& dir : dirs) {
+					int nx = i + dir[0];
+					int ny = j + dir[1];
+					if (nx >= bounds.lo.x && nx < bounds.hi.x && ny >= bounds.lo.y && ny < bounds.hi.y &&
+						map[nx][ny].getType() == PathfindCell::CELL_WATER) {
+						q.push({ i, j });
+						break;
+					}
+				}
 			}
 			else {
 				// Mark as unvisited
@@ -1518,6 +1524,8 @@ void Pathfinder::newMap()
  */
 void Pathfinder::classifyMap()
 {
+	const Int columnHeight = m_extent.hi.y + 1;
+	m_terrainTypes.resize((m_extent.hi.x + 1) * columnHeight);
 
 	Int i, j;
 	// for now, sample cell corners and classify cell accordingly
@@ -1525,7 +1533,36 @@ void Pathfinder::classifyMap()
 	{
 		for( i=m_extent.lo.x; i<=m_extent.hi.x; i++ )
 		{
-			classifyMapCell( i, j, &m_map[i][j]);
+			m_terrainTypes[i * columnHeight + j] = (UnsignedByte)classifyTerrain( i, j );
+		}
+	}
+	m_waterMoved = false;
+	applyTerrainTypes();
+}
+
+void Pathfinder::noteObstacleRemoved( Int x, Int y )
+{
+	if (!m_terrainTypes.empty() && m_terrainTypes[x * (m_extent.hi.y + 1) + y] == PathfindCell::CELL_WATER) {
+		m_waterUncovered = true;
+	}
+}
+
+void Pathfinder::applyTerrainTypes()
+{
+	m_waterUncovered = false;
+
+	const Int columnHeight = m_extent.hi.y + 1;
+	Int i, j;
+	for( i=m_extent.lo.x; i<=m_extent.hi.x; i++ )
+	{
+		for( j=m_extent.lo.y; j<=m_extent.hi.y; j++ )
+		{
+			PathfindCell &cell = m_map[i][j];
+			const Bool hasObstacle = cell.getType() == PathfindCell::CELL_OBSTACLE;
+			cell.setPinched(false);
+			cell.setWaterLevel(0);
+			cell.setType(hasObstacle ? PathfindCell::CELL_OBSTACLE : (PathfindCell::CellType)m_terrainTypes[i * columnHeight + j]);
+			cell.releaseInfo();
 		}
 	}
 	// Clearance is measured from true cliffs, before the dilation below turns their ring into cliff cells
@@ -1715,6 +1752,92 @@ Int Pathfinder::ringShortage( Int cellX, Int cellY, LocomotorSurfaceTypeMask sur
 void Pathfinder::forceMapRecalculation()
 {
 	classifyMap();
+}
+
+void Pathfinder::waterHeightChanged( const Region3D &region, Real oldHeight, Real newHeight )
+{
+	Region3D moved = region;
+	moved.lo.z = min(oldHeight, newHeight);
+	moved.hi.z = max(oldHeight, newHeight);
+	if (m_waterMoved) {
+		moved.lo.x = min(moved.lo.x, m_waterMovedRegion.lo.x);
+		moved.lo.y = min(moved.lo.y, m_waterMovedRegion.lo.y);
+		moved.lo.z = min(moved.lo.z, m_waterMovedRegion.lo.z);
+		moved.hi.x = max(moved.hi.x, m_waterMovedRegion.hi.x);
+		moved.hi.y = max(moved.hi.y, m_waterMovedRegion.hi.y);
+		moved.hi.z = max(moved.hi.z, m_waterMovedRegion.hi.z);
+	}
+	m_waterMovedRegion = moved;
+	m_waterMoved = true;
+}
+
+/**
+ * Only cells with a corner between the old and new water heights can change type, or dry ones
+ * that a building or crater has lowered below the water.
+ */
+void Pathfinder::updateWaterCells()
+{
+	if (!m_waterMoved) {
+		if (m_waterUncovered) {
+			applyTerrainTypes();
+		}
+		return;
+	}
+	m_waterMoved = false;
+
+	const Region3D &region = m_waterMovedRegion;
+	const Int loX = max((Int)REAL_TO_INT_FLOOR(region.lo.x / PATHFIND_CELL_SIZE_F) - 1, m_extent.lo.x);
+	const Int loY = max((Int)REAL_TO_INT_FLOOR(region.lo.y / PATHFIND_CELL_SIZE_F) - 1, m_extent.lo.y);
+	const Int hiX = min((Int)REAL_TO_INT_CEIL(region.hi.x / PATHFIND_CELL_SIZE_F), m_extent.hi.x);
+	const Int hiY = min((Int)REAL_TO_INT_CEIL(region.hi.y / PATHFIND_CELL_SIZE_F), m_extent.hi.y);
+	if (loX > hiX || loY > hiY) {
+		return;
+	}
+
+	enum { MOVED = 1, FLOODED = 2 };	// ground the water has passed, and ground below it
+	const Int columnHeight = m_extent.hi.y + 1;
+	std::vector<UnsignedByte> previousColumn(hiY - loY + 2, 0);
+	std::vector<UnsignedByte> column(hiY - loY + 2, 0);
+	Bool changed = m_waterUncovered;
+	for (Int i = loX; i <= hiX + 1; i++) {
+		for (Int j = loY; j <= hiY + 1; j++) {
+			const Real ground = TheTerrainLogic->getGroundHeight(i * PATHFIND_CELL_SIZE_F, j * PATHFIND_CELL_SIZE_F);
+			column[j - loY] = ground >= region.hi.z ? 0 : (ground >= region.lo.z ? MOVED : FLOODED);
+		}
+		for (Int j = loY; j <= hiY && i > loX; j++) {
+			const Int row = j - loY;
+			const Int corners = previousColumn[row] | previousColumn[row + 1] | column[row] | column[row + 1];
+			UnsignedByte &oldType = m_terrainTypes[(i - 1) * columnHeight + j];
+			if ((corners & MOVED) || (corners && oldType != PathfindCell::CELL_WATER)) {
+				const UnsignedByte type = (UnsignedByte)classifyTerrain(i - 1, j);
+				changed = changed || type != oldType;
+				oldType = type;
+			}
+		}
+		previousColumn.swap(column);
+	}
+
+	if (changed) {
+		applyTerrainTypes();
+	} else {
+		// the room under a bridge shrinks and grows with the water below it
+		calculateBridgeHeights(m_extent, m_map);
+	}
+
+#if RTS_ZEROHOUR
+	// parked units sleep, so they would not notice the water reach or leave them
+	for (Object *obj = TheGameLogic->getFirstObject(); obj; obj = obj->getNextObject()) {
+		const Coord3D *pos = obj->getPosition();
+		if (pos->x < region.lo.x - PATHFIND_CELL_SIZE_F || pos->x > region.hi.x + PATHFIND_CELL_SIZE_F ||
+			pos->y < region.lo.y - PATHFIND_CELL_SIZE_F || pos->y > region.hi.y + PATHFIND_CELL_SIZE_F) {
+			continue;
+		}
+		obj->waterHeightChanged();
+		if (AIUpdateInterface *ai = obj->getAIUpdateInterface()) {
+			ai->notifyWaterMoved();
+		}
+	}
+#endif
 }
 
 /**

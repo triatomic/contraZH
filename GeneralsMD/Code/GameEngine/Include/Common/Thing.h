@@ -130,6 +130,8 @@ public:
 	Bool isAboveWater() const;  ///< Checks if the object is above (but not below) a water surface
 	Bool isBelowWater() const;  ///< Checks if the object is below (but not above) a water surface
 
+	void waterHeightChanged() { m_cacheFlags &= ~VALID_ALTITUDE_SEALEVEL; }  ///< Forget the cached height above the water
+
 	Bool isAboveTerrain() const { return getHeightAboveTerrain() > 0.0f; }
 	Bool isAboveTerrainOrWater() const { return getHeightAboveTerrainOrWater() > 0.0f; }
 

@@ -1320,6 +1320,17 @@ void TerrainLogic::update()
 
 	}
 
+	for( PolygonTrigger *trig = PolygonTrigger::getFirstPolygonTrigger(); trig; trig = trig->getNext() )
+	{
+		trig->updateSurfaceGlide();
+	}
+
+	// each update passes over the whole map, so moving water gets one a second
+	if( TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 0 )
+	{
+		TheAI->pathfinder()->updateWaterCells();
+	}
+
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2624,12 +2635,26 @@ Bool TerrainLogic::isUnderwater( Real x, Real y, Real *waterZ, Real *terrainZ )
 	if( waterZ )
 		*waterZ = wZ;
 
+	// the pathfind cells are classified with the whole-number height, so the test uses it too
+	if( waterHandle != &m_gridWaterHandle )
+	{
+		wZ = waterHandle->m_polygon->getPoint( 0 )->z;
+	}
+
 	// see if the terrain height here is below the water
 	Real terrainHeight = getGroundHeight( x, y );
 	if (terrainZ)
 		*terrainZ = terrainHeight;
 
-	return terrainHeight < wZ;
+	const Bool underwater = terrainHeight < wZ;
+
+	// a rising surface can glide in below ground that already counts as flooded
+	if( underwater && waterZ && *waterZ < terrainHeight )
+	{
+		*waterZ = terrainHeight;
+	}
+
+	return underwater;
 
 }
 
@@ -2765,7 +2790,7 @@ Real TerrainLogic::getWaterHeight( const WaterHandle *water )
 	DEBUG_ASSERTCRASH( water->m_polygon != nullptr, ("getWaterHeight: polygon trigger in water handle is null") );
 
 	// return the height of the water using the polygon trigger
-	return water->m_polygon->getPoint( 0 )->z;
+	return water->m_polygon->getSurfaceHeight( 0 );
 
 }
 
@@ -2807,7 +2832,7 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 	{
 
 		// save the previous height
-		previousHeight = getWaterHeight( water );
+		previousHeight = water->m_polygon->getPoint( 0 )->z;
 
 		// set the new height at all the points in the polygon trigger
 		const ICoord3D *p;
@@ -2823,7 +2848,9 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 			water->m_polygon->setPoint( newPoint, i );
 
 		}
-		height = getWaterHeight(water);
+		const Real surfaceHeight = height;
+		height = water->m_polygon->getPoint( 0 )->z;
+		water->m_polygon->setSurfaceOffset( surfaceHeight - height );
 
 	}
 
@@ -2833,7 +2860,20 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 	findAxisAlignedBoundingRect( water, &affectedRegion );
 
 	// changes in the water level force us to recalculate the pathfinding map
-	if( forcePathfindUpdate || previousHeight != height )
+	if( water != &m_gridWaterHandle )
+	{
+
+		if( previousHeight != height )
+		{
+			TheAI->pathfinder()->waterHeightChanged( affectedRegion, previousHeight, height );
+		}
+		if( forcePathfindUpdate )
+		{
+			TheAI->pathfinder()->updateWaterCells();
+		}
+
+	}
+	else if( forcePathfindUpdate || previousHeight != height )
 	{
 
 		// do the pathfind remapping
@@ -2888,6 +2928,26 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 
 		}
 
+	}
+
+}
+
+// ------------------------------------------------------------------------------------------------
+void TerrainLogic::stepWaterHeight( const WaterHandle *water, Real height, Real damageAmount )
+{
+	const Real MAX_GLIDE_HEIGHT = 2.0f;
+
+	if( water == nullptr || water == &m_gridWaterHandle )
+	{
+		setWaterHeight( water, height, damageAmount, TRUE );
+		return;
+	}
+
+	const Real surfaceHeight = getWaterHeight( water );
+	setWaterHeight( water, height, damageAmount, TRUE );
+	if( WWMath::Fabs( height - surfaceHeight ) <= MAX_GLIDE_HEIGHT )
+	{
+		water->m_polygon->startSurfaceGlide( surfaceHeight, TheGameLogic->getFrame() );
 	}
 
 }

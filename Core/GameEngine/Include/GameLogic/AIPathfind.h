@@ -199,6 +199,8 @@ public:
 	Bool queueForPath(ObjectID id);	 ///< The object wants to request a pathfind, so put it on the list to process.
 	void processPathfindQueue(); ///< Process some or all of the queued pathfinds.
 	void forceMapRecalculation();	///< Force pathfind map recomputation. If region is given, only that area is recomputed
+	void waterHeightChanged( const Region3D &region, Real oldHeight, Real newHeight );	///< Note that water in the region rose or fell, for updateWaterCells
+	void updateWaterCells();	///< Update the map for the water that has moved since the last update
 
 	/** Returns an aircraft path to the goal.  */
 #if RTS_ZEROHOUR
@@ -353,7 +355,7 @@ public:
 
 	void updateLayer(Object *obj, PathfindLayerEnum layer); ///< Updates object's layer.
 
-	static void classifyMapCell( Int x, Int y, PathfindCell *cell);					///< Classify the given map cell
+	static PathfindCell::CellType classifyTerrain( Int x, Int y );					///< Type of the given map cell, leaving structures out
 	Int clearCellForDiameter( Bool crusher, Int cellX, Int cellY, PathfindLayerEnum layer, Int pathDiameter );		///< Return true if given position is a valid movement location
 
 protected:
@@ -436,6 +438,8 @@ protected:
 	static Int segmentIntersectsBuildingCallback(Pathfinder* pathfinder, PathfindCell* from, PathfindCell* to, Int to_x, Int to_y, void* userData);
 
 	void classifyMap();					///< Classify all cells in grid as obstacles, etc
+	void applyTerrainTypes();		///< Build all cells and zones from m_terrainTypes
+	void noteObstacleRemoved( Int x, Int y );	///< Let updateWaterCells restore the water under a removed obstacle
 	void classifyObjectFootprint( Object *obj, Bool insert );	/** Classify the cells under the given object
 																																If 'insert' is true, object is being added
 																																If 'insert' is false, object is being removed */
@@ -477,6 +481,10 @@ private:
 	/// This uses WAY too much memory.  Should at least be array of pointers to cells w/ many fewer cells
 	PathfindCell *m_blockOfMapCells;		///< Pathfinding map - contains iconic representation of the map
 	PathfindCell **m_map;		///< Pathfinding map indexes - contains matrix indexing into the map.
+	std::vector<UnsignedByte> m_terrainTypes;		///< classifyTerrain of each cell, ordered as m_blockOfMapCells
+	Bool m_waterUncovered;		///< True if an obstacle in water was removed since the last applyTerrainTypes
+	Bool m_waterMoved;		///< True if m_waterMovedRegion waits for updateWaterCells
+	Region3D m_waterMovedRegion;		///< Bounds of the moved water, and of its old and new heights
 	IRegion2D m_extent;														///< Grid extent limits
 	IRegion2D m_logicalExtent;										///< Logical grid extent limits
 

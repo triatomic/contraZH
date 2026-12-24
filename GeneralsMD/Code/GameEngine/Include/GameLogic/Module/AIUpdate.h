@@ -782,6 +782,7 @@ protected:
 public:
 
 	void notifyTeamRetreat() { wakeUpNow(); }
+	void notifyWaterMoved() { wakeUpNow(); }
 
 	Bool isSameMachine(AIStateMachine* stateMachine) { return stateMachine == m_stateMachine; }
 

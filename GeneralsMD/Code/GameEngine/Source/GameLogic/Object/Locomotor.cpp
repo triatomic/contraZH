@@ -2469,6 +2469,12 @@ void Locomotor::moveTowardsPositionHover(Object* obj, PhysicsBehavior *physics, 
 		moveTowardsPositionOther(obj, physics, goalPos, onPathDistToGoal, desiredSpeed);
 	}
 
+	updateOverWater(obj);
+}
+
+//-------------------------------------------------------------------------------------------------
+void Locomotor::updateOverWater(Object* obj)
+{
 	// Only hover locomotors care about their OverWater special effects.  (OverWater also affects speed, so this is not a client thing)
 	if( obj->isOverWater() )
 	{
@@ -2487,6 +2493,24 @@ void Locomotor::moveTowardsPositionHover(Object* obj, PhysicsBehavior *physics, 
 			setFlag( OVER_WATER, FALSE );
 			obj->clearModelConditionState( MODELCONDITION_OVER_WATER );
 		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void Locomotor::handOverWaterState(Object* obj, Locomotor* next)
+{
+	if (!getFlag(OVER_WATER))
+	{
+		return;
+	}
+	setFlag(OVER_WATER, FALSE);
+	if (next->getAppearance() == LOCO_HOVER || next->getAppearance() == LOCO_SHIP)
+	{
+		next->setFlag(OVER_WATER, TRUE);
+	}
+	else
+	{
+		obj->clearModelConditionState(MODELCONDITION_OVER_WATER);
 	}
 }
 
@@ -3269,6 +3293,7 @@ Bool Locomotor::locoUpdate_maintainCurrentPosition(Object* obj)
 		case LOCO_SHIP:
 		case LOCO_HOVER:
 			maintainCurrentPositionHover(obj, physics);
+			updateOverWater(obj);
 			requiresConstantCalling = TRUE;
 			break;
 		case LOCO_WINGS:

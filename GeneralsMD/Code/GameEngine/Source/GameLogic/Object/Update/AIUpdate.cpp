@@ -1206,6 +1206,16 @@ void AIUpdateInterface::chooseGoodLocomotorFromCurrentSet()
 			this may look a little funny, but as a practical matter, it works well,
 			since the pathfinder will prevent us from doing any significant "wrong" terrain. */
 			newLoco = prevLoco;
+
+			// draining water can leave a floating unit on a cliff or an obstacle, where it would hover above dry ground
+			if (prevLoco->getLegalSurfaces() == LOCOMOTORSURFACE_WATER && !getObject()->isOverWater())
+			{
+				Locomotor* groundLoco = m_locomotorSet.findLocomotor(LOCOMOTORSURFACE_GROUND);
+				if (groundLoco != nullptr)
+				{
+					newLoco = groundLoco;
+				}
+			}
 		}
 		else
 		{
@@ -1223,6 +1233,11 @@ void AIUpdateInterface::chooseGoodLocomotorFromCurrentSet()
 
 	if (prevLoco != m_curLocomotor)
 	{
+		if (prevLoco != nullptr)
+		{
+			prevLoco->handOverWaterState(getObject(), m_curLocomotor);
+		}
+
 		// make sure the group's speed will be recalculated
 		if (getGroup())
 			getGroup()->recomputeGroupSpeed();

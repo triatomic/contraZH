@@ -418,6 +418,8 @@ public:
 
 	Bool isMovingBackwards() const {return getFlag(MOVING_BACKWARDS);}
 
+	void handOverWaterState(Object* obj, Locomotor* next); ///< next replaces this locomotor, and takes over or ends its OVER_WATER state
+
 	void startMove(); ///< Indicates that a move is starting, primarily to reset the donut timer. jba.
 
 	static Real getSurfaceHtAtPt(Real x, Real y);
@@ -452,6 +454,7 @@ protected:
 	void moveTowardsPositionOther(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 	void applyHoverVelocity(PhysicsBehavior *physics, Real targetX, Real targetY, Real maxAcceleration);
 	void moveTowardsPositionHover(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
+	void updateOverWater(Object* obj);
 	void moveTowardsPositionThrust(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 	void moveTowardsPositionWings(Object* obj, PhysicsBehavior *physics, const Coord3D& goalPos, Real onPathDistToGoal, Real desiredSpeed);
 
