@@ -42,7 +42,10 @@ float4 main(PsIn input) : COLOR
 
     float2 turned = float2(dot(position, Turn.xy), dot(position, float2(-Turn.y, Turn.x)));
     float outside = saturate((radius - Turn.z) / pixel + 0.5f);
-    float4 decal = lerp(tex2D(Decal, input.UV), tex2D(Decal, turned * 0.5f + 0.5f), outside);
+
+    // Past its edge the texture repeats its last texels, which would sweep around as lines where they are not clear.
+    float inPicture = step(max(abs(turned.x), abs(turned.y)), 1.0f);
+    float4 decal = lerp(tex2D(Decal, input.UV), tex2D(Decal, turned * 0.5f + 0.5f) * inPicture, outside);
 
     // How much of a turn this pixel lies behind the leading edge, negative ahead of it.
     float along = dot(position, Sweep.xy);

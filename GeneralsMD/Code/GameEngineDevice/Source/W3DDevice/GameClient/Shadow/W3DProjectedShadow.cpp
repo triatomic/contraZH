@@ -415,8 +415,7 @@ void W3DProjectedShadowManager::applyFootprintShader(const W3DProjectedShadow *s
 // Whether the pixel shader moves this decal. It turns the texture itself, so the decal's quad must not turn too.
 Bool W3DProjectedShadow::usesAnimationShader() const
 {
-	const Bool turnsRing = m_animation.m_rotationTime != 0 && m_animation.m_stillCenter > 0.0f;
-	return (turnsRing || m_animation.m_sweepTime != 0) &&
+	return (m_animation.m_rotationTime != 0 || m_animation.m_sweepTime != 0) &&
 		(m_type == SHADOW_ALPHA_DECAL || m_type == SHADOW_ADDITIVE_DECAL) &&
 		canDrawShaderDecals();
 }
