@@ -249,7 +249,7 @@ static RenderObjClass *createPreviewModel( const ThingTemplate *tt )
 			}
 		}
 
-		if (modelName.isEmpty() || strncmp( modelName.str(), "No ", 3 ) == 0)
+		if (modelName.isEmpty() || modelName.startsWith("No "))
 		{
 			continue;
 		}
