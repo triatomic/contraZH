@@ -64,6 +64,7 @@ public:
 #if RTS_ZEROHOUR
 	enum TreadPod { FRONT_LEFT_TREAD, FRONT_RIGHT_TREAD, REAR_LEFT_TREAD, REAR_RIGHT_TREAD, TREAD_POD_COUNT };
 	AsciiString m_treadPodBoneNames[TREAD_POD_COUNT];
+	AsciiString m_treadArmBoneNames[TREAD_POD_COUNT];	///< Bones the pods hang from, which swing up and down.
 #endif
 
 	//Tank data
@@ -155,6 +156,7 @@ protected:
 	void updateBones();
 #if RTS_ZEROHOUR
 	Int m_treadPodBones[W3DTankTruckDrawModuleData::TREAD_POD_COUNT];
+	Int m_treadArmBones[W3DTankTruckDrawModuleData::TREAD_POD_COUNT];
 	Bool m_treadPodsConfigured;
 	Bool m_treadPodsControlled;
 	Real m_treadPodSteering;

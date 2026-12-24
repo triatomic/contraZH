@@ -12,6 +12,10 @@ add_executable(damage_fx_entry_test DamageFXEntryTest.cpp)
 target_include_directories(damage_fx_entry_test PRIVATE ../Core/GameEngine/Include)
 add_test(NAME damage_fx_entry COMMAND damage_fx_entry_test)
 
+add_executable(tread_arm_test TreadArmTest.cpp)
+target_include_directories(tread_arm_test PRIVATE ../Core/GameEngineDevice/Include)
+add_test(NAME tread_arm COMMAND tread_arm_test)
+
 # Only a 64-bit build maps archives.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     add_executable(archive_mapping_test
