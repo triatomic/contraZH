@@ -1244,7 +1244,12 @@ void FFmpegVideoStream::frameGoto( Int index )
         m_state->converter.configure(m_state->rate, 2);
     m_state->start = State::Clock::now();
     m_state->pauseStart = m_state->start;
-    pump();
+
+    // One pump() decodes too few packets to reach a late frame from the start.
+    do {
+        pump();
+    } while (m_state->frames.empty() && !m_state->eof && !m_state->failed);
+
     selectFrame();
 #else
 	m_ffmpegFile->seekFrame(index);
