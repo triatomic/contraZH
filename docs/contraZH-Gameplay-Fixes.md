@@ -27,8 +27,13 @@ every jump while it worked out again where units can go on the whole map.
 
 Now only the ground the water has reached or left is checked again, once a second while the water
 moves and once more when it stops. Units can take up to a second to notice a shore that is still
-moving. The script action that sets a new height without a time still does so at once, with a
-shorter pause. Which ground counts as flooded still follows whole height units.
+moving.
+
+The script action that sets a new height without a time still floods or drains the ground at once,
+with a shorter pause. When it moves the water by two units or less, the surface glides to the new
+height. Maps that raise their water with a chain of such steps get one steady rise, because each
+glide lasts as long as the step before it took to come (one second for the first step). Larger
+changes still jump. Which ground counts as flooded still follows whole height units.
 
 Amphibious units such as the GLA BTR-50 change between their land and water models when the water
 reaches or leaves them, also while they are parked. Before, a parked unit kept its land model in the

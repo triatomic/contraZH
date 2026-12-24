@@ -78,6 +78,10 @@ protected:
 	mutable Real			m_radius;
 	Int								m_riverStart;	///< Identifies the start point of the river.
 	Real							m_surfaceOffset;	///< Height of a water area's surface over its whole-number points.
+	Real							m_surfaceGlide;	///< What is left of a glide to that height.
+	Int								m_glideFramesLeft;
+	Int								m_glideFrames;	///< Length of the last glide.
+	UnsignedInt				m_glideStartFrame;
 	mutable Bool			m_boundsNeedsUpdate;
 	Bool							m_exportWithScripts;
 	Bool							m_isWaterArea; ///< Used to specify water areas in the map.
@@ -148,9 +152,11 @@ public:
 	void setRiver(Bool val) {m_isRiver = val;}
 	Int getRiverStart() const {return m_riverStart;}
 	void setRiverStart(Int val) {m_riverStart = val;}
-	Real getSurfaceOffset() const {return m_surfaceOffset;}
-	void setSurfaceOffset(Real val) {m_surfaceOffset = val;}
-	Real getSurfaceHeight(Int ndx) const {return getPoint(ndx)->z + m_surfaceOffset;} ///< Water surface height at a point.
+	Real getSurfaceOffset() const {return m_surfaceOffset + m_surfaceGlide;}
+	void setSurfaceOffset(Real val) {m_surfaceOffset = val; m_surfaceGlide = 0.0f; m_glideFramesLeft = 0;}
+	void startSurfaceGlide(Real fromHeight, UnsignedInt frame);	///< Let the surface glide from a height to the one just set.
+	void updateSurfaceGlide();
+	Real getSurfaceHeight(Int ndx) const {return getPoint(ndx)->z + getSurfaceOffset();} ///< Water surface height at a point.
 	const WaterHandle* getWaterHandle() const;
 	Bool isValid() const;
 };

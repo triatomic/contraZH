@@ -1320,6 +1320,11 @@ void TerrainLogic::update()
 
 	}
 
+	for( PolygonTrigger *trig = PolygonTrigger::getFirstPolygonTrigger(); trig; trig = trig->getNext() )
+	{
+		trig->updateSurfaceGlide();
+	}
+
 	// each update passes over the whole map, so moving water gets one a second
 	if( TheGameLogic->getFrame() % LOGICFRAMES_PER_SECOND == 0 )
 	{
@@ -2915,6 +2920,26 @@ void TerrainLogic::setWaterHeight( const WaterHandle *water, Real height, Real d
 
 		}
 
+	}
+
+}
+
+// ------------------------------------------------------------------------------------------------
+void TerrainLogic::stepWaterHeight( const WaterHandle *water, Real height, Real damageAmount )
+{
+	const Real MAX_GLIDE_HEIGHT = 2.0f;
+
+	if( water == nullptr || water == &m_gridWaterHandle )
+	{
+		setWaterHeight( water, height, damageAmount, TRUE );
+		return;
+	}
+
+	const Real surfaceHeight = getWaterHeight( water );
+	setWaterHeight( water, height, damageAmount, TRUE );
+	if( WWMath::Fabs( height - surfaceHeight ) <= MAX_GLIDE_HEIGHT )
+	{
+		water->m_polygon->startSurfaceGlide( surfaceHeight, TheGameLogic->getFrame() );
 	}
 
 }

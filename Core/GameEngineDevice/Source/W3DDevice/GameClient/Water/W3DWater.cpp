@@ -2717,6 +2717,7 @@ Bool WaterRenderObjClass::updateMirrorWaterSums()
 		}
 		Real level = 0.0f;
 		const Bool flat = !pTrig->isRiver() && Get_Flat_Water_Level(pTrig, level);
+		level -= pTrig->getSurfaceOffset();
 		Int minX = pTrig->getPoint(0)->x;
 		Int maxX = minX;
 		Int minY = pTrig->getPoint(0)->y;

@@ -274,6 +274,7 @@ public:
 															 Real height,
 															 Real damageAmount,
 															 Bool forcePathfindUpdate );	///< set height of water table
+	void stepWaterHeight( const WaterHandle *water, Real height, Real damageAmount );	///< set the height at once, and let the surface glide there if the step is small
 	virtual void changeWaterHeightOverTime( const WaterHandle *water,
 																					Real finalHeight,
 																					Real transitionTimeInSeconds,

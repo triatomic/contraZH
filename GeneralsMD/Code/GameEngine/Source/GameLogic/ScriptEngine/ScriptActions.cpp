@@ -5848,7 +5848,7 @@ void ScriptActions::doWaterChangeHeight(const AsciiString& waterName, Real newHe
 		return;
 	}
 
-	TheTerrainLogic->setWaterHeight(water, newHeight, 999999.9f, TRUE );
+	TheTerrainLogic->stepWaterHeight(water, newHeight, 999999.9f);
 }
 
 //-------------------------------------------------------------------------------------------------

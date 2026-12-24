@@ -52,7 +52,11 @@ m_shouldRender(true),
 m_selected(false),
 m_isRiver(FALSE),
 m_riverStart(0),
-m_surfaceOffset(0.0f)
+m_surfaceOffset(0.0f),
+m_surfaceGlide(0.0f),
+m_glideFramesLeft(0),
+m_glideFrames(LOGICFRAMES_PER_SECOND),
+m_glideStartFrame(0)
 {
 	if (initialAllocation < 2) initialAllocation = 2;
 	m_points = NEW ICoord3D[initialAllocation];		// pool[]ify
@@ -393,6 +397,30 @@ void PolygonTrigger::setPoint(const ICoord3D &point, Int ndx)
 	m_boundsNeedsUpdate = true;
 }
 
+/** Scripts often raise water with a chain of small steps, so a glide takes as long as the step before it
+		took to come, and the water keeps moving until the next one. */
+void PolygonTrigger::startSurfaceGlide(Real fromHeight, UnsignedInt frame)
+{
+	const UnsignedInt MAX_GLIDE_FRAMES = 10 * LOGICFRAMES_PER_SECOND;
+	const UnsignedInt elapsed = frame - m_glideStartFrame;
+	if (elapsed > MAX_GLIDE_FRAMES) {
+		m_glideFrames = LOGICFRAMES_PER_SECOND;
+	} else if (elapsed > 0) {
+		m_glideFrames = elapsed;
+	}
+	m_glideStartFrame = frame;
+	m_surfaceGlide = fromHeight - (getPoint(0)->z + m_surfaceOffset);
+	m_glideFramesLeft = m_glideFrames;
+}
+
+void PolygonTrigger::updateSurfaceGlide()
+{
+	if (m_glideFramesLeft > 0) {
+		m_surfaceGlide -= m_surfaceGlide / m_glideFramesLeft;
+		--m_glideFramesLeft;
+	}
+}
+
 /**
  PolygonTrigger::insertPoint .
  NOTE: It is expected that this will only get called in the editor, as in the game
@@ -573,6 +601,10 @@ void PolygonTrigger::xfer( Xfer *xfer )
 	if( version >= 2 )
 	{
 		xfer->xferReal( &m_surfaceOffset );
+		xfer->xferReal( &m_surfaceGlide );
+		xfer->xferInt( &m_glideFramesLeft );
+		xfer->xferInt( &m_glideFrames );
+		xfer->xferUnsignedInt( &m_glideStartFrame );
 	}
 
 }
