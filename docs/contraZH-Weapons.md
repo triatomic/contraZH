@@ -105,3 +105,14 @@ assume a clip that only drains, so their sequence restarts as rounds come back.
 ## SuppressContainerFireOrder
 
 Set `SuppressContainerFireOrder = Yes` in a `Weapon` definition to keep explicit fire commands for that weapon from ordering the parent unit’s passengers, riders, and add-ons to attack the same target. For the Immolator, set it on the firewall weapon. The default is `No`. Ordinary attack orders and automatic target acquisition work as before.
+
+## Extra Damage Types
+
+Twelve more generic `DamageType` values, for any weapon, armor or `DamageFX` entry:
+
+* `THERMITE`
+* `TORNADO`
+* `EXTRA_1` to `EXTRA_10`
+
+They deal plain health damage and have no special logic, so `THERMITE` does not set anything on fire. An armor without
+a line for one of them uses its `Armor = DEFAULT` value, or 100% if it has none.

@@ -112,6 +112,22 @@ enum DamageType CPP_11(: Int)
 	DAMAGE_SUBDUAL_FROZEN,  ///< Accumulates frozen damage; disables target when threshold is reached
 	DAMAGE_SUBDUAL_FROZEN_UNRESISTABLE,  ///< Used for recovery from SUBDUAL_FROZEN
 	DAMAGE_GAS,  ///< Drives GasBehavior: damage over time, slow, disorientation and hallucination
+
+	// Saves store the type as a number, so new types go at the end.
+	// Generic additional damage types (no special logic)
+	DAMAGE_THERMITE,
+	DAMAGE_TORNADO,
+	DAMAGE_EXTRA_1,
+	DAMAGE_EXTRA_2,
+	DAMAGE_EXTRA_3,
+	DAMAGE_EXTRA_4,
+	DAMAGE_EXTRA_5,
+	DAMAGE_EXTRA_6,
+	DAMAGE_EXTRA_7,
+	DAMAGE_EXTRA_8,
+	DAMAGE_EXTRA_9,
+	DAMAGE_EXTRA_10,
+
 	// DAMAGE_ZOMBIE_VIRUS,  // TODO
 	// DAMAGE_MIND_CONTROL,  // TODO
 
