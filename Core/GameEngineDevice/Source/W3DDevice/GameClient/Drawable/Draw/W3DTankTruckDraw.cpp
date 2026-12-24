@@ -49,6 +49,8 @@
 #include "GameClient/ParticleSys.h"
 #include "W3DDevice/GameClient/W3DGameClient.h"
 #include "W3DDevice/GameClient/Module/W3DTankTruckDraw.h"
+#include "W3DDevice/GameClient/TreadArm.h"
+#include "WW3D2/htree.h"
 #include "WW3D2/matinfo.h"
 
 // TheSuperHackers @info Is disabled by default and therefore compatible with the Retail INI setups.
@@ -97,6 +99,10 @@ void W3DTankTruckDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "RightFrontTreadBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadPodBoneNames[FRONT_RIGHT_TREAD]) },
 		{ "LeftRearTreadBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadPodBoneNames[REAR_LEFT_TREAD]) },
 		{ "RightRearTreadBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadPodBoneNames[REAR_RIGHT_TREAD]) },
+		{ "LeftFrontTreadArmBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadArmBoneNames[FRONT_LEFT_TREAD]) },
+		{ "RightFrontTreadArmBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadArmBoneNames[FRONT_RIGHT_TREAD]) },
+		{ "LeftRearTreadArmBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadArmBoneNames[REAR_LEFT_TREAD]) },
+		{ "RightRearTreadArmBone", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadArmBoneNames[REAR_RIGHT_TREAD]) },
 #endif
 		{ "TreadDebrisLeft", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadDebrisNameLeft) },
 		{ "TreadDebrisRight", INI::parseAsciiString, nullptr, offsetof(W3DTankTruckDrawModuleData, m_treadDebrisNameRight) },
@@ -120,6 +126,7 @@ m_prevRenderObj(nullptr)
 {
 #if RTS_ZEROHOUR
 	std::fill(m_treadPodBones, m_treadPodBones + ARRAY_SIZE(m_treadPodBones), 0);
+	std::fill(m_treadArmBones, m_treadArmBones + ARRAY_SIZE(m_treadArmBones), 0);
 #endif
 	//Truck Data
 	std::fill(m_truckEffectIDs, m_truckEffectIDs + ARRAY_SIZE(m_truckEffectIDs), INVALID_PARTICLE_SYSTEM_ID);
@@ -392,6 +399,12 @@ void W3DTankTruckDraw::updateBones() {
 		const Int bone = name.isEmpty() ? 0 : getRenderObject()->Get_Bone_Index(name.str());
 		m_treadPodBones[i] = bone;
 		m_treadPodsConfigured |= bone != 0;
+
+		const AsciiString& armName = data->m_treadArmBoneNames[i];
+		const Int arm = bone == 0 || armName.isEmpty() ? 0 : getRenderObject()->Get_Bone_Index(armName.str());
+		const Bool carriesPod = arm != 0 && getRenderObject()->Get_HTree()->Get_Parent_Index(bone) == arm;
+		DEBUG_ASSERTCRASH(armName.isEmpty() || carriesPod, ("Tread arm bone %s is not the parent of %s in model %s", armName.str(), name.str(), getRenderObject()->Get_Name()));
+		m_treadArmBones[i] = carriesPod ? arm : 0;
 	}
 #endif
 
@@ -515,8 +528,29 @@ void W3DTankTruckDraw::onRenderObjRecreated()
 
 #if RTS_ZEROHOUR
 //-------------------------------------------------------------------------------------------------
-static Matrix3D getTreadPodControl(const Matrix3D& bone, const Matrix3D& chassis, const Matrix3D& chassisInverse,
-	const Object* obj, const Locomotor* locomotor, Real steering)
+/** Returns the world space rotation about the arm's hinge that raises the pod's pivot by the lift. */
+static Matrix3D getTreadArmSwing(const Matrix3D& arm, const Vector3& podPivot, const Matrix3D& chassis, const Matrix3D& chassisInverse,
+	Real lift, Real lowestLift, Real highestLift)
+{
+	Vector3 hinge;
+	Matrix3D::Transform_Vector(chassisInverse, arm.Get_Translation(), &hinge);
+	Vector3 reach;
+	Matrix3D::Transform_Vector(chassisInverse, podPivot, &reach);
+	reach -= hinge;
+
+	Matrix3D turned(chassis);
+	turned.Translate(hinge);
+	turned.Rotate_Y(getTiltedTreadArmAngle(reach.X, reach.Z, chassis.Get_X_Vector().Z, chassis.Get_Z_Vector().Z, lift, lowestLift, highestLift));
+	turned.Translate(-hinge);
+	Matrix3D swing;
+	swing.mul(turned, chassisInverse);
+	return swing;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Returns the pod's bone control. With an arm, the arm carries the pod up and down, and armControl receives its bone control. */
+static Matrix3D getTreadPodControl(const Matrix3D& bone, const Matrix3D* arm, const Matrix3D& chassis, const Matrix3D& chassisInverse,
+	const Object* obj, const Locomotor* locomotor, Real steering, Matrix3D& armControl)
 {
 	const Vector3 pivot = bone.Get_Translation();
 	Coord3D surfaceNormal = {0.0f, 0.0f, 1.0f};
@@ -540,18 +574,35 @@ static Matrix3D getTreadPodControl(const Matrix3D& bone, const Matrix3D& chassis
 
 	Vector3 localPivot;
 	Matrix3D::Transform_Vector(chassisInverse, pivot, &localPivot);
-	const Real lift = WWMath::Clamp(ground + localPivot.Z - pivot.Z,
-		std::min(0.0f, locomotor->getMaxWheelExtension()), std::max(0.0f, locomotor->getMaxWheelCompression()));
+	const Real lowestLift = std::min(0.0f, locomotor->getMaxWheelExtension());
+	const Real highestLift = std::max(0.0f, locomotor->getMaxWheelCompression());
+	const Real lift = WWMath::Clamp(ground + localPivot.Z - pivot.Z, lowestLift, highestLift);
+
+	Matrix3D carried(bone);
+	Vector3 position(pivot.X, pivot.Y, pivot.Z + lift);
+	if (arm != nullptr)
+	{
+		const Matrix3D swing = getTreadArmSwing(*arm, pivot, chassis, chassisInverse, lift, lowestLift, highestLift);
+		carried.mul(swing, bone);
+		position = carried.Get_Translation();
+
+		Matrix3D armInverse;
+		arm->Get_Inverse(armInverse);
+		Matrix3D swungArm;
+		swungArm.mul(swing, *arm);
+		armControl.mul(armInverse, swungArm);
+	}
+
 	Matrix3D correction;
 	correction.mul(terrainRotation, chassisInverse);
 	Matrix3D target;
 	target.mul(correction, bone);
-	target.Set_Translation(Vector3(pivot.X, pivot.Y, pivot.Z + lift));
+	target.Set_Translation(position);
 
-	Matrix3D boneInverse;
-	bone.Get_Inverse(boneInverse);
+	Matrix3D carriedInverse;
+	carried.Get_Inverse(carriedInverse);
 	Matrix3D control;
-	control.mul(boneInverse, target);
+	control.mul(carriedInverse, target);
 	return control;
 }
 
@@ -580,6 +631,15 @@ void W3DTankTruckDraw::updateTreadPods()
 				if (!enabled)
 				{
 					render->Release_Bone(bone);
+				}
+			}
+			const Int arm = m_treadArmBones[i];
+			if (arm)
+			{
+				render->Control_Bone(arm, identity);
+				if (!enabled)
+				{
+					render->Release_Bone(arm);
 				}
 			}
 		}
@@ -611,11 +671,16 @@ void W3DTankTruckDraw::updateTreadPods()
 	m_treadPodSteering += (steering - m_treadPodSteering) * 0.25f;
 
 	Matrix3D poses[W3DTankTruckDrawModuleData::TREAD_POD_COUNT];
+	Matrix3D armPoses[W3DTankTruckDrawModuleData::TREAD_POD_COUNT];
 	for (Int i = 0; i < ARRAY_SIZE(m_treadPodBones); ++i)
 	{
 		if (m_treadPodBones[i])
 		{
 			poses[i] = render->Get_Bone_Transform(m_treadPodBones[i]);
+		}
+		if (m_treadArmBones[i])
+		{
+			armPoses[i] = render->Get_Bone_Transform(m_treadArmBones[i]);
 		}
 	}
 	for (Int i = 0; i < ARRAY_SIZE(m_treadPodBones); ++i)
@@ -624,8 +689,15 @@ void W3DTankTruckDraw::updateTreadPods()
 		if (bone)
 		{
 			const Real yaw = i <= W3DTankTruckDrawModuleData::FRONT_RIGHT_TREAD ? m_treadPodSteering : 0.0f;
+			const Int arm = m_treadArmBones[i];
+			Matrix3D armControl;
 			render->Capture_Bone(bone);
-			render->Control_Bone(bone, getTreadPodControl(poses[i], chassis, chassisInverse, obj, locomotor, yaw));
+			render->Control_Bone(bone, getTreadPodControl(poses[i], arm ? &armPoses[i] : nullptr, chassis, chassisInverse, obj, locomotor, yaw, armControl));
+			if (arm)
+			{
+				render->Capture_Bone(arm);
+				render->Control_Bone(arm, armControl);
+			}
 		}
 	}
 	m_treadPodsControlled = true;

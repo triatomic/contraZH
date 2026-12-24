@@ -35,6 +35,7 @@ set(GAMEENGINEDEVICE_SRC
     Include/W3DDevice/GameClient/Module/W3DDependencyCarrierDraw.h
     Include/W3DDevice/GameClient/TerrainTex.h
     Include/W3DDevice/GameClient/TileData.h
+    Include/W3DDevice/GameClient/TreadArm.h
 #    Include/W3DDevice/GameClient/W3DAssetManager.h
 #    Include/W3DDevice/GameClient/W3DBibBuffer.h
 #    Include/W3DDevice/GameClient/W3DBridgeBuffer.h
