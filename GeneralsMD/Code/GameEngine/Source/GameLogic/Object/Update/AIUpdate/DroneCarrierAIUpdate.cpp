@@ -27,6 +27,7 @@
 #include "GameLogic/Module/DroneCarrierAIUpdate.h"
 #include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Module/DroneCarrierContain.h"
 #include "GameLogic/Module/CarrierDroneAIUpdate.h"

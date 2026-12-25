@@ -38,6 +38,7 @@
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Object;
 class SpecialPowerTemplate;
+class Waypoint;
 struct FieldParse;
 
 

@@ -242,6 +242,7 @@ Adapted to the fork's code:
 | `GenOnlineFeedback.h` | `FactionOfSide` also takes `USA`, the base side of Contra's American armies |
 | `ServiceConnectionPolicy.cpp` | `AutoProxy` looks up the Windows 8+ proxy resolver functions at run time and falls back to `WinHttpGetProxyForUrl`, so the exe starts on Windows 7 |
 | `GameClient/MapCacheJson.cpp` | `roundPosition` writes a NaN or infinite coordinate as 0, because nlohmann writes it as `null` and the reader then drops `mapcache.json` and re-parses every user map on each launch |
+| `GenOnlineLobbyInterface.{h,cpp}`, `GenOnlineStatsInterface.{h,cpp}`, `GenOnlineGame.cpp` | the lobby header no longer includes `Common/Player.h`, so a change to `Player.h` or `Object.h` rebuilds fewer GenOnline files; the stats header declares `ScoreKeeper`, and the sources include what they use |
 
 ## Open
 

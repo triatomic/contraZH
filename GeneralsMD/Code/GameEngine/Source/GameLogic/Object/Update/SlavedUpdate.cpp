@@ -48,6 +48,7 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/SlavedUpdate.h"
+#include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Weapon.h"
 
 

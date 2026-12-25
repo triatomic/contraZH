@@ -70,6 +70,7 @@
 #include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Module/HordeUpdate.h"
 #include "GameLogic/Module/RadiusDecalUpdate.h"
+#include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/ArmorSet.h"
 #include "GameLogic/Object.h"
 #if defined(GENONLINE)

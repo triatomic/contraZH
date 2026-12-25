@@ -10,6 +10,7 @@
 #include "../HTTP/HTTPManager.h"
 
 #include "Common/PlayerTemplate.h"
+#include "Common/ScoreKeeper.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/GameSpy/LadderDefs.h"
 #include "GameNetwork/Online/GameSpy/GameSpyLadder.h"

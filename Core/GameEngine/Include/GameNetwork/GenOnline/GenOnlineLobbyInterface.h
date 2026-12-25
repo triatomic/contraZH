@@ -7,7 +7,6 @@
 #include "GameNetwork/GameInfo.h"
 #include <chrono>
 #include "Common/PlayerList.h"
-#include "Common/Player.h"
 #include "GameClient/InGameUI.h"
 #include "GameLogic/VictoryConditions.h"
 #include <atomic>

@@ -46,7 +46,6 @@
 #include "GameLogic/WeaponBonusConditionFlags.h"
 #include "GameLogic/WeaponSet.h"
 #include "GameLogic/WeaponSetFlags.h"
-#include "GameLogic/Module/StealthUpdate.h"
 
 //-----------------------------------------------------------------------------
 //           Forward References
@@ -93,6 +92,7 @@ class SpecialPowerCompletionDie;
 class SpecialPowerModuleInterface;
 class SpecialPowerTemplate;
 class SpecialPowerUpdateInterface;
+class StealthUpdate;
 class Team;
 class UpdateModule;
 class UpdateModuleInterface;
@@ -100,6 +100,7 @@ class UpgradeModule;
 class UpgradeModuleInterface;
 class UpgradeTemplate;
 class BuffTemplate;
+class Waypoint;
 class WeaponBonus;
 
 class ObjectHeldHelper;

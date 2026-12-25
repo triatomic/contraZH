@@ -16,6 +16,7 @@
 #include "GameNetwork/GenOnline/Realtime/RealtimeLobbyMember.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeChatTranslations.h"
 #include "Common/LocalApiLive.h"
+#include "Common/Player.h"
 #include "GameClient/GenOnlineChatWrap.h"
 
 #include <algorithm>

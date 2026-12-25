@@ -1,6 +1,7 @@
 #include "GameNetwork/GenOnline/GenOnlineGame.h"
 #include "GameLogic/VictoryConditions.h"
 #include "Common/PlayerList.h"
+#include "Common/Player.h"
 #include "GameLogic/GameLogic.h"
 #include "GameNetwork/FileTransfer.h"
 #include "GameClient/MapUtil.h"
