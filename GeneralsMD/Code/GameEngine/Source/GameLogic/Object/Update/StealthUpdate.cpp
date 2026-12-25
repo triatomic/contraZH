@@ -294,8 +294,8 @@ void StealthUpdate::receiveTemporaryGrant( UnsignedInt frames )
 	{
 		m_temporaryStealthWoke = getWakeFrame() > UPDATE_SLEEP_NONE;
 
-		// A unit that stealths by itself keeps its own StealthDelay.
-		if( !m_enabled || !obj->testStatus( OBJECT_STATUS_CAN_STEALTH ) )
+		// A unit that stealths by itself keeps its own StealthDelay, unless it takes the default rules.
+		if( !m_enabled || !obj->testStatus( OBJECT_STATUS_CAN_STEALTH ) || getStealthUpdateModuleData()->m_useDefaultRulesWhenGranted )
 		{
 			m_stealthAllowedFrame = now;
 		}
@@ -344,7 +344,7 @@ void StealthUpdate::inheritGrant( const Object *source )
 //-------------------------------------------------------------------------------------------------
 const StealthUpdateModuleData *StealthUpdate::getGrantedRules() const
 {
-	if( !m_specialPowerGrant || !getStealthUpdateModuleData()->m_useDefaultRulesWhenGranted )
+	if( !getStealthUpdateModuleData()->m_useDefaultRulesWhenGranted || ( !m_specialPowerGrant && !hasTemporaryStealth() ) )
 	{
 		return nullptr;
 	}
