@@ -117,11 +117,6 @@
 #define IDD_PLAY_SOUND_EFFECT           204
 #define IDB_GAMMA                       204
 #define IDD_ANIMATED_SOUND_DIALOG       205
-#define IDD_FRAME_SCRUBBER              206
-#define IDC_FRAME_SLIDER                1080
-#define IDC_FRAME_LABEL                 1081
-#define IDC_FRAME_GOTO_EDIT             1082
-#define IDC_FRAME_REVERSE_BTN           1083
 #define IDC_HUE_PICKER                  1000
 #define IDC_WHITENESS_BAR               1001
 #define IDC_COLLISION_TYPE_PHYSICAL     1002

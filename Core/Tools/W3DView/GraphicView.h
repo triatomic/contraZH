@@ -89,6 +89,8 @@ protected:
 	afx_msg void OnMButtonUp(UINT nFlags, CPoint point);
 	afx_msg BOOL OnMouseWheel(UINT nFlags, short zDelta, CPoint point);
 	afx_msg void OnGetMinMaxInfo(MINMAXINFO FAR* lpMMI);
+	afx_msg void OnSwitchPane(UINT id);
+	afx_msg void OnUpdateSwitchPane(CCmdUI *cmd_ui);
 	//}}AFX_MSG
 	DECLARE_MESSAGE_MAP()
 

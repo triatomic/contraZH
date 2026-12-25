@@ -536,9 +536,8 @@ the `state`, which is `playing`, `paused` or `stopped`.
 
 ### set_animation_frame
 
-`set_animation_frame` moves the model to one frame and pauses playback there, through the frame
-scrubber. The frame holds until playback is started again, so a `capture_views` call after it
-screenshots that frame.
+`set_animation_frame` moves the model to one frame and pauses playback there. The frame holds until
+playback is started again, so a `capture_views` call after it screenshots that frame.
 
 | Argument | Meaning |
 |---|---|

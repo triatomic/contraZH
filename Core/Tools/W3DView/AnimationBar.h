@@ -20,6 +20,8 @@
 
 #pragma once
 
+#include <vector>
+
 class CGraphicView;
 
 class CAnimationBar : public CWnd
@@ -75,6 +77,8 @@ private:
 	Part	Hit_Test (CPoint point) const;
 	void	Activate (Part part);
 	void	Seek_To_Point (CPoint point);
+	// Opens a list above the part. Returns the index of the choice, or -1.
+	int	Choose_From_List (Part part, const std::vector<CString> &entries, int current);
 	void	Choose_Animation ();
 	void	Choose_Speed ();
 	void	Begin_Frame_Edit ();
@@ -137,4 +141,5 @@ class CViewSplitterWnd : public CSplitterWnd
 public:
 	CWnd *			GetPane (int row, int col) const;
 	CGraphicPane *	Get_Graphic_Pane () const;
+	virtual void	SetActivePane (int row, int col, CWnd *wnd = nullptr) override;
 };

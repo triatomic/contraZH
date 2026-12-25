@@ -26,7 +26,6 @@
 #include "Toolbar.h"
 #include "WWLib/Vector.h"
 #include "AnimationBar.h"
-#include "FrameScrubberDlg.h"
 #include "WWMath/matrix3d.h"
 #include "WWLib/wwstring.h"
 #include "GraphicView.h"
@@ -380,8 +379,8 @@ public:
 	void	UpdateCameraDistance (float cameraDistance);
 	void	UpdateFrameCount (int iCurrentFrame, int iTotalFrames, float frame_rate);
 
-	// Seeks through the frame scrubber, whether or not its window is open
-	bool	Go_To_Animation_Frame (int frame)	{ return m_frameScrubberDlg.Go_To_Frame (frame); }
+	// Pauses on the given frame, or on the nearest one the animation has
+	void	Go_To_Animation_Frame (int frame);
 
 	// Shows the animation bar while an animation is on display, and refreshes it
 	void	Update_Animation_Bar ();
@@ -424,8 +423,6 @@ private:
 	// on worker threads to warm the disk cache before LoadAssetsFromFile
 	// touches them on the main thread.
 	int m_lastPrefetchedIndex;
-	// TheSuperHackers @feature Tria 18/04/2026 Modeless frame scrubber popup.
-	CFrameScrubberDlg m_frameScrubberDlg;
 	// Poly pane display mode: 0 = polys, 1 = vertices, 2 = triangles.
 	int m_polyPaneMode;
 	int m_cachedPolys;

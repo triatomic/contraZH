@@ -122,7 +122,7 @@ TOOL_DEFINITIONS = [
     {
         "name": "set_animation_frame",
         "description": (
-            "Jump the displayed model to a frame of an animation through the frame scrubber "
+            "Jump the displayed model to a frame of an animation "
             "and pause there. Follow with capture_views to screenshot that frame."
         ),
         "inputSchema": {

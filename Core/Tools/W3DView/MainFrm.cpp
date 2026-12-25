@@ -893,7 +893,7 @@ CMainFrame::WindowProc
 		}
 	}
 
-	// Open frame scrubber popup when Frame pane clicked; cycle poly/vert/tri when Poly pane clicked.
+	// Cycle poly/vert/tri when Poly pane clicked.
 	if (message == WM_NOTIFY)
 	{
 		NMHDR *pNMHDR = (NMHDR *)lParam;
@@ -908,34 +908,6 @@ CMainFrame::WindowProc
 			{
 				m_polyPaneMode = (m_polyPaneMode + 1) % 3;
 				UpdatePolygonCount (m_cachedPolys, m_cachedVertices, m_cachedTriangles);
-			}
-			CRect rcPane;
-			m_wndStatusBar.GetItemRect (PANE_FRAMES, &rcPane);
-			if (rcPane.PtInRect (pt))
-			{
-				if (m_frameScrubberDlg.m_hWnd == nullptr)
-					m_frameScrubberDlg.Create (IDD_FRAME_SCRUBBER, this);
-
-				if (!m_frameScrubberDlg.IsWindowVisible ())
-				{
-					// Position near the status bar frame pane
-					CRect rcScreen;
-					m_wndStatusBar.GetWindowRect (&rcScreen);
-					m_frameScrubberDlg.SetWindowPos (nullptr, rcScreen.left + rcPane.left, rcScreen.top - 70, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_SHOWWINDOW);
-
-					// Initialize slider with current values
-					CW3DViewDoc *pDoc = (CW3DViewDoc *)GetActiveDocument ();
-					if (pDoc != nullptr && pDoc->GetCurrentAnimation () != nullptr)
-					{
-						int iTotalFrames = pDoc->GetCurrentAnimation ()->Get_Num_Frames ();
-						int iCurrentFrame = pDoc->GetCurrentFrame ();
-						m_frameScrubberDlg.UpdateSlider (iCurrentFrame, iTotalFrames);
-					}
-				}
-				else
-				{
-					m_frameScrubberDlg.ShowWindow (SW_HIDE);
-				}
 			}
 		}
 	}
@@ -1378,9 +1350,6 @@ CMainFrame::UpdateFrameCount
     frames.Format ("Frame %d/%d at %.2f fps", iCurrentFrame, iTotalFrames, frame_rate);
 
     m_wndStatusBar.SetPaneText (PANE_FRAMES, frames);
-
-    // TheSuperHackers @feature Tria 18/04/2026 Update frame scrubber dialog if open.
-    m_frameScrubberDlg.UpdateSlider (iCurrentFrame, iTotalFrames);
 }
 
 
@@ -2592,6 +2561,28 @@ CMainFrame::Pause_Animation ()
     {
         view->SetAnimationState (CGraphicView::AnimPaused);
     }
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Go_To_Animation_Frame
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CMainFrame::Go_To_Animation_Frame (int frame)
+{
+    CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
+    if (doc == nullptr || doc->GetCurrentAnimation () == nullptr)
+    {
+        return;
+    }
+
+    Pause_Animation ();
+
+    // A step of zero still matters, because a pause can land between two frames
+    const int last_frame = doc->GetCurrentAnimation ()->Get_Num_Frames () - 1;
+    doc->StepAnimation (max (0, min (frame, last_frame)) - doc->GetCurrentFrame ());
 }
 
 

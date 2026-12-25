@@ -126,7 +126,6 @@ public:
 	LightClass *			GetSceneLight () const				{ return m_pCSceneLight.Peek(); }
 	RenderObjClass *		GetDisplayedObject () const		{ return m_pCRenderObj.Peek(); }
 	HAnimClass *			GetCurrentAnimation () const		{ return m_pCAnimation.Peek(); }
-	// TheSuperHackers @feature Tria 18/04/2026 Public accessor for frame scrubber.
 	int					GetCurrentFrame () const			{ return (int)m_CurrentFrame; }
 	// Sub-frame-precision accessors used by Reload-Assets state restore (MainFrm.cpp).
 	float					GetCurrentFrameF () const			{ return m_CurrentFrame; }
@@ -338,6 +337,7 @@ private:
 	int						m_nChannelQnBytes;
 	float						m_CurrentFrame;
 	float						m_animTime;
+	void						Sync_Animation_Time ();
 	BOOL						m_bAnimBlend;
 	bool						m_bLoopAnimation;
 	bool						m_bAnimateCamera;

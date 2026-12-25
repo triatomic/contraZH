@@ -60,8 +60,6 @@ set(W3DVIEW_SRC
     "EmitterColorPropPage.h"
     "EmitterFramePropPage.cpp"
     "EmitterFramePropPage.h"
-    "FrameScrubberDlg.cpp"
-    "FrameScrubberDlg.h"
     "EmitterGeneralPropPage.cpp"
     "EmitterGeneralPropPage.h"
     "EmitterInstanceList.cpp"

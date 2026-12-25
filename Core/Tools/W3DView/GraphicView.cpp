@@ -895,6 +895,8 @@ BEGIN_MESSAGE_MAP(CGraphicView, CView)
 	ON_WM_MBUTTONUP()
 	ON_WM_MOUSEWHEEL()
 	ON_WM_GETMINMAXINFO()
+	ON_COMMAND_RANGE(ID_NEXT_PANE, ID_PREV_PANE, OnSwitchPane)
+	ON_UPDATE_COMMAND_UI_RANGE(ID_NEXT_PANE, ID_PREV_PANE, OnUpdateSwitchPane)
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
@@ -1095,6 +1097,28 @@ CGraphicView::OnSize
 			Clip_Cursor_To_View ();
 		}
 	}
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  OnSwitchPane
+//
+//  CView looks for the splitter in its direct parent only, which is the pane
+//  that this view shares with the animation bar.
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CGraphicView::OnSwitchPane (UINT id)
+{
+	((CSplitterWnd *)GetParent ()->GetParent ())->ActivateNext (id == ID_PREV_PANE);
+}
+
+
+void
+CGraphicView::OnUpdateSwitchPane (CCmdUI *cmd_ui)
+{
+	cmd_ui->Enable (TRUE);
 }
 
 

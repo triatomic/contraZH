@@ -47,7 +47,6 @@ namespace
 {
 	const char * const BAR_CLASS_NAME = "W3DViewAnimationBar";
 	const UINT FRAME_EDIT_ID = 1;
-	const UINT FIRST_MENU_ID = 1;
 
 	const float SPEEDS[] = { 0.1f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f };
 
@@ -298,8 +297,9 @@ CAnimationBar::Layout ()
 	{
 		m_Rects[index].SetRectEmpty ();
 	}
-	if (m_hWnd == nullptr)
+	if (m_ToolTip.m_hWnd == nullptr)
 	{
+		// Windows sends the first WM_SIZE before Create_Bar has made the child windows
 		return;
 	}
 
@@ -761,6 +761,26 @@ CAnimationBar::Seek_To_Point (CPoint point)
 }
 
 
+int
+CAnimationBar::Choose_From_List (Part part, const std::vector<CString> &entries, int current)
+{
+	CMenu menu;
+	menu.CreatePopupMenu ();
+	for (size_t index = 0; index < entries.size (); index ++)
+	{
+		menu.AppendMenu (MF_STRING, index + 1, entries[index]);
+	}
+	if (current >= 0)
+	{
+		menu.CheckMenuRadioItem (current, current, current, MF_BYPOSITION);
+	}
+
+	CRect rect = m_Rects[part];
+	ClientToScreen (&rect);
+	return (int)menu.TrackPopupMenu (TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_BOTTOMALIGN, rect.left, rect.top, this) - 1;
+}
+
+
 void
 CAnimationBar::Choose_Animation ()
 {
@@ -772,6 +792,7 @@ CAnimationBar::Choose_Animation ()
 	}
 
 	std::vector<CString> names;
+	std::vector<CString> entries;
 	AssetIterator *iterator = WW3DAssetManager::Get_Instance ()->Create_HAnim_Iterator ();
 	for (iterator->First (); !iterator->Is_Done (); iterator->Next ())
 	{
@@ -788,27 +809,24 @@ CAnimationBar::Choose_Animation ()
 	delete iterator;
 	std::sort (names.begin (), names.end ());
 
-	CMenu menu;
-	menu.CreatePopupMenu ();
+	int current = -1;
 	for (size_t index = 0; index < names.size (); index ++)
 	{
-		menu.AppendMenu (MF_STRING, FIRST_MENU_ID + index, Short_Name (names[index]));
+		entries.push_back (Short_Name (names[index]));
 		if (names[index] == m_AnimationName)
 		{
-			menu.CheckMenuRadioItem (FIRST_MENU_ID + (UINT)index, FIRST_MENU_ID + (UINT)index, FIRST_MENU_ID + (UINT)index, MF_BYCOMMAND);
+			current = (int)index;
 		}
 	}
 
-	CRect rect = m_Rects[PART_ANIMATION];
-	ClientToScreen (&rect);
-	const UINT choice = (UINT)menu.TrackPopupMenu (TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_BOTTOMALIGN, rect.left, rect.top, this);
-	if (choice < FIRST_MENU_ID || names[choice - FIRST_MENU_ID] == m_AnimationName)
+	const int choice = Choose_From_List (PART_ANIMATION, entries, current);
+	if (choice < 0 || choice == current)
 	{
 		return;
 	}
 
 	// Through the tree when it lists the animation, so that its selection follows
-	const CString &name = names[choice - FIRST_MENU_ID];
+	const CString &name = names[choice];
 	CDataTreeView *tree = (CDataTreeView *)((CMainFrame *)::AfxGetMainWnd ())->GetPane (0, 0);
 	if (!tree->Select_Animation (name))
 	{
@@ -820,23 +838,21 @@ CAnimationBar::Choose_Animation ()
 void
 CAnimationBar::Choose_Speed ()
 {
-	CMenu menu;
-	menu.CreatePopupMenu ();
+	std::vector<CString> entries;
+	int current = -1;
 	for (int index = 0; index < ARRAY_SIZE (SPEEDS); index ++)
 	{
-		menu.AppendMenu (MF_STRING, FIRST_MENU_ID + index, Speed_Text (SPEEDS[index]));
+		entries.push_back (Speed_Text (SPEEDS[index]));
 		if (::fabsf (SPEEDS[index] - m_Speed) < 0.005f)
 		{
-			menu.CheckMenuRadioItem (FIRST_MENU_ID + index, FIRST_MENU_ID + index, FIRST_MENU_ID + index, MF_BYCOMMAND);
+			current = index;
 		}
 	}
 
-	CRect rect = m_Rects[PART_SPEED];
-	ClientToScreen (&rect);
-	const UINT choice = (UINT)menu.TrackPopupMenu (TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_BOTTOMALIGN, rect.left, rect.top, this);
-	if (choice >= FIRST_MENU_ID)
+	const int choice = Choose_From_List (PART_SPEED, entries, current);
+	if (choice >= 0)
 	{
-		::Get_Graphic_View ()->SetAnimationSpeed (SPEEDS[choice - FIRST_MENU_ID]);
+		::Get_Graphic_View ()->SetAnimationSpeed (SPEEDS[choice]);
 	}
 }
 
@@ -886,7 +902,7 @@ CAnimationBar::End_Frame_Edit (bool commit)
 
 	if (commit && !text.IsEmpty ())
 	{
-		((CMainFrame *)::AfxGetMainWnd ())->Go_To_Animation_Frame (std::min (::atoi (text), m_LastFrame));
+		((CMainFrame *)::AfxGetMainWnd ())->Go_To_Animation_Frame (::atoi (text));
 	}
 	Invalidate (FALSE);
 	Sync ();
@@ -1043,4 +1059,12 @@ CViewSplitterWnd::GetPane (int row, int col) const
 		return (pane != nullptr) ? pane->Get_View () : nullptr;
 	}
 	return CSplitterWnd::GetPane (row, col);
+}
+
+
+void
+CViewSplitterWnd::SetActivePane (int row, int col, CWnd *wnd)
+{
+	// F6 has to reach the 3D view inside its pane
+	CSplitterWnd::SetActivePane (row, col, (wnd != nullptr) ? wnd : GetPane (row, col));
 }

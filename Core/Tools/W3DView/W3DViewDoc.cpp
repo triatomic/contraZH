@@ -834,6 +834,21 @@ CW3DViewDoc::ResetAnimation ()
 
 ///////////////////////////////////////////////////////////////
 //
+//  Sync_Animation_Time
+//
+//	Makes playback resume from the current frame.
+//
+///////////////////////////////////////////////////////////////
+void
+CW3DViewDoc::Sync_Animation_Time ()
+{
+	const float frame_rate = m_pCAnimation->Get_Frame_Rate ();
+	m_animTime = (frame_rate > 0.0F) ? m_CurrentFrame / frame_rate : 0.0F;
+}
+
+
+///////////////////////////////////////////////////////////////
+//
 //  StepAnimation
 //
 ///////////////////////////////////////////////////////////////
@@ -856,8 +871,7 @@ CW3DViewDoc::StepAnimation (int iFrameInc)
 			m_CurrentFrame = iTotalFrames-1;
 		}
 
-		// Playback resumes from this frame
-		m_animTime = m_CurrentFrame / m_pCAnimation->Get_Frame_Rate ();
+		Sync_Animation_Time ();
 
 		//
 		// Update the status bar on the main window
@@ -960,7 +974,7 @@ CW3DViewDoc::SetCurrentFrame (float frame)
 {
 	m_CurrentFrame = frame;
 	if (m_pCRenderObj && m_pCAnimation) {
-		m_animTime = m_CurrentFrame / m_pCAnimation->Get_Frame_Rate ();
+		Sync_Animation_Time ();
 		m_pCRenderObj->Set_Animation (m_pCAnimation.Peek (), m_CurrentFrame);
 	}
 }

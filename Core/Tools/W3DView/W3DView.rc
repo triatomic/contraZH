@@ -2253,20 +2253,6 @@ BEGIN
                     IDC_STATIC,40,7,239,23
 END
 
-// TheSuperHackers @feature Tria 18/04/2026 Frame scrubber popup window for animation seeking.
-IDD_FRAME_SCRUBBER DIALOGEX 0, 0, 230, 40
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Frame Scrubber"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    LTEXT           "Frame 0 / 0",IDC_FRAME_LABEL,7,4,120,10
-    EDITTEXT        IDC_FRAME_GOTO_EDIT,130,2,30,12,ES_NUMBER | ES_AUTOHSCROLL
-    PUSHBUTTON      "<<",IDC_FRAME_REVERSE_BTN,165,1,28,14
-    CONTROL         "",IDC_FRAME_SLIDER,"msctls_trackbar32",TBS_BOTH |
-                    TBS_NOTICKS | WS_TABSTOP,4,16,222,18
-END
-
-
 #ifndef _MAC
 /////////////////////////////////////////////////////////////////////////////
 //
