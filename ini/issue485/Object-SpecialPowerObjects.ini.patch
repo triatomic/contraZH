@@ -1,0 +1,26 @@
+--- a/Object/SpecialPowerObjects.ini
++++ b/Object/SpecialPowerObjects.ini
+@@ -3626,6 +3626,7 @@
+     DeliveryDistance  = 150
+   End
+   Locomotor = SET_NORMAL B52Locomotor
++  Locomotor = SET_FLYOFF CargoPlaneFlyOffLocomotor
+ 
+   Behavior = TransportContain ModuleTag_10
+     Slots = 100                     ; hey, it's a BIG transport
+@@ -3740,6 +3741,7 @@
+     DeliveryDistance = 150
+   End
+   Locomotor = SET_NORMAL B52Locomotor
++  Locomotor = SET_FLYOFF CargoPlaneFlyOffLocomotor
+ 
+   Behavior = TransportContain ModuleTag_06
+     Slots = 100
+@@ -3915,6 +3917,7 @@
+     DeliveryDistance = 150
+   End
+   Locomotor = SET_NORMAL B52Locomotor
++  Locomotor = SET_FLYOFF CargoPlaneFlyOffLocomotor
+ 
+   Behavior = TransportContain ModuleTag_06
+     Slots = 100

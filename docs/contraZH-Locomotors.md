@@ -21,6 +21,11 @@ surfaces. `EnableUpgrade = No` switches back to the base normal set.
 [Issue #238](https://github.com/triatomic/contraZH/issues/238).
 
 
+## Fly-off locomotor set
+
+`SET_FLYOFF` is the set a payload transport uses while it climbs away after its last drop. See
+[DeliverPayload FlyOffTime](contraZH-Object-Creation-List.md#deliverpayload-flyofftime).
+
 ## Independent tread pods
 
 `W3DTankTruckDraw` can move each named tread pod to the terrain under its pivot and align
