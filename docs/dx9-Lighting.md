@@ -241,8 +241,9 @@ ignores the key. Notes:
 # Ambient occlusion
 
 Creases, corners, and the ground where units and buildings stand fall into soft shade, so objects sit
-on the terrain instead of floating over it. Needs the Direct3D 9 build, shader model 2.0a and
-MSAA off. [SMAA](dx9-Performance.md#smaa) and supersampling work with it.
+on the terrain instead of floating over it. The shade is slightly warm and never takes more than about
+a third of the light, and open ground keeps its full brightness at any zoom. Needs the Direct3D 9
+build, shader model 2.0a and MSAA off. [SMAA](dx9-Performance.md#smaa) and supersampling work with it.
 
 * `AmbientOcclusion = No` - (Yes turns the shade on. Also `Ambient occlusion` on the Graphics
 page, greyed out while MSAA is on. Needs `CheckAmbientOcclusion` in `OptionsMenu.wnd` for
@@ -252,9 +253,10 @@ Tuned in the mod's `GameData.ini`:
 
 * `AmbientOcclusionRadius = 12` - (How far, in world units, geometry shades what is near it. Larger
 values spread the shade wider and soften it.)
-* `AmbientOcclusionStrength = 1.0` - (How dark the shade gets. 0 turns it off.)
+* `AmbientOcclusionStrength = 1.0` - (How fast the shade builds up in creases. It levels off at 35%, so
+higher values widen it more than they darken it. 0 turns it off.)
 
-`AmbientOcclusionDebug = Yes` in `Options.ini` shows the shade in grey in place of the terrain, units
+`AmbientOcclusionDebug = Yes` in `Options.ini` shows the shade alone in place of the terrain, units
 and buildings. Water, decals, particles and the interface still draw over it. Also `Occlusion debug
 view` on the Graphics page, which needs `CheckAmbientOcclusionDebug` in `OptionsMenu.wnd`. Cheat
 builds only: a release build hides the checkbox and ignores the key.
@@ -264,6 +266,7 @@ Notes:
 MSAA is on.
 * It falls on the terrain, units, buildings and trees. Water, decals, particles and translucent models
 draw over it unshaded.
+* Leaves and other ragged surfaces take less of the shade.
 * It darkens the whole colour, lit or not, including glow masks and highlights.
 * Launch with `CONTRA_SSAO=0` to turn it off. `CONTRA_SOFTPARTICLES` other than 1 turns it off too,
 since that also removes the readable scene depth.

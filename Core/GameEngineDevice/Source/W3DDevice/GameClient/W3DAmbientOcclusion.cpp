@@ -49,11 +49,14 @@ enum { SPIRAL_SAMPLES = 12, SPIRAL_TURNS = 7 };
 // A sample's facing must pass this cosine before it occludes, so curved and tessellated surfaces don't shade themselves.
 static const Real OCCLUSION_BIAS = 0.1f;
 
+// The shade fades out well before the disc's rim, so the disc is this much wider than AmbientOcclusionRadius.
+static const Real DISC_REACH = 1.5f;
+
 // The disc never spans more than this much of the screen, which keeps close-ups from thrashing the texture cache.
 static const Real MAX_RADIUS_UV = 0.1f;
 
-// The blur stops at depth steps larger than this fraction of the pixel's depth.
-static const Real BLUR_DEPTH_TOLERANCE = 0.1f;
+// The blur stops where the depth leaves the pixel's own slope by more than this fraction of its depth.
+static const Real BLUR_DEPTH_TOLERANCE = 0.02f;
 
 // Disc offsets, two per register, spiralling outwards to crowd near the centre where contact shading is strongest.
 static Vector4 Spiral[SPIRAL_SAMPLES / 2];
@@ -194,7 +197,7 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	const D3DMATRIX toView = uvToClip * unproject;
 
 	const D3DMATRIX &p = projection;
-	const Real radius = TheGlobalData->m_ambientOcclusionRadius;
+	const Real radius = TheGlobalData->m_ambientOcclusionRadius * DISC_REACH;
 	const Vector4 radiusConstant(radius * p.m[0][0] * cameraMap.X, radius * p.m[1][1] * fabs(cameraMap.Y), p.m[2][3], p.m[3][3]);
 	const Vector4 params(1.0f / (radius * radius), OCCLUSION_BIAS, TheGlobalData->m_ambientOcclusionStrength * 2.0f / (Real)SPIRAL_SAMPLES, MAX_RADIUS_UV);
 	const Vector4 targetSize(width, height, 0.0f, 0.0f);
