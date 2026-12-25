@@ -344,7 +344,7 @@ void StealthUpdate::inheritGrant( const Object *source )
 //-------------------------------------------------------------------------------------------------
 const StealthUpdateModuleData *StealthUpdate::getGrantedRules() const
 {
-	if( !m_specialPowerGrant || !getStealthUpdateModuleData()->m_useDefaultRulesWhenGranted )
+	if( !getStealthUpdateModuleData()->m_useDefaultRulesWhenGranted || ( !m_specialPowerGrant && !hasTemporaryStealth() ) )
 	{
 		return nullptr;
 	}

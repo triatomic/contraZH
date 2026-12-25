@@ -698,10 +698,12 @@ Each breaks stealth for one frame; `StealthDelay` decides when it can cloak agai
 
 ### UseDefaultRulesWhenGranted
 
-* `UseDefaultRulesWhenGranted = Yes` - (Default = No. After `GrantStealthBehavior`, such as the GPS
-Scrambler, reaches the unit, it also follows the rules of the `StealthUpdate` in the default object.)
+* `UseDefaultRulesWhenGranted = Yes` - (Default = No. The unit also follows the rules of the
+`StealthUpdate` in the default object after `GrantStealthBehavior`, such as the GPS Scrambler, reaches
+it, and while it has stealth from
+[GrantTemporaryStealthBehavior](#granttemporarystealthbehavior).)
 
-A unit with its own `StealthUpdate` does not get the default one. Without this key the scrambler
+A unit with its own `StealthUpdate` does not get the default one. Without this key a grant
 stealths it under its own rules only. With it, the unit stays stealthed while either set of rules
 allows it, and it cloaks again after the shorter `StealthDelay` of the two.
 
@@ -715,7 +717,7 @@ allows it, and it cloaks again after the shorter `StealthDelay` of the two.
   End
 ```
 
-With the usual default rules, which forbid firing and using abilities, this unit once scrambled:
+With the usual default rules, which forbid firing and using abilities, this unit once granted stealth:
 
 | Action | Stealthed |
 |---|---|
@@ -723,7 +725,7 @@ With the usual default rules, which forbid firing and using abilities, this unit
 | Fires while parked and undamaged | Yes |
 | Fires while moving or taking damage | No |
 
-`GrantTemporaryStealthBehavior` and the supply center's `GrantTemporaryStealth` do not use the key.
+The supply center's `GrantTemporaryStealth` does not use the key.
 Units that disguise ignore it, as they ignore the scrambler. With `UseRiderStealth = Yes`, set the key
 on the rider's `StealthUpdate`, because the rider's rules decide.
 
