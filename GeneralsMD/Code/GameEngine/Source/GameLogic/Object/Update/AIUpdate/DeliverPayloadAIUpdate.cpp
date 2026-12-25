@@ -108,6 +108,8 @@ const FieldParse* DeliverPayloadData::getFieldParse()
 
 		{ "StrafingWeaponTargetsWater",	    INI::parseBool,								nullptr, offsetof(DeliverPayloadData, m_strafingWeaponTargetsWater) },
 
+		{ "FlyOffTime",											INI::parseDurationUnsignedInt,nullptr, offsetof( DeliverPayloadData, m_flyOffTime ) },
+
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	return dataFieldParse;
@@ -449,6 +451,13 @@ Bool DeliverPayloadAIUpdate::isOffMap() const
 	return false;
 }
 
+//-------------------------------------------------------------------------------------------------
+Bool DeliverPayloadAIUpdate::isPayloadDelivered() const
+{
+	const ContainModuleInterface *contain = getObject()->getContain();
+	return (!contain || contain->getContainCount() == 0) && m_visibleItemsDelivered >= m_data.m_visibleNumBones;
+}
+
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------
@@ -463,12 +472,13 @@ void DeliverPayloadAIUpdate::crc( Xfer *xfer )
 	* Version Info:
 	* 1: Initial version
 	* 5: Whoops version.  preOpenDistance just wasn't saved.
+	* 6: Added flyOffTime
 */
 // ------------------------------------------------------------------------------------------------
 void DeliverPayloadAIUpdate::xfer( Xfer *xfer )
 {
   // version
-  const XferVersion currentVersion = 5;
+  const XferVersion currentVersion = 6;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -517,6 +527,10 @@ void DeliverPayloadAIUpdate::xfer( Xfer *xfer )
 	}
 	data.m_deliveryDecalTemplate.xferRadiusDecalTemplate(xfer);
 	xfer->xferReal(&data.m_deliveryDecalRadius);
+	if( version >= 6 )
+	{
+		xfer->xferUnsignedInt(&data.m_flyOffTime);
+	}
 	 *((DeliverPayloadData*)&m_data) = data;
 
 	Bool hasStateMachine = m_deliverPayloadStateMachine!=nullptr;
@@ -1195,6 +1209,25 @@ StateReturnType RecoverFromOffMapState::update() // Success if we should try aga
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 
+// ------------------------------------------------------------------------------------------------
+/** Xfer Method
+	* Version Info:
+	* 1: Initial version
+	* 2: Added m_flyOffEndFrame
+*/
+// ------------------------------------------------------------------------------------------------
+void HeadOffMapState::xfer( Xfer *xfer )
+{
+	const XferVersion currentVersion = 2;
+	XferVersion version = currentVersion;
+	xfer->xferVersion( &version, currentVersion );
+
+	if( version >= 2 )
+	{
+		xfer->xferUnsignedInt(&m_flyOffEndFrame);
+	}
+}
+
 //-------------------------------------------------------------------------------------------------
 StateReturnType HeadOffMapState::onEnter() // Give move order out of town
 {
@@ -1211,6 +1244,18 @@ StateReturnType HeadOffMapState::onEnter() // Give move order out of town
 	{
 		TheGameLogic->destroyObject( owner );
 		return STATE_CONTINUE;
+	}
+
+	if( ai->getData()->m_flyOffTime > 0 && ai->isPayloadDelivered() )
+	{
+		m_flyOffEndFrame = TheGameLogic->getFrame() + ai->getData()->m_flyOffTime;
+
+		// Switching sets resets the locomotor flags, so this precedes the ones set below.
+		ai->chooseLocomotorSet( LOCOMOTORSET_FLYOFF );
+
+		// Masking stops new attacks, but shots already in the air still land.
+		owner->maskObject( TRUE );
+		owner->getBodyModule()->setIndestructible( TRUE );
 	}
 
 	//Coord3D exitCoord = TheTerrainLogic->findClosestEdgePoint( owner->getPosition() );
@@ -1259,6 +1304,11 @@ StateReturnType HeadOffMapState::update()
 
 	if (ai->isOffMap())
 		return STATE_SUCCESS;
+
+	if (m_flyOffEndFrame != 0 && TheGameLogic->getFrame() >= m_flyOffEndFrame)
+	{
+		return STATE_SUCCESS;
+	}
 
   // greasy as this hack seems... if terrain or objects or whatever have turned me away from the map-edge that I had first headed for,...
   //I blow up, rather than face eternally spinning on the point of a mineret or derrick or something awful.

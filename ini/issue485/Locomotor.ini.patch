@@ -1,0 +1,41 @@
+--- a/Locomotor.ini
++++ b/Locomotor.ini
+@@ -3237,6 +3237,38 @@
+ End
+ 
+ ;------------------------------------------------------------------------------
++Locomotor CargoPlaneFlyOffLocomotor
++  Surfaces = AIR
++  Speed = 125
++  SpeedDamaged = 75
++  MinSpeed = 60
++  TurnRate = 25
++  TurnRateDamaged = 10
++  Acceleration = 60
++  AccelerationDamaged = 30
++  Lift = 90
++  LiftDamaged = 90
++  SpeedLimitZ = 90
++  Braking = 50
++  MinTurnSpeed = 10
++  PreferredHeight = 1000
++  AllowAirborneMotiveForce = Yes
++  ZAxisBehavior = SURFACE_RELATIVE_HEIGHT
++  CirclingRadius = 175
++  Appearance = WINGS
++  PitchInDirectionOfZVelFactor = 0.5
++  PitchStiffness = 0.5
++  RollStiffness = 0.1
++  PitchDamping = 0.9
++  RollDamping = 0.9
++  ForwardVelocityPitchFactor = 0
++  LateralVelocityRollFactor = 0.2
++  Apply2DFrictionWhenAirborne = Yes
++  AirborneTargetingHeight = 30
++  LocomotorWorksWhenDead = Yes
++End
++
++;------------------------------------------------------------------------------
+ Locomotor B52LocomotorLowAcceleration
+   Surfaces = AIR
+   Speed = 125

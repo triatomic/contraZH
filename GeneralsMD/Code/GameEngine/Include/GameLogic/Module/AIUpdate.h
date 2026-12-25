@@ -102,6 +102,8 @@ enum LocomotorSetType CPP_11(: Int)
 	LOCOMOTORSET_NORMAL_UPGRADED15,
 	LOCOMOTORSET_NORMAL_UPGRADED16,
 
+	LOCOMOTORSET_FLYOFF,			// set used by payload transports while they climb away after a delivery
+
 	LOCOMOTORSET_COUNT
 };
 
@@ -142,6 +144,8 @@ static const char *const TheLocomotorSetNames[] =
 	"SET_NORMAL_UPGRADED14",
 	"SET_NORMAL_UPGRADED15",
 	"SET_NORMAL_UPGRADED16",
+
+	"SET_FLYOFF",
 
 	nullptr
 };

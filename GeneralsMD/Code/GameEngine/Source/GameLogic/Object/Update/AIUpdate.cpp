@@ -1131,7 +1131,7 @@ void AIUpdateInterface::setLocomotorUpgrade(Bool set, LocomotorSetType upgradedS
 	m_upgradedLocomotors = set;
 	m_upgradedLocomotorSet = set ? upgradedSet : LOCOMOTORSET_NORMAL_UPGRADED;
 	if (m_curLocomotorSet == LOCOMOTORSET_NORMAL || m_curLocomotorSet == LOCOMOTORSET_NORMAL_UPGRADED ||
-		m_curLocomotorSet >= LOCOMOTORSET_NORMAL_UPGRADED2)
+		(m_curLocomotorSet >= LOCOMOTORSET_NORMAL_UPGRADED2 && m_curLocomotorSet <= LOCOMOTORSET_NORMAL_UPGRADED16))
 	{
 		chooseLocomotorSet(LOCOMOTORSET_NORMAL);
 	}
@@ -1140,7 +1140,7 @@ void AIUpdateInterface::setLocomotorUpgrade(Bool set, LocomotorSetType upgradedS
 //=============================================================================
 Bool AIUpdateInterface::chooseLocomotorSet(LocomotorSetType wst)
 {
-	DEBUG_ASSERTCRASH(wst != LOCOMOTORSET_NORMAL_UPGRADED && wst < LOCOMOTORSET_NORMAL_UPGRADED2, ("choose upgraded locomotors through setLocomotorUpgrade"));
+	DEBUG_ASSERTCRASH(wst != LOCOMOTORSET_NORMAL_UPGRADED && (wst < LOCOMOTORSET_NORMAL_UPGRADED2 || wst > LOCOMOTORSET_NORMAL_UPGRADED16), ("choose upgraded locomotors through setLocomotorUpgrade"));
 	if (wst == LOCOMOTORSET_NORMAL && m_upgradedLocomotors)
 	{
 		wst = m_upgradedLocomotorSet;
