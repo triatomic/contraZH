@@ -503,6 +503,13 @@ static void drawButtonText( GameWindow *window, WinInstanceData *instData )
 #else
 		textPos.x = origin.x + 2;
 #endif
+
+		// the hotkey overlay owns the top left corner
+		if( TheGlobalData && TheGlobalData->m_keyboardOverlayEnabled )
+		{
+			textPos.x = origin.x + size.x - width - ( textPos.x - origin.x );
+		}
+
 		textPos.y = origin.y + 0;
 	}
 	else
