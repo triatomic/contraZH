@@ -78,7 +78,7 @@ float3 Nearer(float3 a, float3 b)
 
 float Occluded(float2 uv, float3 center, float3 normal, float noise)
 {
-    float3 v = ViewPosition(uv) - center;
+    float3 v = ViewPosition(saturate(uv)) - center;
     float vv = dot(v, v);
     float facing = (dot(v, normal) - noise) * rsqrt(vv + 0.01f);
     float falloff = saturate(1.0f - vv * Params.x);
@@ -97,6 +97,13 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     float3 left = center - ViewPosition(uv - float2(texel.x, 0.0f));
     float3 below = ViewPosition(uv + float2(0.0f, texel.y)) - center;
     float3 above = center - ViewPosition(uv - float2(0.0f, texel.y));
+
+    // A neighbour past the picture's edge only repeats the edge's depth, so the one inside stands in for it.
+    right = (uv.x + texel.x < 1.0f) ? right : left;
+    left = (uv.x > texel.x) ? left : right;
+    below = (uv.y + texel.y < 1.0f) ? below : above;
+    above = (uv.y > texel.y) ? above : below;
+
     float3 normal = normalize(cross(Nearer(below, above), Nearer(right, left)));
 
     // The camera sits at the origin, so a normal facing it points against the pixel's position.
@@ -127,7 +134,7 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     }
 
     // The shade levels off below MaxShade. Cleared depth is empty space, which nothing occludes.
-    float shade = MaxShade * (1.0f - exp(-sum * Params.z / MaxShade)) * (1.0f - LeafRelief * ragged);
+    float shade = MaxShade * (1.0f - exp(-sum * Params.z / max(MaxShade, 0.01f))) * (1.0f - LeafRelief * ragged);
     float ao = (stored < 1.0f) ? 1.0f - shade : 1.0f;
     return float4(ao, ao, ao, 1.0f);
 }
