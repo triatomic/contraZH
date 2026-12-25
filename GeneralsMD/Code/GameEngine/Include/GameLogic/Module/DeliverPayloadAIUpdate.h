@@ -139,16 +139,17 @@ class HeadOffMapState :  public State
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(HeadOffMapState, "HeadOffMapState")
 	//I'm outta here
 public:
-  HeadOffMapState( StateMachine *machine ) :State( machine, "HeadOffMapState" ) { facingDirectionUponDelivery.zero(); }
+  HeadOffMapState( StateMachine *machine ) :State( machine, "HeadOffMapState" ), m_flyOffEndFrame(0) { facingDirectionUponDelivery.zero(); }
 	virtual StateReturnType update() override;
 	virtual StateReturnType onEnter() override;
 protected:
-	// snapshot interface	STUBBED - no member vars to save. jba.
+	// snapshot interface
 	virtual void crc( Xfer *xfer ) override {};
-	virtual void xfer( Xfer *xfer ) override {XferVersion cv = 1;	XferVersion v = cv; xfer->xferVersion( &v, cv );}
+	virtual void xfer( Xfer *xfer ) override;
 	virtual void loadPostProcess() override {};
 
   Coord3D facingDirectionUponDelivery;
+	UnsignedInt m_flyOffEndFrame;		///< frame to disappear on, 0 when not flying off
 };
 EMPTY_DTOR(HeadOffMapState)
 
@@ -272,6 +273,7 @@ public:
 	RadiusDecalTemplate		m_deliveryDecalTemplate;
 	Real									m_deliveryDecalRadius;
 	Bool									m_strafingWeaponTargetsWater;
+	UnsignedInt						m_flyOffTime;									///< How long to climb away after the last drop before disappearing, 0 to leave via the map edge
 
 	DeliverPayloadData()
 	{
@@ -300,6 +302,7 @@ public:
 		m_visiblePayloadTemplateName.clear();
 		m_visibleSubObjectName.clear();
 		m_strafingWeaponTargetsWater = false;
+		m_flyOffTime = 0;
 	}
 
 	static const FieldParse* getFieldParse();
@@ -338,6 +341,7 @@ public:
 
 	Bool isCloseEnoughToTarget();
 	Bool isOffMap() const;
+	Bool isPayloadDelivered() const;
 	Real calcMinTurnRadius(Real* timeToTravelThatDist) const;
 
 	void deliverPayload( const Coord3D *moveToPos, const Coord3D *targetPos, const DeliverPayloadData *data, const Coord3D *decalOffset = nullptr );
@@ -351,6 +355,7 @@ public:
 
 	void friend_setFreeToExit(Bool f) { m_freeToExit = f; }
 	void friend_setAcceptingCommands(Bool f) { m_acceptingCommands = f; }
+	void friend_endDive();
 
 protected:
 

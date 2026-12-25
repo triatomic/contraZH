@@ -1,0 +1,26 @@
+--- a/ObjectCreationList.ini
++++ b/ObjectCreationList.ini
+@@ -26713,6 +26713,7 @@
+     PutInContainer = AmericaParachute
+     Payload = MoneyTransfer1000DollarCrateUSA 5
+     DeliveryDistance = 400
++    FlyOffTime = 5000
+     DeliveryDecalRadius = 100
+     DeliveryDecal
+       Texture = SCCLeaflet
+@@ -26738,6 +26739,7 @@
+     PutInContainer = AmericaParachute
+     Payload = MoneyTransfer1000DollarCrateChina 5
+     DeliveryDistance = 400
++    FlyOffTime = 5000
+     DeliveryDecalRadius = 100
+     DeliveryDecal
+       Texture = SCCLeaflet
+@@ -26763,6 +26765,7 @@
+     PutInContainer = AmericaParachute
+     Payload = MoneyTransfer1000DollarCrateGLA 5
+     DeliveryDistance = 400
++    FlyOffTime = 5000
+     DeliveryDecalRadius = 100
+     DeliveryDecal
+       Texture = SCCLeaflet

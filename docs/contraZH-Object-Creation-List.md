@@ -128,6 +128,41 @@ attack, unless `FireRegardlessOfOrders = Yes`. Save/load keeps it.
 target share the same X/Y coordinates, the formation uses the default delivery heading
 along positive X. `TargetOffset` also uses that heading.
 
+## DeliverPayload FlyOffTime
+
+* `FlyOffTime = 0` - (Milliseconds the transport flies on after its last drop before it disappears. 0 keeps the normal exit over the map edge.)
+
+With a time set, a transport that has dropped its whole payload switches to its `SET_FLYOFF`
+locomotor, climbs away on its current heading and is removed when the time runs out. It is
+removed sooner if it reaches the map edge first.
+
+```
+ObjectCreationList SUPERWEAPON_MoneyTransferUSA
+  DeliverPayload
+    Transport = AmericaJetCargoPlaneImmortal
+    FlyOffTime = 5000
+    ...
+  End
+End
+
+Object AmericaJetCargoPlaneImmortal
+  Locomotor = SET_NORMAL B52Locomotor
+  Locomotor = SET_FLYOFF CargoPlaneFlyOffLocomotor
+  ...
+End
+```
+
+Notes:
+* The transport cannot be selected, targeted or damaged while it flies off.
+* The fly-off locomotor sets the climb. `PreferredHeight` is the height it climbs to,
+`SpeedLimitZ` the climb rate, and `PitchInDirectionOfZVelFactor` raises the nose.
+* Keep `Lift` above gravity in the fly-off locomotor, or the transport cannot climb.
+* Without a `SET_FLYOFF` locomotor the transport keeps its height until it disappears.
+* A transport that gives up with payload still aboard leaves over the map edge as usual.
+* `ini/issue485` holds the locomotor and the money transfer changes as patches.
+
+Changes simulation when enabled. [Issue #485](https://github.com/triatomic/contraZH/issues/485).
+
 ## ObjectCreationListExtend
 
 See [Extend Blocks](contraZH-Extend.md#objectcreationlistini).
