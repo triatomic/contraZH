@@ -3209,6 +3209,7 @@ void W3DView::setDefaultView(Real pitch, Real angle, Real maxHeight)
 			m_maxHeightAboveGround = m_minHeightAboveGround;
 		}
 		m_defaultMaxHeightAboveGround = m_maxHeightAboveGround;
+		m_scrollStartHeight = 0.0f;
 		return;
 	}
 	GenOnlineForkSaveMatchSettings();
@@ -3264,6 +3265,8 @@ void W3DView::setHeightAboveGround(Real z)
 	{
 		const Real cameraHeightForReset = 500.0f;
 		m_maxHeightAboveGround = z > cameraHeightForReset ? (float)GENONLINE_MAX_LOBBY_CAMERA_ZOOM : cameraHeightForReset;
+		// The aspect scale lifts a high lobby limit above both values.
+		m_maxHeightAboveGround = std::max(m_maxHeightAboveGround, m_defaultMaxHeightAboveGround);
 	}
 #endif
 
