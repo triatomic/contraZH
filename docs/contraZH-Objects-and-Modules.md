@@ -1562,6 +1562,8 @@ Behavior = TornadoUpdate ModuleTag_Tornado
   DamageRadius = 0                ; (default = 0 damages held victims; positive values search that radius)
   GroundDamagePerSecond = 0       ; (default = 0; damage rate at full strength to everything on the ground, structures included)
   GroundDamageRadius = 0          ; (default = 0; how far out the ground damage reaches; 0 = Radius)
+  SecondaryGroundDamagePerSecond = 0  ; (default = 0; damage rate at full strength on the ground past the ground damage radius)
+  SecondaryGroundDamageRadius = 0 ; (default = 0; how far out the secondary ground damage reaches, measured from the tornado)
   DamagePulseDelay = 500          ; (ms between damage pulses; 0 disables damage)
   DamageType = EXPLOSION          ; (default = EXPLOSION)
   DeathType = EXPLODED            ; (default = EXPLODED)
@@ -1589,6 +1591,10 @@ End
   shares `DamagePulseDelay`, `DamageType` and `DeathType`. It obeys `AffectsTargets` but not
   `RequiredKindOf` and `ForbiddenKindOf`. Held victims and airborne targets are skipped. The tornado
   grabs units within `Radius`, so a larger `GroundDamageRadius` also hurts units it has not grabbed.
+- `SecondaryGroundDamagePerSecond` hurts targets between the ground damage radius and
+  `SecondaryGroundDamageRadius`, by the same rules as `GroundDamagePerSecond`. A target takes one or
+  the other, never both. The secondary radius must be larger than `GroundDamageRadius`, or than
+  `Radius` when that is 0, or it does nothing. It also works with `GroundDamagePerSecond = 0`.
 - `Radius` controls initial capture. Captured units remain held outside that radius.
 - Each unit gets a random base hover height between `MinLiftHeight` and `MaxLiftHeight` when
   captured. That base survives save/load and stays fixed during decay until release. Mass scaling

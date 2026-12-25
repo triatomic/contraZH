@@ -113,6 +113,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 	m_damageRadius = 0.0f;
 	m_groundDamagePerSecond = 0.0f;
 	m_groundDamageRadius = 0.0f;
+	m_secondaryGroundDamagePerSecond = 0.0f;
+	m_secondaryGroundDamageRadius = 0.0f;
 	m_damagePulseFrames = 0;
 	m_damageType = DAMAGE_EXPLOSION;
 	m_deathType = DEATH_EXPLODED;
@@ -153,6 +155,8 @@ TornadoUpdateModuleData::TornadoUpdateModuleData()
 		{ "DamageRadius",		INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_damageRadius ) },
 		{ "GroundDamagePerSecond",INI::parseReal,						nullptr,					offsetof( TornadoUpdateModuleData, m_groundDamagePerSecond ) },
 		{ "GroundDamageRadius",	INI::parseReal,							nullptr,					offsetof( TornadoUpdateModuleData, m_groundDamageRadius ) },
+		{ "SecondaryGroundDamagePerSecond",INI::parseReal,				nullptr,					offsetof( TornadoUpdateModuleData, m_secondaryGroundDamagePerSecond ) },
+		{ "SecondaryGroundDamageRadius",INI::parseReal,					nullptr,					offsetof( TornadoUpdateModuleData, m_secondaryGroundDamageRadius ) },
 		{ "DamagePulseDelay",	INI::parseDurationUnsignedInt,			nullptr,					offsetof( TornadoUpdateModuleData, m_damagePulseFrames ) },
 		{ "DamageType",			DamageTypeFlags::parseSingleBitFromINI,	nullptr,					offsetof( TornadoUpdateModuleData, m_damageType ) },
 		{ "DeathType",			INI::parseIndexList,					TheDeathNames,				offsetof( TornadoUpdateModuleData, m_deathType ) },
@@ -404,9 +408,9 @@ Bool TornadoUpdate::canDamageOnGround( const Object *obj ) const
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Collect the ids of everything in range we may act on, so acting cannot disturb the query. */
+/** Collect the ids of everything from innerRadius out to radius we may act on, so acting cannot disturb the query. */
 //-------------------------------------------------------------------------------------------------
-void TornadoUpdate::gatherTargets( const Coord3D *center, Real radius, Bool onGround, ObjectIDVector &out )
+void TornadoUpdate::gatherTargets( const Coord3D *center, Real innerRadius, Real radius, Bool onGround, ObjectIDVector &out )
 {
 	const TornadoUpdateModuleData *data = getTornadoUpdateModuleData();
 	Object *me = getObject();
@@ -434,10 +438,15 @@ void TornadoUpdate::gatherTargets( const Coord3D *center, Real radius, Bool onGr
 	out.clear();
 	// Measured to the edge on the ground, so a large building is hit before the center reaches it.
 	const DistanceCalculationType range = onGround ? FROM_BOUNDINGSPHERE_2D : FROM_CENTER_2D;
-	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( center, radius, range, filters );
+	SimpleObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( center, radius, range, filters );
 	MemoryPoolObjectHolder hold( iter );
-	for( Object *obj = iter->first(); obj; obj = iter->next() )
+	Real distanceSqr = 0.0f;
+	for( Object *obj = iter->firstWithNumeric( &distanceSqr ); obj; obj = iter->nextWithNumeric( &distanceSqr ) )
 	{
+		if( distanceSqr < sqr( innerRadius ) )
+		{
+			continue;
+		}
 		if( onGround ? canDamageOnGround( obj ) : ( canGrab( obj ) && canAffect( obj ) ) )
 		{
 			out.push_back( obj->getID() );
@@ -719,10 +728,16 @@ void TornadoUpdate::doDamagePulse( const Coord3D *center, Real strength )
 {
 	const TornadoUpdateModuleData *data = getTornadoUpdateModuleData();
 
+	const Real groundRadius = data->m_groundDamageRadius > 0.0f ? data->m_groundDamageRadius : data->m_radius;
 	if( data->m_groundDamagePerSecond > 0.0f )
 	{
-		gatherTargets( center, data->m_groundDamageRadius > 0.0f ? data->m_groundDamageRadius : data->m_radius, TRUE, m_scratch );
+		gatherTargets( center, 0.0f, groundRadius, TRUE, m_scratch );
 		damageGathered( data->m_groundDamagePerSecond * strength );
+	}
+	if( data->m_secondaryGroundDamagePerSecond > 0.0f && data->m_secondaryGroundDamageRadius > groundRadius )
+	{
+		gatherTargets( center, groundRadius, data->m_secondaryGroundDamageRadius, TRUE, m_scratch );
+		damageGathered( data->m_secondaryGroundDamagePerSecond * strength );
 	}
 
 	if( data->m_damagePerSecond <= 0.0f )
@@ -733,7 +748,7 @@ void TornadoUpdate::doDamagePulse( const Coord3D *center, Real strength )
 	// Without a damage radius of its own the targets are exactly this frame's victims.
 	if( data->m_damageRadius > 0.0f )
 	{
-		gatherTargets( center, data->m_damageRadius, FALSE, m_scratch );
+		gatherTargets( center, 0.0f, data->m_damageRadius, FALSE, m_scratch );
 	}
 	else
 	{
@@ -850,7 +865,7 @@ UpdateSleepTime TornadoUpdate::update( void )
 
 	if( !m_rampingDown && strength > 0.0f )
 	{
-		gatherTargets( &p.center, data->m_radius, FALSE, m_scratch );
+		gatherTargets( &p.center, 0.0f, data->m_radius, FALSE, m_scratch );
 		std::sort( m_scratch.begin(), m_scratch.end() );
 		for( ObjectIDVectorIterator it = m_scratch.begin(); it != m_scratch.end(); ++it )
 		{
@@ -887,7 +902,8 @@ UpdateSleepTime TornadoUpdate::update( void )
 	}
 	m_victims.resize( held );
 
-	if( data->m_damagePulseFrames > 0 && ( data->m_damagePerSecond > 0.0f || data->m_groundDamagePerSecond > 0.0f ) &&
+	if( data->m_damagePulseFrames > 0 && ( data->m_damagePerSecond > 0.0f || data->m_groundDamagePerSecond > 0.0f ||
+		data->m_secondaryGroundDamagePerSecond > 0.0f ) &&
 		m_nextDamagePulseFrame <= now )
 	{
 		doDamagePulse( &p.center, strength );
