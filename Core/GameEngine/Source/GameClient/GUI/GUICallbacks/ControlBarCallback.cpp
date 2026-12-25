@@ -467,6 +467,10 @@ WindowMsgHandledType ControlBarSystem( GameWindow *window, UnsignedInt msg,
 				HideQuitMenu();
 				TheInGameUI->selectNextIdleWorker();
 			}
+			else if( TheControlBar->isRadarModeButton( control ) )
+			{
+				TheControlBar->cycleRadarMode( msg == GBM_SELECTED_RIGHT ? -1 : 1 );
+			}
 			else
 			{
 				//

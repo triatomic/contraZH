@@ -277,6 +277,7 @@ void ControlBar::layoutBuildQueueBar()
 		m_contextParent[ CP_MASTER ]->winGetScreenPosition( &pos.x, &pos.y );
 		pos.x = COMMAND_GROUP_SCREEN_MARGIN;
 	}
+	pos.y = getRadarModeButtonTop( pos.y );
 	pos.y = MAX( pos.y - height - COMMAND_GROUP_SCREEN_MARGIN, 0 );
 
 	m_buildQueueParent->winSetPosition( pos.x, pos.y );

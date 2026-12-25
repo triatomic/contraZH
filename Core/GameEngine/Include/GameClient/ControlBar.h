@@ -825,6 +825,12 @@ public:
 	void drawIdleTracker();
 	/// screen y just below the idle tracker box, kept while the box is empty, 0 when the tracker is off
 	Int getIdleTrackerBottom() const { return m_idleTrackerBottom; }
+	/// is the window the radar mode button of any side
+	Bool isRadarModeButton( GameWindow *window ) const;
+	/// show and save the next radar look, or the one before with -1
+	void cycleRadarMode( Int direction );
+	/// screen y of the radar mode button, or bottom when that is higher or no button shows
+	Int getRadarModeButtonTop( Int bottom ) const;
 	/// the smart selection row's blocker draws the row's housing
 	void drawCameoRowHousing();
 
@@ -1085,6 +1091,11 @@ protected:
 	void initIdleTracker();
 	void destroyIdleTracker();
 
+	void initRadarModeButton();
+	void updateRadarModeButton();
+
+	const char *getSchemeArmy() const;		///< America, China, GLA or Observer, whose art the active scheme draws
+
 	static const Image* calculateVeterancyOverlayForLevel( VeterancyLevel level );
 	static const Image* calculateVeterancyOverlayForThing( const ThingTemplate *thingTemplate );
 	static const Image* calculateVeterancyOverlayForObject( const Object *obj );
@@ -1235,6 +1246,12 @@ protected:
 	GameWindow *m_idleTrackerParent;													///< top level container for the box, created in code
 	GameWindow *m_idleTrackerButtons[ MAX_IDLE_TRACKER_BUTTONS ];
 	Int m_idleTrackerBottom;
+
+	GameWindow *m_radarModeParent;														///< top level container from ControlBar.wnd, null in older layouts
+	GameWindow *m_radarModeButton;														///< the active scheme's button in it
+	ICoord2D m_radarModeHome;																	///< the container's place while the control bar is fully up
+	const char *m_radarModeSide;															///< getSchemeArmy of the shown button, null before the first update
+	Int m_radarModeLayout;																		///< RadarLayout the shown button has the picture of
 
 	GameWindow *m_commandWindows[ MAX_COMMANDS_PER_SET ];			///< command window controls for easy access
 	Int m_gridRow[ MAX_COMMANDS_PER_SET ];							///< each command window's row on the bar, for grid hotkeys

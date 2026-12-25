@@ -402,6 +402,19 @@ when they are at the top left, and in-game messages start under the box.
 group of its own, in selection order: 1 to 9, then 0. A group that takes a new object loses its old
 members, and objects past the tenth are left alone.
 
+### Radar mode button
+
+A small lit screen in the radar's frame, above its top right corner, with an icon for the current
+`RadarLayout`. Only with `NewRadar`.
+
+* Left click shows the next look, right click the one before. The choice is saved to `Options.ini`.
+* `ControlBar.wnd` holds the buttons in a top level window `RadarModeParent`, hidden and see-through,
+with `ButtonRadarModeAmerica`, `ButtonRadarModeChina`, `ButtonRadarModeGLA` and
+`ButtonRadarModeObserver`. The game shows the one that the control bar scheme's `Side` starts with.
+Each needs `RIGHT_CLICK` in its `STATUS` to go back. A layout without them has no button.
+* The pictures are mapped images named `RadarMode<side><look>`, such as `RadarModeGLATactical`, and
+the same name with an `H` at the end for the mouse-over. A missing picture hides the button.
+
 ### Build queue bar
 
 A box above the radar with one cameo per unit type or upgrade you have queued, across all your
@@ -412,7 +425,7 @@ built shows the build clock. Up to 10 cameos. Hidden while nothing is queued.
 
 * Left click selects a building that has the cameo queued. Further clicks step through the others.
 * The box sits above `ControlBarProBlockInputRadar` in `ControlBar.wnd`, or at the bottom left above
-the command bar when the layout has no such window.
+the command bar when the layout has no such window. It moves up to clear the radar mode button.
 * The single-page Options menu makes the checkbox itself, under the command group one. A tabbed
 `OptionsMenu.wnd` needs a `CheckBuildQueueBar` checkbox of its own.
 

@@ -98,6 +98,8 @@ public:
 
 	virtual void notifyViewChanged() override; ///< signals that the camera view has changed
 
+	virtual Bool hasLayouts() const override { return m_newRadar; }
+
 #if defined(GENONLINE)
 	virtual Bool getTerrainImageForStats( UnsignedByte *rgba, UnsignedInt capacity, Int *width, Int *height ) override;	///< the terrain texture as RGBA, read-only
 

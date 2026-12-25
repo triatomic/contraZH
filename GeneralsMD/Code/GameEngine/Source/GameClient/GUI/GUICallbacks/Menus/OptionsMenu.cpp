@@ -330,8 +330,6 @@ static const char *const AlliedDecalModeNames[] = { "Hidden", "House", "Army" };
 static_assert( ARRAY_SIZE(AlliedDecalModeNames) == AlliedDecalMode_Count, "AlliedDecalModeNames out of date" );
 static const char *const HouseColorModeNames[] = { "Default", "Basic" };
 static_assert( ARRAY_SIZE(HouseColorModeNames) == HouseColorMode_Count, "HouseColorModeNames out of date" );
-static const char *const RadarLayoutNames[] = { "Standard", "Relief", "RealGround", "Tactical" };
-static_assert( ARRAY_SIZE(RadarLayoutNames) == RadarLayout_Count, "RadarLayoutNames out of date" );
 static const char *const VoiceIndicatorModeNames[] = { "Default", "Allies", "All" };
 static_assert( ARRAY_SIZE(VoiceIndicatorModeNames) == VoiceIndicatorMode_Count, "VoiceIndicatorModeNames out of date" );
 static const char *const InterfaceStyleNames[] = { "Classic", "Pro", "Contra" };
@@ -1482,7 +1480,7 @@ static void saveOptions()
 		GlobalData::setInAllOverrides( &GlobalData::m_alliedDecalMode, idx );
 
 		idx = clamp( 0, getComboPos( comboBoxRadarLayout, pref->getRadarLayout() ), (Int)RadarLayout_Count - 1 );
-		(*pref)["RadarLayout"] = RadarLayoutNames[idx];
+		(*pref)["RadarLayout"] = OptionPreferences::getRadarLayoutName( (RadarLayout)idx );
 		GlobalData::setInAllOverrides( &GlobalData::m_radarLayout, idx );
 
 		// TheSuperHackers @feature A changed HouseColorMode recolors what is already on the map.

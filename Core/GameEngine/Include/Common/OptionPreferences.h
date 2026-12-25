@@ -277,6 +277,7 @@ public:
 	Bool getNewRadarEnabled() const;
 	RadarBlipSize getRadarBlipSize() const;
 	RadarLayout getRadarLayout() const;
+	static const char *getRadarLayoutName(RadarLayout layout);	///< the RadarLayout value in Options.ini
 	// TheSuperHackers @feature How long a particle name lingers in the debug overlay after its
 	// system is gone, in milliseconds. 0 (and an absent key) keeps the original behaviour, where a
 	// name shows only while its system is alive.

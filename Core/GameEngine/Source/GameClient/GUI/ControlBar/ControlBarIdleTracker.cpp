@@ -25,7 +25,6 @@
 #include "Common/FunctionLexicon.h"
 #include "Common/NameKeyGenerator.h"
 #include "GameClient/ControlBar.h"
-#include "GameClient/ControlBarScheme.h"
 #include "GameClient/Display.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameText.h"
@@ -47,20 +46,10 @@ static void IdleTrackerDraw( GameWindow *window, WinInstanceData *instData )
 //-------------------------------------------------------------------------------------------------
 /** The kind's cell in the scheme's faction colours, or the plain icon when that art is missing. */
 //-------------------------------------------------------------------------------------------------
-static const Image *findIdleTrackerImage( const ControlBarScheme *scheme, Int kind )
+static const Image *findIdleTrackerImage( const char *army, Int kind )
 {
-	const char *side = "America";
-	if( scheme && scheme->m_side.startsWithNoCase( "China" ) )
-	{
-		side = "China";
-	}
-	else if( scheme && scheme->m_side.startsWithNoCase( "GLA" ) )
-	{
-		side = "GLA";
-	}
-
 	AsciiString name;
-	name.format( "IdleTracker%s%s", side, IDLE_TRACKER_KINDS[ kind ] );
+	name.format( "IdleTracker%s%s", army, IDLE_TRACKER_KINDS[ kind ] );
 	const Image *image = TheMappedImageCollection->findImageByName( name );
 	if( image == nullptr )
 	{
@@ -122,7 +111,7 @@ void ControlBar::updateIdleTracker( const Int *counts, Int right )
 
 	ICoord2D inset;
 	getCameoFrameInset( &inset, COMMAND_GROUP_FRAME_PERCENT );
-	const ControlBarScheme *scheme = m_controlBarSchemeManager ? m_controlBarSchemeManager->getCurrentScheme() : nullptr;
+	const char *army = getSchemeArmy();
 	const Int stride = m_commandGroupButtonSize.x + CAMEO_ROW_GAP;
 
 	Int shown = 0;
@@ -152,7 +141,7 @@ void ControlBar::updateIdleTracker( const Int *counts, Int right )
 		{
 			GadgetButtonSetText( button, count );
 		}
-		GadgetButtonSetEnabledImage( button, findIdleTrackerImage( scheme, i ) );
+		GadgetButtonSetEnabledImage( button, findIdleTrackerImage( army, i ) );
 		button->winSetPosition( inset.x + shown * stride, inset.y );
 		shown++;
 	}

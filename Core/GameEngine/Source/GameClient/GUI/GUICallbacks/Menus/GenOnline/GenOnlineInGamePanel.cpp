@@ -18,6 +18,7 @@
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/DisconnectMenu.h"
 #include "GameClient/Display.h"
 #include "GameClient/DisplayString.h"
@@ -996,7 +997,7 @@ namespace
 		{
 			Int x, y;
 			controlBar->winGetScreenPosition(&x, &y);
-			limit = (std::min)(limit, y - scaleY(BottomMargin));
+			limit = (std::min)(limit, TheControlBar->getRadarModeButtonTop(y) - scaleY(BottomMargin));
 		}
 		return limit;
 	}

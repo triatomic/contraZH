@@ -721,20 +721,27 @@ RadarBlipSize OptionPreferences::getRadarBlipSize(void) const
 	return RadarBlipSize_Default;
 }
 
+static const char *const RadarLayoutNames[] = { "Standard", "Relief", "RealGround", "Tactical" };
+static_assert( ARRAY_SIZE(RadarLayoutNames) == RadarLayout_Count, "RadarLayoutNames out of date" );
+
+const char *OptionPreferences::getRadarLayoutName(RadarLayout layout)
+{
+	return RadarLayoutNames[layout];
+}
+
 RadarLayout OptionPreferences::getRadarLayout(void) const
 {
 	OptionPreferences::const_iterator it = find("RadarLayout");
 	if (it == end())
 		return RadarLayout_Default;
 
-	if (stricmp(it->second.str(), "Standard") == 0)
-		return RadarLayout_Standard;
-	if (stricmp(it->second.str(), "Relief") == 0)
-		return RadarLayout_Relief;
-	if (stricmp(it->second.str(), "RealGround") == 0)
-		return RadarLayout_RealGround;
-	if (stricmp(it->second.str(), "Tactical") == 0)
-		return RadarLayout_Tactical;
+	for (Int i = 0; i < RadarLayout_Count; ++i)
+	{
+		if (stricmp(it->second.str(), RadarLayoutNames[i]) == 0)
+		{
+			return (RadarLayout)i;
+		}
+	}
 
 	return RadarLayout_Default;
 }

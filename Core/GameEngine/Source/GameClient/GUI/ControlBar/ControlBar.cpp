@@ -1179,6 +1179,12 @@ ControlBar::ControlBar()
 		m_idleTrackerButtons[i] = nullptr;
 	}
 	m_idleTrackerBottom = 0;
+	m_radarModeParent = nullptr;
+	m_radarModeButton = nullptr;
+	m_radarModeHome.x = 0;
+	m_radarModeHome.y = 0;
+	m_radarModeSide = nullptr;
+	m_radarModeLayout = -1;
 	m_scienceLayout = nullptr;
 	m_rightHUDWindow = nullptr;
 	m_rightHUDCameoWindow = nullptr;
@@ -1577,6 +1583,7 @@ void ControlBar::init()
 		}
 
 		m_radarAttackGlowWindow = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("ControlBar.wnd:WinUAttack"));
+		initRadarModeButton();
 
 
 		win = TheWindowManager->winGetWindowFromId(nullptr,TheNameKeyGenerator->nameToKey( "ControlBar.wnd:BackgroundMarker" ));
@@ -1627,6 +1634,23 @@ void ControlBar::init()
 		switchToContext( CB_CONTEXT_NONE, nullptr );
 	}
 
+}
+
+//-------------------------------------------------------------------------------------------------
+/** A general's side starts with its army's name. */
+//-------------------------------------------------------------------------------------------------
+const char *ControlBar::getSchemeArmy() const
+{
+	static const char *const armies[] = { "America", "China", "GLA", "Observer" };
+	const ControlBarScheme *scheme = m_controlBarSchemeManager ? m_controlBarSchemeManager->getCurrentScheme() : nullptr;
+	for( size_t i = 0; scheme && i < ARRAY_SIZE(armies); ++i )
+	{
+		if( scheme->m_side.startsWithNoCase( armies[i] ) )
+		{
+			return armies[i];
+		}
+	}
+	return armies[0];
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1771,6 +1795,8 @@ void ControlBar::update()
 					window->winHide(TRUE);
 			}
 		}
+
+	updateRadarModeButton();
 
 	if(m_animateWindowManagerForGenShortcuts)
 		m_animateWindowManagerForGenShortcuts->update();
