@@ -62,6 +62,8 @@ public:
 	Real				m_damageRadius;				///< 0 uses Radius
 	Real				m_groundDamagePerSecond;	///< damage rate at full strength to anything on the ground
 	Real				m_groundDamageRadius;		///< 0 uses Radius
+	Real				m_secondaryGroundDamagePerSecond;	///< damage rate at full strength to anything on the ground past the ground damage radius
+	Real				m_secondaryGroundDamageRadius;		///< 0 disables the secondary ground damage
 	UnsignedInt			m_damagePulseFrames;		///< time between damage pulses, 0 disables damage
 	DamageType			m_damageType;
 	DeathType			m_deathType;
@@ -121,7 +123,7 @@ protected:
 	Bool canAffect( const Object *obj ) const;
 	Bool canGrab( const Object *obj ) const;
 	Bool canDamageOnGround( const Object *obj ) const;
-	void gatherTargets( const Coord3D *center, Real radius, Bool onGround, ObjectIDVector &out );
+	void gatherTargets( const Coord3D *center, Real innerRadius, Real radius, Bool onGround, ObjectIDVector &out );
 	Real getMassScale( Real mass ) const;
 	Real chooseLiftHeight( ObjectID id ) const;
 	void lockVictim( Object *obj, UnsignedInt &flags );
