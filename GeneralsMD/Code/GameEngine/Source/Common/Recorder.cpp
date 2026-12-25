@@ -1064,6 +1064,11 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
 
 	if (!forPlayback)
 	{
+		Int difficulty = 0;
+		m_file->read(&difficulty, sizeof(difficulty));
+		header.originalGameMode = GAME_NONE;
+		m_file->read(&header.originalGameMode, sizeof(header.originalGameMode));
+
 		m_gameInfo.endGame();
 		m_gameInfo.reset();
 		m_file->close();
@@ -1071,6 +1076,89 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header, const AsciiString& fi
 	}
 
 	return TRUE;
+}
+
+static Int getReplayArgumentSize(UnsignedByte type)
+{
+	switch (type)
+	{
+		case ARGUMENTDATATYPE_INTEGER:
+			return sizeof(Int);
+		case ARGUMENTDATATYPE_REAL:
+			return sizeof(Real);
+		case ARGUMENTDATATYPE_BOOLEAN:
+			return sizeof(Bool);
+		case ARGUMENTDATATYPE_OBJECTID:
+			return sizeof(ObjectID);
+		case ARGUMENTDATATYPE_DRAWABLEID:
+			return sizeof(DrawableID);
+		case ARGUMENTDATATYPE_TEAMID:
+			return sizeof(UnsignedInt);
+		case ARGUMENTDATATYPE_LOCATION:
+			return sizeof(Coord3D);
+		case ARGUMENTDATATYPE_PIXEL:
+			return sizeof(ICoord2D);
+		case ARGUMENTDATATYPE_PIXELREGION:
+			return sizeof(IRegion2D);
+		case ARGUMENTDATATYPE_TIMESTAMP:
+			return sizeof(UnsignedInt);
+		case ARGUMENTDATATYPE_WIDECHAR:
+			return sizeof(WideChar);
+		default:
+			return -1;
+	}
+}
+
+UnsignedInt RecorderClass::findLastReplayFrame(const AsciiString& filename)
+{
+	ReplayHeader header;
+	if (!readReplayHeader(header, filename, TRUE))
+	{
+		return 0;
+	}
+
+	// difficulty, game mode, rank points and frame limit
+	Int settings[4];
+	Bool valid = m_file->read(settings, sizeof(settings)) == sizeof(settings);
+
+	UnsignedInt lastFrame = 0;
+	UnsignedInt frame = 0;
+	while (valid && m_file->read(&frame, sizeof(frame)) == sizeof(frame) && frame >= lastFrame)
+	{
+		GameMessage::Type type;
+		Int playerIndex;
+		UnsignedByte numTypes = 0;
+		m_file->read(&type, sizeof(type));
+		m_file->read(&playerIndex, sizeof(playerIndex));
+		valid = m_file->read(&numTypes, sizeof(numTypes)) == sizeof(numTypes);
+
+		Int argumentBytes = 0;
+		for (Int i = 0; valid && i < numTypes; ++i)
+		{
+			UnsignedByte typeAndCount[2];
+			valid = m_file->read(typeAndCount, sizeof(typeAndCount)) == sizeof(typeAndCount);
+			const Int size = valid ? getReplayArgumentSize(typeAndCount[0]) : -1;
+			valid = size >= 0;
+			argumentBytes += size * typeAndCount[1];
+		}
+		while (valid && argumentBytes > 0)
+		{
+			UnsignedByte skipped[256];
+			const Int bytes = MIN(argumentBytes, (Int)sizeof(skipped));
+			valid = m_file->read(skipped, bytes) == bytes;
+			argumentBytes -= bytes;
+		}
+		if (valid)
+		{
+			lastFrame = frame;
+		}
+	}
+
+	m_gameInfo.endGame();
+	m_gameInfo.reset();
+	m_file->close();
+	m_file = nullptr;
+	return lastFrame;
 }
 
 Bool RecorderClass::simulateReplay(AsciiString filename)

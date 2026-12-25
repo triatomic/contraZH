@@ -128,6 +128,20 @@ void InitRandom( UnsignedInt seed )
 #endif
 }
 
+GameLogicRandomSeedScope::GameLogicRandomSeedScope( UnsignedInt seed ) : m_savedBaseSeed(theGameLogicBaseSeed)
+{
+	static_assert(sizeof(m_savedSeed) == sizeof(theGameLogicSeed), "The saved state must hold the whole generator");
+	memcpy(m_savedSeed, theGameLogicSeed, sizeof(m_savedSeed));
+	seedRandom(seed, theGameLogicSeed);
+	theGameLogicBaseSeed = seed;
+}
+
+GameLogicRandomSeedScope::~GameLogicRandomSeedScope()
+{
+	memcpy(theGameLogicSeed, m_savedSeed, sizeof(m_savedSeed));
+	theGameLogicBaseSeed = m_savedBaseSeed;
+}
+
 #if defined(GENONLINE)
 void SeedRandomState(UnsignedInt seed, RandomSeedState& state)
 {

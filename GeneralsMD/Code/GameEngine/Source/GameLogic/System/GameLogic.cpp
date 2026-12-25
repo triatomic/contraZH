@@ -1032,14 +1032,12 @@ static void populateRandomSideAndColor( GameInfo *game )
 #define MORE_RANDOM
 #ifdef MORE_RANDOM
 	std::vector<Int> startSlots;
+	std::vector<Int> newFactionSlots;
 	for (i = 0; i < ThePlayerTemplateStore->getPlayerTemplateCount(); ++i)
 	{
 		const PlayerTemplate* ptTest = ThePlayerTemplateStore->getNthPlayerTemplate(i);
 		if (!ptTest || ptTest->getStartingBuilding().isEmpty())
 			continue;
-
-		if ( game->oldFactionsOnly() && !ptTest->isOldFaction() )
-		  continue;
 
 		// Prevent from selecting the disabled Generals.
 		// This is also enforced at GUI setup (GUIUtil.cpp).
@@ -1053,7 +1051,19 @@ static void populateRandomSideAndColor( GameInfo *game )
 		if (disallowLockedGenerals && startsLocked)
 			continue;
 
+		if ( game->oldFactionsOnly() && !ptTest->isOldFaction() )
+		{
+			newFactionSlots.push_back(i);
+			continue;
+		}
+
 		startSlots.push_back(i);
+	}
+
+	// A mod without playable old factions leaves nothing to draw from under this rule
+	if (startSlots.empty())
+	{
+		startSlots.swap(newFactionSlots);
 	}
 #endif
 
@@ -1518,6 +1528,57 @@ static void populateRandomStartPosition( GameInfo *game )
 		}
 		DEBUG_LOG(("Setting observer start position %d to %d", i, posIdx));
 		slot->setStartPos(posIdx);
+	}
+}
+
+void PreviewRandomSlots( GameInfo *game, Bool onlineGame )
+{
+	checkForDuplicateColors( game );
+
+	GameLogicRandomSeedScope seedScope( game->getSeed() );
+#if defined(GENONLINE)
+	if (onlineGame)
+	{
+		populateRandomOnlineSideAndColor( game );
+	}
+	else
+	{
+		populateRandomSideAndColor( game );
+	}
+#else
+	populateRandomSideAndColor( game );
+#endif
+	populateRandomTeam( game );
+
+	// The start spot draw needs a map that holds every player, which a damaged replay or another version of the map may not
+	const MapMetaData *md = TheMapCache->findMap( game->getMap() );
+	if (md == nullptr)
+	{
+		return;
+	}
+	Bool taken[MAX_SLOTS] = { FALSE };
+	Int players = 0;
+	for (Int i = 0; i < MAX_SLOTS; ++i)
+	{
+		const GameSlot *slot = game->getConstSlot(i);
+		if (!slot || !slot->isOccupied() || slot->getPlayerTemplate() == PLAYERTEMPLATE_OBSERVER)
+		{
+			continue;
+		}
+		++players;
+		const Int startPos = slot->getStartPos();
+		if (startPos >= 0)
+		{
+			if (startPos >= md->m_numPlayers || taken[startPos])
+			{
+				return;
+			}
+			taken[startPos] = TRUE;
+		}
+	}
+	if (players <= md->m_numPlayers)
+	{
+		populateRandomStartPosition( game );
 	}
 }
 

@@ -42,6 +42,7 @@
 #include "GameClient/WindowLayout.h"
 #include "GameClient/Gadget.h"
 #include "GameClient/GadgetListBox.h"
+#include "GameClient/GadgetPushButton.h"
 #include "GameClient/Shell.h"
 #include "GameClient/KeyDefs.h"
 #include "GameClient/GameWindowManager.h"
@@ -50,6 +51,7 @@
 #include "GameClient/Mouse.h"
 #include "GameClient/GameText.h"
 #include "GameClient/GameWindowTransitions.h"
+#include "GameClient/ReplayDetails.h"
 #if defined(GENONLINE)
 #include "GameClient/GenOnlineListView.h"
 #endif
@@ -67,6 +69,7 @@ static NameKeyType buttonBackID = NAMEKEY_INVALID;
 static NameKeyType listboxReplayFilesID = NAMEKEY_INVALID;
 static NameKeyType buttonDeleteID = NAMEKEY_INVALID;
 static NameKeyType buttonCopyID = NAMEKEY_INVALID;
+static NameKeyType buttonOpenFolderID = NAMEKEY_INVALID;
 
 static Bool isShuttingDown = false;
 
@@ -77,6 +80,7 @@ static GameWindow *buttonBack = nullptr;
 static GameWindow *listboxReplayFiles = nullptr;
 static GameWindow *buttonDelete = nullptr;
 static GameWindow *buttonCopy = nullptr;
+static UnicodeString detailsFilename;	///< the replay the details panel shows
 static Int	initialGadgetDelay = 2;
 static Bool justEntered = FALSE;
 
@@ -245,6 +249,8 @@ static UnicodeString buildReplayTooltip(RecorderClass::ReplayHeader header, Repl
 void PopulateReplayFileListbox(GameWindow *listbox)
 {
 	replayTooltipCache.clear();
+	detailsFilename.clear();
+	ReplayDetailsClear();
 
 	if (!TheMapCache)
 		return;
@@ -371,7 +377,6 @@ void PopulateReplayFileListbox(GameWindow *listbox)
 
 			// TheSuperHackers @info Caball009 09/02/2026 Original replay menu has 4 columns; the code now supports a future 5-column layout.
 			// If there aren't two columns for time and date, concatenate them for a single column.
-#if defined(GENONLINE)
 			// GenOnline @tweak arcticdolphin 11/12/2026 The GenOnline layout shows name, map and date, like the saved games.
 			if (columns == 3)
 			{
@@ -379,10 +384,11 @@ void PopulateReplayFileListbox(GameWindow *listbox)
 				displayDateTimeBuffer.format(L"%s %s", displayTimeBuffer.str(), displayDateBuffer.str());
 				GadgetListBoxAddEntryText(listbox, mapStr, mapColor, insertionIndex, 1);
 				GadgetListBoxAddEntryText(listbox, displayDateTimeBuffer, color, insertionIndex, 2);
+#if defined(GENONLINE)
 				GadgetListBoxSetItemData(listbox, (void *)(uintptr_t)timeKey, insertionIndex, 2);
+#endif
 			}
 			else
-#endif
 			if (columns == 4)
 			{
 				UnicodeString displayDateTimeBuffer;
@@ -408,7 +414,7 @@ void PopulateReplayFileListbox(GameWindow *listbox)
 			}
 			else
 			{
-				DEBUG_CRASH(("Replay menu uses %d columns; expected either 4 or 5", columns));
+				DEBUG_CRASH(("Replay menu uses %d columns; expected 3, 4 or 5", columns));
 			}
 
 			// TheSuperHackers @performance Now stops processing when the list is full.
@@ -419,6 +425,8 @@ void PopulateReplayFileListbox(GameWindow *listbox)
 	GadgetListBoxSetSelected(listbox, 0);
 #if defined(GENONLINE)
 	GenOnlineListViewRefresh(listbox, 0);
+	// the sort above moved the row selected first
+	GadgetListBoxSetSelected(listbox, 0);
 #endif
 }
 
@@ -436,6 +444,7 @@ void ReplayMenuInit( WindowLayout *layout, void *userData )
 	listboxReplayFilesID = TheNameKeyGenerator->nameToKey( "ReplayMenu.wnd:ListboxReplayFiles" );
 	buttonDeleteID = TheNameKeyGenerator->nameToKey( "ReplayMenu.wnd:ButtonDeleteReplay" );
 	buttonCopyID = TheNameKeyGenerator->nameToKey( "ReplayMenu.wnd:ButtonCopyReplay" );
+	buttonOpenFolderID = TheNameKeyGenerator->nameToKey( "ReplayMenu.wnd:ButtonOpenReplayFolder" );
 
 	parentReplayMenu = TheWindowManager->winGetWindowFromId( nullptr, parentReplayMenuID );
 	buttonLoad = TheWindowManager->winGetWindowFromId( parentReplayMenu, buttonLoadID );
@@ -470,6 +479,12 @@ void ReplayMenuInit( WindowLayout *layout, void *userData )
 	listboxReplayFiles->winSetTooltipFunc(showReplayTooltip);
 	buttonDelete = TheWindowManager->winGetWindowFromId( parentReplayMenu, buttonDeleteID );
 	buttonCopy = TheWindowManager->winGetWindowFromId( parentReplayMenu, buttonCopyID );
+	GameWindow *buttonOpenFolder = TheWindowManager->winGetWindowFromId( parentReplayMenu, buttonOpenFolderID );
+	if (buttonOpenFolder != nullptr)
+	{
+		GadgetButtonSetText(buttonOpenFolder, TheGameText->FETCH_OR_SUBSTITUTE("GUI:OpenReplayFolder", L"OPEN FOLDER"));
+	}
+	ReplayDetailsInit(parentReplayMenu);
 
 #if ENABLE_GUI_HACKS
 	// TheSuperHackers @tweak Caball009 07/02/2026 The version column is wider than the time / date column.
@@ -524,6 +539,7 @@ void ReplayMenuShutdown( WindowLayout *layout, void *userData )
 	if( popImmediate )
 	{
 
+		ReplayDetailsShutdown();
 		layout->hide( TRUE );
 		TheShell->shutdownComplete( layout );
 		return;
@@ -533,6 +549,46 @@ void ReplayMenuShutdown( WindowLayout *layout, void *userData )
 	// our shutdown is complete
 	TheTransitionHandler->reverse("ReplayMenuFade");
 	isShuttingDown = TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Searching, sorting and deleting move the selection without a message, so it is compared every frame. */
+//-------------------------------------------------------------------------------------------------
+static void updateReplayDetails()
+{
+	if (!ReplayDetailsExist())
+	{
+		return;
+	}
+
+	Int selected = -1;
+	GadgetListBoxGetSelected(listboxReplayFiles, &selected);
+	UnicodeString filename;
+	if (selected >= 0)
+	{
+		filename = GetReplayFilenameFromListbox(listboxReplayFiles, selected);
+	}
+	if (filename == detailsFilename)
+	{
+		return;
+	}
+	detailsFilename = filename;
+
+	AsciiString asciiFilename;
+	asciiFilename.translate(filename);
+	RecorderClass::ReplayHeader header;
+	ReplayGameInfo info;
+	const MapMetaData *mapData = nullptr;
+	if (selected >= 0 && readReplayMapInfo(asciiFilename, header, info, mapData))
+	{
+		ReplayDetailsShow(asciiFilename, header, info, mapData, createMapName(asciiFilename, info, mapData));
+		buttonLoad->winEnable(mapData != nullptr);
+	}
+	else
+	{
+		ReplayDetailsClear();
+		buttonLoad->winEnable(TRUE);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -557,9 +613,16 @@ void ReplayMenuUpdate( WindowLayout *layout, void *userData )
 		copyReplay();
 	if(callDelete)
 		deleteReplay();
+	if(!isShuttingDown)
+	{
+		updateReplayDetails();
+	}
 		// We'll only be successful if we've requested to
 	if(isShuttingDown && TheShell->isAnimFinished()&& TheTransitionHandler->isFinished())
+	{
+		ReplayDetailsShutdown();
 		TheShell->shutdownComplete( layout );
+	}
 
 }
 
@@ -680,6 +743,13 @@ void reallyLoadReplay()
 	{
 		handleReplayLoadFailure();
 	}
+}
+
+static void openReplayFolder()
+{
+	const AsciiString path = TheRecorder->getReplayDir();
+	TheFileSystem->createDirectory(path);
+	ShellExecuteA(nullptr, "open", path.str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 static void loadReplay(UnicodeString filename)
@@ -863,6 +933,10 @@ WindowMsgHandledType ReplayMenuSystem( GameWindow *window, UnsignedInt msg,
 				}
 				filename = GetReplayFilenameFromListbox(listboxReplayFiles, selected);
 				MessageBoxYesNo(TheGameText->fetch("GUI:CopyReplay"), TheGameText->fetch("GUI:AreYouSureCopy"), copyReplayFlag, nullptr);
+			}
+			else if( controlID == buttonOpenFolderID )
+			{
+				openReplayFolder();
 			}
 			break;
 		}

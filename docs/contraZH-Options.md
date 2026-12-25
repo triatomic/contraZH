@@ -555,6 +555,33 @@ Notes:
 * Text is truncated to fit the field.
 * A multi-line paste stops at the first line break.
 
+## Replay menu
+
+Selecting a replay shows its details beside the list, in the offline and in the Generals Online menu:
+
+* The map preview with each player's start position, in the player's color and with the team number.
+* The length, the date and the version it was recorded with.
+* The players grouped by team, then players without a team, then observers. Players who lost their
+connection are marked.
+* A note when the map is missing or is another version, or when the match went out of sync.
+
+Notes:
+* Replays store a random faction, color or start position only as random. The menu repeats the
+match's own draw from the stored seed and shows the result, marked `(random)`. Replays of another mod
+show `Random` or `Unknown faction` instead.
+* A game that crashed or was closed leaves no length in its replay, so the last recorded command tells
+it, shown as `Length (cut off)`. Generals Online LAN and skirmish games recorded before
+December 20, 2026 show double their length in that case, because their replays do not store that they
+ran at 60 Hz.
+* The winner is not shown, because replays do not store it.
+* Without the map installed, Load Replay is disabled.
+
+**Open Folder** opens the Replays folder in Explorer.
+
+The panel and the button need their own `ReplayMenu.wnd`; an older layout keeps the old menu. The
+Generals Online data pack holds one. For the offline build, `python scripts/make_replay_wnds.py <game folder>`
+writes `build/replay-menu/!!!!!!!ReplayMenu.big`, which goes into the game folder.
+
 ## Command line
 
 * `-loadreplay <file>` starts straight into a replay with menus and Options loaded. `<file>` is a

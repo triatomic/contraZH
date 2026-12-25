@@ -156,8 +156,10 @@ public:
 		Bool playerDiscons[MAX_SLOTS];
 		AsciiString gameOptions;
 		Int localPlayerIndex;
+		GameMode originalGameMode;	///< not read for playback
 	};
 	Bool readReplayHeader( ReplayHeader& header, const AsciiString& filename, Bool forPlayback );
+	UnsignedInt findLastReplayFrame( const AsciiString& filename ); ///< Returns the frame of the last recorded command, which reads the whole file.
 
 	RecorderModeType getMode();												///< Returns the current operating mode.
 	Bool isPlaybackMode() const { return m_mode == RECORDERMODETYPE_PLAYBACK || m_mode == RECORDERMODETYPE_SIMULATION_PLAYBACK; }

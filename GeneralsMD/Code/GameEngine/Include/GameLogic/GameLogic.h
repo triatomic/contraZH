@@ -609,10 +609,12 @@ inline Object* GameLogic::findObjectByID( ObjectID id )
 	return (*it).second;
 }
 
+class GameInfo;
 
+/// Gives random slots the factions, colors, teams and start spots a match with this seed draws. The running game is not affected.
+extern void PreviewRandomSlots( GameInfo *game, Bool onlineGame );
 
 #if defined(GENONLINE)
-class GameInfo;
 class GameSlot;
 
 // Whether this slot is the local player. The initial camera and the stats exporter use the same test.

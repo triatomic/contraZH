@@ -10,6 +10,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * Weapons and armor can use twelve [extra damage types](contraZH-Weapons.md#extra-damage-types): `THERMITE`, `TORNADO` and `EXTRA_1` to `EXTRA_10`.
 * Units that die inside a destroyed transport can give experience to its killer, with [OccupantsGrantExperience](contraZH-GameData.md#occupantsgrantexperience). It is off by default and can be set per transport.
 * The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.
+* The [replay menu](contraZH-Options.md#replay-menu) shows the selected replay's map with start positions, its length and its players by team, with random factions resolved. **Open Folder** opens the Replays folder.
 * The [Dynamic Time](contraZH-Maps-and-Setup.md#dynamic-time) lobby rule runs a map through whole days. The sun crosses the sky, a full moon lights the night, and shadows follow the light. A small clock on the radar shows the hour.
 * Dynamic Time, storms and tornadoes keep the map between a darkest and a brightest level, set by [MapBrightnessMin and MapBrightnessMax](contraZH-GameData.md#map-brightness-limits). They no longer dim lamps, path tracing lights and other per-pixel lights on the ground.
 * NVIDIA cards now load DXT1 textures natively, as AMD and Intel cards do. This halves their memory use and makes one-bit alpha visible.
@@ -76,7 +77,7 @@ version - see [Rendering](contraZH-Options.md#rendering) for the renamed `Anisot
 * [Pathfinding Improvements](contraZH-Pathfinding-Improvements.md) - search limits, queue retries, shoreline clearance, group movement and bridges
 * [Maps & Game Setup](contraZH-Maps-and-Setup.md) - map features, 30-player maps, CLP_AI scripts, factions, game setup and the Diplomacy, Free Radar and Reveal Map rules
 * [Campaign](contraZH-Campaign.md) - the campaign screen, campaign tabs, mission unlocks, mission save names and the challenge screen
-* [Options.ini](contraZH-Options.md) - every Options.ini setting: camera, display, hotkeys, selection, input, drag-to-face formations and rendering, including the Path tracing emissive lighting option, plus the Hotkeys screen, Hotkeys.ini and peer to peer voice chat
+* [Options.ini](contraZH-Options.md) - every Options.ini setting: camera, display, hotkeys, selection, input, drag-to-face formations and rendering, including the Path tracing emissive lighting option, plus the Hotkeys screen, Hotkeys.ini, peer to peer voice chat and the replay menu
 * [Commandline Options](contraZH-Commandline-Options.md) - all game launch options, arguments and build requirements
 * [Objects & Modules](contraZH-Objects-and-Modules.md) - new object keys, module parameters, bone-attached weapon fire particles, behavior modules and reloading draw modules while the game runs in cheat builds
 * [GameData.ini](contraZH-GameData.md) - new GameData.ini keys and simulation rules

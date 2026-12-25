@@ -33,6 +33,21 @@ extern void InitRandom( UnsignedInt seed );
 extern UnsignedInt GetGameLogicRandomSeed();   ///< Get the seed (used for replays)
 extern UnsignedInt GetGameLogicRandomSeedCRC();///< Get the seed (used for CRCs)
 
+/// Runs the logic generator from another seed and gives the game its own state back at the end of the scope.
+class GameLogicRandomSeedScope
+{
+public:
+	explicit GameLogicRandomSeedScope( UnsignedInt seed );
+	~GameLogicRandomSeedScope();
+
+private:
+	GameLogicRandomSeedScope( const GameLogicRandomSeedScope & );
+	GameLogicRandomSeedScope &operator=( const GameLogicRandomSeedScope & );
+
+	UnsignedInt m_savedSeed[6];
+	UnsignedInt m_savedBaseSeed;
+};
+
 #if defined(GENONLINE)
 /// A private copy of the state of one generator, for computations that must not touch the generators of the game.
 typedef UnsignedInt RandomSeedState[6];
