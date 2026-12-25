@@ -38,6 +38,9 @@
 #include "GameLogic/Object.h"
 #include "GameClient/Shadow.h"
 #include "GameClient/FXList.h"
+#if RTS_ZEROHOUR
+#include "GameClient/ThrownTurrets.h"
+#endif
 #include "GameLogic/TerrainLogic.h"
 
 #include "WW3D2/hanim.h"
@@ -187,8 +190,7 @@ void W3DDebrisDraw::setModel(RenderObjClass *model, const Matrix3D &offset, Shad
 static Bool isTurretMesh(const RenderObjClass *mesh)
 {
 	const char *dot = strchr(mesh->Get_Name(), '.');
-	AsciiString name(dot != nullptr ? dot + 1 : mesh->Get_Name());
-	return name.startsWithNoCase("tur") || name.startsWithNoCase("barrel") || name.startsWithNoCase("brl");
+	return isTurretPartName(dot != nullptr ? dot + 1 : mesh->Get_Name());
 }
 
 //-------------------------------------------------------------------------------------------------

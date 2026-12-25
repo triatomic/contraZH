@@ -190,7 +190,7 @@ These are the defaults. Single units can change the chance and the height, and w
 hide. See [Thrown turrets](contraZH-Objects-and-Modules.md#thrown-turrets) for those keys.
 
 * It works on every `VEHICLE` that is not an `AIRCRAFT`, `BOAT` or `SHIP` and whose draw module names a
-turret bone. Vehicles in the air, over water, inside a transport or hidden from the player keep theirs.
+turret bone. Vehicles in the air, in water, inside a transport or hidden from the player keep theirs.
 * Each turret of a vehicle with several rolls its own chance. A turret mounted on another flies with it.
 * Turret debris from the unit's own death effect is hidden when the real turret flies, so there are never
 two. The game tells it by mesh names that start with `TUR`, `BARREL` or `BRL`.

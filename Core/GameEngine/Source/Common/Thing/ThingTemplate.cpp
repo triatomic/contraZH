@@ -301,11 +301,6 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "ReplaceModule",				ThingTemplate::parseReplaceModule,	nullptr, 0 },
 	{ "InheritableModule",		ThingTemplate::parseInheritableModule,	nullptr, 0 },
 	{ "OcclusionDelay",					INI::parseDurationUnsignedInt,		nullptr, offsetof( ThingTemplate, m_occlusionDelay ) },
-#if defined(RTS_ZEROHOUR)
-	{ "TurretThrowChance",			INI::parsePercentToReal,	nullptr,	offsetof( ThingTemplate, m_turretThrowChance ) },
-	{ "TurretThrowHeight",			INI::parseReal,				nullptr,	offsetof( ThingTemplate, m_turretThrowHeight ) },
-	{ "WreckTurretBones",				INI::parseAsciiStringVector,	nullptr,	offsetof( ThingTemplate, m_wreckTurretBones ) },
-#endif
 	{ "AddModule",						ThingTemplate::parseAddModule,			nullptr, 0 },
 	{ "RemoveModule",					ThingTemplate::parseRemoveModule,		nullptr, 0 },
 	{ "ReplaceModule",				ThingTemplate::parseReplaceModule,	nullptr, 0 },
@@ -345,6 +340,12 @@ const FieldParse ThingTemplate::s_objectReskinFieldParseTable[] =
   // Needed to avoid some cheats with the scud storm rebuild hole
   { "MaxSimultaneousOfType",	ThingTemplate::parseMaxSimultaneous,		nullptr, offsetof(ThingTemplate, m_maxSimultaneousOfType ) }, // Added in Zero Hour
   { "MaxSimultaneousLinkKey",	NameKeyGenerator::parseStringAsNameKeyType,		nullptr, offsetof(ThingTemplate, m_maxSimultaneousLinkKey ) }, // Added in Zero Hour
+
+#if defined(RTS_ZEROHOUR)
+	{ "TurretThrowChance",			INI::parsePercentToReal,	nullptr,	offsetof( ThingTemplate, m_turretThrowChance ) },
+	{ "TurretThrowHeight",			INI::parseReal,				nullptr,	offsetof( ThingTemplate, m_turretThrowHeight ) },
+	{ "WreckTurretBones",				INI::parseAsciiStringVector,	nullptr,	offsetof( ThingTemplate, m_wreckTurretBones ) },
+#endif
 
 	{ nullptr, nullptr, nullptr, 0 }
 

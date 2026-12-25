@@ -6286,8 +6286,7 @@ Bool W3DModelDraw::clientOnly_copyTurret(Int turret, ThrownTurretShape *shape)
 	{
 		AsciiString name = htree->Get_Bone_Name(bone);
 		name.toLower();
-		const Bool isTurretName = name.startsWith("tur") || name.startsWith("barrel") || name.startsWith("brl");
-		if (isBoneAtOrBelow(htree, bone, turretBone) && (bone == turretBone || isTurretName))
+		if (isBoneAtOrBelow(htree, bone, turretBone) && (bone == turretBone || isTurretPartName(name)))
 		{
 			shape->boneNames.push_back(name);
 		}

@@ -57,7 +57,7 @@ public:
 
 	void onVehicleDie(const Object *obj, const DamageInfo *damageInfo);	///< call before the die modules, which create the wreck
 	void onWreckCreated(const Object *vehicle, Object *wreck);
-	void onDebrisCreated(const Object *vehicle, Object *debris);	///< call once the debris has its model
+	Bool onDebrisCreated(const Object *vehicle, Object *debris);	///< call once the debris has its model; TRUE if it was hidden
 
 private:
 
@@ -94,5 +94,7 @@ private:
 	std::vector<Piece> m_pieces;
 	std::vector<Wreck> m_wrecks;
 };
+
+Bool isTurretPartName(const AsciiString &name);	///< tells by the usual names of turret and barrel meshes and bones
 
 extern ThrownTurretManager *TheThrownTurrets;

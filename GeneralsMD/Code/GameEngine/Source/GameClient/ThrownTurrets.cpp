@@ -106,6 +106,12 @@ namespace
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool isTurretPartName(const AsciiString &name)
+{
+	return name.startsWithNoCase("tur") || name.startsWithNoCase("barrel") || name.startsWithNoCase("brl");
+}
+
+//-------------------------------------------------------------------------------------------------
 void ThrownTurretManager::reset()
 {
 	m_pieces.clear();
@@ -137,7 +143,7 @@ void ThrownTurretManager::onVehicleDie(const Object *obj, const DamageInfo *dama
 	Drawable *draw = obj->getDrawable();
 	if (draw == nullptr || draw->isDrawableEffectivelyHidden() || draw->getFullyObscuredByShroud() ||
 		obj->isContained() || obj->isSignificantlyAboveTerrain() ||
-		TheTerrainLogic->isUnderwater(obj->getPosition()->x, obj->getPosition()->y))
+		(obj->getLayer() == LAYER_GROUND && TheTerrainLogic->isUnderwater(obj->getPosition()->x, obj->getPosition()->y)))
 	{
 		return;
 	}
@@ -209,12 +215,12 @@ void ThrownTurretManager::onWreckCreated(const Object *vehicle, Object *wreck)
 /** Many death effects throw a stock turret of their own, which would be the vehicle's second one.
 	* The logic keeps that debris, so only its drawable goes. */
 //-------------------------------------------------------------------------------------------------
-void ThrownTurretManager::onDebrisCreated(const Object *vehicle, Object *debris)
+Bool ThrownTurretManager::onDebrisCreated(const Object *vehicle, Object *debris)
 {
 	Drawable *draw = debris->getDrawable();
 	if (draw == nullptr || findWreck(vehicle) == nullptr)
 	{
-		return;
+		return FALSE;
 	}
 
 	for (DrawModule **dm = draw->getDrawModules(); *dm; ++dm)
@@ -224,9 +230,10 @@ void ThrownTurretManager::onDebrisCreated(const Object *vehicle, Object *debris)
 		{
 			draw->setShadowsEnabled(FALSE);
 			draw->setDrawableHidden(TRUE);
-			return;
+			return TRUE;
 		}
 	}
+	return FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

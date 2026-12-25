@@ -1078,6 +1078,7 @@ protected:
 			}
 		}
 
+		Bool isDebrisHidden = FALSE;
 		if (sourceObj != nullptr && TheThrownTurrets != nullptr)
 		{
 			if (m_nameAreObjects)
@@ -1086,7 +1087,7 @@ protected:
 			}
 			else
 			{
-				TheThrownTurrets->onDebrisCreated(sourceObj, obj);
+				isDebrisHidden = TheThrownTurrets->onDebrisCreated(sourceObj, obj);
 			}
 		}
 
@@ -1099,7 +1100,7 @@ protected:
 		chunkPos.y = pos->y + offset.y;
 		chunkPos.z = pos->z + offset.z;
 
-		if (!m_particleSysName.isEmpty())
+		if (!m_particleSysName.isEmpty() && !isDebrisHidden)
 		{
 			const ParticleSystemTemplate *tmp = TheParticleSystemManager->findTemplate(m_particleSysName);
 			ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(tmp);
