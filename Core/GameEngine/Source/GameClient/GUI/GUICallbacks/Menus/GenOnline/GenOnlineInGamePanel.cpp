@@ -724,7 +724,7 @@ namespace
 	}
 
 	// The view stretches the camera heights by the width of the screen against 4:3 (W3DView::setDefaultView), the panel shows
-	// and saves heights in the 4:3 units of the lobby max camera height.
+	// the real height and saves it in the 4:3 units of the lobby max camera height.
 	Real heightScale()
 	{
 		const Real aspect = (Real)TheDisplay->getWidth() / (Real)TheDisplay->getHeight();
@@ -766,7 +766,7 @@ namespace
 		switch (setting)
 		{
 		case SETTING_HEIGHT:
-			text.format(L"%.0f", TheTacticalView->getHeightAboveGround() / heightScale());
+			text.format(L"%.0f", TheTacticalView->getHeightAboveGround());
 			break;
 		case SETTING_PITCH:
 			text.format(L"%.1f\x00B0", RAD_TO_DEGF(TheTacticalView->getPitch()));
@@ -1723,8 +1723,8 @@ namespace
 		{
 		case SETTING_HEIGHT:
 		{
-			const Real shown = view->getHeightAboveGround() / heightScale();
-			view->userZoom((GenOnlineCameraHeightStep(shown, direction) - shown) * heightScale());
+			const Real shown = view->getHeightAboveGround();
+			view->userZoom(GenOnlineCameraHeightStep(shown, direction) - shown);
 			break;
 		}
 		case SETTING_PITCH:

@@ -3231,13 +3231,9 @@ void W3DView::setDefaultView(Real pitch, Real angle, Real maxHeight)
 #endif
 
 #if defined(GENONLINE)
-    Real baseAspectRatio = 800.0f / 600.0f;
-    Real currentAspectRatio = (float)TheDisplay->getWidth() / (float)TheDisplay->getHeight();
-    Real aspectWidthScale = fabs((1 + (currentAspectRatio - baseAspectRatio)));
-
-    m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight * maxHeight * aspectWidthScale;
+    m_maxHeightAboveGround = GenOnlineForkShownCameraHeight((Int)TheGlobalData->m_maxCameraHeight) * maxHeight;
     // GenOnline @tweak arcticdolphin 01/12/2026 Scroll speed is referenced to the default lobby camera height so the launcher scroll ratio matches the legacy client in every lobby.
-    m_scrollStartHeight = GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM * aspectWidthScale;
+    m_scrollStartHeight = GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM * GenOnlineForkCameraAspectScale();
 #else
     m_maxHeightAboveGround = TheGlobalData->m_maxCameraHeight * maxHeight;
 #endif

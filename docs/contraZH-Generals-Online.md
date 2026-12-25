@@ -107,7 +107,7 @@ game with `-NetCRCInterval 1`. Players with different values get a false desync.
 During an online match the frame rate limit, adaptive quality and camera speeds come from the
 `render` and `camera` blocks of `settings.client.json`. The lobby sets the highest camera, which scales
 with the screen's aspect ratio. `max_height_only_when_lobby_host` in that file is the height for lobbies
-you host. After the match Contra's values return. Shell, skirmish and campaign never use them.
+you host, as the height for a 4:3 screen; the lobby converts it to the height on yours. After the match Contra's values return. Shell, skirmish and campaign never use them.
 
 ### Observer overlay
 

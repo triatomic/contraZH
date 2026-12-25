@@ -84,6 +84,7 @@
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineInterfaces.h"
 #include "GameNetwork/GenOnline/GenOnlineForkIniCheck.h"
+#include "GameNetwork/GenOnline/GenOnlineForkMatchSettings.h"
 #include "GameNetwork/GenOnline/GenOnlineLobbyInterface.h"
 #include "GameClient/GenOnlineMenus.h"
 #include "GameNetwork/GenOnline/GenOnlineAnticheatKind.h"
@@ -786,7 +787,7 @@ static void gameTooltip(GameWindow *window,
 		value.format(L"$%u", (unsigned)lobbyEntry.starting_cash);
 		add(L"Starting cash", value);
 		add(L"Superweapons", UnicodeString(lobbyEntry.limit_superweapons ? L"Limited" : L"Unlimited"));
-		value.format(L"%d", lobbyEntry.max_cam_height == 0 ? GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM : (Int)lobbyEntry.max_cam_height);
+		value.format(L"%d", GenOnlineForkShownCameraHeight(lobbyEntry.max_cam_height));
 		add(L"Camera height", value);
 #if !RTS_GENERALS
 		add(L"INI files", UnicodeString(ForkLobbyAllowsIniMismatch(lobbyEntry) ? L"May differ" : L"Must match"));
@@ -914,7 +915,7 @@ static void gameTooltip(GameWindow *window,
 			owner.c_str(), lobbyEntry.current_players, lobbyEntry.max_players,
 			anticheat == EAnticheatKind::Eac ? AnticheatKindText(anticheat).str() : L"Not required",
 			(unsigned)lobbyEntry.starting_cash, lobbyEntry.limit_superweapons ? L"Limited" : L"Unlimited",
-			lobbyEntry.max_cam_height == 0 ? GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM : (Int)lobbyEntry.max_cam_height,
+			GenOnlineForkShownCameraHeight(lobbyEntry.max_cam_height),
 			lobbyEntry.track_stats ? L"Recorded" : L"Not recorded", lobbyEntry.allow_observers ? L"Allowed" : L"Not allowed",
 			lobbyEntry.friends_only ? L"Friends only" : L"Anyone", lobbyEntry.passworded ? L", password" : L"");
 		tooltip.concat(details);

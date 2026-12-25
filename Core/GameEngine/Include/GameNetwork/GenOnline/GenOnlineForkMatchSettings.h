@@ -10,3 +10,12 @@ void GenOnlineForkSaveMatchSettings();
 
 // Applies GenOnline's frame rate limit during an online match and restores the fork's values after it. Runs every engine update.
 void GenOnlineForkUpdateMatchSettings();
+
+// How much GenOnline raises a lobby camera height on this screen. 1 at 4:3.
+Real GenOnlineForkCameraAspectScale();
+
+// The real camera height a lobby height gives on this screen, to the nearest ten. A lobby height of 0 is the default.
+Int GenOnlineForkShownCameraHeight(Int lobbyHeight);
+
+// The lobby height that gives a real camera height on this screen, within the range of the service.
+Int GenOnlineForkLobbyCameraHeight(Int shownHeight);

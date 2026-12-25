@@ -95,6 +95,7 @@
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyColors.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyRules.h"
 #include "GameNetwork/GenOnline/GenOnlineForkLobbyTeams.h"
+#include "GameNetwork/GenOnline/GenOnlineForkMatchSettings.h"
 #include "GameNetwork/VoiceChat.h"
 #include "GameNetwork/GenOnline/GenOnlineSlotValidation.h"
 #include "GameNetwork/GenOnline/GenOnlineReadyLock.h"
@@ -1738,15 +1739,17 @@ static bool lobbySettingsOpen()
 	return phase == EStartPhase::Idle;
 }
 
+// Takes the real height on this screen. The lobby and the settings file hold GenOnline's height for 4:3.
 static Bool applyMaxCameraHeight(Int height)
 {
 	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->IsHost() || !lobbySettingsOpen() || height < GENONLINE_MIN_LOBBY_CAMERA_ZOOM || height > GENONLINE_MAX_LOBBY_CAMERA_ZOOM)
+	if (lobby == nullptr || !lobby->IsInLobby() || !lobby->IsHost() || !lobbySettingsOpen()
+		|| height < GenOnlineForkShownCameraHeight(GENONLINE_MIN_LOBBY_CAMERA_ZOOM) || height > GenOnlineForkShownCameraHeight(GENONLINE_MAX_LOBBY_CAMERA_ZOOM))
 	{
 		return FALSE;
 	}
 
-	height = GenOnlineLobbyCameraHeightInRange(height);
+	height = GenOnlineForkLobbyCameraHeight(height);
 	GenOnlineServicesManager::Settings.Save_Camera_MaxHeight_WhenLobbyHost((float)height);
 	lobby->UpdateCurrentLobbyMaxCameraHeight((uint16_t)height);
 	return TRUE;
@@ -1821,8 +1824,7 @@ static void editLobbyButtonDraw(GameWindow *window, WinInstanceData *instData)
 static Int currentCameraHeight()
 {
 	GenOnlineLobbyInterface *lobby = GenOnlineServicesManager::GetInterface<GenOnlineLobbyInterface>();
-	const Int height = lobby == nullptr ? 0 : lobby->GetCurrentLobby().max_cam_height;
-	return height == 0 ? GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM : height;
+	return GenOnlineForkShownCameraHeight(lobby == nullptr ? 0 : lobby->GetCurrentLobby().max_cam_height);
 }
 
 static void showCameraHeight(Int height)
@@ -1942,7 +1944,7 @@ static void commitCameraHeight()
 	Int height = currentCameraHeight();
 	if (!typed.isEmpty())
 	{
-		height = GenOnlineLobbyCameraHeightInRange(_wtoi(typed.str()));
+		height = GenOnlineForkShownCameraHeight(GenOnlineForkLobbyCameraHeight(_wtoi(typed.str())));
 		if (height != currentCameraHeight() && !applyMaxCameraHeight(height))
 		{
 			height = currentCameraHeight();
@@ -2038,7 +2040,8 @@ static void initCameraHeight()
 		entryData->numericalOnly = TRUE;
 		// The length counts the terminator, so the four digits of 1000 need five.
 		entryData->maxTextLen = 5;
-		textEntryCameraHeight->winSetTooltip(TheGameText->FETCH_OR_SUBSTITUTE("TOOLTIP:GenOnlineCameraHeight", L"The highest camera view, from 100 to 1000"));
+		textEntryCameraHeight->winSetTooltip(TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("TOOLTIP:ContraOnlineCameraHeight", L"The highest camera view on your screen, from %d to %d",
+			GenOnlineForkShownCameraHeight(GENONLINE_MIN_LOBBY_CAMERA_ZOOM), GenOnlineForkShownCameraHeight(GENONLINE_MAX_LOBBY_CAMERA_ZOOM)));
 	}
 	if (checkBoxAllowObservers != nullptr)
 	{
@@ -3519,21 +3522,20 @@ void GenOnlineGameSetupMenuInit( WindowLayout *layout, void *userData )
 
 	// if (pLobbyInterface->IsInLobby())
 	{
-		LobbyEntry& theLobby = pLobbyInterface->GetCurrentLobby();
-
-		if (theLobby.max_cam_height != GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM)
+		const Int defaultHeight = GenOnlineForkShownCameraHeight(GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM);
+		if (currentCameraHeight() != defaultHeight)
 		{
 
 
 			if (!pLobbyInterface->IsHost())
 			{
-				UnicodeString strInform = cameraHeightSetByHostText((Int)theLobby.max_cam_height);
+				UnicodeString strInform = cameraHeightSetByHostText(currentCameraHeight());
 				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, strInform, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
 			}
 			else
 			{
 				UnicodeString strInform = TheGameText->FETCH_OR_SUBSTITUTE_FORMAT("GO:CameraHeightHost", L"Camera height: The limit is %d (default %d). Hosts change it with /maxcameraheight.",
-					(Int)theLobby.max_cam_height, (Int)GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM);
+					currentCameraHeight(), defaultHeight);
 				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, strInform, GOUIColor(GOUICOLOR_MUTED, GameMakeColor(192, 192, 192, 255)), -1, -1);
 			}
 
@@ -4256,7 +4258,7 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 					bIsNumber = false;
 					break;
 				}
-				newCameraHeight = (std::min)(newCameraHeight * 10 + (thisChar - '0'), GENONLINE_MAX_LOBBY_CAMERA_ZOOM + 1);
+				newCameraHeight = (std::min)(newCameraHeight * 10 + (thisChar - '0'), GenOnlineForkShownCameraHeight(GENONLINE_MAX_LOBBY_CAMERA_ZOOM) + 1);
 			}
 
 			if (!bIsNumber)
@@ -4266,7 +4268,8 @@ Bool GenOnlineHandleGameSetupSlashCommands(UnicodeString uText)
 			else if (!applyMaxCameraHeight(newCameraHeight))
 			{
 				UnicodeString msg;
-				msg.format(L"Camera height: Enter a value from %d to %d.", GENONLINE_MIN_LOBBY_CAMERA_ZOOM, GENONLINE_MAX_LOBBY_CAMERA_ZOOM);
+				msg.format(L"Camera height: Enter a value from %d to %d.",
+					GenOnlineForkShownCameraHeight(GENONLINE_MIN_LOBBY_CAMERA_ZOOM), GenOnlineForkShownCameraHeight(GENONLINE_MAX_LOBBY_CAMERA_ZOOM));
 				GadgetListBoxAddEntryText(GenOnlineListboxGameSetupChat, msg, GOUIColor(GOUICOLOR_ERROR, GameMakeColor(255, 0, 0, 255)), -1, -1);
 			}
 		}

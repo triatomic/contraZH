@@ -4,7 +4,9 @@
 
 #include "Common/FramePacer.h"
 #include "Common/GlobalData.h"
+#include "GameClient/Display.h"
 #include "GameLogic/GameLogic.h"
+#include "GameNetwork/GenOnline/GenOnlineDefines.h"
 #include "GameNetwork/Online/IOnlineGameHooks.h"
 
 class GenOnlineGame;
@@ -47,6 +49,24 @@ static void restoreForkSettings()
 	TheWritableGlobalData->m_maxCameraHeight = s_maxCameraHeight;
 	s_saved = FALSE;
 	s_matchStarted = FALSE;
+}
+
+Real GenOnlineForkCameraAspectScale()
+{
+	const Real aspect = (Real)TheDisplay->getWidth() / (Real)TheDisplay->getHeight();
+	return fabs(1.0f + (aspect - 800.0f / 600.0f));
+}
+
+Int GenOnlineForkShownCameraHeight(Int lobbyHeight)
+{
+	const Int height = lobbyHeight > 0 ? lobbyHeight : GENONLINE_DEFAULT_LOBBY_CAMERA_ZOOM;
+	return (Int)(height * GenOnlineForkCameraAspectScale() + 5.0f) / 10 * 10;
+}
+
+Int GenOnlineForkLobbyCameraHeight(Int shownHeight)
+{
+	const Int height = (Int)(shownHeight / GenOnlineForkCameraAspectScale() + 0.5f);
+	return clamp(GENONLINE_MIN_LOBBY_CAMERA_ZOOM, height, GENONLINE_MAX_LOBBY_CAMERA_ZOOM);
 }
 
 void GenOnlineForkUpdateMatchSettings()
