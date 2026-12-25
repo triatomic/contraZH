@@ -131,6 +131,10 @@ public:
 	// Sub-frame-precision accessors used by Reload-Assets state restore (MainFrm.cpp).
 	float					GetCurrentFrameF () const			{ return m_CurrentFrame; }
 	void					SetCurrentFrame (float frame);
+
+	// Without looping, playback pauses on the last frame
+	bool					Is_Animation_Looping () const		{ return m_bLoopAnimation; }
+	void					Set_Animation_Looping (bool loop)	{ m_bLoopAnimation = loop; }
 	const HTreeClass *	Get_Current_HTree () const;
 
 	//
@@ -335,6 +339,7 @@ private:
 	float						m_CurrentFrame;
 	float						m_animTime;
 	BOOL						m_bAnimBlend;
+	bool						m_bLoopAnimation;
 	bool						m_bAnimateCamera;
 	bool						m_bAutoCameraReset;
 	bool						m_bOneTimeReset;

@@ -25,6 +25,23 @@ text, ignoring case.
 The filter changes the tree only. The model in the viewport stays as it is, and Show Only This Mesh
 still hides every other mesh, including the ones the filter left without a row.
 
+## Animation bar
+
+While an animation is on display, a bar under the viewport controls its playback.
+
+| Control | Effect |
+|---|---|
+| Animation list | Switches to another loaded animation of the model's skeleton. |
+| First, Back, Forward, Last | Moves to that frame and pauses. |
+| Play / Pause | Plays from the frame on display. |
+| Loop | On by default. When off, playback pauses on the last frame, and Play starts over. |
+| Frame ruler | A click or a drag shows that frame and pauses. |
+| Frame number | A click opens it for typing. Enter goes to the frame, Escape cancels. |
+| Speed | 0.1x to 2.0x. Animation > Settings sets the speeds in between. |
+
+* A narrow window drops the animation list first, then the speed, then the frame number.
+* View > Toolbars > Animation hides or shows the bar, and W3DView remembers the choice.
+
 ## Editing several meshes at once
 
 The mesh button at the top of the Material Viewer opens the mesh list, where more than one mesh can

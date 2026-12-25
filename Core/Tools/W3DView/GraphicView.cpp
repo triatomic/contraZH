@@ -1402,6 +1402,9 @@ CGraphicView::RepaintView
 	CMaterialViewerFrame::RenderActivePreview ();
 
 	_already_painting = false;
+
+	// Showing or hiding the bar resizes this view, which paints again
+	((CMainFrame *)::AfxGetMainWnd ())->Update_Animation_Bar ();
 }
 
 

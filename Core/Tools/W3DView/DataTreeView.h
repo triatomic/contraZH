@@ -164,6 +164,9 @@ protected:
 		LPCTSTR				GetCurrentSelectionName ();
 		ASSET_TYPE			GetCurrentSelectionType ();
 		HTREEITEM			FindChildItem (HTREEITEM hParentItem, LPCTSTR pszChildItemName);
+		// Selects, and so plays, an animation listed for the selected object. False when it is not
+		// listed there or is selected already.
+		bool					Select_Animation (LPCTSTR name);
 		HTREEITEM			FindChildItem (HTREEITEM hParentItem, RenderObjClass *prender_obj);
 		// Searches every asset root (Hierarchies, Meshes, LODs, etc.) for an item
 		// whose AssetInfo name matches. Used by Reload-Assets restore in MainFrm.cpp.

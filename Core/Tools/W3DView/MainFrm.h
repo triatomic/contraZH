@@ -25,6 +25,7 @@
 #include "DataTreeView.h"
 #include "Toolbar.h"
 #include "WWLib/Vector.h"
+#include "AnimationBar.h"
 #include "FrameScrubberDlg.h"
 #include "WWMath/matrix3d.h"
 #include "WWLib/wwstring.h"
@@ -49,7 +50,7 @@ protected: // create from serialization only
 
 // Attributes
 protected:
-	CSplitterWnd m_wndSplitter;
+	CViewSplitterWnd m_wndSplitter;
 public:
 
 // Operations
@@ -382,6 +383,9 @@ public:
 	// Seeks through the frame scrubber, whether or not its window is open
 	bool	Go_To_Animation_Frame (int frame)	{ return m_frameScrubberDlg.Go_To_Frame (frame); }
 
+	// Shows the animation bar while an animation is on display, and refreshes it
+	void	Update_Animation_Bar ();
+
 	// Runs the commands still in the queue, such as the start that PlayAnimation posts
 	void	Run_Posted_Commands ();
 	void	RestoreOriginalSize ();
@@ -397,6 +401,9 @@ protected:
 	//////////////////////////////////////////////////////////////////////
 	void	Restore_Window_State ();
 
+	// A step while the animation plays would be overwritten by the next frame
+	void	Pause_Animation ();
+
 private:
 
 	//////////////////////////////////////////////////////////////////////
@@ -404,7 +411,6 @@ private:
 	//////////////////////////////////////////////////////////////////////
 	ASSET_TYPE m_currentAssetType;
 	CFancyToolbar m_objectToolbar;
-	CFancyToolbar m_animationToolbar;
 	BOOL m_bShowAnimationBar;
 	RECT m_OrigRect;
 	HMENU m_hEmittersSubMenu;

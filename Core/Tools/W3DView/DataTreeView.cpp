@@ -417,6 +417,32 @@ CDataTreeView::Find_Folder (HTREEITEM hobject, FolderKind kind) const
 
 ////////////////////////////////////////////////////////////////////////////
 //
+//  Select_Animation
+//
+bool
+CDataTreeView::Select_Animation (LPCTSTR name)
+{
+	CTreeCtrl &tree = GetTreeCtrl ();
+	HTREEITEM hselected = tree.GetSelectedItem ();
+	if (hselected == nullptr)
+	{
+		return false;
+	}
+
+	// An object keeps its animations in a folder; an aggregate lists them directly
+	HTREEITEM hlist = Find_Folder (Get_Owner_Object (hselected), FOLDER_ANIMATIONS);
+	if (hlist == nullptr)
+	{
+		hlist = tree.GetParentItem (hselected);
+	}
+
+	HTREEITEM hanim = (hlist != nullptr) ? FindChildItem (hlist, name) : nullptr;
+	return hanim != nullptr && hanim != hselected && tree.SelectItem (hanim);
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
 //  Add_Folder
 //
 HTREEITEM

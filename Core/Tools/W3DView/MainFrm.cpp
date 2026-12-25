@@ -456,6 +456,7 @@ CMainFrame::CMainFrame ()
 {
 	m_bToolbarsLocked =
 		::AfxGetApp()->GetProfileInt("Config", "LockToolbars", 0) != 0;
+	m_bShowAnimationBar = ::AfxGetApp()->GetProfileInt("Config", "ShowAnimationBar", 1) != 0;
 }
 
 
@@ -552,14 +553,6 @@ CMainFrame::OnCreate (LPCREATESTRUCT lpCreateStruct)
 	m_objectToolbar.AddButton (IDB_LOCK_Z_UP, IDB_LOCK_Z_DN, IDM_CAMERA_ALLOW_ROTATE_Z, CFancyToolbar::Type2State);
 	m_objectToolbar.AddButton (IDB_ROTATE_Z_UP, IDB_ROTATE_Z_DN, IDM_OBJECT_ROTATE_Z, CFancyToolbar::Type2State);
 
-	m_animationToolbar.Create ("Animation controls", this, 102);
-	m_animationToolbar.AddButton (IDB_PLAY_UP, IDB_PLAY_DN, IDM_ANI_START, CFancyToolbar::Type2State);
-	m_animationToolbar.AddButton (IDB_STOP_UP, IDB_STOP_DN, IDM_ANI_STOP);
-	m_animationToolbar.AddButton (IDB_PAUSE_UP, IDB_PAUSE_DN, IDM_ANI_PAUSE, CFancyToolbar::Type2State);
-	m_animationToolbar.AddButton (IDB_REVERSE_UP, IDB_REVERSE_DN, IDM_ANI_STEP_BKWD);
-	m_animationToolbar.AddButton (IDB_FFWD_UP, IDB_FFWD_DN, IDM_ANI_STEP_FWD);
-	m_animationToolbar.ShowWindow (SW_HIDE);
-
 	// TODO: Remove this if you don't want tool tips or a resizeable toolbar
 	m_wndToolBar.SetBarStyle(m_wndToolBar.GetBarStyle () |
 		CBRS_TOOLTIPS | CBRS_FLYBY | CBRS_SIZE_DYNAMIC);
@@ -577,10 +570,6 @@ CMainFrame::OnCreate (LPCREATESTRUCT lpCreateStruct)
 
 	// Show the object toolbar
 	FloatControlBar (&m_objectToolbar, CPoint(rect.left + 10, rect.bottom-100), CBRS_ALIGN_LEFT);
-
-	// Float the animation bar, but don't show it
-	FloatControlBar (&m_animationToolbar, CPoint(rect.left + 210, rect.bottom-100), CBRS_ALIGN_LEFT);
-	ShowControlBar (&m_animationToolbar, FALSE, FALSE);
 
 	// Don't show anything in these panes for now
 	m_wndStatusBar.SetPaneText (PANE_POLYS, "");
@@ -699,10 +688,10 @@ CMainFrame::OnCreateClient
 															pContext);
 
 		// Create the 'graphic' view which will contain a pictoral representation
-		// of the currently selected object
+		// of the currently selected object. Its pane holds the animation bar too.
 		bReturn &= m_wndSplitter.CreateView (	0,
 															1,
-															RUNTIME_CLASS (CGraphicView),
+															RUNTIME_CLASS (CGraphicPane),
 															CSize (120, 10),
 															pContext);
 
@@ -1086,15 +1075,6 @@ CMainFrame::OnSelectionChanged (ASSET_TYPE newAssetType)
                     pMainMenu->RemoveMenu (SPECIAL_MENU_SLOT, MF_BYPOSITION);
                     DrawMenuBar ();
                 }
-
-                if ((m_currentAssetType == TypeAnimation) || (m_currentAssetType == TypeCompressedAnimation))
-                {
-                    // Remember whether or not to show the animation bar next time
-                    m_bShowAnimationBar = m_animationToolbar.IsWindowVisible ();
-
-                    // Hide the animation control bar
-                    ShowControlBar (&m_animationToolbar, FALSE, FALSE);
-                }
             }
             break;
         }
@@ -1122,12 +1102,6 @@ CMainFrame::OnSelectionChanged (ASSET_TYPE newAssetType)
 
                     // Redrew the menu
                     DrawMenuBar ();
-                }
-
-                if (m_bShowAnimationBar)
-                {
-                    // Show the animation bar
-                    OnViewAnimationBar ();
                 }
             }
             break;
@@ -2067,10 +2041,6 @@ CMainFrame::OnAniStop ()
     {
         // Stop the animation
         pCGraphicView->SetAnimationState (CGraphicView::AnimStopped);
-
-        // Pop the start and pause buttons on the toolbar
-        m_animationToolbar.SetButtonState (IDM_ANI_START, CFancyToolbar::StateUp);
-        m_animationToolbar.SetButtonState (IDM_ANI_PAUSE, CFancyToolbar::StateUp);
     }
 }
 
@@ -2087,14 +2057,16 @@ CMainFrame::OnAniStart ()
     ASSERT (pCGraphicView);
     if (pCGraphicView)
     {
+        // Without looping, playback that ended on the last frame starts over
+        CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
+        if (doc != nullptr && doc->GetCurrentAnimation () != nullptr && !doc->Is_Animation_Looping () &&
+            doc->GetCurrentFrame () >= doc->GetCurrentAnimation ()->Get_Num_Frames () - 1)
+        {
+            doc->StepAnimation (-doc->GetCurrentFrame ());
+        }
+
         // Start the animation
         pCGraphicView->SetAnimationState (CGraphicView::AnimPlaying);
-
-        // Pop the pause button on the toolbar
-        m_animationToolbar.SetButtonState (IDM_ANI_PAUSE, CFancyToolbar::StateUp);
-
-        // Push the 'play' button
-        m_animationToolbar.SetButtonState (IDM_ANI_START, CFancyToolbar::StateDn);
     }
 }
 
@@ -2115,22 +2087,11 @@ CMainFrame::OnAniPause ()
         {
             // Pause the animation
             pCGraphicView->SetAnimationState (CGraphicView::AnimPaused);
-
-            // Push the pause button on the toolbar
-            m_animationToolbar.SetButtonState (IDM_ANI_PAUSE, CFancyToolbar::StateDn);
         }
         else if (pCGraphicView->GetAnimationState () == CGraphicView::AnimPaused)
         {
             // Play the animation
-            pCGraphicView->SetAnimationState (CGraphicView::AnimPlaying);
-
-            // Pop the pause button on the toolbar
-            m_animationToolbar.SetButtonState (IDM_ANI_PAUSE, CFancyToolbar::StateUp);
-        }
-        else
-        {
-            // Pop the pause button on the toolbar
-            m_animationToolbar.SetButtonState (IDM_ANI_PAUSE, CFancyToolbar::StateUp);
+            OnAniStart ();
         }
     }
 }
@@ -2544,20 +2505,8 @@ CMainFrame::OnBackgroundObject ()
 void
 CMainFrame::OnUpdateViewAnimationBar (CCmdUI* pCmdUI)
 {
-    // TheSuperHackers @bugfix Tria 19/04/2026 Fix logic so animation bar can be enabled when an animation is loaded.
-    // Are we currently displaying an animation?
-    if ((m_currentAssetType != TypeAnimation) && (m_currentAssetType != TypeCompressedAnimation))
-    {
-        // Disable the option and clear the check
-        pCmdUI->Enable (FALSE);
-        pCmdUI->SetCheck (FALSE);
-    }
-    else
-    {
-        // Enable the option and set the correct state of the check
-        pCmdUI->Enable (TRUE);
-        pCmdUI->SetCheck (m_animationToolbar.IsWindowVisible ());
-    }
+    pCmdUI->Enable (TRUE);
+    pCmdUI->SetCheck (m_bShowAnimationBar);
 }
 
 
@@ -2583,22 +2532,29 @@ CMainFrame::OnUpdateViewObjectBar (CCmdUI* pCmdUI)
 void
 CMainFrame::OnViewAnimationBar ()
 {
-    if (m_animationToolbar.IsWindowVisible () == FALSE)
-    {
-        // Show the animation control bar
-        ShowControlBar (&m_animationToolbar, TRUE, FALSE);
+    m_bShowAnimationBar = !m_bShowAnimationBar;
+    ::AfxGetApp ()->WriteProfileInt ("Config", "ShowAnimationBar", m_bShowAnimationBar);
+    Update_Animation_Bar ();
+}
 
-        // Remember whether or not to auto show this toolbar
-        m_bShowAnimationBar = TRUE;
-    }
-    else
-    {
-        // Hide the animation control bar
-        ShowControlBar (&m_animationToolbar, FALSE, FALSE);
 
-        // Remember whether or not to auto show this toolbar
-        m_bShowAnimationBar = FALSE;
+////////////////////////////////////////////////////////////////////////////
+//
+//  Update_Animation_Bar
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CMainFrame::Update_Animation_Bar ()
+{
+    CGraphicPane *pane = m_wndSplitter.Get_Graphic_Pane ();
+    CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
+    if (pane == nullptr || doc == nullptr)
+    {
+        return;
     }
+
+    pane->Show_Bar (m_bShowAnimationBar && doc->GetCurrentAnimation () != nullptr);
+    pane->Get_Bar ().Sync ();
 }
 
 
@@ -2625,6 +2581,22 @@ CMainFrame::OnViewObjectBar ()
 
 ////////////////////////////////////////////////////////////////////////////
 //
+//  Pause_Animation
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CMainFrame::Pause_Animation ()
+{
+    CGraphicView *view = (CGraphicView *)m_wndSplitter.GetPane (0, 1);
+    if (view != nullptr && view->GetAnimationState () == CGraphicView::AnimPlaying)
+    {
+        view->SetAnimationState (CGraphicView::AnimPaused);
+    }
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
 //  OnAniStepFwd
 //
 ////////////////////////////////////////////////////////////////////////////
@@ -2635,6 +2607,8 @@ CMainFrame::OnAniStepFwd ()
     CW3DViewDoc *pCDoc = (CW3DViewDoc *)GetActiveDocument ();
     if (pCDoc)
     {
+        Pause_Animation ();
+
         // Ask the doc to step the animation forward one frame
         pCDoc->StepAnimation (1);
     }
@@ -2653,6 +2627,8 @@ CMainFrame::OnAniStepBkwd ()
     CW3DViewDoc *pCDoc = (CW3DViewDoc *)GetActiveDocument ();
     if (pCDoc)
     {
+        Pause_Animation ();
+
         // Ask the doc to step the animation backward one frame
         pCDoc->StepAnimation (-1);
     }

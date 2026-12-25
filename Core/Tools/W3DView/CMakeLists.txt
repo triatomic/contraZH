@@ -9,6 +9,8 @@ set(W3DVIEW_SRC
     "AmbientLightDialog.h"
     "AnimatedSoundOptionsDialog.cpp"
     "AnimatedSoundOptionsDialog.h"
+    "AnimationBar.cpp"
+    "AnimationBar.h"
     "AnimationPropPage.cpp"
     "AnimationPropPage.h"
     "AnimationSpeed.cpp"

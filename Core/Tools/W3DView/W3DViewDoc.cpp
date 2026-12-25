@@ -107,6 +107,7 @@ CW3DViewDoc::CW3DViewDoc ()
 		m_pCBackgroundBMP (nullptr),
       m_CurrentFrame (0),
       m_bAnimBlend (TRUE),
+      m_bLoopAnimation (true),
 		m_bAnimateCamera (false),
 		m_bAutoCameraReset (true),
 		m_bOneTimeReset (true),
@@ -842,19 +843,21 @@ CW3DViewDoc::StepAnimation (int iFrameInc)
 	if (m_pCRenderObj && m_pCAnimation) {
 		int iTotalFrames = m_pCAnimation->Get_Num_Frames ();
 
-		// Increment the frame
-		m_CurrentFrame += iFrameInc;
+		// Increment the frame. Playback leaves a fraction behind.
+		m_CurrentFrame = (int)m_CurrentFrame + iFrameInc;
 
 		//
 		// Wrap the animation
 		//
 		if (m_CurrentFrame >= iTotalFrames) {
 			m_CurrentFrame = 0;
-			m_animTime = 0.00F;
 		}
 		else if (m_CurrentFrame < 0) {
 			m_CurrentFrame = iTotalFrames-1;
 		}
+
+		// Playback resumes from this frame
+		m_animTime = m_CurrentFrame / m_pCAnimation->Get_Frame_Rate ();
 
 		//
 		// Update the status bar on the main window
@@ -957,6 +960,7 @@ CW3DViewDoc::SetCurrentFrame (float frame)
 {
 	m_CurrentFrame = frame;
 	if (m_pCRenderObj && m_pCAnimation) {
+		m_animTime = m_CurrentFrame / m_pCAnimation->Get_Frame_Rate ();
 		m_pCRenderObj->Set_Animation (m_pCAnimation.Peek (), m_CurrentFrame);
 	}
 }
@@ -1138,12 +1142,19 @@ CW3DViewDoc::UpdateFrame (float relativeTimeSlice)
 		// Update the total elapsed animation time
 		//
 		m_animTime += relativeTimeSlice;
-		if (m_animTime > loop_time) {
-			m_animTime -= loop_time;
+		if (m_animTime > loop_time && m_bLoopAnimation) {
+
+			// The slice can span several loops after a stall
+			m_animTime = (loop_time > 0.0F) ? ::fmodf (m_animTime, loop_time) : 0.0F;
 		}
 
 		// Adjust the current frame counter
 		m_CurrentFrame = (frame_rate * m_animTime);
+		if (m_animTime > loop_time) {
+			m_animTime = loop_time;
+			m_CurrentFrame = total_frames - 1;
+			::Get_Graphic_View ()->SetAnimationState (CGraphicView::AnimPaused);
+		}
 
 		//
 		// Update the status bar on the main window
