@@ -503,14 +503,13 @@ static void drawButtonText( GameWindow *window, WinInstanceData *instData )
 #else
 		textPos.x = origin.x + 2;
 #endif
+		textPos.y = origin.y + 0;
 
-		// the hotkey overlay owns the top left corner
+		// the hotkey letter takes the top left, and a tucked side power button shows only its left half
 		if( TheGlobalData && TheGlobalData->m_keyboardOverlayEnabled )
 		{
-			textPos.x = origin.x + size.x - width - ( textPos.x - origin.x );
+			textPos.y = origin.y + size.y - height;
 		}
-
-		textPos.y = origin.y + 0;
 	}
 	else
 	{
