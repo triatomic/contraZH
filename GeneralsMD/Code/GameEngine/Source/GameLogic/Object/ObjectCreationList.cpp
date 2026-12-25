@@ -49,6 +49,7 @@
 #include "GameClient/FXList.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Shadow.h"
+#include "GameClient/ThrownTurrets.h"
 
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
@@ -1074,6 +1075,18 @@ protected:
 						di->setAnimNames(m_animSets[which].m_animInitial, m_animSets[which].m_animFlying, m_animSets[which].m_animFinal, m_fxFinal);
 					}
 				}
+			}
+		}
+
+		if (sourceObj != nullptr && TheThrownTurrets != nullptr)
+		{
+			if (m_nameAreObjects)
+			{
+				TheThrownTurrets->onWreckCreated(sourceObj, obj);
+			}
+			else
+			{
+				TheThrownTurrets->onDebrisCreated(sourceObj, obj);
 			}
 		}
 

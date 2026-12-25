@@ -53,6 +53,9 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/FXList.h"
 #include "GameClient/Shadow.h"
+#if RTS_ZEROHOUR
+#include "GameClient/ThrownTurrets.h"
+#endif
 #include "GameLogic/GameLogic.h"		// for real-time frame
 #include "GameLogic/Object.h"
 #include "GameLogic/WeaponSet.h"
@@ -6110,6 +6113,236 @@ void W3DModelDraw::updateSubObjects()
 		}
 	}
 }
+
+#if RTS_ZEROHOUR
+//-------------------------------------------------------------------------------------------------
+static Bool isBoneAtOrBelow(const HTreeClass *htree, Int bone, Int ancestor)
+{
+	while (bone != ancestor && bone > 0)
+	{
+		bone = htree->Get_Parent_Index(bone);
+	}
+	return bone == ancestor;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The name of a mesh without the model in front of it, as INI spells it. */
+//-------------------------------------------------------------------------------------------------
+static AsciiString getMeshName(const RenderObjClass *mesh)
+{
+	const char *name = mesh->Get_Name();
+	const char *dot = strchr(name, '.');
+	return AsciiString(dot != nullptr ? dot + 1 : name);
+}
+
+//-------------------------------------------------------------------------------------------------
+/** Works from bone names, because a dying unit has just changed to its damaged model, whose turret
+	* bones nobody has looked up yet. */
+//-------------------------------------------------------------------------------------------------
+Bool W3DModelDraw::clientOnly_copyTurret(Int turret, ThrownTurretShape *shape)
+{
+	const HTreeClass *htree = m_renderObject != nullptr ? m_renderObject->Get_HTree() : nullptr;
+	if (htree == nullptr || m_curState == nullptr)
+	{
+		return FALSE;
+	}
+
+	Int angleBones[MAX_TURRETS];
+	Int pitchBones[MAX_TURRETS];
+	for (Int slot = 0; slot < MAX_TURRETS; ++slot)
+	{
+		const ModelConditionInfo::TurretInfo& info = m_curState->m_turrets[slot];
+		angleBones[slot] = info.m_turretAngleNameKey != NAMEKEY_INVALID ? m_renderObject->Get_Bone_Index(KEYNAME(info.m_turretAngleNameKey).str()) : 0;
+		pitchBones[slot] = info.m_turretPitchNameKey != NAMEKEY_INVALID ? m_renderObject->Get_Bone_Index(KEYNAME(info.m_turretPitchNameKey).str()) : 0;
+	}
+
+	const Int turretBone = angleBones[turret];
+	if (turretBone == 0)
+	{
+		return FALSE;
+	}
+	// A turret that sits on another one, or shares its bone, goes with that one.
+	for (Int other = 0; other < MAX_TURRETS; ++other)
+	{
+		const Int otherBone = angleBones[other];
+		if (other != turret && otherBone != 0 && isBoneAtOrBelow(htree, turretBone, otherBone) && (otherBone != turretBone || other < turret))
+		{
+			return FALSE;
+		}
+	}
+
+	RenderObjClass *copy = m_renderObject->Clone();
+	copy->Set_ObjectColor(m_renderObject->Get_ObjectColor());
+	copy->Set_ObjectScale(m_renderObject->Get_ObjectScale());
+	copy->Set_Transform(m_renderObject->Get_Transform());
+
+	Real angles[MAX_TURRETS];
+	Real pitches[MAX_TURRETS];
+	computeDrawnTurretAngles(angles, pitches);
+	for (Int slot = 0; slot < MAX_TURRETS; ++slot)
+	{
+		if (angleBones[slot] != 0)
+		{
+			Matrix3D aim(true);
+			aim.Rotate_Z(angles[slot] + m_curState->m_turrets[slot].m_turretArtAngle);
+			copy->Capture_Bone(angleBones[slot]);
+			copy->Control_Bone(angleBones[slot], aim);
+		}
+		if (pitchBones[slot] != 0)
+		{
+			Matrix3D aim(true);
+			aim.Rotate_Y(-(pitches[slot] + m_curState->m_turrets[slot].m_turretArtPitch));
+			copy->Capture_Bone(pitchBones[slot]);
+			copy->Control_Bone(pitchBones[slot], aim);
+		}
+	}
+
+	// The copy has no animation, so the hull bone under its turret may sit elsewhere until the model moves by the difference.
+	const Int hullBone = htree->Get_Parent_Index(turretBone);
+	Matrix3D hullInverse;
+	copy->Get_Bone_Transform(hullBone).Get_Inverse(hullInverse);
+	Matrix3D correction;
+	Matrix3D::Multiply(m_renderObject->Get_Bone_Transform(hullBone), hullInverse, &correction);
+	Matrix3D copyTransform;
+	Matrix3D::Multiply(correction, m_renderObject->Get_Transform(), &copyTransform);
+	copy->Set_Transform(copyTransform);
+
+	std::vector<Vector3> corners;
+	Vector3 weightedCenter(0.0f, 0.0f, 0.0f);
+	Real totalVolume = 0.0f;
+	Bool hullIsVisible = FALSE;
+	for (Int i = 0; i < copy->Get_Num_Sub_Objects(); ++i)
+	{
+		RenderObjClass *mesh = copy->Get_Sub_Object(i);
+		const Int bone = copy->Get_Sub_Object_Bone_Index(mesh);
+		AsciiString name = getMeshName(mesh);
+		name.toLower();
+		Bool isEffect = strstr(name.str(), "muzzle") != nullptr || strstr(name.str(), "headlight") != nullptr;
+		for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
+		{
+			const AsciiString& flash = m_curState->m_weaponMuzzleFlashName[slot];
+			isEffect = isEffect || (flash.isNotEmpty() && name.startsWithNoCase(flash));
+		}
+		const Bool isVisible = mesh->Class_ID() == RenderObjClass::CLASSID_MESH && mesh->Is_Not_Hidden_At_All() && !isEffect;
+		const Bool isTurret = isBoneAtOrBelow(htree, bone, turretBone);
+		if (isVisible && isTurret)
+		{
+			AABoxClass box;
+			mesh->Get_Obj_Space_Bounding_Box(box);
+			const Matrix3D &transform = copy->Get_Bone_Transform(bone);
+			for (Int corner = 0; corner < 8; ++corner)
+			{
+				const Vector3 side(corner & 1 ? 1.0f : -1.0f, corner & 2 ? 1.0f : -1.0f, corner & 4 ? 1.0f : -1.0f);
+				Vector3 position;
+				Matrix3D::Transform_Vector(transform, box.Center + Vector3(side.X * box.Extent.X, side.Y * box.Extent.Y, side.Z * box.Extent.Z), &position);
+				corners.push_back(position);
+			}
+			const Real volume = max(box.Extent.X, 0.1f) * max(box.Extent.Y, 0.1f) * max(box.Extent.Z, 0.1f);
+			Vector3 center;
+			Matrix3D::Transform_Vector(transform, box.Center, &center);
+			weightedCenter += center * volume;
+			totalVolume += volume;
+		}
+		else
+		{
+			hullIsVisible = hullIsVisible || (isVisible && !isTurret);
+			mesh->Set_Hidden(TRUE);
+		}
+		mesh->Release_Ref();
+	}
+
+	if (corners.empty() || !hullIsVisible)
+	{
+		copy->Release_Ref();
+		return FALSE;
+	}
+
+	shape->model = copy;
+	shape->transform = copy->Get_Bone_Transform(turretBone);
+	shape->transform.Re_Orthogonalize();
+	shape->transform.Set_Translation(weightedCenter / totalVolume);
+
+	Matrix3D inverse;
+	shape->transform.Get_Orthogonal_Inverse(inverse);
+	Matrix3D::Multiply(inverse, copyTransform, &shape->modelOffset);
+
+	Vector3 low(FLT_MAX, FLT_MAX, FLT_MAX);
+	Vector3 high(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+	shape->corners.clear();
+	shape->radius = 0.0f;
+	for (size_t i = 0; i < corners.size(); ++i)
+	{
+		Vector3 corner;
+		Matrix3D::Transform_Vector(inverse, corners[i], &corner);
+		low.Update_Min(corner);
+		high.Update_Max(corner);
+		shape->radius = max(shape->radius, corner.Length());
+		shape->corners.push_back(corner);
+	}
+	shape->halfExtent = (high - low) * 0.5f;
+
+	shape->boneNames.clear();
+	for (Int bone = turretBone; bone < htree->Num_Pivots(); ++bone)
+	{
+		AsciiString name = htree->Get_Bone_Name(bone);
+		name.toLower();
+		const Bool isTurretName = name.startsWith("tur") || name.startsWith("barrel") || name.startsWith("brl");
+		if (isBoneAtOrBelow(htree, bone, turretBone) && (bone == turretBone || isTurretName))
+		{
+			shape->boneNames.push_back(name);
+		}
+	}
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool W3DModelDraw::hideBone(const char *boneName)
+{
+	const HTreeClass *htree = m_renderObject->Get_HTree();
+	const Int hiddenBone = m_renderObject->Get_Bone_Index(boneName);
+	if (htree == nullptr || hiddenBone == 0)
+	{
+		return FALSE;
+	}
+
+	Bool found = FALSE;
+	for (Int i = 0; i < m_renderObject->Get_Num_Sub_Objects(); ++i)
+	{
+		RenderObjClass *mesh = m_renderObject->Get_Sub_Object(i);
+		if (isBoneAtOrBelow(htree, m_renderObject->Get_Sub_Object_Bone_Index(mesh), hiddenBone))
+		{
+			showSubObject(getMeshName(mesh), FALSE);
+			found = TRUE;
+		}
+		mesh->Release_Ref();
+	}
+	return found;
+}
+
+//-------------------------------------------------------------------------------------------------
+void W3DModelDraw::clientOnly_hideBones(const std::vector<AsciiString>& boneNames)
+{
+	if (m_renderObject == nullptr || boneNames.empty())
+	{
+		return;
+	}
+
+	Bool found = FALSE;
+	for (size_t i = 0; i < boneNames.size(); ++i)
+	{
+		found = hideBone(boneNames[i].str()) || found;
+	}
+	// Some wrecks call their only turret by the other usual name.
+	if (!found)
+	{
+		found = hideBone("turret") || hideBone("turret01");
+	}
+	if (found)
+	{
+		updateSubObjects();
+	}
+}
+#endif
 
 // ------------------------------------------------------------------------------------------------
 /** CRC */

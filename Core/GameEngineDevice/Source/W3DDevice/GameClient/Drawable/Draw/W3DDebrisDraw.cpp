@@ -61,6 +61,10 @@ W3DDebrisDraw::W3DDebrisDraw(Thing *thing, const ModuleData* moduleData) : DrawM
 	m_frames = 0;
 	m_shadow = nullptr;
 	m_finalStop = false;
+#if RTS_ZEROHOUR
+	m_modelOffset.Make_Identity();
+	m_hasModelOffset = FALSE;
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -151,6 +155,60 @@ void W3DDebrisDraw::setModelName(AsciiString name, Color color, ShadowType t)
 	}
 }
 
+#if RTS_ZEROHOUR
+//-------------------------------------------------------------------------------------------------
+void W3DDebrisDraw::setModel(RenderObjClass *model, const Matrix3D &offset, ShadowType t)
+{
+	DEBUG_ASSERTCRASH(m_renderObject == nullptr, ("This debris already has a model"));
+
+	m_renderObject = model;
+	m_modelOffset = offset;
+	m_hasModelOffset = TRUE;
+
+	m_renderObject->Set_Collision_Type(0);
+	m_renderObject->Set_User_Data(getDrawable()->getDrawableInfo());
+	Matrix3D transform;
+	Matrix3D::Multiply(*getDrawable()->getTransformMatrix(), m_modelOffset, &transform);
+	m_renderObject->Set_Transform(transform);
+	if (W3DDisplay::m_3DScene != nullptr)
+	{
+		W3DDisplay::m_3DScene->Add_Render_Object(m_renderObject);
+	}
+
+	if (TheW3DShadowManager != nullptr && t != SHADOW_NONE)
+	{
+		Shadow::ShadowTypeInfo shadowInfo;
+		shadowInfo.m_type = t;
+		m_shadow = TheW3DShadowManager->addShadow(m_renderObject, &shadowInfo);
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static Bool isTurretMesh(const RenderObjClass *mesh)
+{
+	const char *dot = strchr(mesh->Get_Name(), '.');
+	AsciiString name(dot != nullptr ? dot + 1 : mesh->Get_Name());
+	return name.startsWithNoCase("tur") || name.startsWithNoCase("barrel") || name.startsWithNoCase("brl");
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool W3DDebrisDraw::isTurretPart() const
+{
+	if (m_renderObject == nullptr)
+	{
+		return FALSE;
+	}
+	Bool found = isTurretMesh(m_renderObject);
+	for (Int i = 0; i < m_renderObject->Get_Num_Sub_Objects() && !found; ++i)
+	{
+		RenderObjClass *mesh = m_renderObject->Get_Sub_Object(i);
+		found = isTurretMesh(mesh);
+		mesh->Release_Ref();
+	}
+	return found;
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 void W3DDebrisDraw::setAnimNames(AsciiString initial, AsciiString flying, AsciiString finalAnim, const FXList* finalFX)
 {
@@ -208,6 +266,15 @@ void W3DDebrisDraw::reactToTransformChange( const Matrix3D *oldMtx,
 																						Real oldAngle )
 {
 
+#if RTS_ZEROHOUR
+	if (m_renderObject && m_hasModelOffset)
+	{
+		Matrix3D transform;
+		Matrix3D::Multiply(*getDrawable()->getTransformMatrix(), m_modelOffset, &transform);
+		m_renderObject->Set_Transform(transform);
+		return;
+	}
+#endif
 	if( m_renderObject )
 		m_renderObject->Set_Transform( *getDrawable()->getTransformMatrix() );
 
@@ -228,6 +295,14 @@ void W3DDebrisDraw::doDrawModule(const Matrix3D* transformMtx)
 			transformMtx = &scaledTransform;
 			m_renderObject->Set_ObjectScale(getDrawable()->getInstanceScale());
 		}
+#if RTS_ZEROHOUR
+		Matrix3D offsetTransform;
+		if (m_hasModelOffset)
+		{
+			Matrix3D::Multiply(*transformMtx, m_modelOffset, &offsetTransform);
+			transformMtx = &offsetTransform;
+		}
+#endif
 		m_renderObject->Set_Transform(*transformMtx);
 
 		static const RenderObjClass::AnimMode TheAnimModes[] =

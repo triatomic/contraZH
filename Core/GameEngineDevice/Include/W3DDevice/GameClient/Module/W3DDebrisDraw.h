@@ -33,6 +33,7 @@
 #include "Common/GameType.h"
 #include "Common/DrawModule.h"
 #include "Common/FileSystem.h"	// this is only here to pull in LOAD_TEST_ASSETS
+#include "WWMath/matrix3d.h"
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Thing;
@@ -66,6 +67,10 @@ public:
 
 	virtual void setModelName(AsciiString name, Color color, ShadowType t) override;
 	virtual void setAnimNames(AsciiString initial, AsciiString flying, AsciiString finalAnim, const FXList* finalFX) override;
+#if RTS_ZEROHOUR
+	virtual void setModel(RenderObjClass *model, const Matrix3D &offset, ShadowType t) override;
+	virtual Bool isTurretPart() const override;
+#endif
 
 	virtual DebrisDrawInterface* getDebrisDrawInterface() override { return this; }
 	virtual const DebrisDrawInterface* getDebrisDrawInterface() const override { return this; }
@@ -93,5 +98,9 @@ private:
 	Int												m_frames;
 	Bool											m_finalStop;
 	Shadow*										m_shadow;													///< Updates/Renders shadows of this object
+#if RTS_ZEROHOUR
+	Matrix3D									m_modelOffset;										///< places a model from setModel relative to the drawable
+	Bool											m_hasModelOffset;
+#endif
 
 };

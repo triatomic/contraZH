@@ -39,6 +39,8 @@
 class Matrix3D;
 class RenderCost;
 class OBBoxClass;
+class RenderObjClass;
+struct ThrownTurretShape;
 
 // TYPES //////////////////////////////////////////////////////////////////////////////////////////
 
@@ -143,6 +145,9 @@ class DebrisDrawInterface
 public:
 	virtual void setModelName(AsciiString name, Color color, ShadowType t) = 0;
 	virtual void setAnimNames(AsciiString initial, AsciiString flying, AsciiString finalAnim, const FXList* finalFX) = 0;
+	/// Shows an already made model, which the module then owns, at the given offset from the drawable.
+	virtual void setModel(RenderObjClass *model, const Matrix3D &offset, ShadowType t) = 0;
+	virtual Bool isTurretPart() const = 0;	///< tells by the mesh names
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -264,6 +269,11 @@ public:
 
 	virtual void updateSubObjects() = 0;
 	virtual void showSubObject( const AsciiString& name, Bool show ) = 0;
+
+	/// Copies the turret as it looks now into shape. FALSE if the model shows no such turret, or nothing else.
+	virtual Bool clientOnly_copyTurret(Int turret, ThrownTurretShape *shape) { return FALSE; }
+	/// Hides the meshes on the bones that the model has, and on the bones below them.
+	virtual void clientOnly_hideBones(const std::vector<AsciiString>& boneNames) {}
 
 	/**
 		This call asks, "In the current animation (if any) how far along are you, from 0.0f to 1.0f".

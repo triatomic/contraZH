@@ -637,6 +637,9 @@ public:
 #if defined(RTS_ZEROHOUR)
 	UnsignedInt getSellDelay() const { return m_sellDelay; }
 	UnsignedInt getSellDuration() const { return m_sellDuration; }
+	Real getTurretThrowChance() const { return m_turretThrowChance; }	///< negative if GameData decides
+	Real getTurretThrowHeight() const { return m_turretThrowHeight; }	///< negative if GameData decides
+	const std::vector<AsciiString>& getWreckTurretBones() const { return m_wreckTurretBones; }
 	Bool getOccupantsGrantExperience() const;	///< the object's own setting, or the GameData one if it has none
 #endif
 	Int getRefundValue() const { return m_refundValue; }
@@ -841,6 +844,11 @@ private:
 	Real					m_factoryExtraBibWidth;					///< when placing buildings this will be the width of the reserved exit area on the right side.
 	Real					m_buildTime;									///< Seconds to build
 	Real					m_assetScale;
+#if defined(RTS_ZEROHOUR)
+	Real					m_turretThrowChance;
+	Real					m_turretThrowHeight;
+	std::vector<AsciiString>	m_wreckTurretBones;	///< bones this wreck hides when its vehicle threw a turret
+#endif
 	Real					m_instanceScaleFuzziness; ///< scale randomization tolerance to init for each Drawable instance,
 	Real					m_shadowSizeX;				///< world-space extent of decal shadow texture
 	Real					m_shadowSizeY;				///< world-space extent of decal shadow texture

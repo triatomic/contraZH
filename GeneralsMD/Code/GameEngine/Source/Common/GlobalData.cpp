@@ -631,6 +631,14 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "ForceModelsToFollowTimeOfDay",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowTimeOfDay ) },
 	{ "ForceModelsToFollowWeather",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_forceModelsToFollowWeather ) },
 	{ "DayNightCycleMinutes",						INI::parseInt,				nullptr,			offsetof( GlobalData, m_dayNightCycleMinutes ) },
+	{ "TurretThrowChance",					INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_turretThrowChance ) },
+	{ "TurretThrowHeight",					INI::parseReal,				nullptr,			offsetof( GlobalData, m_turretThrowHeight ) },
+	{ "TurretThrowDistance",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_turretThrowDistance ) },
+	{ "TurretThrowSpin",						INI::parseAngleReal,		nullptr,			offsetof( GlobalData, m_turretThrowSpin ) },
+	{ "TurretThrowLifetime",				INI::parseDurationUnsignedInt,	nullptr,	offsetof( GlobalData, m_turretThrowLifetime ) },
+	{ "TurretThrowDeathTypes",			INI::parseDeathTypeFlags,	nullptr,			offsetof( GlobalData, m_turretThrowDeathTypes ) },
+	{ "TurretThrowParticleSystem",	INI::parseAsciiString,	nullptr,			offsetof( GlobalData, m_turretThrowParticleSystem ) },
+	{ "TurretThrowBounceSound",			INI::parseAsciiString,	nullptr,			offsetof( GlobalData, m_turretThrowBounceSound ) },
 	{ "MapBrightnessMin",						INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_mapBrightnessMin ) },
 	{ "MapBrightnessMax",						INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_mapBrightnessMax ) },
 
@@ -1647,6 +1655,24 @@ GlobalData::GlobalData()
 	m_smaa = FALSE;
 	m_superSampling = 100;
 	m_dayNightCycleMinutes = 40;
+	m_turretThrowChance = 0.5f;
+	m_turretThrowHeight = 40.0f;
+	m_turretThrowDistance = 40.0f;
+	m_turretThrowSpin = 2.0f * PI;
+	m_turretThrowLifetime = 6 * LOGICFRAMES_PER_SECOND;
+	// Contra's radiation deaths are EXTRA_6.
+	m_turretThrowDeathTypes = DEATH_TYPE_FLAGS_ALL;
+	static const DeathType quietDeaths[] =
+	{
+		DEATH_NONE, DEATH_CRUSHED, DEATH_SPLATTED, DEATH_FLOODED, DEATH_POISONED, DEATH_POISONED_BETA,
+		DEATH_POISONED_GAMMA, DEATH_EXTRA_6, DEATH_CHRONO, DEATH_BLACK_HOLE
+	};
+	for (size_t quiet = 0; quiet < ARRAY_SIZE(quietDeaths); ++quiet)
+	{
+		m_turretThrowDeathTypes = clearDeathTypeFlag(m_turretThrowDeathTypes, quietDeaths[quiet]);
+	}
+	m_turretThrowParticleSystem = "SmallFlamingDebris";
+	m_turretThrowBounceSound = "VehicleDebris";
 	m_mapBrightnessMin = 0.30f;
 	m_mapBrightnessMax = 0.85f;
 #if defined(GENONLINE)

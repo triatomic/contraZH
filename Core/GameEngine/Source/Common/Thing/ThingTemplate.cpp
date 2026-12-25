@@ -291,11 +291,21 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "DecalOpacity",					INI::parsePercentToReal,	nullptr,	offsetof(ThingTemplate, m_decalOpacity) },
 	{ "CaptureTimePercent",		INI::parsePercentToReal,	nullptr,	offsetof(ThingTemplate, m_captureTimePercent) },
 	{ "OcclusionDelay",					INI::parseDurationUnsignedInt,		nullptr, offsetof( ThingTemplate, m_occlusionDelay ) },
+#if defined(RTS_ZEROHOUR)
+	{ "TurretThrowChance",			INI::parsePercentToReal,	nullptr,	offsetof( ThingTemplate, m_turretThrowChance ) },
+	{ "TurretThrowHeight",			INI::parseReal,				nullptr,	offsetof( ThingTemplate, m_turretThrowHeight ) },
+	{ "WreckTurretBones",				INI::parseAsciiStringVector,	nullptr,	offsetof( ThingTemplate, m_wreckTurretBones ) },
+#endif
 	{ "AddModule",						ThingTemplate::parseAddModule,			nullptr, 0 },
 	{ "RemoveModule",					ThingTemplate::parseRemoveModule,		nullptr, 0 },
 	{ "ReplaceModule",				ThingTemplate::parseReplaceModule,	nullptr, 0 },
 	{ "InheritableModule",		ThingTemplate::parseInheritableModule,	nullptr, 0 },
 	{ "OcclusionDelay",					INI::parseDurationUnsignedInt,		nullptr, offsetof( ThingTemplate, m_occlusionDelay ) },
+#if defined(RTS_ZEROHOUR)
+	{ "TurretThrowChance",			INI::parsePercentToReal,	nullptr,	offsetof( ThingTemplate, m_turretThrowChance ) },
+	{ "TurretThrowHeight",			INI::parseReal,				nullptr,	offsetof( ThingTemplate, m_turretThrowHeight ) },
+	{ "WreckTurretBones",				INI::parseAsciiStringVector,	nullptr,	offsetof( ThingTemplate, m_wreckTurretBones ) },
+#endif
 	{ "AddModule",						ThingTemplate::parseAddModule,			nullptr, 0 },
 	{ "RemoveModule",					ThingTemplate::parseRemoveModule,		nullptr, 0 },
 	{ "ReplaceModule",				ThingTemplate::parseReplaceModule,	nullptr, 0 },
@@ -1224,6 +1234,10 @@ const AudioEventRTS *ThingTemplate::getMovementLoopSound(Bool reversing, Bool da
 ThingTemplate::ThingTemplate() :
 	m_geometryInfo(GEOMETRY_SPHERE, FALSE, 1, 1, 1)
 {
+#if defined(RTS_ZEROHOUR)
+	m_turretThrowChance = -1.0f;
+	m_turretThrowHeight = -1.0f;
+#endif
 	m_moduleParsingMode = MODULEPARSE_NORMAL;
 	m_reskinnedFrom = nullptr;
 	m_radarPriority = RADAR_PRIORITY_INVALID;

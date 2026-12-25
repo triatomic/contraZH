@@ -167,6 +167,38 @@ textures keep their full brightness, so lamps stand out in the dark.
 * `map.ini` can set both keys for one map.
 * Client-side; does not affect replays.
 
+## Thrown turrets
+
+A land vehicle that explodes can lose its turret. The unit's own turret, barrel included, breaks off at
+the angle it was aiming, tumbles through the air, bounces and comes to rest on the ground. It lies there
+for a while, then sinks. The wreck is left without a turret.
+
+```ini
+GameData
+  TurretThrowChance = 50%       ; chance that a turret flies; 0% turns the feature off
+  TurretThrowHeight = 40        ; how high the strongest throw goes
+  TurretThrowDistance = 40      ; how far the strongest throw goes
+  TurretThrowSpin = 360         ; fastest tumble, in degrees per second
+  TurretThrowLifetime = 6000    ; ms a turret lies before it sinks
+  TurretThrowDeathTypes = ALL -NONE -CRUSHED -SPLATTED -FLOODED -POISONED -POISONED_BETA -POISONED_GAMMA -EXTRA_6 -CHRONO -BLACK_HOLE
+  TurretThrowParticleSystem = SmallFlamingDebris   ; follows the turret until it rests
+  TurretThrowBounceSound = VehicleDebris
+End
+```
+
+These are the defaults. Single units can change the chance and the height, and wrecks can name bones to
+hide. See [Thrown turrets](contraZH-Objects-and-Modules.md#thrown-turrets) for those keys.
+
+* It works on every `VEHICLE` that is not an `AIRCRAFT`, `BOAT` or `SHIP` and whose draw module names a
+turret bone. Vehicles in the air, over water, inside a transport or hidden from the player keep theirs.
+* Each turret of a vehicle with several rolls its own chance. A turret mounted on another flies with it.
+* Turret debris from the unit's own death effect is hidden when the real turret flies, so there are never
+two. The game tells it by mesh names that start with `TUR`, `BARREL` or `BRL`.
+* Turrets land on the ground and on bridges. They pass through buildings and units.
+* The object `GenericDebris` with its `W3DDebrisDraw` must exist, as it does in the stock game.
+* Client-side. Thrown turrets hurt nothing, block nothing and do not affect replays or online play. They
+are not saved, and each player sees them fly a different way.
+
 ## Unknown keys and blocks are skipped
 
 An INI key or block the game does not know is logged to `DebugLogFile.txt` (player builds need `-log`) and skipped instead of
