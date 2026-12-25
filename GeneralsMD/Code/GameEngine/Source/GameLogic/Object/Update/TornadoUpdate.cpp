@@ -902,9 +902,7 @@ UpdateSleepTime TornadoUpdate::update( void )
 	}
 	m_victims.resize( held );
 
-	if( data->m_damagePulseFrames > 0 && ( data->m_damagePerSecond > 0.0f || data->m_groundDamagePerSecond > 0.0f ||
-		data->m_secondaryGroundDamagePerSecond > 0.0f ) &&
-		m_nextDamagePulseFrame <= now )
+	if( data->m_damagePulseFrames > 0 && m_nextDamagePulseFrame <= now )
 	{
 		doDamagePulse( &p.center, strength );
 		m_nextDamagePulseFrame = now + data->m_damagePulseFrames;
