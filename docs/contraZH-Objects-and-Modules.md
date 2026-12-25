@@ -705,8 +705,9 @@ it, and while it has stealth from
 
 A unit with its own `StealthUpdate` does not get the default one. Without this key a grant
 stealths it under its own rules only. With it, the unit stays stealthed while either set of rules
-allows it, and it cloaks again after the shorter `StealthDelay` of the two. The grant itself cloaks it
-at once, without waiting for a `StealthDelay`.
+allows it, and it cloaks again after the shorter `StealthDelay` of the two. When stealth
+first reaches it, it cloaks as soon as either set of rules allows, without waiting for a
+`StealthDelay`.
 
 ```
   Behavior = StealthUpdate ModuleStealth_Stealth
