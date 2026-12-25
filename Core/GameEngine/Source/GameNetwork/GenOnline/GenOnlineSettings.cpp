@@ -112,7 +112,11 @@ float GenOnlineSettings::DetermineCameraMaxHeight()
 		if (pLobbyInterface->IsInLobby())
 		{
 			LobbyEntry& theLobby = pLobbyInterface->GetCurrentLobby();
-			return (float)theLobby.max_cam_height;
+			// The service sends 0 for a lobby without a limit.
+			if (theLobby.max_cam_height > 0)
+			{
+				return (float)theLobby.max_cam_height;
+			}
 		}
 	}
 

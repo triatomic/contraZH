@@ -2973,7 +2973,8 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 
 #if defined(GENONLINE)
 	// GenOnline @bugfix arcticdolphin 15/12/2026 A skirmish or LAN match takes the camera height its setup chose, as an online match takes the height of its lobby.
-	if (m_gameMode == GAME_SKIRMISH || m_gameMode == GAME_LAN)
+	// The launch of an online match runs before the game mode is set, so its lobby height applies here.
+	if (m_gameMode == GAME_SKIRMISH || m_gameMode == GAME_LAN || m_gameMode == GAME_INTERNET)
 	{
 		TheTacticalView->setDefaultView(DEG_TO_RADF(TheGlobalData->m_cameraPitch), DEG_TO_RADF(TheGlobalData->m_cameraYaw), 1.0f, false);
 	}

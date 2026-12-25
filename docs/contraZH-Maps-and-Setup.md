@@ -499,8 +499,8 @@ each step relights the terrain.
 * The LAN host gets a `Max Camera Height` checkbox and field (210 to 1000) that overrides everyone's
 `MaxCameraHeight` for that game.
 * Clients need this build. Replays keep the limit they were played with.
-* Generals Online keeps its `/maxcameraheight` lobby command; GO's default (310) means the mod's own
-limit.
+* Generals Online uses the lobby's camera height (100 to 1000, default 310) in place of Contra's
+limit, scaled by the screen's aspect ratio. The host sets it in the lobby or with `/maxcameraheight`.
 * The `Shift + Ctrl + Z` zoom-limit cheat is unaffected.
 
 ### Map search
