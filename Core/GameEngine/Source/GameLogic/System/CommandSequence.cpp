@@ -102,10 +102,20 @@ void CommandSequence::xfer(Xfer* xfer)
 			xfer->xferUnsignedInt(&nodeID);
 
 			CommandNode *cmdNode = new CommandNode();
-			m_allNodes.insert(std::make_pair(nodeID, cmdNode));
+			cmdNode->m_nodeID = nodeID;
 
 			xferCommandNode(xfer, cmdNode);
+
+			// 0 means no command. Saves with lost IDs hold it, and following such a node never ends.
+			if (nodeID == 0)
+			{
+				delete cmdNode;
+				continue;
+			}
+
+			m_allNodes.insert(std::make_pair(nodeID, cmdNode));
 		}
+		m_commandNodeCount = m_allNodes.size();
 
 		// xfer construction count
 		Int cnt;
