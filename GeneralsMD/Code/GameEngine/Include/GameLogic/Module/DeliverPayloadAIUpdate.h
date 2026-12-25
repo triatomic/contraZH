@@ -355,6 +355,7 @@ public:
 
 	void friend_setFreeToExit(Bool f) { m_freeToExit = f; }
 	void friend_setAcceptingCommands(Bool f) { m_acceptingCommands = f; }
+	void friend_endDive();
 
 protected:
 

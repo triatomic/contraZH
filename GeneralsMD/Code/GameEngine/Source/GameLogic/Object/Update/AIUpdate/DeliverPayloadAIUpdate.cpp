@@ -452,6 +452,16 @@ Bool DeliverPayloadAIUpdate::isOffMap() const
 }
 
 //-------------------------------------------------------------------------------------------------
+void DeliverPayloadAIUpdate::friend_endDive()
+{
+	if( m_diveState == DIVESTATE_DIVING )
+	{
+		getCurLocomotor()->setUsePreciseZPos( false );
+	}
+	m_diveState = DIVESTATE_POSTDIVE;
+}
+
+//-------------------------------------------------------------------------------------------------
 Bool DeliverPayloadAIUpdate::isPayloadDelivered() const
 {
 	const ContainModuleInterface *contain = getObject()->getContain();
@@ -766,6 +776,12 @@ StateReturnType DeliveringState::update() // Kick a dude out every so often
 
 	m_didOpen = true;
 	m_dropDelayLeft = ai->getDropDelay();
+
+	// An empty transport out of range would otherwise turn back for another approach.
+	if (ai->getData()->m_flyOffTime > 0 && ai->isPayloadDelivered())
+	{
+		return STATE_SUCCESS;
+	}
 
 	if (!ai->isCloseEnoughToTarget())
 		return STATE_FAILURE;
@@ -1249,6 +1265,9 @@ StateReturnType HeadOffMapState::onEnter() // Give move order out of town
 	if( ai->getData()->m_flyOffTime > 0 && ai->isPayloadDelivered() )
 	{
 		m_flyOffEndFrame = TheGameLogic->getFrame() + ai->getData()->m_flyOffTime;
+
+		// The climb may never reach DiveEndDistance, which would leave the strafing weapon firing.
+		ai->friend_endDive();
 
 		// Switching sets resets the locomotor flags, so this precedes the ones set below.
 		ai->chooseLocomotorSet( LOCOMOTORSET_FLYOFF );
