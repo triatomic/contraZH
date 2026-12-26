@@ -1175,8 +1175,9 @@ UpdateSleepTime PhysicsBehavior::update()
 			// going down hills don't injure themselves (unless the hill is really steep)
 			const Real MIN_ANGLE_TAN = 3.0f;	//	roughly 71 degrees
 			const Real TINY_DELTA = 0.01f;
-			if ((WWMath::Fabs(m_vel.x) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.x) >= MIN_ANGLE_TAN) &&
-				(WWMath::Fabs(m_vel.y) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.y) >= MIN_ANGLE_TAN))
+			if (getFlag(FALL_DAMAGE_AT_ANY_ANGLE) ||
+				((WWMath::Fabs(m_vel.x) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.x) >= MIN_ANGLE_TAN) &&
+				(WWMath::Fabs(m_vel.y) <= TINY_DELTA || WWMath::Fabs(activeVelZ / m_vel.y) >= MIN_ANGLE_TAN)))
 			{
 #if defined(GENONLINE)
 				// GenOnline @bugfix arcticdolphin 09/12/2026 The fall damage factor is authored for speed per base frame.
@@ -1207,6 +1208,7 @@ UpdateSleepTime PhysicsBehavior::update()
 	{
 		// just in case.
 		setFlag(IS_IN_FREEFALL, false);
+		setFlag(FALL_DAMAGE_AT_ANY_ANGLE, false);
 		if (obj->isDisabledByType(DISABLED_FREEFALL))
 			obj->clearDisabled(DISABLED_FREEFALL);
 		obj->clearModelConditionState(MODELCONDITION_FREEFALL);

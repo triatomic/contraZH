@@ -1547,7 +1547,7 @@ End
 ### TornadoUpdate
 
 Applies a tornado effect around the object: nearby units are dragged toward it, lifted, spun, and
-damaged, and they fall when the effect fades. The strength follows a weak - strong - weak envelope,
+damaged, and they fly off with the speed they have when the effect fades. The strength follows a weak - strong - weak envelope,
 so the tornado builds up, holds, and dies away like the particle uplink cannon beam does.
 
 The module draws nothing itself. A `W3DModelDraw` module with
@@ -1570,7 +1570,7 @@ Behavior = TornadoUpdate ModuleTag_Tornado
   MaxLiftHeight = 40              ; (maximum randomly chosen hover height above the tornado ground)
   MaxVictimSpeed = 12             ; (speed cap relative to the tornado, in distance per 1/30 second; 0 = uncapped)
   MassReference = 100             ; (heavier victims move and spin more slowly and hover lower; 0 = no scaling)
-  ReleaseSpeed = 0                ; (horizontal release speed in a random direction, in distance per 1/30 second; 0 drops straight down)
+  ReleaseSpeed = 0                ; (extra horizontal speed in a random direction on release, in distance per 1/30 second; 0 adds none)
   RequiredKindOf = VEHICLE INFANTRY   ; (optional; a victim must be at least one of these)
   ForbiddenKindOf = AIRCRAFT      ; (optional; a victim must be none of these)
   AffectsTargets = ENEMIES NEUTRALS   ; (default = ALLIES ENEMIES NEUTRALS)
@@ -1632,8 +1632,13 @@ End
 - Airborne targets are skipped unless `AffectAirborne = Yes`. Aircraft with a fixed flight height
   overwrite their own height every frame, so lifting them does not work well.
 - Falling damage on release is the victim's own, from `MinFallHeightForDamage` and
-  `FallHeightDamageFactor` on its `PhysicsBehavior`. It only counts a steep descent, which is why
-  `ReleaseSpeed = 0` is the reliable way to splat units.
+  `FallHeightDamageFactor` on its `PhysicsBehavior`. It counts the vertical speed only, however far
+  the victim flies.
+- A released victim keeps the speed and yaw it had, so it leaves the orbit in a straight line and
+  arcs to the ground. Orbit speed fades with strength, so victims released early in the ramp down fly
+  furthest. A lower `SpinForce` or `MaxVictimSpeed` shortens the throw. Aircraft regain control on
+  release. A thrown ground unit can die like one thrown by a shockwave, when it lands upside down,
+  off the map, or on a cliff or water it cannot cross.
 - `IgnoreVictimGeometry` suppresses collision push-apart between held victims. Because they are
   all steered onto the same ring they overlap constantly, and wide units can be shoved around
   faster than the orbit settles, which reads as juddering. It is restored on release.

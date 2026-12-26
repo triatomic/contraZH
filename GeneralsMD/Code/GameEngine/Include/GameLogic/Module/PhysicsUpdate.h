@@ -230,6 +230,7 @@ public:
 	void setAllowCollideForce(Bool allow) { setFlag(ALLOW_COLLIDE_FORCE, allow); }
 	void setAllowAirborneFriction(Bool allow) { setFlag(APPLY_FRICTION2D_WHEN_AIRBORNE, allow); }
 	void setImmuneToFallingDamage(Bool allow) { setFlag(IMMUNE_TO_FALLING_DAMAGE, allow); }
+	void setFallDamageAtAnyAngle(Bool allow) { setFlag(FALL_DAMAGE_AT_ANY_ANGLE, allow); }		///< until the next landing, a shallow fall hurts too
 	void setStunned(Bool allow)
 	{
 		setFlag(IS_STUNNED, allow);
@@ -325,6 +326,7 @@ private:
 		IS_STUNNED											= 0x0800,
 		WAS_ABOVE_WATER_LAST_FRAME      = 0x1000,
 		NEEDS_RIGHTING									= 0x2000,
+		FALL_DAMAGE_AT_ANY_ANGLE				= 0x4000,
 	};
 
 	/*
