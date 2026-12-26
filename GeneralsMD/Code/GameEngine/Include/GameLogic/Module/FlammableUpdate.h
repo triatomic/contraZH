@@ -75,6 +75,8 @@ class FlammableUpdate : public UpdateModule, public DamageModuleInterface
 	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( FlammableUpdate, FlammableUpdateModuleData )
 
 public:
+    UnsignedInt getFlameExpiryFrame() const { return m_status == FS_AFLAME ? m_aflameEndFrame : 0; }
+
 
 	FlammableUpdate( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
