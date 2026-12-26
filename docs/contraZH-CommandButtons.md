@@ -325,6 +325,35 @@ working. Dozers and workers both count as builders.
 * The placement preview is legal when any selected builder can build there.
 * A wall line goes to the first selected builder and starts at once.
 
+## Guard air cursor
+
+`RadiusCursorType = GUARD_AIR_AREA` gives the guard air button its own decal. The circle shows the
+selected unit's guard range, the same as `GUARD_AREA`. Define the decal inside `InGameUI.ini`.
+
+```ini
+InGameUI
+  RadiusCursor GUARD_AIR_AREA
+    Texture = SCCGuard_Air
+    Style = SHADOW_ALPHA_DECAL
+    OpacityMin = 50%
+    OpacityMax = 100%
+    OpacityThrobTime = 1000
+    Color = R:240 G:240 B:240 A:255
+    OnlyVisibleToOwningPlayer = Yes
+  End
+End
+```
+
+Then set it on the button in `CommandButton.ini`.
+
+```ini
+CommandButton Command_GuardFlyingUnitsOnly
+  Command = GUARD_FLYING_UNITS_ONLY
+  Options = OK_FOR_MULTI_SELECT NEED_TARGET_POS
+  RadiusCursorType = GUARD_AIR_AREA
+End
+```
+
 ## INI-defined radius cursors
 
 `RadiusCursorType` and `AnchorRadiusCursorType` accept additional names defined through

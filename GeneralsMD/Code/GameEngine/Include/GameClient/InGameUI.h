@@ -183,6 +183,8 @@ enum RadiusCursorType CPP_11(: Int)
 	RADIUSCURSOR_NEUTRON_BOMB,
 	RADIUSCURSOR_RIFT_GENERATOR,
 
+	RADIUSCURSOR_GUARD_AIR_AREA,
+
 	RADIUSCURSOR_COUNT
 };
 
@@ -291,6 +293,8 @@ static const char *const TheRadiusCursorNames[] =
 
 	"NEUTRON_BOMB",
 	"RIFT_GENERATOR",
+
+	"GUARD_AIR_AREA",
 
 	nullptr
 };
