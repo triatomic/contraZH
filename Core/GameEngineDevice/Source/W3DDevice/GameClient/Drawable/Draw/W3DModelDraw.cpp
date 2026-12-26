@@ -5446,7 +5446,29 @@ static Bool exportAssetFile(const char* name, const AsciiString& folder)
 
 	AsciiString path;
 	path.format("%s\\%s", folder.str(), name);
-	FILE* file = fopen(path.str(), "wb");
+	FILE* file = fopen(path.str(), "rb");
+	if (file != nullptr)
+	{
+		std::vector<char> present(data.size() + 1);
+		const size_t size = fread(&present[0], 1, present.size(), file);
+		fclose(file);
+		if (size == data.size() && memcmp(&present[0], &data[0], size) == 0)
+		{
+			return true;
+		}
+
+		// A copy that was edited stays beside the new one.
+		const char* extension = strrchr(name, '.');
+		const int stemLength = extension ? (int)(extension - name) : (int)strlen(name);
+		AsciiString kept;
+		kept.format("%s\\%.*s_old%s", folder.str(), stemLength, name, name + stemLength);
+		if (!MoveFileEx(path.str(), kept.str(), MOVEFILE_REPLACE_EXISTING))
+		{
+			return false;
+		}
+	}
+
+	file = fopen(path.str(), "wb");
 	if (file == nullptr)
 	{
 		return false;
@@ -5494,16 +5516,20 @@ Bool W3DModelDraw::clientOnly_exportModelFiles(const AsciiString& folder, AsciiS
 		}
 	}
 
+	AsciiString modelFolder;
+	modelFolder.format("%s\\%s", folder.str(), m_curState->m_modelName.str());
+	CreateDirectory(modelFolder.str(), nullptr);
+
 	AsciiString modelFile = m_curState->m_modelName;
 	modelFile.concat(".w3d");
 	files.erase(modelFile);
 	for (std::set<AsciiString>::const_iterator it = files.begin(); it != files.end(); ++it)
 	{
-		exportAssetFile(it->str(), folder);
+		exportAssetFile(it->str(), modelFolder);
 	}
 
-	modelPath->format("%s\\%s", folder.str(), modelFile.str());
-	return exportAssetFile(modelFile.str(), folder);
+	modelPath->format("%s\\%s", modelFolder.str(), modelFile.str());
+	return exportAssetFile(modelFile.str(), modelFolder);
 }
 #endif
 #endif

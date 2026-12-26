@@ -2068,14 +2068,8 @@ void openSelectedModelInViewer()
 		return;
 	}
 
-	char tempFolder[_MAX_PATH] = "";
-	GetTempPath(ARRAY_SIZE(tempFolder), tempFolder);
 	AsciiString folder;
-	folder.format("%sContraW3DView", tempFolder);
-	CreateDirectory(folder.str(), nullptr);
-
-	// Each click gets its own folder, so it leaves copies that were edited in W3DView alone.
-	folder.format("%sContraW3DView\\%u", tempFolder, GetTickCount());
+	folder.format("%s\\w3dviewExtract", gameFolder);
 	CreateDirectory(folder.str(), nullptr);
 
 	AsciiString modelPath;
@@ -2087,7 +2081,6 @@ void openSelectedModelInViewer()
 	}
 	if (!exported)
 	{
-		RemoveDirectory(folder.str());
 		TheInGameUI->message(UnicodeString(L"Could not export a W3D model for the selected object."));
 		return;
 	}

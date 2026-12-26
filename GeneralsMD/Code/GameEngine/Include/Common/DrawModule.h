@@ -206,7 +206,7 @@ public:
 	virtual Int clientOnly_getSubObjectNames(AsciiString* names, Int maxNames) const = 0;
 	// The W3D model this module has loaded and the world centre of its bounds. FALSE when it has none.
 	virtual Bool clientOnly_getModelNameAndCenter(AsciiString* name, Coord3D* center) const = 0;
-	/// Writes the model on display, its skeleton and its textures to the folder, out of the archives too, and returns the model's path.
+	/// Writes the model on display, its skeleton and its textures to a subfolder named like the model, out of the archives too, and returns the model's path.
 	virtual Bool clientOnly_exportModelFiles(const AsciiString& folder, AsciiString* modelPath) const { return false; }
 	virtual Bool getDebugModelAlignment(ModelAlignment&) const { return false; }
 	virtual void setDebugModelAlignment(const ModelAlignment*) {}
