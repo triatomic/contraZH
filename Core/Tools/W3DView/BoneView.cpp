@@ -29,6 +29,8 @@
 #include "WW3D2/rendobj.h"
 
 #include <algorithm>
+#include <array>
+#include <float.h>
 #include <math.h>
 #include <string.h>
 #include <vector>
@@ -44,6 +46,7 @@ const float CHILD_ALIGNMENT = 0.95F;
 
 const float PICK_PIXELS = 8.0F;
 const float OUTLINE_PIXELS = 1.3F;
+const float CONTOUR_PIXELS = 2.4F;
 const int TEXTURE_SIZE = 64;
 
 const Vector3 COLOR_MAX_BONE(150, 176, 214);
@@ -53,6 +56,7 @@ const Vector3 COLOR_RIGHT(92, 178, 104);
 const Vector3 COLOR_MIDDLE(214, 178, 92);
 const Vector3 COLOR_SELECTED(255, 255, 255);
 const Vector3 COLOR_SELECTED_JOINT(255, 120, 40);
+const Vector3 COLOR_SELECTED_MESH(255, 140, 40);
 const Vector3 COLOR_MARKER(232, 92, 200);
 const Vector3 COLOR_LINK(190, 190, 190);
 const Vector3 COLOR_AXES[3] = { Vector3(240, 70, 60), Vector3(80, 210, 80), Vector3(80, 130, 255) };
@@ -96,6 +100,8 @@ struct MeshPart
 {
 	std::vector<MeshVertex>	vertices;
 	std::vector<WORD>			indices;
+	const char					*name;		// without the "OBJECT." prefix
+	bool							is_effect;
 };
 
 const DWORD SOLID_FVF = D3DFVF_XYZ | D3DFVF_DIFFUSE;
@@ -141,13 +147,21 @@ DWORD Pack(const Vector3 &color, float alpha = 1.0F)
 // Meshes
 //
 
-// Headlight cones and muzzle flashes are effects, which would only cover the bones
+const char *Short_Name(const char *name)
+{
+	const char *dot = (name != nullptr) ? ::strchr(name, '.') : nullptr;
+	return (dot != nullptr) ? dot + 1 : (name != nullptr) ? name : "";
+}
+
+bool Is_Named(const MeshPart &part, const char *name)
+{
+	return name != nullptr && name[0] != '\0' && ::lstrcmpiA(part.name, Short_Name(name)) == 0;
+}
+
+// Headlight cones and muzzle flashes are effects, which would only cover what is behind them
 bool Is_Effect_Mesh(MeshClass *mesh, MeshModelClass *model)
 {
-	const char *name = mesh->Get_Name();
-	const char *dot = (name != nullptr) ? ::strchr(name, '.') : nullptr;
-	const char *short_name = (dot != nullptr) ? dot + 1 : name;
-	if (short_name != nullptr && ::_strnicmp(short_name, "HEADLIGHT", 9) == 0)
+	if (::_strnicmp(Short_Name(mesh->Get_Name()), "HEADLIGHT", 9) == 0)
 	{
 		return true;
 	}
@@ -188,7 +202,7 @@ void Collect_Mesh(MeshClass *mesh, int owner, bool own_skeleton, BoneLayout &lay
 		layout.pivots[owner].has_mesh = true;
 	}
 
-	if (parts == nullptr || camera == nullptr || vertex_count <= 0 || !mesh->Is_Not_Hidden_At_All() || Is_Effect_Mesh(mesh, model))
+	if (parts == nullptr || camera == nullptr || vertex_count <= 0 || !mesh->Is_Not_Hidden_At_All())
 	{
 		return;
 	}
@@ -213,6 +227,8 @@ void Collect_Mesh(MeshClass *mesh, int owner, bool own_skeleton, BoneLayout &lay
 
 	parts->push_back(MeshPart());
 	MeshPart &part = parts->back();
+	part.name = Short_Name(mesh->Get_Name());
+	part.is_effect = Is_Effect_Mesh(mesh, model);
 	part.vertices.resize(vertex_count);
 
 	// The texture is looked up by the normal as the camera sees it
@@ -466,16 +482,7 @@ public:
 		Add_Ball_Faces(center, radius + m_Outline, color, true);
 	}
 
-	void Draw(IDirect3DDevice8 *dev) const
-	{
-		// One call draws at most as many triangles as the oldest cards take
-		const size_t batch = 3 * 20000;
-		for (size_t first = 0; first < m_Vertices.size(); first += batch)
-		{
-			const size_t count = min(batch, m_Vertices.size() - first);
-			dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, (UINT)(count / 3), &m_Vertices[first], sizeof(SolidVertex));
-		}
-	}
+	const std::vector<SolidVertex> &Get_Vertices() const	{ return m_Vertices; }
 
 private:
 	DWORD Shade(const Vector3 &color, const Vector3 &normal) const
@@ -737,16 +744,17 @@ void Fill_Texture(BoneView::Look look, std::vector<DWORD> &pixels)
 	}
 }
 
-void Color_Mesh(std::vector<MeshPart> &parts, const Vector3 &color, float alpha, int selected, float selected_alpha)
+void Color_Mesh(std::vector<MeshPart> &parts, const Vector3 &color, float alpha, int selected, const char *selected_mesh, float selected_alpha)
 {
 	const DWORD normal = Pack(color, alpha);
-	const DWORD highlight = Pack(Vector3(255, 140, 40), selected_alpha);
+	const DWORD highlight = Pack(COLOR_SELECTED_MESH, selected_alpha);
 	for (size_t p = 0; p < parts.size(); p++)
 	{
+		const bool whole_mesh = Is_Named(parts[p], selected_mesh);
 		for (size_t i = 0; i < parts[p].vertices.size(); i++)
 		{
 			MeshVertex &vertex = parts[p].vertices[i];
-			vertex.color = (selected >= 0 && vertex.pivot == selected) ? highlight : normal;
+			vertex.color = (whole_mesh || (selected >= 0 && vertex.pivot == selected)) ? highlight : normal;
 		}
 	}
 }
@@ -785,12 +793,23 @@ void Draw_Mesh_Surface(IDirect3DDevice8 *dev, const std::vector<MeshPart> &parts
 	Draw_Mesh(dev, parts);
 }
 
+void Draw_Triangles(IDirect3DDevice8 *dev, const std::vector<SolidVertex> &vertices)
+{
+	// One call draws at most as many triangles as the oldest cards take
+	const size_t batch = 3 * 20000;
+	for (size_t first = 0; first < vertices.size(); first += batch)
+	{
+		const size_t count = min(batch, vertices.size() - first);
+		dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, (UINT)(count / 3), &vertices[first], sizeof(SolidVertex));
+	}
+}
+
 void Draw_Solid(IDirect3DDevice8 *dev, const SolidBatch &batch)
 {
 	Set_Overlay_Texture(dev, nullptr);
 	Renderer::Set_Vertex_Format_Raw(SOLID_FVF);
 	Renderer::Set_Render_State_Raw(D3DRS_ZWRITEENABLE, TRUE);
-	batch.Draw(dev);
+	Draw_Triangles(dev, batch.Get_Vertices());
 }
 
 // Coverage and shade both come from the texture times the vertex colour
@@ -808,6 +827,159 @@ float Distance_To_Segment(float px, float py, const Vector3 &a, const Vector3 &b
 	const float square = dx * dx + dy * dy;
 	const float t = (square > 0.0F) ? min(max(((px - a.X) * dx + (py - a.Y) * dy) / square, 0.0F), 1.0F) : 0.0F;
 	return hypotf(px - (a.X + dx * t), py - (a.Y + dy * t));
+}
+
+// Distance along the ray to the triangle, or -1. Either side of the triangle counts.
+float Ray_To_Triangle(const Vector3 &origin, const Vector3 &direction, const Vector3 &a, const Vector3 &b, const Vector3 &c)
+{
+	const Vector3 ab = b - a;
+	const Vector3 ac = c - a;
+	Vector3 p;
+	Vector3::Cross_Product(direction, ac, &p);
+	const float determinant = Vector3::Dot_Product(ab, p);
+	if (determinant == 0.0F)
+	{
+		return -1.0F;
+	}
+	const Vector3 offset = origin - a;
+	const float u = Vector3::Dot_Product(offset, p) / determinant;
+	Vector3 q;
+	Vector3::Cross_Product(offset, ab, &q);
+	const float v = Vector3::Dot_Product(direction, q) / determinant;
+	if (u < 0.0F || v < 0.0F || u + v > 1.0F)
+	{
+		return -1.0F;
+	}
+	return Vector3::Dot_Product(ac, q) / determinant;
+}
+
+void Collect_Meshes(RenderObjClass *obj, const CameraClass &camera, std::vector<MeshPart> &parts)
+{
+	if (BoneView::Can_Show(obj))
+	{
+		obj->Get_Bone_Transform(0);	// brings the pose up to date
+	}
+	BoneLayout layout;
+	Collect_Object(obj, -1, true, layout, &parts, &camera);
+}
+
+struct MeshEdge
+{
+	int	from;
+	int	to;
+	bool	facing;
+
+	bool operator<(const MeshEdge &that) const
+	{
+		return (from != that.from) ? from < that.from : to < that.to;
+	}
+};
+
+// Numbers the vertices so that those at one place share a number, as a mesh splits them along its seams
+void Weld_Vertices(const std::vector<MeshVertex> &vertices, std::vector<int> &welded)
+{
+	const int count = (int)vertices.size();
+	Vector3 low = vertices[0].position;
+	Vector3 high = low;
+	for (int i = 1; i < count; i++)
+	{
+		low.Update_Min(vertices[i].position);
+		high.Update_Max(vertices[i].position);
+	}
+	const float cell = max((high - low).Length() * 0.0005F, 0.000001F);
+
+	std::vector<std::array<int, 4>> keys(count);
+	for (int i = 0; i < count; i++)
+	{
+		const Vector3 place = (vertices[i].position - low) * (1.0F / cell);
+		keys[i] = { (int)(place.X + 0.5F), (int)(place.Y + 0.5F), (int)(place.Z + 0.5F), i };
+	}
+	std::sort(keys.begin(), keys.end());
+
+	welded.resize(count);
+	int first = 0;
+	for (int i = 0; i < count; i++)
+	{
+		if (!std::equal(keys[i].begin(), keys[i].begin() + 3, keys[first].begin()))
+		{
+			first = i;
+		}
+		welded[keys[i][3]] = keys[first][3];
+	}
+}
+
+// The contour runs where a face towards the camera meets one that is not, and along open edges
+void Add_Contour(const MeshPart &part, const CameraClass &camera, float width, std::vector<SolidVertex> &lines)
+{
+	if (part.indices.empty())
+	{
+		return;
+	}
+
+	std::vector<int> welded;
+	Weld_Vertices(part.vertices, welded);
+
+	const Vector3 eye = camera.Get_Transform().Get_Translation();
+	std::vector<MeshEdge> edges;
+	edges.reserve(part.indices.size());
+	for (size_t i = 0; i + 2 < part.indices.size(); i += 3)
+	{
+		const int corners[3] = { welded[part.indices[i]], welded[part.indices[i + 1]], welded[part.indices[i + 2]] };
+		if (corners[0] == corners[1] || corners[1] == corners[2] || corners[2] == corners[0])
+		{
+			continue;
+		}
+		const Vector3 &a = part.vertices[corners[0]].position;
+		Vector3 normal;
+		Vector3::Cross_Product(part.vertices[corners[1]].position - a, part.vertices[corners[2]].position - a, &normal);
+		const bool facing = Vector3::Dot_Product(normal, eye - a) > 0.0F;
+		for (int side = 0; side < 3; side++)
+		{
+			const int from = corners[side];
+			const int to = corners[(side + 1) % 3];
+			const MeshEdge edge = { min(from, to), max(from, to), facing };
+			edges.push_back(edge);
+		}
+	}
+	std::sort(edges.begin(), edges.end());
+
+	const DWORD color = Pack(COLOR_SELECTED_MESH);
+	for (size_t first = 0; first < edges.size(); )
+	{
+		size_t last = first;
+		bool front = false;
+		bool back = false;
+		while (last < edges.size() && edges[last].from == edges[first].from && edges[last].to == edges[first].to)
+		{
+			front |= edges[last].facing;
+			back |= !edges[last].facing;
+			last++;
+		}
+		if (last - first == 1 || (front && back))
+		{
+			// A little nearer than the mesh, so that its own faces do not cut into the line
+			const Vector3 a = eye + (part.vertices[edges[first].from].position - eye) * 0.998F;
+			const Vector3 b = eye + (part.vertices[edges[first].to].position - eye) * 0.998F;
+			const Vector3 along = Unit(b - a) * (width * 0.5F);
+			Vector3 across;
+			Vector3::Cross_Product(along, eye - a, &across);
+			across = Unit(across) * (width * 0.5F);
+			const SolidVertex quad[4] = { { a - along - across, color }, { b + along - across, color }, { b + along + across, color }, { a - along + across, color } };
+			const int order[6] = { 0, 1, 2, 0, 2, 3 };
+			for (int i = 0; i < 6; i++)
+			{
+				lines.push_back(quad[order[i]]);
+			}
+		}
+		first = last;
+	}
+}
+
+// World size of a pixel at the distance of the object
+float Pixel_Size(RenderObjClass *obj, const CameraClass &camera, int view_height)
+{
+	const float distance = (obj->Get_Bounding_Sphere().Center - camera.Get_Transform().Get_Translation()).Length();
+	return 2.0F * distance * tanf(camera.Get_Vertical_FOV() * 0.5F) / view_height;
 }
 
 bool To_Pixels(const CameraClass &camera, const Vector3 &position, int width, int height, Vector3 &pixel)
@@ -835,8 +1007,7 @@ int BoneView::Find_Pivot(RenderObjClass *obj, const char *name)
 		return -1;
 	}
 
-	const char *dot = ::strchr(name, '.');
-	const char *short_name = (dot != nullptr) ? dot + 1 : name;
+	const char *short_name = Short_Name(name);
 	for (int i = 1; i < obj->Get_Num_Bones(); i++)
 	{
 		const char *bone_name = obj->Get_Bone_Name(i);
@@ -849,7 +1020,7 @@ int BoneView::Find_Pivot(RenderObjClass *obj, const char *name)
 }
 
 
-void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected)
+void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected, const char *selected_mesh)
 {
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8();
 	if (dev == nullptr || view_height <= 0 || !Can_Show(obj))
@@ -860,12 +1031,17 @@ void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_h
 	BoneLayout layout;
 	std::vector<MeshPart> parts;
 	Build_Layout(obj, layout, &parts, &camera);
+	for (size_t p = parts.size(); p-- > 0; )
+	{
+		if (parts[p].is_effect && !Is_Named(parts[p], selected_mesh))
+		{
+			parts.erase(parts.begin() + p);
+		}
+	}
 	const float unit = layout.scale * size;
 
 	// The outline keeps its width in pixels at any zoom
-	const float distance = (obj->Get_Bounding_Sphere().Center - camera.Get_Transform().Get_Translation()).Length();
-	const float pixel = 2.0F * distance * tanf(camera.Get_Vertical_FOV() * 0.5F) / view_height;
-	SolidBatch batch(camera, pixel * OUTLINE_PIXELS);
+	SolidBatch batch(camera, Pixel_Size(obj, camera, view_height) * OUTLINE_PIXELS);
 	Add_Skeleton(batch, obj, layout, look, unit, selected);
 
 	std::vector<DWORD> pixels;
@@ -886,20 +1062,20 @@ void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_h
 
 	if (look == LOOK_MAX_BONES)
 	{
-		Color_Mesh(parts, Vector3(180, 180, 180), 0.42F, selected, 0.6F);
+		Color_Mesh(parts, Vector3(180, 180, 180), 0.42F, selected, selected_mesh, 0.6F);
 		Draw_Mesh_Surface(dev, parts);
 	}
 	else if (look == LOOK_BIPED)
 	{
-		Color_Mesh(parts, Vector3(84, 158, 240), 1.0F, selected, 1.0F);
+		Color_Mesh(parts, Vector3(84, 158, 240), 1.0F, selected, selected_mesh, 1.0F);
 		Draw_Mesh(dev, parts);
 	}
 	else
 	{
-		Color_Mesh(parts, Vector3(150, 150, 150), 0.5F, selected, 1.0F);
+		Color_Mesh(parts, Vector3(150, 150, 150), 0.5F, selected, selected_mesh, 1.0F);
 		Draw_Mesh(dev, parts);
 		Set_Overlay_Texture(dev, nullptr);
-		Color_Mesh(parts, Vector3(150, 180, 200), 0.32F, selected, 0.7F);
+		Color_Mesh(parts, Vector3(150, 180, 200), 0.32F, selected, selected_mesh, 0.7F);
 		Renderer::Set_Render_State_Raw(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
 		Draw_Mesh(dev, parts);
 		Renderer::Set_Render_State_Raw(D3DRS_FILLMODE, D3DFILL_SOLID);
@@ -913,7 +1089,7 @@ void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_h
 	{
 		// A second thin coat puts the bones inside the glass
 		Set_Mesh_Texture(texture);
-		Color_Mesh(parts, Vector3(180, 180, 180), 0.2F, selected, 0.3F);
+		Color_Mesh(parts, Vector3(180, 180, 180), 0.2F, selected, selected_mesh, 0.3F);
 		Draw_Mesh_Surface(dev, parts);
 	}
 
@@ -962,4 +1138,86 @@ int BoneView::Pick(RenderObjClass *obj, const CameraClass &camera, POINT point, 
 		}
 	}
 	return best;
+}
+
+
+CString BoneView::Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height)
+{
+	if (obj == nullptr || view_width <= 0 || view_height <= 0)
+	{
+		return CString();
+	}
+
+	std::vector<MeshPart> parts;
+	Collect_Meshes(obj, camera, parts);
+
+	const Vector2 view_point(2.0F * (point.x + 0.5F) / view_width - 1.0F, 1.0F - 2.0F * (point.y + 0.5F) / view_height);
+	const Vector3 eye = camera.Get_Transform().Get_Translation();
+	Vector3 target;
+	camera.Un_Project(target, view_point);
+	const Vector3 direction = Unit(target - eye);
+
+	// An effect is picked only where nothing solid is behind it
+	const char *best[2] = { nullptr, nullptr };
+	float best_distance[2] = { FLT_MAX, FLT_MAX };
+	for (size_t p = 0; p < parts.size(); p++)
+	{
+		const MeshPart &part = parts[p];
+		const int tier = part.is_effect ? 1 : 0;
+		for (size_t i = 0; i + 2 < part.indices.size(); i += 3)
+		{
+			const float distance = Ray_To_Triangle(eye, direction, part.vertices[part.indices[i]].position,
+				part.vertices[part.indices[i + 1]].position, part.vertices[part.indices[i + 2]].position);
+			if (distance > 0.0F && distance < best_distance[tier])
+			{
+				best[tier] = part.name;
+				best_distance[tier] = distance;
+			}
+		}
+	}
+	return CString((best[0] != nullptr) ? best[0] : best[1]);
+}
+
+
+void BoneView::Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camera, int view_height, const char *name)
+{
+	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8();
+	if (dev == nullptr || obj == nullptr || view_height <= 0)
+	{
+		return;
+	}
+
+	std::vector<MeshPart> parts;
+	Collect_Meshes(obj, camera, parts);
+	const float width = Pixel_Size(obj, camera, view_height) * CONTOUR_PIXELS;
+	std::vector<SolidVertex> lines;
+	for (size_t p = 0; p < parts.size(); p++)
+	{
+		if (Is_Named(parts[p], name))
+		{
+			Add_Contour(parts[p], camera, width, lines);
+		}
+	}
+	if (lines.empty())
+	{
+		return;
+	}
+
+	const Matrix3D identity(true);
+	Renderer::Set_Transform(RenderTransform_World, identity);
+	OverlayStates saved;
+	Begin_Overlay(dev, saved);
+	Set_Overlay_Texture(dev, nullptr);
+	Renderer::Set_Vertex_Format_Raw(SOLID_FVF);
+	Renderer::Set_Render_State_Raw(D3DRS_ZENABLE, D3DZB_TRUE);
+	Draw_Triangles(dev, lines);
+
+	const DWORD covered = Pack(COLOR_SELECTED_MESH, 0.3F);
+	for (size_t i = 0; i < lines.size(); i++)
+	{
+		lines[i].color = covered;
+	}
+	Renderer::Set_Render_State_Raw(D3DRS_ZFUNC, D3DCMP_GREATER);
+	Draw_Triangles(dev, lines);
+	End_Overlay(dev, saved);
 }

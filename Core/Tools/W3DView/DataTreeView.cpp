@@ -443,12 +443,12 @@ CDataTreeView::Select_Animation (LPCTSTR name)
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  Select_Pivot
+//  Select_Part
 //
 //  Bare pivots are listed under Skeleton, and those with a mesh under Meshes.
 //
 bool
-CDataTreeView::Select_Pivot (LPCTSTR name)
+CDataTreeView::Select_Part (LPCTSTR name)
 {
 	CTreeCtrl &tree = GetTreeCtrl ();
 	HTREEITEM hselected = tree.GetSelectedItem ();

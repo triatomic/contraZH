@@ -16,7 +16,8 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Bone mode of the 3D view: the skeleton as solid bones and joints inside an x-ray of the mesh
+// Bone mode of the 3D view, which shows the skeleton as solid bones and joints inside an x-ray of the
+// mesh, and the picking and outlining of single meshes
 
 #pragma once
 
@@ -37,12 +38,18 @@ namespace BoneView
 	bool Can_Show(RenderObjClass *obj);
 
 	// Draws the mesh and the skeleton inside the render bracket. The scene must leave the object out.
-	// size is 1 for bones scaled to the model. selected is a pivot index, or -1.
-	void Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected);
+	// size is 1 for bones scaled to the model. selected is a pivot index, or -1. selected_mesh may be null.
+	void Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected, const char *selected_mesh);
 
 	// The pivot whose joint or bone is under the point, or -1. Coordinates are in pixels.
 	int Pick(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height, float size);
 
 	// The pivot called name, which may carry an "OBJECT." prefix, or -1
 	int Find_Pivot(RenderObjClass *obj, const char *name);
+
+	// The mesh under the point, without its "OBJECT." prefix, or an empty string. Coordinates are in pixels.
+	CString Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height);
+
+	// Draws the contour of the visible mesh called name inside the render bracket, fainter where it is covered
+	void Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camera, int view_height, const char *name);
 }

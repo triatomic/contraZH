@@ -330,13 +330,18 @@ static int Get_Selected_Pivot (CW3DViewDoc *doc)
 	return BoneView::Find_Pivot (doc->GetDisplayedObject (), doc->GetSelectedItemName ());
 }
 
+static const char *Get_Selected_Mesh (CW3DViewDoc *doc)
+{
+	return (doc->GetSelectedItemType () == TypeMesh) ? (const char *)doc->GetSelectedItemName () : nullptr;
+}
+
 static void Render_Bone_Mode (CGraphicView *view, CW3DViewDoc *doc, CameraClass *camera)
 {
 	CRect rect;
 	view->GetClientRect (&rect);
 	camera->Apply ();
 	BoneView::Render (doc->GetDisplayedObject (), *camera, rect.Height (), (BoneView::Look)doc->GetBoneLook (),
-		Get_Bone_Mode_Size (doc), Get_Selected_Pivot (doc));
+		Get_Bone_Mode_Size (doc), Get_Selected_Pivot (doc), Get_Selected_Mesh (doc));
 }
 
 static void Render_Bone_Overlays (CW3DViewDoc *doc)
@@ -483,6 +488,11 @@ static void Render_Selected_Item_Overlay (CGraphicView *view, CW3DViewDoc *doc, 
 			Render_Name_Labels (view, camera, &boneLabel, 1, 0xFFFFFFFF);
 			return;
 		}
+	} else if (selType == TypeMesh) {
+		CRect rect;
+		view->GetClientRect (&rect);
+		camera->Apply ();
+		BoneView::Render_Mesh_Outline (robj, *camera, rect.Height (), selName);
 	}
 
 	// Resolve the transform for the selected item
@@ -1766,10 +1776,10 @@ CGraphicView::OnLButtonUp
         ::ClipCursor (nullptr);
         ReleaseCapture ();
 
-        // A click that did not orbit selects the bone under it
+        // A click that did not orbit selects what is under it
         if (was_down && abs (point.x - m_ClickPoint.x) <= 2 && abs (point.y - m_ClickPoint.y) <= 2)
         {
-            Select_Bone_At (point);
+            Select_Part_At (point);
         }
     }
 
@@ -1791,33 +1801,54 @@ CGraphicView::OnLButtonUp
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  Select_Bone_At
+//  Select_Part_At
+//
+//  Selects the bone under the point in bone mode, or else the mesh there. A
+//  point on neither clears the selection.
 //
 ////////////////////////////////////////////////////////////////////////////
 void
-CGraphicView::Select_Bone_At (CPoint point)
+CGraphicView::Select_Part_At (CPoint point)
 {
 	CW3DViewDoc *doc = (CW3DViewDoc *)GetDocument ();
-	if (doc == nullptr || m_pCamera == nullptr || !Is_Bone_Mode_Shown (doc))
+	RenderObjClass *obj = (doc != nullptr) ? doc->GetDisplayedObject () : nullptr;
+	if (obj == nullptr || m_pCamera == nullptr || !BoneView::Can_Show (obj))
 	{
 		return;
 	}
 
 	CRect rect;
 	GetClientRect (&rect);
-	RenderObjClass *obj = doc->GetDisplayedObject ();
-	int pivot = BoneView::Pick (obj, *m_pCamera, point, rect.Width (), rect.Height (), Get_Bone_Mode_Size (doc));
-	if (pivot < 0)
+	CString name;
+	ASSET_TYPE type = TypeMesh;
+	if (doc->GetBoneMode ())
 	{
+		int pivot = BoneView::Pick (obj, *m_pCamera, point, rect.Width (), rect.Height (), Get_Bone_Mode_Size (doc));
+		if (pivot >= 0)
+		{
+			name = obj->Get_Bone_Name (pivot);
+			type = TypeBone;
+		}
+	}
+	if (name.IsEmpty ())
+	{
+		name = BoneView::Pick_Mesh (obj, *m_pCamera, point, rect.Width (), rect.Height ());
+	}
+	if (name.IsEmpty ())
+	{
+		doc->ClearSelectedItem ();
 		return;
 	}
 
-	// The tree's filter can leave a bone without a row
-	const char *name = obj->Get_Bone_Name (pivot);
+	// The row can be missing because of the tree's filter, or be selected already after a click on nothing
 	CDataTreeView *tree = doc->GetDataTreeView ();
-	if (tree == nullptr || !tree->Select_Pivot (name))
+	if (tree != nullptr)
 	{
-		doc->SetSelectedItem (name, TypeBone);
+		tree->Select_Part (name);
+	}
+	if (doc->GetSelectedItemType () == TypeUnknown || doc->GetSelectedItemName ().Compare_No_Case (name) != 0)
+	{
+		doc->SetSelectedItem (name, type);
 	}
 }
 

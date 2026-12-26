@@ -42,6 +42,16 @@ While an animation is on display, a bar under the viewport controls its playback
 * A narrow window drops the animation list first, then the speed, then the frame number.
 * View > Toolbars > Animation hides or shows the bar, and W3DView remembers the choice.
 
+## Selecting meshes in the viewport
+
+A click on a mesh of a model with a skeleton selects its row in the asset tree and draws an orange
+outline around it. A drag still turns the camera.
+
+* The outline is fainter where another mesh covers the selected one, and it also shows for a mesh selected in the tree.
+* A click on nothing takes the outline away. The row in the tree stays selected.
+* The click takes the nearest visible mesh. Headlight cones and additive meshes are taken only where no other mesh is behind them.
+* In bone mode a click takes a bone first, and the mesh where there is none. The whole mesh turns orange there.
+
 ## Bone mode
 
 The bone button on the toolbar, or **View > Bones > Bone Mode**, shows the skeleton as solid bones

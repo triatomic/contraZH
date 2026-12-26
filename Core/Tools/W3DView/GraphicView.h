@@ -295,7 +295,7 @@ protected:
         void                    Orbit_Camera (int deltaX, int deltaY, CW3DViewDoc *doc);
         void                    Apply_Camera_Transform (const Matrix3D &transform, CW3DViewDoc *doc);
         void                    Update_View_Cube_Snap (CW3DViewDoc *doc);
-        void                    Select_Bone_At (CPoint point);
+        void                    Select_Part_At (CPoint point);
 
         /////////////////////////////////////////////////
         //
