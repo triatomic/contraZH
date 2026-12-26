@@ -55,7 +55,7 @@
 #include "GameLogic/Module/BuffUpdate.h"
 #include "GameLogic/BuffSystem.h"
 #include "GameLogic/Object.h"
-#include "GameLogic/PartitionManager.h"
+#include "GameLogic/AreaBonus.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/ContainModule.h"
 
@@ -108,35 +108,6 @@ BuffUpdate::~BuffUpdate( void )
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-struct tempBuffData // This is used for iterator to apply buff to contained objects
-{
-	const BuffTemplate* m_template;
-	Object* m_sourceObj;
-	UnsignedInt m_duration;
-	KindOfMaskType m_requiredMask;
-	KindOfMaskType m_forbiddenMask;
-	Bool m_isAffectAirborne;
-	Bool m_requiresAllKindOfs;
-};
-void containIteratingDoBuff( Object *passenger, void *voidData)
-{
-	tempBuffData *data = (tempBuffData *)voidData;
-
-	bool match = FALSE;
-	if (!data->m_requiresAllKindOfs)
-		match = passenger->isAnyKindOf(data->m_requiredMask) && !passenger->isAnyKindOf(data->m_forbiddenMask);
-	else
-		match = passenger->isKindOfMulti(data->m_requiredMask, data->m_forbiddenMask);
-
-	if (match) {
-		if (data->m_isAffectAirborne || !passenger->isAirborneTarget()) {
-			passenger->applyBuff(data->m_template, data->m_duration, data->m_sourceObj);
-		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------------
-//-------------------------------------------------------------------------------------------------
 UpdateSleepTime BuffUpdate::update( void )
 {
 	DEBUG_LOG(("BuffUpdate::update 0"));
@@ -160,49 +131,17 @@ UpdateSleepTime BuffUpdate::update( void )
 	PartitionFilterSameMapStatus filterMapStatus(me);
 	PartitionFilterAlive filterAlive;
 
-	// Leaving this here commented out to show that I need to reach valid contents of invalid transports.
-	// So these checks are on an individual basis, not in the Partition query
-//	PartitionFilterAcceptByKindOf filterKindof(data->m_requiredAffectKindOf,data->m_forbiddenAffectKindOf);
-	PartitionFilter *filters[] = { &relationship, &filterAlive, &filterMapStatus, NULL };
-
-	// scan objects in our region
-	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( me->getPosition(),
-																																			data->m_buffRange,
-																																			FROM_CENTER_2D,
-																																			filters );
-
-
-	MemoryPoolObjectHolder hold( iter );
-	tempBuffData buffData;
-	buffData.m_template = buffTemp;
-	buffData.m_duration = data->m_buffDuration;
-	buffData.m_requiredMask = data->m_requiredAffectKindOf;
-	buffData.m_forbiddenMask = data->m_forbiddenAffectKindOf;
-	buffData.m_requiresAllKindOfs = data->m_requiresAllKindOfs;
-	buffData.m_isAffectAirborne = data->m_isAffectAirborne;
-	buffData.m_sourceObj = me; // TODO: Support for projectiles
-
-	
-	for( Object *currentObj = iter->first(); currentObj != NULL; currentObj = iter->next() )
+	AreaBonus::forEachInRange(me, data->m_buffRange, FROM_CENTER_2D, [&](Object *currentObj)
 	{
-		bool match = FALSE;
-		if (!data->m_requiresAllKindOfs)
-			match = currentObj->isAnyKindOf(data->m_requiredAffectKindOf) && !currentObj->isAnyKindOf(data->m_forbiddenAffectKindOf);
-		else
-			match = currentObj->isKindOfMulti(data->m_requiredAffectKindOf, data->m_forbiddenAffectKindOf);
-
-		if (match)
-		{
-			if (data->m_isAffectAirborne || !currentObj->isAirborneTarget()) {
-				currentObj->applyBuff(buffTemp, data->m_buffDuration, me);
-			}
-		}
-
-		if( currentObj->getContain() )
-		{
-			currentObj->getContain()->iterateContained(containIteratingDoBuff, &buffData, FALSE);
-		}
-	}
+		if (!relationship.allow(currentObj) || !static_cast<PartitionFilter &>(filterMapStatus).allow(currentObj) ||
+			!static_cast<PartitionFilter &>(filterAlive).allow(currentObj))
+			return;
+		const Bool match = data->m_requiresAllKindOfs
+			? currentObj->isKindOfMulti(data->m_requiredAffectKindOf, data->m_forbiddenAffectKindOf)
+			: currentObj->isAnyKindOf(data->m_requiredAffectKindOf) && !currentObj->isAnyKindOf(data->m_forbiddenAffectKindOf);
+		if (match && (data->m_isAffectAirborne || !AreaBonus::location(currentObj)->isAirborneTarget()))
+			currentObj->applyBuff(buffTemp, data->m_buffDuration, me);
+	});
 
 	return UPDATE_SLEEP(data->m_buffDelay); // Only need an internal timer if there are external hooks for wakning us up, or a second thing we can do
 }
