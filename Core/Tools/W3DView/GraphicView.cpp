@@ -1832,7 +1832,8 @@ CGraphicView::Select_Part_At (CPoint point)
 	}
 	if (name.IsEmpty ())
 	{
-		name = BoneView::Pick_Mesh (obj, *m_pCamera, point, rect.Width (), rect.Height ());
+		const bool both_sides = doc->GetBoneMode () || s_ShowBackfaceTint || ShaderClass::Is_Double_Sided_Forced ();
+		name = BoneView::Pick_Mesh (obj, *m_pCamera, point, rect.Width (), rect.Height (), both_sides);
 	}
 	if (name.IsEmpty ())
 	{

@@ -2324,6 +2324,39 @@ CDataTreeView::Is_Mesh_Reference (HTREEITEM hItem) const
 
 ////////////////////////////////////////////////////////////////////////////
 //
+//  Is_Part_Row
+//
+//  True for the rows that highlight a bone or a mesh of their object.
+//
+bool
+CDataTreeView::Is_Part_Row (HTREEITEM hitem) const
+{
+	AssetInfoClass *asset_info = (hitem != nullptr) ? (AssetInfoClass *)GetTreeCtrl ().GetItemData (hitem) : nullptr;
+	return asset_info != nullptr && (asset_info->Get_Type () == TypeBone || Is_Mesh_Sub_Object (hitem) || Is_Mesh_Reference (hitem));
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Get_Step_Start
+//
+//  The row that Prev and Next step from. A click in the viewport selects the
+//  row of a part, but stepping there still goes from object to object.
+//
+HTREEITEM
+CDataTreeView::Get_Step_Start ()
+{
+	HTREEITEM hselected = GetTreeCtrl ().GetSelectedItem ();
+	if (::GetFocus () != m_hWnd && Is_Part_Row (hselected))
+	{
+		return Get_Owner_Object (hselected);
+	}
+	return hselected;
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
 //  OnLButtonDown
 //
 // TheSuperHackers @feature Tria 18/04/2026 Intercept left-click on eye state icon to toggle
@@ -2430,6 +2463,14 @@ CDataTreeView::OnLButtonDown (UINT nFlags, CPoint point)
 	// Any non-Ctrl/Shift click clears the multi-select set and updates the anchor.
 	if (!(nFlags & MK_CONTROL) && !(nFlags & MK_SHIFT)) {
 		m_selectedMeshItems.Delete_All ();
+
+		// The tree reports no change for a click on the selected row, whose highlight the viewport may have cleared
+		CW3DViewDoc *pdoc = (CW3DViewDoc *)GetDocument ();
+		if ((uFlags & (TVHT_ONITEMLABEL | TVHT_ONITEMICON)) && hItem == GetTreeCtrl ().GetSelectedItem () && Is_Part_Row (hItem) &&
+			 pdoc != nullptr && pdoc->GetSelectedItemType () == TypeUnknown)
+		{
+			Display_Asset (hItem);
+		}
 	}
 
 	CTreeView::OnLButtonDown (nFlags, point);
@@ -3377,7 +3418,7 @@ CDataTreeView::Select_Next ()
 	//
 	//	Get the selected entry in the tree control
 	//
-	HTREEITEM hselected = GetTreeCtrl ().GetSelectedItem ();
+	HTREEITEM hselected = Get_Step_Start ();
 	if (hselected != nullptr) {
 
 		//
@@ -3401,7 +3442,7 @@ CDataTreeView::Select_Prev ()
 	//
 	//	Get the selected entry in the tree control
 	//
-	HTREEITEM hselected = GetTreeCtrl ().GetSelectedItem ();
+	HTREEITEM hselected = Get_Step_Start ();
 	if (hselected != nullptr) {
 
 		//

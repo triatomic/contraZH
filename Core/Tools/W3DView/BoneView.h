@@ -48,7 +48,8 @@ namespace BoneView
 	int Find_Pivot(RenderObjClass *obj, const char *name);
 
 	// The mesh under the point, without its "OBJECT." prefix, or an empty string. Coordinates are in pixels.
-	CString Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height);
+	// both_sides also takes the backs of one-sided meshes, for a view that draws them.
+	CString Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height, bool both_sides);
 
 	// Draws the contour of the visible mesh called name inside the render bracket, fainter where it is covered
 	void Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camera, int view_height, const char *name);

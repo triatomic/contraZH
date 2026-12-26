@@ -199,6 +199,8 @@ protected:
 		void					Free_Child_Models (HTREEITEM parent_item);
 		bool					Is_Mesh_Sub_Object (HTREEITEM hItem) const;
 		bool					Is_Mesh_Reference (HTREEITEM hItem) const;
+		bool					Is_Part_Row (HTREEITEM hitem) const;
+		HTREEITEM			Get_Step_Start ();
 		void					Set_Mesh_Visibility (HTREEITEM hItem, bool visible);
 		void					Set_Mesh_Visibility_Recursive (HTREEITEM hItem, bool visible);
 

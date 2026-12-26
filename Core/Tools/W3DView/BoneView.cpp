@@ -102,6 +102,7 @@ struct MeshPart
 	std::vector<WORD>			indices;
 	const char					*name;		// without the "OBJECT." prefix
 	bool							is_effect;
+	bool							two_sided;
 };
 
 const DWORD SOLID_FVF = D3DFVF_XYZ | D3DFVF_DIFFUSE;
@@ -168,6 +169,13 @@ bool Is_Effect_Mesh(MeshClass *mesh, MeshModelClass *model)
 	return model->Get_Polygon_Count() > 0 && model->Get_Shader(0, 0).Get_Dst_Blend_Func() == ShaderClass::DSTBLEND_ONE;
 }
 
+// Meshes that turn to the camera count as two-sided, because their faces are only turned as they are drawn
+bool Is_Two_Sided(MeshModelClass *model)
+{
+	return model->Get_Flag(MeshGeometryClass::ALIGNED) || model->Get_Flag(MeshGeometryClass::ORIENTED) ||
+		(model->Get_Polygon_Count() > 0 && model->Get_Shader(0, 0).Get_Cull_Mode() == ShaderClass::CULL_MODE_DISABLE);
+}
+
 // owner is the pivot the mesh hangs on, or -1 where the skeleton has none for it. parts may be null.
 void Collect_Mesh(MeshClass *mesh, int owner, bool own_skeleton, BoneLayout &layout, std::vector<MeshPart> *parts, const CameraClass *camera)
 {
@@ -229,6 +237,7 @@ void Collect_Mesh(MeshClass *mesh, int owner, bool own_skeleton, BoneLayout &lay
 	MeshPart &part = parts->back();
 	part.name = Short_Name(mesh->Get_Name());
 	part.is_effect = Is_Effect_Mesh(mesh, model);
+	part.two_sided = Is_Two_Sided(model);
 	part.vertices.resize(vertex_count);
 
 	// The texture is looked up by the normal as the camera sees it
@@ -829,15 +838,15 @@ float Distance_To_Segment(float px, float py, const Vector3 &a, const Vector3 &b
 	return hypotf(px - (a.X + dx * t), py - (a.Y + dy * t));
 }
 
-// Distance along the ray to the triangle, or -1. Either side of the triangle counts.
-float Ray_To_Triangle(const Vector3 &origin, const Vector3 &direction, const Vector3 &a, const Vector3 &b, const Vector3 &c)
+// Distance along the ray to the triangle, or -1. The back of a triangle counts only when two_sided is set.
+float Ray_To_Triangle(const Vector3 &origin, const Vector3 &direction, const Vector3 &a, const Vector3 &b, const Vector3 &c, bool two_sided)
 {
 	const Vector3 ab = b - a;
 	const Vector3 ac = c - a;
 	Vector3 p;
 	Vector3::Cross_Product(direction, ac, &p);
 	const float determinant = Vector3::Dot_Product(ab, p);
-	if (determinant == 0.0F)
+	if (determinant == 0.0F || (determinant < 0.0F && !two_sided))
 	{
 		return -1.0F;
 	}
@@ -867,7 +876,7 @@ struct MeshEdge
 {
 	int	from;
 	int	to;
-	bool	facing;
+	bool	on_left;		// the side its face lies on, as the camera sees the edge
 
 	bool operator<(const MeshEdge &that) const
 	{
@@ -908,7 +917,8 @@ void Weld_Vertices(const std::vector<MeshVertex> &vertices, std::vector<int> &we
 	}
 }
 
-// The contour runs where a face towards the camera meets one that is not, and along open edges
+// An edge is on the contour when the camera sees all of its faces on one side of it. The direction of the
+// faces does not matter, because fences and the like hold each face twice, once per side.
 void Add_Contour(const MeshPart &part, const CameraClass &camera, float width, std::vector<SolidVertex> &lines)
 {
 	if (part.indices.empty())
@@ -929,15 +939,14 @@ void Add_Contour(const MeshPart &part, const CameraClass &camera, float width, s
 		{
 			continue;
 		}
-		const Vector3 &a = part.vertices[corners[0]].position;
-		Vector3 normal;
-		Vector3::Cross_Product(part.vertices[corners[1]].position - a, part.vertices[corners[2]].position - a, &normal);
-		const bool facing = Vector3::Dot_Product(normal, eye - a) > 0.0F;
 		for (int side = 0; side < 3; side++)
 		{
-			const int from = corners[side];
-			const int to = corners[(side + 1) % 3];
-			const MeshEdge edge = { min(from, to), max(from, to), facing };
+			const int from = min(corners[side], corners[(side + 1) % 3]);
+			const int to = max(corners[side], corners[(side + 1) % 3]);
+			Vector3 left;
+			Vector3::Cross_Product(part.vertices[from].position - eye, part.vertices[to].position - eye, &left);
+			const bool on_left = Vector3::Dot_Product(left, part.vertices[corners[(side + 2) % 3]].position - eye) > 0.0F;
+			const MeshEdge edge = { from, to, on_left };
 			edges.push_back(edge);
 		}
 	}
@@ -947,15 +956,13 @@ void Add_Contour(const MeshPart &part, const CameraClass &camera, float width, s
 	for (size_t first = 0; first < edges.size(); )
 	{
 		size_t last = first;
-		bool front = false;
-		bool back = false;
+		bool one_side = true;
 		while (last < edges.size() && edges[last].from == edges[first].from && edges[last].to == edges[first].to)
 		{
-			front |= edges[last].facing;
-			back |= !edges[last].facing;
+			one_side &= (edges[last].on_left == edges[first].on_left);
 			last++;
 		}
-		if (last - first == 1 || (front && back))
+		if (one_side)
 		{
 			// A little nearer than the mesh, so that its own faces do not cut into the line
 			const Vector3 a = eye + (part.vertices[edges[first].from].position - eye) * 0.998F;
@@ -1141,7 +1148,7 @@ int BoneView::Pick(RenderObjClass *obj, const CameraClass &camera, POINT point, 
 }
 
 
-CString BoneView::Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height)
+CString BoneView::Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height, bool both_sides)
 {
 	if (obj == nullptr || view_width <= 0 || view_height <= 0)
 	{
@@ -1167,7 +1174,7 @@ CString BoneView::Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POIN
 		for (size_t i = 0; i + 2 < part.indices.size(); i += 3)
 		{
 			const float distance = Ray_To_Triangle(eye, direction, part.vertices[part.indices[i]].position,
-				part.vertices[part.indices[i + 1]].position, part.vertices[part.indices[i + 2]].position);
+				part.vertices[part.indices[i + 1]].position, part.vertices[part.indices[i + 2]].position, both_sides || part.two_sided);
 			if (distance > 0.0F && distance < best_distance[tier])
 			{
 				best[tier] = part.name;
