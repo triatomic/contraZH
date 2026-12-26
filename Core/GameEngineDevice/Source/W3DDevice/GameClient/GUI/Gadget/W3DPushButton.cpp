@@ -122,6 +122,25 @@ void W3DGadgetPushButtonFreeDisplayStrings( void )
 	}
 }
 
+// heightScaledFontSize =======================================================
+/** A point size that follows the screen height like the buttons do, so text keeps the same
+	* share of its cameo at every resolution. A shortcut button's height differs between control
+	* bars, so its text follows the button instead. */
+//=============================================================================
+static Int heightScaledFontSize( GameWindow *window, Int pointSize )
+{
+	Real scale = TheDisplay->getHeight() / (Real)DEFAULT_DISPLAY_HEIGHT;
+	if( BitIsSet( window->winGetStatus(), WIN_STATUS_SHORTCUT_BUTTON ) )
+	{
+		// Control Bar Pro's button is 60 pixels tall at 1080 lines
+		const Real referenceHeight = 60.0f * DEFAULT_DISPLAY_HEIGHT / 1080.0f;
+		ICoord2D size;
+		window->winGetSize( &size.x, &size.y );
+		scale = size.y / referenceHeight;
+	}
+	return max( 1, REAL_TO_INT( pointSize * scale + 0.5f ) );
+}
+
 // drawTextPlate ==============================================================
 /** A translucent plate one pixel larger than the text it sits behind. */
 //=============================================================================
@@ -365,10 +384,8 @@ static void drawButtonHotKeyOverlay( GameWindow *window, Int ownCorner )
 			return;
 	}
 
-	Int pointSize = 10;
-	if( TheGlobalLanguageData )
-		pointSize = TheGlobalLanguageData->adjustFontSize( pointSize );
-	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), pointSize, TRUE );
+	// small enough that the plate clears a power count at the bottom left
+	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), heightScaledFontSize( window, 9 ), TRUE );
 
 	drawButtonCornerLetter( window, corner, font, TheGlobalData->m_keyboardOverlayBackdrop,
 		TheGlobalData->m_keyboardOverlayBackdropColor, TheGlobalData->m_keyboardOverlayColor );
@@ -480,8 +497,13 @@ static void drawButtonText( GameWindow *window, WinInstanceData *instData )
 	}
 
 	// set our font to that of our parent if not the same
-	if( text->getFont() != window->winGetFont() )
-		text->setFont( window->winGetFont() );
+	GameFont *font = window->winGetFont();
+	if( font && BitIsSet( window->winGetStatus(), WIN_STATUS_SHORTCUT_BUTTON ) )
+	{
+		font = TheFontLibrary->getFont( font->nameString, heightScaledFontSize( window, 12 ), font->bold );
+	}
+	if( text->getFont() != font )
+		text->setFont( font );
 
 	// get text size
 	text->getSize( &width, &height );
@@ -504,6 +526,12 @@ static void drawButtonText( GameWindow *window, WinInstanceData *instData )
 		textPos.x = origin.x + 2;
 #endif
 		textPos.y = origin.y + 0;
+
+		// the hotkey letter takes the top left, and a tucked side power button shows only its left half
+		if( TheGlobalData && TheGlobalData->m_keyboardOverlayEnabled )
+		{
+			textPos.y = origin.y + size.y - height;
+		}
 	}
 	else
 	{

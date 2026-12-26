@@ -190,6 +190,8 @@ Draws each cameo's hotkey letter on the cameo.
 
 Shows the hotkey actually registered, so a dropped duplicate is not advertised.
 
+While the overlay is on, the count of ready powers on a special power shortcut button sits at the bottom left, clear of the letter. Both follow the height of that button, and the letters on other buttons follow the screen height.
+
 ## Grid hotkeys
 
 Keys each cameo by **its slot in the command bar** instead of its ampersand letter, so keys stay put.
