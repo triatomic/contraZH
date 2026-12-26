@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Resolve targeted world clicks at the press position
+
+A left press over a valid attack, boarding, repair, healing, collection, salvage or targeted ability creates the normal world click at that position. Releasing over another target cannot issue a second order. Selection drags, ordinary ground movement, rally placement and alternate-mouse context orders keep their existing handling.
