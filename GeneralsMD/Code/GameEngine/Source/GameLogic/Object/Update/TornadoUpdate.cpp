@@ -659,8 +659,8 @@ void TornadoUpdate::holdVictim( Object *obj, const HoldParams &p, Real liftHeigh
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Let go. Physics clears the stun and fall flags by itself on landing and awards the falling
-	* damage, which only counts a steep enough descent - hence scrubbing the horizontal speed. */
+/** Let go. The victim flies on with the speed it has, and physics clears the stun and fall flags
+	* by itself on landing and awards the falling damage. */
 //-------------------------------------------------------------------------------------------------
 void TornadoUpdate::releaseVictim( Object *obj, UnsignedInt flags )
 {
@@ -685,9 +685,24 @@ void TornadoUpdate::releaseVictim( Object *obj, UnsignedInt flags )
 	}
 	physics->setPitchRate( 0.0f );
 	physics->setRollRate( 0.0f );
-	physics->setYawRate( 0.0f );
 	physics->clearAcceleration();
-	physics->scrubVelocity2D( 0.0f );
+	if( obj->getContainedBy() != nullptr || obj->isDisabledByType( DISABLED_HELD ) )
+	{
+		// Something else carries it now, and it would keep our speed until it is let out.
+		physics->setYawRate( 0.0f );
+		physics->scrubVelocity2D( 0.0f );
+	}
+	else if( obj->isKindOf( KINDOF_AIRCRAFT ) )
+	{
+		// The stun lasts while the victim moves fast, and would keep aircraft from catching themselves.
+		physics->setStunned( FALSE );
+		obj->clearModelConditionState( MODELCONDITION_STUNNED_FLAILING );
+	}
+	else
+	{
+		physics->setFallDamageAtAnyAngle( TRUE );
+	}
+
 	Real releaseSpeed = getTornadoUpdateModuleData()->m_releaseSpeed * getMassScale( physics->getMass() );
 	if( releaseSpeed > 0.0f )
 	{
