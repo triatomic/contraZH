@@ -631,6 +631,10 @@ void W3DGadgetPushButtonDraw( GameWindow *window, WinInstanceData *instData )
 
 		if( pData->drawClock )
 		{
+#ifdef RTS_ZEROHOUR
+			TheDisplay->drawSmoothRectClock(origin.x, origin.y, size.x, size.y,
+				pData->percentClock, pData->colorClock, pData->drawClock == INVERSE_CLOCK);
+#else
 			if( pData->drawClock == NORMAL_CLOCK )
 			{
 				TheDisplay->drawRectClock(origin.x, origin.y, size.x, size.y, pData->percentClock,pData->colorClock);
@@ -639,6 +643,7 @@ void W3DGadgetPushButtonDraw( GameWindow *window, WinInstanceData *instData )
 			{
 				TheDisplay->drawRemainingRectClock( origin.x, origin.y, size.x, size.y, pData->percentClock,pData->colorClock );
 			}
+#endif
 			pData->drawClock = NO_CLOCK;
 			window->winSetUserData(pData);
 		}
@@ -920,6 +925,10 @@ void W3DGadgetPushButtonImageDrawOne( GameWindow *window,
 
 		if( pData->drawClock )
 		{
+#ifdef RTS_ZEROHOUR
+			TheDisplay->drawSmoothRectClock(start.x, start.y, size.x, size.y,
+				pData->percentClock, pData->colorClock, pData->drawClock == INVERSE_CLOCK);
+#else
 			if( pData->drawClock == NORMAL_CLOCK )
 			{
 				TheDisplay->drawRectClock(start.x, start.y, size.x, size.y, pData->percentClock,pData->colorClock);
@@ -928,6 +937,7 @@ void W3DGadgetPushButtonImageDrawOne( GameWindow *window,
 			{
 				TheDisplay->drawRemainingRectClock( start.x, start.y, size.x, size.y, pData->percentClock,pData->colorClock );
 			}
+#endif
 			pData->drawClock = NO_CLOCK;
 			window->winSetUserData(pData);
 		}
@@ -1231,6 +1241,10 @@ void W3DGadgetPushButtonImageDrawThree(GameWindow *window, WinInstanceData *inst
 
 		if( pData->drawClock )
 		{
+#ifdef RTS_ZEROHOUR
+			TheDisplay->drawSmoothRectClock(start.x, start.y, size.x, size.y,
+				pData->percentClock, pData->colorClock, pData->drawClock == INVERSE_CLOCK);
+#else
 			if( pData->drawClock == NORMAL_CLOCK )
 			{
 				TheDisplay->drawRectClock(start.x, start.y, size.x, size.y, pData->percentClock,pData->colorClock);
@@ -1239,6 +1253,7 @@ void W3DGadgetPushButtonImageDrawThree(GameWindow *window, WinInstanceData *inst
 			{
 				TheDisplay->drawRemainingRectClock( start.x, start.y, size.x, size.y, pData->percentClock,pData->colorClock );
 			}
+#endif
 			pData->drawClock = NO_CLOCK;
 			window->winSetUserData(pData);
 		}

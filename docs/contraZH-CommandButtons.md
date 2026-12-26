@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Draw a smooth clockwise countdown across command portraits
+
+Use a continuous angular sector with a softened moving edge for Zero Hour countdowns, including rectangular production portraits. Carry fractional progress through the button drawing API. Zero and complete states cover exactly their intended area.
