@@ -1115,7 +1115,7 @@ Bool WeaponSet::canFireSyncedWeapon(WeaponSlotType wslot, const Object* source, 
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victim, WeaponChoiceCriteria criteria, CommandSourceType cmdSource)
+Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victim, WeaponChoiceCriteria criteria, CommandSourceType cmdSource, UnsignedInt readyTurretSlots)
 {
 	/*
 		1) The first criteria is weapon fitness.  If the object has two weapons that can fire concurrently,
@@ -1186,6 +1186,12 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 
 		Weapon* weapon = m_weapons[i];
 		if (weapon == nullptr || !weapon->hasRequiredTransportOccupants(obj))
+		{
+			continue;
+		}
+
+		if (readyTurretSlots && (!(readyTurretSlots & (1u << i)) || weapon->getStatus() != READY_TO_FIRE ||
+			!weapon->isWithinAttackRange(obj, victim)))
 		{
 			continue;
 		}
@@ -1300,7 +1306,7 @@ Bool WeaponSet::chooseBestWeaponForTarget(const Object* obj, const Object* victi
 		m_curWeapon = currentDecisionBackup;
 		found = TRUE;
 	}
-	else
+	else if (!readyTurretSlots)
 	{
 		// No weapon at all was found, so we go back to primary.
 		m_curWeapon = PRIMARY_WEAPON;

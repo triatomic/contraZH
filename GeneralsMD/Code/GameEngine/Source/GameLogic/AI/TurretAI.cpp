@@ -690,6 +690,14 @@ Real TurretAI::getTurretSweepSpeedModifierForWeaponSlot( WeaponSlotType slot ) c
 void TurretAI::notifyFired()
 {
 	m_didFire = true;
+	if (m_targetWasSetByIdleMood && m_target == TARGET_OBJECT && m_data->m_turretWeaponSlots)
+	{
+		Object *target = m_turretStateMachine->getGoalObject();
+		if (target && !target->isEffectivelyDead())
+		{
+			getOwner()->chooseBestWeaponForTarget(target, PREFER_MOST_DAMAGE, CMD_FROM_AI, m_data->m_turretWeaponSlots);
+		}
+	}
 }
 
 //----------------------------------------------------------------------------------------------------------
