@@ -565,6 +565,11 @@ StateReturnType SupplyTruckWantsToPickUpOrDeliverBoxesState::update()
 			return STATE_SUCCESS;
 		}
 	}
+	const WorkerAIInterface *worker = ownerAI->getWorkerAIInterface();
+	if (worker && (worker->getSupplyWorksite() || (numBoxes > 0 && worker->getSupplyHome())))
+	{
+		return STATE_SLEEP(LOGICFRAMES_PER_SECOND / 4);
+	}
 	return STATE_FAILURE;// we aren't going to wait right here, we will go back to base and wait for
 	// wanting to succeed some place safe.
 }

@@ -39,6 +39,7 @@
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SupplyCenterProductionExitUpdate.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
+#include "GameLogic/Module/WorkerAIUpdate.h"
 #include "GameLogic/Object.h"
 //#include "GameLogic/PartitionManager.h"
 
@@ -121,6 +122,10 @@ void SupplyCenterProductionExitUpdate::exitObjectViaDoor( Object *newObj, ExitDo
 		AIUpdateInterface  *ai = newObj->getAIUpdateInterface();
 		if( ai )
 		{
+			if (WorkerAIInterface *worker = ai->getWorkerAIInterface())
+			{
+				worker->assignSupplyHome(creationObject);
+			}
 			ai->aiFollowExitProductionPath( &exitPath, creationObject, CMD_FROM_AI );
 
 			// Here is the special bit for this exit style, force wanting on SupplyTruck types
