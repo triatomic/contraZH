@@ -6755,6 +6755,12 @@ void InGameUI::postWindowDraw()
 	}
 #endif
 
+	if (TheControlBar)
+	{
+		TheControlBar->updateLocalPortraitTooltip();
+		TheControlBar->drawLocalTooltipAboveHUD();
+	}
+
 	Int hudOffsetX = 0;
 	Int hudOffsetY = 0;
 

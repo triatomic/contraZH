@@ -85,6 +85,7 @@ public:
 
 	virtual void setFont( GameFont *font );		///< set a font for display
 	virtual GameFont *getFont();				///< return font in string
+	virtual void setLineSpacing( Int spacing ) {}
 	virtual void setWordWrap( Int wordWrap ) = 0;	///< Set the width that we want to start wrapping text
 	virtual void setWordWrapCentered( Bool isCentered ) = 0; ///< If this is set to true, the text on a new line is centered
 	virtual void draw( Int x, Int y, Color color, Color dropColor ) = 0;  ///< render text
