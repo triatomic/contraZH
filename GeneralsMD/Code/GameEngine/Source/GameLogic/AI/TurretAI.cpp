@@ -44,6 +44,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/TurretAI.h"
+#include "Common/Player.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/WeaponSet.h"
 
@@ -1120,6 +1121,20 @@ UnsignedInt TurretAI::friend_getNextIdleMoodTargetFrame() const
 }
 
 //----------------------------------------------------------------------------------------------------------
+// TheSuperHackers @feature A turret may track a visible target outside range without issuing a chassis order.
+static Bool canPreAimAt(Object *unit, Object *enemy)
+{
+    if (!enemy || enemy->isEffectivelyDead() || unit->getRelationship(enemy) != ENEMIES)
+    {
+        return FALSE;
+    }
+    PartitionFilterFreeOfFog visible(unit->getControllingPlayer()->getPlayerIndex());
+    PartitionFilterStealthedAndUndetected detected(unit, FALSE);
+    const Real sight = MAX(unit->getVisionRange(), unit->getShroudClearingRange());
+    return static_cast<PartitionFilter &>(visible).allow(enemy) && static_cast<PartitionFilter &>(detected).allow(enemy) &&
+        ThePartitionManager->getDistanceSquared(unit, enemy, FROM_BOUNDINGSPHERE_2D) <= sight * sight;
+}
+
 void TurretAI::friend_checkForIdleMoodTarget()
 {
 	Object* obj = getOwner();
@@ -1132,7 +1147,19 @@ void TurretAI::friend_checkForIdleMoodTarget()
 		return;
 
 	// If we're supposed to attack based on mood, etc, then we will do so.
-	Object* enemy = ai->getNextMoodTarget( true, true, this );
+	const Bool scanForTracking = ai->usesRangeAcquisition() && !ai->isAttacking() &&
+        TheGameLogic->getFrame() >= ai->getNextMoodCheckTime();
+    Object* enemy = ai->getNextMoodTarget( true, true, this );
+    if (!enemy && scanForTracking)
+    {
+        const Real sight = MAX(obj->getVisionRange(), obj->getShroudClearingRange());
+        enemy = TheAI->findClosestEnemy(obj, sight, AI::CAN_ATTACK | AI::UNFOGGED | AI::ATTACK_BUILDINGS,
+            ai->getAttackInfo(), nullptr, nullptr, this);
+        if (!canPreAimAt(obj, enemy))
+        {
+            enemy = nullptr;
+        }
+    }
 	if (enemy)
 	{
 		setTurretTargetObject(enemy, FALSE);
@@ -1273,9 +1300,21 @@ StateReturnType TurretAIAimTurretState::update()
 				ableToAttackTarget = result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING;
 			}
 
-			nothingInRange = !turret->friend_isAnyWeaponInRangeOf(enemy);
+            nothingInRange = !enemy || !turret->friend_isAnyWeaponInRangeOf(enemy);
+            const Bool tracking = turret->friend_getTargetWasSetByIdleMood() && ai->usesRangeAcquisition();
+            const Bool visible = tracking && canPreAimAt(obj, enemy);
+            if (tracking && nothingInRange && TheGameLogic->getFrame() >= ai->getNextMoodCheckTime())
+            {
+                Object *closer = ai->getNextMoodTarget(TRUE, TRUE, turret);
+                if (closer && closer != enemy && turret->friend_isAnyWeaponInRangeOf(closer))
+                {
+                    obj->chooseBestWeaponForTarget(closer, PREFER_MOST_DAMAGE, CMD_FROM_AI);
+                    turret->setTurretTargetObject(closer, FALSE);
+                    return STATE_CONTINUE;
+                }
+            }
 			if (enemy == nullptr || !ableToAttackTarget ||
-					(!isPrimaryEnemy && nothingInRange) ||
+					(tracking && !visible) || (!isPrimaryEnemy && nothingInRange && !visible) ||
 					enemy->getTeam() != turret->friend_getVictimInitialTeam()
 			)
 			{
