@@ -42,6 +42,15 @@ class SelectionTranslator : public GameMessageTranslator
 	friend Bool killThemKillThemAllWrapper( Drawable *draw, void *userData );
 private:
 
+#ifdef RTS_ZEROHOUR
+    Int m_quickAttackKey = -1;
+    Bool m_steeringAttack = FALSE;
+    UnsignedInt m_lastAttackSteer = 0;
+    Coord3D m_lastAttackPoint = {};
+    DrawableList m_quickAttackSelection;
+    Bool quickAttackPoint(Coord3D &point) const;
+    void updateQuickAttack();
+#endif
 	Bool m_leftMouseButtonIsDown;
 	Bool m_dragSelecting;
 	Bool m_displayedMaxWarning;	// did we already display a warning about selecting too many units?
@@ -67,6 +76,10 @@ public:
 	//added for fix to the drag selection when entering control bar
 	//changes the mode of drag selecting to it's opposite
 	void setDragSelecting(Bool dragSelect);
+#ifdef RTS_ZEROHOUR
+    Bool beginQuickAttack(Int key, Bool queued);
+    Bool consumeQuickAttackRelease(Int key);
+#endif
 	void setLeftMouseButton(Bool state);
 #if RTS_ZEROHOUR
 	void setDragSelectBlocked(Bool blocked); ///< drag-to-face owns the left button: end and don't start a selection box
