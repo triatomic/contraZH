@@ -375,7 +375,7 @@ static void drawButtonHotKeyOverlay( GameWindow *window, Int ownCorner )
 	}
 
 	// small enough that the plate clears a power count at the bottom left
-	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), heightScaledFontSize( 7 ), TRUE );
+	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), heightScaledFontSize( 9 ), TRUE );
 
 	drawButtonCornerLetter( window, corner, font, TheGlobalData->m_keyboardOverlayBackdrop,
 		TheGlobalData->m_keyboardOverlayBackdropColor, TheGlobalData->m_keyboardOverlayColor );
