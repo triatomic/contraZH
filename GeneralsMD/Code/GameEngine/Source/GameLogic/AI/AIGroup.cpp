@@ -61,6 +61,7 @@
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
+#include "GameLogic/Module/SpecialAbilityUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/Module/SupplyTruckAIUpdate.h"
 #include "GameLogic/Module/SpecialPowerUpdateModule.h"
@@ -3737,6 +3738,27 @@ void AIGroup::groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const C
 	const SpecialPowerTemplate *spTemplate = TheSpecialPowerStore->findSpecialPowerTemplateByID(specialPowerID);
 	Bool isMovingSpecial = spTemplate ? spTemplate->getSpecialPowerType() == SPECIAL_JUMPJET : false;
 
+    std::vector<PathfindSlotRequest> slots;
+    if (spTemplate && !isMovingSpecial && m_memberList.size() > 1 && BitIsSet(commandOptions, NEED_TARGET_POS))
+    {
+        for (std::list<Object *>::const_iterator it = m_memberList.begin(); it != m_memberList.end(); ++it)
+        {
+            Object *unit = *it;
+            SpecialPowerModuleInterface *mod = unit->getSpecialPowerModule(spTemplate);
+            SpecialAbilityUpdate *ability = unit->findSpecialAbilityUpdate(spTemplate->getSpecialPowerType());
+            if (mod && mod->isReady() && ability && ability->usesGroundPlacementSlots(spTemplate) &&
+                unit->getAIUpdateInterface() && TheActionManager->canDoSpecialPowerAtLocation(
+                    unit, location, CMD_FROM_PLAYER, spTemplate, objectInWay, commandOptions))
+            {
+                addSlotRequest(slots, unit, location);
+            }
+        }
+        if (slots.size() > 1)
+        {
+            TheAI->pathfinder()->assignGroupSlots(slots, location, &fCenter);
+        }
+    }
+
 	if (isMovingSpecial)
 		commandOptions |= FORMATION_LAUNCH;
 
@@ -3771,11 +3793,6 @@ void AIGroup::groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const C
 				// Validity/range is still checked against the shared click point.
 				if (TheActionManager->canDoSpecialPowerAtLocation(object, location, CMD_FROM_PLAYER, spTemplate, objectInWay, commandOptions))
 				{
-					if (!isWaypoint)
-					{
-						TheCommandSequence->clearObjectCommand(object);
-					}
-
 					Coord3D unitLoc = *location;
 					UnsignedInt opts = commandOptions;
 
@@ -3786,12 +3803,37 @@ void AIGroup::groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const C
 						computeIndividualDestination(&unitLoc, location, object, &fCenter, isFormation);
 					}
 
+					UnsignedInt unitNode = cmdNode;
+                    if (slots.size() > 1)
+                    {
+                        SpecialAbilityUpdate *ability = object->findSpecialAbilityUpdate(spTemplate->getSpecialPowerType());
+                        if (ability && ability->usesGroundPlacementSlots(spTemplate))
+                        {
+                            if (!mod->isReady() || !takeAssignedSlot(slots, object, &unitLoc))
+                            {
+                                continue;
+                            }
+                            unitLoc.z = TheTerrainLogic->getLayerHeight(unitLoc.x, unitLoc.y, TheTerrainLogic->getLayerForDestination(&unitLoc));
+                            if (!TheActionManager->canDoSpecialPowerAtLocation(object, &unitLoc, CMD_FROM_PLAYER, spTemplate, objectInWay, commandOptions))
+                            {
+                                continue;
+                            }
+                            // TheSuperHackers @feature A queued placement owns its actual destination, also after loading a save.
+                            unitNode = TheCommandSequence->newDoSpecialAtLocCommand(CommandSequence::COMMAND_DO_SPECIAL_POWER_AT_POSITION,
+                                specialPowerID, &unitLoc, angle, objectInWay, opts);
+                        }
+                    }
+					if (!isWaypoint)
+					{
+						TheCommandSequence->clearObjectCommand(object);
+					}
+
 					if (!TheCommandSequence->hasAnyCommand(object))
 					{
 						if (isMovingSpecial)
 							TheCommandSequence->includeUnitInTypicalMovingCommand(cmdNode, object, unitLoc);
 						else
-							TheCommandSequence->includeUnitInCommand(cmdNode, object);
+							TheCommandSequence->includeUnitInCommand(unitNode, object);
 						TheCommandSequence->prepareCommandForVerification(object);
 
 						mod->doSpecialPowerAtLocation(&unitLoc, angle, opts);
@@ -3806,8 +3848,12 @@ void AIGroup::groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const C
 						if (isMovingSpecial)
 							TheCommandSequence->includeUnitInTypicalMovingCommand(cmdNode, object, unitLoc);
 						else
-							TheCommandSequence->includeUnitInCommand(cmdNode, object);
+							TheCommandSequence->includeUnitInCommand(unitNode, object);
 					}
+                    if (unitNode != cmdNode)
+                    {
+                        TheCommandSequence->cleanUpEmptyCommand(unitNode);
+                    }
 				}
 			}
 		}

@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Place persistent ground traps at separate group destinations
+
+Several ready units placing short-range persistent ground objects choose separate reachable slots around the click. Each assigned point is checked with the native ability targeting rules and carried through queued commands. Jump-jet formations, individually aimed abilities and powers attached to bones retain their normal placement.
