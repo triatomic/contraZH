@@ -5424,14 +5424,15 @@ Bool W3DModelDraw::clientOnly_getModelNameAndCenter(AsciiString* name, Coord3D* 
 //-------------------------------------------------------------------------------------------------
 static Bool exportAssetFile(const char* name, const AsciiString& folder)
 {
-	AsciiString path;
-	path.format("%s\\%s", folder.str(), name);
+	// The names come from the model file, so one with a path could point outside the folder.
+	if (strpbrk(name, "\\/:") != nullptr)
+	{
+		return false;
+	}
 
 	file_auto_ptr source(_TheFileFactory, name);
 	if (!source->Is_Available() || !source->Open(FileClass::READ))
 	{
-		// An older copy would hide a texture that now has the other extension.
-		DeleteFile(path.str());
 		return false;
 	}
 
@@ -5443,6 +5444,8 @@ static Bool exportAssetFile(const char* name, const AsciiString& folder)
 		return false;
 	}
 
+	AsciiString path;
+	path.format("%s\\%s", folder.str(), name);
 	FILE* file = fopen(path.str(), "wb");
 	if (file == nullptr)
 	{
@@ -5490,13 +5493,15 @@ Bool W3DModelDraw::clientOnly_exportModelFiles(const AsciiString& folder, AsciiS
 			files.insert(name);
 		}
 	}
+
+	AsciiString modelFile = m_curState->m_modelName;
+	modelFile.concat(".w3d");
+	files.erase(modelFile);
 	for (std::set<AsciiString>::const_iterator it = files.begin(); it != files.end(); ++it)
 	{
 		exportAssetFile(it->str(), folder);
 	}
 
-	AsciiString modelFile = m_curState->m_modelName;
-	modelFile.concat(".w3d");
 	modelPath->format("%s\\%s", folder.str(), modelFile.str());
 	return exportAssetFile(modelFile.str(), folder);
 }

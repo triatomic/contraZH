@@ -144,9 +144,10 @@ production speed need a positive number.
 * The Time of day and Weather lists start on the map's own values, and the next map load restores them.
 * Weather changes models and snowfall only. Terrain textures, trees and props keep the look the map
 loaded with, and Normal also hides the snowfall the map itself defines.
-* `Open in W3DView` starts the `W3DViewZH.exe` in the folder of the game exe, and the game keeps running. It copies
-the model, its skeleton and its textures to `ContraW3DView` in the Windows temp folder, out of the `.big` archives too.
-Changes saved in W3DView go to that copy.
+* `Open in W3DView` starts the `W3DViewZH.exe` in the folder of the game exe, or `W3DViewZH_x64.exe` when that is the
+only one there, and the game keeps running. It copies the model, its skeleton and its textures out of the loose files and
+`.big` archives to a new folder under `%TEMP%\ContraW3DView` on each click. Changes saved in W3DView go to that copy, and
+the game never deletes these folders.
 * An object with several W3D draw modules opens the model of the first module that shows one. The model has no house
 color and leaves out its animations.
 * Saved games do not keep the Time of day and Weather cheats. Loading one puts back the map's

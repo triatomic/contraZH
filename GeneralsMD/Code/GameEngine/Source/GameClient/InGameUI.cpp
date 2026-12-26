@@ -2060,6 +2060,10 @@ void openSelectedModelInViewer()
 	viewer.format("%s\\W3DViewZH.exe", gameFolder);
 	if (GetFileAttributes(viewer.str()) == INVALID_FILE_ATTRIBUTES)
 	{
+		viewer.format("%s\\W3DViewZH_x64.exe", gameFolder);
+	}
+	if (GetFileAttributes(viewer.str()) == INVALID_FILE_ATTRIBUTES)
+	{
 		TheInGameUI->message(UnicodeString(L"W3DViewZH.exe is not in the game folder."));
 		return;
 	}
@@ -2068,6 +2072,10 @@ void openSelectedModelInViewer()
 	GetTempPath(ARRAY_SIZE(tempFolder), tempFolder);
 	AsciiString folder;
 	folder.format("%sContraW3DView", tempFolder);
+	CreateDirectory(folder.str(), nullptr);
+
+	// Each click gets its own folder, so it leaves copies that were edited in W3DView alone.
+	folder.format("%sContraW3DView\\%u", tempFolder, GetTickCount());
 	CreateDirectory(folder.str(), nullptr);
 
 	AsciiString modelPath;
@@ -2079,7 +2087,8 @@ void openSelectedModelInViewer()
 	}
 	if (!exported)
 	{
-		TheInGameUI->message(UnicodeString(L"The selected object has no W3D model to open."));
+		RemoveDirectory(folder.str());
+		TheInGameUI->message(UnicodeString(L"Could not export a W3D model for the selected object."));
 		return;
 	}
 
