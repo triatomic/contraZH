@@ -103,6 +103,7 @@ New radius cursor types were added, usable in `RadiusCursorType =` fields (Weapo
 * `JUMPJET` - used for Jumpjet-related abilities
 * `ATTACK_DAMAGE_AREA2`, `ATTACK_DAMAGE_AREA3`, `ATTACK_DAMAGE_AREA4` - extra tiers alongside the vanilla `ATTACK_DAMAGE_AREA`, for weapons/powers that need more than one distinctly-styled damage-area cursor.
 * `NEUTRON_BOMB`, `RIFT_GENERATOR` - superweapon target cursors.
+* `ATTACK_SECONDARY_DAMAGE_AREA`, `ATTACK_DAMAGE_AREA_BOTH` - sized from the weapon, see [Damage radius cursors](contraZH-CommandButtons.md#damage-radius-cursors).
 
 ## Locomotor Sets
 

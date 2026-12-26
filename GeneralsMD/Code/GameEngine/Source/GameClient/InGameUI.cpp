@@ -1248,6 +1248,11 @@ void InGameUI::parseRadiusCursorType(INI* ini, void*, void* store, const void*)
 
 const RadiusDecalTemplate* InGameUI::getRadiusCursorTemplate(RadiusCursorType type) const
 {
+	// The outer circle; setRadiusCursor adds the inner one
+	if (type == RADIUSCURSOR_ATTACK_DAMAGE_AREA_BOTH)
+	{
+		type = RADIUSCURSOR_ATTACK_SECONDARY_DAMAGE_AREA;
+	}
 	if (type > RADIUSCURSOR_NONE && type < RADIUSCURSOR_COUNT)
 	{
 		return &m_radiusCursors[type];
@@ -3202,6 +3207,7 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 		return;
 
 	m_curRadiusCursor.clear();
+	m_curRadiusCursorInner.clear();
 	m_curRcType = RADIUSCURSOR_NONE;
 	m_curRcRadiusOverride = -1.0f;
 
@@ -3236,6 +3242,7 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 		return;
 
 	Real radius = 0.0f;
+	Real innerRadius = 0.0f;
 	const Weapon* w = nullptr;
 	switch (cursorType)
 	{
@@ -3245,6 +3252,20 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 		case RADIUSCURSOR_ATTACK_DAMAGE_AREA:
 			w = obj->getWeaponInWeaponSlot(weaponSlot);
 			radius = w ? w->getPrimaryDamageRadius(obj) : 0.0f;
+			break;
+		case RADIUSCURSOR_ATTACK_SECONDARY_DAMAGE_AREA:
+			w = obj->getWeaponInWeaponSlot(weaponSlot);
+			radius = w ? w->getSecondaryDamageRadius(obj) : 0.0f;
+			// Many weapons only have a primary radius
+			if (w && radius <= 0.0f)
+			{
+				radius = w->getPrimaryDamageRadius(obj);
+			}
+			break;
+		case RADIUSCURSOR_ATTACK_DAMAGE_AREA_BOTH:
+			w = obj->getWeaponInWeaponSlot(weaponSlot);
+			radius = w ? w->getSecondaryDamageRadius(obj) : 0.0f;
+			innerRadius = w ? w->getPrimaryDamageRadius(obj) : 0.0f;
 			break;
 		case RADIUSCURSOR_ATTACK_SCATTER_AREA:
 			w = obj->getWeaponInWeaponSlot(weaponSlot);
@@ -3295,7 +3316,7 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 	if (radiusOverride >= 0.0f)
 		radius = radiusOverride;
 
-	if (radius <= 0.0f)
+	if (radius <= 0.0f && innerRadius <= 0.0f)
 		return;
 
 	Coord3D pos = { 0, 0, 0 };	// will be updated right away
@@ -3305,6 +3326,7 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 		return;
 	}
 	decal->createRadiusDecal(pos, radius, controller, m_curRadiusCursor);
+	m_radiusCursors[RADIUSCURSOR_ATTACK_DAMAGE_AREA].createRadiusDecal(pos, innerRadius, controller, m_curRadiusCursorInner);
 	m_curRcType = cursorType;
 	m_curRcRadiusOverride = radiusOverride;
 
@@ -3316,24 +3338,30 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 //-------------------------------------------------------------------------------------------------
 void InGameUI::handleRadiusCursor()
 {
-	if (!m_curRadiusCursor.isEmpty())
+	if (!m_curRadiusCursor.isEmpty() || !m_curRadiusCursorInner.isEmpty())
 	{
     // TheSuperHackers @feature While a cast is queued waiting on its cooldown, pin the decal
     // to the spot it will land on, so the player can see what is pending.
     if ( hasQueuedQuickCast() )
     {
       m_curRadiusCursor.setOpacity( 0.5f );
+      m_curRadiusCursorInner.setOpacity( 0.5f );
       m_curRadiusCursor.setPosition( m_queuedCastWorldPos );
+      m_curRadiusCursorInner.setPosition( m_queuedCastWorldPos );
     }
     else if ( m_quickCastHintTimer > 0 )
     {
       m_curRadiusCursor.setOpacity( m_quickCastHintTimer * 0.1f );
+      m_curRadiusCursorInner.setOpacity( m_quickCastHintTimer * 0.1f );
       m_curRadiusCursor.setPosition( m_quickCastHintPosition );
+      m_curRadiusCursorInner.setPosition( m_quickCastHintPosition );
     }
     else if ( TheGlobalData->m_doubleClickAttackMove && m_duringDoubleClickAttackMoveGuardHintTimer > 0 )
     {
       m_curRadiusCursor.setOpacity( m_duringDoubleClickAttackMoveGuardHintTimer * 0.1f );
+      m_curRadiusCursorInner.setOpacity( m_duringDoubleClickAttackMoveGuardHintTimer * 0.1f );
   		m_curRadiusCursor.setPosition( m_duringDoubleClickAttackMoveGuardHintStashedPosition );	//world space position of center of decal
+  		m_curRadiusCursorInner.setPosition( m_duringDoubleClickAttackMoveGuardHintStashedPosition );
 
     }
     else
@@ -3364,7 +3392,9 @@ void InGameUI::handleRadiusCursor()
 				if( m_pendingGUICommand )
 					clampToSpecialPowerTargetArea( m_pendingGUICommand, pos );
 				m_curRadiusCursor.setPosition(pos);	//world space position of center of decal
+				m_curRadiusCursorInner.setPosition(pos);
 				m_curRadiusCursor.update();
+				m_curRadiusCursorInner.update();
 			}
     }
 

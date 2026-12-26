@@ -4418,6 +4418,14 @@ Real Weapon::getPrimaryDamageRadius(const Object *source) const
 }
 
 //-------------------------------------------------------------------------------------------------
+Real Weapon::getSecondaryDamageRadius(const Object *source) const
+{
+	WeaponBonus bonus;
+	computeBonus(source, 0, bonus);
+	return m_template->getSecondaryDamageRadius(bonus);
+}
+
+//-------------------------------------------------------------------------------------------------
 Bool Weapon::isDamageWeapon() const
 {
 	//These damage types are special attacks that don't do damage directly, even

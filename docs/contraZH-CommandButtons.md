@@ -331,3 +331,37 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+## Damage radius cursors
+
+These `RadiusCursorType` values take their size from the weapon in the button's `WeaponSlot`,
+including the unit's radius bonuses.
+
+| Type | Shows |
+| --- | --- |
+| `ATTACK_DAMAGE_AREA` | `PrimaryDamageRadius` |
+| `ATTACK_SECONDARY_DAMAGE_AREA` | `SecondaryDamageRadius`, or `PrimaryDamageRadius` if the weapon has no secondary radius |
+| `ATTACK_DAMAGE_AREA_BOTH` | Both radii, each with its own texture |
+
+`ATTACK_DAMAGE_AREA_BOTH` has no block of its own. It draws the `ATTACK_DAMAGE_AREA` decal at the
+primary radius and the `ATTACK_SECONDARY_DAMAGE_AREA` decal at the secondary radius, so define both
+in `InGameUI.ini`. A radius of 0 is not drawn.
+
+```ini
+InGameUI
+  RadiusCursor ATTACK_DAMAGE_AREA
+    Texture = SCCDemolish
+    Style = SHADOW_ALPHA_DECAL
+    Color = R:255 G:0 B:0 A:255
+  End
+
+  RadiusCursor ATTACK_SECONDARY_DAMAGE_AREA
+    Texture = SCCGuard_Generic
+    Style = SHADOW_ALPHA_DECAL
+    Color = R:255 G:156 B:0 A:255
+  End
+End
+```
+
+`TargetDecalRadius` on the button replaces the size of a cursor. For `ATTACK_DAMAGE_AREA_BOTH` it
+replaces only the secondary radius.

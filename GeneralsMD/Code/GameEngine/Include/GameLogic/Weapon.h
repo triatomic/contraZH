@@ -853,6 +853,7 @@ public:
 	Int getClipReloadTime(const Object *source) const;
 
 	Real getPrimaryDamageRadius(const Object *source) const;
+	Real getSecondaryDamageRadius(const Object *source) const;
 
 	Int getPreAttackDelay( const Object *source, const Object *victim ) const;
 

@@ -183,6 +183,9 @@ enum RadiusCursorType CPP_11(: Int)
 	RADIUSCURSOR_NEUTRON_BOMB,
 	RADIUSCURSOR_RIFT_GENERATOR,
 
+	RADIUSCURSOR_ATTACK_SECONDARY_DAMAGE_AREA,
+	RADIUSCURSOR_ATTACK_DAMAGE_AREA_BOTH,
+
 	RADIUSCURSOR_COUNT
 };
 
@@ -291,6 +294,9 @@ static const char *const TheRadiusCursorNames[] =
 
 	"NEUTRON_BOMB",
 	"RIFT_GENERATOR",
+
+	"ATTACK_SECONDARY_DAMAGE_AREA",
+	"ATTACK_DAMAGE_AREA_BOTH",
 
 	nullptr
 };
@@ -1450,6 +1456,7 @@ protected:
 	std::map<Int, RadiusDecalTemplate> m_customRadiusCursors;
 	RadiusDecalTemplate					m_radiusCursors[RADIUSCURSOR_COUNT];
 	RadiusDecal									m_curRadiusCursor;
+	RadiusDecal									m_curRadiusCursorInner;				///< primary radius of ATTACK_DAMAGE_AREA_BOTH, empty for other types
 	RadiusCursorType						m_curRcType;
 	Real										m_curRcRadiusOverride;					///< last radius override applied to m_curRadiusCursor (-1 = SpecialPower default); guards phase rebuilds
 
