@@ -295,6 +295,7 @@ protected:
         void                    Orbit_Camera (int deltaX, int deltaY, CW3DViewDoc *doc);
         void                    Apply_Camera_Transform (const Matrix3D &transform, CW3DViewDoc *doc);
         void                    Update_View_Cube_Snap (CW3DViewDoc *doc);
+        void                    Select_Bone_At (CPoint point);
 
         /////////////////////////////////////////////////
         //
@@ -330,6 +331,7 @@ protected:
 		  OBJECT_ROTATION		m_LightRotation;
         CAMERA_ROTATION		m_allowedCameraRotation;
         bool					m_InvertCameraY;
+        CPoint					m_ClickPoint;	// where the left button went down
         ViewCubeClass			m_ViewCube;
 
         // Ground plane (Ground menu); height defaults to the displayed object's

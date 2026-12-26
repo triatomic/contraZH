@@ -360,6 +360,8 @@ private:
 	// TheSuperHackers @feature Tria 18/04/2026 Toggle bone overlay rendering.
 	bool						m_bShowBones;
 	bool						m_bShowBonePivots;
+	bool						m_bBoneMode;
+	int						m_boneLook;			// BoneView::Look
 	// TheSuperHackers @feature Tria 18/04/2026 Configurable bone diamond size.
 	float						m_fBoneDiamondSize;
 	// TheSuperHackers @feature Tria 22/04/2026 Toggle sub-object/bone name labels in viewport.
@@ -374,6 +376,10 @@ public:
 	void						SetShowBones (bool b) { m_bShowBones = b; }
 	bool						GetShowBonePivots (void) const { return m_bShowBonePivots; }
 	void						SetShowBonePivots (bool b) { m_bShowBonePivots = b; }
+	bool						GetBoneMode (void) const { return m_bBoneMode; }
+	void						SetBoneMode (bool b) { m_bBoneMode = b; }
+	int						GetBoneLook (void) const { return m_boneLook; }
+	void						SetBoneLook (int look) { m_boneLook = look; }
 	float						GetBoneDiamondSize (void) const { return m_fBoneDiamondSize; }
 	void						SetBoneDiamondSize (float f) { m_fBoneDiamondSize = f; }
 	bool						GetShowSubObjNames (void) const { return m_bShowSubObjNames; }

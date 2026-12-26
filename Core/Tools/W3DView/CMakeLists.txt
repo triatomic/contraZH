@@ -32,6 +32,8 @@ set(W3DVIEW_SRC
     "BackgroundObjectDialog.h"
     "BoneMgrDialog.cpp"
     "BoneMgrDialog.h"
+    "BoneView.cpp"
+    "BoneView.h"
     "CameraDistanceDialog.cpp"
     "CameraDistanceDialog.h"
     "CameraSettingsDialog.cpp"

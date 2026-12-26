@@ -113,6 +113,8 @@ const D3DRENDERSTATETYPE RENDER_STATES[] =
 	D3DRS_FOGENABLE,
 	D3DRS_ALPHATESTENABLE,
 	D3DRS_FILLMODE,
+	D3DRS_ZFUNC,
+	D3DRS_COLORWRITEENABLE,
 };
 
 const DWORD RENDER_VALUES[] =
@@ -127,6 +129,8 @@ const DWORD RENDER_VALUES[] =
 	FALSE,
 	FALSE,
 	D3DFILL_SOLID,
+	D3DCMP_LESSEQUAL,
+	0x0F,
 };
 
 const D3DTEXTURESTAGESTATETYPE STAGE_STATES[] =
@@ -139,20 +143,12 @@ const D3DTEXTURESTAGESTATETYPE STAGE_STATES[] =
 	D3DTSS_ALPHAARG2,
 };
 
-const int RENDER_STATE_COUNT = sizeof(RENDER_STATES) / sizeof(RENDER_STATES[0]);
-const int STAGE_STATE_COUNT = sizeof(STAGE_STATES) / sizeof(STAGE_STATES[0]);
+const int RENDER_STATE_COUNT = OverlayStates::RENDER_STATE_COUNT;
+const int STAGE_STATE_COUNT = OverlayStates::STAGE_STATE_COUNT;
+static_assert(sizeof(RENDER_STATES) / sizeof(RENDER_STATES[0]) == RENDER_STATE_COUNT, "one saved value per render state");
+static_assert(sizeof(STAGE_STATES) / sizeof(STAGE_STATES[0]) == STAGE_STATE_COUNT, "one saved value per stage state");
 
-// The device states the wrapper's cache does not put back by itself
-struct OverlayStates
-{
-	DWORD					render[RENDER_STATE_COUNT];
-	DWORD					stage[STAGE_STATE_COUNT];
-	DWORD					min_filter;
-	DWORD					mag_filter;
-	DWORD					mip_filter;
-	DWORD					fvf;
-	IDirect3DBaseTexture8	*texture;
-};
+}	// namespace
 
 void Begin_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 {
@@ -201,7 +197,6 @@ void Begin_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 	Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
 }
 
-// Vertex colour alone, or vertex colour with the texture's alpha as coverage
 void Set_Overlay_Texture(IDirect3DDevice8 *dev, IDirect3DTexture8 *texture)
 {
 	Renderer::Bind_Texture_Raw(0, texture);
@@ -239,6 +234,9 @@ void End_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 
 	Renderer::Invalidate_Cached_Render_States();
 }
+
+namespace
+{
 
 // White pixels whose alpha is the glyph coverage
 bool Rasterize_Text(int width, int height, const char *const *text, const RECT *rects, int count,
@@ -309,7 +307,8 @@ bool Rasterize_Text(int width, int height, const char *const *text, const RECT *
 	return true;
 }
 
-// Made per frame, so nothing has to survive a device reset
+}	// namespace
+
 IDirect3DTexture8 *Create_Overlay_Texture(IDirect3DDevice8 *dev, int width, int height, const DWORD *pixels)
 {
 	IDirect3DTexture8 *texture = nullptr;
@@ -334,6 +333,9 @@ IDirect3DTexture8 *Create_Overlay_Texture(IDirect3DDevice8 *dev, int width, int 
 	texture->UnlockRect(0);
 	return texture;
 }
+
+namespace
+{
 
 void Set_Vertex(OverlayVertex &vertex, float x, float y, DWORD color, float u, float v)
 {

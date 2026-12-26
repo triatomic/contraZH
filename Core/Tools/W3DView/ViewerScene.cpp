@@ -124,6 +124,10 @@ ViewerSceneClass::Visibility_Check (CameraClass *camera)
 			robj->Set_Visible(!camera->Cull_Sphere(robj->Get_Bounding_Sphere()));
 		}
 
+		if (robj == m_SkippedObject) {
+			robj->Set_Visible(false);
+		}
+
 		int lod_level = robj->Get_LOD_Level ();
 
 		// Prepare visible objects for LOD:

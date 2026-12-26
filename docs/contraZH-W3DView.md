@@ -42,6 +42,26 @@ While an animation is on display, a bar under the viewport controls its playback
 * A narrow window drops the animation list first, then the speed, then the frame number.
 * View > Toolbars > Animation hides or shows the bar, and W3DView remembers the choice.
 
+## Bone mode
+
+The bone button on the toolbar, or **View > Bones > Bone Mode**, shows the skeleton as solid bones
+and joints inside an x-ray of the mesh. **View > Bones** holds three looks, and picking one also turns
+the mode on.
+
+| Look | Bones | Mesh |
+|---|---|---|
+| Max Bones, See-Through Mesh | Tapered bones with a joint ball at each pivot, as in 3ds Max | Grey glass |
+| Biped Blocks, X-Ray Mesh | Blocks in blue for the left side, green for the right and gold for the rest | Glows at its edges |
+| Sticks, Wireframe Mesh | Thin sticks with the X, Y and Z axes of each bone in red, green and blue | Wireframe |
+
+* A click on a bone or a joint in the viewport selects it, and so does its row in the asset tree. The bone turns white and shows its name and axes, and the part of the mesh that follows it turns orange.
+* W3D files hold pivots without lengths. A bone runs to the child pivot that continues it, and the head and the hands end where their skin does.
+* A pivot that no bone reaches hangs on a dashed line. A pink box marks a pivot without a mesh, such as a smoke or muzzle position.
+* The colours of the sides follow names with a separate `L` or `R`, such as `BIP01 L THIGH`.
+* Bone Size scales the bones. Medium fits them to the model.
+* Headlight cones and additive meshes are left out, because they would cover the bones.
+* The mode works while an animation plays, and W3DView remembers it and the look.
+
 ## Editing several meshes at once
 
 The mesh button at the top of the Material Viewer opens the mesh list, where more than one mesh can

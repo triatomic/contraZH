@@ -22,6 +22,8 @@
 #include "StdAfx.h"
 #include "W3DView.h"
 #include "GraphicView.h"
+#include "BoneView.h"
+#include "DataTreeView.h"
 #include "WW3D2/ww3d.h"
 #include "Globals.h"
 #include "W3DViewDoc.h"
@@ -307,6 +309,36 @@ struct BoneVertex
 	DWORD color;
 };
 
+// The size menu's Medium entry stands for bones scaled to the model
+static float Get_Bone_Mode_Size (CW3DViewDoc *doc)
+{
+	return doc->GetBoneDiamondSize () / 0.15f;
+}
+
+static bool Is_Bone_Mode_Shown (CW3DViewDoc *doc)
+{
+	return doc->GetBoneMode () && BoneView::Can_Show (doc->GetDisplayedObject ());
+}
+
+static int Get_Selected_Pivot (CW3DViewDoc *doc)
+{
+	const ASSET_TYPE type = doc->GetSelectedItemType ();
+	if (type != TypeBone && type != TypeMesh)
+	{
+		return -1;
+	}
+	return BoneView::Find_Pivot (doc->GetDisplayedObject (), doc->GetSelectedItemName ());
+}
+
+static void Render_Bone_Mode (CGraphicView *view, CW3DViewDoc *doc, CameraClass *camera)
+{
+	CRect rect;
+	view->GetClientRect (&rect);
+	camera->Apply ();
+	BoneView::Render (doc->GetDisplayedObject (), *camera, rect.Height (), (BoneView::Look)doc->GetBoneLook (),
+		Get_Bone_Mode_Size (doc), Get_Selected_Pivot (doc));
+}
+
 static void Render_Bone_Overlays (CW3DViewDoc *doc)
 {
 	if (doc == nullptr || !doc->GetShowBones ())
@@ -440,6 +472,18 @@ static void Render_Selected_Item_Overlay (CGraphicView *view, CW3DViewDoc *doc, 
 	RenderObjClass *robj = doc->GetDisplayedObject ();
 	if (robj == nullptr)
 		return;
+
+	// Bone mode highlights the bone itself, so only the name is left to draw
+	if (Is_Bone_Mode_Shown (doc)) {
+		int pivot = Get_Selected_Pivot (doc);
+		if (pivot >= 0) {
+			NameLabel boneLabel;
+			boneLabel.name     = robj->Get_Bone_Name (pivot);
+			boneLabel.worldPos = robj->Get_Bone_Transform (pivot).Get_Translation ();
+			Render_Name_Labels (view, camera, &boneLabel, 1, 0xFFFFFFFF);
+			return;
+		}
+	}
 
 	// Resolve the transform for the selected item
 	Matrix3D tm;
@@ -1357,6 +1401,8 @@ CGraphicView::RepaintView
 			// Wait for all previous rendering to complete before starting benchmark.
 			DWORD profile_time = ::Get_CPU_Clock (pt_high);
 
+			bool bone_mode = Is_Bone_Mode_Shown (doc);
+			doc->GetScene ()->Set_Skipped_Object (bone_mode ? doc->GetDisplayedObject () : nullptr);
 			WW3D::Render (doc->GetScene (), m_pCamera.Peek(), FALSE, FALSE);
 
 			// TheSuperHackers @feature Tria Second pass: tint the normally-culled back
@@ -1367,7 +1413,14 @@ CGraphicView::RepaintView
 			milliseconds = (::Get_CPU_Clock (pt_high) - profile_time) / 1000;
 
 			// TheSuperHackers @feature Tria 18/04/2026 Render bone overlays after main scene.
-			Render_Bone_Overlays (doc);
+			if (bone_mode)
+			{
+				Render_Bone_Mode (this, doc, m_pCamera.Peek ());
+			}
+			else
+			{
+				Render_Bone_Overlays (doc);
+			}
 
 			//
 			// Render the cursor
@@ -1670,6 +1723,7 @@ CGraphicView::OnLButtonDown
 	// Mouse button is down
 	m_bMouseDown = TRUE;
 	m_lastPoint = point;
+	m_ClickPoint = point;
 
 	if (m_bRMouseDown) {
 		::SetCursor (::LoadCursor (::AfxGetResourceHandle (), MAKEINTRESOURCE (IDC_CURSOR_GRAB)));
@@ -1704,12 +1758,19 @@ CGraphicView::OnLButtonUp
 	}
 
     // Mouse button is up
+    BOOL was_down = m_bMouseDown;
     m_bMouseDown = FALSE;
 
     if (!m_bRMouseDown && !m_bMMouseDown)
     {
         ::ClipCursor (nullptr);
         ReleaseCapture ();
+
+        // A click that did not orbit selects the bone under it
+        if (was_down && abs (point.x - m_ClickPoint.x) <= 2 && abs (point.y - m_ClickPoint.y) <= 2)
+        {
+            Select_Bone_At (point);
+        }
     }
 
     if (m_bRMouseDown == TRUE)
@@ -1726,6 +1787,40 @@ CGraphicView::OnLButtonUp
 	// Allow the base class to process this message
     CView::OnLButtonUp (nFlags, point);
 }
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Select_Bone_At
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CGraphicView::Select_Bone_At (CPoint point)
+{
+	CW3DViewDoc *doc = (CW3DViewDoc *)GetDocument ();
+	if (doc == nullptr || m_pCamera == nullptr || !Is_Bone_Mode_Shown (doc))
+	{
+		return;
+	}
+
+	CRect rect;
+	GetClientRect (&rect);
+	RenderObjClass *obj = doc->GetDisplayedObject ();
+	int pivot = BoneView::Pick (obj, *m_pCamera, point, rect.Width (), rect.Height (), Get_Bone_Mode_Size (doc));
+	if (pivot < 0)
+	{
+		return;
+	}
+
+	// The tree's filter can leave a bone without a row
+	const char *name = obj->Get_Bone_Name (pivot);
+	CDataTreeView *tree = doc->GetDataTreeView ();
+	if (tree == nullptr || !tree->Select_Pivot (name))
+	{
+		doc->SetSelectedItem (name, TypeBone);
+	}
+}
+
 
 float minZoomAdjust = 0.0F;
 Vector3 sphereCenter;

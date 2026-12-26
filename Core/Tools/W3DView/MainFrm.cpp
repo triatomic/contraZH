@@ -348,6 +348,10 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(IDM_RELOAD_ASSETS, OnReloadAssets)
 	ON_UPDATE_COMMAND_UI(IDM_RELOAD_ASSETS, OnUpdateReloadAssets)
 	// TheSuperHackers @feature Tria 18/04/2026 Bones submenu in View menu.
+	ON_COMMAND(IDM_BONE_MODE, OnBoneMode)
+	ON_UPDATE_COMMAND_UI(IDM_BONE_MODE, OnUpdateBoneMode)
+	ON_COMMAND_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnBoneLook)
+	ON_UPDATE_COMMAND_UI_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnUpdateBoneLook)
 	ON_COMMAND(IDM_SHOW_BONE_PIVOTS, OnShowBonePivots)
 	ON_UPDATE_COMMAND_UI(IDM_SHOW_BONE_PIVOTS, OnUpdateShowBonePivots)
 	ON_COMMAND(IDM_BONE_SIZE_TINY, OnBoneSizeTiny)
@@ -506,10 +510,10 @@ CMainFrame::OnCreate (LPCREATESTRUCT lpCreateStruct)
 	{
 		m_toolbarImgLight = m_wndToolBar.GetToolBarCtrl().GetImageList();
 
-		// 17 buttons * 16px wide, 15px tall, palette index 15 as the transparency
+		// 18 buttons * 16px wide, 15px tall, palette index 15 as the transparency
 		// mask color (matches the convention used by CToolBar::LoadToolBar).
 		// A 4-bit list would snap the strip's own palette colours to the VGA ones.
-		m_toolbarImgDark.Create (16, 15, ILC_COLOR24 | ILC_MASK, 17, 0);
+		m_toolbarImgDark.Create (16, 15, ILC_COLOR24 | ILC_MASK, 18, 0);
 		HBITMAP hbm = ::LoadBitmap (::AfxGetResourceHandle (),
 			MAKEINTRESOURCE (IDR_MAINFRAME_DM));
 		if (hbm) {
@@ -5251,6 +5255,43 @@ CMainFrame::OnEditAnimatedSoundsOptions ()
 //////////////////////////////////////////////////////////////////////////
 
 static const float s_BoneSizes[] = { 0.05f, 0.10f, 0.15f, 0.30f, 0.60f };
+
+static void SetBoneMode(CW3DViewDoc *doc, bool enable)
+{
+	doc->SetBoneMode(enable);
+	::AfxGetApp()->WriteProfileInt("Config", "BoneMode", enable ? 1 : 0);
+}
+
+void CMainFrame::OnBoneMode()
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	if (doc != nullptr) {
+		SetBoneMode(doc, !doc->GetBoneMode());
+	}
+}
+
+void CMainFrame::OnUpdateBoneMode(CCmdUI *pCmdUI)
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	pCmdUI->SetCheck(doc != nullptr && doc->GetBoneMode());
+}
+
+// Picking a look also turns the mode on
+void CMainFrame::OnBoneLook(UINT id)
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	if (doc != nullptr) {
+		doc->SetBoneLook(id - IDM_BONE_LOOK_MAX);
+		::AfxGetApp()->WriteProfileInt("Config", "BoneLook", doc->GetBoneLook());
+		SetBoneMode(doc, true);
+	}
+}
+
+void CMainFrame::OnUpdateBoneLook(CCmdUI *pCmdUI)
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	pCmdUI->SetRadio(doc != nullptr && doc->GetBoneLook() == (int)(pCmdUI->m_nID - IDM_BONE_LOOK_MAX));
+}
 
 void CMainFrame::OnShowBonePivots()
 {

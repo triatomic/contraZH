@@ -27,6 +27,30 @@
 
 class RenderObjClass;
 
+// The device states the wrapper's cache does not put back by itself
+struct OverlayStates
+{
+	enum { RENDER_STATE_COUNT = 12, STAGE_STATE_COUNT = 6 };
+
+	DWORD					render[RENDER_STATE_COUNT];
+	DWORD					stage[STAGE_STATE_COUNT];
+	DWORD					min_filter;
+	DWORD					mag_filter;
+	DWORD					mip_filter;
+	DWORD					fvf;
+	IDirect3DBaseTexture8	*texture;
+};
+
+// Sets up alpha blended drawing without depth, for vertices in pixels. End_Overlay puts the states back.
+void Begin_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved);
+void End_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved);
+
+// Vertex colour alone, or vertex colour with the texture's alpha as coverage
+void Set_Overlay_Texture(IDirect3DDevice8 *dev, IDirect3DTexture8 *texture);
+
+// Made per frame, so nothing has to survive a device reset. The caller releases it.
+IDirect3DTexture8 *Create_Overlay_Texture(IDirect3DDevice8 *dev, int width, int height, const DWORD *pixels);
+
 // D3D9 moved the filter states to the sampler and split the FVF from the vertex shader
 #define VIEW_GET_FILTER(dev, state, out)		(dev)->GetSamplerState (0, D3DSAMP_##state, out)
 #define VIEW_SET_FILTER(dev, state, value)	(dev)->SetSamplerState (0, D3DSAMP_##state, value)

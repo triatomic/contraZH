@@ -443,6 +443,48 @@ CDataTreeView::Select_Animation (LPCTSTR name)
 
 ////////////////////////////////////////////////////////////////////////////
 //
+//  Select_Pivot
+//
+//  Bare pivots are listed under Skeleton, and those with a mesh under Meshes.
+//
+bool
+CDataTreeView::Select_Pivot (LPCTSTR name)
+{
+	CTreeCtrl &tree = GetTreeCtrl ();
+	HTREEITEM hselected = tree.GetSelectedItem ();
+	HTREEITEM hobject = (hselected != nullptr) ? Get_Owner_Object (hselected) : nullptr;
+	if (hobject == nullptr || !Is_Owner_Shown (hselected))
+	{
+		return false;
+	}
+
+	std::vector<HTREEITEM> pending;
+	pending.push_back (Find_Folder (hobject, FOLDER_SKELETON));
+	pending.push_back (Find_Folder (hobject, FOLDER_MESHES));
+	while (!pending.empty ())
+	{
+		HTREEITEM hparent = pending.back ();
+		pending.pop_back ();
+		if (hparent == nullptr)
+		{
+			continue;
+		}
+
+		for (HTREEITEM hchild = tree.GetChildItem (hparent); hchild != nullptr; hchild = tree.GetNextSiblingItem (hchild))
+		{
+			if (tree.GetItemText (hchild).CompareNoCase (name) == 0)
+			{
+				return tree.SelectItem (hchild) != FALSE;
+			}
+			pending.push_back (hchild);
+		}
+	}
+	return false;
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
 //  Add_Folder
 //
 HTREEITEM

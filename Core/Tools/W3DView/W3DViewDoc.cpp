@@ -23,6 +23,7 @@
 
 #include "W3DView.h"
 #include "W3DViewDoc.h"
+#include "BoneView.h"
 #include "W3DDarkMode.h"
 #include "WWLib/ffactory.h"
 #include "Globals.h"
@@ -126,6 +127,8 @@ CW3DViewDoc::CW3DViewDoc ()
 		m_bCompress_channel_Q(false),
 		m_bShowBones(false),
 		m_bShowBonePivots(true),
+		m_bBoneMode(false),
+		m_boneLook(0),
 		m_fBoneDiamondSize(0.15f),
 		m_bShowSubObjNames(false),
 		m_bShowBoneNames(false),
@@ -138,6 +141,12 @@ CW3DViewDoc::CW3DViewDoc ()
 	// TheSuperHackers @feature Tria 18/04/2026 Load bone display settings from registry.
 	m_bShowBones = theApp.GetProfileInt ("Config", "ShowBones", 0) != 0;
 	m_bShowBonePivots = theApp.GetProfileInt ("Config", "ShowBonePivots", 1) != 0;
+	m_bBoneMode = theApp.GetProfileInt ("Config", "BoneMode", 0) != 0;
+	m_boneLook = theApp.GetProfileInt ("Config", "BoneLook", BoneView::LOOK_MAX_BONES);
+	if (m_boneLook < 0 || m_boneLook >= BoneView::LOOK_COUNT)
+	{
+		m_boneLook = BoneView::LOOK_MAX_BONES;
+	}
 	m_bShowSubObjNames = theApp.GetProfileInt ("Config", "ShowSubObjNames", 0) != 0;
 	m_bShowBoneNames = theApp.GetProfileInt ("Config", "ShowBoneNames", 0) != 0;
 	int boneSizeIndex = theApp.GetProfileInt ("Config", "BoneDiamondSize", 2);

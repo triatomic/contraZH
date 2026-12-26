@@ -167,6 +167,7 @@ BEGIN
     BUTTON      IDM_SHADER_ALPHA_BLEND
     BUTTON      IDM_SHADER_ALPHA_BLEND_TEST
     BUTTON      IDM_SHADER_DOUBLE_SIDED
+    BUTTON      IDM_BONE_MODE
     SEPARATOR
     BUTTON      ID_APP_ABOUT
 END
@@ -295,8 +296,14 @@ BEGIN
         MENUITEM "Show Sub-objects and Bones",  IDM_SHOW_BONES_AND_SUBOBJECTS
         POPUP "&Bones"
         BEGIN
+            MENUITEM "&Bone Mode",                  IDM_BONE_MODE
+            MENUITEM SEPARATOR
+            MENUITEM "&Max Bones, See-Through Mesh", IDM_BONE_LOOK_MAX
+            MENUITEM "B&iped Blocks, X-Ray Mesh",   IDM_BONE_LOOK_BIPED
+            MENUITEM "&Sticks, Wireframe Mesh",     IDM_BONE_LOOK_STICKS
+            MENUITEM SEPARATOR
             MENUITEM "Show Bone Pivots",            IDM_SHOW_BONE_PIVOTS
-            POPUP "Diamond Size"
+            POPUP "Bone Size"
             BEGIN
                 MENUITEM "Tiny",                        IDM_BONE_SIZE_TINY
                 MENUITEM "Small",                       IDM_BONE_SIZE_SMALL
@@ -3062,6 +3069,10 @@ BEGIN
     IDM_EDIT_SOUND_OBJECT   "Edit the currently displayed sound object.\nEdit Sound Object"
     IDM_EXPORT_SOUND_OBJ    "Export Sound Object\nExport Sound Object"
     IDM_WIREFRAME_MODE      "Toggle wireframe rendering mode.\nWireframe Mode"
+    IDM_BONE_MODE           "Shows the skeleton as bones and joints inside an x-ray of the mesh.\nBone Mode"
+    IDM_BONE_LOOK_MAX       "Bone mode draws tapered bones inside a see-through mesh."
+    IDM_BONE_LOOK_BIPED     "Bone mode draws blocks coloured by side inside a glowing mesh."
+    IDM_BONE_LOOK_STICKS    "Bone mode draws sticks and axes inside a wireframe mesh."
     IDM_BACKGROUND_FOG      "Toggles fog on and off.\nFog"
     IDM_SCALE_EMITTER       "Scale the current emitter.\nScale Emitter"
     IDM_TOGGLE_SORTING      "Turns polygon sorting on/off. This has performance and visual impact."

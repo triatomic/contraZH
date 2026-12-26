@@ -167,6 +167,8 @@ protected:
 		// Selects, and so plays, an animation listed for the selected object. False when it is not
 		// listed there or is selected already.
 		bool					Select_Animation (LPCTSTR name);
+		// Selects the row of a pivot of the displayed object. False when no row shows it.
+		bool					Select_Pivot (LPCTSTR name);
 		HTREEITEM			FindChildItem (HTREEITEM hParentItem, RenderObjClass *prender_obj);
 		// Searches every asset root (Hierarchies, Meshes, LODs, etc.) for an item
 		// whose AssetInfo name matches. Used by Reload-Assets restore in MainFrm.cpp.

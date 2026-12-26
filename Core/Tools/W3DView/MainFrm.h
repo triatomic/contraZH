@@ -297,6 +297,10 @@ protected:
 	// TheSuperHackers @feature Tria 18/04/2026 Batch drag-drop through async loader with status bar.
 	afx_msg void OnDropFiles(HDROP hDropInfo);
 	// TheSuperHackers @feature Tria 18/04/2026 Bones submenu in View menu.
+	afx_msg void OnBoneMode();
+	afx_msg void OnUpdateBoneMode(CCmdUI* pCmdUI);
+	afx_msg void OnBoneLook(UINT id);
+	afx_msg void OnUpdateBoneLook(CCmdUI* pCmdUI);
 	afx_msg void OnShowBonePivots();
 	afx_msg void OnUpdateShowBonePivots(CCmdUI* pCmdUI);
 	afx_msg void OnBoneSizeTiny();

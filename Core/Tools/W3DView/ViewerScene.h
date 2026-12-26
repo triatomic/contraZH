@@ -54,7 +54,8 @@ class ViewerSceneClass : public SimpleSceneClass
 		//	Public constructors/destructors
 		//
 		ViewerSceneClass ()
-			: m_AllowLODSwitching (false)		{ }
+			: m_AllowLODSwitching (false),
+			  m_SkippedObject (nullptr)			{ }
 
 		virtual ~ViewerSceneClass () override		{ }
 
@@ -76,6 +77,9 @@ class ViewerSceneClass : public SimpleSceneClass
 		//
 		virtual void				Allow_LOD_Switching (bool onoff)			{ m_AllowLODSwitching = onoff; }
 		virtual bool				Are_LODs_Switching ()					{ return m_AllowLODSwitching; }
+
+		// Leaves one object out of the scene render, because the view draws it by itself
+		void							Set_Skipped_Object (const RenderObjClass *obj)	{ m_SkippedObject = obj; }
 
 		//
 		// General methods
@@ -101,6 +105,7 @@ class ViewerSceneClass : public SimpleSceneClass
 		//	Private member data
 		//
 		bool							m_AllowLODSwitching;
+		const RenderObjClass *	m_SkippedObject;	// only compared, never dereferenced
 		RefRenderObjListClass	LineUpList;
 		RefRenderObjListClass	LightList;
 };
