@@ -182,7 +182,7 @@ Draws each cameo's hotkey letter on the cameo.
 * `KeyboardOverlayRed = 255` - (Letter colour, 0-255 per channel.)
 * `KeyboardOverlayGreen = 255`
 * `KeyboardOverlayBlue = 255`
-* `KeyboardOverlayBackdrop = Yes` - (Draw a translucent plate behind the letter.)
+* `KeyboardOverlayBackdrop = Yes` - (Draw a translucent plate behind the letter, fitted to it with a 1 pixel margin.)
 * `KeyboardOverlayBackdropRed = 0` - (Backdrop colour, 0-255 per channel.)
 * `KeyboardOverlayBackdropGreen = 0`
 * `KeyboardOverlayBackdropBlue = 0`

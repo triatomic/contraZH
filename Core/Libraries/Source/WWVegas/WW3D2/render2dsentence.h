@@ -106,6 +106,7 @@ public:
 	int	Get_Char_Height()			{ return CharHeight; }
 	int	Get_Char_Width( WCHAR ch );
 	int	Get_Char_Spacing( WCHAR ch );
+	bool	Get_Char_Ink( WCHAR ch, RectClass & ink );
 
 	int Get_Extra_Overlap() {return PixelOverlap;}
 
