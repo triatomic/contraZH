@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Board allied tunnels with a short right click on a worker
+
+In classic mouse mode a short right click on an allied tunnel sends only the selected eligible workers inside. The normal left-click repair command retains priority on a damaged tunnel. Camera drags and canceling an armed command keep their existing handling. Simulation rechecks owner, relationship, worker type and tunnel capacity. Multiplayer peers need the same engine version.
