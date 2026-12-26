@@ -696,6 +696,7 @@ void TornadoUpdate::releaseVictim( Object *obj, UnsignedInt flags )
 	{
 		// The stun lasts while the victim moves fast, and would keep aircraft from catching themselves.
 		physics->setStunned( FALSE );
+		obj->clearModelConditionState( MODELCONDITION_STUNNED_FLAILING );
 	}
 	else
 	{

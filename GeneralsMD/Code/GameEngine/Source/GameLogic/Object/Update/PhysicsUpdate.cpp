@@ -1212,6 +1212,9 @@ UpdateSleepTime PhysicsBehavior::update()
 		if (obj->isDisabledByType(DISABLED_FREEFALL))
 			obj->clearDisabled(DISABLED_FREEFALL);
 		obj->clearModelConditionState(MODELCONDITION_FREEFALL);
+
+		// The stun can end in the air, which skips the change of pose on impact.
+		obj->clearModelConditionState(MODELCONDITION_STUNNED_FLAILING);
 	}
 
 
@@ -1452,7 +1455,10 @@ void PhysicsBehavior::transferVelocityTo(PhysicsBehavior* that) const
 void PhysicsBehavior::addVelocityTo( const Coord3D *vel)
 {
 	if (vel != nullptr)
+	{
 		m_vel.add( *vel );
+		m_velMag = INVALID_VEL_MAG;
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
