@@ -16,13 +16,52 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// Playback controls and frame ruler, docked under the 3D view while an animation is shown.
+// Playback controls and frame ruler, docked under a 3D view while an animation is shown.
 
 #pragma once
 
 #include <vector>
 
 class CGraphicView;
+
+// The playback that an animation bar shows and controls
+class AnimationSource
+{
+public:
+	struct State
+	{
+		const char *	name;
+		int				frame;
+		int				last_frame;
+		float				speed;
+		bool				playing;
+		bool				looping;
+	};
+
+	virtual ~AnimationSource () {}
+
+	// False while no animation is loaded
+	virtual bool	Get_State (State &state) = 0;
+	virtual void	List_Animations (std::vector<CString> &names) = 0;
+	virtual void	Choose_Animation (const CString &name) = 0;
+
+	// These two also pause
+	virtual void	Go_To_Frame (int frame) = 0;
+	virtual void	Step (int frames) = 0;
+
+	virtual void	Play (bool play) = 0;
+	virtual void	Set_Looping (bool looping) = 0;
+	virtual void	Set_Speed (float speed) = 0;
+
+	// Takes the keyboard back from the bar's frame box
+	virtual void	Focus_View () = 0;
+
+	// Whether the bar holds the only list of animations, so that a narrow bar keeps it
+	virtual bool	Needs_Animation_List () const = 0;
+};
+
+// The loaded animations of a skeleton, sorted by name
+void Find_Animations (const char *skeleton_name, std::vector<CString> &names);
 
 class CAnimationBar : public CWnd
 {
@@ -32,7 +71,7 @@ public:
 	CAnimationBar ();
 	virtual ~CAnimationBar () override;
 
-	BOOL	Create_Bar (CWnd *parent);
+	BOOL	Create_Bar (CWnd *parent, AnimationSource *source);
 
 	// Reads the playback state and repaints if any of it changed
 	void	Sync ();
@@ -87,6 +126,7 @@ private:
 	void	Draw_Shapes (CDC &dc, const Palette &colors) const;
 	void	Draw_Texts (CDC &dc, const Palette &colors) const;
 
+	AnimationSource *	m_Source;
 	CRect		m_Rects[PART_COUNT];
 	CEdit		m_FrameEdit;
 	CFont		m_Font;

@@ -108,6 +108,117 @@ namespace
 }
 
 
+void
+Find_Animations (const char *skeleton_name, std::vector<CString> &names)
+{
+	AssetIterator *iterator = WW3DAssetManager::Get_Instance ()->Create_HAnim_Iterator ();
+	for (iterator->First (); !iterator->Is_Done (); iterator->Next ())
+	{
+		HAnimClass *animation = WW3DAssetManager::Get_Instance ()->Get_HAnim (iterator->Current_Item_Name ());
+		if (animation != nullptr)
+		{
+			if (::lstrcmpi (animation->Get_HName (), skeleton_name) == 0)
+			{
+				names.push_back (animation->Get_Name ());
+			}
+			animation->Release_Ref ();
+		}
+	}
+	delete iterator;
+	std::sort (names.begin (), names.end ());
+}
+
+
+namespace
+{
+	// Playback of the main 3D view
+	class MainAnimationSource : public AnimationSource
+	{
+	public:
+		virtual bool Get_State (State &state) override
+		{
+			CW3DViewDoc *doc = ::GetCurrentDocument ();
+			CGraphicView *view = ::Get_Graphic_View ();
+			HAnimClass *animation = (doc != nullptr) ? doc->GetCurrentAnimation () : nullptr;
+			if (animation == nullptr || view == nullptr)
+			{
+				return false;
+			}
+			state.name = animation->Get_Name ();
+			state.frame = doc->GetCurrentFrame ();
+			state.last_frame = animation->Get_Num_Frames () - 1;
+			state.speed = view->GetAnimationSpeed ();
+			state.playing = (view->GetAnimationState () == CGraphicView::AnimPlaying);
+			state.looping = doc->Is_Animation_Looping ();
+			return true;
+		}
+
+		virtual void List_Animations (std::vector<CString> &names) override
+		{
+			RenderObjClass *displayed = ::GetCurrentDocument ()->GetDisplayedObject ();
+			const HTreeClass *skeleton = (displayed != nullptr) ? displayed->Get_HTree () : nullptr;
+			if (skeleton != nullptr)
+			{
+				Find_Animations (skeleton->Get_Name (), names);
+			}
+		}
+
+		virtual void Choose_Animation (const CString &name) override
+		{
+			// Through the tree when it lists the animation, so that its selection follows
+			CDataTreeView *tree = (CDataTreeView *)Frame ()->GetPane (0, 0);
+			if (!tree->Select_Animation (name))
+			{
+				::GetCurrentDocument ()->PlayAnimation (::GetCurrentDocument ()->GetDisplayedObject (), name, false, false);
+			}
+		}
+
+		virtual void Go_To_Frame (int frame) override
+		{
+			Frame ()->Go_To_Animation_Frame (frame);
+		}
+
+		virtual void Step (int frames) override
+		{
+			Frame ()->SendMessage (WM_COMMAND, (frames < 0) ? IDM_ANI_STEP_BKWD : IDM_ANI_STEP_FWD);
+		}
+
+		virtual void Play (bool play) override
+		{
+			Frame ()->SendMessage (WM_COMMAND, play ? IDM_ANI_START : IDM_ANI_PAUSE);
+		}
+
+		virtual void Set_Looping (bool looping) override
+		{
+			::GetCurrentDocument ()->Set_Animation_Looping (looping);
+		}
+
+		virtual void Set_Speed (float speed) override
+		{
+			::Get_Graphic_View ()->SetAnimationSpeed (speed);
+		}
+
+		virtual void Focus_View () override
+		{
+			::Get_Graphic_View ()->SetFocus ();
+		}
+
+		virtual bool Needs_Animation_List () const override
+		{
+			return false;
+		}
+
+	private:
+		static CMainFrame *Frame ()
+		{
+			return (CMainFrame *)::AfxGetMainWnd ();
+		}
+	};
+
+	MainAnimationSource TheMainAnimation;
+}
+
+
 struct CAnimationBar::Palette
 {
 	COLORREF	back;
@@ -175,7 +286,8 @@ END_MESSAGE_MAP()
 
 
 CAnimationBar::CAnimationBar ()
-	: m_GdiPlusToken (0),
+	: m_Source (nullptr),
+	  m_GdiPlusToken (0),
 	  m_Hot (PART_NONE),
 	  m_Pressed (PART_NONE),
 	  m_TrackingLeave (false),
@@ -197,8 +309,10 @@ CAnimationBar::~CAnimationBar ()
 
 
 BOOL
-CAnimationBar::Create_Bar (CWnd *parent)
+CAnimationBar::Create_Bar (CWnd *parent, AnimationSource *source)
 {
+	m_Source = source;
+
 	// No CS_DBLCLKS, so that quick clicks on a step button all count. The name also keeps
 	// the dark mode code from painting over the bar, as it does for the Afx classes.
 	WNDCLASS window_class = { 0 };
@@ -251,32 +365,25 @@ CAnimationBar::Create_Bar (CWnd *parent)
 void
 CAnimationBar::Sync ()
 {
-	CW3DViewDoc *doc = ::GetCurrentDocument ();
-	CGraphicView *view = ::Get_Graphic_View ();
-	HAnimClass *animation = (doc != nullptr) ? doc->GetCurrentAnimation () : nullptr;
-	if (animation == nullptr || view == nullptr)
+	AnimationSource::State state;
+	if (m_Source == nullptr || !m_Source->Get_State (state))
 	{
 		return;
 	}
 
-	const char *name = animation->Get_Name ();
-	const int last_frame = std::max (0, animation->Get_Num_Frames () - 1);
-	const int frame = std::min (std::max (0, doc->GetCurrentFrame ()), last_frame);
-	const float speed = view->GetAnimationSpeed ();
-	const bool playing = (view->GetAnimationState () == CGraphicView::AnimPlaying);
-	const bool looping = doc->Is_Animation_Looping ();
-
-	if (m_AnimationName == name && m_Frame == frame && m_LastFrame == last_frame &&
-		 m_Speed == speed && m_Playing == playing && m_Looping == looping)
+	const int last_frame = std::max (0, state.last_frame);
+	const int frame = std::min (std::max (0, state.frame), last_frame);
+	if (m_AnimationName == state.name && m_Frame == frame && m_LastFrame == last_frame &&
+		 m_Speed == state.speed && m_Playing == state.playing && m_Looping == state.looping)
 	{
 		return;
 	}
 
-	m_AnimationName = name;
+	m_AnimationName = state.name;
 	m_Frame = frame;
-	m_Speed = speed;
-	m_Playing = playing;
-	m_Looping = looping;
+	m_Speed = state.speed;
+	m_Playing = state.playing;
+	m_Looping = state.looping;
 	if (m_LastFrame != last_frame)
 	{
 		// The frame total takes more room for longer animations
@@ -307,9 +414,10 @@ CAnimationBar::Layout ()
 	GetClientRect (&client);
 	const int middle = client.CenterPoint ().y;
 
-	// A narrow bar gives up the animation list first, then the speed, then the frame number
-	const bool show_animation = client.Width () >= 640;
-	const bool show_speed = client.Width () >= 500;
+	// A narrow bar gives up the animation list and the speed first, then the frame number
+	const bool keep_list = m_Source->Needs_Animation_List ();
+	const bool show_animation = client.Width () >= (keep_list ? 510 : 640);
+	const bool show_speed = client.Width () >= (keep_list ? 640 : 500);
 	const bool show_frame = client.Width () >= 420;
 
 	int left = client.left + 8;
@@ -714,30 +822,28 @@ CAnimationBar::OnCaptureChanged (CWnd *wnd)
 void
 CAnimationBar::Activate (Part part)
 {
-	CMainFrame *frame = (CMainFrame *)::AfxGetMainWnd ();
-	CW3DViewDoc *doc = ::GetCurrentDocument ();
 	switch (part)
 	{
 		case PART_ANIMATION:
 			Choose_Animation ();
 			break;
 		case PART_FIRST:
-			frame->Go_To_Animation_Frame (0);
+			m_Source->Go_To_Frame (0);
 			break;
 		case PART_BACK:
-			frame->SendMessage (WM_COMMAND, IDM_ANI_STEP_BKWD);
+			m_Source->Step (-1);
 			break;
 		case PART_PLAY:
-			frame->SendMessage (WM_COMMAND, m_Playing ? IDM_ANI_PAUSE : IDM_ANI_START);
+			m_Source->Play (!m_Playing);
 			break;
 		case PART_FORWARD:
-			frame->SendMessage (WM_COMMAND, IDM_ANI_STEP_FWD);
+			m_Source->Step (1);
 			break;
 		case PART_LAST:
-			frame->Go_To_Animation_Frame (m_LastFrame);
+			m_Source->Go_To_Frame (m_LastFrame);
 			break;
 		case PART_LOOP:
-			doc->Set_Animation_Looping (!doc->Is_Animation_Looping ());
+			m_Source->Set_Looping (!m_Looping);
 			break;
 		case PART_FRAME:
 			Begin_Frame_Edit ();
@@ -756,7 +862,7 @@ CAnimationBar::Seek_To_Point (CPoint point)
 	const CRect &rect = m_Rects[PART_SLIDER];
 	const int offset = std::min (std::max (0, (int)(point.x - rect.left)), rect.Width ());
 	const int frame = ::MulDiv (offset, m_LastFrame, rect.Width ());
-	((CMainFrame *)::AfxGetMainWnd ())->Go_To_Animation_Frame (frame);
+	m_Source->Go_To_Frame (frame);
 	Sync ();
 }
 
@@ -784,30 +890,9 @@ CAnimationBar::Choose_From_List (Part part, const std::vector<CString> &entries,
 void
 CAnimationBar::Choose_Animation ()
 {
-	RenderObjClass *displayed = ::GetCurrentDocument ()->GetDisplayedObject ();
-	const HTreeClass *skeleton = (displayed != nullptr) ? displayed->Get_HTree () : nullptr;
-	if (skeleton == nullptr)
-	{
-		return;
-	}
-
 	std::vector<CString> names;
 	std::vector<CString> entries;
-	AssetIterator *iterator = WW3DAssetManager::Get_Instance ()->Create_HAnim_Iterator ();
-	for (iterator->First (); !iterator->Is_Done (); iterator->Next ())
-	{
-		HAnimClass *animation = WW3DAssetManager::Get_Instance ()->Get_HAnim (iterator->Current_Item_Name ());
-		if (animation != nullptr)
-		{
-			if (::lstrcmpi (animation->Get_HName (), skeleton->Get_Name ()) == 0)
-			{
-				names.push_back (animation->Get_Name ());
-			}
-			animation->Release_Ref ();
-		}
-	}
-	delete iterator;
-	std::sort (names.begin (), names.end ());
+	m_Source->List_Animations (names);
 
 	int current = -1;
 	for (size_t index = 0; index < names.size (); index ++)
@@ -820,17 +905,9 @@ CAnimationBar::Choose_Animation ()
 	}
 
 	const int choice = Choose_From_List (PART_ANIMATION, entries, current);
-	if (choice < 0 || choice == current)
+	if (choice >= 0 && choice != current)
 	{
-		return;
-	}
-
-	// Through the tree when it lists the animation, so that its selection follows
-	const CString &name = names[choice];
-	CDataTreeView *tree = (CDataTreeView *)((CMainFrame *)::AfxGetMainWnd ())->GetPane (0, 0);
-	if (!tree->Select_Animation (name))
-	{
-		::GetCurrentDocument ()->PlayAnimation (::GetCurrentDocument ()->GetDisplayedObject (), name, false, false);
+		m_Source->Choose_Animation (names[choice]);
 	}
 }
 
@@ -852,7 +929,7 @@ CAnimationBar::Choose_Speed ()
 	const int choice = Choose_From_List (PART_SPEED, entries, current);
 	if (choice >= 0)
 	{
-		::Get_Graphic_View ()->SetAnimationSpeed (SPEEDS[choice]);
+		m_Source->Set_Speed (SPEEDS[choice]);
 	}
 }
 
@@ -861,7 +938,7 @@ void
 CAnimationBar::Begin_Frame_Edit ()
 {
 	// A playing animation would run away from the number that is typed
-	((CMainFrame *)::AfxGetMainWnd ())->Go_To_Animation_Frame (m_Frame);
+	m_Source->Go_To_Frame (m_Frame);
 
 	CString text;
 	text.Format ("%d", m_Frame);
@@ -897,12 +974,12 @@ CAnimationBar::End_Frame_Edit (bool commit)
 	m_FrameEdit.ShowWindow (SW_HIDE);
 	if (had_focus)
 	{
-		::Get_Graphic_View ()->SetFocus ();
+		m_Source->Focus_View ();
 	}
 
 	if (commit && !text.IsEmpty ())
 	{
-		((CMainFrame *)::AfxGetMainWnd ())->Go_To_Animation_Frame (::atoi (text));
+		m_Source->Go_To_Frame (::atoi (text));
 	}
 	Invalidate (FALSE);
 	Sync ();
@@ -992,7 +1069,7 @@ CGraphicPane::OnCreate (LPCREATESTRUCT create)
 	const CRect rect (0, 0, create->cx, create->cy);
 	if (m_View == nullptr ||
 		 !m_View->Create (nullptr, nullptr, AFX_WS_DEFAULT_VIEW & ~WS_BORDER, rect, this, AFX_IDW_PANE_FIRST + 1, (CCreateContext *)create->lpCreateParams) ||
-		 !m_Bar.Create_Bar (this))
+		 !m_Bar.Create_Bar (this, &TheMainAnimation))
 	{
 		return -1;
 	}

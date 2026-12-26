@@ -34,12 +34,14 @@
 #include "../ViewportOverlay.h"
 
 class RenderObjClass;
-class SimpleSceneClass;
 class CameraClass;
 class LightClass;
 class TextureClass;
 
 namespace W3dMaterialViewer { struct MaterialDocument; }
+
+// Sent to the pane's parent when a click selects a part. lparam is its name without the "OBJECT." prefix.
+const UINT WM_MATVIEWER_PART_PICKED = WM_USER + 0x42;
 
 struct MaterialPreviewLamp
 {
@@ -85,14 +87,14 @@ public:
 	// thread, outside the main view's Begin_Render/End_Render bracket.
 	void Render();
 
-	// Outlines the named sub-objects' bounding boxes in the preview, so the meshes
-	// being edited stay visible while the whole object is displayed (View >
-	// Show Full Object). An empty list clears the outlines.
+	// Outlines the named sub-objects in the preview, so the meshes being edited
+	// stay visible while the whole object is displayed (View > Show Full
+	// Object). An empty list clears the outlines.
 	void Set_Highlight_Meshes(const std::vector<std::string> &names);
 
 	// View > Tint Selected Mesh: highlight the selected sub-object by tinting
 	// its actual triangles with the selection colour instead of drawing the
-	// bounding box (which is still the fallback for skins/non-meshes).
+	// outline (which is still the fallback for skins).
 	void Set_Tint_Highlight(bool on) { m_TintHighlight = on; }
 	bool Get_Tint_Highlight() const { return m_TintHighlight; }
 
@@ -125,16 +127,24 @@ public:
 
 	// Animation playback (driven by the Material Viewer's animation bar). The
 	// pane owns a ref on the current animation and re-poses / advances the
-	// frame inside Render(); the frame window mirrors the state into the Qt bar
-	// after each render. Animations pose the hierarchy, so they only visibly
+	// frame inside Render(); the bar reads the state after each render. Animations pose the hierarchy, so they only visibly
 	// apply when the full object (HLod) is displayed — on a bare mesh
 	// Set_Animation is a no-op.
 	void Set_Animation_Asset(class HAnimClass *anim);	// takes its own ref; null clears
 	class HAnimClass *Peek_Animation_Asset() const { return m_Anim; }
-	void Play_Animation(bool play) { m_AnimPlaying = play; }
+	void Play_Animation(bool play);
 	bool Is_Animation_Playing() const { return m_AnimPlaying; }
 	void Seek_Animation(float frame);
 	float Get_Animation_Frame() const { return m_AnimFrame; }
+	void Set_Animation_Looping(bool looping) { m_AnimLooping = looping; }
+	bool Is_Animation_Looping() const { return m_AnimLooping; }
+	void Set_Animation_Speed(float speed) { m_AnimSpeed = speed; }
+	float Get_Animation_Speed() const { return m_AnimSpeed; }
+
+	// Bone mode, as in the main viewport and with its look and bone size. It shows only on a whole object
+	// with a skeleton.
+	void Set_Bone_Mode(bool on) { m_BoneMode = on; }
+	bool Is_Bone_Mode_Shown() const;
 
 	// The pane's current render object (borrowed pointer, no ref added); used by
 	// the frame to read the hierarchy name when listing matching animations.
@@ -192,16 +202,23 @@ private:
 	void Position_Light_At_Cursor(CPoint point);
 	void Adjust_Light_Distance(int deltaY);
 
-	// Draws each highlighted sub-object's bounding box as a wireframe overlay.
-	// Must run inside the Begin_Render/End_Render bracket, after the scene.
+	// Draws the outline of each highlighted mesh, or the bounding box of a hidden
+	// one. Must run inside the Begin_Render/End_Render bracket, after the scene.
 	void Render_Highlight_Outline();
 	void Render_Highlight_Box(RenderObjClass *sub);
 
 	// Tint-mode highlight: re-draws the sub-mesh's triangles as a translucent
 	// selection-coloured overlay at equal depth. Returns false when the
 	// sub-object can't be tinted this way (skin / non-mesh / >64k verts) so the
-	// caller falls back to the bounding box.
+	// caller falls back to the outline.
 	bool Render_Highlight_Tint(RenderObjClass *sub);
+
+	// The skeleton in an x-ray of the mesh, with the selected bone or meshes highlighted
+	void Render_Bone_Mode();
+
+	// Selects the bone (in bone mode) or the mesh under a click on the whole object. The owner hears of
+	// the name through WM_MATVIEWER_PART_PICKED.
+	void Select_Part_At(CPoint point);
 
 	// Draws the ground plane + blob shadow. Must run inside the render bracket
 	// BEFORE the scene render: the plane writes depth so opaque geometry
@@ -222,7 +239,7 @@ private:
 	// sized to the main view (and may be multisampled), so pairing it with our
 	// swap chain's back buffer can fail and render nothing.
 	IDirect3DSurface8	*m_DepthBuffer;
-	SimpleSceneClass	*m_Scene;
+	class PreviewSceneClass	*m_Scene;
 	CameraClass			*m_Camera;
 	LightClass			*m_Light;
 	RenderObjClass		*m_RenderObj;
@@ -256,7 +273,13 @@ private:
 	// Animation playback state (see Set_Animation_Asset).
 	class HAnimClass	*m_Anim;
 	bool				m_AnimPlaying;
+	bool				m_AnimLooping;
+	float				m_AnimSpeed;
 	float				m_AnimFrame;
+
+	bool				m_BoneMode;
+	bool				m_WholeObject;		// not a single mesh or a group of meshes
+	std::string			m_SelectedBone;		// empty while a mesh is selected instead
 
 	// Orbit camera state — mirrors the main viewport (CGraphicView). The orbit
 	// centre and accumulated rotation are per-instance (the main view keeps its
@@ -274,6 +297,7 @@ private:
 	bool				m_AltOnMDown;		// Alt latched at middle-down
 	CPoint				m_LastPoint;
 	CPoint				m_MButtonDownPoint;
+	CPoint				m_ClickPoint;		// where the left button went down
 
 	ViewCubeClass		m_ViewCube;
 

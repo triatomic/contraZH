@@ -76,7 +76,7 @@ struct NameLabel {
 
 // Shared renderer: draws a list of (name, worldPos) labels as a D3D alpha-blended fullscreen
 // quad so text is composited in the back buffer before Present — no post-Present flicker.
-static void Render_Name_Labels (CGraphicView *view, CameraClass *camera,
+static void Render_Name_Labels (CWnd *view, CameraClass *camera,
 	const NameLabel *labels, int numLabels, DWORD labelColor)
 {
 	if (view == nullptr || camera == nullptr || labels == nullptr || numLabels <= 0)
@@ -309,10 +309,12 @@ struct BoneVertex
 	DWORD color;
 };
 
-// The size menu's Medium entry stands for bones scaled to the model
-static float Get_Bone_Mode_Size (CW3DViewDoc *doc)
+void CGraphicView::Render_Name_Label (CWnd *view, CameraClass *camera, const char *name, const Vector3 &position, DWORD color)
 {
-	return doc->GetBoneDiamondSize () / 0.15f;
+	NameLabel label;
+	label.name     = name;
+	label.worldPos = position;
+	Render_Name_Labels (view, camera, &label, 1, color);
 }
 
 static bool Is_Bone_Mode_Shown (CW3DViewDoc *doc)
@@ -330,9 +332,14 @@ static int Get_Selected_Pivot (CW3DViewDoc *doc)
 	return BoneView::Find_Pivot (doc->GetDisplayedObject (), doc->GetSelectedItemName ());
 }
 
-static const char *Get_Selected_Mesh (CW3DViewDoc *doc)
+static std::vector<std::string> Get_Selected_Meshes (CW3DViewDoc *doc)
 {
-	return (doc->GetSelectedItemType () == TypeMesh) ? (const char *)doc->GetSelectedItemName () : nullptr;
+	std::vector<std::string> names;
+	if (doc->GetSelectedItemType () == TypeMesh)
+	{
+		names.push_back ((const char *)doc->GetSelectedItemName ());
+	}
+	return names;
 }
 
 static void Render_Bone_Mode (CGraphicView *view, CW3DViewDoc *doc, CameraClass *camera)
@@ -341,7 +348,7 @@ static void Render_Bone_Mode (CGraphicView *view, CW3DViewDoc *doc, CameraClass 
 	view->GetClientRect (&rect);
 	camera->Apply ();
 	BoneView::Render (doc->GetDisplayedObject (), *camera, rect.Height (), (BoneView::Look)doc->GetBoneLook (),
-		Get_Bone_Mode_Size (doc), Get_Selected_Pivot (doc), Get_Selected_Mesh (doc));
+		doc->GetBoneModeSize (), Get_Selected_Pivot (doc), Get_Selected_Meshes (doc));
 }
 
 static void Render_Bone_Overlays (CW3DViewDoc *doc)
@@ -482,17 +489,15 @@ static void Render_Selected_Item_Overlay (CGraphicView *view, CW3DViewDoc *doc, 
 	if (Is_Bone_Mode_Shown (doc)) {
 		int pivot = Get_Selected_Pivot (doc);
 		if (pivot >= 0) {
-			NameLabel boneLabel;
-			boneLabel.name     = robj->Get_Bone_Name (pivot);
-			boneLabel.worldPos = robj->Get_Bone_Transform (pivot).Get_Translation ();
-			Render_Name_Labels (view, camera, &boneLabel, 1, 0xFFFFFFFF);
+			CGraphicView::Render_Name_Label (view, camera, robj->Get_Bone_Name (pivot),
+				robj->Get_Bone_Transform (pivot).Get_Translation (), 0xFFFFFFFF);
 			return;
 		}
 	} else if (selType == TypeMesh) {
 		CRect rect;
 		view->GetClientRect (&rect);
 		camera->Apply ();
-		BoneView::Render_Mesh_Outline (robj, *camera, rect.Height (), selName);
+		BoneView::Render_Mesh_Outline (robj, *camera, rect.Height (), Get_Selected_Meshes (doc));
 	}
 
 	// Resolve the transform for the selected item
@@ -1823,7 +1828,7 @@ CGraphicView::Select_Part_At (CPoint point)
 	ASSET_TYPE type = TypeMesh;
 	if (doc->GetBoneMode ())
 	{
-		int pivot = BoneView::Pick (obj, *m_pCamera, point, rect.Width (), rect.Height (), Get_Bone_Mode_Size (doc));
+		int pivot = BoneView::Pick (obj, *m_pCamera, point, rect.Width (), rect.Height (), doc->GetBoneModeSize ());
 		if (pivot >= 0)
 		{
 			name = obj->Get_Bone_Name (pivot);

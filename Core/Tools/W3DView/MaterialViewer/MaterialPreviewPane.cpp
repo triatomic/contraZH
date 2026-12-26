@@ -44,12 +44,33 @@
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/w3d_file.h"
 #include "WW3D2/ww3d.h"
+#include "../BoneView.h"
 #include "../GraphicView.h"	// backface-tint toggle + colour (shared with main viewport)
 #include "../Utils.h"		// GetCurrentDocument
 #include "../W3DDarkMode.h"
 #include "../W3DViewDoc.h"
 
 #include "W3dMaterialData.h"
+
+// Can leave the object out of the scene render, because bone mode draws it by itself
+class PreviewSceneClass : public SimpleSceneClass
+{
+public:
+	PreviewSceneClass() : m_SkippedObject(nullptr) {}
+
+	void Set_Skipped_Object(RenderObjClass *obj) { m_SkippedObject = obj; }
+
+	virtual void Visibility_Check(CameraClass *camera) override
+	{
+		SimpleSceneClass::Visibility_Check(camera);
+		if (m_SkippedObject != nullptr) {
+			m_SkippedObject->Set_Visible(false);
+		}
+	}
+
+private:
+	RenderObjClass *m_SkippedObject;	// set for the length of one render
+};
 
 BEGIN_MESSAGE_MAP(CMaterialPreviewPane, CWnd)
 	ON_WM_CREATE()
@@ -88,13 +109,18 @@ CMaterialPreviewPane::CMaterialPreviewPane()
 	  m_TintHighlight(false),
 	  m_Anim(nullptr),
 	  m_AnimPlaying(false),
+	  m_AnimLooping(true),
+	  m_AnimSpeed(1.0F),
 	  m_AnimFrame(0.0F),
+	  m_BoneMode(false),
+	  m_WholeObject(false),
 	  m_SizeDirty(false),
 	  m_LastRenderTicks(0)
 {
 	m_Rotation.Make_Identity();
 	m_LastPoint.x = m_LastPoint.y = 0;
 	m_MButtonDownPoint.x = m_MButtonDownPoint.y = 0;
+	m_ClickPoint.x = m_ClickPoint.y = 0;
 }
 
 CMaterialPreviewPane::~CMaterialPreviewPane()
@@ -114,7 +140,7 @@ CMaterialPreviewPane::OnCreate(LPCREATESTRUCT create_struct)
 		return -1;
 	}
 
-	m_Scene = new SimpleSceneClass;
+	m_Scene = new PreviewSceneClass;
 	m_Scene->Set_Ambient_Light(Vector3(0.5F, 0.5F, 0.5F));
 
 	m_Camera = new CameraClass;
@@ -685,7 +711,11 @@ CMaterialPreviewPane::LoadModel(const char *name, const std::vector<std::string>
 	} else {
 		m_ViewedSphere = sphere;
 	}
+	if (!same_model) {
+		m_SelectedBone.clear();
+	}
 	m_LoadedName = loaded_name;
+	m_WholeObject = (meshes == nullptr);
 	return true;
 }
 
@@ -727,6 +757,16 @@ CMaterialPreviewPane::Set_Animation_Asset(HAnimClass *anim)
 			m_RenderObj->Set_Animation();	// back to the base pose
 		}
 	}
+}
+
+void
+CMaterialPreviewPane::Play_Animation(bool play)
+{
+	// Without looping, playback that ended on the last frame starts over
+	if (play && m_Anim != nullptr && !m_AnimLooping && m_AnimFrame >= (float)(m_Anim->Get_Num_Frames() - 1)) {
+		m_AnimFrame = 0.0F;
+	}
+	m_AnimPlaying = play;
 }
 
 void
@@ -1005,6 +1045,9 @@ CMaterialPreviewPane::Reset_Camera_To_Sphere(const SphereClass &sphere)
 void
 CMaterialPreviewPane::Set_Highlight_Meshes(const std::vector<std::string> &names)
 {
+	if (m_HighlightMeshNames != names) {
+		m_SelectedBone.clear();
+	}
 	m_HighlightMeshNames = names;
 }
 
@@ -1015,6 +1058,7 @@ CMaterialPreviewPane::Render_Highlight_Outline()
 		return;
 	}
 
+	std::vector<std::string> outlined;
 	int count = m_RenderObj->Get_Num_Sub_Objects();
 	for (int i = 0; i < count; i++) {
 		RenderObjClass *sub = m_RenderObj->Get_Sub_Object(i);
@@ -1023,13 +1067,87 @@ CMaterialPreviewPane::Render_Highlight_Outline()
 		}
 		if (Is_Mesh_Named(sub, m_HighlightMeshNames)) {
 			// Tint mode: paint the mesh's own triangles with the selection colour
-			// instead of the box; falls through to the box when tinting isn't possible.
+			// instead of the outline. A hidden mesh has no outline, so its box shows
+			// where it is.
 			if (!m_TintHighlight || !Render_Highlight_Tint(sub)) {
-				Render_Highlight_Box(sub);
+				if (sub->Class_ID() == RenderObjClass::CLASSID_MESH && sub->Is_Not_Hidden_At_All()) {
+					outlined.push_back(BoneView::Get_Part_Name(sub->Get_Name()));
+				} else {
+					Render_Highlight_Box(sub);
+				}
 			}
 		}
 		sub->Release_Ref();
 	}
+
+	if (!outlined.empty()) {
+		CRect rect;
+		GetClientRect(&rect);
+		m_Camera->Apply();
+		BoneView::Render_Mesh_Outline(m_RenderObj, *m_Camera, rect.Height(), outlined);
+	}
+}
+
+bool
+CMaterialPreviewPane::Is_Bone_Mode_Shown() const
+{
+	return m_BoneMode && m_WholeObject && BoneView::Can_Show(m_RenderObj);
+}
+
+void
+CMaterialPreviewPane::Render_Bone_Mode()
+{
+	CW3DViewDoc *doc = GetCurrentDocument();
+	if (doc == nullptr) {
+		return;
+	}
+
+	// The panel always has a mesh selected, so the x-ray leaves that to the outline and colours only what
+	// follows a selected bone
+	const int pivot = BoneView::Find_Pivot(m_RenderObj, m_SelectedBone.c_str());
+	CRect rect;
+	GetClientRect(&rect);
+	m_Camera->Apply();
+	BoneView::Render(m_RenderObj, *m_Camera, rect.Height(), (BoneView::Look)doc->GetBoneLook(),
+		doc->GetBoneModeSize(), pivot, std::vector<std::string>());
+	if (pivot >= 0) {
+		CGraphicView::Render_Name_Label(this, m_Camera, m_RenderObj->Get_Bone_Name(pivot),
+			m_RenderObj->Get_Bone_Transform(pivot).Get_Translation(), 0xFFFFFFFF);
+	} else {
+		Render_Highlight_Outline();
+	}
+}
+
+void
+CMaterialPreviewPane::Select_Part_At(CPoint point)
+{
+	CW3DViewDoc *doc = GetCurrentDocument();
+	if (doc == nullptr || m_Camera == nullptr || !m_WholeObject || !BoneView::Can_Show(m_RenderObj)) {
+		return;
+	}
+
+	CRect rect;
+	GetClientRect(&rect);
+	const bool bone_mode = Is_Bone_Mode_Shown();
+	CString bone;
+	if (bone_mode) {
+		const int pivot = BoneView::Pick(m_RenderObj, *m_Camera, point, rect.Width(), rect.Height(), doc->GetBoneModeSize());
+		if (pivot >= 0) {
+			bone = m_RenderObj->Get_Bone_Name(pivot);
+		}
+	}
+
+	CString name = bone;
+	if (name.IsEmpty()) {
+		const bool both_sides = bone_mode || CGraphicView::Is_Show_Backface_Tint() || ShaderClass::Is_Double_Sided_Forced();
+		name = BoneView::Pick_Mesh(m_RenderObj, *m_Camera, point, rect.Width(), rect.Height(), both_sides);
+	}
+	if (!name.IsEmpty()) {
+		GetParent()->SendMessage(WM_MATVIEWER_PART_PICKED, 0, (LPARAM)(LPCTSTR)name);
+	}
+
+	// After the message, because a new mesh selection clears the bone
+	m_SelectedBone = bone;
 }
 
 // Draws a highlighted sub-object's bounding box as a magenta wireframe
@@ -1677,8 +1795,13 @@ CMaterialPreviewPane::Render()
 		if (m_Anim != nullptr && m_RenderObj != nullptr) {
 			int frames = m_Anim->Get_Num_Frames();
 			if (m_AnimPlaying && frames > 1 && elapsed > 0) {
-				m_AnimFrame += m_Anim->Get_Frame_Rate() * ((float)elapsed * 0.001F);
-				m_AnimFrame = ::fmodf(m_AnimFrame, (float)frames);
+				// The last frame is the first one of the next loop, as in the main viewport
+				const float last = (float)(frames - 1);
+				m_AnimFrame += m_Anim->Get_Frame_Rate() * m_AnimSpeed * ((float)elapsed * 0.001F);
+				if (m_AnimFrame > last) {
+					m_AnimFrame = m_AnimLooping ? ::fmodf(m_AnimFrame, last) : last;
+					m_AnimPlaying = m_AnimLooping;
+				}
 			}
 			m_RenderObj->Set_Animation(m_Anim, m_AnimFrame, RenderObjClass::ANIM_MODE_MANUAL);
 		}
@@ -1698,15 +1821,21 @@ CMaterialPreviewPane::Render()
 	// Ground first (see Render_Ground_Plane for why it precedes the scene).
 	Render_Ground_Plane();
 
+	const bool bone_mode = Is_Bone_Mode_Shown();
+	m_Scene->Set_Skipped_Object(bone_mode ? m_RenderObj : nullptr);
 	WW3D::Render(m_Scene, m_Camera, FALSE, FALSE);
-	Render_Lamp_Light();
+	if (bone_mode) {
+		Render_Bone_Mode();
+	} else {
+		Render_Lamp_Light();
 
-	// TheSuperHackers @feature Tria Second pass: tint the normally-culled back faces,
-	// matching the main viewport (shared toggle + colour + pass logic).
-	CGraphicView::Render_Backface_Tint_Pass(m_Scene, m_Camera);
+		// TheSuperHackers @feature Tria Second pass: tint the normally-culled back faces,
+		// matching the main viewport (shared toggle + colour + pass logic).
+		CGraphicView::Render_Backface_Tint_Pass(m_Scene, m_Camera);
 
-	// Outline the selected mesh while the whole object is displayed.
-	Render_Highlight_Outline();
+		// Outline the selected mesh while the whole object is displayed.
+		Render_Highlight_Outline();
+	}
 
 	// View cube and the 7 key statistics, over everything else
 	m_ViewCube.Render(m_hWnd, m_Camera->Get_Transform());
@@ -1754,6 +1883,7 @@ CMaterialPreviewPane::OnLButtonDown(UINT flags, CPoint point)
 	Clip_Cursor_To_View();
 	m_bMouseDown = TRUE;
 	m_LastPoint = point;
+	m_ClickPoint = point;
 
 	// In Per Face mode a Ctrl+click places the light on the clicked surface
 	// point immediately (a drag then keeps following the cursor via
@@ -1778,10 +1908,17 @@ CMaterialPreviewPane::OnLButtonUp(UINT flags, CPoint point)
 		return;
 	}
 
+	const BOOL was_down = m_bMouseDown;
 	m_bMouseDown = FALSE;
 	if (!m_bRMouseDown && !m_bMMouseDown) {
 		::ClipCursor(nullptr);
 		ReleaseCapture();
+
+		// A click that did not orbit selects what is under it. Ctrl moves the light.
+		if (was_down && !(flags & MK_CONTROL)
+				&& abs(point.x - m_ClickPoint.x) <= 2 && abs(point.y - m_ClickPoint.y) <= 2) {
+			Select_Part_At(point);
+		}
 	}
 	CWnd::OnLButtonUp(flags, point);
 }

@@ -31,6 +31,7 @@
 #include "WWMath/quat.h"
 #include "WWMath/matrix3d.h"
 #include "W3dMaterialData.h"
+#include "../AnimationBar.h"
 
 class CMaterialPreviewPane;
 
@@ -62,7 +63,7 @@ struct MaterialViewerTab
 	float								cameraMinZoomAdjust = 0.0f;
 };
 
-class CMaterialViewerFrame : public CFrameWnd
+class CMaterialViewerFrame : public CFrameWnd, private AnimationSource
 {
 public:
 	CMaterialViewerFrame();
@@ -123,6 +124,10 @@ protected:
 	afx_msg void OnUpdateShowFullObject(CCmdUI *cmd_ui);
 	afx_msg void OnTintSelection();
 	afx_msg void OnUpdateTintSelection(CCmdUI *cmd_ui);
+	afx_msg void OnBoneMode();
+	afx_msg void OnUpdateBoneMode(CCmdUI *cmd_ui);
+	afx_msg void OnBoneLook(UINT id);
+	afx_msg void OnUpdateBoneLook(CCmdUI *cmd_ui);
 	afx_msg void OnToggleAlpha();
 	afx_msg void OnUpdateToggleAlpha(CCmdUI *cmd_ui);
 	afx_msg void OnShaderAdditive();
@@ -147,6 +152,7 @@ protected:
 	afx_msg void OnGroundReset();
 	afx_msg void OnUpdateGroundReset(CCmdUI *cmd_ui);
 	afx_msg void OnDropFiles(HDROP drop);
+	afx_msg LRESULT OnPartPicked(WPARAM wparam, LPARAM lparam);
 	afx_msg LRESULT OnThemeChanged(WPARAM wparam, LPARAM lparam);
 	DECLARE_MESSAGE_MAP()
 
@@ -194,19 +200,20 @@ private:
 	// mesh click during playback doesn't restart the animation.
 	void RefreshAnimBar();
 
-	// Mirrors the pane's playback state into the Qt bar once per rendered frame
-	// (change-detected, so idle frames cost nothing).
-	void PushAnimBarState();
+	// Animations and bones belong to the whole object, so using them leaves the mesh view
+	void ShowWholeObject();
 
-	// User interaction from the bar (synchronous, UI thread).
-	void OnAnimSelected(int index);
-	void OnAnimPlayPause();
-	void OnAnimStop();
-	void OnAnimSeek(int frame);
-	static void AnimSelectedThunk(int index);
-	static void AnimPlayPauseThunk();
-	static void AnimStopThunk();
-	static void AnimSeekThunk(int frame);
+	// AnimationSource, for the bar
+	virtual bool Get_State(State &state) override;
+	virtual void List_Animations(std::vector<CString> &names) override;
+	virtual void Choose_Animation(const CString &name) override;
+	virtual void Go_To_Frame(int frame) override;
+	virtual void Step(int frames) override;
+	virtual void Play(bool play) override;
+	virtual void Set_Looping(bool looping) override;
+	virtual void Set_Speed(float speed) override;
+	virtual void Focus_View() override;
+	virtual bool Needs_Animation_List() const override { return true; }
 
 	// Edit-mode host hooks handed to the Qt panel (see MaterialPanel.h).
 	bool RunEditGate();
@@ -302,16 +309,12 @@ private:
 	HWND					m_PanelWnd;
 	HWND					m_TabBarWnd;		// Qt QTabBar hosted in the frame
 	HWND					m_GroundSliderWnd;	// Qt QSlider for ground height
-	HWND					m_AnimBarWnd;		// Qt playback strip under the preview
+	CAnimationBar			m_AnimBar;			// under the preview
 
 	// Animations matching the previewed object's hierarchy (full asset names,
-	// "HTREE.ANIM"); drives the bar's combo. Empty = bar hidden.
-	std::vector<std::string>	m_AnimNames;
+	// "HTREE.ANIM"); fills the bar's list. Empty = bar hidden.
+	std::vector<CString>	m_AnimNames;
 	bool					m_AnimBarVisible;
-
-	// Last state pushed into the Qt bar (change detection for PushAnimBarState).
-	int						m_LastAnimFrame;
-	bool					m_LastAnimPlaying;
 
 	std::vector<MaterialViewerTab>	m_Tabs;
 	int						m_ActiveTab;		// index into m_Tabs, -1 when empty

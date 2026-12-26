@@ -41,6 +41,7 @@ While an animation is on display, a bar under the viewport controls its playback
 
 * A narrow window drops the animation list first, then the speed, then the frame number.
 * View > Toolbars > Animation hides or shows the bar, and W3DView remembers the choice.
+* The Material Viewer has the same bar under its preview. It opens paused on the animation and frame of the main viewport, with its speed and looping. A narrow window drops the speed there first and keeps the animation list.
 
 ## Selecting meshes in the viewport
 
@@ -52,6 +53,11 @@ outline around it. A drag still turns the camera.
 * After a click in the viewport, the Up and Down keys still go to the previous and next object. With the focus in the tree they go from row to row.
 * The click takes the nearest visible mesh, so it passes through the back of a one-sided mesh. Headlight cones and additive meshes are taken only where no other mesh is behind them.
 * In bone mode a click takes a bone first, and the mesh where there is none. The whole mesh turns orange there.
+
+In the Material Viewer a click works on the whole object, which **View > Show Full Object** (Shift+F)
+brings up. The clicked mesh becomes the one the panel shows, and the outline replaces the box around it.
+Ctrl still moves the light. **View > Tint Selected Mesh** draws a tint instead of the outline, and a
+hidden mesh keeps its box.
 
 ## Bone mode
 
@@ -72,6 +78,7 @@ the mode on.
 * Bone Size scales the bones. Medium fits them to the model.
 * Headlight cones and additive meshes are left out, because they would cover the bones.
 * The mode works while an animation plays, and W3DView remembers it and the look.
+* The Material Viewer has the mode on its own toolbar and under **View > Bones**. It starts off there, shares the look and the bone size with the main viewport, and brings up the whole object. The panel's mesh keeps its outline, and a click on a bone highlights that bone instead.
 
 ## Editing several meshes at once
 

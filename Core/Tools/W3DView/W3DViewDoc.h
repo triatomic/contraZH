@@ -381,6 +381,8 @@ public:
 	int						GetBoneLook (void) const { return m_boneLook; }
 	void						SetBoneLook (int look) { m_boneLook = look; }
 	float						GetBoneDiamondSize (void) const { return m_fBoneDiamondSize; }
+	// The size menu's Medium entry stands for bones scaled to the model
+	float						GetBoneModeSize (void) const { return m_fBoneDiamondSize / 0.15f; }
 	void						SetBoneDiamondSize (float f) { m_fBoneDiamondSize = f; }
 	bool						GetShowSubObjNames (void) const { return m_bShowSubObjNames; }
 	void						SetShowSubObjNames (bool b) { m_bShowSubObjNames = b; }

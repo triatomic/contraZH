@@ -198,6 +198,9 @@ protected:
 		  // normally-culled back faces flat-tinted with s_BackfaceTintColor. Session-
 		  // only; static so the menu handlers (in CMainFrame and the Material Viewer
 		  // frame) can toggle/recolour it without a view pointer.
+		  // A name beside a point, drawn inside the render bracket. Shared with the Material Viewer preview.
+		  static void			Render_Name_Label (CWnd *view, CameraClass *camera, const char *name, const Vector3 &position, DWORD color);
+
 		  static void			Set_Show_Backface_Tint (bool onoff)			{ s_ShowBackfaceTint = onoff; }
 		  static bool			Is_Show_Backface_Tint (void)				{ return s_ShowBackfaceTint; }
 		  static void			Set_Backface_Tint_Color (const Vector3 &c)	{ s_BackfaceTintColor = c; }

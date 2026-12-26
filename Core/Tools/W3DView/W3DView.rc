@@ -461,6 +461,14 @@ BEGIN
     BEGIN
         MENUITEM "Show &Full Object\tShift+F",  IDM_MATVIEWER_SHOW_FULL
         MENUITEM "&Tint Selected Mesh",         IDM_MATVIEWER_TINT_SELECTION
+        POPUP "&Bones"
+        BEGIN
+            MENUITEM "&Bone Mode",                  IDM_BONE_MODE
+            MENUITEM SEPARATOR
+            MENUITEM "&Max Bones, See-Through Mesh", IDM_BONE_LOOK_MAX
+            MENUITEM "B&iped Blocks, X-Ray Mesh",   IDM_BONE_LOOK_BIPED
+            MENUITEM "&Sticks, Wireframe Mesh",     IDM_BONE_LOOK_STICKS
+        END
         MENUITEM SEPARATOR
         POPUP "W3D &Shaders"
         BEGIN

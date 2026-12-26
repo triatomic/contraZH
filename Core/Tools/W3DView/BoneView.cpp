@@ -148,22 +148,22 @@ DWORD Pack(const Vector3 &color, float alpha = 1.0F)
 // Meshes
 //
 
-// Drops the "OBJECT." prefix. The rest can hold a dot of its own, so this must not run on a short name.
-const char *Short_Name(const char *name)
+bool Is_Named(const MeshPart &part, const std::vector<std::string> &names)
 {
-	const char *dot = (name != nullptr) ? ::strchr(name, '.') : nullptr;
-	return (dot != nullptr) ? dot + 1 : (name != nullptr) ? name : "";
-}
-
-bool Is_Named(const MeshPart &part, const char *name)
-{
-	return name != nullptr && name[0] != '\0' && ::lstrcmpiA(part.name, name) == 0;
+	for (size_t i = 0; i < names.size(); i++)
+	{
+		if (::lstrcmpiA(part.name, names[i].c_str()) == 0)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 // Headlight cones and muzzle flashes are effects, which would only cover what is behind them
 bool Is_Effect_Mesh(MeshClass *mesh, MeshModelClass *model)
 {
-	if (::_strnicmp(Short_Name(mesh->Get_Name()), "HEADLIGHT", 9) == 0)
+	if (::_strnicmp(BoneView::Get_Part_Name(mesh->Get_Name()), "HEADLIGHT", 9) == 0)
 	{
 		return true;
 	}
@@ -236,7 +236,7 @@ void Collect_Mesh(MeshClass *mesh, int owner, bool own_skeleton, BoneLayout &lay
 
 	parts->push_back(MeshPart());
 	MeshPart &part = parts->back();
-	part.name = Short_Name(mesh->Get_Name());
+	part.name = BoneView::Get_Part_Name(mesh->Get_Name());
 	part.is_effect = Is_Effect_Mesh(mesh, model);
 	part.two_sided = Is_Two_Sided(model);
 	part.vertices.resize(vertex_count);
@@ -754,13 +754,13 @@ void Fill_Texture(BoneView::Look look, std::vector<DWORD> &pixels)
 	}
 }
 
-void Color_Mesh(std::vector<MeshPart> &parts, const Vector3 &color, float alpha, int selected, const char *selected_mesh, float selected_alpha)
+void Color_Mesh(std::vector<MeshPart> &parts, const Vector3 &color, float alpha, int selected, const std::vector<std::string> &selected_meshes, float selected_alpha)
 {
 	const DWORD normal = Pack(color, alpha);
 	const DWORD highlight = Pack(COLOR_SELECTED_MESH, selected_alpha);
 	for (size_t p = 0; p < parts.size(); p++)
 	{
-		const bool whole_mesh = Is_Named(parts[p], selected_mesh);
+		const bool whole_mesh = Is_Named(parts[p], selected_meshes);
 		for (size_t i = 0; i < parts[p].vertices.size(); i++)
 		{
 			MeshVertex &vertex = parts[p].vertices[i];
@@ -1008,6 +1008,13 @@ bool BoneView::Can_Show(RenderObjClass *obj)
 }
 
 
+const char *BoneView::Get_Part_Name(const char *full_name)
+{
+	const char *dot = (full_name != nullptr) ? ::strchr(full_name, '.') : nullptr;
+	return (dot != nullptr) ? dot + 1 : (full_name != nullptr) ? full_name : "";
+}
+
+
 int BoneView::Find_Pivot(RenderObjClass *obj, const char *name)
 {
 	if (!Can_Show(obj) || name == nullptr || name[0] == '\0')
@@ -1027,7 +1034,7 @@ int BoneView::Find_Pivot(RenderObjClass *obj, const char *name)
 }
 
 
-void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected, const char *selected_mesh)
+void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected, const std::vector<std::string> &selected_meshes)
 {
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8();
 	if (dev == nullptr || view_height <= 0 || !Can_Show(obj))
@@ -1040,7 +1047,7 @@ void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_h
 	Build_Layout(obj, layout, &parts, &camera);
 	for (size_t p = parts.size(); p-- > 0; )
 	{
-		if (parts[p].is_effect && !Is_Named(parts[p], selected_mesh))
+		if (parts[p].is_effect && !Is_Named(parts[p], selected_meshes))
 		{
 			parts.erase(parts.begin() + p);
 		}
@@ -1069,20 +1076,20 @@ void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_h
 
 	if (look == LOOK_MAX_BONES)
 	{
-		Color_Mesh(parts, Vector3(180, 180, 180), 0.42F, selected, selected_mesh, 0.6F);
+		Color_Mesh(parts, Vector3(180, 180, 180), 0.42F, selected, selected_meshes, 0.6F);
 		Draw_Mesh_Surface(dev, parts);
 	}
 	else if (look == LOOK_BIPED)
 	{
-		Color_Mesh(parts, Vector3(84, 158, 240), 1.0F, selected, selected_mesh, 1.0F);
+		Color_Mesh(parts, Vector3(84, 158, 240), 1.0F, selected, selected_meshes, 1.0F);
 		Draw_Mesh(dev, parts);
 	}
 	else
 	{
-		Color_Mesh(parts, Vector3(150, 150, 150), 0.5F, selected, selected_mesh, 1.0F);
+		Color_Mesh(parts, Vector3(150, 150, 150), 0.5F, selected, selected_meshes, 1.0F);
 		Draw_Mesh(dev, parts);
 		Set_Overlay_Texture(dev, nullptr);
-		Color_Mesh(parts, Vector3(150, 180, 200), 0.32F, selected, selected_mesh, 0.7F);
+		Color_Mesh(parts, Vector3(150, 180, 200), 0.32F, selected, selected_meshes, 0.7F);
 		Renderer::Set_Render_State_Raw(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
 		Draw_Mesh(dev, parts);
 		Renderer::Set_Render_State_Raw(D3DRS_FILLMODE, D3DFILL_SOLID);
@@ -1096,7 +1103,7 @@ void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_h
 	{
 		// A second thin coat puts the bones inside the glass
 		Set_Mesh_Texture(texture);
-		Color_Mesh(parts, Vector3(180, 180, 180), 0.2F, selected, selected_mesh, 0.3F);
+		Color_Mesh(parts, Vector3(180, 180, 180), 0.2F, selected, selected_meshes, 0.3F);
 		Draw_Mesh_Surface(dev, parts);
 	}
 
@@ -1202,7 +1209,7 @@ CString BoneView::Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POIN
 }
 
 
-void BoneView::Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camera, int view_height, const char *name)
+void BoneView::Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camera, int view_height, const std::vector<std::string> &names)
 {
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8();
 	if (dev == nullptr || obj == nullptr || view_height <= 0)
@@ -1216,7 +1223,7 @@ void BoneView::Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camer
 	std::vector<SolidVertex> lines;
 	for (size_t p = 0; p < parts.size(); p++)
 	{
-		if (Is_Named(parts[p], name))
+		if (Is_Named(parts[p], names))
 		{
 			Add_Contour(parts[p], camera, width, lines);
 		}

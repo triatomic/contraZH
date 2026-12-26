@@ -21,6 +21,7 @@
 
 #pragma once
 
+#include <string>
 #include <vector>
 
 class CameraClass;
@@ -40,13 +41,17 @@ namespace BoneView
 	bool Can_Show(RenderObjClass *obj);
 
 	// Draws the mesh and the skeleton inside the render bracket. The scene must leave the object out.
-	// size is 1 for bones scaled to the model. selected is a pivot index, or -1. selected_mesh may be null.
-	void Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected, const char *selected_mesh);
+	// size is 1 for bones scaled to the model. selected is a pivot index, or -1.
+	void Render(RenderObjClass *obj, const CameraClass &camera, int view_height, Look look, float size, int selected, const std::vector<std::string> &selected_meshes);
 
 	// The pivot whose joint or bone is under the point, or -1. Coordinates are in pixels.
 	int Pick(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height, float size);
 
-	// The pivot called name, or -1. Names here and below carry no "OBJECT." prefix.
+	// The name of a mesh without its "OBJECT." prefix. The rest can hold a dot of its own, so this must not
+	// run on a short name.
+	const char *Get_Part_Name(const char *full_name);
+
+	// The pivot called name, or -1. Names in this file carry no "OBJECT." prefix.
 	int Find_Pivot(RenderObjClass *obj, const char *name);
 
 	// Whether a mesh or a part of a skin follows each pivot
@@ -56,6 +61,6 @@ namespace BoneView
 	// both_sides also takes the backs of one-sided meshes, for a view that draws them.
 	CString Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height, bool both_sides);
 
-	// Draws the contour of the visible mesh called name inside the render bracket, fainter where it is covered
-	void Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camera, int view_height, const char *name);
+	// Draws the contours of the visible meshes with these names inside the render bracket, fainter where covered
+	void Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camera, int view_height, const std::vector<std::string> &names);
 }

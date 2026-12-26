@@ -22,6 +22,7 @@
 
 #include "MaterialPanel.h"
 #include "MaterialPreviewPane.h"
+#include "../BoneView.h"
 #include "W3dChunkTree.h"
 #include "W3dMaterialDelta.h"
 #include "W3dMaterialParser.h"
@@ -42,6 +43,7 @@
 #include "WW3D2/rendobj.h"
 #include "WW3D2/shader.h"
 #include "WW3D2/formconv.h"
+#include <algorithm>
 #include <map>
 #include <utility>
 
@@ -52,10 +54,10 @@ namespace
 	const int PREVIEW_ID = 1;
 	const int PLACEHOLDER_ID = 2;
 
-	// The shader toggle icons sit in the main toolbar strip, after the file buttons
+	// The shader toggle and bone mode icons sit in the main toolbar strip, after the file buttons
 	const int TOOLBAR_ICON_WIDTH = 16;
 	const int TOOLBAR_ICON_HEIGHT = 15;
-	const int TOOLBAR_STRIP_ICONS = 17;
+	const int TOOLBAR_STRIP_ICONS = 18;
 	const int TOOLBAR_FIRST_SHADER_ICON = 10;
 	const UINT TOOLBAR_BUTTONS[] =
 	{
@@ -65,6 +67,7 @@ namespace
 		IDM_SHADER_ALPHA_BLEND,
 		IDM_SHADER_ALPHA_BLEND_TEST,
 		IDM_SHADER_DOUBLE_SIDED,
+		IDM_BONE_MODE,
 	};
 	const int TOOLBAR_BUTTON_COUNT = sizeof(TOOLBAR_BUTTONS) / sizeof(TOOLBAR_BUTTONS[0]);
 
@@ -258,6 +261,10 @@ BEGIN_MESSAGE_MAP(CMaterialViewerFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(IDM_MATVIEWER_SHOW_FULL, OnUpdateShowFullObject)
 	ON_COMMAND(IDM_MATVIEWER_TINT_SELECTION, OnTintSelection)
 	ON_UPDATE_COMMAND_UI(IDM_MATVIEWER_TINT_SELECTION, OnUpdateTintSelection)
+	ON_COMMAND(IDM_BONE_MODE, OnBoneMode)
+	ON_UPDATE_COMMAND_UI(IDM_BONE_MODE, OnUpdateBoneMode)
+	ON_COMMAND_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnBoneLook)
+	ON_UPDATE_COMMAND_UI_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnUpdateBoneLook)
 	ON_COMMAND(IDM_TOGGLE_ALPHA, OnToggleAlpha)
 	ON_UPDATE_COMMAND_UI(IDM_TOGGLE_ALPHA, OnUpdateToggleAlpha)
 	ON_COMMAND(IDM_SHADER_ADDITIVE, OnShaderAdditive)
@@ -283,6 +290,7 @@ BEGIN_MESSAGE_MAP(CMaterialViewerFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(IDM_MATVIEWER_GROUND_RESET, OnUpdateGroundReset)
 	ON_WM_DROPFILES()
 	ON_MESSAGE(WM_MATVIEWER_TAB_ACTION, OnTabAction)
+	ON_MESSAGE(WM_MATVIEWER_PART_PICKED, OnPartPicked)
 	ON_MESSAGE(WM_W3DVIEW_THEME_CHANGED, OnThemeChanged)
 END_MESSAGE_MAP()
 
@@ -503,10 +511,7 @@ CMaterialViewerFrame::CMaterialViewerFrame()
 	  m_PanelWnd(nullptr),
 	  m_TabBarWnd(nullptr),
 	  m_GroundSliderWnd(nullptr),
-	  m_AnimBarWnd(nullptr),
 	  m_AnimBarVisible(false),
-	  m_LastAnimFrame(-1),
-	  m_LastAnimPlaying(false),
 	  m_ActiveTab(-1),
 	  m_LivePreviewPending(false),
 	  m_BatchEdit(false),
@@ -633,8 +638,9 @@ CMaterialViewerFrame::RenderActivePreview()
 #endif
 		if (_TheInstance->m_Preview != nullptr) {
 			_TheInstance->m_Preview->Render();
-			// Mirror playback into the animation bar (cheap; change-detected).
-			_TheInstance->PushAnimBarState();
+			if (_TheInstance->m_AnimBarVisible) {
+				_TheInstance->m_AnimBar.Sync();
+			}
 		}
 	}
 }
@@ -771,6 +777,16 @@ CMaterialViewerFrame::OnCreate(LPCREATESTRUCT create_struct)
 	m_Preview->Set_Tint_Highlight(
 		::AfxGetApp()->GetProfileInt("Config", "MatViewerTintSelection", 0) != 0);
 
+	// The main viewport's animation bar, shown only when the previewed model's
+	// hierarchy has animations (RefreshAnimBar). Playback starts out as it is there.
+	m_AnimBar.Create_Bar(this, this);
+	CW3DViewDoc *main_doc = ::GetCurrentDocument();
+	CGraphicView *main_view = (main_doc != nullptr) ? main_doc->GetGraphicView() : nullptr;
+	if (main_view != nullptr) {
+		m_Preview->Set_Animation_Speed(main_view->GetAnimationSpeed());
+		m_Preview->Set_Animation_Looping(main_doc->Is_Animation_Looping());
+	}
+
 #ifdef W3DVIEW_HAS_QT
 	m_PanelWnd = W3dMaterialViewer::CreatePanel(m_hWnd);
 	m_TabBarWnd = W3dMaterialViewer::CreateTabBar(m_hWnd);
@@ -787,17 +803,6 @@ CMaterialViewerFrame::OnCreate(LPCREATESTRUCT create_struct)
 		W3dMaterialViewer::SetGroundSliderChangedCallback(&CMaterialViewerFrame::GroundSliderChangedThunk);
 		W3dMaterialViewer::SetGroundSliderPos(GROUND_SLIDER_STEPS / 2);
 		::ShowWindow(m_GroundSliderWnd, SW_HIDE);	// shown with the toggle
-	}
-
-	// Animation bar: Qt playback strip docked under the preview, shown only
-	// when the previewed model's hierarchy has animations (RefreshAnimBar).
-	m_AnimBarWnd = W3dMaterialViewer::CreateAnimBar(m_hWnd);
-	if (m_AnimBarWnd != nullptr) {
-		W3dMaterialViewer::SetAnimBarAnimSelectedCallback(&CMaterialViewerFrame::AnimSelectedThunk);
-		W3dMaterialViewer::SetAnimBarPlayPauseCallback(&CMaterialViewerFrame::AnimPlayPauseThunk);
-		W3dMaterialViewer::SetAnimBarStopCallback(&CMaterialViewerFrame::AnimStopThunk);
-		W3dMaterialViewer::SetAnimBarSeekCallback(&CMaterialViewerFrame::AnimSeekThunk);
-		::ShowWindow(m_AnimBarWnd, SW_HIDE);	// shown when animations exist
 	}
 
 	W3dMaterialViewer::SetPanelMeshesSelectedCallback(&CMaterialViewerFrame::PanelMeshesSelectedThunk);
@@ -910,14 +915,6 @@ CMaterialViewerFrame::OnDestroy()
 		W3dMaterialViewer::SetGroundSliderChangedCallback(nullptr);
 		W3dMaterialViewer::DestroyGroundSlider();
 		m_GroundSliderWnd = nullptr;
-	}
-	if (m_AnimBarWnd != nullptr) {
-		W3dMaterialViewer::SetAnimBarAnimSelectedCallback(nullptr);
-		W3dMaterialViewer::SetAnimBarPlayPauseCallback(nullptr);
-		W3dMaterialViewer::SetAnimBarStopCallback(nullptr);
-		W3dMaterialViewer::SetAnimBarSeekCallback(nullptr);
-		W3dMaterialViewer::DestroyAnimBar();
-		m_AnimBarWnd = nullptr;
 	}
 	if (m_PanelWnd != nullptr) {
 		W3dMaterialViewer::DestroyPanel();
@@ -1035,20 +1032,12 @@ CMaterialViewerFrame::Layout(int cx, int cy)
 
 	// Animation bar docked under the preview (only when the model has
 	// animations); the preview shrinks by the bar's height.
-	int anim_height = 0;
-#ifdef W3DVIEW_HAS_QT
-	if (m_AnimBarWnd != nullptr) {
-		if (m_AnimBarVisible) {
-			anim_height = W3dMaterialViewer::GetAnimBarPreferredHeight();
-			W3dMaterialViewer::ResizeAnimBar(preview_width - slider_width, anim_height);
-			::MoveWindow(m_AnimBarWnd, slider_width, body_top + body_height - anim_height,
-				preview_width - slider_width, anim_height, TRUE);
-			::ShowWindow(m_AnimBarWnd, SW_SHOW);
-		} else {
-			::ShowWindow(m_AnimBarWnd, SW_HIDE);
-		}
+	const int anim_height = m_AnimBarVisible ? min((int)CAnimationBar::BAR_HEIGHT, body_height) : 0;
+	if (::IsWindow(m_AnimBar.m_hWnd)) {
+		m_AnimBar.SetWindowPos(nullptr, slider_width, body_top + body_height - anim_height,
+			preview_width - slider_width, anim_height,
+			SWP_NOZORDER | SWP_NOACTIVATE | (m_AnimBarVisible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW));
 	}
-#endif
 
 	if ((m_Preview != nullptr) && ::IsWindow(m_Preview->m_hWnd)) {
 		m_Preview->MoveWindow(slider_width, body_top, preview_width - slider_width, body_height - anim_height);
@@ -1567,8 +1556,7 @@ CMaterialViewerFrame::SyncSelectedMeshesAcrossTabs()
 void
 CMaterialViewerFrame::RefreshAnimBar()
 {
-#ifdef W3DVIEW_HAS_QT
-	if (m_AnimBarWnd == nullptr || m_Preview == nullptr) {
+	if (m_Preview == nullptr) {
 		return;
 	}
 
@@ -1593,21 +1581,9 @@ CMaterialViewerFrame::RefreshAnimBar()
 		}
 	}
 
-	std::vector<std::string> names;
+	std::vector<CString> names;
 	if (!hierarchy_name.Is_Empty()) {
-		AssetIterator *iter = WW3DAssetManager::Get_Instance()->Create_HAnim_Iterator();
-		if (iter != nullptr) {
-			for (iter->First(); iter->Is_Done() == FALSE; iter->Next()) {
-				HAnimClass *anim = WW3DAssetManager::Get_Instance()->Get_HAnim(iter->Current_Item_Name());
-				if (anim != nullptr) {
-					if (::_stricmp(anim->Get_HName(), hierarchy_name.str()) == 0) {
-						names.push_back(iter->Current_Item_Name());
-					}
-					anim->Release_Ref();
-				}
-			}
-			delete iter;
-		}
+		Find_Animations(hierarchy_name.str(), names);
 	}
 
 	// Unchanged list: keep the current selection and playback untouched (this
@@ -1617,126 +1593,110 @@ CMaterialViewerFrame::RefreshAnimBar()
 	}
 	m_AnimNames.swap(names);
 
-	std::vector<const char *> ptrs;
-	for (const std::string &name : m_AnimNames) {
-		ptrs.push_back(name.c_str());
-	}
-	W3dMaterialViewer::SetAnimBarAnims(ptrs.empty() ? nullptr : &ptrs[0],
-		(int)m_AnimNames.size(), 0);
-
-	// Select the first animation (paused at frame 0) so Play works immediately;
-	// clear the pane's animation when none match.
-	HAnimClass *first = m_AnimNames.empty() ? nullptr
-		: WW3DAssetManager::Get_Instance()->Get_HAnim(m_AnimNames.front().c_str());
+	// Start paused on the main viewport's animation and frame, or on the first
+	// animation when the main viewport shows none of these.
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	HAnimClass *current = (doc != nullptr) ? doc->GetCurrentAnimation() : nullptr;
+	const bool same = current != nullptr
+		&& std::find(m_AnimNames.begin(), m_AnimNames.end(), current->Get_Name()) != m_AnimNames.end();
 	m_Preview->Play_Animation(false);
-	m_Preview->Set_Animation_Asset(first);
-	if (first != nullptr) {
-		first->Release_Ref();	// the pane holds its own ref
+	if (same) {
+		m_Preview->Set_Animation_Asset(current);
+		m_Preview->Seek_Animation((float)doc->GetCurrentFrame());
+	} else if (!m_AnimNames.empty()) {
+		Choose_Animation(m_AnimNames.front());
+	} else {
+		m_Preview->Set_Animation_Asset(nullptr);
 	}
-	m_LastAnimFrame = -1;	// force the next PushAnimBarState to update the bar
 
 	bool visible = !m_AnimNames.empty();
 	if (visible != m_AnimBarVisible) {
 		m_AnimBarVisible = visible;
 		ReassertLayout();
 	}
-#endif
 }
 
 void
-CMaterialViewerFrame::PushAnimBarState()
+CMaterialViewerFrame::ShowWholeObject()
 {
-#ifdef W3DVIEW_HAS_QT
-	if (m_AnimBarWnd == nullptr || !m_AnimBarVisible || m_Preview == nullptr) {
-		return;
+	if (HasTabs() && !Active().showFullObject) {
+		OnShowFullObject();
 	}
-	HAnimClass *anim = m_Preview->Peek_Animation_Asset();
-	int frame = (int)m_Preview->Get_Animation_Frame();
-	bool playing = m_Preview->Is_Animation_Playing();
-	if (frame == m_LastAnimFrame && playing == m_LastAnimPlaying) {
-		return;
+}
+
+bool
+CMaterialViewerFrame::Get_State(State &state)
+{
+	HAnimClass *anim = (m_Preview != nullptr) ? m_Preview->Peek_Animation_Asset() : nullptr;
+	if (anim == nullptr) {
+		return false;
 	}
-	m_LastAnimFrame = frame;
-	m_LastAnimPlaying = playing;
-	W3dMaterialViewer::SetAnimBarState(playing, frame,
-		(anim != nullptr) ? anim->Get_Num_Frames() : 0);
-#endif
+	state.name = anim->Get_Name();
+	state.frame = (int)m_Preview->Get_Animation_Frame();
+	state.last_frame = anim->Get_Num_Frames() - 1;
+	state.speed = m_Preview->Get_Animation_Speed();
+	state.playing = m_Preview->Is_Animation_Playing();
+	state.looping = m_Preview->Is_Animation_Looping();
+	return true;
 }
 
 void
-CMaterialViewerFrame::OnAnimSelected(int index)
+CMaterialViewerFrame::List_Animations(std::vector<CString> &names)
 {
-	if (m_Preview == nullptr || index < 0 || index >= (int)m_AnimNames.size()) {
-		return;
-	}
-	HAnimClass *anim = WW3DAssetManager::Get_Instance()->Get_HAnim(m_AnimNames[index].c_str());
+	names = m_AnimNames;
+}
+
+void
+CMaterialViewerFrame::Choose_Animation(const CString &name)
+{
+	HAnimClass *anim = WW3DAssetManager::Get_Instance()->Get_HAnim(name);
 	m_Preview->Set_Animation_Asset(anim);
 	if (anim != nullptr) {
 		anim->Release_Ref();	// the pane holds its own ref
 	}
-	m_LastAnimFrame = -1;
 }
 
 void
-CMaterialViewerFrame::OnAnimPlayPause()
+CMaterialViewerFrame::Go_To_Frame(int frame)
 {
-	if (m_Preview == nullptr || m_AnimNames.empty()) {
-		return;
-	}
-	// Animations pose the whole hierarchy; a bare mesh has no skeleton, so
-	// playing from the single-mesh view switches to the full object first.
-	if (HasTabs() && !Active().showFullObject) {
-		OnShowFullObject();
-	}
-	m_Preview->Play_Animation(!m_Preview->Is_Animation_Playing());
-	m_LastAnimFrame = -1;
-}
-
-void
-CMaterialViewerFrame::OnAnimStop()
-{
-	if (m_Preview == nullptr) {
-		return;
-	}
+	ShowWholeObject();
 	m_Preview->Play_Animation(false);
-	m_Preview->Seek_Animation(0.0F);
-	m_LastAnimFrame = -1;
+	m_Preview->Seek_Animation((float)frame);
 }
 
 void
-CMaterialViewerFrame::OnAnimSeek(int frame)
+CMaterialViewerFrame::Step(int frames)
 {
-	if (m_Preview != nullptr) {
-		m_Preview->Seek_Animation((float)frame);
+	HAnimClass *anim = m_Preview->Peek_Animation_Asset();
+	const int count = (anim != nullptr) ? anim->Get_Num_Frames() : 0;
+	if (count > 0) {
+		Go_To_Frame(((int)m_Preview->Get_Animation_Frame() + frames + count) % count);
 	}
 }
 
-void CMaterialViewerFrame::AnimSelectedThunk(int index)
+void
+CMaterialViewerFrame::Play(bool play)
 {
-	if (_TheInstance != nullptr) {
-		_TheInstance->OnAnimSelected(index);
-	}
+	ShowWholeObject();
+	m_Preview->Play_Animation(play);
 }
 
-void CMaterialViewerFrame::AnimPlayPauseThunk()
+void
+CMaterialViewerFrame::Set_Looping(bool looping)
 {
-	if (_TheInstance != nullptr) {
-		_TheInstance->OnAnimPlayPause();
-	}
+	m_Preview->Set_Animation_Looping(looping);
 }
 
-void CMaterialViewerFrame::AnimStopThunk()
+void
+CMaterialViewerFrame::Set_Speed(float speed)
 {
-	if (_TheInstance != nullptr) {
-		_TheInstance->OnAnimStop();
-	}
+	m_Preview->Set_Animation_Speed(speed);
 }
 
-void CMaterialViewerFrame::AnimSeekThunk(int frame)
+void
+CMaterialViewerFrame::Focus_View()
 {
-	if (_TheInstance != nullptr) {
-		_TheInstance->OnAnimSeek(frame);
-	}
+	m_Preview->SetFocus();
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -1795,9 +1755,10 @@ CMaterialViewerFrame::OnShowFullObject()
 {
 	Active().showFullObject = !Active().showFullObject;
 	// Animations pose the full hierarchy; leaving the full-object view stops
-	// playback (the single mesh has no skeleton to animate).
+	// playback and bone mode (the single mesh has no skeleton).
 	if (!Active().showFullObject && m_Preview != nullptr) {
 		m_Preview->Play_Animation(false);
+		m_Preview->Set_Bone_Mode(false);
 	}
 	UpdatePreviewModel();
 }
@@ -1808,8 +1769,74 @@ CMaterialViewerFrame::OnUpdateShowFullObject(CCmdUI *cmd_ui)
 	cmd_ui->SetCheck(Active().showFullObject ? 1 : 0);
 }
 
+void
+CMaterialViewerFrame::OnBoneMode()
+{
+	if (m_Preview == nullptr) {
+		return;
+	}
+	const bool on = !m_Preview->Is_Bone_Mode_Shown();
+	if (on) {
+		ShowWholeObject();
+	}
+	m_Preview->Set_Bone_Mode(on);
+}
+
+void
+CMaterialViewerFrame::OnUpdateBoneMode(CCmdUI *cmd_ui)
+{
+	cmd_ui->SetCheck((m_Preview != nullptr && m_Preview->Is_Bone_Mode_Shown()) ? 1 : 0);
+}
+
+// The look is shared with the main viewport. Picking one also turns the mode on.
+void
+CMaterialViewerFrame::OnBoneLook(UINT id)
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	if (doc == nullptr || m_Preview == nullptr) {
+		return;
+	}
+	doc->SetBoneLook(id - IDM_BONE_LOOK_MAX);
+	::AfxGetApp()->WriteProfileInt("Config", "BoneLook", doc->GetBoneLook());
+	if (!m_Preview->Is_Bone_Mode_Shown()) {
+		OnBoneMode();
+	}
+}
+
+void
+CMaterialViewerFrame::OnUpdateBoneLook(CCmdUI *cmd_ui)
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	cmd_ui->SetCheck(doc != nullptr && doc->GetBoneLook() == (int)(cmd_ui->m_nID - IDM_BONE_LOOK_MAX));
+}
+
+// A click in the preview picked a mesh, or a bone that may carry one. The panel follows a mesh.
+LRESULT
+CMaterialViewerFrame::OnPartPicked(WPARAM /*wparam*/, LPARAM lparam)
+{
+	const char *picked = (const char *)lparam;
+	MaterialViewerTab &tab = Active();
+	const W3dMaterialViewer::MaterialDocument &document = tab.dirty ? tab.livePreviewDoc : tab.document;
+	for (const W3dMaterialViewer::MeshMaterialData &mesh : document.meshes) {
+		if (mesh.deleted || ::_stricmp(BoneView::Get_Part_Name(mesh.meshName.c_str()), picked) != 0) {
+			continue;
+		}
+
+		// A skin shows its whole object in the mesh view too, and a click must not take that away
+		tab.showFullObject = true;
+		const std::string name = mesh.meshName;
+		const char *names[1] = { name.c_str() };
+#ifdef W3DVIEW_HAS_QT
+		W3dMaterialViewer::SelectPanelMeshes(names, 1);
+#endif
+		OnPanelMeshesSelected(names, 1);
+		break;
+	}
+	return 0;
+}
+
 // View > Tint Selected Mesh: highlight the selected sub-object by tinting its
-// triangles with the selection colour instead of the bounding box. Persisted.
+// triangles with the selection colour instead of the outline. Persisted.
 void
 CMaterialViewerFrame::OnTintSelection()
 {
@@ -2373,6 +2400,9 @@ CMaterialViewerFrame::OnThemeChanged(WPARAM wparam, LPARAM lparam)
 	W3DDarkMode::ApplyToWindow(m_hWnd);
 	ApplyPanelTheme();
 	ApplyToolBarTheme();
+	if (::IsWindow(m_AnimBar.m_hWnd)) {
+		m_AnimBar.SendMessage(WM_W3DVIEW_THEME_CHANGED, wparam, lparam);
+	}
 	if (m_Preview != nullptr && ::IsWindow(m_Preview->m_hWnd)) {
 		m_Preview->Invalidate();
 	}
