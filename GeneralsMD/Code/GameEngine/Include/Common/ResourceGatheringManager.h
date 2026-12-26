@@ -47,7 +47,7 @@ public:
 	ResourceGatheringManager();
 
 	Object *findBestSupplyWarehouse( Object *queryObject );		///< What Warehouse should this truck go to?
-	Object *findBestSupplyCenter( Object *queryObject );			///< What Center should this truck return to?
+	Object *findBestSupplyCenter( Object *queryObject, Bool readOnly = FALSE );			///< What Center should this truck return to?
 
 	void addSupplyCenter( Object *newCenter );					///< I captured or built a Supply Center, so record it
 	void removeSupplyCenter( Object *oldCenter );				///< Lost a supply center
@@ -63,7 +63,7 @@ public:
 	Bool hasFreeSupplySource( const Player *player, Int minimumCash );
 	Object *getAssignedSupplySource( Object *mover );
 	void maintainSupplyWorkers( Object *truck, const ThingTemplate *workerType, Int workerCount );
-	Object *getWorkerSupplyTruck( Object *worker );
+	Object *getWorkerSupplyTruck( Object *worker, Bool readOnly = FALSE );
 
 protected:
 
