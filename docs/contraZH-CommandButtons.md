@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Hide hostile production progress when inspecting a building
+
+Selecting an enemy building hides its production progress. An observer following a specific player sees that player’s activity. An unrestricted observer can inspect every player.
