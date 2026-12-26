@@ -22,6 +22,7 @@ SERVER_NAME = "generals-w3dview"
 SERVER_VERSION = "0.1.0"
 DEFAULT_VIEWS = ["front-left-top", "front", "left", "top"]
 DEFAULT_MAX_SIZE = 1024
+BONE_LOOKS = ["max_bones", "biped", "sticks"]
 
 INSTRUCTIONS = (
     "Inspect W3D models through a running W3DView (W3DViewZH.exe). read_model "
@@ -31,7 +32,9 @@ INSTRUCTIONS = (
     "open_model displays a file, list_animations lists its animations and frame counts, "
     "set_animation_frame jumps to a frame, find_meshes searches the displayed model's meshes, "
     "set_mesh_visibility hides or shows them, and capture_views returns screenshots "
-    "of the displayed model from view cube sides. Front is +X, left is -Y, top is +Z."
+    "of the displayed model from view cube sides. set_bone_mode shows the skeleton inside "
+    "an x-ray of the mesh, list_bones gives each bone's parent and position in the frame on "
+    "display, and select_part highlights a bone or a mesh. Front is +X, left is -Y, top is +Z."
 )
 
 _PID = {
@@ -44,7 +47,7 @@ TOOL_DEFINITIONS = [
         "name": "get_viewer_state",
         "description": (
             "List running W3DView instances and the model the selected one displays, "
-            "with its polygon and vertex totals."
+            "with its polygon and vertex totals, its bone mode and its selected part."
         ),
         "inputSchema": {"type": "object", "properties": {"pid": _PID}},
     },
@@ -186,6 +189,67 @@ TOOL_DEFINITIONS = [
                 "pid": _PID,
             },
             "required": ["action"],
+        },
+    },
+    {
+        "name": "set_bone_mode",
+        "description": (
+            "Turn bone mode on or off. It draws the skeleton as bones and joints inside an "
+            "x-ray of the mesh, and screenshots taken afterwards show it. The viewer's saved "
+            "setting is not changed."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "enabled": {"type": "boolean", "description": "True for on, false for off."},
+                "look": {
+                    "type": "string",
+                    "enum": BONE_LOOKS,
+                    "description": (
+                        "max_bones: tapered bones in a see-through mesh. biped: blocks coloured "
+                        "by side in a glowing mesh. sticks: thin sticks with X, Y, Z axes in a "
+                        "wireframe mesh. Omit to keep the look in use."
+                    ),
+                },
+                "pid": _PID,
+            },
+            "required": ["enabled"],
+        },
+    },
+    {
+        "name": "list_bones",
+        "description": (
+            "List the bones of the displayed model with each one's parent, its position in the "
+            "viewport's world space in the frame on display, and whether a mesh follows it. "
+            "Call it after set_animation_frame to compare a bone between frames."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Text the bone name must contain, ignoring case. Omit to list every bone.",
+                },
+                "pid": _PID,
+            },
+        },
+    },
+    {
+        "name": "select_part",
+        "description": (
+            "Highlight a bone or a mesh of the displayed model, as a click on it does, so that "
+            "screenshots show it. A mesh gets an orange outline. In bone mode a bone turns "
+            "white and the part of the mesh that follows it turns orange."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "description": "Name of the bone or mesh, or a part of it that matches only one, ignoring case. Omit to clear the selection.",
+                },
+                "pid": _PID,
+            },
         },
     },
     {
@@ -372,6 +436,76 @@ class McpServer:
             )
         ]
 
+    def _set_bone_mode(self, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
+        enabled = arguments.get("enabled")
+        if not isinstance(enabled, bool):
+            raise BridgeError("bad_argument", "enabled must be true or false.")
+        look = arguments.get("look") or ""
+        if look and look not in BONE_LOOKS:
+            raise BridgeError("bad_argument", f"look must be one of {BONE_LOOKS}.")
+        lines = ["1" if enabled else "0", look]
+        return [_text(self.bridge.call("set_bone_mode", lines, pid=arguments.get("pid")))]
+
+    def _list_bones(self, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
+        result = self.bridge.call("list_bones", pid=arguments.get("pid"))
+        query = str(arguments.get("query") or "").lower()
+        bones = result["bones"]
+        animated = bool(result["currentAnimation"])
+        return [
+            _text(
+                {
+                    "displayedObject": result["displayedObject"],
+                    "hierarchy": result["hierarchy"],
+                    "animation": result["currentAnimation"] or None,
+                    "frame": result["currentFrame"] if animated else None,
+                    "boneCount": len(bones),
+                    "bones": [
+                        {
+                            "name": bone["name"],
+                            "parent": bones[bone["parent"]]["name"] if bone["parent"] >= 0 else None,
+                            "position": [round(bone[axis], 4) for axis in "xyz"],
+                            "hasMesh": bone["hasMesh"],
+                        }
+                        for bone in bones
+                        if query in bone["name"].lower()
+                    ],
+                }
+            )
+        ]
+
+    def _select_part(self, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
+        pid = arguments.get("pid")
+        wanted = str(arguments.get("name") or "").lower().rpartition(".")[2]
+        if not wanted:
+            return [_text(self.bridge.call("select_part", [""], pid=pid))]
+
+        # A mesh and the bone it hangs on share a name and a row in the viewer's tree
+        parts: dict[str, tuple[str, str]] = {}
+        hidden = set()
+        for mesh in self.bridge.call("list_meshes", pid=pid)["meshes"]:
+            name = mesh["name"].rpartition(".")[2]
+            parts[name.lower()] = (name, "mesh")
+            if mesh["hidden"]:
+                hidden.add(name)
+        try:
+            # The first bone is the root of the skeleton, which the viewer does not list
+            for bone in self.bridge.call("list_bones", pid=pid)["bones"][1:]:
+                parts.setdefault(bone["name"].lower(), (bone["name"], "bone"))
+        except BridgeError as error:
+            if error.code != "no_skeleton":
+                raise
+
+        matches = [parts[wanted]] if wanted in parts else [part for key, part in parts.items() if wanted in key]
+        if len(matches) != 1:
+            names = [name for name, _ in (matches or parts.values())]
+            problem = "Several parts match" if matches else "No part matches"
+            raise BridgeError("ambiguous" if matches else "no_match", f"{problem} '{wanted}'. Parts: {names}")
+
+        result = self.bridge.call("select_part", list(matches[0]), pid=pid)
+        if matches[0][0] in hidden:
+            result["note"] = "This mesh is hidden, so nothing is drawn for it. Show it with set_mesh_visibility."
+        return [_text(result)]
+
     def _capture_views(self, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
         views = arguments.get("views") or DEFAULT_VIEWS
         if not isinstance(views, list) or not all(isinstance(view, str) for view in views):
@@ -423,6 +557,9 @@ class McpServer:
             "set_animation_frame": self._set_animation_frame,
             "find_meshes": self._find_meshes,
             "set_mesh_visibility": self._set_mesh_visibility,
+            "set_bone_mode": self._set_bone_mode,
+            "list_bones": self._list_bones,
+            "select_part": self._select_part,
             "capture_views": self._capture_views,
         }
         handler = handlers.get(name)

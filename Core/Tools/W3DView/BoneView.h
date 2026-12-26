@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include <vector>
+
 class CameraClass;
 class RenderObjClass;
 
@@ -46,6 +48,9 @@ namespace BoneView
 
 	// The pivot called name, which may carry an "OBJECT." prefix, or -1
 	int Find_Pivot(RenderObjClass *obj, const char *name);
+
+	// Whether a mesh or a part of a skin follows each pivot
+	std::vector<bool> Find_Pivots_With_Mesh(RenderObjClass *obj);
 
 	// The mesh under the point, without its "OBJECT." prefix, or an empty string. Coordinates are in pixels.
 	// both_sides also takes the backs of one-sided meshes, for a view that draws them.

@@ -389,6 +389,8 @@ public:
 	const StringClass &	GetSelectedItemName (void) const { return m_selectedItemName; }
 	ASSET_TYPE				GetSelectedItemType (void) const { return m_selectedItemType; }
 	void						SetSelectedItem (const char *name, ASSET_TYPE type) { m_selectedItemName = name ? name : ""; m_selectedItemType = type; }
+	// Highlights a bone or a mesh of the displayed object and selects its row in the tree
+	void						SelectPart (LPCTSTR name, ASSET_TYPE type);
 	void						ClearSelectedItem (void) { m_selectedItemName = ""; m_selectedItemType = TypeUnknown; }
 };
 

@@ -1148,6 +1148,22 @@ int BoneView::Pick(RenderObjClass *obj, const CameraClass &camera, POINT point, 
 }
 
 
+std::vector<bool> BoneView::Find_Pivots_With_Mesh(RenderObjClass *obj)
+{
+	std::vector<bool> found;
+	if (Can_Show(obj))
+	{
+		BoneLayout layout;
+		Build_Layout(obj, layout, nullptr, nullptr);
+		for (size_t i = 0; i < layout.pivots.size(); i++)
+		{
+			found.push_back(layout.pivots[i].has_mesh);
+		}
+	}
+	return found;
+}
+
+
 CString BoneView::Pick_Mesh(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height, bool both_sides)
 {
 	if (obj == nullptr || view_width <= 0 || view_height <= 0)

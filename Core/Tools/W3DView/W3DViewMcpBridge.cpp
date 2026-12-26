@@ -19,6 +19,7 @@
 #include "StdAfx.h"
 #include "W3DViewMcpBridge.h"
 
+#include "BoneView.h"
 #include "DataTreeView.h"
 #include "GraphicView.h"
 #include "MainFrm.h"
@@ -367,6 +368,18 @@ void Add_Texture_Paths(std::string &out)
 	Close(out, ']');
 }
 
+// In the order of BoneView::Look
+const char *const BONE_LOOK_NAMES[BoneView::LOOK_COUNT] = { "max_bones", "biped", "sticks" };
+
+void Add_Bone_State(std::string &out, CW3DViewDoc *document)
+{
+	const ASSET_TYPE type = (document != nullptr) ? document->GetSelectedItemType() : TypeUnknown;
+	Add_Bool(out, "boneMode", document != nullptr && document->GetBoneMode());
+	Add_String(out, "boneLook", BONE_LOOK_NAMES[(document != nullptr) ? document->GetBoneLook() : 0]);
+	Add_String(out, "selectedPart", (type != TypeUnknown) ? (const char *)document->GetSelectedItemName() : "");
+	Add_String(out, "selectedType", (type == TypeBone) ? "bone" : (type == TypeMesh) ? "mesh" : "");
+}
+
 std::string Handle_Get_State()
 {
 	std::string object_name;
@@ -383,6 +396,7 @@ std::string Handle_Get_State()
 	RenderObjClass *object = (document != nullptr) ? document->GetDisplayedObject() : nullptr;
 	Add_Int(out, "polygons", (object != nullptr) ? object->Get_Num_Polys() : 0);
 	Add_Int(out, "vertices", ViewportStats::Count_Vertices(object));
+	Add_Bone_State(out, document);
 	Add_Texture_Paths(out);
 
 	Close(out, '}');
@@ -630,6 +644,105 @@ std::string Handle_Set_Animation_Frame(const std::vector<std::string> &lines)
 	return Handle_List_Animations();
 }
 
+// The bone settings and the selection, after the viewport took them over
+std::string Report_Bone_State(CW3DViewDoc *document)
+{
+	CGraphicView *view = document->GetGraphicView();
+	if (view != nullptr) {
+		view->RepaintView(FALSE);
+	}
+
+	RenderObjClass *displayed = document->GetDisplayedObject();
+	std::string out = "{";
+	Add_String(out, "displayedObject", (displayed != nullptr) ? displayed->Get_Name() : "");
+	Add_Bool(out, "hasSkeleton", BoneView::Can_Show(displayed));
+	Add_Bone_State(out, document);
+	Close(out, '}');
+	out.erase(out.size() - 1);
+	return Make_Result(out);
+}
+
+// Line 1 is the on flag. Line 2 is a look, or empty to keep the one in use. The menu's saved settings stay.
+std::string Handle_Set_Bone_Mode(const std::vector<std::string> &lines)
+{
+	CW3DViewDoc *document = ::GetCurrentDocument();
+	if (document == nullptr) {
+		return Make_Error("not_ready", "W3DView has no document yet.");
+	}
+
+	const std::string look = lines.size() > 2 ? lines[2] : std::string();
+	if (!look.empty()) {
+		int index = 0;
+		while (index < BoneView::LOOK_COUNT && look != BONE_LOOK_NAMES[index]) {
+			index++;
+		}
+		if (index == BoneView::LOOK_COUNT) {
+			return Make_Error("bad_request", "Unknown bone look " + look + ".");
+		}
+		document->SetBoneLook(index);
+	}
+	document->SetBoneMode(lines.size() > 1 && lines[1] == "1");
+	return Report_Bone_State(document);
+}
+
+// Every pivot of the displayed skeleton in the pose on display, parents before their children.
+std::string Handle_List_Bones()
+{
+	CW3DViewDoc *document = ::GetCurrentDocument();
+	RenderObjClass *displayed = (document != nullptr) ? document->GetDisplayedObject() : nullptr;
+	if (displayed == nullptr) {
+		return Make_Error("no_model", "W3DView displays no model. Open one first.");
+	}
+	if (!BoneView::Can_Show(displayed)) {
+		return Make_Error("no_skeleton", std::string(displayed->Get_Name()) + " has no skeleton.");
+	}
+
+	const HTreeClass *htree = displayed->Get_HTree();
+	const std::vector<bool> has_mesh = BoneView::Find_Pivots_With_Mesh(displayed);
+
+	std::string out = "{";
+	Add_String(out, "displayedObject", displayed->Get_Name());
+	Add_String(out, "hierarchy", htree->Get_Name());
+	HAnimClass *current = document->GetCurrentAnimation();
+	Add_String(out, "currentAnimation", (current != nullptr) ? current->Get_Name() : "");
+	Add_Int(out, "currentFrame", (current != nullptr) ? document->GetCurrentFrame() : 0);
+	Add_Key(out, "bones");
+	out += '[';
+	for (int index = 0; index < htree->Num_Pivots(); index++) {
+		const Vector3 position = displayed->Get_Bone_Transform(index).Get_Translation();
+		out += '{';
+		Add_String(out, "name", htree->Get_Bone_Name(index));
+		Add_Int(out, "parent", (index > 0) ? htree->Get_Parent_Index(index) : -1);
+		Add_Float(out, "x", position.X);
+		Add_Float(out, "y", position.Y);
+		Add_Float(out, "z", position.Z);
+		Add_Bool(out, "hasMesh", has_mesh[index]);
+		Close(out, '}');
+	}
+	Close(out, ']');
+	Close(out, '}');
+	out.erase(out.size() - 1);
+	return Make_Result(out);
+}
+
+// Line 1 is a name without its "OBJECT." prefix, or empty to clear the selection. Line 2 is "bone" or "mesh".
+std::string Handle_Select_Part(const std::vector<std::string> &lines)
+{
+	CW3DViewDoc *document = ::GetCurrentDocument();
+	if (document == nullptr || document->GetDisplayedObject() == nullptr) {
+		return Make_Error("no_model", "W3DView displays no model. Open one first.");
+	}
+
+	const std::string name = lines.size() > 1 ? lines[1] : std::string();
+	if (name.empty()) {
+		document->ClearSelectedItem();
+	} else {
+		const bool bone = lines.size() > 2 && lines[2] == "bone";
+		document->SelectPart(name.c_str(), bone ? TypeBone : TypeMesh);
+	}
+	return Report_Bone_State(document);
+}
+
 std::wstring Widen(const std::string &text)
 {
 	std::wstring wide(text.size(), L'\0');
@@ -809,6 +922,15 @@ std::string Handle_Request_Text(const std::string &request)
 	}
 	if (command == "set_meshes_hidden") {
 		return Handle_Set_Meshes_Hidden(lines);
+	}
+	if (command == "set_bone_mode") {
+		return Handle_Set_Bone_Mode(lines);
+	}
+	if (command == "list_bones") {
+		return Handle_List_Bones();
+	}
+	if (command == "select_part") {
+		return Handle_Select_Part(lines);
 	}
 	return Make_Error("unknown_command", "Unknown command " + command + ".");
 }

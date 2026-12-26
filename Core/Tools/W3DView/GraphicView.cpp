@@ -1841,16 +1841,7 @@ CGraphicView::Select_Part_At (CPoint point)
 		return;
 	}
 
-	// The row can be missing because of the tree's filter, or be selected already after a click on nothing
-	CDataTreeView *tree = doc->GetDataTreeView ();
-	if (tree != nullptr)
-	{
-		tree->Select_Part (name);
-	}
-	if (doc->GetSelectedItemType () == TypeUnknown || doc->GetSelectedItemName ().Compare_No_Case (name) != 0)
-	{
-		doc->SetSelectedItem (name, type);
-	}
+	doc->SelectPart (name, type);
 }
 
 

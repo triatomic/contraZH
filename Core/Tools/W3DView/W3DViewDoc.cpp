@@ -159,6 +159,25 @@ CW3DViewDoc::CW3DViewDoc ()
 
 ///////////////////////////////////////////////////////////////
 //
+//  SelectPart
+//
+///////////////////////////////////////////////////////////////
+void CW3DViewDoc::SelectPart (LPCTSTR name, ASSET_TYPE type)
+{
+	// The row can be missing because of the tree's filter, or be selected already after a click on nothing
+	CDataTreeView *tree = GetDataTreeView ();
+	if (tree != nullptr)
+	{
+		tree->Select_Part (name);
+	}
+	if (GetSelectedItemType () == TypeUnknown || GetSelectedItemName ().Compare_No_Case (name) != 0)
+	{
+		SetSelectedItem (name, type);
+	}
+}
+
+///////////////////////////////////////////////////////////////
+//
 //  ~CW3DViewDoc
 //
 ///////////////////////////////////////////////////////////////

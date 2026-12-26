@@ -129,8 +129,8 @@ In Edit mode the Material Viewer can change what a model holds, and **Save** rew
 ## MCP server
 
 The assistant reads a model's meshes and materials, opens a model in the viewer, lists its
-animations and jumps to a frame, searches and hides its meshes, and takes screenshots of it from
-chosen sides.
+animations and jumps to a frame, searches and hides its meshes, lists its bones, turns bone mode on,
+highlights a bone or a mesh, and takes screenshots of it from chosen sides.
 
 The server has two halves.
 
@@ -139,8 +139,8 @@ The server has two halves.
 assistant and passes each tool call to the bridge.
 
 The bridge never writes a `.w3d` file. Its only effects on the viewer are loading a model, hiding
-or showing meshes in the viewport, pausing on an animation frame, and moving the camera for a
-screenshot. It puts the camera back.
+or showing meshes in the viewport, pausing on an animation frame, switching bone mode, selecting a bone
+or a mesh, and moving the camera for a screenshot. It puts the camera back.
 
 ## Requirements
 
@@ -291,6 +291,19 @@ mesh, such as `TURRET01`, or ask about every mesh of the model.
 | `Show only the barrel.` | `set_mesh_visibility` with `show_only` | `visible` |
 | `Show every mesh again.` | `set_mesh_visibility` with `show_all` | `visible` |
 
+### Bones and selection
+
+| The user types | Tool | Answer is in |
+|---|---|---|
+| `Show the skeleton as Max bones.` | `set_bone_mode` with `look` `max_bones` | `boneMode`, `boneLook` |
+| `Turn bone mode off.` | `set_bone_mode` with `enabled` false | `boneMode` |
+| `Which bones does the model have, and what are their parents?` | `list_bones` | `bones[].name`, `parent` |
+| `Which bones have no mesh?` | `list_bones` | `bones[].hasMesh` |
+| `Where is the right hand on frame 10 and on frame 20?` | `set_animation_frame`, then `list_bones`, for each frame | `bones[].position` |
+| `Highlight the right calf and screenshot it from the front.` | `set_bone_mode`, `select_part`, then `capture_views` | The returned images |
+| `Outline the turret.` | `select_part` | `selectedPart` |
+| `Clear the selection.` | `select_part` without `name` | `selectedPart` |
+
 ### Screenshots
 
 | The user types | Tool | Answer is in |
@@ -359,6 +372,18 @@ The tool inputs those requests turn into look like this.
 ```
 
 ```json
+{ "name": "set_bone_mode", "arguments": { "enabled": true, "look": "biped" } }
+```
+
+```json
+{ "name": "list_bones", "arguments": { "query": "hand" } }
+```
+
+```json
+{ "name": "select_part", "arguments": { "name": "R CALF" } }
+```
+
+```json
 { "name": "capture_views", "arguments": { "views": ["front", "left", "top"] } }
 ```
 
@@ -383,6 +408,9 @@ one viewer is running. With several open, call `get_viewer_state` first and pass
 | `set_animation_frame` | `frame`, `animation` | Jumps the displayed model to a frame of an animation and pauses there. |
 | `find_meshes` | `query` | Searches the meshes of the displayed model by name. |
 | `set_mesh_visibility` | `action`, `meshes` | Hides or shows meshes of the displayed model. |
+| `set_bone_mode` | `enabled`, `look` | Turns bone mode on or off and picks its look. |
+| `list_bones` | `query` | Lists the bones of the displayed model with their parents and positions. |
+| `select_part` | `name` | Highlights a bone or a mesh of the displayed model, or clears the selection. |
 | `capture_views` | `views`, `fit`, `max_size` | Screenshots the displayed model from view cube sides. |
 
 ### get_viewer_state
@@ -617,6 +645,34 @@ The result lists the meshes that were `changed`, and every mesh that is now `hid
 A call whose `meshes` match nothing changes nothing and returns the mesh names to choose from.
 
 A screenshot from `capture_views` leaves hidden meshes out.
+
+### set_bone_mode
+
+`set_bone_mode` switches [bone mode](#bone-mode). `look` is `max_bones`, `biped` or `sticks`, and
+leaving it out keeps the look in use. The viewer's saved setting does not change, so the next start of
+W3DView uses the user's own choice.
+
+The answer, like that of `select_part`, gives `hasSkeleton`, `boneMode`, `boneLook`, `selectedPart` and
+`selectedType`. A model without a skeleton stays as it is while the mode is on.
+
+### list_bones
+
+`list_bones` gives the pose on display, so a call after `set_animation_frame` reads that frame.
+
+| Field | Meaning |
+|---|---|
+| `animation`, `frame` | The animation and frame on display, or null without one. |
+| `boneCount` | All bones of the skeleton, also when `query` leaves some out. |
+| `bones[].parent` | Name of the parent bone, or null for the root. |
+| `bones[].position` | X, Y and Z of the joint in the viewport's world space. |
+| `bones[].hasMesh` | Whether a mesh or a part of a skin follows the bone. |
+
+### select_part
+
+`select_part` highlights one bone or mesh, as a [click on it](#selecting-meshes-in-the-viewport) does.
+`name` can be a part of the name that matches only one, and an exact name always wins. Several matches
+return an error that names them. A mesh and the bone it hangs on share a name and are selected together.
+A hidden mesh can be selected, and a `note` then says that nothing is drawn for it.
 
 ### capture_views
 
