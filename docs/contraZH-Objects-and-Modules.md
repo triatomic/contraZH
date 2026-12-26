@@ -480,7 +480,7 @@ under shroud, while the object is hidden, and once the object dies, slow death i
 
 Decals stay visible when their model leaves the camera view but the decal still reaches visible
 terrain. This also applies to legacy `ShadowTexture` decals. Contained addons follow their
-carrier's hidden and shroud state.
+carrier's hidden and shroud state. Decals of any size draw whole.
 
 Added new parameters for object definitions:
 

@@ -76,7 +76,10 @@ class W3DProjectedShadowManager	: public ProjectedShadowManager
 		TextureClass *getRenderTarget()	{ return m_dynamicRenderTarget;}
 		SpecialRenderInfoClass *getRenderContext()	{ return m_shadowContext;}
 		void updateRenderTargetTextures();	///<render into any textures that need updating.
-		void queueDecal(W3DProjectedShadow *shadow);	///<add shadow decal to render list - decal conforms to terrain.
+		void queueDecal(W3DProjectedShadow *shadow, Bool isMarker = FALSE);	///<add shadow decal to render list - decal conforms to terrain.
+		void queueDecalCells(W3DProjectedShadow *shadow, Bool isMarker, const Vector3 &objPos,
+			const Vector3 &uVector, const Vector3 &vVector, Real uOffset, Real vOffset, Real layerHeight,
+			Int startX, Int startY, Int endX, Int endY);	///<queue one chunk of a decal, small enough for the decal buffers
 		void queueSimpleDecal(W3DProjectedShadow *shadow);	///< add shadow decal to render list - decal floats on terrain.
 		void flushDecals(W3DShadowTexture *texture, ShadowType type, const W3DProjectedShadow *shaderDecal = nullptr, Bool isMarker = FALSE);	///<empty queue by rendering all decals with given texture, or one footprint, animated decal or marker with its shader
 
