@@ -124,11 +124,21 @@ void W3DGadgetPushButtonFreeDisplayStrings( void )
 
 // heightScaledFontSize =======================================================
 /** A point size that follows the screen height like the buttons do, so text keeps the same
-	* share of its cameo at every resolution. */
+	* share of its cameo at every resolution. A shortcut button's height differs between control
+	* bars, so its text follows the button instead. */
 //=============================================================================
-static Int heightScaledFontSize( Int pointSize )
+static Int heightScaledFontSize( GameWindow *window, Int pointSize )
 {
-	return REAL_TO_INT( pointSize * TheDisplay->getHeight() / (Real)DEFAULT_DISPLAY_HEIGHT + 0.5f );
+	Real scale = TheDisplay->getHeight() / (Real)DEFAULT_DISPLAY_HEIGHT;
+	if( BitIsSet( window->winGetStatus(), WIN_STATUS_SHORTCUT_BUTTON ) )
+	{
+		// Control Bar Pro's button is 60 pixels tall at 1080 lines
+		const Real referenceHeight = 60.0f * DEFAULT_DISPLAY_HEIGHT / 1080.0f;
+		ICoord2D size;
+		window->winGetSize( &size.x, &size.y );
+		scale = size.y / referenceHeight;
+	}
+	return max( 1, REAL_TO_INT( pointSize * scale + 0.5f ) );
 }
 
 // drawTextPlate ==============================================================
@@ -375,7 +385,7 @@ static void drawButtonHotKeyOverlay( GameWindow *window, Int ownCorner )
 	}
 
 	// small enough that the plate clears a power count at the bottom left
-	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), heightScaledFontSize( 9 ), TRUE );
+	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), heightScaledFontSize( window, 9 ), TRUE );
 
 	drawButtonCornerLetter( window, corner, font, TheGlobalData->m_keyboardOverlayBackdrop,
 		TheGlobalData->m_keyboardOverlayBackdropColor, TheGlobalData->m_keyboardOverlayColor );
@@ -490,8 +500,7 @@ static void drawButtonText( GameWindow *window, WinInstanceData *instData )
 	GameFont *font = window->winGetFont();
 	if( font && BitIsSet( window->winGetStatus(), WIN_STATUS_SHORTCUT_BUTTON ) )
 	{
-		// 12 is the size in the shortcut bar layouts
-		font = TheFontLibrary->getFont( font->nameString, heightScaledFontSize( 12 ), font->bold );
+		font = TheFontLibrary->getFont( font->nameString, heightScaledFontSize( window, 12 ), font->bold );
 	}
 	if( text->getFont() != font )
 		text->setFont( font );
