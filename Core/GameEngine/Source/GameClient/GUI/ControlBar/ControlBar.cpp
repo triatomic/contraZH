@@ -1144,10 +1144,7 @@ ControlBar::ControlBar()
 	m_smartSelectionMoneyWindow = nullptr;
 	m_smartSelectionPowerWindow = nullptr;
 	m_cameoRowBlocker = nullptr;
-	for( i = 0; i < MAX_SMART_SELECTION_BUTTONS; i++ )
-	{
-		m_smartSelectionButtons[i] = nullptr;
-	}
+	m_smartSelectionButtons.resize(MAX_SMART_SELECTION_BUTTONS, nullptr);
 	m_smartSelectionButtonSize.x = 0;
 	m_smartSelectionButtonSize.y = 0;
 	m_smartSelectionActive = -1;
