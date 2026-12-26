@@ -785,6 +785,8 @@ protected:
 
 public:
 
+	void wakeForQueuedPower() { wakeUpNow(); }
+
 	void notifyTeamRetreat() { wakeUpNow(); }
 	void notifyWaterMoved() { wakeUpNow(); }
 
