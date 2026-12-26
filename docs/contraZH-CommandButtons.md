@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Activate Zero Hour command buttons on press exactly once
+
+Left and supported right mouse presses activate the button immediately. Focused Enter and Space activate on the initial press. Key repeat and release do not activate the same button again. Checkboxes keep their toggle behavior.
