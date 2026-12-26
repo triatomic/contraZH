@@ -767,6 +767,10 @@ public:
 
 	/// mark the UI as dirty so the context of everything is re-evaluated
 	void markUIDirty();
+#ifdef RTS_ZEROHOUR
+	void previewRallyPoint(Object *source, const Coord3D &position);
+	const Coord3D *displayedRallyPoint(Object *source) const;
+#endif
 #if defined(RTS_ZEROHOUR)
 	void setPortraitVeterancyEnabled( Bool enabled );
 	Bool isPortraitVeterancyEnabled() const { return m_portraitDraw != nullptr; }
@@ -1133,6 +1137,16 @@ protected:
 	Drawable *m_currentSelectedDrawable;					///< currently selected drawable for the context sensitive interface
 	ControlBarContext m_currContext;							///< our current displayed context
 
+#ifdef RTS_ZEROHOUR
+	struct PendingRally
+	{
+		ObjectID producer;
+		Coord3D position;
+		UnsignedInt frame;
+	};
+	std::vector<PendingRally> m_pendingRallies;
+	void retireRallyPreviews();
+#endif
 	std::vector<DrawableID> m_rallyPointDrawableIDs;						///< rally point drawable for visual rally point
 
 	Real m_displayedConstructPercent;							///< construct percent last displayed to user
