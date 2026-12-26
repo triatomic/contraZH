@@ -930,6 +930,16 @@ void ControlBar::updateContextMultiSelect()
 					//				text.format( L"%.0f%%", produce->getPercentComplete() );
 					//				GadgetButtonSetText( win, text );
 
+					#ifdef RTS_ZEROHOUR
+					Real percentComplete = 0.0f;
+					const Int frames = pu->getRemainingProductionFrames(pe, &percentComplete);
+					GadgetButtonDrawInverseClock(win, percentComplete, m_buildUpClockColor);
+					if (TheGlobalData->m_buildTimerDisplayMode != BuildTimerDisplayMode_None)
+					{
+					    GadgetButtonDrawCountdown(win, frames < 0 ? BUTTON_COUNTDOWN_WAITING :
+					        (frames + LOGICFRAMES_PER_SECOND - 1) / LOGICFRAMES_PER_SECOND);
+					}
+					#else
 					GadgetButtonDrawInverseClock(win, pe->getPercentComplete(), m_buildUpClockColor);
 
 					// TheSuperHackers @feature Remaining build time on the head queue slot.
@@ -955,6 +965,7 @@ void ControlBar::updateContextMultiSelect()
 								(remainingFrames + LOGICFRAMES_PER_SECOND - 1) / LOGICFRAMES_PER_SECOND);
 						}
 					}
+					#endif
 				}
 			}
 		}
