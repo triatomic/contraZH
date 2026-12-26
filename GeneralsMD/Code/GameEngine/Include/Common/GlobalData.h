@@ -687,6 +687,14 @@ public:
 	Bool m_smaa;                           ///< Options.ini SMAA: smooths the finished 3D scene's edges, see W3DSmaa
 	Int m_superSampling;                   ///< Options.ini SuperSampling: the world's render size as a percent of the screen's, 100 to 200; 16K lives here for one run and is never saved
 	Int m_dayNightCycleMinutes;            ///< GameData.ini: real minutes of one game day under the Dynamic Time lobby rule
+	Real m_turretThrowChance;              ///< GameData.ini: share of exploding land vehicles that lose a turret
+	Real m_turretThrowHeight;              ///< GameData.ini: peak of the strongest throw
+	Real m_turretThrowDistance;            ///< GameData.ini: how far the strongest throw carries on flat ground
+	Real m_turretThrowSpin;                ///< GameData.ini: radians per second of the fastest tumble
+	UnsignedInt m_turretThrowLifetime;     ///< GameData.ini: frames a turret lies before it sinks
+	DeathTypeFlags m_turretThrowDeathTypes;
+	AsciiString m_turretThrowParticleSystem;
+	AsciiString m_turretThrowBounceSound;
 	Real m_mapBrightnessMin;               ///< GameData.ini: darkest the lighting modifiers can make flat ground
 	Real m_mapBrightnessMax;               ///< GameData.ini: brightest the lighting modifiers can make flat ground
 #if defined(GENONLINE)

@@ -66,6 +66,7 @@
 #include "GameClient/Eva.h"
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
+#include "GameClient/ThrownTurrets.h"
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
@@ -5316,6 +5317,11 @@ void Object::onDie( DamageInfo *damageInfo )
 	if (damageInfo->in.m_sourceID == INVALID_ID || (m_containedBy && damageInfo->in.m_sourceID == m_containedBy->getID()))
 	{
 		creditContainerKiller();
+	}
+
+	if (TheThrownTurrets != nullptr)
+	{
+		TheThrownTurrets->onVehicleDie(this, damageInfo);
 	}
 
 	// FIRST, call our die modules.

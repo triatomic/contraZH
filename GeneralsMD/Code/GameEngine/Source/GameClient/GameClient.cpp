@@ -80,6 +80,7 @@
 #include "GameClient/Shell.h"
 #include "GameClient/Snow.h"
 #include "GameClient/TerrainVisual.h"
+#include "GameClient/ThrownTurrets.h"
 #include "GameClient/View.h"
 #include "GameClient/WindField.h"
 #include "GameClient/VideoPlayer.h"
@@ -198,6 +199,9 @@ GameClient::~GameClient()
 	// destroy the terrain visual representation
 	delete TheTerrainVisual;
 	TheTerrainVisual = nullptr;
+
+	delete TheThrownTurrets;
+	TheThrownTurrets = nullptr;
 
 	// Snow holds D3D resources, which must go before the display releases the device
 	delete TheSnowManager;
@@ -456,6 +460,8 @@ void GameClient::init()
 
 	TheDisplayStringManager->postProcessLoad();
 
+	TheThrownTurrets = NEW ThrownTurretManager;
+
 	TheSnowManager = createSnowManager();
 	if (TheSnowManager)
 	{
@@ -506,6 +512,7 @@ void GameClient::reset()
 	TheEva->reset();
 	if (TheSnowManager)
 		TheSnowManager->reset();
+	TheThrownTurrets->reset();
 
 	// clear any drawable TOC we might have
 	m_drawableTOC.clear();
@@ -742,6 +749,8 @@ void GameClient::update()
 			draw->updateDrawable(timeScale);
 			draw = next;
 		}
+
+		TheThrownTurrets->update(timeScale);
 	}
 
 #if defined(RTS_DEBUG)

@@ -49,6 +49,7 @@
 #include "GameClient/FXList.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Shadow.h"
+#include "GameClient/ThrownTurrets.h"
 
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/GameLogic.h"
@@ -1077,6 +1078,19 @@ protected:
 			}
 		}
 
+		Bool isDebrisHidden = FALSE;
+		if (sourceObj != nullptr && TheThrownTurrets != nullptr)
+		{
+			if (m_nameAreObjects)
+			{
+				TheThrownTurrets->onWreckCreated(sourceObj, obj);
+			}
+			else
+			{
+				isDebrisHidden = TheThrownTurrets->onDebrisCreated(sourceObj, obj);
+			}
+		}
+
 		Coord3D offset = m_offset;
 		if (mtx)
 			adjustVector(&offset, mtx);
@@ -1086,7 +1100,7 @@ protected:
 		chunkPos.y = pos->y + offset.y;
 		chunkPos.z = pos->z + offset.z;
 
-		if (!m_particleSysName.isEmpty())
+		if (!m_particleSysName.isEmpty() && !isDebrisHidden)
 		{
 			const ParticleSystemTemplate *tmp = TheParticleSystemManager->findTemplate(m_particleSysName);
 			ParticleSystem *sys = TheParticleSystemManager->createParticleSystem(tmp);

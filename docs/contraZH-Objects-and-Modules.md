@@ -382,6 +382,27 @@ replacement move orders while it continues reversing with the same audio event. 
 also keeps the loop through damage changes when both fields name the same event. Each
 unit has its own loop. The default is `No`.
 
+### Thrown turrets
+
+A unit can set its own chance and height for [thrown turrets](contraZH-GameData.md#thrown-turrets).
+
+```ini
+Object SomeTank
+  TurretThrowChance = 100%   ; (default = the GameData value; 0% keeps the turret on)
+  TurretThrowHeight = 60     ; (default = the GameData value)
+End
+```
+
+A wreck hides the turret bones it shares with its vehicle, or else a bone named `TURRET` or `TURRET01`.
+If a wreck still shows a turret after the real one flew off, name the bones on the wreck object. They and
+the bones below them are hidden only when a turret was thrown.
+
+```ini
+Object SomeTankHulk
+  WreckTurretBones = TURRET_BASE GUN02
+End
+```
+
 ### CaptureTimePercent
 
 * `CaptureTimePercent = 100%` - (Default. Scales how long it takes to capture this object.)
