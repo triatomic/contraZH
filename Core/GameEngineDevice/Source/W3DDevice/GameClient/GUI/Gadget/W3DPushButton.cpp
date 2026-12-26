@@ -319,41 +319,10 @@ static void drawButtonCornerLetter( GameWindow *window, Int index, GameFont *fon
 	// Optional plate behind the letter, so it stays readable over busy cameo art.
 	if( plate )
 	{
-		FontCharsClass *glyphs = static_cast<FontCharsClass *>( font->fontData );
-		const UnicodeString label = letterString->getText();
-		RectClass plateRect, ink;
-		Bool hasInk = FALSE;
-		Int penX = 0;
-		for( Int i = 0; i < label.getLength(); ++i )
-		{
-			const WideChar ch = label.getCharAt( i );
-			if( glyphs->Get_Char_Ink( ch, ink ) )
-			{
-				ink += Vector2( penX, 0 );
-				if( hasInk )
-				{
-					plateRect += ink;
-				}
-				else
-				{
-					plateRect = ink;
-				}
-				hasInk = TRUE;
-			}
-			penX += glyphs->Get_Char_Spacing( ch );
-		}
+		Int width, height;
+		letterString->getSize( &width, &height );
 
-		if( hasInk )
-		{
-			// every plate spans the height of a capital, so a small key such as a comma gets a full one
-			if( glyphs->Get_Char_Ink( L'H', ink ) )
-			{
-				plateRect.Top = min( plateRect.Top, ink.Top );
-				plateRect.Bottom = max( plateRect.Bottom, ink.Bottom );
-			}
-
-			drawTextPlate( textX + plateRect.Left, textY + plateRect.Top, plateRect.Width(), plateRect.Height(), plateColor );
-		}
+		drawTextPlate( textX, textY, width, height, plateColor );
 	}
 
 	letterString->draw( textX, textY, textColor, GameMakeColor( 0, 0, 0, 255 ) );

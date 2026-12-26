@@ -1554,49 +1554,6 @@ FontCharsClass::Get_Char_Spacing (WCHAR ch)
 
 ////////////////////////////////////////////////////////////////////////////////////
 //
-//	Get_Char_Ink
-//	The box around the visible pixels of a glyph, relative to where the glyph is drawn.
-//
-////////////////////////////////////////////////////////////////////////////////////
-bool
-FontCharsClass::Get_Char_Ink (WCHAR ch, RectClass & ink)
-{
-	const FontCharsClassCharDataStruct	* data = Get_Char_Data( ch );
-	if ( data == nullptr ) {
-		return false;
-	}
-
-	const int rows = Get_Char_Font( ch )->CharHeight;
-	int left = data->Width;
-	int top = rows;
-	int right = 0;
-	int bottom = 0;
-	for ( int row = 0; row < rows; row ++ ) {
-		for ( int col = 0; col < data->Width; col ++ ) {
-			// Fainter pixels are the soft edge of the glyph.
-			if ( data->Buffer[row * data->Width + col] >= 64 ) {
-				left = std::min( left, col );
-				top = std::min( top, row );
-				right = std::max( right, col + 1 );
-				bottom = std::max( bottom, row + 1 );
-			}
-		}
-	}
-	if ( right == 0 ) {
-		return false;
-	}
-
-#if defined(GENONLINE)
-	left -= data->LeftOffset;
-	right -= data->LeftOffset;
-#endif
-	ink.Set( left, top, right, bottom );
-	return true;
-}
-
-
-////////////////////////////////////////////////////////////////////////////////////
-//
 //	Blit_Char
 //
 ////////////////////////////////////////////////////////////////////////////////////
