@@ -4288,7 +4288,8 @@ StateReturnType AIAttackMoveToState::update()
 		Object *nextObjectToAttack = getHitAndRunAttackTarget(owner);
 		if (!nextObjectToAttack)
 		{
-			nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false );
+			nextObjectToAttack = ai->getNextMoodTarget( !forceRetargetThisFrame, false, nullptr,
+				m_commandSrc == CMD_FROM_PLAYER ? &m_goalPosition : nullptr );
 		}
 		if (nextObjectToAttack != nullptr)
 		{
