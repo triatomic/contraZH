@@ -224,7 +224,7 @@ endif()
 # the tool. When Qt is not found, W3DView builds without the panel (the material
 # viewer window shows a placeholder instead).
 if(WIN32)
-    find_package(Qt5 QUIET COMPONENTS Widgets HINTS "${RTS_QT5_HINT}")
+    find_package(Qt5 QUIET COMPONENTS Widgets HINTS ${RTS_QT5_HINT})
 endif()
 
 if(Qt5_FOUND)

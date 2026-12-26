@@ -1,15 +1,16 @@
 # Selects 32-bit or 64-bit output. Include before project(), then call rts_check_arch() after it.
 option(RTS_BUILD_64BIT "Build the 64-bit Zero Hour game, WorldBuilder and W3DView instead of the 32-bit targets." OFF)
 
+# W3DView looks for Qt in these folders in order. The static one goes into the exe and leaves no DLLs to ship.
 if(RTS_BUILD_64BIT)
     set(RTS_ARCH_NAME x64)
     # Both architectures can be deployed to the same folder.
     set(RTS_ARCH_SUFFIX "_x64")
-    set(RTS_QT5_HINT "C:/Qt/5.15.2/msvc2019_64")
+    set(RTS_QT5_HINT "C:/Qt/5.15-static-x64/x64-windows-static-md" "C:/Qt/5.15.2/msvc2019_64")
 else()
     set(RTS_ARCH_NAME Win32)
     set(RTS_ARCH_SUFFIX "")
-    set(RTS_QT5_HINT "C:/Qt/5.15.2/msvc2019")
+    set(RTS_QT5_HINT "C:/Qt/5.15-static/x86-windows-static-md" "C:/Qt/5.15.2/msvc2019")
 endif()
 
 # Visual Studio generators take the architecture from the platform, Ninja takes it from the compiler environment.

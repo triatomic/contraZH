@@ -25,6 +25,7 @@
 #include "MainFrm.h"
 #include "W3DViewDoc.h"
 #include "W3DViewView.h"
+#include "DataTreeView.h"
 #include "Utils.h"
 #include "ColorUtils.h"
 #include "Lib/Debug.h"
@@ -286,6 +287,18 @@ BOOL CW3DViewApp::InitInstance ()
 		// Enable drag/drop open
 		m_pMainWnd->DragAcceptFiles();
 		m_bInitialized = true;
+
+		// Opening a file only fills the asset tree, so a model named on the command line is picked here.
+		if (cmdInfo.m_nShellCommand == CCommandLineInfo::FileOpen)
+		{
+			CDataTreeView *tree = ::GetCurrentDocument()->GetDataTreeView();
+			HTREEITEM item = tree->Find_Asset_Item_By_Name(::Asset_Name_From_Filename(cmdInfo.m_strFileName));
+			if (item != nullptr)
+			{
+				tree->GetTreeCtrl().SelectItem(item);
+				tree->GetTreeCtrl().EnsureVisible(item);
+			}
+		}
 	}
 
 	return TRUE;

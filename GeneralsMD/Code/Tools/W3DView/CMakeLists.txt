@@ -46,7 +46,7 @@ endif()
 # runtime (core DLLs + windows platform plugin) next to the exe. The imported
 # Qt5 targets are directory-scoped, so repeat the (cached) find_package here.
 if(WIN32)
-    find_package(Qt5 QUIET COMPONENTS Widgets HINTS "${RTS_QT5_HINT}")
+    find_package(Qt5 QUIET COMPONENTS Widgets HINTS ${RTS_QT5_HINT})
 endif()
 # A static Qt is linked into the exe and has no runtime to copy.
 set(_w3dview_qt_shared FALSE)

@@ -452,6 +452,9 @@ public:
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	virtual Int clientOnly_getSubObjectNames(AsciiString* names, Int maxNames) const override;
 	virtual Bool clientOnly_getModelNameAndCenter(AsciiString* name, Coord3D* center) const override;
+#if RTS_ZEROHOUR
+	virtual Bool clientOnly_exportModelFiles(const AsciiString& folder, AsciiString* modelPath) const override;
+#endif
 #endif
 	virtual Int getPristineBonePositionsForConditionState(const ModelConditionFlags& condition, const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const override;
 	virtual Int getCurrentBonePositions(const char* boneNamePrefix, Int startIndex, Coord3D* positions, Matrix3D* transforms, Int maxBones) const override;

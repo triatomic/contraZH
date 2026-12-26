@@ -1502,6 +1502,7 @@ enum DebugCheatID
 	DEBUG_CHEAT_KILL_SELECTION,
 	DEBUG_CHEAT_KILL_PILOTS,
 	DEBUG_CHEAT_SUBDUE_SELECTION,
+	DEBUG_CHEAT_OPEN_MODEL,
 	DEBUG_CHEAT_COUNT
 };
 
@@ -1529,7 +1530,8 @@ const DebugCheat DebugCheats[] =
 	{ L"Grant all upgrades", nullptr },
 	{ L"Kill selection", nullptr },
 	{ L"Decrew selection", nullptr },
-	{ L"Subdue selection", nullptr }
+	{ L"Subdue selection", nullptr },
+	{ L"Open in W3DView", nullptr }
 };
 
 // In ChatCommand::OwnerTarget order.
@@ -2038,6 +2040,66 @@ void createDebugCheats()
 	DebugCheatControls[DEBUG_CHEAT_GIVE_SELECTION]->winBringToTop();
 }
 
+// Opens the model that the first selected object shows now, from the first of its draw modules that has one.
+void openSelectedModelInViewer()
+{
+	const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
+	if (selected->empty())
+	{
+		TheInGameUI->message(UnicodeString(L"Select an object to open its model."));
+		return;
+	}
+
+	char gameFolder[_MAX_PATH] = "";
+	GetModuleFileName(nullptr, gameFolder, ARRAY_SIZE(gameFolder));
+	if (char *slash = strrchr(gameFolder, '\\'))
+	{
+		*slash = 0;
+	}
+	AsciiString viewer;
+	viewer.format("%s\\W3DViewZH.exe", gameFolder);
+	if (GetFileAttributes(viewer.str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		TheInGameUI->message(UnicodeString(L"W3DViewZH.exe is not in the game folder."));
+		return;
+	}
+
+	char tempFolder[_MAX_PATH] = "";
+	GetTempPath(ARRAY_SIZE(tempFolder), tempFolder);
+	AsciiString folder;
+	folder.format("%sContraW3DView", tempFolder);
+	CreateDirectory(folder.str(), nullptr);
+
+	AsciiString modelPath;
+	Bool exported = FALSE;
+	for (DrawModule **dm = selected->front()->getDrawModules(); *dm && !exported; ++dm)
+	{
+		const ObjectDrawInterface *draw = (*dm)->getObjectDrawInterface();
+		exported = draw && draw->clientOnly_exportModelFiles(folder, &modelPath);
+	}
+	if (!exported)
+	{
+		TheInGameUI->message(UnicodeString(L"The selected object has no W3D model to open."));
+		return;
+	}
+
+	AsciiString commandLine;
+	commandLine.format("\"%s\" \"%s\"", viewer.str(), modelPath.str());
+	STARTUPINFO startup;
+	memset(&startup, 0, sizeof(startup));
+	startup.cb = sizeof(startup);
+	PROCESS_INFORMATION process;
+	if (!CreateProcess(viewer.str(), const_cast<char *>(commandLine.str()), nullptr, nullptr, FALSE, 0, nullptr,
+		gameFolder, &startup, &process))
+	{
+		TheInGameUI->message(UnicodeString(L"W3DView did not start (error %d)."), (Int)GetLastError());
+		return;
+	}
+	CloseHandle(process.hThread);
+	CloseHandle(process.hProcess);
+	TheInGameUI->message(UnicodeString(L"Opening %hs in W3DView"), strrchr(modelPath.str(), '\\') + 1);
+}
+
 void runDebugCheat(Int id)
 {
 	if (id < 0 || id >= DEBUG_CHEAT_COUNT || !canUseDebugCheats())
@@ -2129,6 +2191,9 @@ void runDebugCheat(Int id)
 		case DEBUG_CHEAT_SUBDUE_SELECTION:
 			command.setSubdueSelected(TRUE);
 			break;
+		case DEBUG_CHEAT_OPEN_MODEL:
+			openSelectedModelInViewer();
+			return;
 	}
 	command.execute(args);
 }

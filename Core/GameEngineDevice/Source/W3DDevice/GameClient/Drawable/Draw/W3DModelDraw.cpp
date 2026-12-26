@@ -81,6 +81,7 @@
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/sortingrenderer.h"
 #include "WW3D2/ww3d.h"
+#include "WWLib/ffactory.h"
 #include "Common/BitFlagsIO.h"
 
 
@@ -5418,6 +5419,88 @@ Bool W3DModelDraw::clientOnly_getModelNameAndCenter(AsciiString* name, Coord3D* 
 
 	return true;
 }
+
+#if RTS_ZEROHOUR
+//-------------------------------------------------------------------------------------------------
+static Bool exportAssetFile(const char* name, const AsciiString& folder)
+{
+	AsciiString path;
+	path.format("%s\\%s", folder.str(), name);
+
+	file_auto_ptr source(_TheFileFactory, name);
+	if (!source->Is_Available() || !source->Open(FileClass::READ))
+	{
+		// An older copy would hide a texture that now has the other extension.
+		DeleteFile(path.str());
+		return false;
+	}
+
+	std::vector<char> data(source->Size());
+	const Bool wasRead = !data.empty() && source->Read(&data[0], (int)data.size()) == (int)data.size();
+	source->Close();
+	if (!wasRead)
+	{
+		return false;
+	}
+
+	FILE* file = fopen(path.str(), "wb");
+	if (file == nullptr)
+	{
+		return false;
+	}
+	const Bool written = fwrite(&data[0], 1, data.size(), file) == data.size();
+	return fclose(file) == 0 && written;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool W3DModelDraw::clientOnly_exportModelFiles(const AsciiString& folder, AsciiString* modelPath) const
+{
+	if (m_renderObject == nullptr || m_curState == nullptr || m_curState->m_modelName.isEmpty())
+	{
+		return false;
+	}
+
+	// The model on display can hold house colored textures, which have no file, so a plain one lists the names.
+	RenderObjClass* model = W3DDisplay::m_assetManager->Create_Render_Obj(m_curState->m_modelName.str(), 1.0f, 0);
+	if (model == nullptr)
+	{
+		return false;
+	}
+	DynamicVectorClass<StringClass> names;
+	model->Build_Dependency_List(names);
+	model->Release_Ref();
+
+	std::set<AsciiString> files;
+	for (Int i = 0; i < names.Count(); ++i)
+	{
+		AsciiString name = names[i].str();
+		name.toLower();
+		if (name.endsWith(".tga") || name.endsWith(".dds"))
+		{
+			// The texture loader accepts either extension for the same name.
+			name.truncateBy(4);
+			AsciiString twin = name;
+			name.concat(".tga");
+			twin.concat(".dds");
+			files.insert(name);
+			files.insert(twin);
+		}
+		else
+		{
+			files.insert(name);
+		}
+	}
+	for (std::set<AsciiString>::const_iterator it = files.begin(); it != files.end(); ++it)
+	{
+		exportAssetFile(it->str(), folder);
+	}
+
+	AsciiString modelFile = m_curState->m_modelName;
+	modelFile.concat(".w3d");
+	modelPath->format("%s\\%s", folder.str(), modelFile.str());
+	return exportAssetFile(modelFile.str(), folder);
+}
+#endif
 #endif
 
 

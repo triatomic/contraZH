@@ -132,6 +132,8 @@ still apply. Green while on.)
 * `Kill selection` - (Kills the selected objects.)
 * `Decrew selection` - (Kills the crew of the selected vehicles, as `KillSelectedPilots` does.)
 * `Subdue selection` - (Disables the selected objects as an EMP does.)
+* `Open in W3DView` - (Opens the model the first selected object shows now in [W3DView](contraZH-W3DView.md),
+so a damaged or upgraded object opens that model.)
 
 Notes:
 * Cheats work in single-player campaign and skirmish matches. Replays show the tab with the
@@ -142,6 +144,11 @@ production speed need a positive number.
 * The Time of day and Weather lists start on the map's own values, and the next map load restores them.
 * Weather changes models and snowfall only. Terrain textures, trees and props keep the look the map
 loaded with, and Normal also hides the snowfall the map itself defines.
+* `Open in W3DView` starts the `W3DViewZH.exe` in the folder of the game exe, and the game keeps running. It copies
+the model, its skeleton and its textures to `ContraW3DView` in the Windows temp folder, out of the `.big` archives too.
+Changes saved in W3DView go to that copy.
+* An object with several W3D draw modules opens the model of the first module that shows one. The model has no house
+color and leaves out its animations.
 * Saved games do not keep the Time of day and Weather cheats. Loading one puts back the map's
 lighting and snowfall while units keep the night or snow models they were saved with.
 

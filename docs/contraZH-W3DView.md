@@ -5,6 +5,19 @@ W3DView is the model viewer. The contraZH build carries the
 [contraZH Changes](contraZH-Changes.md), and it can be driven by an AI assistant through a Model
 Context Protocol (MCP) server.
 
+A model given on the command line, such as `W3DViewZH.exe C:\Mod\Art\W3D\UVDScorp.w3d`, is on display when the
+viewer opens. The game's Cheats tab [starts it this way](contraZH-Debug-and-Cheats.md#cheats) for the selected object.
+
+## Single exe
+
+`W3DViewZH.exe` holds the Qt libraries itself, so it needs no Qt DLLs and no `platforms` folder beside it. Like
+WorldBuilder, it still needs the Visual C++ redistributable.
+
+The build does this when it finds a static Qt. CMake looks in `C:/Qt/5.15-static/x86-windows-static-md`, or
+`C:/Qt/5.15-static-x64/x64-windows-static-md` for the 64-bit build, and then for the Qt with DLLs in
+`C:/Qt/5.15.2`. `CMAKE_PREFIX_PATH` picks another Qt. A build folder keeps the Qt it found first, until it is
+configured with `-UQt5*_DIR`.
+
 ## 64-bit build
 
 The CMake option `RTS_BUILD_64BIT` builds W3DView as the 64-bit `W3DViewZH_x64.exe`, which can load
