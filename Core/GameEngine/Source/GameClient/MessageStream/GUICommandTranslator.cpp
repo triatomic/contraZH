@@ -46,6 +46,9 @@
 #include "Common/Geometry.h"
 #include "GameClient/GUICommandTranslator.h"
 #include "GameClient/CommandXlat.h"
+#ifdef RTS_ZEROHOUR
+#include "GameClient/Shell.h"
+#endif
 
 
 // PRIVATE ////////////////////////////////////////////////////////////////////////////////////////
@@ -395,6 +398,35 @@ GameMessageDisposition GUICommandTranslator::translateGameMessage(const GameMess
 {
 	GameMessageDisposition disp = KEEP_MESSAGE;
 
+#ifdef RTS_ZEROHOUR
+    const GameMessage::Type input = msg->getType();
+    if (input == GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_DOWN || input == GameMessage::MSG_RAW_MOUSE_RIGHT_DOUBLE_CLICK)
+    {
+        m_cancelledTargetOnPress = FALSE;
+        if (TheInGameUI->getInputEnabled() && !TheInGameUI->isQuitMenuVisible() && !(TheShell && TheShell->isShellActive()) &&
+            (TheInGameUI->getGUICommand() || TheInGameUI->getPendingPlaceType() ||
+             TheInGameUI->isInAttackMoveToMode() || TheInGameUI->isInReverseMoveToMode()))
+        {
+            TheInGameUI->setGUICommand(nullptr);
+            TheInGameUI->clearArmedMoveMode();
+            TheInGameUI->setRadiusCursorNone();
+            TheInGameUI->placeBuildAvailable(nullptr, nullptr);
+            m_cancelledTargetOnPress = TRUE;
+            return DESTROY_MESSAGE;
+        }
+    }
+    else if (input == GameMessage::MSG_RAW_MOUSE_RIGHT_BUTTON_UP && m_cancelledTargetOnPress)
+    {
+        m_cancelledTargetOnPress = FALSE;
+        GameMessage *click = const_cast<GameMessage *>(msg->next());
+        if (click && (click->getType() == GameMessage::MSG_MOUSE_RIGHT_CLICK ||
+            click->getType() == GameMessage::MSG_MOUSE_RIGHT_DOUBLE_CLICK))
+        {
+            deleteInstance(click);
+        }
+        return DESTROY_MESSAGE;
+    }
+#endif
 	// only pay attention to clicks in this translator if there is a pending GUI command
 	const CommandButton *command = TheInGameUI->getGUICommand();
 	if( command == nullptr )
