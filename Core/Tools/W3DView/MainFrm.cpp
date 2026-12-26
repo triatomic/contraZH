@@ -5290,7 +5290,7 @@ void CMainFrame::OnBoneLook(UINT id)
 void CMainFrame::OnUpdateBoneLook(CCmdUI *pCmdUI)
 {
 	CW3DViewDoc *doc = ::GetCurrentDocument();
-	pCmdUI->SetRadio(doc != nullptr && doc->GetBoneLook() == (int)(pCmdUI->m_nID - IDM_BONE_LOOK_MAX));
+	pCmdUI->SetCheck(doc != nullptr && doc->GetBoneLook() == (int)(pCmdUI->m_nID - IDM_BONE_LOOK_MAX));
 }
 
 void CMainFrame::OnShowBonePivots()
