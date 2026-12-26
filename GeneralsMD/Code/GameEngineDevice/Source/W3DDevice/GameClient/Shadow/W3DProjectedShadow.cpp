@@ -108,6 +108,7 @@ int	nShadowDecalPolysInBatch=0;
 int	nShadowDecalVertsInBatch=0;
 int SHADOW_DECAL_VERTEX_SIZE=32768;
 int SHADOW_DECAL_INDEX_SIZE=65536;
+static const Int MAX_DECAL_CHUNK_CELLS = 103;	//103*103 cells * 6 indices still fits SHADOW_DECAL_INDEX_SIZE
 
 // The footprint outline sits this far outside the collision shape, so hulls and walls do not hide it.
 static const Real FOOTPRINT_PAD = 1.5f;
@@ -1023,10 +1024,9 @@ static Bool decalDrawsAfterWater(const Shadow *shadow)
 up until the buffers fill up.  It will then flush the buffer (draw decals) and be ready for new decals.  This
 is an optimized system that only uses the render objects bounding box to determine shadow visibility.
 */
-void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
+void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow, Bool isMarker)
 {
-	int i,j,k;
-	Vector3 hmapVertex,objPos;
+	Vector3 objPos;
 	AABoxClass box;
 	Matrix3D   objXform(1);
 	Real cx,cy,dx,dy;
@@ -1199,33 +1199,31 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
 		endY = std::max(m_drawStartY, endY);
 		endY = std::min(m_drawEdgeY, endY);
 
-		//Check if decal too large to fit inside 65536 index buffer.
-		//try clipping each direction to < 104 since that's more than
-		//enough to cover typical map.
-		Int numExtraX=(endX - startX+1)-104;
-		if (numExtraX > 0)
+		// Adjacent chunks share edge vertices but no triangles, so the seams do not blend twice.
+		for (Int chunkY=startY; chunkY<endY; chunkY+=MAX_DECAL_CHUNK_CELLS)
 		{
-			//figure out how much to clip out at each edge of decal
-			Int numStartExtraX=REAL_TO_INT_FLOOR((float)numExtraX/2.0f);
-			Int numEdgeExtraX=numExtraX-numStartExtraX;
-			startX+=numStartExtraX;
-			endX-=numEdgeExtraX;
+			for (Int chunkX=startX; chunkX<endX; chunkX+=MAX_DECAL_CHUNK_CELLS)
+			{
+				queueDecalCells(shadow, isMarker, objPos, uVector, vVector, uOffset, vOffset, layerHeight,
+					chunkX, chunkY, std::min(chunkX+MAX_DECAL_CHUNK_CELLS, endX), std::min(chunkY+MAX_DECAL_CHUNK_CELLS, endY));
+			}
 		}
-		Int numExtraY=(endY - startY+1)-104;
-		if (numExtraY > 0)
-		{
-			Int numStartExtraY=REAL_TO_INT_FLOOR((float)numExtraY/2.0f);
-			Int numEdgeExtraY=numExtraY-numStartExtraY;
+	}
+}
 
-			startY+=numStartExtraY;
-			endY-=numEdgeExtraY;
-		}
+void W3DProjectedShadowManager::queueDecalCells(W3DProjectedShadow *shadow, Bool isMarker, const Vector3 &objPos,
+	const Vector3 &uVector, const Vector3 &vVector, Real uOffset, Real vOffset, Real layerHeight,
+	Int startX, Int startY, Int endX, Int endY)
+{
+	int i,j,k;
+	Vector3 hmapVertex;
+	WorldHeightMap *hmap=TheTerrainRenderObject->getMap();
+	Int borderSize=hmap->getBorderSizeInline();
 
+	if (startX < endX && startY < endY)
+	{
 		Int vertsPerRow=endX - startX+1;	//number of cells +1
 		Int vertsPerColumn=endY-startY+1;	//number of cells +1
-
-		if (vertsPerRow <= 1 || vertsPerColumn <= 1)
-			return;	//nothing to render
 
 		Int numVerts = vertsPerRow *vertsPerColumn;	//number of terrain vertices
 		Int numIndex=(endX - startX) * (endY-startY)*6;	//6 indices per terrain cell (2 triangles).
@@ -1246,8 +1244,9 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
 
 		if (needFlush)
 		{
-			//flush the buffer by drawing the contents and re-locking again
-			flushDecals(shadow->m_shadowTexture[0], shadow->m_type);
+			// The batch may hold earlier chunks of this decal, so draw it with the decal's own shader.
+			const Bool hasShader = shadow->m_isFootprint || shadow->usesAnimationShader();
+			flushDecals(shadow->m_shadowTexture[0], isMarker ? SHADOW_ALPHA_DECAL : shadow->m_type, hasShader ? shadow : nullptr, isMarker);
 			if (!Renderer::Lock_Shadow_Ring_Vertices(RenderShadowRing_Decal, 0, numVerts, sizeof(SHADOW_DECAL_VERTEX), true, (void **)&pvVertices))
 				return;
 
@@ -1792,7 +1791,7 @@ Int W3DProjectedShadowManager::renderMarkers()
 			{
 				copied = W3DShaderManager::copyRenderTarget(m_sceneCopy);
 			}
-			queueDecal(shadow);
+			queueDecal(shadow, copied);
 			flushDecals(shadow->m_shadowTexture[0], copied ? SHADOW_ALPHA_DECAL : SHADOW_DECAL, nullptr, copied);
 			projectionCount++;
 		}
