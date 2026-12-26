@@ -122,6 +122,15 @@ void W3DGadgetPushButtonFreeDisplayStrings( void )
 	}
 }
 
+// heightScaledFontSize =======================================================
+/** A point size that follows the screen height like the buttons do, so text keeps the same
+	* share of its cameo at every resolution. */
+//=============================================================================
+static Int heightScaledFontSize( Int pointSize )
+{
+	return REAL_TO_INT( pointSize * TheDisplay->getHeight() / (Real)DEFAULT_DISPLAY_HEIGHT + 0.5f );
+}
+
 // drawTextPlate ==============================================================
 /** A translucent plate one pixel larger than the text it sits behind. */
 //=============================================================================
@@ -366,10 +375,7 @@ static void drawButtonHotKeyOverlay( GameWindow *window, Int ownCorner )
 	}
 
 	// small enough that the plate clears a power count at the bottom left
-	Int pointSize = 7;
-	if( TheGlobalLanguageData )
-		pointSize = TheGlobalLanguageData->adjustFontSize( pointSize );
-	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), pointSize, TRUE );
+	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), heightScaledFontSize( 7 ), TRUE );
 
 	drawButtonCornerLetter( window, corner, font, TheGlobalData->m_keyboardOverlayBackdrop,
 		TheGlobalData->m_keyboardOverlayBackdropColor, TheGlobalData->m_keyboardOverlayColor );
@@ -481,8 +487,14 @@ static void drawButtonText( GameWindow *window, WinInstanceData *instData )
 	}
 
 	// set our font to that of our parent if not the same
-	if( text->getFont() != window->winGetFont() )
-		text->setFont( window->winGetFont() );
+	GameFont *font = window->winGetFont();
+	if( font && BitIsSet( window->winGetStatus(), WIN_STATUS_SHORTCUT_BUTTON ) )
+	{
+		// 12 is the size in the shortcut bar layouts
+		font = TheFontLibrary->getFont( font->nameString, heightScaledFontSize( 12 ), font->bold );
+	}
+	if( text->getFont() != font )
+		text->setFont( font );
 
 	// get text size
 	text->getSize( &width, &height );
