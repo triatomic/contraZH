@@ -184,6 +184,7 @@ McpJson cmdProduce(const McpJson &args)
 	for (Int i = 0; i < count; i++) {
 		GameMessage *msg = appendOrder(GameMessage::MSG_QUEUE_UNIT_CREATE, owner);
 		msg->appendIntegerArgument(tmpl->getTemplateID());
+		msg->appendObjectIDArgument(factory->getID());
 		msg->appendIntegerArgument(production->requestUniqueUnitID());
 	}
 	return queued(std::vector<Object *>(1, factory));
