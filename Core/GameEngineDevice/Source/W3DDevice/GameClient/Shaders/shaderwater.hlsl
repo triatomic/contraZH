@@ -134,7 +134,7 @@ static const float WaveSway = 2.3f;  // How far the seabed's image, sparkles, fo
 static const float WaveSwayFalloff = 0.5f;  // Share of its sway each wave keeps from the next longer one. Near 100 the short waves fold the seabed's image over itself [percent]
 static const float WaveLift = 1.0f;  // How far they rise and sink with the waves
 static const float WaveSwayDepth = 5.0f;  // Depth in world units where they ride the waves in full
-static const float SwayClearance = 1.5f;  // Height above the seabed in world units from which a model in the water no longer sways with it
+static const float SwayClearance = 1.5f;  // Height above the seabed in world units from which a model in the water begins to leave its sway. It lies lower in shallow water
 static const float WaveBend = 2.8f;  // How strongly the wind waves bend the seabed's image, sway shadows and push foam
 
 // Colour
@@ -405,12 +405,14 @@ float2 TiltOnScreen(float2 tilt, float2 ahead)
 #if RICH && DEPTH_TEST
 // 1 where the scene copy shows a model standing or swimming clear of the seabed, 0 where it shows the seabed or there is no depth.
 // The surface point is the one the view passes through, and clip-space w tells how far past it the view ends.
-float ClearOfSeabed(float2 at, float3 surface, float surfaceInvW)
+float ClearOfSeabed(float stored, float3 surface, float surfaceInvW, float depth)
 {
-    float w = DepthMapping.y / (tex2Dlod(SceneDepth, float4(at, 0.0f, 0.0f)).r - DepthMapping.x);
+    float w = DepthMapping.y / (stored - DepthMapping.x);
     float3 seen = lerp(Camera.xyz, surface, w * surfaceInvW);
     float ground = dot(tex2Dlod(HeightTexture, float4(seen.xy * HeightMapping.xy + HeightMapping.zw, 0.0f, 0.0f)).rg, HeightDecode.xy);
-    return saturate((seen.z - ground - SwayClearance) * 0.5f) * step(0.5f, DepthMapping.x);
+    // A model is clear of the sway 2 units further up, or at the surface where the water is shallower than that.
+    float shallow = max(saturate(depth / (SwayClearance + 2.0f)), 0.01f);
+    return saturate(((seen.z - ground) / shallow - SwayClearance) * 0.5f) * step(0.5f, DepthMapping.x);
 }
 #endif
 
@@ -558,10 +560,11 @@ float4 main(PsIn input) : COLOR
 #endif
 #if RICH && DEPTH_TEST
     // Anything nearer than the swayed surface stands above the water, so the bent sample must not pull it in.
-    float bendable = step(DepthMapping.x + DepthMapping.y * swayedInvW, tex2D(SceneDepth, screen + bend).r);
+    float bentDepth = tex2Dlod(SceneDepth, float4(screen + bend, 0.0f, 0.0f)).r;
+    float bendable = step(DepthMapping.x + DepthMapping.y * swayedInvW, bentDepth);
     // Models in the water keep their place, or a swimmer's body would sway away from the head above it.
-    bendable *= 1.0f - ClearOfSeabed(screen + bend, swayed.xyz, swayedInvW);
-    bendable *= 1.0f - ClearOfSeabed(screen, world, invW);
+    bendable *= 1.0f - ClearOfSeabed(bentDepth, swayed.xyz, swayedInvW, depth);
+    bendable *= 1.0f - ClearOfSeabed(tex2Dlod(SceneDepth, float4(screen, 0.0f, 0.0f)).r, world, invW, depth);
     // The scene copy has mip levels for the murk, and these two read the full one.
     float3 straight = tex2Dlod(SceneTexture, float4(screen, 0.0f, 0.0f)).rgb;
     float3 bent = tex2Dlod(SceneTexture, float4(screen + bend, 0.0f, 0.0f)).rgb;

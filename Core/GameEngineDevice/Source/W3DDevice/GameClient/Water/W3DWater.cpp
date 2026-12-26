@@ -1553,7 +1553,6 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	// The ps_3_0 rivers read it where the radial water has its mask.
 	if (!river || rich)
 	{
-		const Int depthStage = river ? WATER_MASK_SAMPLER : 1;
 		IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 		IDirect3DSurface8 *boundDepth = nullptr;
 		Bool sceneDepth = FALSE;
@@ -1566,14 +1565,21 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 				depthDesc.Width == copyDesc.Width && depthDesc.Height == copyDesc.Height;
 			boundDepth->Release();
 		}
-		if (sceneDepth || river)
+		if (river)
 		{
-			Renderer::Bind_Texture_Raw(depthStage, sceneDepth ? depthTexture : m_whiteTexture->Peek_D3D_Texture());
-			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
-			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
-			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
-			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+			Renderer::Bind_Texture_Raw(WATER_MASK_SAMPLER, sceneDepth ? depthTexture : m_whiteTexture->Peek_D3D_Texture());
+			Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+			Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+			Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+			Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+			Renderer::Set_Sampler_State_Raw(WATER_MASK_SAMPLER, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+		}
+		else if (sceneDepth)
+		{
+			// The wrapper caches this stage's sampler states, so a raw change would leave later draws with the wrong ones.
+			Renderer::Bind_Texture_Raw(1, depthTexture);
+			Renderer::Set_Texture_Sample_Filter(1, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
+			Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 		}
 
 		// Stored depth is z over w, which a perspective projection makes a + b / w.
