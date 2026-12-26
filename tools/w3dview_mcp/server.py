@@ -239,7 +239,8 @@ TOOL_DEFINITIONS = [
         "description": (
             "Highlight a bone or a mesh of the displayed model, as a click on it does, so that "
             "screenshots show it. A mesh gets an orange outline. In bone mode a bone turns "
-            "white and the part of the mesh that follows it turns orange."
+            "white and the part of the mesh that follows it turns orange. The root bone cannot "
+            "be selected."
         ),
         "inputSchema": {
             "type": "object",
@@ -475,20 +476,29 @@ class McpServer:
 
     def _select_part(self, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:
         pid = arguments.get("pid")
-        wanted = str(arguments.get("name") or "").lower().rpartition(".")[2]
+        wanted = str(arguments.get("name") or "").lower()
         if not wanted:
             return [_text(self.bridge.call("select_part", [""], pid=pid))]
 
         # A mesh and the bone it hangs on share a name and a row in the viewer's tree
         parts: dict[str, tuple[str, str]] = {}
-        hidden = set()
-        for mesh in self.bridge.call("list_meshes", pid=pid)["meshes"]:
-            name = mesh["name"].rpartition(".")[2]
-            parts[name.lower()] = (name, "mesh")
-            if mesh["hidden"]:
-                hidden.add(name)
+        notes = {}
+        full_names = {}
+        result = self.bridge.call("list_meshes", pid=pid)
+        for mesh in result["meshes"]:
+            # The name of a part can hold a dot too, so only the first one ends the object's name
+            prefix, dot, rest = mesh["name"].partition(".")
+            name = rest if dot else prefix
+            key = name.lower()
+            parts[key] = (name, "mesh")
+            full_names[mesh["name"].lower()] = key
+            if not mesh["isMesh"]:
+                notes[key] = "This part is not a mesh but, for example, a collision box, so only its pivot is marked."
+            elif mesh["hidden"]:
+                notes[key] = "This mesh is hidden, so only its pivot is marked. Show it with set_mesh_visibility."
+        wanted = full_names.get(wanted, wanted.removeprefix(result["displayedObject"].lower() + "."))
         try:
-            # The first bone is the root of the skeleton, which the viewer does not list
+            # The viewer has no row for the first bone, the root of the skeleton
             for bone in self.bridge.call("list_bones", pid=pid)["bones"][1:]:
                 parts.setdefault(bone["name"].lower(), (bone["name"], "bone"))
         except BridgeError as error:
@@ -502,8 +512,9 @@ class McpServer:
             raise BridgeError("ambiguous" if matches else "no_match", f"{problem} '{wanted}'. Parts: {names}")
 
         result = self.bridge.call("select_part", list(matches[0]), pid=pid)
-        if matches[0][0] in hidden:
-            result["note"] = "This mesh is hidden, so nothing is drawn for it. Show it with set_mesh_visibility."
+        note = notes.get(matches[0][0].lower())
+        if note:
+            result["note"] = note
         return [_text(result)]
 
     def _capture_views(self, arguments: Mapping[str, Any]) -> list[dict[str, Any]]:

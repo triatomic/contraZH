@@ -619,7 +619,7 @@ must contain, ignoring case, and leaving it out lists every mesh.
 |---|---|
 | `displayedObject` | Name of the object in the viewport. |
 | `meshCount` | Number of meshes the object has. |
-| `matches` | Each matching mesh's `name`, `polygons`, `vertices` and whether it is `hidden`. |
+| `matches` | Each matching part's `name`, `polygons`, `vertices`, whether it is `hidden`, and `isMesh`, which is false for a collision box and the like. |
 
 A mesh name is `Object.Mesh`, such as `UVDSCORP.TURRET01`.
 
@@ -672,7 +672,8 @@ The answer, like that of `select_part`, gives `hasSkeleton`, `boneMode`, `boneLo
 `select_part` highlights one bone or mesh, as a [click on it](#selecting-meshes-in-the-viewport) does.
 `name` can be a part of the name that matches only one, and an exact name always wins. Several matches
 return an error that names them. A mesh and the bone it hangs on share a name and are selected together.
-A hidden mesh can be selected, and a `note` then says that nothing is drawn for it.
+For a hidden mesh or a collision box only the pivot is marked, and a `note` says so. The root bone
+cannot be selected.
 
 ### capture_views
 

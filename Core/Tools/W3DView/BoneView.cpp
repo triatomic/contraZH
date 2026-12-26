@@ -148,6 +148,7 @@ DWORD Pack(const Vector3 &color, float alpha = 1.0F)
 // Meshes
 //
 
+// Drops the "OBJECT." prefix. The rest can hold a dot of its own, so this must not run on a short name.
 const char *Short_Name(const char *name)
 {
 	const char *dot = (name != nullptr) ? ::strchr(name, '.') : nullptr;
@@ -156,7 +157,7 @@ const char *Short_Name(const char *name)
 
 bool Is_Named(const MeshPart &part, const char *name)
 {
-	return name != nullptr && name[0] != '\0' && ::lstrcmpiA(part.name, Short_Name(name)) == 0;
+	return name != nullptr && name[0] != '\0' && ::lstrcmpiA(part.name, name) == 0;
 }
 
 // Headlight cones and muzzle flashes are effects, which would only cover what is behind them
@@ -1014,11 +1015,10 @@ int BoneView::Find_Pivot(RenderObjClass *obj, const char *name)
 		return -1;
 	}
 
-	const char *short_name = Short_Name(name);
 	for (int i = 1; i < obj->Get_Num_Bones(); i++)
 	{
 		const char *bone_name = obj->Get_Bone_Name(i);
-		if (bone_name != nullptr && ::lstrcmpiA(bone_name, short_name) == 0)
+		if (bone_name != nullptr && ::lstrcmpiA(bone_name, name) == 0)
 		{
 			return i;
 		}

@@ -46,7 +46,7 @@ namespace BoneView
 	// The pivot whose joint or bone is under the point, or -1. Coordinates are in pixels.
 	int Pick(RenderObjClass *obj, const CameraClass &camera, POINT point, int view_width, int view_height, float size);
 
-	// The pivot called name, which may carry an "OBJECT." prefix, or -1
+	// The pivot called name, or -1. Names here and below carry no "OBJECT." prefix.
 	int Find_Pivot(RenderObjClass *obj, const char *name);
 
 	// Whether a mesh or a part of a skin follows each pivot

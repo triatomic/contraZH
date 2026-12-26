@@ -505,6 +505,7 @@ std::string Handle_List_Meshes()
 		}
 		out += '{';
 		Add_String(out, "name", part->Get_Name());
+		Add_Bool(out, "isMesh", part->Class_ID() == RenderObjClass::CLASSID_MESH);
 		Add_Bool(out, "hidden", part->Is_Hidden() != 0);
 		Add_Int(out, "polygons", part->Get_Num_Polys());
 		Add_Int(out, "vertices", ViewportStats::Count_Vertices(part));
