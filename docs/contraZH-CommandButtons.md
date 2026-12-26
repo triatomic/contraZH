@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Cancel active orders and targeting with Space in the battlefield
+
+During active gameplay Space or Shift+Space cancels placement and targeting and issues Stop to the selected units. Text-entry fields, dialogs, paused games, and Space with no selection or pending command keep their existing bindings. Key repeat does not submit additional Stop orders.
