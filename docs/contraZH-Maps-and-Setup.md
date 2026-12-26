@@ -512,3 +512,7 @@ lobby and narrower ones a lower camera, and each player sees the number for thei
 official and custom maps.
 * The box takes its height from the top of the list and copies the look of the setup screen's text
 box (player name in skirmish, chat in LAN), so mod layouts need no `.wnd` change.
+
+### Support per-slot offsets for starting units
+
+A player template can set StartingUnitOffset0 through StartingUnitOffset9 in world coordinates relative to the starting command center. The placement search tries the preferred area and falls back to the usual starting position if the area is blocked.
