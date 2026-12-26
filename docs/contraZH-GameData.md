@@ -192,6 +192,8 @@ hide. See [Thrown turrets](contraZH-Objects-and-Modules.md#thrown-turrets) for t
 * It works on every `VEHICLE` that is not an `AIRCRAFT`, `BOAT` or `SHIP` and whose draw module names a
 turret bone. Vehicles in the air, in water, inside a transport or hidden from the player keep theirs.
 * Each turret of a vehicle with several rolls its own chance. A turret mounted on another flies with it.
+* Additive meshes on the turret, such as laser glows and barrel flashes, are turned off when it flies. So
+are meshes that the vehicle was hiding at that moment.
 * Turret debris from the unit's own death effect is hidden when the real turret flies, so there are never
 two. The game tells it by mesh names that start with `TUR`, `BARREL` or `BRL`.
 * Turrets land on the ground and on bridges. They pass through buildings and units.
