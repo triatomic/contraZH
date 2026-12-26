@@ -365,7 +365,8 @@ static void drawButtonHotKeyOverlay( GameWindow *window, Int ownCorner )
 			return;
 	}
 
-	Int pointSize = 10;
+	// small enough that the plate clears a power count at the bottom left
+	Int pointSize = 7;
 	if( TheGlobalLanguageData )
 		pointSize = TheGlobalLanguageData->adjustFontSize( pointSize );
 	GameFont *font = TheFontLibrary->getFont( AsciiString( "Arial" ), pointSize, TRUE );
