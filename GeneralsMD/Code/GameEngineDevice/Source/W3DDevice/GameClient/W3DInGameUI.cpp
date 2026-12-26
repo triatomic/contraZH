@@ -51,6 +51,15 @@
 #include "WW3D2/ww3d.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/hanim.h"
+#include "WW3D2/segline.h"
+#include "Common/FileSystem.h"
+#include "W3DDevice/GameClient/HeightMap.h"
+#include "WW3D2/rinfo.h"
+#include "WW3D2/dx8indexbuffer.h"
+#include "WW3D2/dx8vertexbuffer.h"
+#include "WW3D2/dx8fvf.h"
+#include "WW3D2/dx8wrapper.h"
+#include "WW3D2/vertmaterial.h"
 
 #if defined(GENONLINE)
 #include "../GenOnlineInit.h"
@@ -270,18 +279,251 @@ void DebugHintObject::Render(RenderInfoClass & rinfo)
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-W3DInGameUI::W3DInGameUI()
+class CaptureGroundHint : public RenderObjClass
 {
-	Int i;
-
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
+public:
+	CaptureGroundHint() : m_quadCount(0), m_bounds(Vector3(0, 0, 0), Vector3(1, 1, 1))
 	{
+		Set_Hidden(1);
+	}
+	virtual RenderObjClass *Clone() const override { return NEW CaptureGroundHint(*this); }
+	virtual Int Class_ID() const override { return CLASSID_UNKNOWN; }
+	virtual Int Get_Sort_Level() const override { return 1; }
+	virtual void Get_Obj_Space_Bounding_Sphere(SphereClass &sphere) const override
+	{
+		sphere = SphereClass(m_bounds.Center, m_bounds.Extent.Length());
+	}
+	virtual void Get_Obj_Space_Bounding_Box(AABoxClass &box) const override { box = m_bounds; }
+	void setHint(const Coord3D &position, Real halfWidth, Real opacity)
+	{
+		Matrix3D transform;
+		const PathfindLayerEnum layer = TheTerrainLogic->alignOnTerrain(0, position, true, transform);
+		m_quadCount = 0;
 
-		m_moveHintRenderObj[ i ] = nullptr;
-		m_moveHintAnim[ i ] = nullptr;
+		const UnsignedInt color = ((UnsignedInt)(opacity * 224) << 24) | 0x00FFFFFF;
+		WorldHeightMap *map = TheTerrainRenderObject ? TheTerrainRenderObject->getMap() : nullptr;
+		if (!map || halfWidth <= 0)
+		{
+			return;
+		}
+		const Int border = map->getBorderSizeInline();
+		const Int firstX = REAL_TO_INT_FLOOR((position.x - halfWidth) / MAP_XY_FACTOR);
+		const Int firstY = REAL_TO_INT_FLOOR((position.y - halfWidth) / MAP_XY_FACTOR);
+		const Int lastX = REAL_TO_INT_CEIL((position.x + halfWidth) / MAP_XY_FACTOR);
+		const Int lastY = REAL_TO_INT_CEIL((position.y + halfWidth) / MAP_XY_FACTOR);
+		for (Int y = firstY; y < lastY; ++y)
+		{
+			for (Int x = firstX; x < lastX; ++x)
+			{
+				Vector3 corners[] = {Vector3(x * MAP_XY_FACTOR, y * MAP_XY_FACTOR, 0),
+					Vector3((x + 1) * MAP_XY_FACTOR, y * MAP_XY_FACTOR, 0),
+					Vector3((x + 1) * MAP_XY_FACTOR, (y + 1) * MAP_XY_FACTOR, 0),
+					Vector3(x * MAP_XY_FACTOR, (y + 1) * MAP_XY_FACTOR, 0)};
+				for (Int i = 0; i < 4; ++i)
+				{
+					Vector3 &point = corners[i];
+					point.Z = TheTerrainLogic->getLayerHeight(point.X, point.Y, layer);
+					Real waterZ;
+					if (layer == LAYER_GROUND && TheTerrainLogic->isUnderwater(point.X, point.Y, &waterZ))
+					{
+						point.Z = waterZ;
+					}
+					point -= Vector3(position.x, position.y, position.z);
+					point.Z += 1.25f;
+				}
+				const Int col = x + border, row = y + border;
+                if (col < 0 || row < 0 || col >= map->getXExtent() - 1 || row >= map->getYExtent() - 1)
+                    continue;
+                const Bool flip = map->getFlipState(col, row);
+				addTriangle(corners[0], corners[1], corners[flip ? 3 : 2], halfWidth, color);
+				addTriangle(corners[flip ? 1 : 0], corners[2], corners[3], halfWidth, color);
+			}
+		}
+		if (!m_quadCount)
+            return;
+        Vector3 lo(FLT_MAX, FLT_MAX, FLT_MAX), hi(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+		for (Int i = 0; i < m_quadCount * 4; ++i)
+		{
+			lo.Update_Min(m_points[i]);
+			hi.Update_Max(m_points[i]);
+		}
+		m_bounds.Init(lo, hi);
+		Set_Position(Vector3(position.x, position.y, position.z));
+		Invalidate_Cached_Bounding_Volumes();
+	}
+	virtual void Render(RenderInfoClass &rinfo) override
+	{
+		if (!Is_Not_Hidden_At_All() || m_quadCount == 0)
+		{
+			return;
+		}
+		if (WW3D::Are_Static_Sort_Lists_Enabled())
+		{
+			WW3D::Add_To_Static_Sort_List(this, Get_Sort_Level());
+			return;
+		}
+		// Ground markers share the scene depth buffer so models can occlude them.
+		ShaderClass shader = ShaderClass::_PresetAlphaShader;
+		shader.Set_Depth_Compare(ShaderClass::PASS_LEQUAL);
+		shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+		shader.Set_Cull_Mode(ShaderClass::CULL_MODE_DISABLE);
+		DX8Wrapper::Set_Shader(shader);
+		TextureClass *texture = WW3DAssetManager::Get_Instance()->Get_Texture("scccaptureflag680000.tga");
+		DX8Wrapper::Set_Texture(0, texture);
+		VertexMaterialClass *material = VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
+		DX8Wrapper::Set_Material(material);
+		REF_PTR_RELEASE(material);
+		DX8Wrapper::Set_Transform(D3DTS_WORLD, Transform);
 
+		DynamicVBAccessClass vertices(BUFFER_TYPE_DYNAMIC_DX8, dynamic_fvf_type, m_quadCount * 4);
+		{
+			DynamicVBAccessClass::WriteLockClass lock(&vertices);
+			const FVFInfoClass &format = vertices.FVF_Info();
+			unsigned char *vertex = (unsigned char*)lock.Get_Formatted_Vertex_Array();
+			for (Int i = 0; i < m_quadCount * 4; ++i)
+			{
+				*(Vector3*)(vertex + format.Get_Location_Offset()) = m_points[i];
+				*(UnsignedInt*)(vertex + format.Get_Diffuse_Offset()) = m_colors[i / 4];
+				*(Vector2*)(vertex + format.Get_Tex_Offset(0)) = m_uv[i];
+				vertex += format.Get_FVF_Size();
+			}
+		}
+		DynamicIBAccessClass indices(BUFFER_TYPE_DYNAMIC_DX8, m_quadCount * 6);
+		{
+			DynamicIBAccessClass::WriteLockClass lock(&indices);
+			UnsignedShort *index = lock.Get_Index_Array();
+			for (Int quad = 0; quad < m_quadCount; ++quad)
+			{
+				const UnsignedShort base = (UnsignedShort)(quad * 4);
+				*index++ = base;
+				*index++ = base + 1;
+				*index++ = base + 2;
+				*index++ = base;
+				*index++ = base + 2;
+				*index++ = base + 3;
+			}
+		}
+		DX8Wrapper::Set_Vertex_Buffer(vertices);
+		DX8Wrapper::Set_Index_Buffer(indices, 0);
+		if (texture)
+		{
+			DX8Wrapper::Apply_Render_State_Changes();
+			TextureFilterClass filter = texture->Get_Filter();
+			filter.Set_Min_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+			filter.Set_Mag_Filter(TextureFilterClass::FILTER_TYPE_NONE);
+			filter.Set_Mip_Mapping(TextureFilterClass::FILTER_TYPE_NONE);
+			filter.Apply(0);
+		}
+		DX8Wrapper::Draw_Triangles(0, m_quadCount * 2, 0, m_quadCount * 4);
+		if (texture)
+		{
+			// Restore sampling without changing the shared cursor texture.
+			texture->Get_Filter().Apply(0);
+		}
+		REF_PTR_RELEASE(texture);
 	}
 
+private:
+	void addTriangle(const Vector3 &a, const Vector3 &b, const Vector3 &c, Real halfWidth, UnsignedInt color)
+	{
+		Vector3 polygon[8] = {a, b, c};
+		Int count = 3;
+		for (Int edge = 0; edge < 4 && count; ++edge)
+		{
+			Vector3 clipped[8];
+			Int nextCount = 0;
+			const Real sign = (edge % 2) ? -1.0f : 1.0f;
+			for (Int i = 0; i < count; ++i)
+			{
+				const Vector3 &current = polygon[i];
+				const Vector3 &previous = polygon[(i + count - 1) % count];
+				const Real d = halfWidth - sign * (edge < 2 ? current.X : current.Y);
+				const Real prevD = halfWidth - sign * (edge < 2 ? previous.X : previous.Y);
+				if ((d >= 0) != (prevD >= 0))
+				{
+					clipped[nextCount++] = previous + (current - previous) * (prevD / (prevD - d));
+				}
+				if (d >= 0)
+				{
+					clipped[nextCount++] = current;
+				}
+			}
+			count = nextCount;
+			for (Int i = 0; i < count; ++i)
+			{
+				polygon[i] = clipped[i];
+			}
+		}
+		for (Int i = 1; i + 1 < count && m_quadCount < MAX_QUADS; ++i)
+		{
+			const Vector3 points[] = {polygon[0], polygon[i], polygon[i + 1], polygon[i + 1]};
+			m_colors[m_quadCount] = color;
+			for (Int corner = 0; corner < 4; ++corner)
+			{
+				const Int index = m_quadCount * 4 + corner;
+				m_points[index] = points[corner];
+				m_uv[index].Set(0.5f + points[corner].X * (0.5f / halfWidth),
+					0.5f - points[corner].Y * (0.5f / halfWidth));
+			}
+			++m_quadCount;
+		}
+	}
+
+	enum { MAX_QUADS = 64 };
+	Vector3 m_points[MAX_QUADS * 4];
+	Vector2 m_uv[MAX_QUADS * 4];
+	UnsignedInt m_colors[MAX_QUADS];
+	Int m_quadCount;
+	AABoxClass m_bounds;
+};
+
+// Each marker supplies its own opacity without changing shared model materials.
+class FadingOrderHint : public RenderObjClass
+{
+public:
+    explicit FadingOrderHint(RenderObjClass *model) : m_model(model), m_opacity(1.0f)
+    {
+        m_model->Add_Ref();
+    }
+    virtual ~FadingOrderHint() override { REF_PTR_RELEASE(m_model); }
+    virtual RenderObjClass *Clone() const override
+    {
+        RenderObjClass *model = m_model->Clone();
+        FadingOrderHint *copy = NEW FadingOrderHint(model);
+        model->Release_Ref();
+        return copy;
+    }
+    virtual void Get_Obj_Space_Bounding_Sphere(SphereClass &sphere) const override
+    {
+        m_model->Get_Obj_Space_Bounding_Sphere(sphere);
+    }
+    virtual void Get_Obj_Space_Bounding_Box(AABoxClass &box) const override
+    {
+        m_model->Get_Obj_Space_Bounding_Box(box);
+    }
+    void updateVisual(HAnimClass *animation, Real age)
+    {
+        m_opacity = OrderFeedback::clickOpacity(age);
+        if (animation)
+        {
+            m_model->Set_Animation(animation, 6.0f, ANIM_MODE_MANUAL);
+        }
+    }
+    virtual void Render(RenderInfoClass &info) override
+    {
+        const Real previousAlpha = info.alphaOverride;
+        info.alphaOverride *= m_opacity;
+        m_model->Set_Transform(Get_Transform());
+        m_model->Render(info);
+        info.alphaOverride = previousAlpha;
+    }
+private:
+    RenderObjClass *m_model;
+    Real m_opacity;
+};
+
+W3DInGameUI::W3DInGameUI()
+{
 	m_buildingPlacementAnchor = nullptr;
 	m_buildingPlacementArrow = nullptr;
 	m_facingDragAnchor = nullptr;
@@ -293,17 +535,12 @@ W3DInGameUI::W3DInGameUI()
 //-------------------------------------------------------------------------------------------------
 W3DInGameUI::~W3DInGameUI()
 {
-	Int i;
-
-	// remove render objects for hints
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
-	{
-
-		REF_PTR_RELEASE( m_moveHintRenderObj[ i ] );
-		REF_PTR_RELEASE( m_moveHintAnim[ i ] );
-
-	}
-
+    removeOrderArt();
+    if (m_orderMarker)
+    {
+        m_orderMarker->Remove();
+        REF_PTR_RELEASE(m_orderMarker);
+    }
 	REF_PTR_RELEASE( m_buildingPlacementAnchor );
 	REF_PTR_RELEASE( m_buildingPlacementArrow );
 	REF_PTR_RELEASE( m_facingDragAnchor );
@@ -387,6 +624,11 @@ void W3DInGameUI::update()
 //-------------------------------------------------------------------------------------------------
 void W3DInGameUI::reset()
 {
+    removeOrderArt();
+    if (m_orderMarker)
+    {
+        m_orderMarker->Remove();
+    }
 
 	// call base
 	InGameUI::reset();
@@ -572,123 +814,138 @@ void W3DInGameUI::drawActionLines()
 /** Draw the visual feedback for clicking in the world and telling units
 	* to move there */
 //-------------------------------------------------------------------------------------------------
-void W3DInGameUI::drawMoveHints( View *view )
+void W3DInGameUI::removeOrderArt()
 {
-	Int i;
-//	Real width = 1.0f;
-//	UnsignedInt color = 0x9933FF33;  //0xAARRGGBB
+    if (m_orderArt)
+    {
+        m_orderArt->Remove();
+        REF_PTR_RELEASE(m_orderArt);
+    }
+    REF_PTR_RELEASE(m_orderAnimation);
+    m_orderArtKind = -1;
+}
 
-	for( i = 0; i < MAX_MOVE_HINTS; i++ )
-	{
-		Int elapsed = TheGameClient->getFrame() - m_moveHint[i].frame;
+Bool W3DInGameUI::drawOrderArt(UnsignedInt now)
+{
+    if (m_orderArtKind != m_groundOrder)
+    {
+        removeOrderArt();
+        m_orderArtKind = m_groundOrder;
+        if (m_groundOrder == GROUND_CAPTURE)
+        {
+            if (TheFileSystem && TheFileSystem->doesFileExist("Art/Textures/scccaptureflag680000.tga"))
+                m_orderArt = NEW CaptureGroundHint;
+        }
+        else
+        {
+            const char *names[] = {"SCMovHint0", "SCAtkHint0", "SCGrdHint0"};
+            const char *name = names[m_groundOrder];
+            if (RenderObjClass *model = W3DDisplay::m_assetManager->Create_Render_Obj(name))
+            {
+                m_orderArt = NEW FadingOrderHint(model);
+                model->Release_Ref();
+                AsciiString anim;
+                anim.format("%s.%s", name, name);
+                m_orderAnimation = W3DDisplay::m_assetManager->Get_HAnim(anim.str());
+            }
+        }
+    }
+    if (!m_orderArt)
+        return FALSE;
+    const Real age = m_groundClock.age(now);
+    if (m_groundOrder == GROUND_CAPTURE)
+    {
+        static_cast<CaptureGroundHint *>(m_orderArt)->setHint(m_groundPosition, 5.25f, OrderFeedback::clickOpacity(age));
+    }
+    else
+    {
+        static_cast<FadingOrderHint *>(m_orderArt)->updateVisual(m_orderAnimation, age);
+        Matrix3D transform;
+        const PathfindLayerEnum layer = TheTerrainLogic->alignOnTerrain(0, m_groundPosition, true, transform);
+        Real water;
+        if (layer == LAYER_GROUND && TheTerrainLogic->isUnderwater(m_groundPosition.x, m_groundPosition.y, &water))
+        {
+            transform.Make_Identity();
+            transform.Set_Translation(Vector3(m_groundPosition.x, m_groundPosition.y, water));
+        }
+        transform.Rotate_Z(m_groundClock.rotation(now));
+        Vector3 raised = transform.Get_Translation();
+        raised.Z += 1.25f;
+        transform.Set_Translation(raised);
+        m_orderArt->Set_Transform(transform);
+    }
+    m_orderArt->Set_Hidden(0);
+    if (!m_orderArt->Peek_Scene())
+        W3DDisplay::m_3DScene->Add_Render_Object(m_orderArt);
+    return TRUE;
+}
 
-		if( elapsed <= 40 )
-		{
-			RectClass rect;
-
-			// if this hint is not in this view ignore it
-			/// @todo write this to check if point is visible in view
-//			if( view->pointInView( &m_moveHint[ i ].pos == FALSE )
-//				continue;
-
-			// create render object and add to scene of needed
-			if( m_moveHintRenderObj[ i ] == nullptr )
-			{
-				RenderObjClass *hint;
-				HAnimClass *anim;
-
-				// create hint object
-				hint = W3DDisplay::m_assetManager->Create_Render_Obj(TheGlobalData->m_moveHintName.str());
-
-				AsciiString animName;
-				animName.format("%s.%s", TheGlobalData->m_moveHintName.str(), TheGlobalData->m_moveHintName.str());
-				anim = W3DDisplay::m_assetManager->Get_HAnim(animName.str());
-
-				// sanity
-				if( hint == nullptr )
-				{
-
-					DEBUG_CRASH(("unable to create hint"));
-					return;
-
-				}
-
-				// assign render objects to GUI data
-				m_moveHintRenderObj[ i ] = hint;
-
-				// note that 'anim' is returned from Get_HAnim with an AddRef, so we don't need to addref it again.
-				// however, we do need to release the contents of moveHintAnim (if any)
-				REF_PTR_RELEASE(m_moveHintAnim[i]);
-				m_moveHintAnim[i] = anim;
-
-			}
-
-			// show the render object if hidden
-			if( m_moveHintRenderObj[ i ]->Is_Hidden() == 1 ) {
-				m_moveHintRenderObj[ i ]->Set_Hidden( 0 );
-				// add to scene
-				W3DDisplay::m_3DScene->Add_Render_Object( m_moveHintRenderObj[ i ] );
-				if (m_moveHintAnim[i])
-					m_moveHintRenderObj[i]->Set_Animation(m_moveHintAnim[i], 0, RenderObjClass::ANIM_MODE_ONCE);
-			}
-
-			// move this hint render object to the position and align with terrain
-			Matrix3D transform;
-			PathfindLayerEnum layer = TheTerrainLogic->alignOnTerrain( 0, m_moveHint[ i ].pos, true, transform );
-
-			Real waterZ;
-			if (layer == LAYER_GROUND && TheTerrainLogic->isUnderwater(m_moveHint[ i ].pos.x, m_moveHint[ i ].pos.y, &waterZ))
-			{
-				Coord3D tmp = m_moveHint[ i ].pos;
-				tmp.z = waterZ;
-				Coord3D normal;
-				normal.x = 0;
-				normal.y = 0;
-				normal.z = 1;
-				makeAlignToNormalMatrix(0, tmp, normal, transform);
-			}
-
-			m_moveHintRenderObj[ i ]->Set_Transform( transform );
-
-#if 0
-			// if there is a source then draw line from source to destination
-			Object *obj = TheGameLogic->getObject( m_moveHint[ i ].sourceID );
-			if( obj )
-			{
-				Drawable *source = obj->getDrawable();
-
-				if( source )
-				{
-					Coord3D pos;
-					ICoord2D start, end;
-
-					// project start and end point to screen point
-					source->getPosition( &pos );
-					view->worldToScreen( &pos, &start );
-					view->worldToScreen( &hintPos, &end );
-
-					// draw the line
-					TheDisplay->drawLine( start.x, start.y, end.x, end.y, width, color );
-
-				}
-			}
-#endif
-
-		}
-		else
-		{
-
-			// hide hint marker
-			if( m_moveHintRenderObj[ i ] )
-				if( m_moveHintRenderObj[ i ]->Is_Hidden() == 0 ) {
-					m_moveHintRenderObj[ i ]->Set_Hidden( 1 );
-					W3DDisplay::m_3DScene->Remove_Render_Object( m_moveHintRenderObj[ i ] );
-				}
-
-		}
-
-	}
-
+void W3DInGameUI::drawMoveHints(View *view)
+{
+    if (view != TheTacticalView)
+    {
+        return;
+    }
+    const UnsignedInt now = timeGetTime();
+    if (!m_groundClock.visible(now) || !getInputEnabled() || isQuitMenuVisible() || !TheTerrainLogic ||
+        !TheGameLogic || !TheGameLogic->isInGame() || TheGameLogic->getGameMode() == GAME_SHELL)
+    {
+        if (m_orderArt && m_orderArt->Peek_Scene())
+            m_orderArt->Remove();
+        if (m_orderMarker && m_orderMarker->Peek_Scene())
+        {
+            m_orderMarker->Remove();
+        }
+        return;
+    }
+    if (drawOrderArt(now))
+    {
+        if (m_orderMarker && m_orderMarker->Peek_Scene())
+            m_orderMarker->Remove();
+        return;
+    }
+    if (!m_orderMarker)
+    {
+        m_orderMarker = NEW SegmentedLineClass;
+        ShaderClass shader = ShaderClass::_PresetAlphaShader;
+        shader.Set_Texturing(ShaderClass::TEXTURING_DISABLE);
+        shader.Set_Depth_Compare(ShaderClass::PASS_LEQUAL);
+        shader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+        m_orderMarker->Set_Shader(shader);
+        m_orderMarker->Set_Width(0.75f);
+    }
+    // A compact four-point marker rotates about the click; a pennant stays upright.
+    static const Vector2 marker[] = {{0,5},{1.4f,1.4f},{5,0},{1.4f,-1.4f},{0,-5},
+        {-1.4f,-1.4f},{-5,0},{-1.4f,1.4f},{0,5}};
+    static const Vector2 pennant[] = {{-2,-5},{-2,5},{4,3},{-2,1}};
+    static const Vector3 colors[] = {{0.20f,1.0f,0.28f},{1.0f,0.18f,0.10f},{1,1,1},{1.0f,0.83f,0.10f}};
+    const Bool capture = m_groundOrder == GROUND_CAPTURE;
+    const Vector2 *shape = capture ? pennant : marker;
+    const Int count = capture ? ARRAY_SIZE(pennant) : ARRAY_SIZE(marker);
+    const Real angle = capture ? 0.0f : m_groundClock.rotation(now);
+    const Real c = cosf(angle), s = sinf(angle);
+    Matrix3D ground;
+    const PathfindLayerEnum layer = TheTerrainLogic->alignOnTerrain(0, m_groundPosition, true, ground);
+    Vector3 points[ARRAY_SIZE(marker)];
+    for (Int i = 0; i < count; ++i)
+    {
+        const Real x = m_groundPosition.x + c * shape[i].X - s * shape[i].Y;
+        const Real y = m_groundPosition.y + s * shape[i].X + c * shape[i].Y;
+        Real z = TheTerrainLogic->getLayerHeight(x, y, layer);
+        Real water;
+        if (layer == LAYER_GROUND && TheTerrainLogic->isUnderwater(x, y, &water))
+        {
+            z = MAX(z, water);
+        }
+        points[i].Set(x, y, z + 0.8f);
+    }
+    m_orderMarker->Set_Points(count, points);
+    m_orderMarker->Set_Color(colors[m_groundOrder]);
+    m_orderMarker->Set_Opacity(OrderFeedback::clickOpacity(m_groundClock.age(now)));
+    if (!m_orderMarker->Peek_Scene())
+    {
+        W3DDisplay::m_3DScene->Add_Render_Object(m_orderMarker);
+    }
 }
 
 //-------------------------------------------------------------------------------------------------
