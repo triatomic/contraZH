@@ -6331,12 +6331,8 @@ Bool W3DModelDraw::clientOnly_copyTurret(Int turret, ThrownTurretShape *shape)
 		const Int bone = copy->Get_Sub_Object_Bone_Index(mesh);
 		AsciiString name = getMeshName(mesh);
 		name.toLower();
-		Bool isEffect = mesh->Is_Additive() || strstr(name.str(), "muzzle") != nullptr || strstr(name.str(), "headlight") != nullptr;
-		for (Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot)
-		{
-			const AsciiString& flash = m_curState->m_weaponMuzzleFlashName[slot];
-			isEffect = isEffect || (flash.isNotEmpty() && name.startsWithNoCase(flash));
-		}
+		const Bool isEffect = mesh->Is_Additive() ||
+			(mesh->Is_Alpha() && (strstr(name.str(), "muzzle") != nullptr || strstr(name.str(), "headlight") != nullptr));
 		// The copy loses what the animation hides, so the original tells.
 		RenderObjClass *original = m_renderObject->Get_Sub_Object(i);
 		const Bool isVisible = mesh->Class_ID() == RenderObjClass::CLASSID_MESH && original->Is_Not_Hidden_At_All() && !isEffect;
