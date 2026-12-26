@@ -113,7 +113,9 @@ A wider glint catches more view angles and turns from a sharp sparkle into a bro
 * `ShaderWaterVirtualSun = Yes` - (Yes glints off a sun placed ahead of the camera at the map sun's
 height, so the glint shows from every view. The glint then turns with the camera and no longer
 matches the direction of shadows and lighting. Only the glint moves.)
-* `ShaderWaterRefraction = 0.015` - (How far the waves bend the seabed, as a fraction of the screen.)
+* `ShaderWaterRefraction = 0.015` - (How far the waves bend the seabed, as a fraction of the screen.
+On shader model 3 cards a model more than about 3.5 units above the seabed neither bends nor sways, so
+a swimmer's body stays under the head. This needs the scene's depth, which MSAA turns off.)
 * `ShaderWaterWaveShading = 1.15` - (How much the waves light and shade the water's own colour, so
 they show from straight above where the reflection is weak. The long waves carry most of it, so it
 stays soft at high values. 0 leaves the colour flat. Shader model 3 only.)

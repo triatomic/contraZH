@@ -1550,8 +1550,10 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	Renderer::Set_Pixel_Shader_Constant(30, &enclosed, 1);
 
 	// Standing water reads the scene's depth on stage 1 where the edge texture would be, and the white texture passes every test.
-	if (!river)
+	// The ps_3_0 rivers read it where the radial water has its mask.
+	if (!river || rich)
 	{
+		const Int depthStage = river ? WATER_MASK_SAMPLER : 1;
 		IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
 		IDirect3DSurface8 *boundDepth = nullptr;
 		Bool sceneDepth = FALSE;
@@ -1564,11 +1566,14 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 				depthDesc.Width == copyDesc.Width && depthDesc.Height == copyDesc.Height;
 			boundDepth->Release();
 		}
-		if (sceneDepth)
+		if (sceneDepth || river)
 		{
-			Renderer::Bind_Texture_Raw(1, depthTexture);
-			Renderer::Set_Texture_Sample_Filter(1, RenderTextureFilter_Point, RenderTextureFilter_Point, RenderTextureFilter_None);
-			Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+			Renderer::Bind_Texture_Raw(depthStage, sceneDepth ? depthTexture : m_whiteTexture->Peek_D3D_Texture());
+			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+			Renderer::Set_Sampler_State_Raw(depthStage, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
 		}
 
 		// Stored depth is z over w, which a perspective projection makes a + b / w.

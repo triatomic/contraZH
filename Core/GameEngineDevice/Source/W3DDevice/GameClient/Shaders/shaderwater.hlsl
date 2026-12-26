@@ -21,8 +21,9 @@
 // Hex-tile stochastic texturing hides the tiling of the water texture, waves and foam.
 //
 // DEPTH_TEST keeps refraction from pulling in anything standing above the water, by the scene's
-// depth. The packed ps_2_a water build has no constant register left for it, nor do rivers.
-// HEX_TURN also turns each hex cell's pattern by its own angle, in the ps_3_0 builds, which
+// depth, and the ps_3_0 builds also leave models in the water where they are. The packed ps_2_a
+// water build has no constant register left for it, nor do the ps_2_a rivers.
+// HEX_TURN also turns each hex cell's pattern by its own angle, in the ps_3_0 lake builds, which
 // alone have the temps and slots for it.
 //
 // RICH marks the ps_3_0 builds. They sum wind waves per pixel, each with its own heading, length
@@ -34,14 +35,17 @@
 // The vertex shader's openness calms the waves, swell and sparkles of enclosed water.
 // Silt blurs the seabed and covers it in drifting patches, by the length of the view through the water.
 
-#define DEPTH_TEST (!RIVER && (RICH || !PACKED))
-#define HEX_TURN (DEPTH_TEST && RICH)
+#define DEPTH_TEST (RICH || (!RIVER && !PACKED))
+#define HEX_TURN (!RIVER && RICH)
 
 sampler2D WaterTexture  : register(s0);
-#if DEPTH_TEST
-sampler2D SceneDepth    : register(s1);   // the scene's INTZ depth, or white where it is unavailable
-#else
+#if RIVER
 sampler2D EdgeTexture   : register(s1);
+#endif
+#if DEPTH_TEST && RIVER
+sampler2D SceneDepth    : register(s14);  // the scene's INTZ depth, or white where it is unavailable
+#elif DEPTH_TEST
+sampler2D SceneDepth    : register(s1);
 #endif
 sampler2D NormalMap     : register(s2);   // wave slopes in red and green, caustics in blue, swell height in alpha
 sampler2D ShroudTexture : register(s3);
@@ -130,6 +134,7 @@ static const float WaveSway = 2.3f;  // How far the seabed's image, sparkles, fo
 static const float WaveSwayFalloff = 0.5f;  // Share of its sway each wave keeps from the next longer one. Near 100 the short waves fold the seabed's image over itself [percent]
 static const float WaveLift = 1.0f;  // How far they rise and sink with the waves
 static const float WaveSwayDepth = 5.0f;  // Depth in world units where they ride the waves in full
+static const float SwayClearance = 1.5f;  // Height above the seabed in world units from which a model in the water no longer sways with it
 static const float WaveBend = 2.8f;  // How strongly the wind waves bend the seabed's image, sway shadows and push foam
 
 // Colour
@@ -397,6 +402,18 @@ float2 TiltOnScreen(float2 tilt, float2 ahead)
     return float2(tilt.x * ahead.y - tilt.y * ahead.x, -dot(tilt, ahead));
 }
 
+#if RICH && DEPTH_TEST
+// 1 where the scene copy shows a model standing or swimming clear of the seabed, 0 where it shows the seabed or there is no depth.
+// The surface point is the one the view passes through, and clip-space w tells how far past it the view ends.
+float ClearOfSeabed(float2 at, float3 surface, float surfaceInvW)
+{
+    float w = DepthMapping.y / (tex2Dlod(SceneDepth, float4(at, 0.0f, 0.0f)).r - DepthMapping.x);
+    float3 seen = lerp(Camera.xyz, surface, w * surfaceInvW);
+    float ground = dot(tex2Dlod(HeightTexture, float4(seen.xy * HeightMapping.xy + HeightMapping.zw, 0.0f, 0.0f)).rg, HeightDecode.xy);
+    return saturate((seen.z - ground - SwayClearance) * 0.5f) * step(0.5f, DepthMapping.x);
+}
+#endif
+
 #if SWELL
 float SwellLayer(float2 uv)
 {
@@ -530,9 +547,10 @@ float4 main(PsIn input) : COLOR
     // Neither picture reaches past the screen's edge, so the sway eases out over the last tenth of the screen.
     swayOnScreen *= saturate(10.0f * min(screen, 1.0f - screen));
     float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate) + swayOnScreen;
-    // The scene copy has mip levels for the murk, and these two read the full one.
-    float3 straight = tex2Dlod(SceneTexture, float4(screen, 0.0f, 0.0f)).rgb;
-    float3 bent = tex2Dlod(SceneTexture, float4(screen + bend, 0.0f, 0.0f)).rgb;
+    // The wind waves' slopes already carry the wave strength. The mirrored scene rides the sway in full from a distortion of 0.025 up, since a longer ride pulls it off the hulls.
+    float2 mirrorShift = TiltOnScreen(ripple * (MirrorWobble * Planar.z), ahead) + swayOnScreen * (MirrorSway * saturate(40.0f * Planar.z));
+    // Settled here because the radial builds have no registers left to carry its parts down to the reflection.
+    float2 mirrorUV = screen + PlanarMap.xy + mirrorShift;
 #else
     float2 bend = TiltOnScreen(ripple, ahead) * WaterParams.w * saturate(depth * RefractionDepthRate);
     float3 straight = tex2D(SceneTexture, screen).rgb;
@@ -541,9 +559,12 @@ float4 main(PsIn input) : COLOR
 #if RICH && DEPTH_TEST
     // Anything nearer than the swayed surface stands above the water, so the bent sample must not pull it in.
     float bendable = step(DepthMapping.x + DepthMapping.y * swayedInvW, tex2D(SceneDepth, screen + bend).r);
-#elif RICH
-    // A colour test would speckle the swaying seabed.
-    float bendable = 1.0f;
+    // Models in the water keep their place, or a swimmer's body would sway away from the head above it.
+    bendable *= 1.0f - ClearOfSeabed(screen + bend, swayed.xyz, swayedInvW);
+    bendable *= 1.0f - ClearOfSeabed(screen, world, invW);
+    // The scene copy has mip levels for the murk, and these two read the full one.
+    float3 straight = tex2Dlod(SceneTexture, float4(screen, 0.0f, 0.0f)).rgb;
+    float3 bent = tex2Dlod(SceneTexture, float4(screen + bend, 0.0f, 0.0f)).rgb;
 #else
     // A bent sample far from the straight one likely landed on something standing in or
     // over the water, which must not smear into it, so the straight sample is kept there.
@@ -611,7 +632,7 @@ float4 main(PsIn input) : COLOR
     float murkCover = 1.0f;
     [branch] if (murk > 0.0f)
     {
-#if DEPTH_TEST
+#if !RIVER
         // Spots on the water around the point average out, bent as far as the seabed was. One where something stands above the water is left out.
         const float2 murkTaps[8] = { float2(0.955f, 0.296f), float2(0.242f, 0.460f), float2(-0.296f, 0.955f), float2(-0.460f, 0.242f),
             float2(-0.955f, -0.296f), float2(-0.242f, -0.460f), float2(0.296f, -0.955f), float2(0.460f, -0.242f) };
@@ -723,13 +744,10 @@ float4 main(PsIn input) : COLOR
     sky *= SkyTint.rgb * reflectLit;
 
     // Water off the mirror plane, as on other lakes or sloping rivers, keeps the skybox.
-#if RICH
-    // The wind waves' slopes already carry the wave strength. The mirrored scene rides the sway in full from a distortion of 0.025 up, since a longer ride pulls it off the hulls.
-    float2 mirrorShift = TiltOnScreen(ripple * (MirrorWobble * Planar.z), ahead) + swayOnScreen * (MirrorSway * saturate(40.0f * Planar.z));
-#else
-    float2 mirrorShift = TiltOnScreen(ripple * HeightDecode.w, ahead) * Planar.z;
+#if !RICH
+    float2 mirrorUV = screen + PlanarMap.xy + TiltOnScreen(ripple * HeightDecode.w, ahead) * Planar.z;
 #endif
-    float4 mirror = tex2D(Reflection, screen + PlanarMap.xy + mirrorShift);
+    float4 mirror = tex2D(Reflection, mirrorUV);
     float onPlane = saturate(1.0f - max(abs(world.z - Planar.x) - PlanarMap.z, 0.0f) * Planar.y);
     float mirrored = mirror.a * onPlane;
     sky = lerp(sky, mirror.rgb * reflectLit, mirrored);
