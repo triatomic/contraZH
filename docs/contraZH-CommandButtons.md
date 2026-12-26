@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Show remote-charge planting time and post-detonation cooldown
+
+The selected planter’s charge tooltip reads the preparation and unpack durations from its own special-ability module. It adds the placement time and identifies configurations with zero reload. Both English hotkey packs include the new labels. Other locales continue to show their original description until translations are supplied.
