@@ -408,6 +408,11 @@ Bool OptionPreferences::getSelectionCircleEnabled(void) const
 
 // TheSuperHackers @feature Options.ini: DefensesRangeCircle = Yes rings the attack range of an
 // armed structure while it is being placed.
+Bool OptionPreferences::getAutoAttackInRange() const
+{
+    return getBool("AutoAttackInRange", TRUE);
+}
+
 Bool OptionPreferences::getDefensesRangeCircleEnabled(void) const
 {
 	return getBool("DefensesRangeCircle", FALSE);
