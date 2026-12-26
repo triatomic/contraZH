@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Keep air-only Guard available in a mixed selection
+
+A selection with an anti-air unit can issue the air-only Guard command. Only members with a current weapon that can target airborne vehicles receive the order. The other members keep their orders, including when Guard is queued.
