@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Activate command-bar hotkeys on the first key press
+
+Ordinary and quick-cast command hotkeys execute on key-down, including remapped letters, production batches and mouse side buttons. An accepted press consumes its release even if the command bar changes. Auto-repeat does not queue more units. Quick cast with indicator retains its press-to-aim and release-to-fire behavior.
