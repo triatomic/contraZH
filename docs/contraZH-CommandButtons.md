@@ -331,3 +331,7 @@ working. Dozers and workers both count as builders.
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Center the remaining time on command and production portraits
+
+Zero Hour draws remaining seconds in small, outlined white digits at the center of the portrait. The recharge sweep and icon stay visible. The selected display mode continues to control the countdown.
