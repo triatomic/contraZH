@@ -607,6 +607,8 @@ public:
 	void setJammingOverlayIntensity( Real intensity ) { m_jammingOverlayIntensity = intensity; }
 	Real getFrozenOverlayIntensity() const { return m_frozenOverlayIntensity; }
 	void setFrozenOverlayIntensity( Real intensity ) { m_frozenOverlayIntensity = intensity; }
+	Real getIronCurtainOverlayIntensity() const { return m_ironCurtainOverlayIntensity; }
+	void setIronCurtainOverlayIntensity( Real intensity ) { m_ironCurtainOverlayIntensity = intensity; }
 
 	// both of these assume that you are starting at one extreme 100% or 0% opacity and are trying to go to the other!! -- amit
 	void fadeOut( UnsignedInt frames );		///< fade object out...how gradually this is done is determined by frames
@@ -839,6 +841,7 @@ private:
 	Real m_secondMaterialPassOpacity;			///< drawable gets rendered again in hardware with an extra material layer
 	Real m_jammingOverlayIntensity;			///< opacity of the scrolling jamming overlay pass, 0 = no pass
 	Real m_frozenOverlayIntensity;			///< opacity of the frozen overlay pass, 0 = no pass
+	Real m_ironCurtainOverlayIntensity;		///< opacity of the iron curtain overlay pass, 0 = no pass
 	// --------- BYTE-SIZED THINGS GO HERE
 	Byte m_selected;						///< drawable is selected or not
 

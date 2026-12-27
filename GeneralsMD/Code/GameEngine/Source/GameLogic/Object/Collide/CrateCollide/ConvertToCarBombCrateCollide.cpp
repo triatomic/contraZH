@@ -34,6 +34,7 @@
 #include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 #include "GameClient/FXList.h"
+#include "GameLogic/BuffSystem.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/ConvertToCarBombCrateCollide.h"
@@ -77,6 +78,11 @@ Bool ConvertToCarBombCrateCollide::isValidToExecute( const Object *other ) const
 	if( other->getStatusBits().test( OBJECT_STATUS_IS_CARBOMB ) )
 	{
 		return FALSE;// oops, sorry, I'll convert the next one.
+	}
+
+	if( other->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_HIJACK ) )
+	{
+		return FALSE;
 	}
 
 	// Check to see if this other object has a carbomb weapon set that isn't in use.

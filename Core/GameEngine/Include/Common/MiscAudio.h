@@ -59,6 +59,8 @@ struct MiscAudio
 	AudioEventRTS m_unitUnjammed;													///< Unit has recovered from jamming.
 	AudioEventRTS m_unitFrozen;														///< Unit has been frozen.
 	AudioEventRTS m_unitUnfrozen;													///< Unit has thawed.
+	AudioEventRTS m_unitIronCurtainStart;									///< Unit is now protected by an iron curtain.
+	AudioEventRTS m_unitIronCurtainEnd;										///< Unit has lost its iron curtain.
 	AudioEventRTS m_splatterVehiclePilotsBrain;						///< Pilot has been sniped by Jarmen Kell.
 	AudioEventRTS m_terroristInCarMoveVoice;							///< Terrorist issues a move order while in a car.
 	AudioEventRTS m_terroristInCarAttackVoice;						///< Terrorist issues attack order while in a car.

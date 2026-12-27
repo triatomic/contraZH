@@ -559,7 +559,7 @@ Bool RiftSlowDeathBehavior::isPullable(const Object* victim, Bool isDebris) cons
 Bool RiftSlowDeathBehavior::isInvulnerable(const Object* victim) const
 {
 	const BodyModuleInterface* body = victim->getBodyModule();
-	if ((body != NULL && body->isIndestructible()) || victim->getIsUndetectedDefector())
+	if ((body != NULL && body->isIndestructible()) || victim->getIsUndetectedDefector() || victim->hasIronCurtain())
 		return TRUE;
 
 	// these take damage but can never die

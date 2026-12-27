@@ -1010,6 +1010,12 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "FrozenOverlayScale",		INI::parseReal,			NULL,	offsetof(GlobalData, m_frozenOverlayScale) },
 	{ "FrozenOverlayColor",		INI::parseRGBColor,		NULL,	offsetof(GlobalData, m_frozenOverlayColor) },
 	{ "FrozenOverlayAdditive",	INI::parseBool,			NULL,	offsetof(GlobalData, m_frozenOverlayAdditive) },
+	{ "IronCurtainOverlayTexture",	INI::parseAsciiString,	nullptr,	offsetof(GlobalData, m_ironCurtainOverlayTexture) },
+	{ "IronCurtainOverlayScrollU",	INI::parseReal,	nullptr,	offsetof(GlobalData, m_ironCurtainOverlayScrollU) },
+	{ "IronCurtainOverlayScrollV",	INI::parseReal,	nullptr,	offsetof(GlobalData, m_ironCurtainOverlayScrollV) },
+	{ "IronCurtainOverlayScale",	INI::parseReal,	nullptr,	offsetof(GlobalData, m_ironCurtainOverlayScale) },
+	{ "IronCurtainOverlayColor",	INI::parseRGBColor,	nullptr,	offsetof(GlobalData, m_ironCurtainOverlayColor) },
+	{ "IronCurtainOverlayAdditive",	INI::parseBool,	nullptr,	offsetof(GlobalData, m_ironCurtainOverlayAdditive) },
 
 	{"ChronoDamageDisableThreshold", INI::parsePercentToReal, NULL, offsetof(GlobalData, m_chronoDamageDisableThreshold)},
 	{"ChronoDamageHealRate", INI::parseDurationUnsignedInt, NULL, offsetof(GlobalData, m_chronoDamageHealRate)},
@@ -1928,6 +1934,15 @@ GlobalData::GlobalData()
 	m_frozenOverlayColor.green = 1.0f;
 	m_frozenOverlayColor.blue = 1.0f;
 	m_frozenOverlayAdditive = FALSE;
+
+	m_ironCurtainOverlayTexture.clear();
+	m_ironCurtainOverlayScrollU = 0.0f;
+	m_ironCurtainOverlayScrollV = 0.0f;
+	m_ironCurtainOverlayScale = 1.0f;
+	m_ironCurtainOverlayColor.red = 1.0f;
+	m_ironCurtainOverlayColor.green = 1.0f;
+	m_ironCurtainOverlayColor.blue = 1.0f;
+	m_ironCurtainOverlayAdditive = TRUE;
 
 	// --------------------------------------------------------------------------
 	// INIT TINT STATUS TYPES:

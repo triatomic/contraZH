@@ -640,6 +640,7 @@ Drawable::Drawable( const ThingTemplate *thingTemplate, DrawableStatusBits statu
 	m_secondMaterialPassOpacity = 0.0f;
 	m_jammingOverlayIntensity = 0.0f;
 	m_frozenOverlayIntensity = 0.0f;
+	m_ironCurtainOverlayIntensity = 0.0f;
 	m_drawableFullyObscuredByShroud = false;
 
   m_receivesDynamicLights = TRUE; // a good default... overridden by one of my draw modules if at all
@@ -1436,6 +1437,7 @@ void Drawable::imitateStealthLook( Drawable& otherDraw )
   m_secondMaterialPassOpacity = otherDraw.getSecondMaterialPassOpacity();
   m_jammingOverlayIntensity = otherDraw.getJammingOverlayIntensity();
   m_frozenOverlayIntensity = otherDraw.getFrozenOverlayIntensity();
+  m_ironCurtainOverlayIntensity = otherDraw.getIronCurtainOverlayIntensity();
 
 }
 
@@ -7305,6 +7307,7 @@ void Drawable::xferDrawableModules( Xfer *xfer )
 	* 10: frozen overlay intensity
 	* 11: TheSuperHackers @tweak m_timeElapsedFade is now serialized as Real instead of UnsignedInt
 	* 12: m_objectScale
+	* 13: iron curtain overlay intensity
 	*/
 // ------------------------------------------------------------------------------------------------
 void Drawable::xfer( Xfer *xfer )
@@ -7316,7 +7319,7 @@ void Drawable::xfer( Xfer *xfer )
 #elif RETAIL_COMPATIBLE_XFER_SAVE
 	const XferVersion currentVersion = 7;
 #else
-	const XferVersion currentVersion = 12;
+	const XferVersion currentVersion = 13;
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -7837,6 +7840,11 @@ void Drawable::xfer( Xfer *xfer )
 	if( version >= 12 )
 	{
 		xfer->xferReal( &m_objectScale );
+	}
+
+	if( version >= 13 )
+	{
+		xfer->xferReal( &m_ironCurtainOverlayIntensity );
 	}
 }
 

@@ -221,6 +221,7 @@
 #include "GameLogic/Module/WaveGuideUpdate.h"
 #include "GameLogic/Module/WeaponBonusUpdate.h"
 #include "GameLogic/Module/BuffUpdate.h"
+#include "GameLogic/Module/BuffUpgrade.h"
 #include "GameLogic/Module/ArmorDamageScalarUpdate.h"
 #include "GameLogic/Module/WorkerAIUpdate.h"
 #include "GameLogic/Module/PowerPlantUpdate.h"
@@ -585,6 +586,7 @@ void ModuleFactory::init()
 	addModule( LocomotorSetUpgrade );
 	addModule( ObjectCreationUpgrade );
 	addModule( ReplaceObjectUpgrade );
+	addModule( BuffUpgrade );
 	addModule( ModelConditionUpgrade );
 	addModule( UnpauseSpecialPowerUpgrade );
 	addModule( WeaponBonusUpgrade );

@@ -43,6 +43,19 @@ class BuffTemplateStore;
 
 struct BuffEffectTracker;
 
+/// What an iron curtain protects from besides damage
+enum IronCurtainImmunity CPP_11(: UnsignedInt)
+{
+	IRONCURTAIN_IMMUNE_CAPTURE				= 0x01,
+	IRONCURTAIN_IMMUNE_VEHICLE_HACK		= 0x02,
+	IRONCURTAIN_IMMUNE_CONTROL_HACK		= 0x04,
+	IRONCURTAIN_IMMUNE_HIJACK					= 0x08,
+	IRONCURTAIN_IMMUNE_EMP						= 0x10,
+	IRONCURTAIN_IMMUNE_JAMMING				= 0x20,
+	IRONCURTAIN_IMMUNE_FREEZING				= 0x40,
+	IRONCURTAIN_IMMUNE_ALL						= 0x7f
+};
+
 //class Object;
 
 
@@ -78,6 +91,11 @@ public:
 	inline UnsignedInt getMaxStackSize() const { return m_maxStackSize; }
 	inline Bool isStackPerSource() const { return m_stackPerSource; }
 	inline const std::vector<AsciiString>& getPriorityTemplates() const { return m_priorityTemplates; }
+
+	inline Bool isIronCurtain() const { return m_isIronCurtain; }
+	inline UnsignedInt getIronCurtainImmunities() const { return m_ironCurtainImmunities; }
+	inline Bool isIronCurtainDraining() const { return m_isIronCurtain && m_healthDrainAmount > 0.0f; }
+	Real getHealthDrainForFrame(UnsignedInt startFrame, UnsignedInt now) const;	///< health lost on this frame, 0 between drain ticks
 
 	//inline WeaponBonusConditionType getWeaponBonusType() const { return m_bonusType; }
 	//inline WeaponBonusConditionType getWeaponBonusTypeAgainst() const { return m_bonusTypeAgainst; }
@@ -120,11 +138,17 @@ protected:
 	ArmorSetType m_armorSetFlag;                   ///< the armorset flag to set
 	ObjectStatusMaskType m_statusToSet;           ///< the status to set (allows multiple)
 
+	Bool m_isIronCurtain;
+	UnsignedInt m_ironCurtainImmunities;           ///< mask of IronCurtainImmunity
+	Real m_healthDrainAmount;
+	UnsignedInt m_healthDrainDelay;                ///< frames between drain ticks
+
 	// --
 	static const FieldParse TheBuffTemplateFieldParse[];
 	//static const FieldParse flagModifierFieldParse[];
 
 	static void parseFlagModifier(INI* ini, void* instance, void* store, const void* userData);
+	static void parseIronCurtainEffect(INI* ini, void* instance, void* store, const void* userData);
 
 private:
 

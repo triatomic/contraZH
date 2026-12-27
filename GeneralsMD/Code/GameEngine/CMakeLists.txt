@@ -1084,6 +1084,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Update/WeaponBonusUpdate.cpp
     Source/GameLogic/Object/Upgrade/ActiveShroudUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ArmorUpgrade.cpp
+    Source/GameLogic/Object/Upgrade/BuffUpgrade.cpp
     Source/GameLogic/Object/Upgrade/CommandSetUpgrade.cpp
     Source/GameLogic/Object/Upgrade/CostModifierUpgrade.cpp
     Source/GameLogic/Object/Upgrade/ExperienceScalarUpgrade.cpp
@@ -1188,6 +1189,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/BridgeTowerBody.h
     Include/GameLogic/Module/BuffEffectHelper.h
     Include/GameLogic/Module/BuffUpdate.h
+    Include/GameLogic/Module/BuffUpgrade.h
     Include/GameLogic/Module/CarrierDroneAIUpdate.h
     Include/GameLogic/Module/ChronoDamageHelper.h
     Include/GameLogic/Module/ChronoDeathBehavior.h

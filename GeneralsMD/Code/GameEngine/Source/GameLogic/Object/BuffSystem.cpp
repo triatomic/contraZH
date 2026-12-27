@@ -411,6 +411,7 @@ const FieldParse BuffTemplate::TheBuffTemplateFieldParse[] =
 	{ "ValueModifier",			ValueModifierBuffEffectNugget::parse, 0, 0},
 	//{ "FlagModifier",			FlagModifierBuffEffectNugget::parse, 0, 0},
 	{ "FlagModifier",			BuffTemplate::parseFlagModifier, 0, 0},
+	{ "IronCurtainEffect",		BuffTemplate::parseIronCurtainEffect, 0, 0},
 	{ "ColorTintEffect",		ColorTintBuffEffectNugget::parse, 0, 0},
 	{ "ParticleSystemEffect",		ParticleSystemBuffEffectNugget::parse, 0, 0},
 	// Generic params:
@@ -441,6 +442,34 @@ void BuffTemplate::parseFlagModifier(INI* ini, void* instance, void* /*store*/, 
 		ini->initFromINIMulti(instance, p);
 	}
 
+// -----------
+void BuffTemplate::parseIronCurtainEffect(INI* ini, void* instance, void* /*store*/, const void* /*userData*/)
+{
+	static const FieldParse myFieldParse[] =
+	{
+		{ "ImmuneToCapture", INI::parseBitInInt32, (void*)IRONCURTAIN_IMMUNE_CAPTURE, offsetof(BuffTemplate, m_ironCurtainImmunities) },
+		{ "ImmuneToVehicleHack", INI::parseBitInInt32, (void*)IRONCURTAIN_IMMUNE_VEHICLE_HACK, offsetof(BuffTemplate, m_ironCurtainImmunities) },
+		{ "ImmuneToControlHack", INI::parseBitInInt32, (void*)IRONCURTAIN_IMMUNE_CONTROL_HACK, offsetof(BuffTemplate, m_ironCurtainImmunities) },
+		{ "ImmuneToHijackerSteal", INI::parseBitInInt32, (void*)IRONCURTAIN_IMMUNE_HIJACK, offsetof(BuffTemplate, m_ironCurtainImmunities) },
+		{ "ImmuneToEMP", INI::parseBitInInt32, (void*)IRONCURTAIN_IMMUNE_EMP, offsetof(BuffTemplate, m_ironCurtainImmunities) },
+		{ "ImmuneToJamming", INI::parseBitInInt32, (void*)IRONCURTAIN_IMMUNE_JAMMING, offsetof(BuffTemplate, m_ironCurtainImmunities) },
+		{ "ImmuneToFreezing", INI::parseBitInInt32, (void*)IRONCURTAIN_IMMUNE_FREEZING, offsetof(BuffTemplate, m_ironCurtainImmunities) },
+		{ "HealthDrainAmount", INI::parseReal, nullptr, offsetof(BuffTemplate, m_healthDrainAmount) },
+		{ "HealthDrainDelay", INI::parseDurationUnsignedInt, nullptr, offsetof(BuffTemplate, m_healthDrainDelay) },
+		{ nullptr, nullptr, nullptr, 0 }
+	};
+
+	BuffTemplate* buff = (BuffTemplate*)instance;
+	buff->m_isIronCurtain = TRUE;
+	ini->initFromINI(buff, myFieldParse);
+
+	if (buff->m_healthDrainAmount > 0.0f && buff->m_healthDrainDelay == 0)
+	{
+		DEBUG_CRASH(("BuffTemplate '%s': HealthDrainAmount needs a HealthDrainDelay", buff->getName().str()));
+		throw INI_INVALID_DATA;
+	}
+}
+
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -458,6 +487,11 @@ BuffTemplate::BuffTemplate()
 	m_statusToSet.clear();
 	// m_statusToClear.clear();
 	
+	m_isIronCurtain = FALSE;
+	m_ironCurtainImmunities = IRONCURTAIN_IMMUNE_ALL;
+	m_healthDrainAmount = 0.0f;
+	m_healthDrainDelay = 0;
+
 	 m_nuggets.clear();
 }
 
@@ -471,6 +505,11 @@ void BuffTemplate::clear()
 
 	m_statusToSet.clear();
 	// m_statusToClear.clear();
+
+	m_isIronCurtain = FALSE;
+	m_ironCurtainImmunities = IRONCURTAIN_IMMUNE_ALL;
+	m_healthDrainAmount = 0.0f;
+	m_healthDrainDelay = 0;
 
 	// do NOT delete the nuggets -- they're owned by the Store.
 	 m_nuggets.clear();
@@ -581,8 +620,22 @@ void BuffTemplate::reApplyFlags(Object* targetObj, const BuffTemplate* other) co
 
 UnsignedInt BuffTemplate::getNextTickFrame(UnsignedInt startFrame, UnsignedInt endFrame) const
 {
-	// TODO: If we have continuos buff effects (e.g. DOT), we need to consider this here.
+	if (isIronCurtainDraining())
+	{
+		const UnsignedInt ticksDone = (TheGameLogic->getFrame() - startFrame) / m_healthDrainDelay;
+		return __min(startFrame + (ticksDone + 1) * m_healthDrainDelay, endFrame);
+	}
 	return endFrame;
+}
+
+//-------------------------------------------------------------------------------------------------
+Real BuffTemplate::getHealthDrainForFrame(UnsignedInt startFrame, UnsignedInt now) const
+{
+	if (!isIronCurtainDraining() || now == startFrame || (now - startFrame) % m_healthDrainDelay != 0)
+	{
+		return 0.0f;
+	}
+	return m_healthDrainAmount;
 }
 
 //-------------------------------------------------------------------------------------------------

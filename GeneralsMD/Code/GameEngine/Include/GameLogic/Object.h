@@ -268,6 +268,10 @@ public:
 	Real getTempLocomotorSpeed() const;
 	void doTempWeaponBonus( WeaponBonusConditionType status, UnsignedInt duration, TintStatus tintStatus = TINT_STATUS_INVALID );///< At this level, we just pass this on to our helper
 	void applyBuff(const BuffTemplate* buffTemp, UnsignedInt duration, Object* sourceObj);
+	Bool hasIronCurtain() const;
+	Bool hasIronCurtainImmunity( UnsignedInt immunity ) const;	///< takes IronCurtainImmunity bits
+	Bool isIronCurtainDraining() const;
+	Bool isDamageBlockedByIronCurtain( const DamageInfoInput& damageInfo ) const;
 
 	void scoreTheKill( const Object *victim, const DamageInfo *damageInfo = nullptr );						///< I just killed this object.
 	void creditContainerKiller();		///< Our container is lost with us inside, so give its killer the experience for us.

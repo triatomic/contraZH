@@ -320,7 +320,7 @@ The same value forms are accepted on ActiveBody itself, and ActiveBody also acce
 
 ## Subdual Overlay Textures
 
-A texture can be drawn over units taking jamming or frozen damage. Each overlay has its own key
+A texture can be drawn over units taking jamming or frozen damage, or protected by an iron curtain. Each overlay has its own key
 set; the effect is off until a texture is named.
 
 Visible contained objects, including Overlord add-ons and carrier passengers, inherit their
@@ -340,12 +340,20 @@ FrozenOverlayScrollV   = 0.0
 FrozenOverlayScale     = 1.0
 FrozenOverlayColor     = R:255 G:255 B:255
 FrozenOverlayAdditive  = No
+
+IronCurtainOverlayTexture  = CurtainFX.tga
+IronCurtainOverlayScrollU  = 0.0
+IronCurtainOverlayScrollV  = 0.0
+IronCurtainOverlayScale    = 1.0
+IronCurtainOverlayColor    = R:255 G:255 B:255
+IronCurtainOverlayAdditive = Yes
 ```
 
 The values shown are the defaults apart from the texture names. See
-[Subdual Jamming](contraZH-Objects-and-Modules.md#subdual-jamming)
-and [Subdual Frozen](contraZH-Objects-and-Modules.md#subdual-frozen)
-for what each key does and how the two overlays stack.
+[Subdual Jamming](contraZH-Objects-and-Modules.md#subdual-jamming),
+[Subdual Frozen](contraZH-Objects-and-Modules.md#subdual-frozen)
+and [Iron Curtain](contraZH-Objects-and-Modules.md#iron-curtain)
+for what each key does and how the overlays stack.
 
 ## BatchParticles
 

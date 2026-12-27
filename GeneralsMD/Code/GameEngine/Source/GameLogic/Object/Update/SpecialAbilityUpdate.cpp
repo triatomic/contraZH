@@ -352,6 +352,10 @@ UpdateSleepTime SpecialAbilityUpdate::update()
       {
         shouldAbort = TRUE;
       }
+      else if (TheActionManager->isBlockedByIronCurtain(getObject(), target, data->m_specialPowerTemplate->getSpecialPowerType()))
+      {
+        shouldAbort = TRUE;
+      }
       else switch (data->m_specialPowerTemplate->getSpecialPowerType())
       {
         case SPECIAL_HACKER_DISABLE_BUILDING:

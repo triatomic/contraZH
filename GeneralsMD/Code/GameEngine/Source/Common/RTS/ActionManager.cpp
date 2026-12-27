@@ -48,6 +48,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/InGameUI.h"
 
+#include "GameLogic/BuffSystem.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/BodyModule.h"
@@ -1170,7 +1171,7 @@ Bool ActionManager::canCaptureBuilding( const Object *obj, const Object *objectT
 		return false;
 	}
 
-	if( objectToCapture->isKindOf( KINDOF_IMMUNE_TO_CAPTURE ) )
+	if( objectToCapture->isKindOf( KINDOF_IMMUNE_TO_CAPTURE ) || objectToCapture->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_CAPTURE ) )
 	{
 		return false;
 	}
@@ -1264,6 +1265,29 @@ Bool ActionManager::canCaptureBuilding( const Object *obj, const Object *objectT
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
+/** TRUE if an iron curtain on the target stops this ability */
+// ------------------------------------------------------------------------------------------------
+Bool ActionManager::isBlockedByIronCurtain( const Object *obj, const Object *target, SpecialPowerType type ) const
+{
+	switch( type )
+	{
+		case SPECIAL_INFANTRY_CAPTURE_BUILDING:
+		case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
+			return target->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_CAPTURE );
+
+		case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
+			return target->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_VEHICLE_HACK );
+
+		case SPECIAL_BLACKLOTUS_CONTROL_VEHICLE_HACK:
+			return target->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_CONTROL_HACK ) && !target->isVehicleControlledBy( obj->getID() );
+
+		default:
+			return FALSE;
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
 Bool ActionManager::canDisableVehicleViaHacking( const Object *obj, const Object *objectToHack, CommandSourceType commandSource, Bool checkSourceRequirements)
 {
 	// sanity
@@ -1276,7 +1300,7 @@ Bool ActionManager::canDisableVehicleViaHacking( const Object *obj, const Object
 	if (checkSourceRequirements)
 	{
 		//Make sure our object has the capability of performing this special ability.
-		if( !obj->hasSpecialPower( SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK ) )
+		if( !obj->hasSpecialPower( SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK ) || objectToHack->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_VEHICLE_HACK ) )
 		{
 			return false;
 		}
@@ -2013,11 +2037,13 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 
 			case SPECIAL_BLACKLOTUS_CONTROL_VEHICLE_HACK:
 				return !target->isContained() && !target->isVehicleControlled()
+					&& !target->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_CONTROL_HACK )
 					&& !target->isKindOf( KINDOF_STRUCTURE )
 					&& canDisableVehicleViaHacking( obj, target, commandSource, false );
 
 			case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
-				return canDisableVehicleViaHacking( obj, target, commandSource, false );
+				return !target->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_VEHICLE_HACK )
+					&& canDisableVehicleViaHacking( obj, target, commandSource, false );
 
 			case SPECIAL_BLACKLOTUS_STEAL_CASH_HACK:
 				return canStealCashViaHacking( obj, target, commandSource );

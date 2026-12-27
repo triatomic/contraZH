@@ -959,6 +959,12 @@ void ActiveBody::attemptHealing( DamageInfo *damageInfo )
 			obj->isEffectivelyDead())
 		return;
 
+	// Repairs must not outpace the drain of an iron curtain.
+	if( obj->isIronCurtainDraining() )
+	{
+		return;
+	}
+
 	// initialize these, just in case we bail out early
 	damageInfo->out.m_actualDamageDealt = 0.0f;
 	damageInfo->out.m_actualDamageClipped = 0.0f;

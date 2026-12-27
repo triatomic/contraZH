@@ -35,6 +35,7 @@
 #include "Common/INI.h"
 #include "Common/RandomValue.h"
 #include "Common/Player.h"
+#include "GameLogic/BuffSystem.h"
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/EMPUpdate.h"
 #include "GameLogic/ObjectIter.h"
@@ -217,6 +218,10 @@ void EMPUpdate::doDisableAttack()
 	{
 		if ( curVictim != object)
 		{
+			if( curVictim->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_EMP ) )
+			{
+				continue;
+			}
 
 			//Kris -- October 28, 2003 -- Patch 1.01
 			//If the EMP hits an airborne target, then don't allow the EMP
