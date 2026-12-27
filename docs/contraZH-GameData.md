@@ -46,6 +46,28 @@ End
 * The setting applies to the player, the AI and mission scripts.
 * Changes the simulation.
 
+## Super weapon and super unit limits in challenge
+
+These keys limit how many super weapons and super units the player can have in Generals' Challenge
+missions (campaigns with `IsChallengeCampaign`). `0` means unlimited.
+
+```ini
+GameData
+  ChallengeSuperweaponLimit_Easy   = 0   ; (default = 0)
+  ChallengeSuperweaponLimit_Normal = 0   ; (default = 0)
+  ChallengeSuperweaponLimit_Hard   = 0   ; (default = 0)
+  ChallengeSuperUnitLimit_Easy     = 0   ; (default = 0)
+  ChallengeSuperUnitLimit_Normal   = 0   ; (default = 0)
+  ChallengeSuperUnitLimit_Hard     = 0   ; (default = 0)
+End
+```
+
+* The limits apply to objects with `MaxSimultaneousOfType = DeterminedBySuperweaponRestriction`. Those with the `STRUCTURE` KindOf use the super weapon limit and all others use the super unit limit.
+* Each type is counted on its own, so a limit of 5 allows 5 of each super unit. Types that share a `MaxSimultaneousLinkKey` are counted together. Queued units and structures under construction count too.
+* The AI is not limited.
+* A `GameData` block in a mission's `map.ini` can set any of the keys for that map.
+* Changes the simulation.
+
 ## Veterancy experience defaults
 
 Set `ExperienceValueBonus_<rank>` for kill rewards and `ExperienceRequiredBonus_<rank>` for

@@ -597,7 +597,7 @@ public:
     * can't build another Scud Storm while waiting for the rebuild hole to start rebuilding */
   //-------------------------------------------------------------------------------------------------
   NameKeyType getMaxSimultaneousLinkKey() const { return m_maxSimultaneousLinkKey; }
-  UnsignedInt getMaxSimultaneousOfType() const;
+  UnsignedInt getMaxSimultaneousOfType(const Player *player = nullptr) const;
 
 	void validate();
 
