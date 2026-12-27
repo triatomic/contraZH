@@ -231,6 +231,7 @@ public:
 	Object* findSpecialObjectWithProducerID( const Object *target );
 	SpecialPowerType getSpecialPowerType() const;
 	Bool isControllingVehicle( ObjectID targetID ) const;
+	Bool isCapturingBuilding( ObjectID targetID ) const;
 	Bool isValidLaserLockTarget( const Object *target ) const
 		{ return getSpecialAbilityUpdateModuleData()->isValidLaserLockTarget( getObject(), target ); }
 
@@ -268,6 +269,8 @@ protected:
 
 	Bool isPreparationComplete() const { return !m_prepFrames; }
 	UnsignedInt calcPreparationFrames() const;
+	Real calcCaptureSpeed() const;
+	void advancePreparation();
 	void endPreparation();
 	Bool isPersistentAbility() const
 	{
@@ -307,6 +310,8 @@ private:
 
 	AudioEventRTS									m_prepSoundLoop;
 	UnsignedInt										m_prepFrames;
+	Real													m_prepFrameFraction;	///< part of a preparation frame carried over by a sped up capture
+	Real													m_captureSpeed;	///< capture speed the flag animation currently plays at
 	UnsignedInt										m_animFrames;	//Used for packing/unpacking unit before or after using ability.
 	ObjectID											m_targetID;
 	Coord3D												m_targetPos;

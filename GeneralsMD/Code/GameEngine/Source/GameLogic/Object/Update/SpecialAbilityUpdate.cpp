@@ -124,6 +124,8 @@ SpecialAbilityUpdate::SpecialAbilityUpdate( Thing *thing, const ModuleData* modu
   m_vehicleControlStarted = false;
   m_active = false;
   m_prepFrames = 0;
+  m_prepFrameFraction = 0.0f;
+  m_captureSpeed = 1.0f;
   m_animFrames = 0;
   m_targetID = INVALID_ID;
   m_targetPos.zero();
@@ -451,7 +453,7 @@ UpdateSleepTime SpecialAbilityUpdate::update()
       SPMReady = ( spm->isReady() && spm->getReadyFrame() < TheGameLogic->getFrame() );
 
     if ( SPMReady )// if power requires recharging, lets freeze prep countdown until power is ready
-      m_prepFrames--;
+      advancePreparation();
 
     if( isPreparationComplete() )
     {
@@ -1129,6 +1131,8 @@ void SpecialAbilityUpdate::startPreparation()
 
   //Set the preparation timer
   m_prepFrames = calcPreparationFrames();
+  m_prepFrameFraction = 0.0f;
+  m_captureSpeed = 1.0f;
 
   switch( spTemplate->getSpecialPowerType() )
   {
@@ -1264,6 +1268,78 @@ UnsignedInt SpecialAbilityUpdate::calcPreparationFrames() const
 
   Real percent = std::max( target->getTemplate()->getCaptureTimePercent(), 0.0f );
   return REAL_TO_UNSIGNEDINT( data->m_preparationFrames * percent + 0.5f );
+}
+
+//-------------------------------------------------------------------------------------------------
+struct CapturerCountInfo
+{
+  ObjectID targetID;
+  Int count;
+};
+
+//-------------------------------------------------------------------------------------------------
+static void countCapturer( Object *obj, void *userData )
+{
+  CapturerCountInfo *info = (CapturerCountInfo *)userData;
+  if( !obj->testStatus( OBJECT_STATUS_IS_USING_ABILITY ) || obj->isEffectivelyDead() || obj->isDisabled() )
+  {
+    return;
+  }
+
+  const SpecialAbilityUpdate *infantryCapture = obj->findSpecialAbilityUpdate( SPECIAL_INFANTRY_CAPTURE_BUILDING );
+  const SpecialAbilityUpdate *lotusCapture = obj->findSpecialAbilityUpdate( SPECIAL_BLACKLOTUS_CAPTURE_BUILDING );
+  if( (infantryCapture && infantryCapture->isCapturingBuilding( info->targetID )) ||
+      (lotusCapture && lotusCapture->isCapturingBuilding( info->targetID )) )
+  {
+    ++info->count;
+  }
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool SpecialAbilityUpdate::isCapturingBuilding( ObjectID targetID ) const
+{
+  SpecialPowerType type = getSpecialPowerType();
+  return (type == SPECIAL_INFANTRY_CAPTURE_BUILDING || type == SPECIAL_BLACKLOTUS_CAPTURE_BUILDING) &&
+      m_active && m_targetID == targetID && m_packingState == STATE_UNPACKED && !isPreparationComplete();
+}
+
+//-------------------------------------------------------------------------------------------------
+Real SpecialAbilityUpdate::calcCaptureSpeed() const
+{
+  const Real bonus = TheGlobalData->m_additionalCapturerSpeedBonus;
+  const Player *player = getObject()->getControllingPlayer();
+  if( bonus <= 0.0f || !player || !isCapturingBuilding( m_targetID ) )
+  {
+    return 1.0f;
+  }
+
+  CapturerCountInfo info;
+  info.targetID = m_targetID;
+  info.count = 0;
+  player->iterateObjects( countCapturer, &info );
+  return 1.0f + bonus * std::max( info.count - 1, 0 );
+}
+
+//-------------------------------------------------------------------------------------------------
+void SpecialAbilityUpdate::advancePreparation()
+{
+  const Real speed = calcCaptureSpeed();
+  if( speed != m_captureSpeed )
+  {
+    m_captureSpeed = speed;
+    Drawable *draw = getObject()->getDrawable();
+    if( draw && getSpecialPowerType() == SPECIAL_INFANTRY_CAPTURE_BUILDING )
+    {
+      // The duration covers the whole animation, so the current frame stays in step with the progress.
+      draw->setAnimationCompletionTime( std::max<UnsignedInt>( REAL_TO_UNSIGNEDINT( calcPreparationFrames() / speed ), 1 ) );
+    }
+  }
+
+  // Clamp before the conversion so a huge bonus cannot overflow it.
+  const Real advance = std::min( speed + m_prepFrameFraction, (Real)m_prepFrames );
+  const UnsignedInt wholeFrames = REAL_TO_UNSIGNEDINT( advance );
+  m_prepFrameFraction = advance - wholeFrames;
+  m_prepFrames -= wholeFrames;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2343,13 +2419,15 @@ void SpecialAbilityUpdate::crc( Xfer *xfer )
 /** Xfer method
 	* Version Info:
 	* 1: Initial version
-	* 2: Added m_commandOptions */
+	* 2: Added m_commandOptions
+	* 3: Added m_vehicleControlStarted
+	* 4: Added m_prepFrameFraction */
 // ------------------------------------------------------------------------------------------------
 void SpecialAbilityUpdate::xfer( Xfer *xfer )
 {
 
 	// version
-	XferVersion currentVersion = 3;
+	XferVersion currentVersion = 4;
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
 
@@ -2410,6 +2488,11 @@ void SpecialAbilityUpdate::xfer( Xfer *xfer )
   if( version >= 3 )
   {
     xfer->xferBool( &m_vehicleControlStarted );
+  }
+
+  if( version >= 4 )
+  {
+    xfer->xferReal( &m_prepFrameFraction );
   }
 
 }
