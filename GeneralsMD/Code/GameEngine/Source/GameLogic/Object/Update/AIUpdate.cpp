@@ -54,6 +54,8 @@
 
 #include "GameLogic/AI.h"
 #include "GameLogic/AIPathfind.h"
+#include "GameLogic/AIGuardRetaliate.h"
+#include "GameLogic/AIGuard.h"
 #include "GameLogic/CommandSequence.h"
 #include "GameLogic/PathTuning.h"
 #if defined(GENONLINE)
@@ -5666,6 +5668,46 @@ Object* AIUpdateInterface::getEnterTarget()
 		return nullptr;
 
 	return getStateMachine()->getGoalObject();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::isGoingFor(const Object *target)
+{
+	if (getCurrentVictim() == target)
+	{
+		return TRUE;
+	}
+
+	// An idle turret picks its own target and the unit does not know about it.
+	for (Int i = 0; i < MAX_TURRETS; ++i)
+	{
+		if (getTurretTargetObject((WhichTurretType)i, FALSE) == target)
+		{
+			return TRUE;
+		}
+	}
+
+	// These states know their target a frame before it becomes the current victim or the goal object.
+	switch (getAIStateType())
+	{
+		case AI_ENTER:
+		case AI_ATTACK_OBJECT:
+		case AI_FORCE_ATTACK_OBJECT:
+			return m_stateMachine->getGoalObject() == target;
+
+		case AI_GUARD:
+		{
+			const AIGuardMachine *guard = m_stateMachine->getGuardMachine();
+			return guard && guard->getCurrentStateID() == AI_GUARD_INNER && guard->getNemesisID() == target->getID();
+		}
+
+		case AI_GUARD_RETALIATE:
+		{
+			const AIGuardRetaliateMachine *guard = m_stateMachine->getGuardRetaliateMachine();
+			return guard && guard->getCurrentStateID() == AI_GUARD_RETALIATE_INNER && guard->getNemesisID() == target->getID();
+		}
+	}
+	return FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

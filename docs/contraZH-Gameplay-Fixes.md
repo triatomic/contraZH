@@ -809,6 +809,41 @@ hunt, scripts and an order given before the target went stealth.
 Changes the simulation.
 ([#115](https://github.com/triatomic/contraZH/issues/115))
 
+## Flying Hijackers skip vehicles they cannot take
+
+A flying Hijacker aims with a `KILL_PILOT` weapon and takes the vehicle when it lands on it. The
+weapon ignored the hijack rules, so the Hijacker dived at transports with passengers and failed.
+A `KILL_PILOT` weapon on a unit with `ConvertToHijackedVehicleCrateCollide` now only targets
+vehicles that the unit can hijack.
+
+* Occupied transports and vehicles with `IMMUNE_TO_CAPTURE` are skipped. Empty transports stay valid.
+* The attack stops if passengers board the transport before the Hijacker reaches it.
+* This covers automatic targeting and player orders. Other `KILL_PILOT` units such as Jarmen Kell are unaffected.
+
+Changes the simulation.
+([#521](https://github.com/triatomic/contraZH/issues/521))
+
+## Hijackers do not pick the same vehicle
+
+A Hijacker that picks its own target skips a vehicle that another Hijacker of the same player or an
+ally is already going for. This covers foot and flying Hijackers when they guard, idle or hunt.
+Direct orders ignore it, so several Hijackers can still be sent at one vehicle. The vehicle is free
+again as soon as the other Hijacker dies or gives up.
+
+Changes the simulation.
+([#521](https://github.com/triatomic/contraZH/issues/521))
+
+## Flying Hijackers can guard
+
+A flying Hijacker on a normal guard order dived at a vehicle but did not take it. It now takes the
+vehicle, and returns to its guard position if the attack is called off.
+
+* Give the unit a guard button such as `Command_Guard`.
+* Leave out `EnterGuard` and `HijackGuard`. They make the unit walk into the vehicle, which only works on the ground.
+
+Changes the simulation.
+([#521](https://github.com/triatomic/contraZH/issues/521))
+
 ## Jammed AI units wait out the jam
 
 A human cannot order a jammed unit, because jamming makes it unselectable. AI in every mode,
