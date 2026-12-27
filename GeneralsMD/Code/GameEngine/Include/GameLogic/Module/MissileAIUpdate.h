@@ -111,6 +111,8 @@ public:
 	virtual ObjectID projectileGetLauncherID() const { return m_launcherID; }
 	virtual const WeaponTemplate* projectileGetDetonationWeapon() const { return m_detonationWeaponTmpl; }
 	virtual Bool projectileGetLaunchPos(Coord3D& pos) const { if (m_launcherID == INVALID_ID) return false; pos = m_launchPos; return true; }
+	virtual void projectileSetDamageSourceID(ObjectID id) override { m_damageSourceID = id; }
+	virtual ObjectID projectileGetDamageSourceID() const override { return m_damageSourceID != INVALID_ID ? m_damageSourceID : m_launcherID; }
 	virtual void projectileSetLaunchVeterancy(VeterancyLevel v) { m_launchVeterancy = v; }
 	virtual Bool projectileGetLaunchVeterancy(VeterancyLevel& v) const { if (m_launcherID == INVALID_ID) return false; v = m_launchVeterancy; return true; }
 	virtual void setFramesTillCountermeasureDiversionOccurs( UnsignedInt frames ); ///< Number of frames till missile diverts to countermeasures.
@@ -138,6 +140,7 @@ private:
 	UnsignedInt						m_stateTimestamp;					///< time of state change
 	UnsignedInt						m_nextTargetTrackTime;		///< if nonzero, how often we update our target pos
 	ObjectID							m_launcherID;							///< ID of object that launched us (INVALID_ID if not yet launched)
+	ObjectID							m_damageSourceID;					///< ID of object credited with our damage (INVALID_ID if that is the launcher)
 	ObjectID							m_victimID;								///< ID of object that I am rocketing towards (INVALID_ID if not yet launched)
 	UnsignedInt						m_fuelExpirationDate;			///< how long 'til we run out of fuel
 	Real									m_noTurnDistLeft;					///< when zero, ok to start turning

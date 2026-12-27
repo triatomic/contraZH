@@ -264,6 +264,8 @@ public:
 	virtual Bool projectileGetLaunchPos(Coord3D& pos) const { return false; }	///< launcher's position at launch time (for DamageFactorAtMaxRange); returns false if unknown
 	virtual void projectileSetLaunchVeterancy(VeterancyLevel v) {}			///< snapshot the launcher's veterancy at launch (for veterancy FX/OCL selection)
 	virtual Bool projectileGetLaunchVeterancy(VeterancyLevel& v) const { return false; }	///< launcher's veterancy at launch time; returns false if unknown
+	virtual void projectileSetDamageSourceID(ObjectID id) {}					///< object credited with our damage when another projectile launched us
+	virtual ObjectID projectileGetDamageSourceID() const { return projectileGetLauncherID(); }	///< object credited with our damage
 	virtual Bool projectileHandleCollision(Object *other) = 0;
 	virtual void setFramesTillCountermeasureDiversionOccurs( UnsignedInt frames ) = 0; ///< Number of frames till missile diverts to countermeasures.
 	virtual void projectileNowJammed() = 0;

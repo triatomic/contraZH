@@ -564,7 +564,7 @@ void WeaponSet::updateWeaponSet(const Object* obj)
 }
 
 //-------------------------------------------------------------------------------------------------
-static Int getVictimAntiMask(const Object* victim)
+/*static*/ Int WeaponSet::getVictimAntiMask(const Object* victim)
 {
 	if( victim->isKindOf( KINDOF_SMALL_MISSILE ) )
 	{

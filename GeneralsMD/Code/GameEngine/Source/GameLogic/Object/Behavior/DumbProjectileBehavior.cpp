@@ -125,6 +125,7 @@ void DumbProjectileBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 DumbProjectileBehavior::DumbProjectileBehavior( Thing *thing, const ModuleData* moduleData ) : UpdateModule( thing, moduleData )
 {
 	m_launcherID = INVALID_ID;
+	m_damageSourceID = INVALID_ID;
 	m_victimID = INVALID_ID;
 	m_launchVeterancy = LEVEL_REGULAR;
 	m_detonationWeaponTmpl = nullptr;
@@ -958,6 +959,7 @@ void DumbProjectileBehavior::crc( Xfer *xfer )
 	*    Also added m_launchVeterancy (for veterancy FX/OCL selection)
 	* 3: Added m_hasDetonated (a thermite projectile outlives its detonation)
 	* 4: Added m_killSelfFrame (KillSelfDelay lingering)
+	* 5: Added m_damageSourceID (credit for submunitions)
 	*/
 // ------------------------------------------------------------------------------------------------
 void DumbProjectileBehavior::xfer( Xfer *xfer )
@@ -967,7 +969,7 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 #if RETAIL_COMPATIBLE_XFER_SAVE
 	XferVersion currentVersion = 1;
 #else
-	XferVersion currentVersion = 4;
+	XferVersion currentVersion = 5;
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -984,6 +986,11 @@ void DumbProjectileBehavior::xfer( Xfer *xfer )
 	// launch veterancy
 	if( version >= 2 )
 		xfer->xferUser( &m_launchVeterancy, sizeof( m_launchVeterancy ) );
+
+	if( version >= 5 )
+	{
+		xfer->xferObjectID( &m_damageSourceID );
+	}
 
 	xfer->xferInt( &m_flightPathSegments );
 	xfer->xferReal( &m_flightPathSpeed );

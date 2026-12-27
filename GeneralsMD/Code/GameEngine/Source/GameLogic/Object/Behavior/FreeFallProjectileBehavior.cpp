@@ -112,6 +112,7 @@ void FreeFallProjectileBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p
 FreeFallProjectileBehavior::FreeFallProjectileBehavior(Thing* thing, const ModuleData* moduleData) : UpdateModule(thing, moduleData)
 {
 	m_launcherID = INVALID_ID;
+	m_damageSourceID = INVALID_ID;
 	m_victimID = INVALID_ID;
 	m_targetPos.zero();
 	m_launchPos.zero();
@@ -450,7 +451,8 @@ void FreeFallProjectileBehavior::xfer(Xfer* xfer)
 	// 2: Added m_launchPos (for DamageFactorAtMaxRange)
 	// 3: Added m_launchVeterancy (for veterancy FX/OCL selection)
 	// 4: Added m_hasDetonated (a thermite projectile outlives its detonation)
-	XferVersion currentVersion = 4;
+	// 5: Added m_damageSourceID (credit for submunitions)
+	XferVersion currentVersion = 5;
 	XferVersion version = currentVersion;
 	xfer->xferVersion(&version, currentVersion);
 
@@ -477,6 +479,11 @@ void FreeFallProjectileBehavior::xfer(Xfer* xfer)
 	if (version >= 4)
 	{
 		xfer->xferBool(&m_hasDetonated);
+	}
+
+	if (version >= 5)
+	{
+		xfer->xferObjectID(&m_damageSourceID);
 	}
 
 	// weapon template

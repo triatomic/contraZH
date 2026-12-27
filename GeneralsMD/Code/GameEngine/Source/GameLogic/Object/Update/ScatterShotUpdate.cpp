@@ -63,7 +63,6 @@ ScatterShotUpdateModuleData::ScatterShotUpdateModuleData()
 	m_noTargetsScatterRadius = 0;
 
 	m_triggerDistanceToTarget = 0;
-	//m_triggerDistanceFromSource = 0;
 	m_triggerDistancePercent = 0;
 	m_triggerLifetime = 0;
 	m_triggerOnImpact = false;
@@ -95,7 +94,6 @@ ScatterShotUpdateModuleData::ScatterShotUpdateModuleData()
 		{ "AttackGroundWhenNoTargets", INI::parseBool, NULL, offsetof(ScatterShotUpdateModuleData, m_attackGroundWhenNoTargets) },
 
 		{ "TriggerDistanceToTarget", INI::parseReal, NULL, offsetof(ScatterShotUpdateModuleData, m_triggerDistanceToTarget) },
-		//{ "TriggerDistanceFromSource", INI::parseReal, NULL, offsetof(ScatterShotUpdateModuleData, m_triggerDistanceFromSource) },
 		{ "TriggerDistancePercent", INI::parsePercentToReal, NULL, offsetof(ScatterShotUpdateModuleData, m_triggerDistancePercent) },
 		{ "TriggerLifetime", INI::parseDurationUnsignedInt, NULL, offsetof(ScatterShotUpdateModuleData, m_triggerLifetime) },
 		{ "TriggerOnImpact", INI::parseBool, NULL, offsetof(ScatterShotUpdateModuleData, m_triggerOnImpact) },
@@ -109,8 +107,6 @@ ScatterShotUpdateModuleData::ScatterShotUpdateModuleData()
 		{ "TriggeredDeathType", INI::parseIndexList, TheDeathNames, offsetof(ScatterShotUpdateModuleData, m_triggerDeathType) },
 		{ "ScatterFX", INI::parseFXList, NULL, offsetof(ScatterShotUpdateModuleData, m_scatterFX) },
 
-		//{ "InitialDelay", INI::parseDurationUnsignedInt, NULL, offsetof(ScatterShotUpdateModuleData, m_initialDelayFrames) },
-		//{ "ExclusiveWeaponDelay", INI::parseDurationUnsignedInt, NULL, offsetof(ScatterShotUpdateModuleData, m_exclusiveWeaponDelay) },
 		{ nullptr, nullptr, nullptr, 0 }
 	};
 	p.add(dataFieldParse);
@@ -131,8 +127,8 @@ ScatterShotUpdate::ScatterShotUpdate(Thing* thing, const ModuleData* moduleData)
 		m_weapon->loadAmmoNow(getObject());
 	}
 
-	m_goalObj = NULL;
-	//m_goalPos.clear();
+	m_goalObjID = INVALID_ID;
+	m_prevTargetID = INVALID_ID;
 
 	m_totalTargetDistance = 0;
 
@@ -147,14 +143,12 @@ ScatterShotUpdate::~ScatterShotUpdate(void)
 {
 	if (m_weapon)
 		deleteInstance(m_weapon);
-	m_goalObj = NULL;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 UpdateSleepTime ScatterShotUpdate::update(void)
 {
-	// DEBUG_LOG((">>> SSU Update 1\n"));
 	const ScatterShotUpdateModuleData* data = getScatterShotUpdateModuleData();
 
 	if (!m_isInitialized) {
@@ -171,9 +165,9 @@ UpdateSleepTime ScatterShotUpdate::update(void)
 				m_goalPos.y = pos->y;
 				m_goalPos.z = pos->z;
 
-				m_goalObj = pui->getTargetObject();
-
-				//m_weapon->setBonusRefObjID(pui->projectileGetLauncherID());
+				const Object* goalObj = pui->getTargetObject();
+				m_goalObjID = goalObj ? goalObj->getID() : INVALID_ID;
+				refreshGoal();
 
 				// We propagate the Weapon bonus from the launcher to the projectile
 				Object* launcher = NULL;
@@ -190,16 +184,9 @@ UpdateSleepTime ScatterShotUpdate::update(void)
 					if (data->m_avoidPrevTarget) {
 						static NameKeyType ssu_key = NAMEKEY("ScatterShotUpdate");
 
-						Module* mod = mod = launcher->findUpdateModule(ssu_key);
-						if (mod) {
-							ScatterShotUpdate* ssu = (ScatterShotUpdate*)mod;
-							if (ssu->m_goalObj != NULL) {
-								m_prevTargetID = ssu->m_goalObj->getID();
-								DEBUG_LOG((">>> SSU CHAIN GET PREV TARGET = %d", m_prevTargetID));
-							}
-							else {
-								DEBUG_LOG((">>> SSU CHAIN GET PREV TARGET IS NULL!"));
-							}
+						ScatterShotUpdate* ssu = (ScatterShotUpdate*)launcher->findUpdateModule(ssu_key);
+						if (ssu) {
+							m_prevTargetID = ssu->m_goalObjID;
 						}
 					}
 				}
@@ -227,7 +214,6 @@ UpdateSleepTime ScatterShotUpdate::update(void)
 	}
 
 	if (m_hasTriggered) {
-		// DEBUG_LOG((">>> SSU Update 2 - hasTriggered\n"));
 		return UPDATE_SLEEP_FOREVER;
 	}
 
@@ -238,6 +224,8 @@ UpdateSleepTime ScatterShotUpdate::update(void)
 			return UPDATE_SLEEP_FOREVER;
 	}
 
+	refreshGoal();
+
 	// Instant Trigger
 	if (data->m_triggerInstantly) {
 		triggerScatterShot();
@@ -246,8 +234,6 @@ UpdateSleepTime ScatterShotUpdate::update(void)
 
 	// Lifetime Trigger
 	if (data->m_triggerLifetime > 0 && TheGameLogic->getFrame() >= m_initialDelayFrame) {
-		/*DEBUG_LOG((">>> SSU Update - lifetimeTrigger: m_triggerLifetime = %d, now = %d, m_initialDelayFrame = %d.\n",
-			data->m_triggerLifetime, TheGameLogic->getFrame(), m_initialDelayFrame));*/
 		triggerScatterShot();
 		return UPDATE_SLEEP_NONE;
 	}
@@ -259,25 +245,17 @@ UpdateSleepTime ScatterShotUpdate::update(void)
 
 		if (data->m_triggerDistanceToTarget > 0 && targetDistance < data->m_triggerDistanceToTarget) {
 			triggerScatterShot();
-
-			// DEBUG_LOG((">>> SSU Update - after triggerScatterShot\n"));
-
 			return UPDATE_SLEEP_NONE;
 		}
 
 		if (data->m_triggerDistancePercent > 0 &&
 			m_totalTargetDistance > 0 &&
-			(targetDistance / m_totalTargetDistance) > data->m_triggerDistancePercent) {
+			(targetDistance / m_totalTargetDistance) < data->m_triggerDistancePercent) {
 			triggerScatterShot();
 			return UPDATE_SLEEP_NONE;
 		}
 
 	}
-
-	// Note: Disabled; I don't think this is a use case at all
-	// Distance from source Trigger
-	//if (data->m_triggerDistanceFromSource > 0) {
-	//}
 
 	return UPDATE_SLEEP_NONE;
 }
@@ -287,55 +265,24 @@ UpdateSleepTime ScatterShotUpdate::update(void)
 
 void ScatterShotUpdate::triggerScatterShot(void)
 {
-	// DEBUG_LOG((">>> SSU - triggerScatterShot 1\n"));
 	m_hasTriggered = TRUE;
 
 	const ScatterShotUpdateModuleData* data = getScatterShotUpdateModuleData();
 
-	const Coord3D* pos;
-	if (m_goalObj != NULL) {
-		pos = m_goalObj->getPosition();
-	}
-	else {
-		pos = &m_goalPos;
-	}
+	Object* goalObj = refreshGoal();
+	const Coord3D* pos = &m_goalPos;
 
 	FXList::doFXObj(data->m_scatterFX, getObject());
 
-	// Just check this when looping
-	// 
-	//if (!(m_weapon->getTemplate()->getAntiMask() & WEAPON_ANTI_GROUND)) {
-	//	PartitionFilterRejectByObjectStatus	filterStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_AIRBORNE_TARGET), OBJECT_STATUS_MASK_NONE);
-	//	filters[numFilters++] = &filterStatus;
-	//}
-	//if (!(m_weapon->getTemplate()->getAntiMask() & WEAPON_ANTI_AIRBORNE_VEHICLE)) {
-	//	else {
-	//		PartitionFilterRejectByObjectStatus	filterStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_AIRBORNE_TARGET), OBJECT_STATUS_MASK_NONE);
-	//	}
-	//}
-
-	//Prefer similar targets
-
 	int shotsLeft = data->m_numShots;
 	int shotsLeftPerTarget = data->m_maxShotsPerTarget;
-
-	// DEBUG_LOG((">>> SSU - triggerScatterShot 2\n"));
-
-	//WeaponSet weaponSet(m_weapon);
-
-	// DEBUG_LOG((">>> SSU - triggerScatterShot 3\n"));
 
 	bool mainTargetShot = FALSE;
 	if (!data->m_avoidOriginalTarget) {
 		// We always try to fire at the Original weapon's target first
 		if (shotsLeftPerTarget > 0 && shotsLeft > 0 && data->m_targetMinRadius <= 0) {
-			if ((m_goalObj) && isValidTarget(m_goalObj)) {
-				// DEBUG_LOG((">>> SSU - fireWeapon at target Obj\n"));
-				m_weapon->fireWeapon(getObject(), m_goalObj);
-				// Bool status = m_weapon->fireWeapon(getObject(), m_goalObj);
-				// DEBUG_LOG((">>> SSU - fireWeapon success = %s\n", status ? "true" : "false"));
-				//m_weapon->loadAmmoNow(getObject());
-				//weaponSet.reloadAllAmmo(getObject(), true);
+			if (isValidTarget(goalObj)) {
+				m_weapon->fireWeapon(getObject(), goalObj);
 				shotsLeft--;
 				mainTargetShot = TRUE;
 			}
@@ -353,6 +300,8 @@ void ScatterShotUpdate::triggerScatterShot(void)
 		PartitionFilterRelationship relationship(getObject(), PartitionFilterRelationship::ALLOW_ENEMIES);
 		PartitionFilterSameMapStatus filterMapStatus(getObject());
 		PartitionFilterAlive filterAlive;
+		PartitionFilterAcceptByObjectStatus filterAirOnly(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_AIRBORNE_TARGET), OBJECT_STATUS_MASK_NONE);
+		PartitionFilterRejectByObjectStatus filterGroundOnly(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_AIRBORNE_TARGET), OBJECT_STATUS_MASK_NONE);
 
 		PartitionFilter* filters[8];
 		Int numFilters = 0;
@@ -360,14 +309,12 @@ void ScatterShotUpdate::triggerScatterShot(void)
 		filters[numFilters++] = &filterAlive;
 		filters[numFilters++] = &filterMapStatus;
 		// if preferSimilar is set, we either get ONLY AIR, or ONLY GROUND targets
-		if (data->m_preferSimilarTargets && m_goalObj != NULL) {
-			if (m_goalObj->isAirborneTarget()) {
-				PartitionFilterAcceptByObjectStatus	filterStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_AIRBORNE_TARGET), OBJECT_STATUS_MASK_NONE);
-				filters[numFilters++] = &filterStatus;
+		if (data->m_preferSimilarTargets && goalObj != NULL) {
+			if (goalObj->isAirborneTarget()) {
+				filters[numFilters++] = &filterAirOnly;
 			}
 			else {
-				PartitionFilterRejectByObjectStatus	filterStatus(MAKE_OBJECT_STATUS_MASK(OBJECT_STATUS_AIRBORNE_TARGET), OBJECT_STATUS_MASK_NONE);
-				filters[numFilters++] = &filterStatus;
+				filters[numFilters++] = &filterGroundOnly;
 			}
 		}
 		filters[numFilters] = NULL;
@@ -375,6 +322,7 @@ void ScatterShotUpdate::triggerScatterShot(void)
 		ObjectIterator* iter = ThePartitionManager->iterateObjectsInRange(
 			pos, data->m_targetSearchRadius,
 			FROM_CENTER_3D, filters, orderType);   //2D or 3D search radius??
+		MemoryPoolObjectHolder hold(iter);
 
 		// Iterate over targets
 		while (shotsLeftPerTarget > 0 && shotsLeft > 0) {
@@ -383,31 +331,24 @@ void ScatterShotUpdate::triggerScatterShot(void)
 			{
 				if (shotsLeft == 0) break;
 
-				if (obj == m_goalObj && mainTargetShot) continue;
+				if (obj == goalObj && mainTargetShot) continue;
 
 				if (data->m_avoidPrevTarget && m_prevTargetID != INVALID_ID && m_prevTargetID == obj->getID()) continue;
 
-				if (data->m_targetMinRadius > 0 && sqrt(ThePartitionManager->getDistanceSquared(getObject(), obj->getPosition(), FROM_CENTER_3D)) <= data->m_targetMinRadius) continue;
+				if (data->m_targetMinRadius > 0 && sqrt(ThePartitionManager->getDistanceSquared(obj, pos, FROM_CENTER_3D)) <= data->m_targetMinRadius) continue;
 
 				if (isValidTarget(obj)) {
-					// DEBUG_LOG((">>> SSU - fireWeapon at target Obj\n"));
 					m_weapon->fireWeapon(getObject(), obj);
-					// Bool status = m_weapon->fireWeapon(getObject(), obj);
-					// DEBUG_LOG((">>> SSU - fireWeapon success = %s\n", status ? "true" : "false"));
-					//m_weapon->loadAmmoNow(getObject());
-					//weaponSet.reloadAllAmmo(getObject(), true);
 					shotsLeft--;
 				}
 			}
-			mainTargetShot = FALSE; // We only care in the first run
+			mainTargetShot = data->m_avoidOriginalTarget; // Otherwise we only care in the first run
 			shotsLeftPerTarget--;
 		}
 	}
 
-	// DEBUG_LOG((">>> SSU - triggerScatterShot 4\n"));
-
 	// Each leftover shot is fired randomly to the ground
-	while (shotsLeft > 0) {
+	while (data->m_attackGroundWhenNoTargets && shotsLeft > 0) {
 		Coord3D targetPos;
 		targetPos.x = pos->x;
 		targetPos.y = pos->y;
@@ -435,106 +376,44 @@ void ScatterShotUpdate::triggerScatterShot(void)
 
 		const Coord3D* constTargetPos = &targetPos;
 
-		//DEBUG_LOG((">>> SSU - fireWeapon at position\n"));
 		m_weapon->fireWeapon(getObject(), constTargetPos);
-		//Bool status = m_weapon->fireWeapon(getObject(), constTargetPos);
-		//DEBUG_LOG((">>> SSU - fireWeapon success = %s\n", status ? "true" : "false"));
-		//m_weapon->loadAmmoNow(getObject());
-		//weaponSet.reloadAllAmmo(getObject(), true);
 		shotsLeft--;
 	}
-
-	// DEBUG_LOG((">>> SSU - triggerScatterShot 5\n"));
 
 	// kill the object after scattering
 	if (!data->m_stayAliveAfterTrigger) {
 		getObject()->kill(DAMAGE_UNRESISTABLE, data->m_triggerDeathType);
 	}
+}
 
-	//if (m_weapon) {
-	//	m_weapon->deleteInstance();
-	//	m_weapon = NULL;
-	//}
-
-
-	// DEBUG_LOG((">>> SSU - triggerScatterShot 6\n"));
-
-	//m_weapon->forceFireWeapon(getObject(), getObject()->getPosition());
-
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+Object* ScatterShotUpdate::refreshGoal(void) {
+	Object* goalObj = TheGameLogic->findObjectByID(m_goalObjID);
+	if (goalObj != NULL) {
+		m_goalPos = *goalObj->getPosition();
+	}
+	return goalObj;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 Real ScatterShotUpdate::getTargetDistance(void) const {
-	Coord3D goal;
 	Coord3D pos = *getObject()->getPosition();
-	if (m_goalObj != NULL) {
-		goal = *m_goalObj->getPosition();
-	}
-	else {
-		goal = m_goalPos;
-	}
 	Coord3D delta;
-	delta.x = pos.x - goal.x;
-	delta.y = pos.y - goal.y;
-	delta.z = pos.z - goal.z;
+	delta.x = pos.x - m_goalPos.x;
+	delta.y = pos.y - m_goalPos.y;
+	delta.z = pos.z - m_goalPos.z;
 	return delta.length();
 }
 
-//-------------------------------------------------------------------------------------------------
-// Copied from WeaponSet.cpp
-//-------------------------------------------------------------------------------------------------
-static Int getVictimAntiMask(const Object* victim)
-{
-	if (victim->isKindOf(KINDOF_SMALL_MISSILE))
-	{
-		//All missiles are also projectiles!
-		return WEAPON_ANTI_SMALL_MISSILE;
-	}
-	else if (victim->isKindOf(KINDOF_BALLISTIC_MISSILE))
-	{
-		return WEAPON_ANTI_BALLISTIC_MISSILE;
-	}
-	else if (victim->isKindOf(KINDOF_PROJECTILE))
-	{
-		return WEAPON_ANTI_PROJECTILE;
-	}
-	else if (victim->isKindOf(KINDOF_MINE) || victim->isKindOf(KINDOF_DEMOTRAP))
-	{
-		return WEAPON_ANTI_MINE | WEAPON_ANTI_GROUND;
-	}
-	else if (victim->isAirborneTarget())
-	{
-		if (victim->isKindOf(KINDOF_VEHICLE))
-		{
-			return WEAPON_ANTI_AIRBORNE_VEHICLE;
-		}
-		else if (victim->isKindOf(KINDOF_INFANTRY))
-		{
-			return WEAPON_ANTI_AIRBORNE_INFANTRY;
-		}
-		else if (victim->isKindOf(KINDOF_PARACHUTE))
-		{
-			return WEAPON_ANTI_PARACHUTE;
-		}
-		else if (!victim->isKindOf(KINDOF_UNATTACKABLE))
-		{
-			DEBUG_CRASH(("Object %s is being targetted as airborne, but is not infantry, nor vehicle. Is this legit? -- tell Kris", victim->getName().str()));
-		}
-		return 0;
-	}
-	else
-	{
-		return WEAPON_ANTI_GROUND;
-	}
-}
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 
 void  ScatterShotUpdate::onDie(const DamageInfo* damageInfo)
 {
 	const ScatterShotUpdateModuleData* data = getScatterShotUpdateModuleData();
-	if (data->m_triggerOnImpact && damageInfo->in.m_deathType == DEATH_DETONATED) {
+	if (!m_hasTriggered && data->m_triggerOnImpact && damageInfo->in.m_deathType == DEATH_DETONATED) {
 		triggerScatterShot();
 	}
 }
@@ -603,7 +482,7 @@ Bool ScatterShotUpdate::isValidTarget(const Object* victim) const
 		return FALSE;
 	}
 
-	if (!(m_weapon->getAntiMask() & getVictimAntiMask(victim))) {
+	if (!(m_weapon->getAntiMask() & WeaponSet::getVictimAntiMask(victim))) {
 		return FALSE;
 	}
 
@@ -655,29 +534,10 @@ void ScatterShotUpdate::xfer(Xfer* xfer)
 	xfer->xferReal(&m_totalTargetDistance);
 
 	// target obj
-	if (xfer->getXferMode() == XFER_SAVE)
-	{
-		ObjectID targetID = m_goalObj->getID();
-		xfer->xferObjectID(&targetID);
-	}
-	else {
-		ObjectID targetID;
-		xfer->xferObjectID(&targetID);
-		m_goalObj = TheGameLogic->findObjectByID(targetID);
-	}
+	xfer->xferObjectID(&m_goalObjID);
 
 	// prev target obj
 	xfer->xferObjectID(&m_prevTargetID);
-	//if (xfer->getXferMode() == XFER_SAVE)
-	//{
-	//	ObjectID prevTargetID = m_prevGoalObj->getID();
-	//	xfer->xferObjectID(&prevTargetID);
-	//}
-	//else {
-	//	ObjectID prevTargetID;
-	//	xfer->xferObjectID(&prevTargetID);
-	//	m_prevGoalObj = TheGameLogic->findObjectByID(prevTargetID);
-	//}
 
 }  // end xfer
 

@@ -159,6 +159,7 @@ MissileAIUpdate::MissileAIUpdate( Thing *thing, const ModuleData* moduleData ) :
 	m_stateTimestamp = TheGameLogic->getFrame();
 	m_nextTargetTrackTime = 0x7fffffff;	// so that we never recalc target pos, by default
 	m_launcherID = INVALID_ID;
+	m_damageSourceID = INVALID_ID;
 	m_victimID = INVALID_ID;
 	m_isArmed = false;
 	m_fuelExpirationDate = 0;
@@ -1211,7 +1212,7 @@ void MissileAIUpdate::crc( Xfer *xfer )
 void MissileAIUpdate::xfer( Xfer *xfer )
 {
   // version
-  const XferVersion currentVersion = 9;
+  const XferVersion currentVersion = 10;
   XferVersion version = currentVersion;
   xfer->xferVersion( &version, currentVersion );
 
@@ -1290,6 +1291,11 @@ void MissileAIUpdate::xfer( Xfer *xfer )
 	if( version >= 9 )
 	{
 		xfer->xferUser( &m_launchVeterancy, sizeof( m_launchVeterancy ) );
+	}
+
+	if( version >= 10 )
+	{
+		xfer->xferObjectID( &m_damageSourceID );
 	}
 }  // end xfer
 

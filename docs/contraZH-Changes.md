@@ -11,6 +11,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * Weapons and armor can use twelve [extra damage types](contraZH-Weapons.md#extra-damage-types): `THERMITE`, `TORNADO` and `EXTRA_1` to `EXTRA_10`.
 * Buildings can self-destruct through [SelfDestructBehavior](contraZH-Objects-and-Modules.md#selfdestructbehavior) and a [TOGGLE_SELF_DESTRUCT](contraZH-CommandButtons.md#toggle_self_destruct) button, which drain health without adding power as Overcharge does.
 * Several units of one player can capture a building faster together, with [AdditionalCapturerSpeedBonus](contraZH-GameData.md#additionalcapturerspeedbonus). It is off by default.
+* `ScatterShotUpdate` no longer crashes on saving or when its target dies, its target options work as documented, and kills by submunitions [count for the unit that fired](contraZH-Gameplay-Fixes.md#scatter-shots-pick-targets-and-credit-kills-correctly).
 * Units that die inside a destroyed transport can give experience to its killer, with [OccupantsGrantExperience](contraZH-GameData.md#occupantsgrantexperience). It is off by default and can be set per transport.
 * The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.
 * [Radar on the right](contraZH-Options.md#display) (`SwapHudSides`) swaps the radar with the selected unit's panel and the general's powers, in every interface style and also during a match.

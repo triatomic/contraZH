@@ -925,6 +925,27 @@ always load units of equal size in the same order
 
 Changes the simulation; affects replays. Multiplayer clients need matching engine versions.
 
+## Scatter shots pick targets and credit kills correctly
+
+These fixes apply to projectiles with `ScatterShotUpdate`.
+
+* Saving the game while a projectile aimed at the ground was in the air crashed.
+* A projectile whose target was destroyed in flight could crash the game or burst in the wrong place.
+It now bursts at the target's last position.
+* Each search for targets leaked memory.
+* `PreferSimilarTargets` could crash or pick the wrong targets.
+* `TriggerDistancePercent` triggers when that share of the flight is left, instead of right after launch.
+* `AttackGroundWhenNoTargets = No` no longer fires the leftover shots at the ground.
+* `AvoidOriginalTargetObject` also holds when `MaxShotsPerTarget` is above 1.
+* `TargetMinRadius` is measured from the original target instead of from the projectile.
+* `TriggerOnImpact` no longer bursts a projectile that has already burst.
+
+Damage by any projectile launched from another projectile now counts for the unit that fired the first
+one, also after the first projectile is gone. That unit gets the kill, experience and bounty, and units
+under fire strike back at it.
+
+Changes the simulation; affects replays. Multiplayer clients need matching engine versions.
+
 ## Very short sounds end cleanly
 
 A very short sound could finish before the game had listed it as playing, so its end was missed. Sounds
