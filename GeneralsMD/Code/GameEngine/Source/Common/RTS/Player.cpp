@@ -3369,7 +3369,7 @@ static void countExisting( Object *obj, void *userData )
 Bool Player::canBuildMoreOfType( const ThingTemplate *whatToBuild, UnsignedInt buildCount) const
 {
   // make sure we're not maxed out for this type of unit.
-  UnsignedInt maxSimultaneousOfType = whatToBuild->getMaxSimultaneousOfType();
+  UnsignedInt maxSimultaneousOfType = whatToBuild->getMaxSimultaneousOfType(this);
   if (maxSimultaneousOfType != 0)
   {
 

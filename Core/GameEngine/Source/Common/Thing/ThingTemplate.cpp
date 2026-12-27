@@ -1811,11 +1811,15 @@ const AudioEventRTS *ThingTemplate::getPerUnitSound(const AsciiString& soundName
 }
 
 //-------------------------------------------------------------------------------------------------
-UnsignedInt ThingTemplate::getMaxSimultaneousOfType() const
+UnsignedInt ThingTemplate::getMaxSimultaneousOfType(const Player *player) const
 {
   if ( m_maxSimultaneousDeterminedBySuperweaponRestriction && TheGameLogic )
   {
+#if RTS_ZEROHOUR
+    return TheGameLogic->getSuperweaponRestriction(player, isKindOf(KINDOF_STRUCTURE));
+#else
     return TheGameLogic->getSuperweaponRestriction();
+#endif
   }
 
   return m_maxSimultaneousOfType;

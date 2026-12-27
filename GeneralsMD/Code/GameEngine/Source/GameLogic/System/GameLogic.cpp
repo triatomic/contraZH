@@ -7075,6 +7075,21 @@ Bool GameLogic::isSellingAllowed() const
 }
 
 //-------------------------------------------------------------------------------------------------
+UnsignedInt GameLogic::getSuperweaponRestriction(const Player *player, Bool isStructure) const
+{
+	if (m_gameMode == GAME_SINGLE_PLAYER && player != nullptr && player->getPlayerType() == PLAYER_HUMAN)
+	{
+		const Campaign *campaign = TheCampaignManager->getCurrentCampaign();
+		if (campaign != nullptr && campaign->m_isChallengeCampaign)
+		{
+			const GameDifficulty difficulty = TheScriptEngine->getGlobalDifficulty();
+			return isStructure ? TheGlobalData->m_challengeSuperweaponLimit[difficulty] : TheGlobalData->m_challengeSuperUnitLimit[difficulty];
+		}
+	}
+	return m_superweaponRestriction;
+}
+
+//-------------------------------------------------------------------------------------------------
 bool GameLogic::onEnableLobbyRule(GameMessage *msg)
 {
 	struct Enable

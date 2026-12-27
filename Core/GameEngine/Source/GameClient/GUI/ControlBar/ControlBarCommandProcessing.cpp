@@ -429,7 +429,7 @@ UnsignedInt ControlBar::calcBuildLimitLeft(Player *player, const ThingTemplate *
 
 	UnsignedInt limitLeft = SHIFT_CLICK_BATCH_SIZE;
 
-	if (thing->getMaxSimultaneousOfType())
+	if (thing->getMaxSimultaneousOfType(player))
 	{
 		while (limitLeft && !player->canBuildMoreOfType(thing, limitLeft))
 			limitLeft--;

@@ -529,6 +529,8 @@ public:
 	Real m_soloPlayerHealthBonusForDifficulty[PLAYERTYPE_COUNT][DIFFICULTY_COUNT];
 	Bool m_campaignSellBuildings[DIFFICULTY_COUNT];		///< the Sell Buildings rule of campaign missions
 	Bool m_challengeSellBuildings[DIFFICULTY_COUNT];	///< the Sell Buildings rule of Generals' Challenge missions
+	UnsignedInt m_challengeSuperweaponLimit[DIFFICULTY_COUNT];	///< 0 is unlimited
+	UnsignedInt m_challengeSuperUnitLimit[DIFFICULTY_COUNT];		///< 0 is unlimited
 
 	Int m_maxVisibleTranslucentObjects;
 	Int m_maxVisibleOccluderObjects;

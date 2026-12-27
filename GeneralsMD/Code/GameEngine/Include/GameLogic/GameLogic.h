@@ -254,6 +254,7 @@ public:
 	Int getRankPointsToAddAtGameStart() const { return m_rankPointsToAddAtGameStart; }
 
   UnsignedShort getSuperweaponRestriction() const; ///< Get any optional limits on superweapons
+  UnsignedInt getSuperweaponRestriction(const Player *player, Bool isStructure) const; ///< The limit for this player, where challenge missions have their own
   void setSuperweaponRestriction();
   Bool getCoopBuildings() const { return m_coopBuildings; } ///< May allies resume each other's construction
   Bool isQuickGame() const { return m_quickGame; } ///< Do objects use their QuickGamePrerequisites

@@ -90,3 +90,5 @@ player a color. Maps without one keep the random color.
 * Pressing Esc during the challenge intro jumps to its finished screen, with the full general
   profiles and the last frame of the background, portrait and VS movies.
 * Challenge missions can use opponent-only personas with no campaign selection button.
+* `GameData.ini` can limit the player's super weapons and super units per difficulty. See
+[Super weapon and super unit limits in challenge](contraZH-GameData.md#super-weapon-and-super-unit-limits-in-challenge).

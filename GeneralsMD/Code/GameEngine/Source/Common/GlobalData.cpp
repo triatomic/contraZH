@@ -867,6 +867,12 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "ChallengeSellBuildings_Easy", INI::parseBool, nullptr, offsetof( GlobalData, m_challengeSellBuildings[DIFFICULTY_EASY] ) },
 	{ "ChallengeSellBuildings_Normal", INI::parseBool, nullptr, offsetof( GlobalData, m_challengeSellBuildings[DIFFICULTY_NORMAL] ) },
 	{ "ChallengeSellBuildings_Hard", INI::parseBool, nullptr, offsetof( GlobalData, m_challengeSellBuildings[DIFFICULTY_HARD] ) },
+	{ "ChallengeSuperweaponLimit_Easy", INI::parseUnsignedInt, nullptr, offsetof( GlobalData, m_challengeSuperweaponLimit[DIFFICULTY_EASY] ) },
+	{ "ChallengeSuperweaponLimit_Normal", INI::parseUnsignedInt, nullptr, offsetof( GlobalData, m_challengeSuperweaponLimit[DIFFICULTY_NORMAL] ) },
+	{ "ChallengeSuperweaponLimit_Hard", INI::parseUnsignedInt, nullptr, offsetof( GlobalData, m_challengeSuperweaponLimit[DIFFICULTY_HARD] ) },
+	{ "ChallengeSuperUnitLimit_Easy", INI::parseUnsignedInt, nullptr, offsetof( GlobalData, m_challengeSuperUnitLimit[DIFFICULTY_EASY] ) },
+	{ "ChallengeSuperUnitLimit_Normal", INI::parseUnsignedInt, nullptr, offsetof( GlobalData, m_challengeSuperUnitLimit[DIFFICULTY_NORMAL] ) },
+	{ "ChallengeSuperUnitLimit_Hard", INI::parseUnsignedInt, nullptr, offsetof( GlobalData, m_challengeSuperUnitLimit[DIFFICULTY_HARD] ) },
 
 	{ "FanaticExperienceUpgrade", INI::parseAsciiString, nullptr, offsetof(GlobalData, m_fanaticExperienceUpgrade) },
 	{ "WeaponBonus",								WeaponBonusSet::parseWeaponBonusSetPtr,	nullptr,	offsetof( GlobalData, m_weaponBonusSet ) },
@@ -1789,6 +1795,8 @@ GlobalData::GlobalData()
 	{
 		m_campaignSellBuildings[i] = FALSE;
 		m_challengeSellBuildings[i] = FALSE;
+		m_challengeSuperweaponLimit[i] = 0;
+		m_challengeSuperUnitLimit[i] = 0;
 	}
 
 	m_defaultStructureRubbleHeight = 1.0f;
