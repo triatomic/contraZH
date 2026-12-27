@@ -59,6 +59,7 @@
 #include "GameLogic/ExperienceTracker.h"
 
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/CountdownStep.h"
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/SpecialAbilityUpdate.h"
@@ -1335,11 +1336,7 @@ void SpecialAbilityUpdate::advancePreparation()
     }
   }
 
-  // Clamp before the conversion so a huge bonus cannot overflow it.
-  const Real advance = std::min( speed + m_prepFrameFraction, (Real)m_prepFrames );
-  const UnsignedInt wholeFrames = REAL_TO_UNSIGNEDINT( advance );
-  m_prepFrameFraction = advance - wholeFrames;
-  m_prepFrames -= wholeFrames;
+  advanceCountdown( m_prepFrames, m_prepFrameFraction, speed );
 }
 
 //-------------------------------------------------------------------------------------------------

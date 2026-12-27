@@ -16,6 +16,10 @@ add_executable(tread_arm_test TreadArmTest.cpp)
 target_include_directories(tread_arm_test PRIVATE ../Core/GameEngineDevice/Include)
 add_test(NAME tread_arm COMMAND tread_arm_test)
 
+add_executable(countdown_step_test CountdownStepTest.cpp)
+target_include_directories(countdown_step_test PRIVATE ../GeneralsMD/Code/GameEngine/Include)
+add_test(NAME countdown_step COMMAND countdown_step_test)
+
 # Only a 64-bit build maps archives.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     add_executable(archive_mapping_test
