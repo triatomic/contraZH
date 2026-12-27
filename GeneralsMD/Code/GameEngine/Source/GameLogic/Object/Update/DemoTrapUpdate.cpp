@@ -228,7 +228,7 @@ UpdateSleepTime DemoTrapUpdate::update()
 			continue;
 		}
 
-		if( other->isAboveTerrain() )
+		if( other->isAboveTerrain() && !other->isHoveringNearSurface() )
 		{
 			//Don't detonate on anything airborne.
 			continue;

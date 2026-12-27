@@ -50,7 +50,7 @@ original forced-miss window controlled by `AttackersMissPersistTime`.
 
 ## SpikeTrapUpdate
 
-`SpikeTrapUpdate` extends when a moving ground vehicle enters its radius. It
+`SpikeTrapUpdate` extends when a moving ground or hover vehicle enters its radius. It
 fires its extension weapon once, then holds eligible vehicles in place until
 the spikes retract. Vehicles caught during the hold take no extra weapon
 damage. Held vehicles keep their move orders, and their wheels and treads
