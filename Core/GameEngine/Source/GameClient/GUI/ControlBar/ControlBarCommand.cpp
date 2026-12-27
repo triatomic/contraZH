@@ -1104,6 +1104,11 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 	{
 		return COMMAND_HIDDEN;
 	}
+
+	if (BitIsSet(command->getOptions(), NEEDS_SELL_RULE) && (!TheGameLogic->isSellingAllowed() || !obj->isKindOf(KINDOF_STRUCTURE)))
+	{
+		return COMMAND_HIDDEN;
+	}
 #endif
 
 	Player *player = obj->getControllingPlayer();

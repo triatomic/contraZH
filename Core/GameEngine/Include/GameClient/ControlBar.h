@@ -109,6 +109,7 @@ enum CommandOption CPP_11(: Int)
 	SKIP_CLEAR_PATH_CHECK				= 0x04000000, // SPECIAL_POWER_CONSTRUCT placement does not require the unit to be able to path to the spot
 #if RTS_ZEROHOUR
 	REQUIRES_POWER						= 0x08000000, // this button requires sufficient player power
+	NEEDS_SELL_RULE						= 0x10000000, // hidden unless the match lets players sell buildings
 #endif
 
 	COMMAND_OPTION_END // keep after the last named flag
@@ -150,6 +151,7 @@ static const char *const TheCommandOptionNames[] =
 	"SKIP_CLEAR_PATH_CHECK",
 #if RTS_ZEROHOUR
 	"REQUIRES_POWER",
+	"NEEDS_SELL_RULE",
 #endif
 
 	nullptr

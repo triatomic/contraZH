@@ -543,6 +543,7 @@ static const LobbyRuleCaption s_lobbyRuleCaptions[LOBBY_RULE_COUNT] =
 	{ "GUI:QuickGame", "TOOLTIP:QuickGame" },
 	{ "GUI:AutoQueue", "TOOLTIP:AutoQueue" },
 	{ "GUI:DayNightCycle", "TOOLTIP:DayNightCycle" },
+	{ "GUI:SellBuildings", "TOOLTIP:SellBuildings" },
 };
 
 UnicodeString LobbyRuleName( LobbyRule rule )

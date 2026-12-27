@@ -25,6 +25,27 @@ Set `SellDelay` and `SellDuration` in `GameData.ini` or override either field in
 
 A building cannot start a sale during capture or while an enemy sticky charge is attached. The owner's own or allied attachments, such as a booby trap, do not block the sale. Skirmish AI keeps captured structures unless its scripts order a sale.
 
+A building can only be sold while its command set has a `SELL` button that the match allows. This applies to players, the AI and scripts.
+
+### Selling in campaign and challenge
+
+These keys decide whether [NEEDS_SELL_RULE](contraZH-CommandButtons.md#needs_sell_rule) sell buttons work in single player missions. Skirmish and multiplayer use the [Sell Buildings](contraZH-Maps-and-Setup.md#sell-buildings) lobby rule and ignore them.
+
+```ini
+GameData
+  CampaignSellBuildings_Easy    = No   ; (default = No)
+  CampaignSellBuildings_Normal  = No   ; (default = No)
+  CampaignSellBuildings_Hard    = No   ; (default = No)
+  ChallengeSellBuildings_Easy   = No   ; (default = No; campaigns with IsChallengeCampaign)
+  ChallengeSellBuildings_Normal = No   ; (default = No)
+  ChallengeSellBuildings_Hard   = No   ; (default = No)
+End
+```
+
+* A `GameData` block in a mission's `map.ini` can set any of the keys for that map.
+* The setting applies to the player, the AI and mission scripts.
+* Changes the simulation.
+
 ## Veterancy experience defaults
 
 Set `ExperienceValueBonus_<rank>` for kill rewards and `ExperienceRequiredBonus_<rank>` for
