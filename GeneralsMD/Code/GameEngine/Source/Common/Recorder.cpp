@@ -61,6 +61,8 @@
 #endif
 #include <Utility/bit_adapter.h>
 
+#include <Utility/algorithm_adapter.h>
+
 constexpr const char s_genrep[] = "GENREP";
 constexpr const UnsignedInt replayBufferBytes = 8192;
 
@@ -1144,7 +1146,7 @@ UnsignedInt RecorderClass::findLastReplayFrame(const AsciiString& filename)
 		while (valid && argumentBytes > 0)
 		{
 			UnsignedByte skipped[256];
-			const Int bytes = MIN(argumentBytes, (Int)sizeof(skipped));
+			const Int bytes = std::min((Int)sizeof(skipped), argumentBytes);
 			valid = m_file->read(skipped, bytes) == bytes;
 			argumentBytes -= bytes;
 		}

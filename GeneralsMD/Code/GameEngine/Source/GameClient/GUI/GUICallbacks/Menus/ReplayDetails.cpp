@@ -42,6 +42,8 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/GameMode.h"
 
+#include <Utility/algorithm_adapter.h>
+
 enum DetailsText
 {
 	DETAILS_MAP,
@@ -156,7 +158,7 @@ static Int getColumnGap( Int width )
 //-------------------------------------------------------------------------------------------------
 static Int getColorBarWidth( Int iconSize )
 {
-	return MAX( iconSize / 7, 3 );
+	return std::max( 3, iconSize / 7 );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -221,7 +223,7 @@ static void drawReplayMap( GameWindow *window, WinInstanceData *instData )
 		findDrawPositions( x, y, width, height, mapExtent, &ul, &lr );
 		TheDisplay->drawImage( mapImage, ul.x, ul.y, lr.x, lr.y );
 
-		const Int radius = MAX( height / 22, 6 );
+		const Int radius = std::max( 6, height / 22 );
 		for( size_t t = 0; t < teamGroups.size(); ++t )
 		{
 			const std::vector< ReplayPlayerLine > &players = teamGroups[t].players;
@@ -267,14 +269,14 @@ static Int getPairedRowCount( size_t index, Bool *paired )
 {
 	*paired = !teamGroups[index].wide && index + 1 < teamGroups.size() && !teamGroups[index + 1].wide;
 	const Int rows = getRowCount( teamGroups[index] );
-	return *paired ? MAX( rows, getRowCount( teamGroups[index + 1] ) ) : rows;
+	return *paired ? std::max( getRowCount( teamGroups[index + 1] ), rows ) : rows;
 }
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 static void drawPlayerLine( const ReplayPlayerLine &player, Int x, Int y, Int rowHeight, Int nameHeight, Int factionHeight, Color frameColor )
 {
-	const Int size = MIN( nameHeight + factionHeight, rowHeight - 2 );
+	const Int size = std::min( rowHeight - 2, nameHeight + factionHeight );
 	const Int barWidth = getColorBarWidth( size );
 	TheDisplay->drawFillRect( x, y, barWidth, size, player.color );
 	TheDisplay->drawOpenRect( x, y, barWidth, size, 1.0f, frameColor );
@@ -331,7 +333,7 @@ static void drawReplayPlayers( GameWindow *window, WinInstanceData *instData )
 
 	// Rows shrink when a full lobby does not fit, down to the name alone
 	Int rowHeight = ( nameHeight + factionHeight ) * 5 / 4;
-	rowHeight = MAX( MIN( rowHeight, ( height - fixedHeight ) / rows ), nameHeight + 2 );
+	rowHeight = std::max( nameHeight + 2, std::min( ( height - fixedHeight ) / rows, rowHeight ) );
 
 	const Color lineColor = window->winGetEnabledBorderColor( 0 );
 	const Color titleColor = window->winGetEnabledTextColor();

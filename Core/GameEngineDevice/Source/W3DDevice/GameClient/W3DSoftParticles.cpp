@@ -47,6 +47,8 @@
 #include "WW3D2/renderthread.h"
 #include "WW3D2/ww3d.h"
 
+#include <Utility/algorithm_adapter.h>
+
 W3DSoftParticles *TheW3DSoftParticles = nullptr;
 
 // CONTRA_SOFTPARTICLES bisects faults: 0 hard, 1 scene depth where readable else terrain, 2 terrain only.
@@ -637,7 +639,7 @@ static void Draw_Bolt(BoltTexel *texels, const Vector2 *points, Int segments, Bo
 			for (Int x = (Int)ceilf(min(a.X, b.X) - BOLT_REACH); x <= x1; x++)
 			{
 				const Vector2 offset = Vector2((Real)x, (Real)y) - a;
-				const Real t = clamp(0.0f, Vector2::Dot_Product(offset, along) / lengthSquared, 1.0f);
+				const Real t = std::clamp(Vector2::Dot_Product(offset, along) / lengthSquared, 0.0f, 1.0f);
 				const Real closeness = 1.0f - (offset - along * t).Length() / BOLT_REACH;
 				if (closeness > 0.0f)
 				{
@@ -892,7 +894,7 @@ void W3DSoftParticles::bindFlame(const FlameShaderTuning &tuning, Bool beam, Boo
 // A card without shader model 2.0a draws every style as Classic.
 const W3DSoftParticles::ElectricShaders &W3DSoftParticles::pickElectricShaders(Real style) const
 {
-	const ElectricShaders &shaders = m_electricShaders[clamp(0, (Int)style, ELECTRIC_STYLE_COUNT - 1)];
+	const ElectricShaders &shaders = m_electricShaders[std::clamp((Int)style, 0, ELECTRIC_STYLE_COUNT - 1)];
 	return (shaders.plain != 0 && m_bolts != nullptr) ? shaders : m_electricShaders[ELECTRIC_STYLE_CLASSIC];
 }
 

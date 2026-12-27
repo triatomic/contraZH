@@ -66,6 +66,8 @@
 #include <vector>
 #include <stdlib.h>
 
+#include <Utility/algorithm_adapter.h>
+
 /*
 ** Global Instance of the DX8MeshRender
 */
@@ -2363,8 +2365,8 @@ unsigned DX8TextureCategoryClass::Add_Mesh(
 						unsigned short idx;
 
 						idx=(unsigned short)(strip[i+1]);
-						vmin=MIN(vmin,idx);
-						vmax=MAX(vmax,idx);
+						vmin=std::min(idx, vmin);
+						vmax=std::max(idx, vmax);
 						*dst_indices++=idx;
 					}
 
@@ -2410,20 +2412,20 @@ unsigned DX8TextureCategoryClass::Add_Mesh(
 					unsigned short idx;
 
 					idx=(unsigned short)(src_indices[i][0]+vertex_offset);
-					vmin=MIN(vmin,idx);
-					vmax=MAX(vmax,idx);
+					vmin=std::min(idx, vmin);
+					vmax=std::max(idx, vmax);
 					*dst_indices++=idx;
 //					WWDEBUG_SAY(("%d, ",idx));
 
 					idx=(unsigned short)(src_indices[i][1]+vertex_offset);
-					vmin=MIN(vmin,idx);
-					vmax=MAX(vmax,idx);
+					vmin=std::min(idx, vmin);
+					vmax=std::max(idx, vmax);
 					*dst_indices++=idx;
 //					WWDEBUG_SAY(("%d, ",idx));
 
 					idx=(unsigned short)(src_indices[i][2]+vertex_offset);
-					vmin=MIN(vmin,idx);
-					vmax=MAX(vmax,idx);
+					vmin=std::min(idx, vmin);
+					vmax=std::max(idx, vmax);
 					*dst_indices++=idx;
 //					WWDEBUG_SAY(("%d",idx));
 				}
@@ -3539,7 +3541,7 @@ void DX8MeshRendererClass::Flush_Solid_Casters(RenderInfoClass& rinfo)
 	const int total = (int)_SolidCasters.size();
 	for (int first=0;first<total;first+=DX8InstancingClass::MAX_INSTANCES)
 	{
-		const int count = MIN(total - first, (int)DX8InstancingClass::MAX_INSTANCES);
+		const int count = std::min((int)DX8InstancingClass::MAX_INSTANCES, total - first);
 		if (!DX8InstancingClass::Draw_Solid_Casters(&_SolidCasters[first], count))
 		{
 			_SolidCastersEnabled = false;

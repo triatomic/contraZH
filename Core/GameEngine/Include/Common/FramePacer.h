@@ -66,8 +66,8 @@ public:
 	Int  getLogicTimeScaleFps() const; ///< Get the raw logic time scale fps value.
 	void enableLogicTimeScale( Bool enable ); ///< Enable or disable the logic time scale setup. If disabled, the simulation time scale is bound to the render frame time or network update time.
 	Bool isLogicTimeScaleEnabled() const; ///< Check whether the logic time scale setup is enabled.
+	Bool isFastForwardActive() const; ///< TRUE while fast forward steps the logic once per drawn frame.
 #if defined(GENONLINE)
-	Bool isFastForwardActive() const; ///< TRUE while the replay fast forward steps the logic once per drawn frame.
 	void setCaughtUpLogicFrames( Int frames ); ///< Set how many logic frames the catch-up loop ran since the last drawn frame.
 	Int getCaughtUpLogicFrames() const; ///< Get how many logic frames the catch-up loop ran since the last drawn frame.
 #endif
@@ -119,6 +119,6 @@ extern FramePacer* TheFramePacer;
 // Returns the logic time still owed after a lock step drawn frame ran its one logic frame, bounded by the catch-up frames so a slow machine does not spiral.
 inline Real getLockStepLogicBacklog(Real backlog, Real drawnFrameSeconds, Real logicFrameSeconds, Int catchUpFrames)
 {
-	return clamp(-logicFrameSeconds, backlog + drawnFrameSeconds - logicFrameSeconds, logicFrameSeconds * catchUpFrames);
+	return clampLowFirst(backlog + drawnFrameSeconds - logicFrameSeconds, -logicFrameSeconds, logicFrameSeconds * catchUpFrames);
 }
 #endif

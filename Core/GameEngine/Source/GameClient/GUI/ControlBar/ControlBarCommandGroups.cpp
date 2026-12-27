@@ -41,6 +41,8 @@
 #include "GameClient/Image.h"
 #include "GameClient/InGameUI.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 /** The container owns the cameos, so their clicks land here. */
 //-------------------------------------------------------------------------------------------------
@@ -149,7 +151,7 @@ void ControlBar::styleCameoCountBadges( GameWindow **buttons, Int count )
 	{
 		return;
 	}
-	const Int countPoint = MAX( cameoFont->pointSize * 3 / 2, cameoFont->pointSize + 2 );
+	const Int countPoint = std::max( cameoFont->pointSize + 2, cameoFont->pointSize * 3 / 2 );
 	GameFont *countFont = TheFontLibrary->getFont( cameoFont->nameString, countPoint, cameoFont->bold );
 	if( countFont == nullptr )
 	{
@@ -194,7 +196,7 @@ void ControlBar::initCommandGroupBar( const ICoord2D &commandButtonSize )
 	}
 
 	const Int plate = commandGroupPlateHeight( m_commandGroupButtonSize.y );
-	GameFont *font = TheFontLibrary->getFont( cameoFont->nameString, MAX( plate * 9 / 10, 6 ), TRUE );
+	GameFont *font = TheFontLibrary->getFont( cameoFont->nameString, std::max( 6, plate * 9 / 10 ), TRUE );
 	if( font == nullptr )
 	{
 		font = cameoFont;
@@ -360,7 +362,7 @@ void ControlBar::layoutCommandGroupBar()
 	const Int count = (Int)m_commandGroupEntries.size();
 	const Int hudBottom = TheInGameUI ? TheInGameUI->getHudAnchorBottom() : 0;
 
-	m_commandGroupParent->winSetPosition( COMMAND_GROUP_SCREEN_MARGIN, MAX( COMMAND_GROUP_SCREEN_MARGIN, hudBottom + COMMAND_GROUP_SCREEN_MARGIN ) );
+	m_commandGroupParent->winSetPosition( COMMAND_GROUP_SCREEN_MARGIN, std::max<Int>( hudBottom + COMMAND_GROUP_SCREEN_MARGIN, COMMAND_GROUP_SCREEN_MARGIN ) );
 	m_commandGroupParent->winSetSize( count * stride - CAMEO_ROW_GAP + 2 * inset.x, m_commandGroupButtonSize.y + plate + 2 * inset.y );
 	for( Int i = 0; i < MAX_COMMAND_GROUP_BUTTONS; i++ )
 	{

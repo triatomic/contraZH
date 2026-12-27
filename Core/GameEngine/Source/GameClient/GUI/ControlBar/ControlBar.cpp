@@ -95,6 +95,8 @@
 
 #include "GameNetwork/GameInfo.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 ControlBar *TheControlBar = nullptr;
@@ -3278,8 +3280,8 @@ static void drawVeterancyShape( const Coord2D *points, Int count, Int x, Int y, 
 		raster.width = width;
 		raster.height = height;
 		raster.pixels.resize( stride * (height + 2) );
-		const Real border = clamp( 0.3f, width * 0.025f, 1.6f );
-		const Real bevel = clamp( 0.8f, width * 0.035f, 2.0f );
+		const Real border = std::clamp( width * 0.025f, 0.3f, 1.6f );
+		const Real bevel = std::clamp( width * 0.035f, 0.8f, 2.0f );
 		for( Int row = -1; row <= height; ++row )
 		{
 			for( Int column = -1; column <= width; ++column )
@@ -3303,14 +3305,14 @@ static void drawVeterancyShape( const Coord2D *points, Int count, Int x, Int y, 
 						inside = !inside;
 					}
 					const Real lengthSquared = dx * dx + dy * dy;
-					const Real along = clamp( 0.0f, ((px - ax) * dx + (py - ay) * dy) / lengthSquared, 1.0f );
+					const Real along = std::clamp( ((px - ax) * dx + (py - ay) * dy) / lengthSquared, 0.0f, 1.0f );
 					const Real distanceX = px - ax - along * dx;
 					const Real distanceY = py - ay - along * dy;
 					const Real distanceSquared = distanceX * distanceX + distanceY * distanceY;
 					if( distanceSquared < nearest )
 					{
 						nearest = distanceSquared;
-						edgeLight = clamp( 0.0f, 0.5f + (dx - dy) * 0.7f / (Real)sqrt( lengthSquared ), 1.0f );
+						edgeLight = std::clamp( 0.5f + (dx - dy) * 0.7f / (Real)sqrt( lengthSquared ), 0.0f, 1.0f );
 					}
 					if( count == 10 )
 					{
@@ -3328,7 +3330,7 @@ static void drawVeterancyShape( const Coord2D *points, Int count, Int x, Int y, 
 					}
 				}
 				const Real distance = (Real)sqrt( nearest ) * (inside ? 1.0f : -1.0f);
-				const Int alpha = (Int)(clamp( 0.0f, distance + 0.5f, 1.0f ) * 255.0f + 0.5f);
+				const Int alpha = (Int)(std::clamp( distance + 0.5f, 0.0f, 1.0f ) * 255.0f + 0.5f);
 				Pixel &pixel = raster.pixels[(row + 1) * stride + column + 1];
 				if( distance < border )
 				{
@@ -3405,7 +3407,7 @@ void ControlBar::drawPortraitVeterancy( GameWindow *window, WinInstanceData *ins
 	Real progress = 1.0f;
 	if( level < maxLevel && required > previous )
 	{
-		progress = clamp( 0.0f, (Real)(current - previous) / (required - previous), 1.0f );
+		progress = std::clamp( (Real)(current - previous) / (required - previous), 0.0f, 1.0f );
 	}
 
 	ICoord2D origin, size;
@@ -3452,7 +3454,7 @@ void ControlBar::drawPortraitVeterancy( GameWindow *window, WinInstanceData *ins
 	{
 		return;
 	}
-	text->setFont( TheFontLibrary->getFont( AsciiString( "Arial" ), clamp( 10, size.y / 10, 12 ), FALSE ) );
+	text->setFont( TheFontLibrary->getFont( AsciiString( "Arial" ), std::clamp( size.y / 10, 10, 12 ), FALSE ) );
 	UnicodeString value;
 	value.format( L"%d / %d", current, required );
 	if( text->getText() != value )
@@ -4210,7 +4212,7 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 	tempName.concat(":ButtonCommand%d");
 	parentName = layoutName;
 	parentName.concat(":ButtonParent%d");
-	m_currentlyUsedSpecialPowersButtons = MIN(pt->getSpecialPowerShortcutButtonCount(), MAX_SPECIAL_POWER_SHORTCUTS);
+	m_currentlyUsedSpecialPowersButtons = std::min<Int>(MAX_SPECIAL_POWER_SHORTCUTS, pt->getSpecialPowerShortcutButtonCount());
 	for( i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; i++ )
 	{
 		windowName.format( tempName, i+1 );
@@ -4258,8 +4260,8 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 
 	Int buttonWidth, unused;
 	m_specialPowerShortcutButtons[ 0 ]->winGetSize( &buttonWidth, &unused );
-	const Int pitch = MAX( buttonWidth / 2, 1 );
-	const Int pullMax = MAX( buttonWidth - pitch, 0 );
+	const Int pitch = std::max( 1, buttonWidth / 2 );
+	const Int pullMax = std::max( 0, buttonWidth - pitch );
 	Int rootX, rootY;
 	m_specialPowerShortcutParent->winGetPosition( &rootX, &rootY );
 
@@ -4455,7 +4457,7 @@ Int ControlBar::collectSpecialPowerShortcutButtons( Player *player, const Comman
 	}
 #endif
 
-	const Int barSlots = MIN( player->getPlayerTemplate()->getSpecialPowerShortcutButtonCount(), MAX_COMMANDS_PER_SET );
+	const Int barSlots = std::min<Int>( MAX_COMMANDS_PER_SET, player->getPlayerTemplate()->getSpecialPowerShortcutButtonCount() );
 	Int count = 0;
 	for( Int i = 0; i < barSlots && count < MAX_SPECIAL_POWER_SHORTCUTS; ++i )
 	{

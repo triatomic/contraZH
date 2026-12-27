@@ -4044,9 +4044,9 @@ Bool Object::getHealthBoxDimensions(Real &healthBoxHeight, Real &healthBoxWidth)
 	}
 
 	//just add the major and minor axes
-	Real size = MAX(20.0f, MIN(150.0f, (getGeometryInfo().getMajorRadius() + getGeometryInfo().getMinorRadius())) );
+	Real size = std::max(std::min((getGeometryInfo().getMajorRadius() + getGeometryInfo().getMinorRadius()), 150.0f), 20.0f);
 	healthBoxHeight = 3.0f;
-	healthBoxWidth = MAX(20.0f, size * 2.0f);
+	healthBoxWidth = std::max(size * 2.0f, 20.0f);
 	return TRUE;
 
 #endif
@@ -6225,7 +6225,7 @@ void Object::notifyJammingDamage( Real amount )
 		Real maxHealth = body->getMaxHealth();
 		Real intensity = 0.0f;
 		if( maxHealth > 0.0f )
-			intensity = clamp( 0.0f, body->getCurrentJammingDamageAmount() / maxHealth, 1.0f );
+			intensity = std::clamp( body->getCurrentJammingDamageAmount() / maxHealth, 0.0f, 1.0f );
 
 		draw->setJammingOverlayIntensity( intensity );
 	}
@@ -6244,7 +6244,7 @@ void Object::notifyFrozenDamage( Real amount )
 		Real maxHealth = body->getMaxHealth();
 		Real intensity = 0.0f;
 		if( maxHealth > 0.0f )
-			intensity = clamp( 0.0f, body->getCurrentFrozenDamageAmount() / maxHealth, 1.0f );
+			intensity = std::clamp( body->getCurrentFrozenDamageAmount() / maxHealth, 0.0f, 1.0f );
 
 		draw->setFrozenOverlayIntensity( intensity );
 	}

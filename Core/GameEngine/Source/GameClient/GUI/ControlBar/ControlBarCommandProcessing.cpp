@@ -184,6 +184,8 @@ static Bool tryQuickCast( const CommandButton *commandButton )
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 
+#include <Utility/algorithm_adapter.h>
+
 
 
 //-------------------------------------------------------------------------------------------------
@@ -1156,10 +1158,10 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 			const Int unitCost = whatToBuild->calcCostToBuild(player);
 			if (unitCost > 0)
 			{
-				unitsToQueue = MIN(unitsToQueue, (Int)(player->getMoney()->countMoney() / unitCost));
+				unitsToQueue = std::min((Int)(player->getMoney()->countMoney() / unitCost), unitsToQueue);
 			}
 
-			unitsToQueue = MIN(unitsToQueue, calcBuildLimitLeft(player, whatToBuild));
+			unitsToQueue = std::min<UnsignedInt>(calcBuildLimitLeft(player, whatToBuild), unitsToQueue);
 
 			const Int unitFrames = whatToBuild->calcTimeToBuild(player);
 			for( Int queued = 0; queued < unitsToQueue; )

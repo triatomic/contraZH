@@ -445,14 +445,14 @@ size_t NetPacketRunAheadMetricsCommandData::copyBytes(UnsignedByte *buffer, cons
 	size += network::writePrimitive(buffer + size, (UnsignedShort)cmdMsg->getAverageFps());
 	for (Int slot = 0; slot < slots; ++slot) {
 		const Int lowest = cmdMsg->getCushionMin(slot);
-		size += network::writePrimitive(buffer + size, (lowest == CommandMsg::NO_CUSHION) ? (Byte)-128 : (Byte)clamp<Int>(-127, lowest, 127));
+		size += network::writePrimitive(buffer + size, (lowest == CommandMsg::NO_CUSHION) ? (Byte)-128 : (Byte)std::clamp<Int>(lowest, -127, 127));
 	}
 	for (Int slot = 0; slot < slots; ++slot) {
-		size += network::writePrimitive(buffer + size, (UnsignedByte)clamp<Int>(0, cmdMsg->getLate(slot), 255));
+		size += network::writePrimitive(buffer + size, (UnsignedByte)std::clamp<Int>(cmdMsg->getLate(slot), 0, 255));
 	}
-	const UnsignedShort stallMs = (UnsignedShort)(clamp<Int>(0, cmdMsg->getStallMs(), 0x7FFF) | (cmdMsg->getScreenshot() ? 0x8000 : 0));
+	const UnsignedShort stallMs = (UnsignedShort)(std::clamp<Int>(cmdMsg->getStallMs(), 0, 0x7FFF) | (cmdMsg->getScreenshot() ? 0x8000 : 0));
 	size += network::writePrimitive(buffer + size, stallMs);
-	size += network::writePrimitive(buffer + size, (UnsignedShort)clamp<Int>(0, cmdMsg->getLogicCapacity(), 0xFFFF));
+	size += network::writePrimitive(buffer + size, (UnsignedShort)std::clamp<Int>(cmdMsg->getLogicCapacity(), 0, 0xFFFF));
 	return size;
 #else
 	FixedData data;

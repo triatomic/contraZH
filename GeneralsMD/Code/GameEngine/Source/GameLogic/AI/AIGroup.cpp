@@ -71,6 +71,8 @@
 #include "Common/LocalApiLive.h"
 #endif
 
+#include <Utility/algorithm_adapter.h>
+
 
 /**
  * NOTE: Only AI objects (ie: having an AIUpdate module) can be in
@@ -733,7 +735,7 @@ static Bool columnPassesNear(Path *path, const Coord3D *unitPos)
 		if (segLen > 0.0f)
 		{
 			t = ((unitPos->x - a->x)*seg.x + (unitPos->y - a->y)*seg.y) / (segLen*segLen);
-			t = MIN(1.0f, MAX(0.0f, t));
+			t = std::min(std::max(t, 0.0f), 1.0f);
 		}
 		Real distSqr = sqr(unitPos->x - (a->x + seg.x*t)) + sqr(unitPos->y - (a->y + seg.y*t));
 		if (bestDistSqr < 0.0f || distSqr < bestDistSqr)
@@ -744,7 +746,7 @@ static Bool columnPassesNear(Path *path, const Coord3D *unitPos)
 		done += segLen;
 	}
 
-	Real reach = MAX(COLUMN_JOIN_FRACTION * bestRemaining, COLUMN_JOIN_CELLS * PATHFIND_CELL_SIZE_F);
+	Real reach = std::max(COLUMN_JOIN_CELLS * PATHFIND_CELL_SIZE_F, COLUMN_JOIN_FRACTION * bestRemaining);
 	return bestDistSqr <= reach*reach;
 }
 
@@ -1988,7 +1990,7 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
     if ( groupMember->isKindOf( KINDOF_PRODUCED_AT_HELIPAD ) )//helicopter
     {
       isFormation = FALSE;
-      extraMargin = MAX( extraMargin, groupMember->getGeometryInfo().getMajorRadius() );
+      extraMargin = std::max(groupMember->getGeometryInfo().getMajorRadius(), extraMargin);
     }
     else if ( groupMember->isKindOf( KINDOF_AIRCRAFT ) )// fixed wing aircraft only
     {
@@ -1998,7 +2000,7 @@ void AIGroup::groupMoveToPosition( const Coord3D *p_posIn, Bool addWaypoint, Com
 				isFormation = FALSE;//then keep spread formation after move
       }
 
-      extraMargin = MAX( extraMargin, STD_AIRCRAFT_EXTRA_MARGIN );
+      extraMargin = std::max<Real>(STD_AIRCRAFT_EXTRA_MARGIN, extraMargin);
 		}
 	}
 

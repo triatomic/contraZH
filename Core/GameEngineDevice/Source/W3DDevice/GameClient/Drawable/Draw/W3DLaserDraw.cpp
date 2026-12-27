@@ -294,11 +294,11 @@ void W3DLaserDrawModuleData::resolveShaderTuning( const BeamShaderTuning *own, B
 //-------------------------------------------------------------------------------------------------
 Real W3DLaserDrawModuleData::getIceTint( const BeamShaderTuning &tuning, RGBColor &tint )
 {
-	const Real brightest = MAX( MAX( tuning.cryoTint.red, tuning.cryoTint.green ), MAX( tuning.cryoTint.blue, 0.001f ) );
+	const Real brightest = std::max( std::max( 0.001f, tuning.cryoTint.blue ), std::max( tuning.cryoTint.green, tuning.cryoTint.red ) );
 	tint.red = tuning.cryoTint.red / brightest;
 	tint.green = tuning.cryoTint.green / brightest;
 	tint.blue = tuning.cryoTint.blue / brightest;
-	return MIN( MAX( tuning.cryoTintStrength, 0.0f ), 1.0f );
+	return std::min( 1.0f, std::max( 0.0f, tuning.cryoTintStrength ) );
 }
 
 
@@ -621,14 +621,14 @@ void W3DLaserDraw::getGroundGlowColor( Real &red, Real &green, Real &blue ) cons
 		W3DLaserDrawModuleData::resolveShaderTuning( &data->m_shaderTuning, tuning );
 		RGBColor tint;
 		const Real strength = W3DLaserDrawModuleData::getIceTint( tuning, tint );
-		const Real peak = MAX( red, MAX( green, blue ) );
+		const Real peak = std::max( std::max( blue, green ), red );
 		red += (tint.red * peak - red) * strength;
 		green += (tint.green * peak - green) * strength;
 		blue += (tint.blue * peak - blue) * strength;
 	}
 
 	// normalize so a dim color still lights at the same strength as a bright one
-	Real brightest = MAX( red, MAX( green, blue ) );
+	Real brightest = std::max( std::max( blue, green ), red );
 	if (brightest > 0.0f)
 	{
 		red /= brightest;
@@ -709,7 +709,7 @@ void W3DLaserDraw::updateGroundLights( LaserUpdate *update, Bool beamChanged )
 	{
 		releaseGroundLights();
 
-		const Real derivedReach = MAX( data->m_outerBeamWidth, MIN_GROUND_LIGHT_RADIUS ) * GROUND_LIGHT_BLUR;
+		const Real derivedReach = std::max( MIN_GROUND_LIGHT_RADIUS, data->m_outerBeamWidth ) * GROUND_LIGHT_BLUR;
 		const Real reach = pickGlowReal( data->m_groundGlowRadius, TheGlobalData->m_laserGlowRadius, derivedReach ) * update->getWidthScale();
 		const Real intensity = pickGlowReal( data->m_groundGlowIntensity, TheGlobalData->m_laserGlowIntensity, 0.7f );
 		Real glowRed, glowGreen, glowBlue;
@@ -754,11 +754,11 @@ void W3DLaserDraw::updateGroundLights( LaserUpdate *update, Bool beamChanged )
 
 	// terrain lighting is per vertex on a 10 unit grid, so a radius under 1.5 cells lights scattered vertices
 	Real wanted = pickGlowReal( data->m_groundGlowRadius, TheGlobalData->m_laserGlowRadius, data->m_outerBeamWidth );
-	Real spacing = MAX( wanted, MIN_GROUND_LIGHT_RADIUS );
+	Real spacing = std::max( MIN_GROUND_LIGHT_RADIUS, wanted );
 
 	// centers one spacing apart so the linear falloffs sum to a level strip; the unscaled spacing keeps the count steady while the beam widens
 	Int count = (Int)ceil( beamLength / spacing );
-	count = MIN( MAX( count, 1 ), (Int)MAX_LASER_GROUND_LIGHTS );
+	count = std::min( (Int)MAX_LASER_GROUND_LIGHTS, std::max( 1, count ) );
 	if (count != m_numGroundLights || !stillOurs)
 	{
 		acquireGroundLights( count );
@@ -767,8 +767,8 @@ void W3DLaserDraw::updateGroundLights( LaserUpdate *update, Bool beamChanged )
 	// a beam longer than its lights can cover widens them until they meet again
 	Real wantedRadius = spacing * update->getWidthScale();
 	Real lightSpacing = beamLength / count;
-	Real sharpRadius = MAX( MAX( wantedRadius, MIN_GROUND_LIGHT_RADIUS ), lightSpacing );
-	Real radius = sharpRadius + MIN( sharpRadius * (GROUND_LIGHT_BLUR - 1.0f), MAX_GROUND_LIGHT_BLUR );
+	Real sharpRadius = std::max( lightSpacing, std::max( MIN_GROUND_LIGHT_RADIUS, wantedRadius ) );
+	Real radius = sharpRadius + std::min( MAX_GROUND_LIGHT_BLUR, sharpRadius * (GROUND_LIGHT_BLUR - 1.0f) );
 
 	{
 		Real glowRed, glowGreen, glowBlue;
@@ -781,7 +781,7 @@ void W3DLaserDraw::updateGroundLights( LaserUpdate *update, Bool beamChanged )
 		// blurred lights overlap their neighbors, so each gives less to keep the middle of the strip level
 		if (count > 1)
 		{
-			intensity *= MIN( lightSpacing / radius, 1.0f );
+			intensity *= std::min( 1.0f, lightSpacing / radius );
 		}
 		Vector3 lightColor( glowRed * intensity, glowGreen * intensity, glowBlue * intensity );
 		// halfway up its radius the light still reaches the ground and meets nearby vertices at a steep angle
@@ -969,9 +969,9 @@ void W3DLaserDraw::doDrawModule(const Matrix3D* transformMtx)
 
 				//This makes the laser skim the ground rather than penetrate it!
 				laserPoints[ 0 ].Set( segmentStart.x, segmentStart.y,
-					MAX( segmentStart.z, 2.0f + TheTerrainLogic->getGroundHeight(segmentStart.x, segmentStart.y) ) );
+					std::max(2.0f + TheTerrainLogic->getGroundHeight(segmentStart.x, segmentStart.y), segmentStart.z) );
 				laserPoints[ 1 ].Set( segmentEnd.x, segmentEnd.y,
-					MAX( segmentEnd.z, 2.0f + TheTerrainLogic->getGroundHeight(segmentEnd.x, segmentEnd.y) ) );
+					std::max(2.0f + TheTerrainLogic->getGroundHeight(segmentEnd.x, segmentEnd.y), segmentEnd.z) );
 
 			}
 			else
@@ -984,8 +984,8 @@ void W3DLaserDraw::doDrawModule(const Matrix3D* transformMtx)
 			if( m_disruptionLine )
 			{
 				// the strip fades with the beam, through the brightness the shader masks by
-				const Real level = MIN( MAX( update->getAlphaScale(), 0.0f ), 1.0f );
-				const Real stripWidth = data->m_disruptionWidth > 0.0f ? data->m_disruptionWidth : MAX( data->m_outerBeamWidth, data->m_innerBeamWidth );
+				const Real level = std::min( 1.0f, std::max( 0.0f, update->getAlphaScale() ) );
+				const Real stripWidth = data->m_disruptionWidth > 0.0f ? data->m_disruptionWidth : std::max( data->m_innerBeamWidth, data->m_outerBeamWidth );
 				m_disruptionLine[ segment ]->Set_Color( Vector3( level, level, level ) );
 				m_disruptionLine[ segment ]->Set_Width( stripWidth * update->getWidthScale() );
 				m_disruptionLine[ segment ]->Set_Points( 2, &laserPoints[0] );

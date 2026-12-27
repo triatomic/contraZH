@@ -33,6 +33,8 @@
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 void ControlBar::initRadarModeButton()
@@ -144,5 +146,5 @@ Int ControlBar::getRadarModeButtonTop( Int bottom ) const
 	}
 	Int x, y;
 	m_radarModeButton->winGetScreenPosition( &x, &y );
-	return MIN( bottom, y );
+	return std::min( y, bottom );
 }

@@ -1,7 +1,7 @@
 name: Build Historical
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   workflow_dispatch:
@@ -215,6 +215,8 @@ jobs:
     needs: [prepare, build]
     if: ${{ github.event.inputs.create_release == 'true' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download Generals Artifact
         if: ${{ github.event.inputs.game == 'Generals' || github.event.inputs.game == 'Both' }}
@@ -240,28 +242,22 @@ jobs:
           fi
 
       - name: Generate Release Notes
-        id: notes
+        env:
+          BUILT_COMMIT: ${{ github.event.inputs.commit }}
+          COMMIT_DATE: ${{ needs.prepare.outputs.commit_date }}
+          COMMIT_SUBJECT: ${{ needs.prepare.outputs.commit_subject }}
+          APPLIED_PRS: ${{ github.event.inputs.pull_requests }}
         run: |
-          BODY="## Historical Build
-
-          **Commit:** \`${{ github.event.inputs.commit }}\`
-          **Date:** ${{ needs.prepare.outputs.commit_date }}
-          **Subject:** ${{ needs.prepare.outputs.commit_subject }}"
-
-          if [ -n "${{ github.event.inputs.pull_requests }}" ]; then
-            BODY="${BODY}
-
-          **Applied PRs:** ${{ github.event.inputs.pull_requests }}"
-          fi
-
-          BODY="${BODY}
-
-          ---
-          *Built for replay compatibility testing.*"
-
-          echo "body<<EOF" >> $GITHUB_OUTPUT
-          echo "$BODY" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          {
+            printf '## Historical Build\n\n'
+            printf '**Commit:** `%s`\n' "$BUILT_COMMIT"
+            printf '**Date:** %s\n' "$COMMIT_DATE"
+            printf '**Subject:** %s\n' "$COMMIT_SUBJECT"
+            if [ -n "$APPLIED_PRS" ]; then
+              printf '\n**Applied PRs:** %s\n' "$APPLIED_PRS"
+            fi
+            printf '\n---\n*Built for replay compatibility testing.*\n'
+          } > release-notes.md
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@a06a81a03ee405af7f2048a818ed3f03bbf83c7b # v2.5.0
@@ -269,7 +265,7 @@ jobs:
           tag_name: ${{ needs.prepare.outputs.release_tag }}
           name: ${{ needs.prepare.outputs.release_tag }}
           prerelease: true
-          body: ${{ steps.notes.outputs.body }}
+          body_path: release-notes.md
           files: |
             generals-${{ needs.prepare.outputs.release_tag }}.zip
             generalszh-${{ needs.prepare.outputs.release_tag }}.zip

@@ -348,8 +348,8 @@ static Int getListboxBottomEntry( ListboxData *list )
 //=============================================================================
 static void removeSelection( ListboxData *list, Int i )
 {
-	memcpy( &list->selections[i], &list->selections[(i+1)],
-						((list->listLength - i) * sizeof(Int)) );
+	memmove( &list->selections[i], &list->selections[(i+1)],
+						((list->listLength - i - 1) * sizeof(Int)) );
 
 	// put -1 at end of list just for safety
 	list->selections[(list->listLength - 1)] = -1;
@@ -1615,15 +1615,10 @@ WindowMsgHandledType GadgetListBoxSystem( GameWindow *window, UnsignedInt msg,
 			delete[](list->listData[mData1].cell);
 			list->listData[mData1].cell = nullptr;
 
-#if defined(GENONLINE)
-			// GenOnline @bugfix arcticdolphin 23/11/2026 The rows overlap, and the vacated last row is cleared so that no two rows share a cell array that the destroy and reset paths delete.
 			memmove( &list->listData[mData1], &list->listData[(mData1+1)],
 							(list->endPos - mData1 - 1) * sizeof(ListEntryRow) );
-#else
-			memcpy( &list->listData[mData1], &list->listData[(mData1+1)],
-							(list->endPos - mData1 - 1) * sizeof(ListEntryRow) );
-#endif
 #if defined(GENONLINE)
+			// GenOnline @bugfix arcticdolphin 23/11/2026 The vacated last row is cleared so that no two rows share a cell array that the destroy and reset paths delete.
 			memset( &list->listData[(list->endPos - 1)], 0, sizeof(ListEntryRow) );
 #endif
 
@@ -1961,7 +1956,7 @@ WindowMsgHandledType GadgetListBoxSystem( GameWindow *window, UnsignedInt msg,
 			//
 			// copy the cells up
 			//
-			memcpy(list->listData, &list->listData[mData1],
+			memmove(list->listData, &list->listData[mData1],
 						(list->endPos - mData1) * sizeof(ListEntryRow) );
 
 			list->endPos -= mData1;

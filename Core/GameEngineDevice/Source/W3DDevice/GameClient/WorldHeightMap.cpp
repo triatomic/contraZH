@@ -456,7 +456,7 @@ void WorldHeightMap::freeListOfMapObjects()
  transparent tile for non-blended tiles.
 */
 WorldHeightMap::WorldHeightMap():
-	m_width(0), m_height(0),  m_dataSize(0), m_data(nullptr), m_cellFlipState(nullptr), m_seismicUpdateFlag(nullptr), m_seismicZVelocities(nullptr),
+	m_width(0), m_height(0),  m_dataSize(0), m_data(nullptr), m_cellFlipState(nullptr), m_seismicUpdateFlag(nullptr), m_seismicUpdateWidth(0), m_seismicZVelocities(nullptr),
 	m_drawOriginX(0), m_drawOriginY(0),
 	m_numTextureClasses(0),
 	m_drawWidthX(NORMAL_DRAW_WIDTH), m_drawHeightY(NORMAL_DRAW_HEIGHT),
@@ -506,7 +506,7 @@ static Bool ParseFunkyTilingDataChunk(DataChunkInput &file, DataChunkInfo *info,
 *
 */
 WorldHeightMap::WorldHeightMap(ChunkInputStream *pStrm, Bool logicalDataOnly):
-	m_width(0), m_height(0),  m_dataSize(0), m_data(nullptr), m_cellFlipState(nullptr), m_seismicUpdateFlag(nullptr), m_seismicZVelocities(nullptr),
+	m_width(0), m_height(0),  m_dataSize(0), m_data(nullptr), m_cellFlipState(nullptr), m_seismicUpdateFlag(nullptr), m_seismicUpdateWidth(0), m_seismicZVelocities(nullptr),
 	m_drawOriginX(0),	m_cellCliffState(nullptr), m_drawOriginY(0),
 	m_numTextureClasses(0),
 	m_drawWidthX(NORMAL_DRAW_WIDTH), m_drawHeightY(NORMAL_DRAW_HEIGHT),
@@ -1019,6 +1019,7 @@ Bool WorldHeightMap::ParseHeightMapData(DataChunkInput &file, DataChunkInfo *inf
 
 	m_data = MSGNEW("WorldHeightMap_ParseHeightMapData") HeightSampleType[m_dataSize];
 
+#ifdef DO_SEISMIC_SIMULATIONS
 	Int numBytesX = (m_width+7)/8;	//how many bytes to fit all bitflags
 	Int numBytesY = m_height;
 	m_seismicUpdateWidth=numBytesX;
@@ -1026,6 +1027,7 @@ Bool WorldHeightMap::ParseHeightMapData(DataChunkInput &file, DataChunkInfo *inf
   clearSeismicUpdateFlags();
   m_seismicZVelocities = MSGNEW("WorldHeightMap_ParseHeightMapData _ zvelocities allocated") Real[m_dataSize];
   fillSeismicZVelocities( 0 );
+#endif
 
 	//load as bytes first
 	std::vector<UnsignedByte> loaded_data(m_dataSize);
@@ -2793,7 +2795,7 @@ TextureClass *WorldHeightMap::getStochasticTexture(Real plainExponent)
 				UnsignedByte strength, seed, rate;
 				getStochastic(min(i, m_width - 1), y, strength, seed, rate);
 				const Real exponent = (strength != 0) ? STOCHASTIC_MAX_EXPONENT - (STOCHASTIC_MAX_EXPONENT - 1.0f) * rate / 255.0f : plainExponent;
-				const UnsignedInt blue = (UnsignedInt)clamp(0.0f, exponent / STOCHASTIC_MAX_EXPONENT * 255.0f + 0.5f, 255.0f);
+				const UnsignedInt blue = (UnsignedInt)std::clamp(exponent / STOCHASTIC_MAX_EXPONENT * 255.0f + 0.5f, 0.0f, 255.0f);
 				row[i] = ((UnsignedInt)strength << 16) | ((UnsignedInt)seed << 8) | blue;
 			}
 		}
@@ -2811,7 +2813,7 @@ TextureClass *WorldHeightMap::getStochasticTexture(Real plainExponent)
 
 static UnsignedInt Glint_Byte(Real value, Real scale)
 {
-	return (UnsignedInt)clamp(0.0f, value / scale * 255.0f + 0.5f, 255.0f);
+	return (UnsignedInt)std::clamp(value / scale * 255.0f + 0.5f, 0.0f, 255.0f);
 }
 
 // Red holds each texture's strength and green its gloss, over the scales, across every slot of its block.
@@ -3040,8 +3042,8 @@ WorldHeightMap::DrawArea WorldHeightMap::createDrawArea(Int xOrg, Int yOrg)
 	DrawArea area;
 	area.sizeX = std::min(m_drawWidthX, m_width);
 	area.sizeY = std::min(m_drawHeightY, m_height);
-	area.originX = clamp(0, xOrg, m_width - area.sizeX);
-	area.originY = clamp(0, yOrg, m_height - area.sizeY);
+	area.originX = std::clamp(xOrg, 0, m_width - area.sizeX);
+	area.originY = std::clamp(yOrg, 0, m_height - area.sizeY);
 
 	return area;
 }

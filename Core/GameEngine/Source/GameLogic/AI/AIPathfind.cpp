@@ -2845,7 +2845,7 @@ Bool Pathfinder::assignGroupSlots(std::vector<PathfindSlotRequest>& units, const
 	}
 	std::sort(units.begin(), units.end(), slotRequestLess);
 
-	Int count = MIN(n, (Int)slots.size());
+	Int count = std::min((Int)slots.size(), n);
 	for (Int i = 0; i < count; i++) {
 		Int radius;
 		Bool center;

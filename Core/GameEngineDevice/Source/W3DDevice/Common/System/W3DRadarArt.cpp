@@ -40,7 +40,7 @@ const RGBColor makeColor( Real red, Real green, Real blue )
 
 inline Real saturate( Real value )
 {
-	return clamp( 0.0f, value, 1.0f );
+	return std::clamp( value, 0.0f, 1.0f );
 }
 
 inline Real smoothStep( Real lo, Real hi, Real value )
@@ -87,7 +87,7 @@ void blur( Plane &plane, Int width, Int height, Real sigma )
 			Real *cells = &plane[ n * stride ];
 			for( Int i = 0; i < length + radius * 2; ++i )
 			{
-				line[ i ] = cells[ clamp( 0, i - radius, length - 1 ) * step ];
+				line[ i ] = cells[ clampLowFirst( i - radius, 0, length - 1 ) * step ];
 			}
 			for( Int i = 0; i < length; ++i )
 			{
@@ -181,7 +181,7 @@ void findRelief( const RadarTerrainSamples &samples, Ground &ground, const Palet
 			const Real sx = dx * palette.reliefStrength;
 			const Real sy = dy * palette.reliefStrength;
 			const Real light = (lightZ - sx * lightX - sy * lightY) / (lightZ * sqrtf( 1.0f + sx * sx + sy * sy ));
-			ground.relief[ y * width + x ] = clamp( palette.reliefMin, light, palette.reliefMax );
+			ground.relief[ y * width + x ] = clampLowFirst( light, palette.reliefMin, palette.reliefMax );
 			ground.slope[ y * width + x ] = sqrtf( dx * dx + dy * dy );
 		}
 	}
@@ -240,14 +240,14 @@ void enlarge( Plane &plane, Int width, Int height, Int scale )
 	plane.resize( newWidth * newHeight );
 	for( Int y = 0; y < newHeight; ++y )
 	{
-		const Real cellY = clamp( 0.0f, (y + 0.5f) / scale - 0.5f, (Real)(height - 1) );
+		const Real cellY = clampLowFirst( (y + 0.5f) / scale - 0.5f, 0.0f, (Real)(height - 1) );
 		const Int loY = REAL_TO_INT( cellY );
 		const Real *lower = &cells[ loY * width ];
 		const Real *upper = &cells[ std::min( loY + 1, height - 1 ) * width ];
 		const Real ty = cellY - loY;
 		for( Int x = 0; x < newWidth; ++x )
 		{
-			const Real cellX = clamp( 0.0f, (x + 0.5f) / scale - 0.5f, (Real)(width - 1) );
+			const Real cellX = clampLowFirst( (x + 0.5f) / scale - 0.5f, 0.0f, (Real)(width - 1) );
 			const Int left = REAL_TO_INT( cellX );
 			const Int right = std::min( left + 1, width - 1 );
 			const Real tx = cellX - left;
@@ -469,7 +469,7 @@ Real sunDistance( Real x, Real y, Real radius )
 		const Real angle = i * PI / 4.0f;
 		const Real dirX = cosf( angle );
 		const Real dirY = sinf( angle );
-		const Real along = clamp( radius * 0.76f, x * dirX + y * dirY, radius );
+		const Real along = clampLowFirst( x * dirX + y * dirY, radius * 0.76f, radius );
 		nearest = std::min( nearest, length( x - dirX * along, y - dirY * along ) - radius * 0.09f );
 	}
 	return nearest;
@@ -769,7 +769,7 @@ void prepareRadarShroudRows( UnsignedByte *cells, Int width, Int height, Int dir
 void smoothRadarShroudRow( const UnsignedByte *cells, Int width, Int height, Int textureRow, UnsignedByte *out )
 {
 	const Int stride = width + 2;
-	const UnsignedByte *row = cells + clamp( 1, textureRow, height ) * stride;
+	const UnsignedByte *row = cells + clampLowFirst( textureRow, 1, height ) * stride;
 	const UnsignedByte *above = row - stride;
 	const UnsignedByte *below = row + stride;
 	Int left = above[ 0 ] + 2 * row[ 0 ] + below[ 0 ];

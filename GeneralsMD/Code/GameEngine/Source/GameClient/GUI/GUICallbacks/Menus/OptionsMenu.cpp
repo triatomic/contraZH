@@ -85,6 +85,7 @@
 
 #include "WW3D2/ww3d.h"
 #include "WW3D2/texturefilter.h"
+#include <Utility/algorithm_adapter.h>
 
 #include "GameClient/Image.h"
 
@@ -521,7 +522,7 @@ static Int getEntryInt( GameWindow *entry, Int minVal, Int maxVal, Int fallback 
 	{
 		return fallback;
 	}
-	return clamp( minVal, atoi( text.str() ), maxVal );
+	return clampLowFirst( atoi( text.str() ), minVal, maxVal );
 }
 
 // A layout gives these values a slider, an older one a text entry
@@ -541,7 +542,7 @@ static Int getIntControl( GameWindow *control, Int minVal, Int maxVal, Int fallb
 {
 	if (control && BitIsSet( control->winGetStyle(), GWS_HORZ_SLIDER ))
 	{
-		return clamp( minVal, GadgetSliderGetPosition( control ), maxVal );
+		return clampLowFirst( GadgetSliderGetPosition( control ), minVal, maxVal );
 	}
 	return getEntryInt( control, minVal, maxVal, fallback );
 }
@@ -861,7 +862,7 @@ static void populateGameOptions()
 	setCheck( checkScreenEdgeScrollWindowed, (pref->getScreenEdgeScrollMode() & ScreenEdgeScrollMode_EnabledInWindowedApp) != 0 );
 	if (sliderMoneyVolume)
 	{
-		GadgetSliderSetPosition( sliderMoneyVolume, MIN( REAL_TO_INT( pref->getMoneyTransactionVolume() ), 100 ) );
+		GadgetSliderSetPosition( sliderMoneyVolume, std::min( 100, REAL_TO_INT( pref->getMoneyTransactionVolume() ) ) );
 	}
 	setSliderPos( sliderSystemTimeFontSize, pref->getSystemTimeFontSize() );
 	setSliderPos( sliderGameTimeFontSize, pref->getGameTimeFontSize() );
@@ -1021,7 +1022,7 @@ static void setDefaults()
 	//-------------------------------------------------------------------------------------------------
 	// slider SFX volume
 	GadgetSliderGetMinMax(sliderSFXVolume,&valMin, &valMax);
-	Real maxVolume = MAX( TheAudio->getAudioSettings()->m_defaultSoundVolume, TheAudio->getAudioSettings()->m_default3DSoundVolume );
+	Real maxVolume = std::max(TheAudio->getAudioSettings()->m_default3DSoundVolume, TheAudio->getAudioSettings()->m_defaultSoundVolume);
 	GadgetSliderSetPosition( sliderSFXVolume, REAL_TO_INT( maxVolume * 100.0f ) );
 
 	//-------------------------------------------------------------------------------------------------
@@ -1308,7 +1309,7 @@ static void saveOptions()
 		Int mode = WW3D::MULTISAMPLE_MODE_NONE;
 
 		// TheSuperHackers @info We are converting comboBox entry position to MultiSampleModeEnum values
-		index = clamp((int)OptionPreferences::AntiAliasingMode_OFF, index, (int)OptionPreferences::AntiAliasingMode_SMAA);
+		index = std::clamp(index, (int)OptionPreferences::AntiAliasingMode_OFF, (int)OptionPreferences::AntiAliasingMode_SMAA);
 		const Bool smaa = index == OptionPreferences::AntiAliasingMode_SMAA;
 		mode = (index > 0 && !smaa) ? 1 << index : 0;
 
@@ -1334,7 +1335,7 @@ static void saveOptions()
 	val = getComboPos( comboBoxTextureFilter, pref->getTextureFilterMode() );
 	if (val >= 0)
 	{
-		val = clamp((int)TextureFilterClass::TEXTURE_FILTER_NONE, val, (int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC);
+		val = std::clamp(val, (int)TextureFilterClass::TEXTURE_FILTER_NONE, (int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC);
 
 		// W3DDisplay only pushes this at init, so a menu change has to reach the renderer here
 		WW3D::Set_Texture_Filter( val );
@@ -1349,7 +1350,7 @@ static void saveOptions()
 	val = comboBoxAnisotropy ? AnisotropyLevels[getComboPos( comboBoxAnisotropy, 0 )] : pref->getTextureAnisotropyLevel();
 	if (val >= 0)
 	{
-		val = clamp((int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, val, (int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X);
+		val = std::clamp(val, (int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, (int)TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X);
 
 		WW3D::Set_Anisotropy_Level( val );
 		GlobalData::setInAllOverrides( &GlobalData::m_textureAnisotropyLevel, val );
@@ -1467,24 +1468,24 @@ static void saveOptions()
 	// game options
 	if (hasGameOptions())
 	{
-		Int idx = clamp( 0, getComboPos( comboBoxHealthBars, pref->getHealthBarDisplayMode() ), (Int)HealthBarDisplayMode_Count - 1 );
+		Int idx = std::clamp( getComboPos( comboBoxHealthBars, pref->getHealthBarDisplayMode() ), 0, (Int)HealthBarDisplayMode_Count - 1 );
 		(*pref)["HealthBarDisplayMode"] = HealthBarModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_healthBarDisplayMode, idx );
 
-		idx = clamp( 0, getComboPos( comboBoxHealthBarColor, pref->getHealthBarColorMode() ), (Int)HealthBarColorMode_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxHealthBarColor, pref->getHealthBarColorMode() ), 0, (Int)HealthBarColorMode_Count - 1 );
 		(*pref)["HealthBarColor"] = HealthBarColorModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_healthBarColorMode, idx );
 
-		idx = clamp( 0, getComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() ), (Int)AlliedDecalMode_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxAlliedDecals, pref->getAlliedDecalMode() ), 0, (Int)AlliedDecalMode_Count - 1 );
 		(*pref)["AlliedDecalMode"] = AlliedDecalModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_alliedDecalMode, idx );
 
-		idx = clamp( 0, getComboPos( comboBoxRadarLayout, pref->getRadarLayout() ), (Int)RadarLayout_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxRadarLayout, pref->getRadarLayout() ), 0, (Int)RadarLayout_Count - 1 );
 		(*pref)["RadarLayout"] = OptionPreferences::getRadarLayoutName( (RadarLayout)idx );
 		GlobalData::setInAllOverrides( &GlobalData::m_radarLayout, idx );
 
 		// TheSuperHackers @feature A changed HouseColorMode recolors what is already on the map.
-		idx = clamp( 0, getComboPos( comboBoxHouseColors, pref->getHouseColorMode() ), (Int)HouseColorMode_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxHouseColors, pref->getHouseColorMode() ), 0, (Int)HouseColorMode_Count - 1 );
 		(*pref)["HouseColorMode"] = HouseColorModeNames[idx];
 		if( TheGlobalData->m_houseColorMode != idx )
 		{
@@ -1492,19 +1493,19 @@ static void saveOptions()
 			rts::refreshHouseColors();
 		}
 
-		idx = clamp( 0, getComboPos( comboBoxBuildTimers, pref->getBuildTimerDisplayMode() ), (Int)BuildTimerDisplayMode_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxBuildTimers, pref->getBuildTimerDisplayMode() ), 0, (Int)BuildTimerDisplayMode_Count - 1 );
 		(*pref)["BuildTimerDisplayMode"] = BuildTimerModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_buildTimerDisplayMode, idx );
 
-		idx = clamp( 0, getComboPos( comboBoxActionLines, pref->getActionLineMode() ), (Int)ActionLineMode_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxActionLines, pref->getActionLineMode() ), 0, (Int)ActionLineMode_Count - 1 );
 		(*pref)["ActionLines"] = ActionLineModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_actionLineMode, idx );
 
-		idx = clamp( 0, getComboPos( comboBoxCastMode, pref->getCastMode() ), (Int)CastMode_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxCastMode, pref->getCastMode() ), 0, (Int)CastMode_Count - 1 );
 		(*pref)["CastMode"] = CastModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_castMode, idx );
 
-		idx = clamp( 0, getComboPos( comboBoxVoiceIndicator, pref->getVoiceIndicatorMode() ), (Int)VoiceIndicatorMode_Count - 1 );
+		idx = std::clamp( getComboPos( comboBoxVoiceIndicator, pref->getVoiceIndicatorMode() ), 0, (Int)VoiceIndicatorMode_Count - 1 );
 		(*pref)["VoiceIndicator"] = VoiceIndicatorModeNames[idx];
 		GlobalData::setInAllOverrides( &GlobalData::m_voiceIndicatorMode, idx );
 
@@ -1537,7 +1538,7 @@ static void saveOptions()
 			Int mode = TheGlobalData->m_usePathTracing ? max( savedPathTracing, 1 ) : 0;
 			if (comboBoxPathTracing)
 			{
-				mode = clamp( 0, getComboPos( comboBoxPathTracing, savedPathTracing ), (Int)ARRAY_SIZE(PathTracingModeNames) - 1 );
+				mode = std::clamp( getComboPos( comboBoxPathTracing, savedPathTracing ), 0, (Int)ARRAY_SIZE(PathTracingModeNames) - 1 );
 			}
 			(*pref)["PathTracing"] = PathTracingModeNames[mode];
 			GlobalData::setInAllOverrides( &GlobalData::m_usePathTracing, mode != 0 );
@@ -1559,7 +1560,7 @@ static void saveOptions()
 		// a hand-written layout stays until the player picks a preset
 		const AsciiString storedLayout = pref->getGridHotkeyLayout();
 		const Int storedIdx = gridLayoutIndex( storedLayout );
-		idx = clamp( 0, getComboPos( comboBoxGridHotkeyLayout, storedIdx ), (Int)ARRAY_SIZE(GridHotkeyLayouts) - 1 );
+		idx = std::clamp( getComboPos( comboBoxGridHotkeyLayout, storedIdx ), 0, (Int)ARRAY_SIZE(GridHotkeyLayouts) - 1 );
 		if (comboBoxGridHotkeyLayout && (idx != storedIdx || storedLayout.compareNoCase( GridHotkeyLayouts[storedIdx] ) == 0))
 		{
 			(*pref)["GridHotkeyLayout"] = GridHotkeyLayouts[idx];
@@ -1667,7 +1668,7 @@ static void saveOptions()
 		Real sound2DVolume = val / 100.0f;
 		Real sound3DVolume = val / 100.0f;
 		Real relative2DVolume = TheAudio->getAudioSettings()->m_relative2DVolume;
-		relative2DVolume = MIN( 1.0f, MAX( -1.0, relative2DVolume ) );
+		relative2DVolume = std::min(std::max(relative2DVolume, -1.0f), 1.0f);
 		if( relative2DVolume < 0.0f )
 		{
 			//Lower the 2D volume
@@ -1883,7 +1884,7 @@ static void saveOptions()
 	if (comboBoxInterfaceStyle && comboBoxInterfaceStyle->winGetEnabled())
 	{
 		const Int oldStyle = TheArchiveFileSystem->getInterfaceStyle();
-		Int style = clamp( 0, getComboPos( comboBoxInterfaceStyle, oldStyle ), (Int)InterfaceStyle_Count - 1 );
+		Int style = std::clamp( getComboPos( comboBoxInterfaceStyle, oldStyle ), 0, (Int)InterfaceStyle_Count - 1 );
 		if (style != oldStyle)
 		{
 			TheArchiveFileSystem->setInterfaceStyle( style );
@@ -3084,7 +3085,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	GadgetSliderSetPosition( sliderMusicVolume, REAL_TO_INT(pref->getMusicVolume()) );
 
 	//set SFX volume slider
-	Real maxVolume = MAX( pref->getSoundVolume(), pref->get3DSoundVolume() );
+	Real maxVolume = std::max(pref->get3DSoundVolume(), pref->getSoundVolume());
 	GadgetSliderSetPosition( sliderSFXVolume, REAL_TO_INT( maxVolume ) );
 
 	//set voice volume slider

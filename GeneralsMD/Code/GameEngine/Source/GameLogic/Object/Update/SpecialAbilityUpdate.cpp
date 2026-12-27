@@ -1262,7 +1262,7 @@ UnsignedInt SpecialAbilityUpdate::calcPreparationFrames() const
     return data->m_preparationFrames;
   }
 
-  Real percent = MAX( 0.0f, target->getTemplate()->getCaptureTimePercent() );
+  Real percent = std::max( target->getTemplate()->getCaptureTimePercent(), 0.0f );
   return REAL_TO_UNSIGNEDINT( data->m_preparationFrames * percent + 0.5f );
 }
 
@@ -1401,7 +1401,7 @@ Bool SpecialAbilityUpdate::continuePreparation()
         {
           Bool lastPhase = ( ((Int)m_captureFlashPhase) & 1 );// were we in a flashy phase last frame?
 
-          Real denominator = MAX(1, calcPreparationFrames());
+          Real denominator = std::max<UnsignedInt>(calcPreparationFrames(), 1);
           Real increment = 1.0f - ((Real)m_prepFrames / denominator );
 #if defined(GENONLINE)
           m_captureFlashPhase += increment / (3.0f * LOGICFRAMES_PER_BASEFRAME);

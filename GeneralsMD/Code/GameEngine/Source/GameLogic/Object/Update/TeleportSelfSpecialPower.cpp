@@ -40,6 +40,8 @@
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/TeleportSelfSpecialPower.h"
 
+#include <Utility/algorithm_adapter.h>
+
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
 TeleportSelfSpecialPowerModuleData::TeleportSelfSpecialPowerModuleData( void )
@@ -284,7 +286,7 @@ Real TeleportSelfSpecialPower::getRecoverOpacity( UnsignedInt now ) const
 	if( data->m_recoverDurationFrames > 0 )
 	{
 		UnsignedInt startFrame = m_recoverUntilFrame - data->m_recoverDurationFrames;
-		progress = clamp( 0.0f, INT_TO_REAL( now - startFrame ) / INT_TO_REAL( data->m_recoverDurationFrames ), 1.0f );
+		progress = std::clamp( INT_TO_REAL( now - startFrame ) / INT_TO_REAL( data->m_recoverDurationFrames ), 0.0f, 1.0f );
 	}
 
 	return WWMath::Lerp( data->m_opacityStart, data->m_opacityEnd, progress );

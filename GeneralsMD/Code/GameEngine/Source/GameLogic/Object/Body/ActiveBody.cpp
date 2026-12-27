@@ -1461,7 +1461,7 @@ void ActiveBody::internalAddSubdualDamage( Real delta )
 #else
 	// TheSuperHackers @bugfix Stubbjax 25/01/2026 Subdual damage can no longer go negative, which
 	// stops weak subdual damage + rapid healing from negatively stacking subdual damage over time.
-	m_currentSubdualDamage = clamp(0.0f, m_currentSubdualDamage, cap);
+	m_currentSubdualDamage = clampLowFirst(m_currentSubdualDamage, 0.0f, cap);
 #endif
 }
 
@@ -1572,7 +1572,7 @@ void ActiveBody::onSubdualChronoChange( Bool isNowSubdued )
 void ActiveBody::internalAddJammingDamage( Real delta )
 {
 	m_currentJammingDamage += delta;
-	m_currentJammingDamage = clamp(0.0f, m_currentJammingDamage, m_jammingDamageCap.evaluate(m_maxHealth));
+	m_currentJammingDamage = clampLowFirst(m_currentJammingDamage, 0.0f, m_jammingDamageCap.evaluate(m_maxHealth));
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -1669,7 +1669,7 @@ Bool ActiveBody::hasAnyJammingDamage() const
 void ActiveBody::internalAddFrozenDamage( Real delta )
 {
 	m_currentFrozenDamage += delta;
-	m_currentFrozenDamage = clamp(0.0f, m_currentFrozenDamage, m_frozenDamageCap.evaluate(m_maxHealth));
+	m_currentFrozenDamage = clampLowFirst(m_currentFrozenDamage, 0.0f, m_frozenDamageCap.evaluate(m_maxHealth));
 }
 
 //-------------------------------------------------------------------------------------------------

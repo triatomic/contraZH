@@ -303,6 +303,7 @@ GameEngine::GameEngine()
 	m_logicFramesStepped = 0;
 	m_logicDecoupled = FALSE;
 #endif
+	m_exitCode = 0;
 	m_quitting = FALSE;
 	m_isActive = FALSE;
 }
@@ -580,9 +581,11 @@ void GameEngine::init()
 			}
 		}
 
-		setStartupStage("Mount mod archives");
+#if defined(GENONLINE)
+		setStartupStage("Mount data packs");
 		TheArchiveFileSystem->loadMods();
 
+#endif
 		// doesn't require resets so just create a single instance here.
 		setStartupStage("Game LOD manager and TGA to DDS update");
 		TheGameLODManager = MSGNEW("GameEngineSubsystem") GameLODManager;
@@ -1097,7 +1100,7 @@ Bool GameEngine::canUpdateRegularGameLogic(UnsignedInt logicTimeQueryFlags)
 			step = true;
 		}
 
-		m_logicFrameProgress = clamp(0.0f, m_logicTimeAccumulator / targetFrameTime, 1.0f);
+		m_logicFrameProgress = std::clamp(m_logicTimeAccumulator / targetFrameTime, 0.0f, 1.0f);
 		return step;
 	}
 }
@@ -1145,7 +1148,7 @@ Bool GameEngine::canUpdateGameLogicFromBacklog()
 				// The drawn frame blends towards the last frame the catch-up runs.
 				if (m_logicDecoupled)
 				{
-					m_logicFrameProgress = clamp(0.0f, m_logicTimeAccumulator / targetFrameTime, 1.0f);
+					m_logicFrameProgress = std::clamp(m_logicTimeAccumulator / targetFrameTime, 0.0f, 1.0f);
 				}
 			}
 		}

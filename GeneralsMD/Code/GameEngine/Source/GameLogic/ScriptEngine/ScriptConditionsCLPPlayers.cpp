@@ -45,6 +45,8 @@
 #include <float.h>
 #include <vector>
 
+#include <Utility/algorithm_adapter.h>
+
 typedef std::vector<const ThingTemplate *> ClpTemplateList;
 
 static const Real CLP_MAP_CONTROL_GRID = 200.0f;
@@ -391,8 +393,8 @@ static void clpInitControlGrid(ClpControlGrid &grid)
 	TheTerrainLogic->getExtent(&extent);
 	grid.loX = extent.lo.x;
 	grid.loY = extent.lo.y;
-	grid.cols = MAX(0, (Int)ceilf((extent.hi.x - extent.lo.x) / CLP_MAP_CONTROL_GRID));
-	grid.rows = MAX(0, (Int)ceilf((extent.hi.y - extent.lo.y) / CLP_MAP_CONTROL_GRID));
+	grid.cols = std::max((Int)ceilf((extent.hi.x - extent.lo.x) / CLP_MAP_CONTROL_GRID), 0);
+	grid.rows = std::max((Int)ceilf((extent.hi.y - extent.lo.y) / CLP_MAP_CONTROL_GRID), 0);
 	grid.marks.assign(grid.cols * grid.rows, FALSE);
 }
 
@@ -410,10 +412,10 @@ static void clpMarkControl(Object *obj, void *userData)
 	}
 	const Coord3D *pos = obj->getPosition();
 	const Real radius = CLP_MAP_CONTROL_RADIUS;
-	Int minCol = MAX(0, (Int)ceilf((pos->x - radius - grid->loX) / CLP_MAP_CONTROL_GRID));
-	Int maxCol = MIN(grid->cols - 1, (Int)floorf((pos->x + radius - grid->loX) / CLP_MAP_CONTROL_GRID));
-	Int minRow = MAX(0, (Int)ceilf((pos->y - radius - grid->loY) / CLP_MAP_CONTROL_GRID));
-	Int maxRow = MIN(grid->rows - 1, (Int)floorf((pos->y + radius - grid->loY) / CLP_MAP_CONTROL_GRID));
+	Int minCol = std::max((Int)ceilf((pos->x - radius - grid->loX) / CLP_MAP_CONTROL_GRID), 0);
+	Int maxCol = std::min((Int)floorf((pos->x + radius - grid->loX) / CLP_MAP_CONTROL_GRID), grid->cols - 1);
+	Int minRow = std::max((Int)ceilf((pos->y - radius - grid->loY) / CLP_MAP_CONTROL_GRID), 0);
+	Int maxRow = std::min((Int)floorf((pos->y + radius - grid->loY) / CLP_MAP_CONTROL_GRID), grid->rows - 1);
 	for (Int col = minCol; col <= maxCol; ++col)
 	{
 		Real dx = grid->loX + col * CLP_MAP_CONTROL_GRID - pos->x;

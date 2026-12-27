@@ -436,7 +436,7 @@ Bool W3DFluidPools::add(ParticleSystem &system, TextureClass *texture)
 		Real share = min(brightness / peak, 1.0f);
 		if (usesAlpha)
 		{
-			share *= clamp(0.0f, p->getAlpha(), 1.0f);
+			share *= std::clamp(p->getAlpha(), 0.0f, 1.0f);
 		}
 		if (share < 0.004f)
 		{
@@ -494,7 +494,7 @@ Bool W3DFluidPools::add(ParticleSystem &system, TextureClass *texture)
 		for (Int i = 0; i < count; i++)
 		{
 			const Real total = max(stacked[i], 0.001f);
-			const Real gain = clamp(1.0f, total / sqrtf(max(squares[i], 0.000001f)), MAX_SPECK_GAIN);
+			const Real gain = std::clamp(total / sqrtf(max(squares[i], 0.000001f)), 1.0f, MAX_SPECK_GAIN);
 			Vector4 &color = m_particles[first + i].color;
 			color.Set(color.X * gain, color.Y * gain, color.Z * gain, color.W * min(total / FULL_SHARE, 1.0f) / total);
 		}
@@ -822,10 +822,10 @@ void W3DFluidPools::bindSurface()
 	constants[4].Set(w.m[3][0], w.m[3][1], w.m[3][2], (Real)Clock_Seconds());
 	constants[5].Set(sun.X, sun.Y, sun.Z, m_drawGroup->radiation ? 1.0f : 0.0f);
 	constants[6].Set(min(ambient.red + diffuse.red, 1.0f), min(ambient.green + diffuse.green, 1.0f), min(ambient.blue + diffuse.blue, 1.0f), 0.0f);
-	constants[7].Set(clamp(0.0f, tuning.level, 1.0f), clamp(0.0f, tuning.murkiness, 1.0f), Flow_Rate(tuning), max(tuning.ripples, 0.0f));
+	constants[7].Set(std::clamp(tuning.level, 0.0f, 1.0f), std::clamp(tuning.murkiness, 0.0f, 1.0f), Flow_Rate(tuning), max(tuning.ripples, 0.0f));
 	constants[8].Set(max(tuning.bubbling, 0.0f), max(tuning.foam, 0.0f), max(tuning.gloss, 0.0f), max(tuning.light, 0.0f));
 	constants[9] = shroudMap;
-	constants[10].Set(clamp(0.0f, tuning.particle, 1.0f), 0.0f, 0.0f, 0.0f);
+	constants[10].Set(std::clamp(tuning.particle, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f);
 	Renderer::Set_Pixel_Shader_Constant(0, constants, 11);
 
 	Bind_Stage(0, m_field, RenderTextureAddress_Clamp, RenderTextureFilter_None);

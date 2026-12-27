@@ -160,6 +160,28 @@ int ReplaySimulation::simulateReplaysInThisProcess(const std::vector<AsciiString
 	return numErrors != 0 ? 1 : 0;
 }
 
+// Repeats the option for each path, as in -mod "A" -mod "B".
+static UnicodeString getPathArgs(const WideChar *option, const std::vector<AsciiString> &paths)
+{
+	UnicodeString args;
+	for (std::vector<AsciiString>::const_iterator it = paths.begin(); it != paths.end(); ++it)
+	{
+		const UnicodeString path = ansiPathToWide(*it);
+		args.concat(L" ");
+		args.concat(option);
+		args.concat(L" \"");
+		args.concat(path);
+		// A folder ends with a separator. Backslashes before the closing quote must be doubled, or they escape it.
+		for (int i = path.getLength() - 1; i >= 0 && path.getCharAt(i) == L'\\'; --i)
+		{
+			args.concat(L'\\');
+		}
+
+		args.concat(L'"');
+	}
+	return args;
+}
+
 int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiString> &filenames, int maxProcesses)
 {
 	DWORD totalStartTimeMillis = GetTickCount();
@@ -167,22 +189,9 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 	WideChar exePath[1024];
 	GetModuleFileNameW(nullptr, exePath, ARRAY_SIZE(exePath));
 
-	// Pass the -dataDir folders, so that the workers load the same archives.
-	UnicodeString dataDirArgs;
-	const std::vector<AsciiString>& dataDirs = TheGlobalData->m_dataDirs;
-	for (std::vector<AsciiString>::const_iterator it = dataDirs.begin(); it != dataDirs.end(); ++it)
-	{
-		const UnicodeString dataDir = ansiPathToWide(*it);
-		dataDirArgs.concat(L" -dataDir \"");
-		dataDirArgs.concat(dataDir);
-		// The folder ends with a separator. Backslashes before the closing quote must be doubled, or they escape it.
-		for (int i = dataDir.getLength() - 1; i >= 0 && dataDir.getCharAt(i) == L'\\'; --i)
-		{
-			dataDirArgs.concat(L'\\');
-		}
-
-		dataDirArgs.concat(L'"');
-	}
+	// Pass the mods and the -dataDir folders, so that the workers load the same archives.
+	UnicodeString archiveArgs = getPathArgs(L"-mod", TheGlobalData->m_modPaths);
+	archiveArgs.concat(getPathArgs(L"-dataDir", TheGlobalData->m_dataDirs));
 
 	std::vector<WorkerProcess> processes;
 	int filenamePositionStarted = 0;
@@ -245,7 +254,7 @@ int ReplaySimulation::simulateReplaysInWorkerProcesses(const std::vector<AsciiSt
 				command.concat(L"\"");
 			}
 #endif
-			command.concat(dataDirArgs);
+			command.concat(archiveArgs);
 
 			processes.push_back(WorkerProcess());
 			processes.back().startProcess(command);

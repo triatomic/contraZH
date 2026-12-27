@@ -53,11 +53,14 @@ public:
 	virtual void closeArchiveFile(const Char *filename) override;
 	virtual void closeAllFiles() override;															///< Close all files associated with ArchiveFiles
 
-	virtual Bool loadArchiveFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool overwrite = FALSE) override;
+	virtual Bool loadArchiveFilesFromDirectory(AsciiString dir, AsciiString fileMask, Bool isMod = FALSE) override;
 
+#if defined(GENONLINE)
 	virtual void loadMods() override;
-protected:
+#endif
 
 private:
+	Bool loadArchiveFile(const AsciiString& filename);	///< mounts one -mod archive
+
 	const Bool m_mapArchives;
 };

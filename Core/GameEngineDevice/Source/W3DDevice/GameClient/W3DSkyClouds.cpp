@@ -43,6 +43,8 @@
 #include <math.h>
 #include <vector>
 
+#include <Utility/algorithm_adapter.h>
+
 W3DSkyClouds *TheW3DSkyClouds = nullptr;
 
 // CONTRA_SKYCLOUDS bisects faults: 0 keeps the legacy cloud texture, 1 draws the HQ sky's.
@@ -400,7 +402,7 @@ void W3DSkyClouds::update(RenderInfoClass &rinfo, BaseHeightMapRenderObjClass &t
 	constants[7].Set(SHAPE_A_WEIGHT * toDeviations, SHAPE_B_WEIGHT * toDeviations, detail * toDeviations,
 		-0.5f * (SHAPE_A_WEIGHT + SHAPE_B_WEIGHT + detail) * toDeviations - Coverage_Threshold(TheGlobalData->m_skyCloudCoverage));
 
-	const Real light = 1.0f - clamp(0.0f, TheGlobalData->m_skyCloudShadowStrength, 1.0f);
+	const Real light = 1.0f - std::clamp(TheGlobalData->m_skyCloudShadowStrength, 0.0f, 1.0f);
 	const RGBColor &tint = TheGlobalData->m_skyCloudShadowTint;
 	constants[8].Set(tint.red * light, tint.green * light, tint.blue * light, 1.0f);
 

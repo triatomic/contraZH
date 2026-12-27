@@ -61,7 +61,6 @@
 
 #include <Utility/algorithm_adapter.h>
 
-
 //------------------------------------------------------------------------------ Performance Timers
 //#include "Common/PerfMetrics.h"
 //#include "Common/PerfTimer.h"
@@ -71,6 +70,16 @@
 
 // the singleton
 ParticleSystemManager *TheParticleSystemManager = nullptr;
+
+static const LookupListRec GroundAlignmentLookup[] =
+{
+	{ "Billboard",	ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD },
+	{ "Flat",				ParticleSystemInfo::PARTICLE_ALIGNMENT_XYPLANAR },
+	{ "Conforming",	ParticleSystemInfo::PARTICLE_ALIGNMENT_CONFORMING },
+	{ "No",					ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD }, // TheSuperHackers @info Legacy value
+	{ "Yes",				ParticleSystemInfo::PARTICLE_ALIGNMENT_XYPLANAR }, // TheSuperHackers @info Legacy value
+	{ nullptr, 0 }
+};
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////////////////////
@@ -599,7 +608,7 @@ void Particle::draw(Real timeScale)
 	if (m_system->getShaderType() != ParticleSystemInfo::ADDITIVE)
 	{
 		m_alpha += m_alphaRate * timeScale;
-		m_alpha = clamp(0.0f, m_alpha, 1.0f);
+		m_alpha = std::clamp(m_alpha, 0.0f, 1.0f);
 	}
 
 	//
@@ -610,9 +619,9 @@ void Particle::draw(Real timeScale)
 	/// @todo Rethink this - at least its name
 	m_color += m_colorScale * timeScale;
 
-	m_color.red = clamp(0.0f, m_color.red, 1.0f);
-	m_color.green = clamp(0.0f, m_color.green, 1.0f);
-	m_color.blue = clamp(0.0f, m_color.blue, 1.0f);
+	m_color.red = std::clamp(m_color.red, 0.0f, 1.0f);
+	m_color.green = std::clamp(m_color.green, 0.0f, 1.0f);
+	m_color.blue = std::clamp(m_color.blue, 0.0f, 1.0f);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -3448,7 +3457,8 @@ const FieldParse ParticleSystemTemplate::m_fieldParseTable[] =
 	{ "VolCylinderLength",			INI::parseReal,																nullptr,		offsetof( ParticleSystemTemplate, m_emissionVolume.cylinder.length ) },
 
 	{ "IsHollow",								INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmissionVolumeHollow ) },
-	{ "IsGroundAligned",				INI::parseIndexList,		GroundAlignmentTypeNames,		offsetof( ParticleSystemTemplate, m_particleAlignment ) },
+	{ "GroundAlignment",				INI::parseLookupList,		GroundAlignmentLookup,			offsetof( ParticleSystemTemplate, m_particleAlignment ) },
+	{ "IsGroundAligned",				INI::parseLookupList,		GroundAlignmentLookup,			offsetof( ParticleSystemTemplate, m_particleAlignment ) }, // TheSuperHackers @info Legacy name
 	{ "ConformToTerrain",					INI::parseBool,																			nullptr,		offsetof( ParticleSystemTemplate, m_conformToTerrain ) },
 	{ "IsEmitAboveGroundOnly",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isEmitAboveGroundOnly) },
 	{ "IsParticleUpTowardsEmitter",	INI::parseBool,																nullptr,		offsetof( ParticleSystemTemplate, m_isParticleUpTowardsEmitter) },

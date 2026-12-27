@@ -92,6 +92,19 @@ Int GameMain()
 #endif
 	}
 
+	// The code a headless run returns says nothing about the command line save.
+	if (exitcode == 0)
+	{
+		exitcode = TheGameEngine->getExitCode();
+	}
+#if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
+	if (TheGlobalData->m_saveAtFrame > 0)
+	{
+		DEBUG_LOG(("Command line save at frame %d did not happen", TheGlobalData->m_saveAtFrame));
+		exitcode = 1;
+	}
+#endif
+
 	// since execute() returned, we are exiting the game
 	delete TheFramePacer;
 	TheFramePacer = nullptr;

@@ -81,6 +81,8 @@ static HMODULE st_DebugDLL;
 #include "Common/MapObject.h"
 #include "WW3D2/assetmgr.h"
 
+#include <Utility/algorithm_adapter.h>
+
 static void _addUpdatedParticleSystem( AsciiString particleSystemName );
 static void _appendAllParticleSystems();
 static void _appendAllThingTemplates();
@@ -563,14 +565,6 @@ void ScriptEngine::init()
 
 #ifdef DO_VTUNE_STUFF
 	_initVTune();
-#endif
-
-#ifdef SPECIAL_SCRIPT_PROFILING
-#ifdef DEBUG_LOGGING
-	m_numFrames=0;
-	m_totalUpdateTime=0;
-	m_maxUpdateTime=0;
-#endif
 #endif
 
 	if (TheScriptActions) {
@@ -5803,58 +5797,6 @@ void ScriptEngine::reset()
 	m_objectsShouldReceiveDifficultyBonus = TRUE;
 	m_ChooseVictimAlwaysUsesNormal = false;
 
-#ifdef SPECIAL_SCRIPT_PROFILING
-#ifdef DEBUG_LOGGING
-	if (m_numFrames > 1) {
-		DEBUG_LOG_RAW(("\n"));
-		DEBUG_LOG(("***SCRIPT ENGINE STATS %.0f frames:", m_numFrames));
-		DEBUG_LOG(("Avg time to update %.3f milliseconds", 1000*m_totalUpdateTime/m_numFrames));
-		DEBUG_LOG(("  Max time to update %.3f milliseconds.", m_maxUpdateTime*1000));
-	}
-	m_numFrames=0;
-	m_totalUpdateTime=0;
-	m_maxUpdateTime=0;
-
-	Int numToDump;
-	if (TheSidesList) {
-		for (numToDump=0; numToDump<10; numToDump++) {
-			Real maxTime = 0;
-			Script *maxScript = nullptr;
-			/* Run through scripts & set condition team names. */
-			for (i=0; i<TheSidesList->getNumSides(); i++) {
-				ScriptList *pSL = TheSidesList->getSideInfo(i)->getScriptList();
-				if (!pSL) continue;
-				if (pSL == nullptr) continue;
-				Script *pScr;
-				for (pScr = pSL->getScript(); pScr; pScr=pScr->getNext()) {
-					if (pScr->getConditionTime()>maxTime) {
-						maxTime = pScr->getConditionTime();
-						maxScript = pScr;
-					}
-				}
-				ScriptGroup *pGroup;
-				for (pGroup = pSL->getScriptGroup(); pGroup; pGroup=pGroup->getNext()) {
-					for (pScr = pGroup->getScript(); pScr; pScr=pScr->getNext()) {
-						if (pScr->getConditionTime()>maxTime) {
-							maxTime = pScr->getConditionTime();
-							maxScript = pScr;
-						}
-					}
-				}
-			}
-			if (maxScript) {
-				DEBUG_LOG(("   SCRIPT %s total time %f seconds,\n        evaluated %d times, avg execution %2.3f msec (Goal less than 0.05)",
-					maxScript->getName().str(),
-					maxScript->getConditionTime(), maxScript->getConditionCount(), 1000*maxScript->getConditionTime()/maxScript->getConditionCount()) );
-				maxScript->addToConditionTime(-2*maxTime); // reset to negative.
-			}
-
-		}
-		DEBUG_LOG(("***"));
-	}
-#endif
-#endif
-
 	_updateCurrentParticleCap();
 
 	// delete and clear all sequential scripts.
@@ -5933,13 +5875,6 @@ void ScriptEngine::newMap()
 	}
 	m_endGameTimer = -1;
 	m_closeWindowTimer = -1;
-#ifdef SPECIAL_SCRIPT_PROFILING
-#ifdef DEBUG_LOGGING
-	m_numFrames=0;
-	m_totalUpdateTime=0;
-	m_maxUpdateTime=0;
-#endif
-#endif
 
 	m_completedVideo.clear();
 	m_testingSpeech.clear();
@@ -5997,24 +5932,6 @@ DECLARE_PERF_TIMER(ScriptEngine)
 void ScriptEngine::update()
 {
 	USE_PERF_TIMER(ScriptEngine)
-#ifdef SPECIAL_SCRIPT_PROFILING
-#ifdef DEBUG_LOGGING
-	__int64 startTime64;
-	double timeToUpdate=0.0f;
-	__int64 endTime64,freq64;
-	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);//LORENZEN'S NOTE_TO_SELF: USE THIS
-	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);//LORENZEN'S NOTE_TO_SELF: USE THIS
-/* dump out the named objects table.  For extremely intense debug only.  jba. :P
-	for (VecNamedRequestsIt it = m_namedObjects.begin(); it != m_namedObjects.end(); ++it) {
-		AsciiString name = it->first;
-		Object * obj = it->second;
-		if (obj && obj->getAIUpdateInterface())
-			DEBUG_LOG(("%s=%x('%s'), isDead%d", name.str(), obj, obj->getName().str(), obj->getAIUpdateInterface()->isDead()));
-	}
-	DEBUG_LOG(("\n"));
-*/
-#endif
-#endif
 #if defined(GENONLINE)
 	const bool isBaseFrame = TheGameLogic->IsBaseFrame();
 #endif
@@ -6135,79 +6052,10 @@ void ScriptEngine::update()
 	}
 #endif
 
-#ifdef SPECIAL_SCRIPT_PROFILING
-#ifdef DEBUG_LOGGING
-	QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);//LORENZEN'S NOTE_TO_SELF: USE THIS
-	timeToUpdate = ((double)(endTime64-startTime64) / (double)(freq64));//LORENZEN'S NOTE_TO_SELF: USE THIS
-	m_numFrames++;
-	m_totalUpdateTime+=timeToUpdate;
-	if (timeToUpdate > m_maxUpdateTime) m_maxUpdateTime = timeToUpdate;
-	m_curUpdateTime = timeToUpdate;
-#endif
-#endif
-
 #ifdef DO_VTUNE_STUFF
 	_updateVTune();
 #endif
 
-}
-
-//-------------------------------------------------------------------------------------------------
-/** getStats */
-//-------------------------------------------------------------------------------------------------
-AsciiString ScriptEngine::getStats(Real *curTimePtr, Real *script1Time, Real *script2Time)
-{
-	*curTimePtr = 0;
-	*script1Time = 0;
-	*script2Time = 0;
-	AsciiString msg = "Script Engine Profiling disabled.";
-#ifdef SPECIAL_SCRIPT_PROFILING
-#ifdef DEBUG_LOGGING
-	msg = "#1-";
-	*curTimePtr = (Real)m_curUpdateTime;
-	Int numToDump;
-	Int i;
-	if (TheSidesList) {
-		for (numToDump=0; numToDump<2; numToDump++) {
-			Real maxTime = 0;
-			Script *maxScript = nullptr;
-			/* Run through scripts & set condition team names. */
-			for (i=0; i<TheSidesList->getNumSides(); i++) {
-				ScriptList *pSL = TheSidesList->getSideInfo(i)->getScriptList();
-				if (!pSL) continue;
-				if (pSL == nullptr) continue;
-				Script *pScr;
-				for (pScr = pSL->getScript(); pScr; pScr=pScr->getNext()) {
-					if (pScr->getCurTime()>maxTime) {
-						maxTime = pScr->getCurTime();
-						maxScript = pScr;
-					}
-				}
-				ScriptGroup *pGroup;
-				for (pGroup = pSL->getScriptGroup(); pGroup; pGroup=pGroup->getNext()) {
-					for (pScr = pGroup->getScript(); pScr; pScr=pScr->getNext()) {
-						if (pScr->getCurTime()>maxTime) {
-							maxTime = pScr->getCurTime();
-							maxScript = pScr;
-						}
-					}
-				}
-			}
-			if (maxScript) {
-				if (numToDump == 0) {
-					*script1Time = maxTime;
-				}	else {
-					*script2Time = maxTime;
-					msg.concat(", #2-");
-				}
-				msg.concat(maxScript->getName());
-				maxScript->setCurTime(0); // reset to 0.
-			}
-		}
-	}
-#endif
-#endif
-	return msg;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -7063,7 +6911,7 @@ void ScriptEngine::refreshBreeze()
 	m_breezeInfo.m_directionVec.y = Cos(m_breezeInfo.m_direction);
 	m_breezeInfo.m_intensity = TheGlobalData->m_treeSwayAngle;
 	m_breezeInfo.m_lean = TheGlobalData->m_treeSwayLean;
-	m_breezeInfo.m_breezePeriod = (Short)clamp<UnsignedInt>(1, TheGlobalData->m_treeSwayTime, 32767);
+	m_breezeInfo.m_breezePeriod = (Short)std::clamp<UnsignedInt>(TheGlobalData->m_treeSwayTime, 1, 32767);
 	m_breezeInfo.m_randomness = TheGlobalData->m_treeSwayRandomness;
 }
 
@@ -7605,7 +7453,6 @@ void ScriptEngine::checkConditionsForTeamNames(Script *pScript)
 void ScriptEngine::executeScript( Script *pScript )
 {
 
-	pScript->setCurTime(0);
 	// If script is not active, return.
 	if (!pScript->isActive()) {
 		return;
@@ -7629,15 +7476,6 @@ void ScriptEngine::executeScript( Script *pScript )
 	if (delaySeconds>0) {
 		pScript->setFrameToEvaluate(TheGameLogic->getFrame()+delaySeconds*LOGICFRAMES_PER_SECOND);
 	}
-#ifdef DEBUG_LOGGING
-#ifdef SPECIAL_SCRIPT_PROFILING
-	__int64 startTime64;
-	Real timeToEvaluate=0.0f;
-	__int64 endTime64,freq64;
-	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
-	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-#endif
-#endif
 
 	Team *pSavConditionTeam = m_conditionTeam;
 	TeamPrototype *pProto = nullptr;
@@ -7697,13 +7535,6 @@ void ScriptEngine::executeScript( Script *pScript )
 			}
 		}
 	}
-#ifdef DEBUG_LOGGING
-#ifdef SPECIAL_SCRIPT_PROFILING
-	QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
-	timeToEvaluate = ((Real)(endTime64-startTime64) / (Real)(freq64));
-	pScript->setCurTime(timeToEvaluate);
-#endif
-#endif
 
 	m_conditionTeam = pSavConditionTeam;
 }
@@ -8251,16 +8082,6 @@ Bool ScriptEngine::evaluateConditions( Script *pScript, Team *thisTeam, Player *
 	OrCondition *pConditionHead = pScript->getOrCondition();
 	Bool testValue = false;
 
-#ifdef DEBUG_LOGGING
-#define COLLECT_CONDITION_EVAL_TIMES
-#endif
-#ifdef COLLECT_CONDITION_EVAL_TIMES
-	__int64 startTime64;
-	Real timeToEvaluate=0.0f;
-	__int64 endTime64,freq64;
-	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
-	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
-#endif
 	OrCondition *pCurCondition;
 	for (pCurCondition = pConditionHead; pCurCondition; pCurCondition = pCurCondition->getNextOrCondition()) {
 		Condition *pCondition = pCurCondition->getFirstAndCondition();
@@ -8279,12 +8100,6 @@ Bool ScriptEngine::evaluateConditions( Script *pScript, Team *thisTeam, Player *
 			break;
 		}
 	}
-#ifdef COLLECT_CONDITION_EVAL_TIMES
-	QueryPerformanceCounter((LARGE_INTEGER *)&endTime64);
-	timeToEvaluate = ((Real)(endTime64-startTime64) / (Real)(freq64));
-	pScript->incrementConditionCount();
-	pScript->addToConditionTime(timeToEvaluate);
-#endif
 
 	return testValue; // If none of the or's fired, then it is false.
 }
@@ -10524,7 +10339,11 @@ static const std::string F_VOLSPHERERAD	=	"VolSphereRadius";
 static const std::string F_VOLCYLRAD =		"VolCylinderRadius";
 static const std::string F_VOLCYLLEN =		"VolCylinderLength";
 static const std::string F_ISHOLLOW =			"IsHollow";
+#if RETAIL_COMPATIBLE_DATA
 static const std::string F_PARTICLEALIGNMENT =		"IsGroundAligned";
+#else
+static const std::string F_PARTICLEALIGNMENT =		"GroundAlignment";
+#endif
 static const std::string F_ISEMITABOVEGROUNDONLY
 																			=		"IsEmitAboveGroundOnly";
 static const std::string F_ISPARTICLEUPTOWARDSEMITTER
@@ -10826,7 +10645,11 @@ void _writeSingleParticleSystem( File *out, ParticleSystemTemplate *templ )
 	}
 
 	thisEntry.append(SEP_HEAD).append(F_ISHOLLOW).append(EQ_WITH_SPACES).append((templ->m_isEmissionVolumeHollow ? STR_TRUE : STR_FALSE)).append(SEP_EOL);
+#if RETAIL_COMPATIBLE_DATA
+	thisEntry.append(SEP_HEAD).append(F_PARTICLEALIGNMENT).append(EQ_WITH_SPACES).append((templ->m_particleAlignment == ParticleSystemInfo::PARTICLE_ALIGNMENT_CONFORMING ? std::string("Conforming") : (templ->m_particleAlignment != ParticleSystemInfo::PARTICLE_ALIGNMENT_BILLBOARD ? STR_TRUE : STR_FALSE))).append(SEP_EOL);
+#else
 	thisEntry.append(SEP_HEAD).append(F_PARTICLEALIGNMENT).append(EQ_WITH_SPACES).append(GroundAlignmentTypeNames[templ->m_particleAlignment]).append(SEP_EOL);
+#endif
 	thisEntry.append(SEP_HEAD).append(F_ISEMITABOVEGROUNDONLY).append(EQ_WITH_SPACES).append((templ->m_isEmitAboveGroundOnly ? STR_TRUE : STR_FALSE)).append(SEP_EOL);
 	thisEntry.append(SEP_HEAD).append(F_ISPARTICLEUPTOWARDSEMITTER).append(EQ_WITH_SPACES).append((templ->m_isParticleUpTowardsEmitter ? STR_TRUE : STR_FALSE)).append(SEP_EOL);
 

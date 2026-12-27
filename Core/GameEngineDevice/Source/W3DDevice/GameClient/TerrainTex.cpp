@@ -59,6 +59,8 @@
 #include "WW3D2/Renderer.h"
 #include "WW3D2/formconv.h"
 
+#include <Utility/algorithm_adapter.h>
+
 /******************************************************************************
 						TerrainTextureClass
 ******************************************************************************/
@@ -737,7 +739,7 @@ Bool TerrainHeightTextureClass::update(WorldHeightMap *htMap)
 			UnsignedByte *row = bits + (origin.y+j)*pitch + origin.x;
 			for (Int i=0; i<side; i++)
 			{
-				row[i] = (UnsignedByte)(clamp(0.0f, heights[j*side + i], 1.0f)*255.0f + 0.5f);
+				row[i] = (UnsignedByte)(std::clamp(heights[j*side + i], 0.0f, 1.0f)*255.0f + 0.5f);
 			}
 		}
 

@@ -914,8 +914,6 @@ m_easy(true),
 m_normal(true),
 m_hard(true),
 m_delayEvaluationSeconds(0),
-m_conditionTime(0),
-m_conditionExecutedCount(0),
 m_frameToEvaluateAt(0),
 m_isSubroutine(false),
 m_hasWarnings(false),
@@ -926,8 +924,7 @@ m_condition(NULL),
 m_action(NULL),
 //Added By Sadullah Nader
 //Initializations inserted
-m_actionFalse(NULL),
-m_curTime(0.0f)
+m_actionFalse(NULL)
 {
 }
 

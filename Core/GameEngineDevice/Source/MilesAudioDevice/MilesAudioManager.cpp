@@ -711,7 +711,6 @@ void MilesAudioManager::playAudioEvent( AudioRequest* req )
 					setDisallowSpeech(TRUE);
 	 			}
 				AIL_set_stream_volume_pan(stream, getEffectiveVolume(event), 0.5f);
-#if defined(GENONLINE)
 				prepareStream(event, stream);
 				// TheSuperHackers @bugfix Register the sound before starting it so the completion callback finds it.
 				{
@@ -719,12 +718,6 @@ void MilesAudioManager::playAudioEvent( AudioRequest* req )
 					m_playingStreams.push_back(newPlaying);
 				}
 				AIL_start_stream(stream);
-#else
-				playStream(event, stream);
-
-				CriticalSectionClass::LockClass lock(m_playingStreamsCS);
-				m_playingStreams.push_back(newPlaying);
-#endif
 				newPlaying = nullptr;
 			}
 			break;
@@ -785,11 +778,7 @@ void MilesAudioManager::playAudioEvent( AudioRequest* req )
 				newPlaying->m_type = PAT_3DSample;
 
 				if (sample3D) {
-#if defined(GENONLINE)
 					newPlaying->m_file = prepareSample3D(event, sample3D);
-#else
-					newPlaying->m_file = playSample3D(event, sample3D);
-#endif
 				}
 
 				if( !newPlaying->m_file )
@@ -800,17 +789,12 @@ void MilesAudioManager::playAudioEvent( AudioRequest* req )
 				}
 				else
 				{
-#if defined(GENONLINE)
 					{
 						CriticalSectionClass::LockClass lock(m_playing3DSoundsCS);
 						m_playing3DSounds.push_back(newPlaying);
 					}
-			// Start playback
+					// Start playback
 					AIL_start_3D_sample(sample3D);
-#else
-					CriticalSectionClass::LockClass lock(m_playing3DSoundsCS);
-					m_playing3DSounds.push_back(newPlaying);
-#endif
 					newPlaying = nullptr;
 					#ifdef INTENSIVE_AUDIO_DEBUG
 						DEBUG_LOG((" Playing."));
@@ -864,11 +848,7 @@ void MilesAudioManager::playAudioEvent( AudioRequest* req )
 				newPlaying->m_type = PAT_Sample;
 
 				if (sample) {
-#if defined(GENONLINE)
 					newPlaying->m_file = prepareSample(event, sample);
-#else
-					newPlaying->m_file = playSample(event, sample);
-#endif
 				}
 
 				if (!newPlaying->m_file) {
@@ -876,17 +856,12 @@ void MilesAudioManager::playAudioEvent( AudioRequest* req )
 						DEBUG_LOG((" Killed (no handles available)"));
 					#endif
 				} else {
-#if defined(GENONLINE)
 					{
 						CriticalSectionClass::LockClass lock(m_playingSoundsCS);
 						m_playingSounds.push_back(newPlaying);
 					}
-		// Start playback
+					// Start playback
 					AIL_start_sample(sample);
-#else
-					CriticalSectionClass::LockClass lock(m_playingSoundsCS);
-					m_playingSounds.push_back(newPlaying);
-#endif
 					newPlaying = nullptr;
 					#ifdef INTENSIVE_AUDIO_DEBUG
 						DEBUG_LOG((" Playing."));
@@ -944,11 +919,7 @@ void MilesAudioManager::handleLoopStopEarly(PlayingAudio* audio) {
 			AIL_stop_3D_sample(audio->m_3DSample);
 			closeFile(audio->m_file);	// close it so as not to leak it.
 
-#if defined(GENONLINE)
 			playSample3D(audio);
-#else
-			audio->m_file = playSample3D(audio->m_audioEventRTS.Peek(), audio->m_3DSample);
-#endif
 
 			// If we have a file, the decay portion is now playing on the same handle; leave the audio
 			// PAT_3DSample/PS_Playing and let its normal EOS completion clean it up.
@@ -1710,17 +1681,10 @@ void MilesAudioManager::notifyOfAudioCompletion( UnsignedInt handle, UnsignedInt
 	{
 		if (playing->m_audioEventRTS->getNextPlayPortion() != PP_Done) {
 			closeFile(playing->m_file);	// close it so as not to leak it.
-#if !defined(GENONLINE)
-			playing->m_file = playSample(playing->m_audioEventRTS.Peek(), playing->m_sample);
-#endif
 
 			// If we don't have a file now, then we should drop to the stopped status so that
 			// We correctly close this handle.
-#if defined(GENONLINE)
 			if (playSample(playing)) {
-#else
-			if (playing->m_file) {
-#endif
 				return;
 			}
 		}
@@ -1730,17 +1694,10 @@ void MilesAudioManager::notifyOfAudioCompletion( UnsignedInt handle, UnsignedInt
 	{
 		if (playing->m_audioEventRTS->getNextPlayPortion() != PP_Done) {
 			closeFile(playing->m_file);	// close it so as not to leak it.
-#if !defined(GENONLINE)
-			playing->m_file = playSample3D(playing->m_audioEventRTS.Peek(), playing->m_3DSample);
-#endif
 
 			// If we don't have a file now, then we should drop to the stopped status so that
 			// We correctly close this handle.
-#if defined(GENONLINE)
 			if (playSample3D(playing)) {
-#else
-			if (playing->m_file) {
-#endif
 				return;
 			}
 		}
@@ -2934,30 +2891,15 @@ Bool MilesAudioManager::startNextLoop( PlayingAudio *playing )
 		}
 
 		if (playing->m_type == PAT_3DSample) {
-#if defined(GENONLINE)
 			return playSample3D(playing);
-#else
-			playing->m_file = playSample3D(playing->m_audioEventRTS.Peek(), playing->m_3DSample);
-		} else {
-			playing->m_file = playSample(playing->m_audioEventRTS.Peek(), playing->m_sample);
-#endif
 		}
-#if defined(GENONLINE)
 		return playSample(playing);
-#else
-
-		return playing->m_file != nullptr;
-#endif
 	}
 	return false;
 }
 
 //-------------------------------------------------------------------------------------------------
-#if defined(GENONLINE)
 void MilesAudioManager::prepareStream( AudioEventRTS *event, HSTREAM stream )
-#else
-void MilesAudioManager::playStream( AudioEventRTS *event, HSTREAM stream )
-#endif
 {
 	// Force it to the beginning
 	if (event->getAudioEventInfo()->m_soundType == AT_Music) {
@@ -2965,14 +2907,12 @@ void MilesAudioManager::playStream( AudioEventRTS *event, HSTREAM stream )
 	}
 
 	AIL_register_stream_callback(stream, setStreamCompleted);
-#if defined(GENONLINE)
 }
 
 //-------------------------------------------------------------------------------------------------
 void MilesAudioManager::playStream( AudioEventRTS *event, HSTREAM stream )
 {
 	prepareStream(event, stream);
-#endif
 	AIL_start_stream(stream);
 	if (event->getAudioEventInfo()->m_soundType == AT_Music) {
 		// Need to stop/fade out the old music here.
@@ -2980,11 +2920,7 @@ void MilesAudioManager::playStream( AudioEventRTS *event, HSTREAM stream )
 }
 
 //-------------------------------------------------------------------------------------------------
-#if defined(GENONLINE)
 void *MilesAudioManager::prepareSample( AudioEventRTS *event, HSAMPLE sample )
-#else
-void *MilesAudioManager::playSample( AudioEventRTS *event, HSAMPLE sample )
-#endif
 {
 	AIL_init_sample(sample);
 
@@ -2997,22 +2933,13 @@ void *MilesAudioManager::playSample( AudioEventRTS *event, HSAMPLE sample )
 	fileBuffer = loadFileForRead(event);
 	if (fileBuffer) {
 		AIL_set_sample_file(sample, fileBuffer, 0);
-#if !defined(GENONLINE)
-
-		// Start playback
-		AIL_start_sample(sample);
-#endif
 	}
 
 	return fileBuffer;
 }
 
 //-------------------------------------------------------------------------------------------------
-#if defined(GENONLINE)
 void *MilesAudioManager::prepareSample3D( AudioEventRTS *event, H3DSAMPLE sample3D )
-#else
-void *MilesAudioManager::playSample3D( AudioEventRTS *event, H3DSAMPLE sample3D )
-#endif
 {
 	const Coord3D *pos = getCurrentPositionFromEvent(event);
 	if (pos) {
@@ -3037,11 +2964,6 @@ void *MilesAudioManager::playSample3D( AudioEventRTS *event, H3DSAMPLE sample3D 
 			Real z = pos->z;
 			AIL_set_3D_position( sample3D, x, y, z );
 			initFilters3D(sample3D, event, pos);
-#if !defined(GENONLINE)
-
-			// Start playback
-			AIL_start_3D_sample(sample3D);
-#endif
 		}
 		return fileBuffer;
 	}
@@ -3049,7 +2971,6 @@ void *MilesAudioManager::playSample3D( AudioEventRTS *event, H3DSAMPLE sample3D 
 	return nullptr;
 }
 
-#if defined(GENONLINE)
 //-------------------------------------------------------------------------------------------------
 Bool MilesAudioManager::playSample( PlayingAudio *playing )
 {
@@ -3072,7 +2993,6 @@ Bool MilesAudioManager::playSample3D( PlayingAudio *playing )
 	return true;
 }
 
-#endif
 //-------------------------------------------------------------------------------------------------
 void MilesAudioManager::buildProviderList()
 {

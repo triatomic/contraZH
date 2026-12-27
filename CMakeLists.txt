@@ -89,6 +89,16 @@ else()
     add_library(core_profile_tracy INTERFACE)
 endif()
 
+if(RTS_BUILD_OPTION_TESTS)
+    # Must come before the subdirectories that add tests.
+    enable_testing()
+    include(cmake/googletest.cmake)
+endif()
+
+if(RTS_BUILD_OPTION_BENCHMARKS)
+    include(cmake/googlebenchmark.cmake)
+endif()
+
 add_subdirectory(Dependencies)
 
 add_subdirectory(resources)
@@ -108,9 +118,21 @@ if(RTS_BUILD_GENERALS)
     add_subdirectory(Generals)
 endif()
 
-# Built on request, by naming a test target
+# Built on request, by naming a test target, unless RTS_BUILD_OPTION_TESTS builds them all
 if(RTS_BUILD_ZEROHOUR AND NOT IS_VS6_BUILD)
-    add_subdirectory(tests EXCLUDE_FROM_ALL)
+    if(RTS_BUILD_OPTION_TESTS)
+        add_subdirectory(tests)
+    else()
+        add_subdirectory(tests EXCLUDE_FROM_ALL)
+    endif()
+endif()
+
+if(RTS_BUILD_OPTION_TESTS)
+    add_subdirectory(tests/Google)
+endif()
+
+if(RTS_BUILD_OPTION_BENCHMARKS)
+    add_subdirectory(Benchmarks)
 endif()
 
 feature_summary(WHAT ENABLED_FEATURES DESCRIPTION "Enabled features:")

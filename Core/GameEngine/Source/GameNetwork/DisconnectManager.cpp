@@ -815,13 +815,11 @@ void DisconnectManager::processPacketRouterAck(NetCommandMsg *msg, ConnectionMan
 void DisconnectManager::processDisconnectVote(NetCommandMsg *msg, ConnectionManager *conMgr) {
 	NetDisconnectVoteCommandMsg *cmdMsg = (NetDisconnectVoteCommandMsg *)msg;
 	DEBUG_LOG(("DisconnectManager::processDisconnectVote - Got a disconnect vote for player %d command from player %d", cmdMsg->getSlot(), cmdMsg->getPlayerID()));
-#if defined(GENONLINE)
 	// GenOnline @bugfix arcticdolphin 24/11/2026 The voted slot comes from the packet and indexes m_playerVotes.
 	if (cmdMsg->getSlot() >= MAX_SLOTS || cmdMsg->getPlayerID() >= MAX_SLOTS) {
 		return;
 	}
 
-#endif
 	Int transSlot = translatedSlotPosition(msg->getPlayerID(), conMgr->getLocalPlayerID());
 
 	if (isPlayerInGame(transSlot, conMgr) == FALSE) {

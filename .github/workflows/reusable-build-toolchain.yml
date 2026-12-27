@@ -1,0 +1,330 @@
+name: Build Toolchain
+
+# WARNING: Do not declare permissions in this reusable workflow.
+# Declare the required permissions in each calling job:
+#   contents: read - required for all builds.
+
+on:
+  workflow_call:
+    inputs:
+      game:
+        required: true
+        type: string
+        description: "Game to build (Generals, GeneralsMD)"
+      preset:
+        required: true
+        type: string
+        description: "CMake preset"
+      tools:
+        required: false
+        default: true
+        type: boolean
+        description: "Build tools"
+      extras:
+        required: false
+        default: false
+        type: boolean
+        description: "Build extras"
+      targets:
+        required: false
+        default: ""
+        type: string
+        description: "Space-separated CMake targets to build (empty = build all)"
+      tests:
+        required: false
+        default: false
+        type: boolean
+        description: "Build and run the tests"
+      benchmarks:
+        required: false
+        default: false
+        type: boolean
+        description: "Build the benchmarks"
+
+jobs:
+  build:
+    name: ${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }}
+    runs-on: windows-2022
+    timeout-minutes: 60
+
+    env:
+      VCPKG_FILE_CACHE: ${{ github.workspace }}\vcpkg-bincache
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}\vcpkg-bincache,readwrite
+      VCPKG_FEATURE_FLAGS: manifests,versions,binarycaching
+      # Metrics make every vcpkg run open its own exe exclusively to copy itself into
+      # TEMP for the telemetry upload, which randomly blocks the next vcpkg launch.
+      VCPKG_DISABLE_METRICS: "1"
+      # Release builds name their targets and should compile fresh.
+      USE_CCACHE: ${{ inputs.targets == '' }}
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Cache VC6 Installation
+        if: startsWith(inputs.preset, 'vc6')
+        id: cache-vc6
+        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: C:\VC6
+          key: vc6-permanent-cache-v2
+
+      - name: Cache CMake Dependencies
+        id: cache-cmake-deps
+        uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: build\${{ inputs.preset }}\_deps
+          key: cmake-deps-${{ inputs.preset }}-${{ hashFiles('CMakePresets.json','cmake/**/*.cmake','**/CMakeLists.txt') }}
+
+      - name: Download VC6 Portable from itsmattkc repo
+        if: ${{ startsWith(inputs.preset, 'vc6') && steps.cache-vc6.outputs.cache-hit != 'true' }}
+        env:
+          EXPECTED_HASH: "D0EE1F6DCEF7DB3AD703120D9FB4FAD49EBCA28F44372E40550348B1C00CA583"
+          COMMIT: "001c4bafdcf2ef4b474d693acccd35a91e848f40"
+        shell: pwsh
+        run: |
+          Write-Host "Downloading VC6 Portable Installation" -ForegroundColor Cyan
+          Invoke-WebRequest -Uri https://github.com/itsmattkc/MSVC600/archive/$env:COMMIT.zip -OutFile VS6_VisualStudio6.zip
+
+          Write-Host "Verifying File Integrity" -ForegroundColor Cyan
+          $fileHash = (Get-FileHash -Path VS6_VisualStudio6.zip -Algorithm SHA256).Hash
+          Write-Host "Downloaded file SHA256: $fileHash"
+          Write-Host "Expected file SHA256: $env:EXPECTED_HASH"
+          if ($fileHash -ne $env:EXPECTED_HASH) {
+              Write-Error "Hash verification failed! File may be corrupted or tampered with."
+              exit 1
+          }
+
+          Write-Host "Extracting Archive" -ForegroundColor Cyan
+          & Expand-Archive -Path VS6_VisualStudio6.zip -DestinationPath C:\VC6
+          Move-Item -Path C:\VC6\MSVC600-$env:COMMIT -Destination C:\VC6\VC6SP6
+          Remove-Item VS6_VisualStudio6.zip -Verbose
+
+      - name: Set Up VC6 Environment
+        if: startsWith(inputs.preset, 'vc6')
+        shell: pwsh
+        run: |
+          # Define the base directories as local variables first
+          $VSCommonDir = "C:\VC6\VC6SP6\Common"
+          $MSDevDir = "C:\VC6\VC6SP6\Common\msdev98"
+          $MSVCDir = "C:\VC6\VC6SP6\VC98"
+          $VcOsDir = "WINNT"
+
+          # Set the variables in GitHub environment
+          "VSCommonDir=$VSCommonDir" >> $env:GITHUB_ENV
+          "MSDevDir=$MSDevDir" >> $env:GITHUB_ENV
+          "MSVCDir=$MSVCDir" >> $env:GITHUB_ENV
+          "VcOsDir=$VcOsDir" >> $env:GITHUB_ENV
+          "PATH=$MSDevDir\BIN;$MSVCDir\BIN;$VSCommonDir\TOOLS\$VcOsDir;$VSCommonDir\TOOLS;$env:PATH" >> $env:GITHUB_ENV
+          "INCLUDE=$MSVCDir\ATL\INCLUDE;$MSVCDir\INCLUDE;$MSVCDir\MFC\INCLUDE;$env:INCLUDE" >> $env:GITHUB_ENV
+          "LIB=$MSVCDir\LIB;$MSVCDir\MFC\LIB;$env:LIB" >> $env:GITHUB_ENV
+
+      - name: Set Up VC2022 Environment
+        if: startsWith(inputs.preset, 'win32')
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x86
+
+      - name: Set Up VC2022 x64 Environment
+        if: startsWith(inputs.preset, 'win64')
+        uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: x64
+
+      # Without ccache the build falls back to an uncached build.
+      - name: Set Up ccache
+        if: env.USE_CCACHE == 'true'
+        id: ccache
+        continue-on-error: true
+        shell: pwsh
+        env:
+          CCACHE_VERSION: "4.14.2"
+          EXPECTED_HASH: "6993ce645e53192cec592ee23186200b574ac4c59097ecde8d9cfd681b47ae84"
+        run: |
+          $archive = "$env:RUNNER_TEMP\ccache.zip"
+          $package = "ccache-$env:CCACHE_VERSION-windows-x86_64"
+          Invoke-WebRequest "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/$package.zip" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:EXPECTED_HASH) {
+              throw "ccache archive checksum mismatch"
+          }
+          Expand-Archive $archive -DestinationPath "$env:RUNNER_TEMP\ccache-bin"
+          "$env:RUNNER_TEMP\ccache-bin\$package" >> $env:GITHUB_PATH
+          "CCACHE_DIR=$env:RUNNER_TEMP\ccache-cache" >> $env:GITHUB_ENV
+          # Runner image updates can change timestamps without changing the compiler.
+          "CCACHE_COMPILERCHECK=content" >> $env:GITHUB_ENV
+          # Preserve MSVC's source encoding for legacy non-UTF-8 files.
+          "CCACHE_NOMSVC_UTF8=1" >> $env:GITHUB_ENV
+          # ccache cannot see #define or __TIME__ changes inside a precompiled header, so it skips PCH users unless told to ignore them.
+          "CCACHE_SLOPPINESS=pch_defines,time_macros" >> $env:GITHUB_ENV
+          # Leave room for the old and new entries of a full rebuild. The saved cache only keeps the entries the build used.
+          "CCACHE_MAXSIZE=1G" >> $env:GITHUB_ENV
+          "toolchain=$($env:VCToolsVersion ?? 'VC6SP6')" >> $env:GITHUB_OUTPUT
+
+      - name: Restore MSVC Compilation Cache
+        if: steps.ccache.outcome == 'success'
+        id: ccache-restore
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.game }}-${{ inputs.preset }}-${{ steps.ccache.outputs.toolchain }}-${{ github.sha }}
+          restore-keys: |
+            ccache-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.game }}-${{ inputs.preset }}-${{ steps.ccache.outputs.toolchain }}-
+
+      - name: Compute vcpkg cache key parts
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
+        id: vcpkg_key
+        shell: pwsh
+        run: |
+          $baseline = (Get-Content vcpkg.json | ConvertFrom-Json)."builtin-baseline"
+
+          $triplet = "x86-windows"
+          if ("${{ inputs.preset }}" -like "x64*") { $triplet = "x64-windows" }
+          if ("${{ inputs.preset }}" -like "win64*") { $triplet = "x64-windows-static-md" }
+
+          "baseline=$baseline" >> $env:GITHUB_OUTPUT
+          "triplet=$triplet" >> $env:GITHUB_OUTPUT
+
+          Write-Host "vcpkg cache key parts: baseline=$baseline, triplet=$triplet"
+
+      - name: Restore vcpkg binary cache
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
+        id: vcpkg_cache
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ github.workspace }}\vcpkg-bincache
+          key: vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-${{ steps.vcpkg_key.outputs.triplet }}-${{ hashFiles('triplets/*.cmake', 'GenOnline/cmake/ports/**') }}
+          restore-keys: |
+            vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-
+            vcpkg-bincache-v3-${{ runner.os }}-
+
+      - name: Setup vcpkg
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2 # v11.6
+        with:
+          vcpkgGitCommitId: ${{ steps.vcpkg_key.outputs.baseline }}
+          runVcpkgInstall: false
+          doNotCache: false
+
+      - name: Configure vcpkg to use cached directory
+        if: contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')
+        shell: pwsh
+        run: |
+          $cacheDir = "${{ github.workspace }}\vcpkg-bincache"
+          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+
+          # lukka/run-vcpkg sets its own temp cache dir; override to force our cached dir
+          $env:VCPKG_DEFAULT_BINARY_CACHE = $cacheDir
+          $env:VCPKG_BINARY_SOURCES = "clear;files,$cacheDir,readwrite"
+
+          "VCPKG_DEFAULT_BINARY_CACHE=$cacheDir" >> $env:GITHUB_ENV
+          "VCPKG_BINARY_SOURCES=$env:VCPKG_BINARY_SOURCES" >> $env:GITHUB_ENV
+          "VCPKG_OVERLAY_TRIPLETS=${{ github.workspace }}\triplets" >> $env:GITHUB_ENV
+          "VCPKG_INSTALL_OPTIONS=--x-abi-tools-use-exact-versions" >> $env:GITHUB_ENV
+
+      - name: Configure ${{ inputs.game }} with CMake Using ${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }} Preset
+        shell: pwsh
+        run: |
+          $buildFlags = @(
+            "-DRTS_BUILD_ZEROHOUR=${{ inputs.game == 'GeneralsMD' && 'ON' || 'OFF' }}",
+            "-DRTS_BUILD_GENERALS=${{ inputs.game == 'Generals' && 'ON' || 'OFF' }}"
+          )
+
+          $gamePrefix = "${{ inputs.game == 'Generals' && 'GENERALS' || 'ZEROHOUR' }}"
+          $buildFlags += "-DRTS_BUILD_CORE_TOOLS=${{ inputs.tools && 'ON' || 'OFF' }}"
+          $buildFlags += "-DRTS_BUILD_${gamePrefix}_TOOLS=${{ inputs.tools && 'ON' || 'OFF' }}"
+          $buildFlags += "-DRTS_BUILD_CORE_EXTRAS=${{ inputs.extras && 'ON' || 'OFF' }}"
+          $buildFlags += "-DRTS_BUILD_${gamePrefix}_EXTRAS=${{ inputs.extras && 'ON' || 'OFF' }}"
+          $buildFlags += "-DRTS_BUILD_OPTION_TESTS=${{ inputs.tests && 'ON' || 'OFF' }}"
+          $buildFlags += "-DRTS_BUILD_OPTION_BENCHMARKS=${{ inputs.benchmarks && 'ON' || 'OFF' }}"
+
+          if ('${{ steps.ccache.outcome }}' -eq 'success') {
+              $buildFlags += "-DCMAKE_C_COMPILER_LAUNCHER=ccache"
+              $buildFlags += "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
+          }
+
+          Write-Host "Build flags: $($buildFlags -join ' | ')"
+          cmake --preset ${{ inputs.preset }} $buildFlags
+
+      - name: Reset ccache Statistics
+        if: steps.ccache.outcome == 'success'
+        shell: pwsh
+        run: |
+          ccache --zero-stats
+          "CCACHE_BUILD_START=$([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())" >> $env:GITHUB_ENV
+
+      - name: Build ${{ inputs.game }} with CMake Using ${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }} Preset
+        shell: pwsh
+        run: |
+          $targets = "${{ inputs.targets }}".Trim()
+          if ($targets) {
+            Write-Host "Building targets: $targets"
+            cmake --build --preset ${{ inputs.preset }} --target $($targets -split '\s+')
+          } else {
+            cmake --build --preset ${{ inputs.preset }}
+          }
+
+      - name: Show ccache Statistics
+        if: ${{ always() && steps.ccache.outcome == 'success' }}
+        shell: pwsh
+        run: ccache --show-stats --verbose
+
+      # Entries from older commits fill the size limit, and ccache then evicts entries the next build needs.
+      - name: Remove ccache Entries Not Used by This Build
+        if: ${{ steps.ccache.outcome == 'success' && github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        shell: pwsh
+        run: |
+          # Keep a 60 second margin so entries used right at the build start are not evicted.
+          $age = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds() - [long]$env:CCACHE_BUILD_START + 60
+          ccache --evict-older-than "${age}s"
+          ccache --show-stats
+
+      # Pull requests only restore, so caches change only after changes reach main.
+      - name: Save MSVC Compilation Cache
+        if: ${{ steps.ccache.outcome == 'success' && github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
+
+      - name: Save vcpkg binary cache
+        # Only one job should save to avoid "Unable to reserve cache" conflicts.
+        if: ${{ (contains(inputs.preset, 'vcpkg') || startsWith(inputs.preset, 'win64')) && steps.vcpkg_cache.outputs.cache-hit != 'true' && ((inputs.game == 'Generals' && inputs.preset == 'win32-vcpkg-debug') || inputs.preset == 'win64') }}
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ github.workspace }}\vcpkg-bincache
+          key: vcpkg-bincache-v3-${{ runner.os }}-baseline${{ steps.vcpkg_key.outputs.baseline }}-${{ steps.vcpkg_key.outputs.triplet }}-${{ hashFiles('triplets/*.cmake', 'GenOnline/cmake/ports/**') }}
+
+      # The benchmarks are only built, because running them takes too long here.
+      # Verbose prints the Google Test output, which lists the test cases of each executable.
+      - name: Test ${{ inputs.game }} with CTest Using ${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }} Preset
+        if: ${{ inputs.tests }}
+        shell: pwsh
+        run: |
+          ctest --preset ${{ inputs.preset }} --verbose
+
+      - name: Collect ${{ inputs.game }} ${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }} Artifact
+        shell: pwsh
+        run: |
+          $buildDir = "build\${{ inputs.preset }}"
+          $artifactsDir = New-Item -ItemType Directory -Force -Path "$buildDir\${{ inputs.game }}\artifacts" -Verbose
+
+          if ("${{ inputs.preset }}" -match "^win(32|64)") {
+            $configToUse = if ("${{ inputs.preset }}" -match "debug") { "Debug" } else { "Release" }
+            # A 64-bit build makes no Core tools, so its Core folder can be missing.
+            $dirs = @("$buildDir\Core\$configToUse","$buildDir\${{ inputs.game }}\$configToUse") | Where-Object { Test-Path $_ }
+            $files = Get-ChildItem -Path $dirs -File |
+              Where-Object { $_.Extension -in @(".exe", ".dll", ".pdb") } -Verbose
+          } else {
+            $files = Get-ChildItem -Path "$buildDir\Core","$buildDir\${{ inputs.game }}" -File |
+              Where-Object { $_.Extension -in @(".exe", ".dll", ".pdb") } -Verbose
+          }
+
+          $files | Move-Item -Destination $artifactsDir -Verbose -Force
+
+      - name: Upload ${{ inputs.game }} ${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }} Artifact
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: ${{ inputs.game }}-${{ inputs.preset }}${{ inputs.tools && '+t' || '' }}${{ inputs.extras && '+e' || '' }}
+          path: build\${{ inputs.preset }}\${{ inputs.game }}\artifacts
+          retention-days: 30
+          if-no-files-found: error

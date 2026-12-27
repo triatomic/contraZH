@@ -594,7 +594,7 @@ void W3DEmissiveLights::addSources(CameraClass &camera, const std::vector<Source
 {
 	const Int sourceCount = (Int)sources.size();
 	const Int particleCount = (Int)m_particleSystems.size();
-	const Int threads = clamp(1, (sourceCount + particleCount) / SOURCES_PER_THREAD, WBParallel::workerCount());
+	const Int threads = clampLowFirst((sourceCount + particleCount) / SOURCES_PER_THREAD, 1, WBParallel::workerCount());
 	if ((Int)m_gathers.size() < threads)
 	{
 		m_gathers.resize(threads);
