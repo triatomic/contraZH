@@ -859,6 +859,34 @@ with nothing to fire.
 Changes the simulation; affects replays.
 ([#80](https://github.com/triatomic/contraZH/issues/80))
 
+## Tunnel guards no longer crash the game
+
+A unit guarding a tunnel network could crash the game when its target was gone before the attack
+started. It now ends that attack and goes on guarding
+([TheSuperHackers#3806](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3806)).
+
+## Restarted matches record the right replay
+
+Restarting a skirmish or challenge match wrote the factions, colors and positions drawn for the first
+match into the new replay in place of the random choices. The replay header now has the original choices
+([TheSuperHackers#3812](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3812)).
+
+## Script flashes keep the unit's tint
+
+A unit that a map script made flash lost the tint it had before, such as the dark tint of a disabled
+vehicle. The tint now comes back after the flash. The flash also lasts the same time at any frame rate,
+and tints fade out evenly instead of ending on a wrong color
+([TheSuperHackers#3785](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3785)).
+
+## Point defense lasers skip dead targets
+
+In Generals Online builds, point defense lasers no longer aim at targets that are already dead, and
+transports filled by a map load their units in the same order on every machine
+([TheSuperHackers#3820](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3820),
+[TheSuperHackers#3825](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3825)).
+
+Changes the simulation. Multiplayer clients need matching engine versions.
+
 ## Disabled units in the path
 
 Ground units route around vehicles that cannot yield because they are disabled or have lost their pilot.

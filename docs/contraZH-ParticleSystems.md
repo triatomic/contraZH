@@ -162,6 +162,7 @@ Notes:
 * Opt-in per effect; retail effects are unchanged.
 * Requires `IsGroundAligned = Yes` on the same effect; billboarded and multi-layer volume particles do not conform.
 * `IsGroundAligned = Conforming` (TheSuperHackers' form) turns terrain conforming on without `ConformToTerrain`.
+* `GroundAlignment` is another name for `IsGroundAligned`. Both keys take `Billboard` (same as `No`), `Flat` (same as `Yes`) and `Conforming`.
 * Flat ground becomes one quad; only uneven ground is meshed cell by cell.
 * Only the part on screen is meshed. Past 160 cells per side the mesh stops at coarser cells.
 * Flame, electric and cryo shaders shade the terrain mesh, and fluid pools always follow the ground. Flame heat haze and disruption

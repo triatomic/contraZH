@@ -49,7 +49,7 @@ These options are registered without a debug-build requirement.
 | `-noshellmap` | Disable the animated map behind the main menu. |
 | `-noShellAnim` | Disable menu window animations. |
 | `-fullVersion <0\|1>` | Hide or show the full version string. The handler reads the value but only marks the option itself as consumed. |
-| `-mod <path>` | Load a mod directory or BIG file. Relative paths are resolved under the game's user-data directory; absolute paths are used directly. |
+| `-mod <path>` | Load a mod directory or BIG file ahead of the game's own archives, early enough that the mod can also replace `GameData.ini`. Repeat the option for more mods; earlier ones win over later ones. Inside a directory, the archive that comes first by name wins. Relative paths are resolved under the game's user-data directory; absolute paths are used directly. |
 | `-dataDir <folder>` | Also load the `.big` files of this folder, after those of the game folder, whose files win. Repeat the option for more folders; earlier ones win over later ones. Relative paths start from the working directory. Not in Generals Online builds. |
 | `-live` | Check loose files before archives on every read, allowing loose overrides added while the game runs to take effect. |
 | `-userDataLeaf <name>` | Use `Documents\<name>` as the user-data folder instead of the one the registry names. A name that is not one plain folder name is ignored. |
@@ -140,7 +140,7 @@ Requires `RTS_BUILD_GENERALS_ONLINE=ON`, which defines `GENONLINE`.
 
 ## Cheat-build options
 
-These two options require `RTS_DEBUG` or `_ALLOW_DEBUG_CHEATS_IN_RELEASE`
+These options require `RTS_DEBUG` or `_ALLOW_DEBUG_CHEATS_IN_RELEASE`
 (`RTS_DEBUG_CHEATS=ON` for release builds). That setting alone does not enable the debug-only
 options in the next section.
 
@@ -148,6 +148,8 @@ options in the next section.
 |---|---|
 | `-preload` | Enable asset preloading. |
 | `-displayDebug` | Enable the debug display. |
+| `-saveatframe <frame>` | Save the game when it reaches this logic frame, then quit. A second has 30 logic frames, or 60 in Generals Online builds. The exit code is 0 when the save worked and 1 when it failed or the game ended first. Works in single-player and skirmish games, not in multiplayer or replays, and not together with `-replay`. |
+| `-saveto <name>` | Name the save that `-saveatframe` writes, without a folder. `.sav` is added when missing. Default is `commandline.sav`. |
 
 ## Debug-only options
 
