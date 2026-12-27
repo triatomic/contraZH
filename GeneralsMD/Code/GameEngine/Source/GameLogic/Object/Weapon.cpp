@@ -1702,6 +1702,13 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 				pui->projectileLaunchAtObjectOrPosition(victimObj, &projectileDestination, sourceObj, wslot, specificBarrelToUse, this, m_projectileExhausts[v]);
 			}
 			pui->projectileSetLaunchVeterancy(v);
+
+			// A submunition's damage belongs to whoever launched the projectile that carried it.
+			const ProjectileUpdateInterface* carrier = sourceObj->isKindOf(KINDOF_PROJECTILE) ? sourceObj->getProjectileUpdateInterface() : nullptr;
+			if (carrier)
+			{
+				pui->projectileSetDamageSourceID(carrier->projectileGetDamageSourceID());
+			}
 		}
 		else
 		{
@@ -2486,7 +2493,7 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 					ProjectileUpdateInterface* pui = (*u)->getProjectileUpdateInterface();
 					if (pui != nullptr)
 					{
-						damageInfo.in.m_sourceID = pui->projectileGetLauncherID();
+						damageInfo.in.m_sourceID = pui->projectileGetDamageSourceID();
 						break;
 					}
 				}

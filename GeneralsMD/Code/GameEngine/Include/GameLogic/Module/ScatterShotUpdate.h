@@ -57,7 +57,6 @@ public:
 	Bool m_attackGroundWhenNoTargets;
 
 	Real m_triggerDistanceToTarget;
-	Real m_triggerDistanceFromSource;
 	Real m_triggerDistancePercent;
 	UnsignedInt m_triggerLifetime;
 	Bool m_triggerOnImpact;
@@ -109,12 +108,13 @@ protected:
 	Bool m_isInitialized; // are goal pos/obj set
 
 	Coord3D m_goalPos;
-	Object* m_goalObj;
+	ObjectID m_goalObjID;
 	ObjectID m_prevTargetID;  //< target of previous attack. only used for special case when chaining multiple targets
 
 	Real m_totalTargetDistance;
 
 	void triggerScatterShot(void);
+	Object* refreshGoal(void);  //< look up the target object and follow its position while it exists
 	Bool isValidTarget(const Object* victim) const;
 
 private:

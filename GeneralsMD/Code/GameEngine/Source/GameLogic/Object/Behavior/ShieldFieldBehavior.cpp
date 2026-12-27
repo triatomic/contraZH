@@ -365,11 +365,13 @@ void ShieldFieldBehavior::stopProjectile( Object* projectile, const Coord3D* at 
 {
 	const WeaponTemplate *weapon = nullptr;
 	ObjectID launcherID = INVALID_ID;
+	ObjectID damageSourceID = INVALID_ID;
 	ProjectileUpdateInterface *pui = projectile->getProjectileUpdateInterface();
 	if( pui )
 	{
 		weapon = pui->projectileGetDetonationWeapon();
 		launcherID = pui->projectileGetLauncherID();
+		damageSourceID = pui->projectileGetDamageSourceID();
 	}
 
 	// The bonus a detonation would have used: the projectile's own flags plus the launcher's.
@@ -394,7 +396,7 @@ void ShieldFieldBehavior::stopProjectile( Object* projectile, const Coord3D* at 
 		projectile->applyWeaponScalars( bonus );
 	}
 
-	absorbShot( weapon, bonus, launcherID != INVALID_ID ? launcherID : projectile->getID(), at );
+	absorbShot( weapon, bonus, damageSourceID != INVALID_ID ? damageSourceID : projectile->getID(), at );
 	TheGameLogic->destroyObject( projectile );
 }
 

@@ -307,5 +307,7 @@ public:
 	Bool isSlotAllowedForCommandSource(WeaponSlotType wslot, CommandSourceType cmdSource) const;
 
 
+	static Int getVictimAntiMask(const Object* victim);
+
 	static ModelConditionFlags getModelConditionForWeaponSlot(WeaponSlotType wslot, WeaponSetConditionType a);
 };

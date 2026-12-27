@@ -103,6 +103,8 @@ public:
 	virtual ObjectID projectileGetLauncherID() const { return m_launcherID; }
 	virtual const WeaponTemplate* projectileGetDetonationWeapon() const override { return m_detonationWeaponTmpl; }
 	virtual Bool projectileGetLaunchPos(Coord3D& pos) const { if (m_launcherID == INVALID_ID) return false; pos = m_flightPathStart; return true; }
+	virtual void projectileSetDamageSourceID(ObjectID id) override { m_damageSourceID = id; }
+	virtual ObjectID projectileGetDamageSourceID() const override { return m_damageSourceID != INVALID_ID ? m_damageSourceID : m_launcherID; }
 	virtual void projectileSetLaunchVeterancy(VeterancyLevel v) { m_launchVeterancy = v; }
 	virtual Bool projectileGetLaunchVeterancy(VeterancyLevel& v) const { if (m_launcherID == INVALID_ID) return false; v = m_launchVeterancy; return true; }
 	virtual void setFramesTillCountermeasureDiversionOccurs( UnsignedInt frames ) {}
@@ -121,6 +123,7 @@ protected:
 private:
 
 	ObjectID							m_launcherID;							///< ID of object that launched us (zero if not yet launched)
+	ObjectID							m_damageSourceID;					///< ID of object credited with our damage (INVALID_ID if that is the launcher)
 	ObjectID							m_victimID;								///< ID of object we are targeting (zero if not yet launched)
 	VeterancyLevel				m_launchVeterancy;				///< launcher's veterancy at launch time (for veterancy FX/OCL selection)
 	const WeaponTemplate*	m_detonationWeaponTmpl;		///< weapon to fire at end (or null)

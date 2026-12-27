@@ -312,6 +312,7 @@ Parameters:
 * `AvoidOriginalTargetObject` = <bool> - (default = no; If Yes, we never try to hit the original target of the attack)
 * `AvoidPreviousTargetWhenChain` = <bool> - (default = no; When the attack was fired from another ScatterShot module, avoid that modules original target)
 * `TriggerDistanceToTarget` = <real> - (default = 0; How close the projectile needs to be to the target to trigger the scatter shot.)
+* `TriggerDistancePercent` = <percent> - (default = 0%; Trigger when this share of the flight distance is left. 30% triggers at 30% of the distance from the target.)
 * `TriggerLifetime` = <integer> - (default = 0; How long after the projectile was created to trigger the scatter shot. 0 = no limit.)
 * `TriggerOnImpact` = <bool> - (default = No; Trigger scatter shot on projectile impact.)
 * `TriggerInstantly` = <bool> - (default = No; Trigger scatter shot instantly after the projectile was created)
