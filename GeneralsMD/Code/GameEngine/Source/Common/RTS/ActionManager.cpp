@@ -99,6 +99,15 @@ static Bool appearsToContainFriendlies(const Object* obj, const Object* otherObj
 }
 
 // ------------------------------------------------------------------------------------------------
+/** TRUE unless the ability's RequiredTargetKindOf or ForbiddenTargetKindOf rejects the target */
+// ------------------------------------------------------------------------------------------------
+static Bool isAbilityTargetKindOfAllowed( const Object *obj, const Object *target, SpecialPowerType type )
+{
+	const SpecialAbilityUpdate *spUpdate = obj->findSpecialAbilityUpdate( type );
+	return spUpdate == nullptr || spUpdate->isAllowedTargetKindOf( target );
+}
+
+// ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static Bool isObjectShroudedForAction ( const Object *source, const Object *target, CommandSourceType commandSource )
 {
@@ -1189,10 +1198,16 @@ Bool ActionManager::canCaptureBuilding( const Object *obj, const Object *objectT
 
 
 	SpecialPowerModuleInterface *spInterface = obj->findSpecialPowerModuleInterface( SPECIAL_INFANTRY_CAPTURE_BUILDING );
+	const SpecialPowerType captureType = spInterface ? SPECIAL_INFANTRY_CAPTURE_BUILDING : SPECIAL_BLACKLOTUS_CAPTURE_BUILDING;
 	if (!spInterface)
 		spInterface = obj->findSpecialPowerModuleInterface( SPECIAL_BLACKLOTUS_CAPTURE_BUILDING );
 	if (!spInterface)
 		return false;
+
+	if( !isAbilityTargetKindOfAllowed( obj, objectToCapture, captureType ) )
+	{
+		return false;
+	}
 
 	if( spInterface->getPercentReady() < 1.0f )
 	{
@@ -1301,6 +1316,11 @@ Bool ActionManager::canDisableVehicleViaHacking( const Object *obj, const Object
 	{
 		//Make sure our object has the capability of performing this special ability.
 		if( !obj->hasSpecialPower( SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK ) || objectToHack->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_VEHICLE_HACK ) )
+		{
+			return false;
+		}
+
+		if( !isAbilityTargetKindOfAllowed( obj, objectToHack, SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK ) )
 		{
 			return false;
 		}
@@ -1430,6 +1450,11 @@ Bool ActionManager::canStealCashViaHacking( const Object *obj, const Object *obj
 		return false;
 	}
 
+	if( !isAbilityTargetKindOfAllowed( obj, objectToHack, SPECIAL_BLACKLOTUS_STEAL_CASH_HACK ) )
+	{
+		return false;
+	}
+
 //  This is the althernate way to one-at-a-time BlackLotus' specials; we'll keep it commented her until Dustin decides, or until 12/10/02
 //	SpecialPowerModuleInterface *captureSPI = obj->findSpecialPowerModuleInterface( SPECIAL_BLACKLOTUS_CAPTURE_BUILDING );
 //	if ( captureSPI && captureSPI->isBusy() )
@@ -1515,6 +1540,11 @@ Bool ActionManager::canDisableBuildingViaHacking( const Object *obj, const Objec
 
 	//Make sure our object has the capability of performing this special ability.
 	if( !obj->hasSpecialPower( SPECIAL_HACKER_DISABLE_BUILDING ) )
+	{
+		return FALSE;
+	}
+
+	if( !isAbilityTargetKindOfAllowed( obj, objectToHack, SPECIAL_HACKER_DISABLE_BUILDING ) )
 	{
 		return FALSE;
 	}
@@ -1934,6 +1964,11 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 
 	if (target->isDisabledByType( DISABLED_CHRONO ))
 		return FALSE;
+
+	if( !isAbilityTargetKindOfAllowed( obj, target, spTemplate->getSpecialPowerType() ) )
+	{
+		return FALSE;
+	}
 
 	Relationship r = obj->getRelationship(target);
 

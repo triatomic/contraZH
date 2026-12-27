@@ -82,8 +82,10 @@ public:
   UnsignedInt           m_sustainControlAfterHack;
   Bool                  m_requiresMoveToTurn;	///< if set, orient by moving toward target (for locomotors that can't turn in place) instead of facing in place
   Real                  m_facingAngleTolerance;	///< heading delta (radians) considered "facing target" when m_requiresMoveToTurn
-  KindOfMaskType        m_requiredTargetKindOf;		///< target must have ALL of these kind of bits set (laser guided missiles only)
-  KindOfMaskType        m_forbiddenTargetKindOf;	///< target must have NONE of these kind of bits set (laser guided missiles only)
+  KindOfMaskType        m_requiredTargetKindOf;		///< target must have ALL of these kind of bits set
+  KindOfMaskType        m_forbiddenTargetKindOf;	///< target must have NONE of these kind of bits set
+  Bool                  m_hasRequiredTargetKindOf;	///< INI sets RequiredTargetKindOf
+  Bool                  m_hasForbiddenTargetKindOf;	///< INI sets ForbiddenTargetKindOf
   Int                   m_targetRelationship;			///< bitmask (WEAPON_AFFECTS_ALLIES/ENEMIES/NEUTRALS) of owner->target relationships that may be targeted (laser guided missiles only)
 
 	const ParticleSystemTemplate *m_disableFXParticleSystem;
@@ -131,6 +133,8 @@ public:
     // behaves exactly as before.
     m_requiredTargetKindOf = MAKE_KINDOF_MASK( KINDOF_VEHICLE );		// retail: vehicles only
     m_forbiddenTargetKindOf = MAKE_KINDOF_MASK( KINDOF_STRUCTURE );	// retail: never structures
+    m_hasRequiredTargetKindOf = FALSE;
+    m_hasForbiddenTargetKindOf = FALSE;
     m_targetRelationship = WEAPON_AFFECTS_ENEMIES;									// retail: enemies only
 	}
 
@@ -182,8 +186,8 @@ public:
       { "PersistenceRequiresRecharge",INI::parseBool,										nullptr, offsetof( SpecialAbilityUpdateModuleData, m_persistenceRequiresRecharge ) },
       { "RequiresMoveToTurn",         INI::parseBool,										nullptr, offsetof( SpecialAbilityUpdateModuleData, m_requiresMoveToTurn ) },
       { "FacingAngleTolerance",       INI::parseAngleReal,							nullptr, offsetof( SpecialAbilityUpdateModuleData, m_facingAngleTolerance ) },
-      { "RequiredTargetKindOf",       KindOfMaskType::parseFromINI,			nullptr, offsetof( SpecialAbilityUpdateModuleData, m_requiredTargetKindOf ) },
-      { "ForbiddenTargetKindOf",      KindOfMaskType::parseFromINI,			nullptr, offsetof( SpecialAbilityUpdateModuleData, m_forbiddenTargetKindOf ) },
+      { "RequiredTargetKindOf",       parseRequiredTargetKindOf,				nullptr, offsetof( SpecialAbilityUpdateModuleData, m_requiredTargetKindOf ) },
+      { "ForbiddenTargetKindOf",      parseForbiddenTargetKindOf,				nullptr, offsetof( SpecialAbilityUpdateModuleData, m_forbiddenTargetKindOf ) },
       { "TargetRelationship",         INI::parseBitString32,						TheWeaponAffectsMaskNames, offsetof( SpecialAbilityUpdateModuleData, m_targetRelationship ) },
 			{ nullptr, nullptr, nullptr, 0 }
 		};
@@ -194,6 +198,14 @@ public:
 	/// targeting check in ActionManager and the abort check in SpecialAbilityUpdate::update() route
 	/// through here, so the two always agree on what may be locked.
 	Bool isValidLaserLockTarget( const Object *owner, const Object *target ) const;
+
+	/// Applies to every ability, and only tests the KindOf keys that INI sets.
+	Bool isAllowedTargetKindOf( const Object *target ) const;
+
+private:
+
+	static void parseRequiredTargetKindOf( INI *ini, void *instance, void *store, const void *userData );
+	static void parseForbiddenTargetKindOf( INI *ini, void *instance, void *store, const void *userData );
 };
 
 //-------------------------------------------------------------------------------------------------
@@ -234,6 +246,8 @@ public:
 	Bool isCapturingBuilding( ObjectID targetID ) const;
 	Bool isValidLaserLockTarget( const Object *target ) const
 		{ return getSpecialAbilityUpdateModuleData()->isValidLaserLockTarget( getObject(), target ); }
+	Bool isAllowedTargetKindOf( const Object *target ) const
+		{ return getSpecialAbilityUpdateModuleData()->isAllowedTargetKindOf( target ); }
 
 protected:
 	void onExit( Bool cleanup );

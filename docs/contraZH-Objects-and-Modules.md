@@ -1137,8 +1137,28 @@ a forced attack, so the usual "you may not attack allies" rule does not stop it.
 you want.
 * The AI never reads CommandButton target options, and its own scan only considers enemies, so it will not use ally or
 neutral locking even when both are configured.
-* These keys currently affect the laser lock ability only. Other abilities that use `SpecialAbilityUpdate` keep their
-own built in target rules and ignore all three.
+* `TargetRelationship` affects the laser lock ability only.
+
+#### KindOf filters on other abilities
+
+`ForbiddenTargetKindOf` and `RequiredTargetKindOf` work on every ability that uses `SpecialAbilityUpdate` and targets an
+object, such as building capture, the Black Lotus and Hacker hacks, TNT, timed and remote charges, booby traps and the
+bomb truck disguise.
+
+* Outside the laser lock, a key has no effect unless the module sets it. The defaults above do not apply.
+* The keys only narrow an ability's built in target rules. They cannot add targets, such as infantry for TNT.
+* The keys apply to player, AI, queued and scripted orders.
+* List plain KindOf names. The `+` and `-` forms start from the laser lock defaults.
+* If a unit has two abilities with the same `Enum` in `SpecialPower.ini`, the cursor and order checks use the first
+one's keys for both.
+
+Example - a Black Lotus that cannot disable units marked `EXTRA15`:
+```
+Behavior = SpecialAbilityUpdate ModuleTag_11
+  SpecialPowerTemplate  = SpecialAbilityBlackLotusDisableVehicleHack
+  ForbiddenTargetKindOf = EXTRA15
+End
+```
 
 ### Black Lotus vehicle control
 
@@ -1152,6 +1172,8 @@ under temporary control cannot be targeted.
 | `ControlWhileHacking` | `No` | `Yes` keeps control while Lotus maintains the hack. |
 | `SustainControlAfterHack` | `0` | Milliseconds of control after continuous hacking stops. |
 | `EffectDuration` | `0` | Milliseconds of control after a completed hack when `ControlWhileHacking = No`. |
+
+`ForbiddenTargetKindOf` and `RequiredTargetKindOf` can [narrow the targets](#kindof-filters-on-other-abilities) further.
 
 Continuous control starts after `UnpackTime` and `PreparationTime`. Moving, stopping, using another
 ability, leaving `AbilityAbortRange`, entering a transport, dying, becoming disabled or changing owners
