@@ -1530,17 +1530,9 @@ void Drawable::updateDrawable(Real timeScale)
 
 	if (m_flashCount > 0)
 	{
-#if defined(GENONLINE)
-		// GenOnline @bugfix arcticdolphin 09/12/2026 The update runs every render, so each flash frame flashes only once.
-		if (TheGameClient->getFrame() % DRAWABLE_FRAMES_PER_FLASH == 0 && TheGameClient->getFrame() != m_lastFlashFrame)
-#else
 		// TheSuperHackers @tweak bobtista 12/12/2026 Flash at most once per logic frame so the flash duration is independent of the render frame rate.
 		if (TheGameLogic->hasUpdated() && TheGameClient->getFrame() % DRAWABLE_FRAMES_PER_FLASH == 0)
-#endif
 		{
-#if defined(GENONLINE)
-			m_lastFlashFrame = TheGameClient->getFrame();
-#endif
 			RGBColor tmp;
 			tmp.setFromInt(m_flashColor);
 			colorFlash(&tmp);

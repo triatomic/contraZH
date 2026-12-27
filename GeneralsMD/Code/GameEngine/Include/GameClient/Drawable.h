@@ -808,9 +808,6 @@ private:
 	StealthLookType m_stealthLook;
 
 	Int m_flashCount;           ///< number of times to flash the drawable
-#if defined(GENONLINE)
-	UnsignedInt m_lastFlashFrame = ~0u; ///< logic frame of the last flash
-#endif
 	Color m_flashColor;					///< color to flash the drawable
 
 	Matrix3D m_instance;				///< The instance matrix that holds the initial/default position & orientation
