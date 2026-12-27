@@ -17,7 +17,7 @@
 */
 
 // Options.ini SwapHudSides: the radar sits at the bottom right of the screen and the selected unit's
-// panel at the bottom left. The layouts and schemes keep their usual places, and the bar mirrors them.
+// panel and the special power shortcut bar at the left. The layouts and schemes keep their usual places, and the bar mirrors them.
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
@@ -27,6 +27,7 @@
 #include "GameClient/GameWindow.h"
 #include "GameClient/GameWindowManager.h"
 #include "GameClient/Image.h"
+#include "GameClient/WindowLayout.h"
 
 #include <Utility/algorithm_adapter.h>
 
@@ -202,6 +203,12 @@ void ControlBar::mirrorLayoutWindows()
 		}
 	}
 
+	// the command button tooltip opens above the radar
+	if( m_buildToolTipLayout && m_buildToolTipLayout->getFirstWindow() )
+	{
+		mirrorOnScreen( m_buildToolTipLayout->getFirstWindow() );
+	}
+
 	if( m_radarModeParent )
 	{
 		ICoord2D size;
@@ -236,7 +243,7 @@ void ControlBar::mirrorSchemeWindows()
 }
 
 //-------------------------------------------------------------------------------------------------
-/** The caller rebuilds the special power shortcut bar, which makes room for the radar. */
+/** The caller rebuilds the special power shortcut bar, which changes sides as it loads. */
 //-------------------------------------------------------------------------------------------------
 void ControlBar::setHudSidesSwapped( Bool swapped )
 {
@@ -287,60 +294,54 @@ void ControlBar::drawSchemeImage( const Image *image, Int left, Int top, Int rig
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Squeezes a shortcut column upwards until it ends above the radar. */
+/** Turns the loaded shortcut columns over to the left edge, above the selected unit's panel. */
 //-------------------------------------------------------------------------------------------------
-void ControlBar::fitShortcutColumnAboveRadar( GameWindow *column )
+void ControlBar::mirrorShortcutColumns()
 {
-	if( !m_hudSidesSwapped )
+	GameWindow *columns[ 1 + MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS ];
+	columns[ 0 ] = m_specialPowerShortcutParent;
+	for( Int extra = 0; extra < MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS; ++extra )
 	{
-		return;
+		columns[ 1 + extra ] = m_specialPowerExtraParents[ extra ];
 	}
 
-	Int radarTop = m_defaultControlBarPosition.y;
-	if( m_buildQueueRadarWindow )
+	for( size_t i = 0; i < ARRAY_SIZE( columns ); ++i )
 	{
-		Int x, y;
-		m_buildQueueRadarWindow->winGetPosition( &x, &y );
-		radarTop += y;
+		if( columns[ i ] == nullptr )
+		{
+			continue;
+		}
+		mirrorOnScreen( columns[ i ] );
+		mirrorChildrenInside( columns[ i ] );
+		for( GameWindow *slot = columns[ i ]->winGetChild(); slot; slot = slot->winGetNext() )
+		{
+			mirrorChildrenInside( slot );
+			slot->winSetEnabledImage( 0, getSideImage( slot->winGetEnabledImage( 0 ) ) );
+		}
 	}
 
-	ICoord2D columnPos, columnSize, pos;
-	column->winGetPosition( &columnPos.x, &columnPos.y );
-	column->winGetSize( &columnSize.x, &columnSize.y );
-	const Int excess = columnPos.y + columnSize.y - radarTop;
-	if( excess <= 0 || excess >= columnSize.y )
+	for( Int i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; ++i )
 	{
-		return;
+		if( m_specialPowerShortcutButtonParents[ i ] )
+		{
+			Int y;
+			m_specialPowerShortcutButtonParents[ i ]->winGetPosition( &m_specialPowerShortcutSlotRestX[ i ], &y );
+		}
 	}
-
-	Int highest = INT_MAX;
-	Int lowest = INT_MIN;
-	GameWindow *slot;
-	for( slot = column->winGetChild(); slot; slot = slot->winGetNext() )
-	{
-		slot->winGetPosition( &pos.x, &pos.y );
-		highest = std::min( highest, pos.y );
-		lowest = std::max( lowest, pos.y );
-	}
-	for( slot = column->winGetChild(); slot; slot = slot->winGetNext() )
-	{
-		slot->winGetPosition( &pos.x, &pos.y );
-		const Int lift = lowest > highest ? excess * ( pos.y - highest ) / ( lowest - highest ) : excess;
-		slot->winSetPosition( pos.x, pos.y - lift );
-	}
-	column->winSetSize( columnSize.x, columnSize.y - excess );
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Screen x where the shown shortcut slots begin, or right when that is further left. A slot
-	* pulled out under the cursor counts at its resting place. */
+/** Screen x where the shortcut slots shown at the left edge end, counting those that start above
+	* bottom, or 0 when there are none. A slot pulled out under the cursor counts at its resting place. */
 //-------------------------------------------------------------------------------------------------
-Int ControlBar::getShortcutBarLeft( Int right ) const
+Int ControlBar::getLeftShortcutBarEdge( Int bottom ) const
 {
-	if( m_specialPowerShortcutParent == nullptr || m_specialPowerShortcutParent->winIsHidden() )
+	if( !m_hudSidesSwapped || m_specialPowerShortcutParent == nullptr || m_specialPowerShortcutParent->winIsHidden() )
 	{
-		return right;
+		return 0;
 	}
+
+	Int edge = 0;
 	for( Int i = 0; i < m_currentlyUsedSpecialPowersButtons; ++i )
 	{
 		GameWindow *slot = m_specialPowerShortcutButtonParents[ i ];
@@ -348,13 +349,14 @@ Int ControlBar::getShortcutBarLeft( Int right ) const
 		{
 			continue;
 		}
-		Int x, y;
-		slot->winGetScreenPosition( &x, &y );
-		if( m_specialPowerShortcutPullMax > 0 && i >= m_specialPowerShortcutFirstTucked )
+		ICoord2D pos, screenPos, size;
+		slot->winGetPosition( &pos.x, &pos.y );
+		slot->winGetScreenPosition( &screenPos.x, &screenPos.y );
+		slot->winGetSize( &size.x, &size.y );
+		if( screenPos.y < bottom )
 		{
-			x += REAL_TO_INT( m_specialPowerShortcutSlotPull[ i ] + 0.5f );
+			edge = std::max( edge, screenPos.x - pos.x + m_specialPowerShortcutSlotRestX[ i ] + size.x );
 		}
-		right = std::min( right, x );
 	}
-	return right;
+	return edge;
 }

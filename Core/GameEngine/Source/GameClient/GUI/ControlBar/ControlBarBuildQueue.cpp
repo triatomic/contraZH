@@ -282,8 +282,7 @@ void ControlBar::layoutBuildQueueBar()
 	}
 	if( m_hudSidesSwapped )
 	{
-		const Int right = getShortcutBarLeft( TheDisplay->getWidth() ) - COMMAND_GROUP_SCREEN_MARGIN;
-		pos.x = std::max<Int>( COMMAND_GROUP_SCREEN_MARGIN, right - width );
+		pos.x = std::max<Int>( COMMAND_GROUP_SCREEN_MARGIN, (Int)TheDisplay->getWidth() - COMMAND_GROUP_SCREEN_MARGIN - width );
 	}
 	pos.y = getRadarModeButtonTop( pos.y );
 	pos.y = std::max( 0, pos.y - height - COMMAND_GROUP_SCREEN_MARGIN );

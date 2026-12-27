@@ -4241,10 +4241,6 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 				TheWindowManager->winGetWindowFromId(m_specialPowerShortcutParent, id);
 		}
 	}
-	if( m_specialPowerShortcutParent )
-	{
-		fitShortcutColumnAboveRadar( m_specialPowerShortcutParent );
-	}
 
 #if RTS_ZEROHOUR
 	if( TheGlobalData->m_sidePowers )
@@ -4252,6 +4248,10 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 		initSpecialPowerShortcutColumns( layoutName );
 	}
 #endif
+	if( m_hudSidesSwapped )
+	{
+		mirrorShortcutColumns();
+	}
 
 }
 
@@ -4308,7 +4308,6 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 			break;
 		}
 		layout->hide( TRUE );
-		fitShortcutColumnAboveRadar( root );
 
 		// the column grows to the left, its slots staying put, so a pulled out slot is still inside it
 		Int rootWidth, rootHeight;
@@ -4369,7 +4368,7 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 }
 
 //-------------------------------------------------------------------------------------------------
-/** Every frame: the tucked button under the cursor slides out to the left, the others slide back. */
+/** Every frame: the tucked button under the cursor slides out from under its column, the others slide back. */
 //-------------------------------------------------------------------------------------------------
 void ControlBar::updateSpecialPowerShortcutPull()
 {
@@ -4407,7 +4406,8 @@ void ControlBar::updateSpecialPowerShortcutPull()
 
 		Int x, y;
 		frame->winGetPosition( &x, &y );
-		frame->winSetPosition( m_specialPowerShortcutSlotRestX[ i ] - REAL_TO_INT( pull + 0.5f ), y );
+		const Int offset = REAL_TO_INT( pull + 0.5f );
+		frame->winSetPosition( m_specialPowerShortcutSlotRestX[ i ] + ( m_hudSidesSwapped ? offset : -offset ), y );
 	}
 }
 
@@ -4991,12 +4991,13 @@ void ControlBar::animateSpecialPowerShortcut( Bool isOn )
 	if(isOn)
 	{
 		m_animateWindowManagerForGenShortcuts->reset();
-		m_animateWindowManagerForGenShortcuts->registerGameWindow(m_specialPowerShortcutParent,WIN_ANIMATION_SLIDE_RIGHT,TRUE,500,0);
+		const AnimTypes slide = m_hudSidesSwapped ? WIN_ANIMATION_SLIDE_LEFT : WIN_ANIMATION_SLIDE_RIGHT;
+		m_animateWindowManagerForGenShortcuts->registerGameWindow(m_specialPowerShortcutParent,slide,TRUE,500,0);
 		for( Int column = 0; column < MAX_SPECIAL_POWER_SHORTCUT_EXTRA_COLUMNS; ++column )
 		{
 			if( m_specialPowerExtraParents[ column ] )
 			{
-				m_animateWindowManagerForGenShortcuts->registerGameWindow( m_specialPowerExtraParents[ column ], WIN_ANIMATION_SLIDE_RIGHT, TRUE, 500, 0 );
+				m_animateWindowManagerForGenShortcuts->registerGameWindow( m_specialPowerExtraParents[ column ], slide, TRUE, 500, 0 );
 			}
 		}
 	}

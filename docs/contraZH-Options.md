@@ -78,13 +78,13 @@ or during a match. A style with no archive present falls back to `Classic`. Betw
 one that sorts earlier by name still wins, so a `ControlBarContra` archive must sort before the
 Pro ones, and a loose file wins over every archive. Needs `ComboBoxInterfaceStyle` and
 `InterfaceStyleLabel` in `OptionsMenu.wnd` for the menu control.)
-* `SwapHudSides = No` - (Yes puts the radar at the bottom right of the screen and the selected unit's
-panel at the bottom left. Also the Radar on the right checkbox, which applies on Accept, also during a
+* `SwapHudSides = No` - (Yes puts the radar at the bottom right of the screen, and the selected unit's
+panel and the shortcut bar with the general's powers at the left. Also the Radar on the right checkbox, which applies on Accept, also during a
 match. In the `Pro` and `Contra` interface styles the command buttons between them keep their place.
 The `Classic` bar is one piece, so all of it is mirrored: the money, clock and small buttons change
-sides too, and the command buttons keep their order. The radar mode button and the build queue bar go
-with the radar, and an observer's panel does too. The shortcut bar with the general's powers stays at
-the right and closes up a little to end above the radar. No layout or art files are needed for it. A
+sides too, and the command buttons keep their order. The radar mode button, the build queue bar
+and the command button tooltip go with the radar, and an observer's panel does too. Command groups,
+messages and captions move aside for the powers. No layout or art files are needed for it. A
 tabbed `OptionsMenu.wnd` needs a `CheckSwapHudSides` checkbox of its own.)
 * `NumericalHealth = No` - (Yes prints hit points beside the health bar, wherever a bar shows.)
 * `VeterancyLevel = No` - (Yes draws a beveled, antialiased gold veterancy icon that fills from bottom to top on the

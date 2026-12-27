@@ -362,8 +362,11 @@ void ControlBar::layoutCommandGroupBar()
 	const Int count = (Int)m_commandGroupEntries.size();
 	const Int hudBottom = TheInGameUI ? TheInGameUI->getHudAnchorBottom() : 0;
 
-	m_commandGroupParent->winSetPosition( COMMAND_GROUP_SCREEN_MARGIN, std::max<Int>( hudBottom + COMMAND_GROUP_SCREEN_MARGIN, COMMAND_GROUP_SCREEN_MARGIN ) );
-	m_commandGroupParent->winSetSize( count * stride - CAMEO_ROW_GAP + 2 * inset.x, m_commandGroupButtonSize.y + plate + 2 * inset.y );
+	const Int top = std::max<Int>( hudBottom + COMMAND_GROUP_SCREEN_MARGIN, COMMAND_GROUP_SCREEN_MARGIN );
+	const Int height = m_commandGroupButtonSize.y + plate + 2 * inset.y;
+
+	m_commandGroupParent->winSetPosition( getLeftShortcutBarEdge( top + height ) + COMMAND_GROUP_SCREEN_MARGIN, top );
+	m_commandGroupParent->winSetSize( count * stride - CAMEO_ROW_GAP + 2 * inset.x, height );
 	for( Int i = 0; i < MAX_COMMAND_GROUP_BUTTONS; i++ )
 	{
 		if( m_commandGroupButtons[ i ] )

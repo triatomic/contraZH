@@ -841,6 +841,8 @@ public:
 	/// follow the scheme, which places its windows for the usual sides
 	void mirrorSchemeWindows();
 	void drawSchemeImage( const Image *image, Int left, Int top, Int right, Int bottom ) const;
+	/// screen x where the shortcut slots at the left edge that start above bottom end, 0 when there are none
+	Int getLeftShortcutBarEdge( Int bottom ) const;
 	/// the smart selection row's blocker draws the row's housing
 	void drawCameoRowHousing();
 
@@ -1271,8 +1273,7 @@ protected:
 	void mirrorLayoutWindows();
 	static const Image *getMirroredImage( const Image *source );
 	const Image *getSideImage( const Image *image ) const;
-	void fitShortcutColumnAboveRadar( GameWindow *column );
-	Int getShortcutBarLeft( Int right ) const;
+	void mirrorShortcutColumns();
 
 	GameWindow *m_commandWindows[ MAX_COMMANDS_PER_SET ];			///< command window controls for easy access
 	Int m_gridRow[ MAX_COMMANDS_PER_SET ];							///< each command window's row on the bar, for grid hotkeys

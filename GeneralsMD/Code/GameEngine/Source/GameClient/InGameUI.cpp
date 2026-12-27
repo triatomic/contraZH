@@ -7098,6 +7098,8 @@ void InGameUI::postDraw()
 		{
 			y = max( y, commandGroupBottom + COMMAND_GROUP_SCREEN_MARGIN );
 		}
+		// a tall special power shortcut bar at the left edge reaches up to the messages
+		x += TheControlBar ? TheControlBar->getLeftShortcutBarEdge( TheDisplay->getHeight() / 3 ) : 0;
 
 #if defined(GENONLINE)
 		y = (std::max)(y, s_hudRowBottom);
@@ -7177,7 +7179,8 @@ void InGameUI::postDraw()
 	if( m_militarySubtitle )
 	{
 		ICoord2D pos;
-		pos.x = m_militarySubtitle->position.x;
+		const Int shift = TheControlBar ? TheControlBar->getLeftShortcutBarEdge( TheDisplay->getHeight() ) : 0;
+		pos.x = m_militarySubtitle->position.x + shift;
 		pos.y = m_militarySubtitle->position.y;
 		Color dropColor;
 		UnsignedByte r, g, b, a;
@@ -7195,7 +7198,7 @@ void InGameUI::postDraw()
 			ICoord2D size;
 			size.y = m_militarySubtitle->displayStrings[m_militarySubtitle->currentDisplayString]->getFont()->height;
 			size.x = size.y * 0.8f;
-			TheDisplay->drawFillRect(m_militarySubtitle->blockPos.x, m_militarySubtitle->blockPos.y, size.x, size.y, m_militarySubtitle->color);
+			TheDisplay->drawFillRect(m_militarySubtitle->blockPos.x + shift, m_militarySubtitle->blockPos.y, size.x, size.y, m_militarySubtitle->color);
 		}
 
 	}

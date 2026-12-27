@@ -2305,7 +2305,7 @@ static void initGameOptionsWindows()
 	checkSidePowers = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSidePowers", "GUI:SidePowers", L"Side powers",
 		"TOOLTIP:SidePowers", L"Show the general's powers as buttons on the right side of the screen instead of inside the Powers Menu" );
 	checkSwapHudSides = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSwapHudSides", "GUI:SwapHudSides", L"Radar on the right",
-		"TOOLTIP:SwapHudSides", L"Swap the radar with the selected unit panel, so the radar sits at the bottom right of the screen and the panel at the bottom left" );
+		"TOOLTIP:SwapHudSides", L"Put the radar at the bottom right of the screen, and the selected unit panel and the general's powers at the left" );
 	checkVoiceChat = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceChat", "GUI:VoiceChat", L"Enable voice chat",
 		"TOOLTIP:VoiceChat", L"Talk with the players of a LAN or online lobby, and with your allies during the match" );
 	checkVoiceOpenMic = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceOpenMic", "GUI:VoiceOpenMic", L"Voice activated",
