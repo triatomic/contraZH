@@ -1872,6 +1872,39 @@ Bool BuildAssistant::moveObjectsForConstruction( const ThingTemplate *whatToBuil
 }
 
 // ------------------------------------------------------------------------------------------------
+static Bool isAllowedSellButton( const CommandButton *button )
+{
+	return button && button->getCommandType() == GUI_COMMAND_SELL &&
+		(!BitIsSet(button->getOptions(), NEEDS_SELL_RULE) || TheGameLogic->isSellingAllowed());
+}
+
+// ------------------------------------------------------------------------------------------------
+static Bool hasAllowedSellButton( const Object *obj )
+{
+	// The timer panel of supply drop zones replaces the command set and has a sell button of its own
+	static const NameKeyType oclUpdateKey = NAMEKEY("OCLUpdate");
+	if (!obj->isKindOf(KINDOF_TECH_BUILDING) && obj->findUpdateModule(oclUpdateKey))
+	{
+		return isAllowedSellButton(TheControlBar->findCommandButton("Command_Sell"));
+	}
+
+	const CommandSet *commandSet = TheControlBar->findCommandSet( obj->getCommandSetString() );
+	if (!commandSet)
+	{
+		return FALSE;
+	}
+
+	for (Int i = 0; i < MAX_COMMANDS_PER_SET; ++i)
+	{
+		if (isAllowedSellButton(commandSet->getCommandButton(i)))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** Start the process for selling the object in question */
 // ------------------------------------------------------------------------------------------------
 Bool BuildAssistant::canSellObject( const Object *obj ) const
@@ -1900,7 +1933,7 @@ Bool BuildAssistant::canSellObject( const Object *obj ) const
 		return FALSE;
 	}
 
-	return !StickyBombUpdate::hasHostileBombAttachedTo(obj);
+	return !StickyBombUpdate::hasHostileBombAttachedTo(obj) && hasAllowedSellButton(obj);
 }
 
 Bool BuildAssistant::sellObject( Object *obj )

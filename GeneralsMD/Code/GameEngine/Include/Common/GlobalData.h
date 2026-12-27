@@ -527,6 +527,8 @@ public:
 	Real m_scriptOverrideInfantryLightScale;
 
 	Real m_soloPlayerHealthBonusForDifficulty[PLAYERTYPE_COUNT][DIFFICULTY_COUNT];
+	Bool m_campaignSellBuildings[DIFFICULTY_COUNT];		///< the Sell Buildings rule of campaign missions
+	Bool m_challengeSellBuildings[DIFFICULTY_COUNT];	///< the Sell Buildings rule of Generals' Challenge missions
 
 	Int m_maxVisibleTranslucentObjects;
 	Int m_maxVisibleOccluderObjects;

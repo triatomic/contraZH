@@ -319,6 +319,7 @@ GameLogic::GameLogic()
 	m_revealMap = FALSE;
 	m_autoQueue = FALSE;
 	m_dayNight = FALSE;
+	m_sellBuildings = FALSE;
 #if defined(GENONLINE)
 	m_pendingLobbyRules = 0;
 #endif
@@ -1889,6 +1890,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 	// Saved too, because producers save the unit they auto queue
 	m_autoQueue = TheGameInfo != nullptr && TheGameInfo->getAutoQueue();
 	m_dayNight = TheGameInfo != nullptr && TheGameInfo->getDayNight();
+	m_sellBuildings = TheGameInfo != nullptr && TheGameInfo->getSellBuildings();
 #if defined(GENONLINE)
 	m_pendingLobbyRules = 0;
 	if (!loadingSaveGame && TheGenOnlineGame != nullptr && TheGameInfo == TheGenOnlineGame && !TheRecorder->isPlaybackMode())
@@ -7059,6 +7061,20 @@ static Bool isLobbyHostSender(Int playerIndex)
 //-------------------------------------------------------------------------------------------------
 
 //-------------------------------------------------------------------------------------------------
+Bool GameLogic::isSellingAllowed() const
+{
+	// Campaign and challenge missions have no lobby
+	if (m_gameMode == GAME_SINGLE_PLAYER)
+	{
+		const Campaign *campaign = TheCampaignManager->getCurrentCampaign();
+		const GameDifficulty difficulty = TheScriptEngine->getGlobalDifficulty();
+		return campaign != nullptr && campaign->m_isChallengeCampaign ?
+			TheGlobalData->m_challengeSellBuildings[difficulty] : TheGlobalData->m_campaignSellBuildings[difficulty];
+	}
+	return m_sellBuildings;
+}
+
+//-------------------------------------------------------------------------------------------------
 bool GameLogic::onEnableLobbyRule(GameMessage *msg)
 {
 	struct Enable
@@ -7075,6 +7091,7 @@ bool GameLogic::onEnableLobbyRule(GameMessage *msg)
 		{ &GameLogic::m_quickGame, "GUI:QuickGameEnabled" },
 		{ &GameLogic::m_autoQueue, "GUI:AutoQueueEnabled" },
 		{ &GameLogic::m_dayNight, "GUI:DayNightCycleEnabled" },
+		{ &GameLogic::m_sellBuildings, "GUI:SellBuildingsEnabled" },
 	};
 
 	// The host sends them on the first frames; a late one would change the rules mid-match
@@ -7101,9 +7118,9 @@ bool GameLogic::onEnableLobbyRule(GameMessage *msg)
 	{
 		PopulateInGameDiplomacyPopup();
 	}
-	if (rule == LOBBY_RULE_AUTO_QUEUE)
+	if (rule == LOBBY_RULE_AUTO_QUEUE || rule == LOBBY_RULE_SELL_BUILDINGS)
 	{
-		// a building selected before this message has cameos that ignore right clicks
+		// a building selected before this message has cameos that ignore right clicks, or a hidden sell button
 		TheControlBar->markUIDirty();
 	}
 	return true;

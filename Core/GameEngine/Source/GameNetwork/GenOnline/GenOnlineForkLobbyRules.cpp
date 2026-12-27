@@ -38,6 +38,8 @@ static LobbyRuleControl s_lobbyRules[LOBBY_RULE_COUNT] =
 		"autoqueue", L"/autoqueue - Let players right click a unit to build it whenever the queue is empty (host only).", NAMEKEY_INVALID, nullptr },
 	{ "CheckDayNightCycle", L" is ON: the map runs through whole days and nights.",
 		"daynight", L"/daynight - Run the map through whole days and nights with a moving sun (host only).", NAMEKEY_INVALID, nullptr },
+	{ "CheckSellBuildings", L" is ON: players may sell their buildings.",
+		"sellbuildings", L"/sellbuildings - Let players sell their buildings (host only).", NAMEKEY_INVALID, nullptr },
 };
 
 // A hidden announcement carrying one digit per rule, in table order

@@ -494,6 +494,30 @@ quarter degree, because each step rebuilds them.
 each step relights the terrain.
 * Changes the simulation through the night models; a replay carries the rule and plays the same.
 
+### Sell Buildings
+
+* The Skirmish, LAN and Generals Online lobbies get a **Sell Buildings** checkbox on the Rules page,
+off by default. Only the host can change it.
+* With the rule on, buildings show the sell buttons that carry
+[NEEDS_SELL_RULE](contraZH-CommandButtons.md#needs_sell_rule). With it off, those buttons are hidden and
+the buildings cannot be sold.
+* Sell buttons without the option, such as Contra's Disassemble, work either way.
+* The AI and scripts follow the same rule. They cannot sell a building without an allowed sell button.
+* Campaign and Generals' Challenge missions use
+[their own keys](contraZH-GameData.md#selling-in-campaign-and-challenge) instead.
+
+Notes:
+* Labels are `GUI:SellBuildings`, `TOOLTIP:SellBuildings` and `GUI:SellBuildingsEnabled`.
+`GUI:SellBuildingsEnabled` takes one `%ls` player name.
+* The checkbox comes from `CheckSellBuildings` in the lobby layouts. A layout without it shows no
+checkbox.
+* Generals Online has no lobby field for the rule. Its host ticks it on the Rules tab or types
+`/sellbuildings` in lobby chat, and the host's game turns the rule on in the first frames of the match.
+* The options string carries `SB=1` only when the rule is on. Older exes can't join such a lobby or
+play its replays, but games with the rule off are unaffected.
+* Save games keep the rule.
+* Changes the simulation; affects replays.
+
 ### Host camera height
 
 * The LAN host gets a `Max Camera Height` checkbox and field (210 to 1000) that overrides everyone's

@@ -1,0 +1,16 @@
+--- a/GameData.ini
++++ b/GameData.ini
+@@ -368,6 +368,13 @@ GameData
+   HumanSoloPlayerHealthBonus_Normal  = 100%
+   HumanSoloPlayerHealthBonus_Hard    = 85%
+ 
++  CampaignSellBuildings_Easy         = Yes
++  CampaignSellBuildings_Normal       = No
++  CampaignSellBuildings_Hard         = No
++  ChallengeSellBuildings_Easy        = Yes
++  ChallengeSellBuildings_Normal      = No
++  ChallengeSellBuildings_Hard        = No
++
+   ; Audio parameters
+ ;  VolumeDistribution = Linear          ; for linear falloff
+ ;  VolumeDistribution = MuLaw           ; for S-Curve falloff

@@ -279,6 +279,8 @@ public:
   inline void setAutoQueue( Bool autoQueue );
   inline Bool getDayNight() const;
   inline void setDayNight( Bool dayNight );
+  inline Bool getSellBuildings() const;
+  inline void setSellBuildings( Bool sellBuildings );
 
 protected:
 	Int m_crcInterval;
@@ -311,6 +313,7 @@ protected:
   Bool m_revealMap; // Every player sees the whole map from the start
   Bool m_autoQueue; // Players may have producers build a unit whenever their queue is empty
   Bool m_dayNight; // The map runs through whole days with a moving sun
+  Bool m_sellBuildings; // Buildings with a NEEDS_SELL_RULE sell button can be sold
 #if defined(GENONLINE)
 	Bool m_allowObservers;
 	Int m_twelveSlotLobby; ///< 1 when the game offers its slots past the retail eight, 0 when not, -1 when an older service does not say
@@ -353,6 +356,8 @@ Bool        GameInfo::getAutoQueue() const              { return m_autoQueue; }
 void        GameInfo::setAutoQueue( Bool autoQueue )     { m_autoQueue = autoQueue; }
 Bool        GameInfo::getDayNight() const               { return m_dayNight; }
 void        GameInfo::setDayNight( Bool dayNight )       { m_dayNight = dayNight; }
+Bool        GameInfo::getSellBuildings() const          { return m_sellBuildings; }
+void        GameInfo::setSellBuildings( Bool sellBuildings ) { m_sellBuildings = sellBuildings; }
 
 AsciiString GameInfoToAsciiString( const GameInfo *game );
 #if defined(GENONLINE)

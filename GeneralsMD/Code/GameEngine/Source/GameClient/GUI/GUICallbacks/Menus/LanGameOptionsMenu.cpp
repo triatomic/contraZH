@@ -153,6 +153,7 @@ static NameKeyType checkFreeRadarID = NAMEKEY_INVALID;
 static NameKeyType checkRevealMapID = NAMEKEY_INVALID;
 static NameKeyType checkAutoQueueID = NAMEKEY_INVALID;
 static NameKeyType checkDayNightID = NAMEKEY_INVALID;
+static NameKeyType checkSellBuildingsID = NAMEKEY_INVALID;
 static NameKeyType windowMapID = NAMEKEY_INVALID;
 // Window Pointers ------------------------------------------------------------------------
 static GameWindow *parentLanGameOptions = nullptr;
@@ -173,6 +174,7 @@ static GameWindow *checkFreeRadar = nullptr;
 static GameWindow *checkRevealMap = nullptr;
 static GameWindow *checkAutoQueue = nullptr;
 static GameWindow *checkDayNight = nullptr;
+static GameWindow *checkSellBuildings = nullptr;
 static LobbyTabs lobbyTabs;
 static Int lastChatCount = 0;
 static UnicodeString lastChatLine;
@@ -1144,6 +1146,7 @@ void InitLanGameGadgets()
   checkRevealMapID = TheNameKeyGenerator->nameToKey( "LanGameOptionsMenu.wnd:CheckRevealMap" );
   checkAutoQueueID = TheNameKeyGenerator->nameToKey( "LanGameOptionsMenu.wnd:CheckAutoQueue" );
   checkDayNightID = TheNameKeyGenerator->nameToKey( "LanGameOptionsMenu.wnd:CheckDayNightCycle" );
+  checkSellBuildingsID = TheNameKeyGenerator->nameToKey( "LanGameOptionsMenu.wnd:CheckSellBuildings" );
 	windowMapID = TheNameKeyGenerator->nameToKey( "LanGameOptionsMenu.wnd:MapWindow" );
 
 	// Initialize the pointers to our gadgets
@@ -1215,6 +1218,8 @@ void InitLanGameGadgets()
 	SetLobbyRuleCaption( checkAutoQueue, LOBBY_RULE_AUTO_QUEUE );
 	checkDayNight = TheWindowManager->winGetWindowFromId( parentLanGameOptions, checkDayNightID );
 	SetLobbyRuleCaption( checkDayNight, LOBBY_RULE_DAY_NIGHT );
+	checkSellBuildings = TheWindowManager->winGetWindowFromId( parentLanGameOptions, checkSellBuildingsID );
+	SetLobbyRuleCaption( checkSellBuildings, LOBBY_RULE_SELL_BUILDINGS );
 
 	InitLobbyTabs( lobbyTabs, parentLanGameOptions, "LanGameOptionsMenu.wnd" );
 	lastChatCount = 0;
@@ -1333,6 +1338,7 @@ void DeinitLanGameGadgets()
   checkRevealMap = nullptr;
   checkAutoQueue = nullptr;
   checkDayNight = nullptr;
+  checkSellBuildings = nullptr;
 	lobbyTabs = LobbyTabs();
 #if defined(GENONLINE)
   checkBoxLimitArmies = nullptr;
@@ -1637,6 +1643,11 @@ void updateGameOptions()
 		{
 			GadgetCheckBoxSetChecked( checkDayNight, theGame->getDayNight() );
 			checkDayNight->winEnable( TheLAN->AmIHost() );
+		}
+		if (checkSellBuildings)
+		{
+			GadgetCheckBoxSetChecked( checkSellBuildings, theGame->getSellBuildings() );
+			checkSellBuildings->winEnable( TheLAN->AmIHost() );
 		}
 	}
 	s_isRefreshingControls = wasRefreshing;
@@ -2062,6 +2073,10 @@ WindowMsgHandledType LanGameOptionsMenuSystem( GameWindow *window, UnsignedInt m
         else if ( controlID == checkDayNightID )
         {
           commitLanRule( checkDayNight, &GameInfo::getDayNight, &GameInfo::setDayNight );
+        }
+        else if ( controlID == checkSellBuildingsID )
+        {
+          commitLanRule( checkSellBuildings, &GameInfo::getSellBuildings, &GameInfo::setSellBuildings );
         }
         else if ( controlID == lobbyTabs.buttonGameID )
         {

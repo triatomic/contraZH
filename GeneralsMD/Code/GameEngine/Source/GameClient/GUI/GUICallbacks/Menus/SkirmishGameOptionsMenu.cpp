@@ -149,6 +149,7 @@ static NameKeyType checkFreeRadarID = NAMEKEY_INVALID;
 static NameKeyType checkRevealMapID = NAMEKEY_INVALID;
 static NameKeyType checkAutoQueueID = NAMEKEY_INVALID;
 static NameKeyType checkDayNightID = NAMEKEY_INVALID;
+static NameKeyType checkSellBuildingsID = NAMEKEY_INVALID;
 
 // Window Pointers ------------------------------------------------------------------------
 static GameWindow *staticTextGameSpeed = nullptr;
@@ -174,6 +175,7 @@ static GameWindow *checkFreeRadar = nullptr;
 static GameWindow *checkRevealMap = nullptr;
 static GameWindow *checkAutoQueue = nullptr;
 static GameWindow *checkDayNight = nullptr;
+static GameWindow *checkSellBuildings = nullptr;
 static LobbyTabs lobbyTabs;
 #if defined(GENONLINE)
 static GameWindow *checkBoxLimitArmies = nullptr;
@@ -1296,6 +1298,7 @@ void InitSkirmishGameGadgets()
   checkRevealMapID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckRevealMap" );
   checkAutoQueueID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckAutoQueue" );
   checkDayNightID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckDayNightCycle" );
+  checkSellBuildingsID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:CheckSellBuildings" );
 
 	// Initialize the pointers to our gadgets
 #if defined(GENONLINE)
@@ -1347,6 +1350,8 @@ void InitSkirmishGameGadgets()
 	SetLobbyRuleCaption( checkAutoQueue, LOBBY_RULE_AUTO_QUEUE );
 	checkDayNight = TheWindowManager->winGetWindowFromId( parentSkirmishGameOptions, checkDayNightID );
 	SetLobbyRuleCaption( checkDayNight, LOBBY_RULE_DAY_NIGHT );
+	checkSellBuildings = TheWindowManager->winGetWindowFromId( parentSkirmishGameOptions, checkSellBuildingsID );
+	SetLobbyRuleCaption( checkSellBuildings, LOBBY_RULE_SELL_BUILDINGS );
 
 	InitLobbyTabs( lobbyTabs, parentSkirmishGameOptions, "SkirmishGameOptionsMenu.wnd" );
 
@@ -1590,6 +1595,10 @@ void updateSkirmishGameOptions()
   if (checkDayNight)
   {
     GadgetCheckBoxSetChecked( checkDayNight, TheSkirmishGameInfo->getDayNight() );
+  }
+  if (checkSellBuildings)
+  {
+    GadgetCheckBoxSetChecked( checkSellBuildings, TheSkirmishGameInfo->getSellBuildings() );
   }
 #if defined(GENONLINE)
   if ( TheWindowManager->winGetFocus() != GadgetComboBoxGetEditBox(comboBoxStartingCash) )
@@ -2096,6 +2105,10 @@ WindowMsgHandledType SkirmishGameOptionsMenuSystem( GameWindow *window, Unsigned
         else if ( controlID == checkDayNightID )
         {
           setSkirmishRule( checkDayNight, &GameInfo::setDayNight );
+        }
+        else if ( controlID == checkSellBuildingsID )
+        {
+          setSkirmishRule( checkSellBuildings, &GameInfo::setSellBuildings );
         }
         else if ( controlID == lobbyTabs.buttonGameID )
         {

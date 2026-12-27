@@ -32,6 +32,7 @@
 
 #include "Common/NameKeyGenerator.h"
 #include "Common/ThingTemplate.h"
+#include "GameLogic/GameLogic.h"
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/OCLUpdate.h"
 #include "GameClient/Drawable.h"
@@ -98,6 +99,9 @@ void ControlBar::populateOCLTimer( Object *creatorObject )
 		const CommandButton *commandButton = findCommandButton( "Command_Sell" );
 		setControlCommand( win, commandButton );
 		win->winSetStatus( WIN_STATUS_USE_OVERLAY_STATES );
+#if RTS_ZEROHOUR
+		win->winHide( BitIsSet( commandButton->getOptions(), NEEDS_SELL_RULE ) && !TheGameLogic->isSellingAllowed() );
+#endif
 	}
 	// Another last minute hack due to time constraint and feature creep
 	else if( creatorObject->isKindOf(KINDOF_TECH_BUILDING) && creatorObject->isKindOf(KINDOF_AUTO_RALLYPOINT) )

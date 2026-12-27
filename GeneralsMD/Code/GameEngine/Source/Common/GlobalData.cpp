@@ -860,6 +860,13 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "AISoloPlayerHealthBonus_Normal",				INI::parsePercentToReal,			nullptr,			offsetof( GlobalData, m_soloPlayerHealthBonusForDifficulty[PLAYER_COMPUTER][DIFFICULTY_NORMAL] ) },
 	{ "AISoloPlayerHealthBonus_Hard",				INI::parsePercentToReal,			nullptr,			offsetof( GlobalData, m_soloPlayerHealthBonusForDifficulty[PLAYER_COMPUTER][DIFFICULTY_HARD] ) },
 
+	{ "CampaignSellBuildings_Easy", INI::parseBool, nullptr, offsetof( GlobalData, m_campaignSellBuildings[DIFFICULTY_EASY] ) },
+	{ "CampaignSellBuildings_Normal", INI::parseBool, nullptr, offsetof( GlobalData, m_campaignSellBuildings[DIFFICULTY_NORMAL] ) },
+	{ "CampaignSellBuildings_Hard", INI::parseBool, nullptr, offsetof( GlobalData, m_campaignSellBuildings[DIFFICULTY_HARD] ) },
+	{ "ChallengeSellBuildings_Easy", INI::parseBool, nullptr, offsetof( GlobalData, m_challengeSellBuildings[DIFFICULTY_EASY] ) },
+	{ "ChallengeSellBuildings_Normal", INI::parseBool, nullptr, offsetof( GlobalData, m_challengeSellBuildings[DIFFICULTY_NORMAL] ) },
+	{ "ChallengeSellBuildings_Hard", INI::parseBool, nullptr, offsetof( GlobalData, m_challengeSellBuildings[DIFFICULTY_HARD] ) },
+
 	{ "FanaticExperienceUpgrade", INI::parseAsciiString, nullptr, offsetof(GlobalData, m_fanaticExperienceUpgrade) },
 	{ "WeaponBonus",								WeaponBonusSet::parseWeaponBonusSetPtr,	nullptr,	offsetof( GlobalData, m_weaponBonusSet ) },
 
@@ -1774,6 +1781,12 @@ GlobalData::GlobalData()
 		{
 			m_soloPlayerHealthBonusForDifficulty[i][j] = 1.0f;
 		}
+	}
+
+	for (i = 0; i < DIFFICULTY_COUNT; ++i)
+	{
+		m_campaignSellBuildings[i] = FALSE;
+		m_challengeSellBuildings[i] = FALSE;
 	}
 
 	m_defaultStructureRubbleHeight = 1.0f;

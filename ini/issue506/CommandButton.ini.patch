@@ -1,0 +1,10 @@
+--- a/CommandButton.ini
++++ b/CommandButton.ini
+@@ -13,6 +13,7 @@ End
+ 
+ CommandButton Command_Sell
+   Command       = SELL
++  Options       = NEEDS_SELL_RULE OK_FOR_MULTI_SELECT
+   TextLabel     = CONTROLBAR:Sell
+   ButtonImage   = SSSell2
+   ButtonBorderType = SYSTEM

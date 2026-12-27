@@ -62,6 +62,11 @@ END
 Note: to open every mission, for testing or after a reinstall, put `UnlockAll = yes` on its own
 line in `CampaignProgress.ini` (create the file if it does not exist) and reopen the screen.
 
+## Selling buildings
+
+Missions have no lobby, so `GameData.ini` or a mission's `map.ini` decides per difficulty whether buildings
+can be sold. See [Selling in campaign and challenge](contraZH-GameData.md#selling-in-campaign-and-challenge).
+
 ## Mission saves
 
 * The automatic save made between missions ends its name with the difficulty, as in

@@ -209,6 +209,25 @@ that unit, those producers stop instead.
 
 ## New CommandButton Options
 
+### NEEDS_SELL_RULE
+
+Hides the button unless the match lets players sell buildings. Skirmish and multiplayer use the
+[Sell Buildings](contraZH-Maps-and-Setup.md#sell-buildings) lobby rule, and missions use the
+[campaign and challenge keys](contraZH-GameData.md#selling-in-campaign-and-challenge). The button is
+also hidden on anything that is not a structure. A `SELL` button without the option always works.
+The supply drop zone timer panel always uses `Command_Sell`, so the option on that button covers the panel too.
+
+```
+CommandButton Command_Sell
+  Command       = SELL
+  Options       = NEEDS_SELL_RULE OK_FOR_MULTI_SELECT
+  TextLabel     = CONTROLBAR:Sell
+  ButtonImage   = SSSell2
+  ButtonBorderType = SYSTEM
+  DescriptLabel = CONTROLBAR:TooltipSell
+End
+```
+
 ### SKIP_CLEAR_PATH_CHECK
 
 For `SPECIAL_POWER_CONSTRUCT` and `SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT` on a unit. The placement
