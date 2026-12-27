@@ -19,6 +19,9 @@ object also turns at the same pace at any frame rate. A LAN game no longer hangs
 lags during a scripted camera move. This changes what is drawn and how long scripts wait for
 a camera move to finish.
 
+They also keep pace with the game while a replay plays in fast forward. Water, trees and tints follow the
+fast forward speed too.
+
 ## Scripted water rises and falls smoothly
 
 Water that a map script raises or lowers over time glides to its new height, and boats and other
@@ -886,6 +889,11 @@ transports filled by a map load their units in the same order on every machine
 [TheSuperHackers#3825](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3825)).
 
 Changes the simulation. Multiplayer clients need matching engine versions.
+
+## Very short sounds end cleanly
+
+A very short sound could finish before the game had listed it as playing, so its end was missed. Sounds
+are now listed before they start. This applies to builds with Miles audio.
 
 ## Disabled units in the path
 
