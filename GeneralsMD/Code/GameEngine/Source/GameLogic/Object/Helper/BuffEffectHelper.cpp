@@ -289,12 +289,8 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 	// A permanent buff ends at FOREVER itself, because later frames overflow the update scheduler.
 	const UnsignedInt frameToRemove = (duration >= FOREVER - now) ? FOREVER : now + duration;
 
-	// The loop below visits every buff, so a tick frame that has already passed must not survive here.
-	m_nextTickFrame = UnsignedInt(UPDATE_SLEEP_FOREVER);
-
 	Bool addBuff = TRUE;
 	Bool setActive = TRUE;
-	//TODO: also keep track of next tick frame here
 
 	// Check if we have existing buffs with the same template
 
@@ -346,11 +342,6 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 				}
 			}
 		}
-
-		// We are looping through all buff effects, so we might as well get our next tickFrame
-		UnsignedInt nextTick = buff.m_template->getNextTickFrame(buff.m_frameCreated, buff.m_frameToRemove);
-		if (nextTick < m_nextTickFrame)
-			m_nextTickFrame = nextTick;
 	}
 
 	// Looping again to evaluate flags
@@ -380,19 +371,12 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 		// Apply the actual buff:
 		if (setActive)
 			buffTemplate->applyEffects(getObject(), sourceObj, &m_buffEffects.back());  //the vector has a copy, use that one.
-
-		// Calculate our next wake frame
-		UnsignedInt nextTick = buffTemplate->getNextTickFrame(now, frameToRemove);
-		if (nextTick < m_nextTickFrame) {
-			m_nextTickFrame = nextTick;
-		}
-		// -------------------------------
 	}
 
 	refreshIronCurtain();
 
-	DEBUG_LOG(("BuffEffectHelper::applyBuff 1 -- m_nextTickFrame = %d", m_nextTickFrame));
-	setWakeFrame(getObject(), frameToSleepTime(m_nextTickFrame));
+	// Let update() pick the next wake frame, because sleeping longer here would skip a tick due this frame.
+	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 }
 
 // ------------------------------------------------------------------------------------------------
