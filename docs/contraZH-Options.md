@@ -442,7 +442,8 @@ the command bar when the layout has no such window. It moves up to clear the rad
 ### Side powers
 
 Puts the powers of the army's Powers Menu on the shortcut bar at the right side of the screen, in
-card order, in place of the button that opens the menu. Off by default.
+card order, in place of the button that opens the menu. Off by default. With `SwapHudSides` the bar is
+at the left, and left and right trade places in what follows.
 
 * `SidePowers = Yes` - (No keeps the powers inside the Powers Menu.)
 

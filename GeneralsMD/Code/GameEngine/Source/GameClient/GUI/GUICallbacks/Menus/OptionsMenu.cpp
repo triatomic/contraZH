@@ -2303,7 +2303,7 @@ static void initGameOptionsWindows()
 	checkBuildQueueBar = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckBuildQueueBar", "GUI:BuildQueueBar", L"Build Queue Bar",
 		"TOOLTIP:BuildQueueBar", L"Show every queued unit and upgrade as cameos above the radar. Click one to select its producer." );
 	checkSidePowers = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSidePowers", "GUI:SidePowers", L"Side powers",
-		"TOOLTIP:SidePowers", L"Show the general's powers as buttons on the right side of the screen instead of inside the Powers Menu" );
+		"TOOLTIP:SidePowers", L"Show the general's powers as buttons at the side of the screen instead of inside the Powers Menu" );
 	checkSwapHudSides = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSwapHudSides", "GUI:SwapHudSides", L"Radar on the right",
 		"TOOLTIP:SwapHudSides", L"Put the radar at the bottom right of the screen, and the selected unit panel and the general's powers at the left" );
 	checkVoiceChat = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceChat", "GUI:VoiceChat", L"Enable voice chat",

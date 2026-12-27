@@ -1027,7 +1027,9 @@ namespace
 		// The title bar and the tab strip lie on the frame of the panel, so their outlines are one line.
 		const Int stripHeight = scaleY(TitleHeight) + scaleY(TabHeight);
 		const Int minimumHeight = stripHeight + scaleY(MinimumPageHeight);
-		const Int left = clampLowFirst(s_moved ? s_panelX : 0, 0, (Int)TheDisplay->getWidth() - width);
+		// Until it is dragged, the panel stands clear of a special power shortcut bar at the left edge.
+		const Int home = TheControlBar->getLeftShortcutBarEdge(TheDisplay->getHeight());
+		const Int left = clampLowFirst(s_moved ? s_panelX : home, 0, (Int)TheDisplay->getWidth() - width);
 		const Int wantedTop = clampLowFirst(s_moved ? s_panelY : scaleY(PanelTop), 0, (Int)TheDisplay->getHeight() - minimumHeight);
 		if (s_moved)
 		{

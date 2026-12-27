@@ -275,21 +275,18 @@ void ControlBar::drawSchemeImage( const Image *image, Int left, Int top, Int rig
 		return;
 	}
 
+	const Int edges[] = { 0, m_hudCentreLeft, width - m_hudCentreLeft, width };
 	IRegion2D clip;
 	clip.lo.y = 0;
 	clip.hi.y = TheDisplay->getHeight();
-	clip.lo.x = 0;
-	clip.hi.x = m_hudCentreLeft;
-	TheDisplay->setClipRegion( &clip );
-	TheDisplay->drawImage( mirrored, width - right, top, width - left, bottom );
-	clip.lo.x = m_hudCentreLeft;
-	clip.hi.x = width - m_hudCentreLeft;
-	TheDisplay->setClipRegion( &clip );
-	TheDisplay->drawImage( image, left, top, right, bottom );
-	clip.lo.x = width - m_hudCentreLeft;
-	clip.hi.x = width;
-	TheDisplay->setClipRegion( &clip );
-	TheDisplay->drawImage( mirrored, width - right, top, width - left, bottom );
+	for( Int i = 0; i < 3; ++i )
+	{
+		const Bool centre = i == 1;
+		clip.lo.x = edges[ i ];
+		clip.hi.x = edges[ i + 1 ];
+		TheDisplay->setClipRegion( &clip );
+		TheDisplay->drawImage( centre ? image : mirrored, centre ? left : width - right, top, centre ? right : width - left, bottom );
+	}
 	TheDisplay->enableClipping( FALSE );
 }
 

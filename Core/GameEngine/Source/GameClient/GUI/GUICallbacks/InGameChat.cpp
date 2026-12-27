@@ -37,6 +37,7 @@
 #endif
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
+#include "GameClient/ControlBar.h"
 #include "GameClient/DisconnectMenu.h"
 #include "GameClient/GameWindow.h"
 #include "GameClient/Gadget.h"
@@ -57,6 +58,7 @@
 #include "GameNetwork/NetworkInterface.h"
 
 static GameWindow *chatWindow = nullptr;
+static ICoord2D s_chatWindowHome;	///< where the layout puts the window
 static GameWindow *chatTextEntry = nullptr;
 static GameWindow *chatTypeStaticText = nullptr;
 static UnicodeString s_savedChat;
@@ -96,6 +98,7 @@ void ShowInGameChat( Bool immediate )
 	else
 	{
 		chatWindow = TheWindowManager->winCreateFromScript( "InGameChat.wnd" );
+		chatWindow->winGetPosition( &s_chatWindowHome.x, &s_chatWindowHome.y );
 
 		static NameKeyType textEntryChatID = TheNameKeyGenerator->nameToKey( "InGameChat.wnd:TextEntryChat" );
 		chatTextEntry = TheWindowManager->winGetWindowFromId( nullptr, textEntryChatID );
@@ -108,6 +111,12 @@ void ShowInGameChat( Bool immediate )
 		static NameKeyType chatTypeStaticTextID = TheNameKeyGenerator->nameToKey( "InGameChat.wnd:StaticTextChatType" );
 		chatTypeStaticText = TheWindowManager->winGetWindowFromId( nullptr, chatTypeStaticTextID );
 	}
+
+	// a special power shortcut bar at the left edge would lie under the chat type label
+	ICoord2D chatSize;
+	chatWindow->winGetSize( &chatSize.x, &chatSize.y );
+	const Int shortcutEdge = TheControlBar->getLeftShortcutBarEdge( s_chatWindowHome.y + chatSize.y );
+	chatWindow->winSetPosition( std::max( s_chatWindowHome.x, shortcutEdge ), s_chatWindowHome.y );
 #if defined(GENONLINE)
 	s_inGameChatCycler.Reset();
 #endif
