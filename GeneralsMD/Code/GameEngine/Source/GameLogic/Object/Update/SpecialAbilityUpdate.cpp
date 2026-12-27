@@ -119,6 +119,31 @@ Bool SpecialAbilityUpdateModuleData::isValidLaserLockTarget( const Object *owner
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool SpecialAbilityUpdateModuleData::isAllowedTargetKindOf( const Object *target ) const
+{
+	if( m_hasRequiredTargetKindOf && !target->isKindOfMulti( m_requiredTargetKindOf, KINDOFMASK_NONE ) )
+	{
+		return FALSE;
+	}
+
+	return !m_hasForbiddenTargetKindOf || !target->isAnyKindOf( m_forbiddenTargetKindOf );
+}
+
+//-------------------------------------------------------------------------------------------------
+void SpecialAbilityUpdateModuleData::parseRequiredTargetKindOf( INI *ini, void *instance, void *store, const void *userData )
+{
+	KindOfMaskType::parseFromINI( ini, instance, store, userData );
+	((SpecialAbilityUpdateModuleData *)instance)->m_hasRequiredTargetKindOf = TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+void SpecialAbilityUpdateModuleData::parseForbiddenTargetKindOf( INI *ini, void *instance, void *store, const void *userData )
+{
+	KindOfMaskType::parseFromINI( ini, instance, store, userData );
+	((SpecialAbilityUpdateModuleData *)instance)->m_hasForbiddenTargetKindOf = TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
 SpecialAbilityUpdate::SpecialAbilityUpdate( Thing *thing, const ModuleData* moduleData ) : SpecialPowerUpdateModule( thing, moduleData )
 {
   m_captureFlashPhase = 0.0f;
@@ -610,6 +635,12 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
   if( spTemplate != specialPowerTemplate )
   {
     //Check to make sure our modules are connected.
+    return FALSE;
+  }
+
+  // Queued and scripted orders reach this without an ActionManager check.
+  if( targetObj && !data->isAllowedTargetKindOf( targetObj ) )
+  {
     return FALSE;
   }
 
