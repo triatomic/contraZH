@@ -835,6 +835,12 @@ public:
 	void cycleRadarMode( Int direction );
 	/// screen y of the radar mode button, or bottom when that is higher or no button shows
 	Int getRadarModeButtonTop( Int bottom ) const;
+	/// put the radar at the right of the screen and the selected unit's panel at the left, or back
+	void setHudSidesSwapped( Bool swapped );
+	Bool areHudSidesSwapped() const { return m_hudSidesSwapped; }
+	/// follow the scheme, which places its windows for the usual sides
+	void mirrorSchemeWindows();
+	void drawSchemeImage( const Image *image, Int left, Int top, Int right, Int bottom ) const;
 	/// the smart selection row's blocker draws the row's housing
 	void drawCameoRowHousing();
 
@@ -1206,6 +1212,7 @@ protected:
 	GameWindow *m_smartSelectionParent;												///< top level container for the row, created in code
 	GameWindow *m_smartSelectionMoneyWindow;									///< the money display the row must not run into
 	GameWindow *m_smartSelectionPowerWindow;									///< the power bar the row must not run into
+	GameWindow *m_smartSelectionClockWindow;									///< the clock the row must not run into, null in layouts without one
 	GameWindow *m_cameoRowBlocker;														///< invisible top level window that keeps clicks on the housing off the world
 	GameWindow *m_smartSelectionButtons[ MAX_SMART_SELECTION_BUTTONS ];
 	ICoord2D m_smartSelectionButtonSize;
@@ -1256,6 +1263,16 @@ protected:
 	ICoord2D m_radarModeHome;																	///< the container's place while the control bar is fully up
 	const char *m_radarModeSide;															///< getSchemeArmy of the shown button, null before the first update
 	Int m_radarModeLayout;																		///< RadarLayout the shown button has the picture of
+
+	Bool m_hudSidesSwapped;																		///< the radar is at the right and the selected unit's panel at the left
+	Int m_hudCentreLeft;																			///< the bar's middle keeps its place from here to as far from the right edge, 0 when the art is one piece
+	void findHudCentre();
+	Bool isInHudCentre( GameWindow *window ) const;
+	void mirrorLayoutWindows();
+	static const Image *getMirroredImage( const Image *source );
+	const Image *getSideImage( const Image *image ) const;
+	void fitShortcutColumnAboveRadar( GameWindow *column );
+	Int getShortcutBarLeft( Int right ) const;
 
 	GameWindow *m_commandWindows[ MAX_COMMANDS_PER_SET ];			///< command window controls for easy access
 	Int m_gridRow[ MAX_COMMANDS_PER_SET ];							///< each command window's row on the bar, for grid hotkeys

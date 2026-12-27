@@ -796,6 +796,12 @@ Bool OptionPreferences::getSidePowersEnabled(void) const
 	return getBool("SidePowers", FALSE);
 }
 
+// Options.ini: SwapHudSides = Yes puts the radar at the bottom right and the selected unit's panel at the bottom left.
+Bool OptionPreferences::getSwapHudSidesEnabled(void) const
+{
+	return getBool("SwapHudSides", FALSE);
+}
+
 // Options.ini: VoiceChat = No turns the peer to peer voice chat off.
 Bool OptionPreferences::getVoiceChatEnabled(void) const
 {

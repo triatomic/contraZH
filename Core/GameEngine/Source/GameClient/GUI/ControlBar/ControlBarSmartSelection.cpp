@@ -975,14 +975,14 @@ void ControlBar::updateSmartSelection()
 	const Int cameoHeight = m_smartSelectionButtonSize.y;
 	Int rowY = getCameoStackBottom( layout ) - cameoHeight;
 
-	// the money display and the power bar rise out of a bare frame, so a row that would run into
-	// one lifts above it; the second pass catches a window the first lift moved the row into
+	// the money display, the power bar and the clock rise out of a bare frame, so a row that would run
+	// into one lifts above it; the second pass catches a window the first lift moved the row into
 	if( !layout.housed )
 	{
 		const Int rowRight = layout.cameoLeft + getCameoRowWidth( (Int)m_smartSelectionGroups.size() );
-		GameWindow *obstacles[] = { m_smartSelectionMoneyWindow, m_smartSelectionPowerWindow };
-		// the money housing slopes out about a cameo's width left of the money text
-		const Int margins[] = { m_smartSelectionButtonSize.x, 0 };
+		GameWindow *obstacles[] = { m_smartSelectionMoneyWindow, m_smartSelectionPowerWindow, m_smartSelectionClockWindow };
+		// the money and clock housings slope out about a cameo's width left of the text
+		const Int margins[] = { m_smartSelectionButtonSize.x, 0, m_smartSelectionButtonSize.x };
 		for( Int pass = 0; pass < 2; pass++ )
 		{
 			for( Int i = 0; i < (Int)ARRAY_SIZE( obstacles ); i++ )

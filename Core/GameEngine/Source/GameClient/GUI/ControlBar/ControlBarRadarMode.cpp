@@ -100,9 +100,9 @@ void ControlBar::updateRadarModeButton()
 	}
 
 	name.format( "RadarMode%s%s", side, OptionPreferences::getRadarLayoutName( (RadarLayout)layout ) );
-	const Image *image = TheMappedImageCollection->findImageByName( name );
+	const Image *image = getSideImage( TheMappedImageCollection->findImageByName( name ) );
 	name.concat( "H" );
-	const Image *hiliteImage = TheMappedImageCollection->findImageByName( name );
+	const Image *hiliteImage = getSideImage( TheMappedImageCollection->findImageByName( name ) );
 
 	m_radarModeButton->winHide( image == nullptr );
 	GadgetButtonSetEnabledImage( m_radarModeButton, image );

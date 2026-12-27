@@ -33,6 +33,7 @@
 #include "GameLogic/Object.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameClient/ControlBar.h"
+#include "GameClient/Display.h"
 #include "GameClient/Drawable.h"
 #include "GameClient/GadgetPushButton.h"
 #include "GameClient/GameText.h"
@@ -278,6 +279,11 @@ void ControlBar::layoutBuildQueueBar()
 	{
 		m_contextParent[ CP_MASTER ]->winGetScreenPosition( &pos.x, &pos.y );
 		pos.x = COMMAND_GROUP_SCREEN_MARGIN;
+	}
+	if( m_hudSidesSwapped )
+	{
+		const Int right = getShortcutBarLeft( TheDisplay->getWidth() ) - COMMAND_GROUP_SCREEN_MARGIN;
+		pos.x = std::max<Int>( COMMAND_GROUP_SCREEN_MARGIN, right - width );
 	}
 	pos.y = getRadarModeButtonTop( pos.y );
 	pos.y = std::max( 0, pos.y - height - COMMAND_GROUP_SCREEN_MARGIN );

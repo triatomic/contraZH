@@ -1145,6 +1145,7 @@ ControlBar::ControlBar()
 	m_smartSelectionParent = nullptr;
 	m_smartSelectionMoneyWindow = nullptr;
 	m_smartSelectionPowerWindow = nullptr;
+	m_smartSelectionClockWindow = nullptr;
 	m_cameoRowBlocker = nullptr;
 	for( i = 0; i < MAX_SMART_SELECTION_BUTTONS; i++ )
 	{
@@ -1187,6 +1188,8 @@ ControlBar::ControlBar()
 	m_radarModeHome.y = 0;
 	m_radarModeSide = nullptr;
 	m_radarModeLayout = -1;
+	m_hudSidesSwapped = FALSE;
+	m_hudCentreLeft = 0;
 	m_scienceLayout = nullptr;
 	m_rightHUDWindow = nullptr;
 	m_rightHUDCameoWindow = nullptr;
@@ -1578,6 +1581,7 @@ void ControlBar::init()
 			win->winSetTooltipFunc(commandButtonTooltip);
 		}
 		m_smartSelectionMoneyWindow = win;
+		m_smartSelectionClockWindow = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("ControlBar.wnd:Clock"));
 		win = TheWindowManager->winGetWindowFromId(nullptr, TheNameKeyGenerator->nameToKey("ControlBar.wnd:GeneralsExp"));
 		if(win)
 		{
@@ -1631,6 +1635,11 @@ void ControlBar::init()
 
 		// Initialize the Observer controls
 		initObserverControls();
+
+		findHudCentre();
+#if RTS_ZEROHOUR
+		setHudSidesSwapped( TheGlobalData->m_swapHudSides );
+#endif
 
 		// by default switch to the none context
 		switchToContext( CB_CONTEXT_NONE, nullptr );
@@ -4232,6 +4241,10 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 				TheWindowManager->winGetWindowFromId(m_specialPowerShortcutParent, id);
 		}
 	}
+	if( m_specialPowerShortcutParent )
+	{
+		fitShortcutColumnAboveRadar( m_specialPowerShortcutParent );
+	}
 
 #if RTS_ZEROHOUR
 	if( TheGlobalData->m_sidePowers )
@@ -4295,6 +4308,7 @@ void ControlBar::initSpecialPowerShortcutColumns( const AsciiString &layoutName 
 			break;
 		}
 		layout->hide( TRUE );
+		fitShortcutColumnAboveRadar( root );
 
 		// the column grows to the left, its slots staying put, so a pulled out slot is still inside it
 		Int rootWidth, rootHeight;

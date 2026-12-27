@@ -247,6 +247,7 @@ static GameWindow *   checkSmartSelectionUseMouse = nullptr;
 static GameWindow *   checkSmartCommandGroup      = nullptr;
 static GameWindow *   checkBuildQueueBar          = nullptr;
 static GameWindow *   checkSidePowers             = nullptr;
+static GameWindow *   checkSwapHudSides           = nullptr;
 static GameWindow *   checkVoiceChat              = nullptr;
 static GameWindow *   checkVoiceOpenMic           = nullptr;
 static GameWindow *   checkVoicePushToTalk        = nullptr;
@@ -693,6 +694,7 @@ static const BoolOption BoolOptions[] =
 	{ &checkSmartCommandGroup, "SmartCommandGroup", &OptionPreferences::getSmartCommandGroupEnabled, &GlobalData::m_smartCommandGroup, TRUE },
 	{ &checkBuildQueueBar, "BuildQueueBar", &OptionPreferences::getBuildQueueBarEnabled, &GlobalData::m_buildQueueBar, TRUE },
 	{ &checkSidePowers, "SidePowers", &OptionPreferences::getSidePowersEnabled, &GlobalData::m_sidePowers, FALSE },
+	{ &checkSwapHudSides, "SwapHudSides", &OptionPreferences::getSwapHudSidesEnabled, &GlobalData::m_swapHudSides, FALSE },
 	{ &checkVoiceChat, "VoiceChat", &OptionPreferences::getVoiceChatEnabled, &GlobalData::m_voiceChat, TRUE },
 	{ &checkVoiceOpenMic, "VoiceOpenMic", &OptionPreferences::getVoiceOpenMicEnabled, &GlobalData::m_voiceOpenMic, FALSE },
 	{ &checkVoiceTalkAll, "VoiceTalkAll", &OptionPreferences::getVoiceTalkAllEnabled, &GlobalData::m_voiceTalkAll, FALSE },
@@ -1518,9 +1520,14 @@ static void saveOptions()
 			(*pref)[option.prefKey] = on ? "yes" : "no";
 			GlobalData::setInAllOverrides( option.field, on );
 		}
-		if (TheControlBar && hadSidePowers != TheGlobalData->m_sidePowers)
+		if (TheControlBar)
 		{
-			TheControlBar->rebuildSpecialPowerShortcutBar();
+			const Bool swapSides = TheControlBar->areHudSidesSwapped() != TheGlobalData->m_swapHudSides;
+			TheControlBar->setHudSidesSwapped( TheGlobalData->m_swapHudSides );
+			if (swapSides || hadSidePowers != TheGlobalData->m_sidePowers)
+			{
+				TheControlBar->rebuildSpecialPowerShortcutBar();
+			}
 		}
 
 		{
@@ -2297,6 +2304,8 @@ static void initGameOptionsWindows()
 		"TOOLTIP:BuildQueueBar", L"Show every queued unit and upgrade as cameos above the radar. Click one to select its producer." );
 	checkSidePowers = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSidePowers", "GUI:SidePowers", L"Side powers",
 		"TOOLTIP:SidePowers", L"Show the general's powers as buttons on the right side of the screen instead of inside the Powers Menu" );
+	checkSwapHudSides = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckSwapHudSides", "GUI:SwapHudSides", L"Radar on the right",
+		"TOOLTIP:SwapHudSides", L"Swap the radar with the selected unit panel, so the radar sits at the bottom right of the screen and the panel at the bottom left" );
 	checkVoiceChat = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceChat", "GUI:VoiceChat", L"Enable voice chat",
 		"TOOLTIP:VoiceChat", L"Talk with the players of a LAN or online lobby, and with your allies during the match" );
 	checkVoiceOpenMic = createCheckBelow( checkSmartCommandGroup, "OptionsMenu.wnd:CheckVoiceOpenMic", "GUI:VoiceOpenMic", L"Voice activated",

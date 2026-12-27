@@ -1900,6 +1900,7 @@ GlobalData::GlobalData()
 	m_smartCommandGroup = TRUE;
 	m_buildQueueBar = TRUE;
 	m_sidePowers = FALSE;
+	m_swapHudSides = FALSE;
 	m_voiceChat = TRUE;
 	m_voiceOpenMic = FALSE;
 	m_voiceTalkAll = FALSE;
@@ -2323,6 +2324,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	TheWritableGlobalData->m_smartCommandGroup = optionPref.getSmartCommandGroupEnabled();
 	TheWritableGlobalData->m_buildQueueBar = optionPref.getBuildQueueBarEnabled();
 	TheWritableGlobalData->m_sidePowers = optionPref.getSidePowersEnabled();
+	TheWritableGlobalData->m_swapHudSides = optionPref.getSwapHudSidesEnabled();
 	TheWritableGlobalData->m_voiceChat = optionPref.getVoiceChatEnabled();
 	TheWritableGlobalData->m_voiceOpenMic = optionPref.getVoiceOpenMicEnabled();
 	TheWritableGlobalData->m_voiceTalkAll = optionPref.getVoiceTalkAllEnabled();
