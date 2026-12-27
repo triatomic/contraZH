@@ -530,6 +530,28 @@ the unit with the least time left finishes the capture.
 * The flag animation follows the changed speed.
 * Changes the simulation; replays must use the same setting. At `0%` nothing changes.
 
+## KeepProductionProgress
+
+* `KeepProductionProgress = No` - (Default. `Yes` keeps the percentage a queued unit or upgrade has
+reached when its build time changes.)
+
+```
+GameData
+  KeepProductionProgress = Yes
+End
+```
+
+Without it, a new build time also applies to the time already spent. With a low power penalty that
+doubles build times, a dozer that is 45% done jumps to 90% when the first power plant finishes. With
+`Yes` it stays at 45%, and only the rest builds at the faster rate.
+
+Notes:
+* Covers every change of build time, such as gaining or losing power, power sabotage and the
+`MultipleFactory` bonus. Losing power no longer sets progress back.
+* Build times themselves do not change.
+* Buildings under construction already keep their progress, with or without this key.
+* Changes the simulation; replays must use the same setting.
+
 ## Distance fog
 
 The D3D9 game can blend distant scenery into a haze tinted by the map's current sun and ambient

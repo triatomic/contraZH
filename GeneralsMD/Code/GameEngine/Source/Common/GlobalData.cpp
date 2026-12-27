@@ -329,6 +329,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "TransportLoadPenaltyKindOf",		KindOfMaskType::parseFromINI,	nullptr,		offsetof( GlobalData, m_transportLoadPenaltyKindOf ) },
 	{ "TransportLoadPenaltyForbidKindOf",	KindOfMaskType::parseFromINI,	nullptr,		offsetof( GlobalData, m_transportLoadPenaltyForbidKindOf ) },
 	{ "AdditionalCapturerSpeedBonus",	INI::parsePercentToReal,	nullptr,			offsetof( GlobalData, m_additionalCapturerSpeedBonus ) },
+	{ "KeepProductionProgress",		INI::parseBool,				nullptr,			offsetof( GlobalData, m_keepProductionProgress ) },
 	{ "FramesPerSecondLimit",			INI::parseInt,				nullptr,			offsetof( GlobalData, m_framesPerSecondLimit ) },
 	{ "ChipsetType",							INI::parseInt,				nullptr,			offsetof( GlobalData, m_chipSetType ) },
 	{ "MaxShellScreens",					INI::parseInt,				nullptr,			offsetof( GlobalData, m_maxShellScreens ) },
@@ -1208,6 +1209,7 @@ GlobalData::GlobalData()
 	m_transportLoadPenaltyKindOf.clear(); m_transportLoadPenaltyKindOf.flip();	// everything counts
 	m_transportLoadPenaltyForbidKindOf.clear();	// nothing is excluded
 	m_additionalCapturerSpeedBonus = 0.0f;
+	m_keepProductionProgress = FALSE;
 	m_dumpAssetUsage = FALSE;
 	m_framesPerSecondLimit = 0;
 	m_chipSetType = 0;

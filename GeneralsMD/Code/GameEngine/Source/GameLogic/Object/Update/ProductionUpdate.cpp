@@ -831,15 +831,22 @@ UpdateSleepTime ProductionUpdate::update()
 
 	}
 
-	// increase the frames we've been under production for
-	production->m_framesUnderConstruction++;
-
 	// how many total logic frames does it take to produce this unit
 	Int totalProductionFrames;
 	if( production->m_type == PRODUCTION_UNIT )
 		totalProductionFrames = production->m_objectToProduce->calcTimeToBuild( player );
 	else
 		totalProductionFrames = production->m_upgradeToResearch->calcTimeToBuild( player );
+
+	// rounding to the nearest frame leaves the count unchanged while the build time stays the same
+	if( TheGlobalData->m_keepProductionProgress )
+	{
+		const Real progress = std::min( production->m_percentComplete, 100.0f ) / 100.0f;
+		production->m_framesUnderConstruction = REAL_TO_INT( progress * totalProductionFrames + 0.5f );
+	}
+
+	// increase the frames we've been under production for
+	production->m_framesUnderConstruction++;
 
 	// figure out our percent complete
 	production->m_percentComplete = INT_TO_REAL( production->m_framesUnderConstruction ) /
