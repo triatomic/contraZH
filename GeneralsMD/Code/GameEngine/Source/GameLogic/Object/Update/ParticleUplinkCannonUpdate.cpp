@@ -787,7 +787,7 @@ UpdateSleepTime ParticleUplinkCannonUpdate::update()
 				for( Object *obj = iter->first(); obj; obj = iter->next() )
 				{
 					BodyModuleInterface *body = obj->getBodyModule();
-					if( body )
+					if( body && !obj->isDamageBlockedByIronCurtain( damageInfo.in ) )
 					{
 						body->attemptDamage( &damageInfo );
 					}

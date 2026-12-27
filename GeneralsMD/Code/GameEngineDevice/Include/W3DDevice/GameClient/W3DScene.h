@@ -117,6 +117,7 @@ protected:
 	void updatePlayerColorPasses();
 	MaterialPassClass *getJammingOverlayPass(void);	///< builds the jamming pass on demand; null when disabled
 	MaterialPassClass *getFrozenOverlayPass(void);	///< builds the frozen pass on demand; null when disabled
+	MaterialPassClass *getIronCurtainOverlayPass(void);	///< builds the iron curtain pass on demand; null when disabled
 
 protected:
 	RefRenderObjListClass	m_dynamicLightList;
@@ -138,6 +139,8 @@ protected:
 	Bool m_jammingOverlayPassChecked;								///< the pass is built on first use, so only attempt it once
 	MaterialPassClass *m_frozenOverlayPass;						///< Texture pass applied on top of objects taking frozen damage.
 	Bool m_frozenOverlayPassChecked;
+	MaterialPassClass *m_ironCurtainOverlayPass;			///< Texture pass applied on top of objects under an iron curtain.
+	Bool m_ironCurtainOverlayPassChecked;
 	MaterialPassClass *m_frenzyMaterialPass;					///< Custom render pass applied in place of regular pass on objects with FRENZY effect.
 	///Custom rendering passes for each possible player color on the map
 	MaterialPassClass *m_occludedMaterialPass[MAX_PLAYER_COUNT];

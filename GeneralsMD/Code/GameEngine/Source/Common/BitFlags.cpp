@@ -247,7 +247,7 @@ const char* const ModelConditionFlags::s_bitNameList[] =
 	"UNMANNED",
 	"MOVING_BACKWARDS",
 
-	"RESERVED_UNIQUE_SIZE_PAD",
+	"IRON_CURTAIN",
 	"TEMP_LOCOMOTOR_ONE",
 	"TEMP_LOCOMOTOR_TWO",
 	"TEMP_LOCOMOTOR_THREE",

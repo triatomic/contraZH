@@ -46,6 +46,7 @@
 #include "GameClient/Eva.h"
 #include "GameClient/InGameUI.h"  // useful for printing quick debug strings when we need to
 
+#include "GameLogic/BuffSystem.h"
 #include "GameLogic/ExperienceTracker.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
@@ -88,6 +89,11 @@ Bool ConvertToHijackedVehicleCrateCollide::isValidToExecute( const Object *other
 	if( other->isKindOf( KINDOF_IMMUNE_TO_CAPTURE ) )
 	{
 		return FALSE; //Kris: Patch 1.03 -- Prevent hijackers from being able to hijack battle buses.
+	}
+
+	if( other->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_HIJACK ) )
+	{
+		return FALSE;
 	}
 
 	if( other->isKindOf( KINDOF_AIRCRAFT ) || other->isKindOf( KINDOF_BOAT ) )

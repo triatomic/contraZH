@@ -164,6 +164,8 @@ RTS3DScene::RTS3DScene()
 	m_jammingOverlayPassChecked = FALSE;
 	m_frozenOverlayPass = nullptr;
 	m_frozenOverlayPassChecked = FALSE;
+	m_ironCurtainOverlayPass = nullptr;
+	m_ironCurtainOverlayPassChecked = FALSE;
 
 
 //	VertexMaterialClass *frenzyMtl = NEW_REF(VertexMaterialClass,());
@@ -258,6 +260,7 @@ RTS3DScene::~RTS3DScene()
 
 	REF_PTR_RELEASE(m_jammingOverlayPass);
 	REF_PTR_RELEASE(m_frozenOverlayPass);
+	REF_PTR_RELEASE(m_ironCurtainOverlayPass);
 
 	delete [] m_translucentObjectsBuffer;
 	delete [] m_nonOccludersOrOccludees;
@@ -741,6 +744,25 @@ MaterialPassClass *RTS3DScene::getFrozenOverlayPass(void)
 }
 
 //============================================================================
+// RTS3DScene::getIronCurtainOverlayPass
+//=============================================================================
+MaterialPassClass *RTS3DScene::getIronCurtainOverlayPass(void)
+{
+	if (m_ironCurtainOverlayPassChecked)
+	{
+		return m_ironCurtainOverlayPass;
+	}
+
+	m_ironCurtainOverlayPassChecked = TRUE;
+	m_ironCurtainOverlayPass = buildOverlayPass("IronCurtainOverlayTexture", TheGlobalData->m_ironCurtainOverlayTexture,
+		TheGlobalData->m_ironCurtainOverlayScrollU, TheGlobalData->m_ironCurtainOverlayScrollV,
+		TheGlobalData->m_ironCurtainOverlayScale, TheGlobalData->m_ironCurtainOverlayColor,
+		TheGlobalData->m_ironCurtainOverlayAdditive);
+
+	return m_ironCurtainOverlayPass;
+}
+
+//============================================================================
 // RTS3DScene::renderOneObject
 //=============================================================================
 /** Renders a single drawable entity. */
@@ -891,13 +913,15 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			}
 		}
 
-		// The subdual overlays stack and take the passes ahead of heat vision. materialPassEmissiveOverride
+		// The jamming, frozen and iron curtain overlays stack and take the passes ahead of heat vision. materialPassEmissiveOverride
 		// is one float for the whole render call, so every pushed pass shares the strongest intensity.
 		const Real jammingIntensity = draw->getJammingOverlayIntensity();
 		const Real frozenIntensity = draw->getFrozenOverlayIntensity();
+		const Real ironCurtainIntensity = draw->getIronCurtainOverlayIntensity();
 		MaterialPassClass *jammingPass = (jammingIntensity > 0.0f) ? getJammingOverlayPass() : nullptr;
 		MaterialPassClass *frozenPass = (frozenIntensity > 0.0f) ? getFrozenOverlayPass() : nullptr;
-		if (jammingPass || frozenPass)
+		MaterialPassClass *ironCurtainPass = (ironCurtainIntensity > 0.0f) ? getIronCurtainOverlayPass() : nullptr;
+		if (jammingPass || frozenPass || ironCurtainPass)
 		{
 			Real overlayIntensity = 0.0f;
 			if (jammingPass)
@@ -910,6 +934,12 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			{
 				overlayIntensity = max(overlayIntensity, frozenIntensity);
 				rinfo.Push_Material_Pass(frozenPass);
+				extraMaterialPops++;
+			}
+			if (ironCurtainPass)
+			{
+				overlayIntensity = max(overlayIntensity, ironCurtainIntensity);
+				rinfo.Push_Material_Pass(ironCurtainPass);
 				extraMaterialPops++;
 			}
 

@@ -807,7 +807,7 @@ void TornadoUpdate::damageGathered( Real damagePerSecond )
 			continue;
 		}
 		BodyModuleInterface *body = obj->getBodyModule();
-		if( body )
+		if( body && !obj->isDamageBlockedByIronCurtain( damageInfo.in ) )
 		{
 			body->attemptDamage( &damageInfo );
 		}

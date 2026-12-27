@@ -56,6 +56,8 @@ const FieldParse MiscAudio::m_fieldParseTable[] =
 	{ "UnitUnjammed",													INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_unitUnjammed ) },
 	{ "UnitFrozen",														INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_unitFrozen ) },
 	{ "UnitUnfrozen",													INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_unitUnfrozen ) },
+	{ "UnitIronCurtainStart",									INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_unitIronCurtainStart ) },
+	{ "UnitIronCurtainEnd",										INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_unitIronCurtainEnd ) },
 	{ "SplatterVehiclePilotsBrain",						INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_splatterVehiclePilotsBrain ) },
 	{ "TerroristInCarMoveVoice",							INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_terroristInCarMoveVoice ) },
 	{ "TerroristInCarAttackVoice",						INI::parseAudioEventRTS, nullptr, offsetof( MiscAudio, m_terroristInCarAttackVoice ) },

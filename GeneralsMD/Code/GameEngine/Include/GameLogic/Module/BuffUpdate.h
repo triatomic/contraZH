@@ -77,6 +77,7 @@ public:
 	Bool								m_requiresAllKindOfs;					///< requires ALL requiredKindOfs or just one of them
 	UnsignedInt								m_buffDuration;					///< How long a hit lasts on target
 	UnsignedInt								m_buffDelay;							///< How often to pulse
+	UnsignedInt								m_initialDelay;						///< Wait before the first pulse
 	Real											m_buffRange;							///< How far to affect
 	AsciiString							m_buffTemplateName;			///< Buff type to give
 

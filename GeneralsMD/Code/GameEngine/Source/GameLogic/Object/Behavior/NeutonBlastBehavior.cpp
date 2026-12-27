@@ -209,6 +209,12 @@ void NeutronBlastBehavior::neutronBlastToObject( Object *obj )
 		return;
 	}
 
+	// The blast kills outright, so it never reaches the damage check.
+	if (obj->hasIronCurtain())
+	{
+		return;
+	}
+
 	// Kill if object is infantry
 	if (obj->isKindOf(KINDOF_INFANTRY))
 	{

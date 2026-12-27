@@ -971,6 +971,13 @@ public:
 	RGBColor m_frozenOverlayColor;
 	Bool m_frozenOverlayAdditive;
 
+	AsciiString m_ironCurtainOverlayTexture;	///< empty disables the iron curtain overlay entirely
+	Real m_ironCurtainOverlayScrollU;
+	Real m_ironCurtainOverlayScrollV;
+	Real m_ironCurtainOverlayScale;
+	RGBColor m_ironCurtainOverlayColor;
+	Bool m_ironCurtainOverlayAdditive;
+
 	Bool m_useOldMoveSpeed;
 
 	Real m_chronoDamageDisableThreshold;

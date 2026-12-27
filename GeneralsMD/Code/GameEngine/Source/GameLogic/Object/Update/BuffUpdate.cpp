@@ -66,8 +66,10 @@ BuffUpdateModuleData::BuffUpdateModuleData()
 	m_forbiddenAffectKindOf.clear();
 	m_targetsMask = WEAPON_AFFECTS_ALLIES;
 	m_isAffectAirborne = true;
+	m_requiresAllKindOfs = FALSE;
 	m_buffDuration = 0;
 	m_buffDelay = 0;
+	m_initialDelay = 0;
 	m_buffRange = 0;
 	m_buffTemplateName.clear();
 }
@@ -85,6 +87,7 @@ void BuffUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 		{ "AffectAirborne", INI::parseBool, NULL, offsetof(BuffUpdateModuleData, m_isAffectAirborne) },
 		{ "BuffDuration",					INI::parseDurationUnsignedInt,	NULL, offsetof( BuffUpdateModuleData, m_buffDuration) },
 		{ "BuffDelay",							INI::parseDurationUnsignedInt,	NULL, offsetof( BuffUpdateModuleData, m_buffDelay) },
+		{ "InitialDelay",						INI::parseDurationUnsignedInt,	nullptr, offsetof( BuffUpdateModuleData, m_initialDelay) },
 		{ "BuffRange",							INI::parseReal,									NULL, offsetof( BuffUpdateModuleData, m_buffRange) },
 		{ "BuffTemplateName",			INI::parseAsciiString,	NULL, offsetof( BuffUpdateModuleData, m_buffTemplateName) },
 		{ nullptr, nullptr, nullptr, 0 }
@@ -97,7 +100,8 @@ void BuffUpdateModuleData::buildFieldParse(MultiIniFieldParse& p)
 //-----------------------------------------------------------------------------
 BuffUpdate::BuffUpdate( Thing *thing, const ModuleData* moduleData ) : UpdateModule( thing, moduleData )
 {
-	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
+	const UnsignedInt initialDelay = getBuffUpdateModuleData()->m_initialDelay;
+	setWakeFrame(getObject(), initialDelay > 0 ? UPDATE_SLEEP(initialDelay) : UPDATE_SLEEP_NONE);
 }
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------

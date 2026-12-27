@@ -29,6 +29,9 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#include "Common/GameAudio.h"
+#include "Common/MiscAudio.h"
+#include "Common/Player.h"
 #include "Common/Xfer.h"
 
 #include "GameLogic/Module/BuffEffectHelper.h"
@@ -46,6 +49,9 @@ BuffEffectHelper::BuffEffectHelper(Thing* thing, const ModuleData* modData) : Ob
 {
 	m_buffEffects.clear();
 	m_nextTickFrame = UnsignedInt(UPDATE_SLEEP_FOREVER);
+	m_hasIronCurtain = FALSE;
+	m_isIronCurtainDraining = FALSE;
+	m_ironCurtainImmunities = 0;
 
 	setWakeFrame(getObject(), UPDATE_SLEEP_FOREVER);
 }
@@ -80,6 +86,7 @@ UpdateSleepTime BuffEffectHelper::update()
 	// Also, should we even get here on a dead object?
 	if (getObject()->isEffectivelyDead()) {
 		clearAllBuffs();
+		refreshIronCurtain();
 		return UPDATE_SLEEP_FOREVER;
 	}
 
@@ -92,6 +99,7 @@ UpdateSleepTime BuffEffectHelper::update()
 	Bool removed = FALSE;
 	std::set<const BuffTemplate*> templatesToRemove;
 	UnsignedInt closestNextTickFrame = UnsignedInt(UPDATE_SLEEP_FOREVER);
+	Real healthDrain = 0.0f;
 
 	for (auto it = m_buffEffects.begin(); it != m_buffEffects.end(); ) {
 		BuffEffectTracker& bet = *it;
@@ -109,7 +117,10 @@ UpdateSleepTime BuffEffectHelper::update()
 			it = m_buffEffects.erase(it);
 		}
 		else {
-			// TODO: Handle Continuous effects (DOTS)
+			if (bet.m_isActive)
+			{
+				healthDrain += bet.m_template->getHealthDrainForFrame(bet.m_frameCreated, now);
+			}
 
 			UnsignedInt nextTickFrame = bet.m_template->getNextTickFrame(bet.m_frameCreated, bet.m_frameToRemove);
 			if (nextTickFrame < closestNextTickFrame)
@@ -154,9 +165,99 @@ UpdateSleepTime BuffEffectHelper::update()
 
 		}
 
+		refreshIronCurtain();
+	}
+
+	// The damage can kill us, so it waits until the buff list is settled.
+	if (healthDrain > 0.0f)
+	{
+		drainHealth(healthDrain);
+		if (getObject()->isEffectivelyDead())
+		{
+			clearAllBuffs();
+			refreshIronCurtain();
+			return UPDATE_SLEEP_FOREVER;
+		}
 	}
 
 	return frameToSleepTime(closestNextTickFrame);
+}
+
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+void BuffEffectHelper::evaluateIronCurtain()
+{
+	m_hasIronCurtain = FALSE;
+	m_isIronCurtainDraining = FALSE;
+	m_ironCurtainImmunities = 0;
+
+	for (const BuffEffectTracker& bet : m_buffEffects)
+	{
+		if (bet.m_isActive && bet.m_template->isIronCurtain())
+		{
+			m_hasIronCurtain = TRUE;
+			m_ironCurtainImmunities |= bet.m_template->getIronCurtainImmunities();
+			if (bet.m_template->isIronCurtainDraining())
+			{
+				m_isIronCurtainDraining = TRUE;
+			}
+		}
+	}
+}
+
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+void BuffEffectHelper::refreshIronCurtain()
+{
+	const Bool hadIronCurtain = m_hasIronCurtain;
+	evaluateIronCurtain();
+	if (m_hasIronCurtain == hadIronCurtain)
+	{
+		return;
+	}
+
+	Object* me = getObject();
+	if (m_hasIronCurtain)
+	{
+		me->setModelConditionState(MODELCONDITION_IRON_CURTAIN);
+	}
+	else
+	{
+		me->clearModelConditionState(MODELCONDITION_IRON_CURTAIN);
+	}
+
+	Drawable* draw = me->getDrawable();
+	if (draw)
+	{
+		draw->setIronCurtainOverlayIntensity(m_hasIronCurtain ? 1.0f : 0.0f);
+	}
+
+	// A dying unit has its own sounds.
+	if (me->isEffectivelyDead())
+	{
+		return;
+	}
+
+	const MiscAudio* miscAudio = TheAudio->getMiscAudio();
+	me->playUnitSound(m_hasIronCurtain ? "SoundIronCurtainStart" : "SoundIronCurtainEnd",
+		m_hasIronCurtain ? miscAudio->m_unitIronCurtainStart : miscAudio->m_unitIronCurtainEnd);
+}
+
+// ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+void BuffEffectHelper::drainHealth(Real amount)
+{
+	Object* me = getObject();
+
+	DamageInfo damageInfo;
+	damageInfo.in.m_damageType = DAMAGE_UNRESISTABLE;
+	damageInfo.in.m_deathType = DEATH_NORMAL;
+	damageInfo.in.m_amount = amount;
+
+	// Naming ourselves as the source keeps the radar from reporting an attack.
+	damageInfo.in.m_sourceID = me->getID();
+	damageInfo.in.m_sourcePlayerMask = me->getControllingPlayer() ? me->getControllingPlayer()->getPlayerMask() : 0;
+	me->attemptDamage(&damageInfo);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -170,9 +271,11 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 
 	UnsignedInt now = TheGameLogic->getFrame();
 
+	// A permanent buff ends at FOREVER itself, because later frames overflow the update scheduler.
+	const UnsignedInt frameToRemove = (duration >= FOREVER - now) ? FOREVER : now + duration;
+
 	Bool addBuff = TRUE;
 	Bool setActive = TRUE;
-	//TODO: also keep track of next tick frame here
 
 	// Check if we have existing buffs with the same template
 
@@ -188,7 +291,7 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 			{
 
 				// buff exists -> refresh duration; don't add a new buff
-				buff.m_frameToRemove = now + duration;
+				buff.m_frameToRemove = frameToRemove;
 				if (sourceObj)  // always use the last sourceID
 					buff.m_sourceID = sourceObj->getID();
 				addBuff = FALSE;
@@ -224,11 +327,6 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 				}
 			}
 		}
-
-		// We are looping through all buff effects, so we might as well get our next tickFrame
-		UnsignedInt nextTick = buff.m_template->getNextTickFrame(buff.m_frameCreated, buff.m_frameToRemove);
-		if (nextTick < m_nextTickFrame)
-			m_nextTickFrame = nextTick;
 	}
 
 	// Looping again to evaluate flags
@@ -247,7 +345,7 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 		BuffEffectTracker bet;
 		bet.m_template = buffTemplate;
 		bet.m_frameCreated = now;
-		bet.m_frameToRemove = now + duration;
+		bet.m_frameToRemove = frameToRemove;
 		bet.m_numStacks = 1;  //todo
 		bet.m_isActive = setActive; //todo
 		if (sourceObj)
@@ -258,17 +356,12 @@ void BuffEffectHelper::applyBuff(const BuffTemplate* buffTemplate, Object* sourc
 		// Apply the actual buff:
 		if (setActive)
 			buffTemplate->applyEffects(getObject(), sourceObj, &m_buffEffects.back());  //the vector has a copy, use that one.
-
-		// Calculate our next wake frame
-		UnsignedInt nextTick = buffTemplate->getNextTickFrame(now, now + duration);
-		if (nextTick < m_nextTickFrame) {
-			m_nextTickFrame = nextTick;
-		}
-		// -------------------------------
 	}
 
-	DEBUG_LOG(("BuffEffectHelper::applyBuff 1 -- m_nextTickFrame = %d", m_nextTickFrame));
-	setWakeFrame(getObject(), frameToSleepTime(m_nextTickFrame));
+	refreshIronCurtain();
+
+	// Let update() pick the next wake frame, because sleeping longer here would skip a tick due this frame.
+	setWakeFrame(getObject(), UPDATE_SLEEP_NONE);
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -431,6 +524,8 @@ void BuffEffectHelper::xfer(Xfer* xfer)
 
 			m_buffEffects.push_back(bet);
 		}
+
+		evaluateIronCurtain();
 	}
 
 

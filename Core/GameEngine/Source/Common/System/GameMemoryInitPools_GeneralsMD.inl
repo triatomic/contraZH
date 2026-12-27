@@ -108,6 +108,7 @@ static PoolSizeRec PoolSizes[] =
 	{ "AutoHealBehavior", 1024, 256 },
 	{ "WeaponBonusUpdate", 16, 16 },
 	{ "BuffUpdate", 32, 32 },
+	{ "BuffUpgrade", 32, 32 },
 	{ "GrantStealthBehavior", 4096, 32 },
 	{ "GrantTemporaryStealthBehavior", 32, 32 },
 	{ "NeutronBlastBehavior", 4096, 32 },

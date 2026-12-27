@@ -2255,6 +2255,13 @@ ObjectShroudStatus Object::getShroudedStatus(Int playerIndex) const
 //-------------------------------------------------------------------------------------------------
 void Object::attemptDamage( DamageInfo *damageInfo )
 {
+	if( isDamageBlockedByIronCurtain( damageInfo->in ) )
+	{
+		damageInfo->out.m_actualDamageDealt = 0.0f;
+		damageInfo->out.m_actualDamageClipped = 0.0f;
+		return;
+	}
+
 	BodyModuleInterface* body = getBodyModule();
 	if (body)
 		body->attemptDamage( damageInfo );
@@ -2382,6 +2389,11 @@ Bool Object::attemptHealingFromSoleBenefactor ( Real amount, const Object* sourc
 //-------------------------------------------------------------------------------------------------
 Real Object::estimateDamage( DamageInfoInput& damageInfo ) const
 {
+	if( isDamageBlockedByIronCurtain( damageInfo ) )
+	{
+		return 0.0f;
+	}
+
 	BodyModuleInterface* body = getBodyModule();
 	if (body)
 		return body->estimateDamage( damageInfo );
@@ -2515,6 +2527,11 @@ void Object::setDisabledUntil( DisabledType type, UnsignedInt frame )
 	if( type < 0 || type >= DISABLED_COUNT )
 	{
 		DEBUG_CRASH( ("Invalid disabled type value %d specified -- doesn't not exist!", type ) );
+		return;
+	}
+
+	if( type == DISABLED_EMP && hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_EMP ) )
+	{
 		return;
 	}
 
@@ -6278,6 +6295,66 @@ void Object::applyBuff(const BuffTemplate* buffTemp, UnsignedInt duration, Objec
 	DEBUG_LOG(("Object::applyBuff '%s' to obj '%s'", buffTemp->getName().str(), getTemplate()->getName().str()));
 	if (m_buffEffectHelper)
 		m_buffEffectHelper->applyBuff(buffTemp, sourceObj, duration);
+}
+
+//-------------------------------------------------------------------------------------------------
+void Object::playUnitSound( const AsciiString& unitSoundName, const AudioEventRTS& globalSound ) const
+{
+	const AudioEventRTS *unitSound = getTemplate()->getPerUnitSound( unitSoundName );
+	AudioEventRTS sound = unitSound->getEventName().isEmpty() ? globalSound : *unitSound;
+	sound.setPosition( getPosition() );
+	TheAudio->addAudioEvent( &sound );
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Object::hasIronCurtain() const
+{
+	return m_buffEffectHelper && m_buffEffectHelper->hasIronCurtain();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Object::hasIronCurtainImmunity( UnsignedInt immunity ) const
+{
+	return m_buffEffectHelper && m_buffEffectHelper->hasIronCurtainImmunity( immunity );
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Object::isIronCurtainDraining() const
+{
+	return m_buffEffectHelper && m_buffEffectHelper->isIronCurtainDraining();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Object::isDamageBlockedByIronCurtain( const DamageInfoInput& damageInfo ) const
+{
+	if( !hasIronCurtain() || damageInfo.m_kill )
+	{
+		return FALSE;
+	}
+
+	if( damageInfo.m_damageType == DAMAGE_UNRESISTABLE || damageInfo.m_damageType == DAMAGE_HEALING )
+	{
+		return FALSE;
+	}
+
+	if( IsSubdualJammingDamage( damageInfo.m_damageType ) )
+	{
+		return hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_JAMMING );
+	}
+
+	if( IsSubdualFrozenDamage( damageInfo.m_damageType ) )
+	{
+		return hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_FREEZING );
+	}
+
+	// Suicide weapons deal HUGE_DAMAGE_AMOUNT to their owner, and self-destruction deals PENALTY.
+	if( damageInfo.m_sourceID == getID() &&
+			( damageInfo.m_amount >= HUGE_DAMAGE_AMOUNT || damageInfo.m_damageType == DAMAGE_PENALTY ) )
+	{
+		return FALSE;
+	}
+
+	return TRUE;
 }
 //-------------------------------------------------------------------------------------------------
 /** Given a special power template, find the module in the object that can implement it.

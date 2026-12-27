@@ -2154,3 +2154,144 @@ Weapon FreezeGun
   ; ...other weapon fields...
 End
 ```
+
+## Iron Curtain
+
+An iron curtain protects an object from damage, and optionally from capture, hacking, hijacking,
+EMP, jamming and freezing. It is an effect of a [BuffTemplate](BuffSystem.md), so a module puts it on an object.
+
+* `BuffUpgrade` gives it to one unit when an upgrade completes.
+* `BuffUpdate` gives it to every matching unit in an area.
+
+### Iron Curtain Effect
+
+```
+BuffTemplate Buff_IronCurtain
+  IronCurtainEffect
+    ImmuneToCapture       = Yes
+    ImmuneToVehicleHack   = Yes
+    ImmuneToControlHack   = Yes
+    ImmuneToHijackerSteal = Yes
+    ImmuneToEMP           = Yes
+    ImmuneToJamming       = Yes
+    ImmuneToFreezing      = Yes
+    HealthDrainAmount     = 27.0
+    HealthDrainDelay      = 1000
+  End
+End
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `ImmuneToCapture` | `Yes` | Infantry and Black Lotus cannot capture the object. A capture under way stops. |
+| `ImmuneToVehicleHack` | `Yes` | Black Lotus cannot disable the vehicle. A hack under way stops. |
+| `ImmuneToControlHack` | `Yes` | Black Lotus cannot take control of the vehicle. Control taken before the curtain stays. |
+| `ImmuneToHijackerSteal` | `Yes` | Hijackers cannot steal the vehicle, and terrorists cannot turn it into a car bomb. |
+| `ImmuneToEMP` | `Yes` | EMP cannot disable the object or bring down an aircraft. |
+| `ImmuneToJamming` | `Yes` | Blocks `SUBDUAL_JAMMING` and `SUBDUAL_JAMMING_UNRESISTABLE` damage. |
+| `ImmuneToFreezing` | `Yes` | Blocks `SUBDUAL_FROZEN` and `SUBDUAL_FROZEN_UNRESISTABLE` damage. |
+| `HealthDrainAmount` | `0` | Health lost on each drain tick. `0` does not drain. |
+| `HealthDrainDelay` | `0` | Milliseconds between drain ticks. Required when `HealthDrainAmount` is set. |
+
+* An empty `IronCurtainEffect` block gives full protection without a drain.
+* Units do not pick a protected object as a target when their weapon cannot damage it.
+* `UNRESISTABLE` damage still hurts a protected object, as do scripted kills.
+* Suicide units still die from their own suicide weapon, and self-destruct still works.
+* The drain can kill the object. Nothing can repair the object while its curtain drains health.
+* Jamming, freezing and EMP that started before the curtain wear off as usual.
+* When two curtains overlap, the object has the immunities of both.
+
+### BuffUpgrade
+
+Puts a buff on its own object when an upgrade completes. The upgrade's `BuildTime` works as the
+delay before the buff starts.
+
+```
+Behavior = BuffUpgrade ModuleTag_IronCurtain
+  TriggeredBy         = Upgrade_GuanYuImmortality
+  ConflictsWith       = Upgrade_SomethingElse
+  RequiresAllTriggers = No
+  FXListUpgrade       = FX_ImmortalityStart
+  BuffTemplateName    = Buff_IronCurtain
+  BuffDuration        = 0
+End
+```
+
+`BuffDuration` is in milliseconds, and `0` keeps the buff until the object dies. The upgrade keys
+work as in other upgrade modules.
+
+### BuffUpdate InitialDelay
+
+`InitialDelay` is the time in milliseconds before `BuffUpdate` applies its buff for the first
+time. The default `0` applies it at once. A special power can create this object to protect an area
+after a warning time.
+
+```
+Object IronCurtainField
+  KindOf = NO_COLLIDE IMMOBILE UNATTACKABLE INERT
+  Behavior = BuffUpdate ModuleTag_Curtain
+    BuffTemplateName      = Buff_IronCurtain
+    InitialDelay          = 3000
+    BuffRange             = 100.0
+    BuffDuration          = 20000
+    BuffDelay             = 60000
+    AffectsTargets        = ALLIES
+    RequiredAffectKindOf  = VEHICLE STRUCTURE
+    ForbiddenAffectKindOf = INFANTRY
+    RequiresAllKindOfs    = No
+  End
+  Behavior = LifetimeUpdate ModuleTag_Life
+    MinLifetime = 3500
+    MaxLifetime = 3500
+  End
+End
+```
+
+* The object dies before `BuffDelay` passes, so the curtain is applied once.
+* Units keep the curtain for `BuffDuration` after they leave the area. Units that enter later get nothing.
+* Passengers of a unit in the area get the curtain when they match the KindOf keys.
+* `RequiredAffectKindOf` must name at least one KindOf when `RequiresAllKindOfs` is `No`.
+
+### Iron Curtain Condition State
+
+A protected object has the `IRON_CURTAIN` model condition, so its Draw modules can show other art.
+
+```
+ConditionState = IRON_CURTAIN
+  Model = MyTankCurtain
+End
+```
+
+### Iron Curtain Overlay Texture
+
+A texture can be drawn over protected objects. It is configured in `GameData.ini` with the same
+keys as the jamming overlay, stacks with the other overlays and is off until a texture is named.
+
+```
+IronCurtainOverlayTexture  = CurtainFX.tga
+IronCurtainOverlayScrollU  = 0.0
+IronCurtainOverlayScrollV  = 0.0
+IronCurtainOverlayScale    = 1.0
+IronCurtainOverlayColor    = R:255 G:255 B:255
+IronCurtainOverlayAdditive = Yes
+```
+
+### Iron Curtain Sounds
+
+A unit can define its own sounds for the start and end of the curtain.
+
+```
+Object SomeUnit
+  UnitSpecificSounds
+    SoundIronCurtainStart = CurtainStartSoundEvent
+    SoundIronCurtainEnd   = CurtainEndSoundEvent
+  End
+End
+```
+
+Units without them use the global sounds in `MiscAudio.ini`, and are silent if those are unset too.
+
+```
+UnitIronCurtainStart = CurtainStartSoundEvent
+UnitIronCurtainEnd   = CurtainEndSoundEvent
+```

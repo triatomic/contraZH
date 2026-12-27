@@ -109,6 +109,10 @@ public:
 
 	void applyBuff(const BuffTemplate* buffTemplate, Object* sourceObj, UnsignedInt duration);
 
+	Bool hasIronCurtain() const { return m_hasIronCurtain; }
+	Bool hasIronCurtainImmunity(UnsignedInt immunity) const { return m_hasIronCurtain && (m_ironCurtainImmunities & immunity) != 0; }
+	Bool isIronCurtainDraining() const { return m_isIronCurtainDraining; }
+
 protected:
 	//WeaponBonusConditionType m_currentBonus;
 	//TintStatus m_currentTint;
@@ -117,6 +121,15 @@ protected:
 
 	std::vector<BuffEffectTracker> m_buffEffects;
 	UnsignedInt m_nextTickFrame;
+
+	// Merged from the active buffs, so these are rebuilt on load instead of saved.
+	Bool m_hasIronCurtain;
+	Bool m_isIronCurtainDraining;
+	UnsignedInt m_ironCurtainImmunities;
+
+	void evaluateIronCurtain();	///< merge the iron curtains of all active buffs
+	void refreshIronCurtain();	///< evaluate, then update the art and sound if the curtain came or went
+	void drainHealth(Real amount);
 
 	void clearAllBuffs();
 };
