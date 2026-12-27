@@ -1639,6 +1639,8 @@ End
   furthest. A lower `SpinForce` or `MaxVictimSpeed` shortens the throw. Aircraft regain control on
   release. A thrown ground unit can die like one thrown by a shockwave, when it lands upside down,
   off the map, or on a cliff or water it cannot cross.
+- A parked jet that the tornado carried off flies back to its airfield or flight deck on release,
+  lands and reloads. It keeps its parking space meanwhile.
 - `IgnoreVictimGeometry` suppresses collision push-apart between held victims. Because they are
   all steered onto the same ring they overlap constantly, and wide units can be shoved around
   faster than the orbit settles, which reads as juddering. It is restored on release.

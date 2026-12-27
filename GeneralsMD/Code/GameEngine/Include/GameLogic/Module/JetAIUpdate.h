@@ -133,6 +133,7 @@ public:
 	void friend_purgePendingCommand();
 	Bool isParkedInHangar() const;
 	void onTransportUnloaded();
+	void onReleasedFromTornado();
 	Bool returnsToBaseAfterUnload() const { return getJetAIUpdateModuleData()->m_returnToBaseAfterUnload; }
 
 protected:
@@ -162,7 +163,7 @@ private:
 		ALLOW_CIRCLING,
 		ALLOW_INTERRUPT_AND_RESUME_OF_CUR_STATE_FOR_RELOAD,
 		TAXI_IN_PROGRESS,
-		RETURN_AFTER_UNLOAD
+		RETURN_TO_BASE_PENDING
 	};
 
 	Coord3D									m_producerLocation;		///< remember this, so that if our producer dies, we have a place to circle aimlessly

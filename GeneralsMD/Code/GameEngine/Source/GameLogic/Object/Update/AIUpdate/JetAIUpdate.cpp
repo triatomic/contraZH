@@ -2581,8 +2581,24 @@ void JetAIUpdate::onTransportUnloaded()
 	getProducerLocation();
 	if (getFlag(ALLOW_AIR_LOCO))
 	{
-		setFlag(RETURN_AFTER_UNLOAD, true);
+		setFlag(RETURN_TO_BASE_PENDING, true);
 	}
+}
+
+//-------------------------------------------------------------------------------------------------
+void JetAIUpdate::onReleasedFromTornado()
+{
+	// Jets in the air or taxiing carry on by themselves, and parked helicopters take off once healed.
+	if (getFlag(ALLOW_AIR_LOCO) || friend_isTakeoffOrLandingInProgress() ||
+			getObject()->isKindOf(KINDOF_PRODUCED_AT_HELIPAD) || getObject()->isEffectivelyDead())
+	{
+		return;
+	}
+
+	// A jet that may not fly counts as parked, and would stay wherever it was dropped.
+	friend_setAllowAirLoco(true);
+	chooseLocomotorSet(LOCOMOTORSET_NORMAL);
+	setFlag(RETURN_TO_BASE_PENDING, true);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2606,10 +2622,10 @@ UpdateSleepTime JetAIUpdate::update()
 		}
 	}
 
-	// Defer the return until the current weapon or passenger exit callback finishes.
-	if (getFlag(RETURN_AFTER_UNLOAD) && !getFlag(TAKEOFF_IN_PROGRESS) && !getFlag(LANDING_IN_PROGRESS))
+	// Defer the return until the callback that asked for it finishes.
+	if (getFlag(RETURN_TO_BASE_PENDING) && !getFlag(TAKEOFF_IN_PROGRESS) && !getFlag(LANDING_IN_PROGRESS))
 	{
-		setFlag(RETURN_AFTER_UNLOAD, false);
+		setFlag(RETURN_TO_BASE_PENDING, false);
 		if (getFlag(ALLOW_AIR_LOCO))
 		{
 			friend_purgePendingCommand();

@@ -36,6 +36,7 @@
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/TornadoUpdate.h"
 
@@ -697,6 +698,13 @@ void TornadoUpdate::releaseVictim( Object *obj, UnsignedInt flags )
 		// The stun lasts while the victim moves fast, and would keep aircraft from catching themselves.
 		physics->setStunned( FALSE );
 		obj->clearModelConditionState( MODELCONDITION_STUNNED_FLAILING );
+
+		AIUpdateInterface *ai = obj->getAIUpdateInterface();
+		JetAIUpdate *jetAI = ai ? ai->getJetAIUpdate() : nullptr;
+		if( jetAI )
+		{
+			jetAI->onReleasedFromTornado();
+		}
 	}
 	else
 	{
