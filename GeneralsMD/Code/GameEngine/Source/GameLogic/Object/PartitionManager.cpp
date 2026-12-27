@@ -2020,6 +2020,17 @@ void PartitionData::addPossibleCollisions(PartitionContactList *ctList)
 }
 
 //-----------------------------------------------------------------------------
+/** Mines lie flat on the ground, so a hovering unit touches them as if it stood on the surface below it. */
+//-----------------------------------------------------------------------------
+static void lowerHoverUnitOntoMine(const Object *unit, const Object *mine, CollideInfo &unitInfo)
+{
+	if (mine->isKindOf(KINDOF_MINE) && unit->isHoveringNearSurface())
+	{
+		unitInfo.position.z -= max(0.0f, unit->getHeightAboveSurface());
+	}
+}
+
+//-----------------------------------------------------------------------------
 Bool PartitionData::collidesWith(const PartitionData *that, CollideLocAndNormal *cinfo) const
 {
 	const Object *thisObj = this->getObject();
@@ -2030,6 +2041,9 @@ Bool PartitionData::collidesWith(const PartitionData *that, CollideLocAndNormal 
 
 	CollideInfo thisInfo(thisObj->getPosition(), thisObj->getGeometryInfo(), thisObj->getOrientation());
 	CollideInfo thatInfo(thatObj->getPosition(), thatObj->getGeometryInfo(), thatObj->getOrientation());
+
+	lowerHoverUnitOntoMine(thisObj, thatObj, thisInfo);
+	lowerHoverUnitOntoMine(thatObj, thisObj, thatInfo);
 
 	// invariant for all geometries: first do z collision check.
 	Real thisTop = thisInfo.position.z + thisInfo.geom.getMaxHeightAbovePosition();

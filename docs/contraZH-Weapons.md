@@ -97,6 +97,17 @@ unit the weapon is aimed at always takes damage. A unit counts as an air target 
 are parachutists, missiles or vehicles thrown into the air. Do not combine it with `NOT_AIRBORNE`. Other modules that
 take the same list of values, such as `AffectsTargets`, ignore it.
 
+## RadiusDamageAffects NOT_AIRBORNE
+
+Radius damage with `NOT_AIRBORNE` hits hover and amphibious units.
+
+A unit counts as hovering when its current locomotor has `Appearance = HOVER` and no `AIR` in `Surfaces`, and it is no
+higher than `AirborneTargetingHeight` above the ground, bridge or water. A locomotor without `AirborneTargetingHeight`
+never counts, so set it on every hover unit.
+
+The same units set off mines and demo traps, and are caught by
+[spike traps](contraZH-Objects-and-Modules.md#spiketrapupdate). Mines need no extra `GeometryHeight` for this.
+
 ## Gradual Clip Reload
 
 Refill a clip one round at a time instead of all at once, so a weapon that fired only part of its clip is back

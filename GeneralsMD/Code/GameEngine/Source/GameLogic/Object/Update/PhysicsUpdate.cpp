@@ -829,7 +829,8 @@ void PhysicsBehavior::addSpikeTrap(ObjectID trap)
 
 const Object* PhysicsBehavior::getSpikeTrap(Real *liftHeight) const
 {
-	if (m_spikeTraps.empty() || getObject()->isEffectivelyDead() || getObject()->isAboveTerrain())
+	if (m_spikeTraps.empty() || getObject()->isEffectivelyDead() ||
+		(getObject()->isAboveTerrain() && !getObject()->isHoveringNearSurface()))
 	{
 		return nullptr;
 	}

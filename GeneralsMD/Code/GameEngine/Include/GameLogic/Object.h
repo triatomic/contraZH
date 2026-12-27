@@ -243,6 +243,8 @@ public:
 	Bool isDestroyed() const { return m_status.test( OBJECT_STATUS_DESTROYED ); }		///< Returns TRUE if object has been destroyed
 	Bool isAirborneTarget() const { return m_status.test( OBJECT_STATUS_AIRBORNE_TARGET ); }	///< Our locomotor will control marking us as a valid target for anti air weapons or not
 	Bool isUsingAirborneLocomotor() const;										///< returns true if the current locomotor is an airborne one
+	Real getHeightAboveSurface() const;												///< height above the ground, bridge or water below us
+	Bool isHoveringNearSurface() const;												///< returns true if a non-airborne hover locomotor holds us close to the ground, bridge or water
 
 	/// central place for us to put any additional capture logic
 	void onCapture( Player *oldOwner, Player *newOwner );

@@ -102,7 +102,7 @@ Bool SpikeTrapUpdate::isEligible(const Object *target, Real radius) const
 	const Object *trap = getObject();
 	const SpikeTrapUpdateModuleData *data = getSpikeTrapUpdateModuleData();
 	return target != nullptr && target != trap && !target->isEffectivelyDead() && !target->isDestroyed() &&
-		target->getLayer() == trap->getLayer() && !target->isAboveTerrain() &&
+		target->getLayer() == trap->getLayer() && (!target->isAboveTerrain() || target->isHoveringNearSurface()) &&
 		target->isKindOf(KINDOF_VEHICLE) && !target->isKindOf(KINDOF_IMMOBILE) &&
 		!target->isAnyKindOf(data->m_ignoreKindOf) && target->getAI() != nullptr && target->getPhysics() != nullptr &&
 		(data->m_affectedPlayers & (1u << trap->getRelationship(target))) != 0 &&

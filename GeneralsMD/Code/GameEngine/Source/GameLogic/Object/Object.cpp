@@ -3976,6 +3976,27 @@ Bool Object::isUsingAirborneLocomotor() const
 }
 
 //-------------------------------------------------------------------------------------------------
+Real Object::getHeightAboveSurface() const
+{
+	// a bridge can be far above the water, and the water far above its bed, so the nearer one counts
+	return min(getHeightAboveTerrain(), getHeightAboveTerrainOrWater());
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool Object::isHoveringNearSurface() const
+{
+	const Locomotor *loco = m_ai ? m_ai->getCurLocomotor() : nullptr;
+	if (loco == nullptr || loco->getAppearance() != LOCO_HOVER || (loco->getLegalSurfaces() & LOCOMOTORSURFACE_AIR) != 0)
+	{
+		return FALSE;
+	}
+
+	// INT_MAX is the default, which says nothing about how high this locomotor flies
+	const Int limit = loco->getAirborneTargetingHeight();
+	return limit != INT_MAX && getHeightAboveSurface() <= limit;
+}
+
+//-------------------------------------------------------------------------------------------------
 //THIS FUNCTION BELONGS AT THE OBJECT LEVEL BECAUSE THERE IS AT LEAST ONE SPECIAL UNIT
 //(ANGRY MOB) WHICH NEEDS LOGIC-SIDE POSITION CALC'S...
 //IT WOULD PROBABLY BE WISE TO MOVE ALL THE HARD-CODED DEFAULTS BELOW
