@@ -435,6 +435,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/SpawnBehavior.h
     Include/GameLogic/Module/SpawnPointProductionExitUpdate.h
     Include/GameLogic/Module/SpecialAbility.h
+    Include/GameLogic/Module/CountdownStep.h
     Include/GameLogic/Module/SpecialAbilityUpdate.h
     Include/GameLogic/Module/SpecialPowerCompletionDie.h
     Include/GameLogic/Module/SpecialPowerCreate.h

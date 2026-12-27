@@ -8,6 +8,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * A few simulation rules are read from the mod's `GameData.ini`; each states its default.
 * `DamageFX` can set FX for [each status](contraZH-Extend.md#fx-per-status) that `STATUS` damage applies, and [DamageFXExtend](contraZH-Extend.md#damagefxini) copies an existing entry.
 * Weapons and armor can use twelve [extra damage types](contraZH-Weapons.md#extra-damage-types): `THERMITE`, `TORNADO` and `EXTRA_1` to `EXTRA_10`.
+* Several units of one player can capture a building faster together, with [AdditionalCapturerSpeedBonus](contraZH-GameData.md#additionalcapturerspeedbonus). It is off by default.
 * Units that die inside a destroyed transport can give experience to its killer, with [OccupantsGrantExperience](contraZH-GameData.md#occupantsgrantexperience). It is off by default and can be set per transport.
 * The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.
 * The [replay menu](contraZH-Options.md#replay-menu) shows the selected replay's map with start positions, its length and its players by team, with random factions resolved. **Open Folder** opens the Replays folder.

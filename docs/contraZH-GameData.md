@@ -455,6 +455,30 @@ Notes:
 * A loaded transport slows its group like any slow unit.
 * Changes the simulation; replays must use the same setting. At `0%` nothing changes.
 
+## AdditionalCapturerSpeedBonus
+
+* `AdditionalCapturerSpeedBonus = 0%` - (Default. Capture speed gained for each additional unit that
+captures the same building.)
+
+```
+GameData
+  AdditionalCapturerSpeedBonus = 50%
+End
+```
+
+With `50%`, two Rangers capture at 150% speed and three at 200%. A capture that takes 20 seconds alone
+takes about 13.3 seconds with two Rangers and 10 seconds with three.
+
+Notes:
+* Applies to infantry capture and Black Lotus capture. Both count toward the bonus.
+* Only units of the same player count, and only while they are raising the flag or hacking. Units that
+are still walking up, unpacking or disabled do not count.
+* The speed changes as soon as a unit joins or stops. Each unit keeps its own progress, and
+the unit with the least time left finishes the capture.
+* Combines with the target's [CaptureTimePercent](contraZH-Objects-and-Modules.md#capturetimepercent).
+* The flag animation follows the changed speed.
+* Changes the simulation; replays must use the same setting. At `0%` nothing changes.
+
 ## Distance fog
 
 The D3D9 game can blend distant scenery into a haze tinted by the map's current sun and ambient

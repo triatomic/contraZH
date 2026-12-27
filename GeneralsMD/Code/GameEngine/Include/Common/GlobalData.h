@@ -1000,6 +1000,7 @@ public:
 	Real m_transportLoadLiftPenalty;	///< likewise for lift
 	KindOfMaskType m_transportLoadPenaltyKindOf;	///< default: only occupants with one of these kind of bits count toward the load
 	KindOfMaskType m_transportLoadPenaltyForbidKindOf;	///< default: occupants with any of these kind of bits do not count toward the load
+	Real m_additionalCapturerSpeedBonus;	///< fraction of capture speed gained per additional unit capturing the same building
 
 	// the trailing '\' is included!
   const AsciiString &getPath_UserData() const { return m_userDataDir; }
