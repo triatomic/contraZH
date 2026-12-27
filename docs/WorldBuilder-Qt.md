@@ -91,7 +91,6 @@ cmake --build --preset win64-qt --target z_generals z_worldbuilder z_w3dview
 * `-DRTS_BUILD_OPTION_MODERN_MEDIA=OFF` builds without sound and movies, and without the two libraries.
 * 32-bit and 64-bit Qt DLLs have the same names, so the two Qt builds need separate folders unless Qt is linked statically.
 * With `RTS_BUILD_GENERALS_ONLINE` it builds the [64-bit online game](contraZH-Generals-Online.md#64-bit-build) without WorldBuilder and W3DView.
-* It cannot be combined with `RTS_BUILD_OPTION_PROFILE`.
 
 The [Qt build
 guide](https://github.com/triatomic/contraZH/blob/main/GeneralsMD/Code/Tools/WorldBuilder/docs/QT-BUILD.md)
