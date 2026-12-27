@@ -3190,6 +3190,10 @@ Bool Player::setRankLevel(Int newLevel)
 		resetRank();
 	}
 
+	// Granting a science can refresh the promotion menu, which divides by m_levelUp - m_levelDown.
+	const RankInfo* nextRank = TheRankInfoStore->getRankInfo(newLevel + 1);
+	m_levelUp = nextRank ? nextRank->m_skillPointsNeeded : INT_MAX;
+
 	for (Int i = m_rankLevel + 1; i <= newLevel; ++i)
 	{
 		const RankInfo* rank = TheRankInfoStore->getRankInfo(i);
@@ -3214,8 +3218,6 @@ Bool Player::setRankLevel(Int newLevel)
 		}
 	}
 
-	const RankInfo* nextRank = TheRankInfoStore->getRankInfo(newLevel + 1);
-	m_levelUp = nextRank ? nextRank->m_skillPointsNeeded : INT_MAX;
 	m_rankLevel = newLevel;
 
 	DEBUG_ASSERTCRASH(m_skillPoints >= m_levelDown && m_skillPoints < m_levelUp, ("hmm, wrong"));
