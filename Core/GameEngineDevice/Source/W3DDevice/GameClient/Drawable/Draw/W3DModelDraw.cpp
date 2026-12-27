@@ -6250,6 +6250,63 @@ static AsciiString getMeshName(const RenderObjClass *mesh)
 }
 
 //-------------------------------------------------------------------------------------------------
+static Bool isSubObjectHidden(const ModelConditionInfo &state, const AsciiString &name)
+{
+	for (size_t i = 0; i < state.m_hideShowVec.size(); ++i)
+	{
+		if (state.m_hideShowVec[i].subObjName == name)
+		{
+			return state.m_hideShowVec[i].hide;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The crew are the meshes that a state hides only because the vehicle is unmanned. */
+//-------------------------------------------------------------------------------------------------
+static std::vector<AsciiString> getCrewMeshes(const W3DModelDrawModuleData *data)
+{
+	std::vector<AsciiString> crew;
+	for (size_t s = 0; s < data->m_conditionStates.size(); ++s)
+	{
+		const ModelConditionInfo &unmanned = data->m_conditionStates[s];
+		// Aliases share the hide list, so the first set of conditions speaks for all.
+		ModelConditionFlags flags = unmanned.getNthConditionsYes(0);
+		if (!flags.test(MODELCONDITION_UNMANNED))
+		{
+			continue;
+		}
+		flags.set(MODELCONDITION_UNMANNED, FALSE);
+		const ModelConditionInfo *manned = data->findBestInfo(flags);
+		for (size_t i = 0; manned != nullptr && i < unmanned.m_hideShowVec.size(); ++i)
+		{
+			const ModelConditionInfo::HideShowSubObjInfo &mesh = unmanned.m_hideShowVec[i];
+			if (mesh.hide && !isSubObjectHidden(*manned, mesh.subObjName))
+			{
+				crew.push_back(mesh.subObjName);
+			}
+		}
+	}
+	return crew;
+}
+
+//-------------------------------------------------------------------------------------------------
+/** What a crew member carries hangs below the bone that has the crew mesh's name. */
+//-------------------------------------------------------------------------------------------------
+static Bool isCrewMesh(const std::vector<AsciiString> &crew, const HTreeClass *htree, const AsciiString &meshName, Int bone)
+{
+	Bool isCrew = std::find(crew.begin(), crew.end(), meshName) != crew.end();
+	for (; bone > 0 && !isCrew; bone = htree->Get_Parent_Index(bone))
+	{
+		AsciiString boneName = htree->Get_Bone_Name(bone);
+		boneName.toLower();
+		isCrew = std::find(crew.begin(), crew.end(), boneName) != crew.end();
+	}
+	return isCrew;
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Works from bone names, because a dying unit has just changed to its damaged model, whose turret
 	* bones nobody has looked up yet. */
 //-------------------------------------------------------------------------------------------------
@@ -6321,6 +6378,7 @@ Bool W3DModelDraw::clientOnly_copyTurret(Int turret, ThrownTurretShape *shape)
 	Matrix3D::Multiply(correction, m_renderObject->Get_Transform(), &copyTransform);
 	copy->Set_Transform(copyTransform);
 
+	const std::vector<AsciiString> crew = getCrewMeshes(getW3DModelDrawModuleData());
 	std::vector<Vector3> corners;
 	Vector3 weightedCenter(0.0f, 0.0f, 0.0f);
 	Real totalVolume = 0.0f;
@@ -6333,9 +6391,10 @@ Bool W3DModelDraw::clientOnly_copyTurret(Int turret, ThrownTurretShape *shape)
 		name.toLower();
 		const Bool isEffect = mesh->Is_Additive() ||
 			(mesh->Is_Alpha() && (strstr(name.str(), "muzzle") != nullptr || strstr(name.str(), "headlight") != nullptr));
+		const Bool isCrew = isCrewMesh(crew, htree, name, bone);
 		// The copy loses what the animation hides, so the original tells.
 		RenderObjClass *original = m_renderObject->Get_Sub_Object(i);
-		const Bool isVisible = mesh->Class_ID() == RenderObjClass::CLASSID_MESH && original->Is_Not_Hidden_At_All() && !isEffect;
+		const Bool isVisible = mesh->Class_ID() == RenderObjClass::CLASSID_MESH && original->Is_Not_Hidden_At_All() && !isEffect && !isCrew;
 		original->Release_Ref();
 		const Bool isTurret = isBoneAtOrBelow(htree, bone, turretBone);
 		if (isVisible && isTurret)

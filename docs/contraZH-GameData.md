@@ -194,6 +194,9 @@ turret bone. Vehicles in the air, in water, inside a transport or hidden from th
 * Each turret of a vehicle with several rolls its own chance. A turret mounted on another flies with it.
 * Additive meshes on the turret, such as laser glows and barrel flashes, are turned off when it flies. So
 are meshes that the vehicle was hiding at that moment.
+* Crew on the turret do not fly with it. The game takes as crew every mesh that an `UNMANNED` condition
+state hides and the same state without `UNMANNED` does not, and every
+mesh attached below one.
 * Turret debris from the unit's own death effect is hidden when the real turret flies, so there are never
 two. The game tells it by mesh names that start with `TUR`, `BARREL` or `BRL`.
 * Turrets land on the ground and on bridges. They pass through buildings and units.
