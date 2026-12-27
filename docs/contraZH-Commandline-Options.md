@@ -69,7 +69,7 @@ These options are registered without a debug-build requirement.
 | `-loadreplay <file>` | Play a replay at startup; disable the shellmap and intro/sizzle videos. |
 | `-replay <pattern>` | Queue replay simulation. Include `.rep`; paths are relative to the replay directory and can include subdirectories and wildcards. Repeat the option to queue more patterns. Disables the shellmap and intro/sizzle videos and permits another game instance to run. |
 | `-ignoreReplaySyncErrors` | Keep playing a replay after its first CRC mismatch and only report the mismatch. Passed on to the `-jobs` processes. |
-| `-jobs <n>` | Run queued replay simulations in separate processes, with up to `n` concurrent processes. Positive integers are accepted; `-1` selects sequential simulation in one process, which is also the default. Zero and values below `-1` exit with an error. |
+| `-jobs <n>` | Run queued replay simulations in separate processes, with up to `n` concurrent processes. Positive integers are accepted; `-1` selects sequential simulation in one process, which is also the default. The processes load the same `-mod` and `-dataDir` archives. Zero and values below `-1` exit with an error. |
 
 ## AI matches
 
