@@ -638,7 +638,7 @@ Bool SpecialAbilityUpdate::initiateIntentToDoSpecialPower( const SpecialPowerTem
     return FALSE;
   }
 
-  // Queued and scripted orders reach this without an ActionManager check.
+  // Scripted orders reach this without an ActionManager check.
   if( targetObj && !data->isAllowedTargetKindOf( targetObj ) )
   {
     return FALSE;

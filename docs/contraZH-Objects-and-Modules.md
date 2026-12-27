@@ -1149,6 +1149,8 @@ bomb truck disguise.
 * The keys only narrow an ability's built in target rules. They cannot add targets, such as infantry for TNT.
 * The keys apply to player, AI, queued and scripted orders.
 * List plain KindOf names. The `+` and `-` forms start from the laser lock defaults.
+* If a unit has two abilities with the same `Enum` in `SpecialPower.ini`, the cursor and order checks use the first
+one's keys for both.
 
 Example - a Black Lotus that cannot disable units marked `EXTRA15`:
 ```
