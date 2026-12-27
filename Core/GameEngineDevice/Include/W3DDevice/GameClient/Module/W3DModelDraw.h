@@ -353,6 +353,10 @@ public:
 
 	Bool															m_showForOwnerOnly;  ///< show this model only to the owning player 
 
+	Bool															m_showForAlliesOnly;  ///< hide this model from players not allied with the owner
+
+	Bool															m_ignoreMousePicking;  ///< clicks pass through this model
+
 	Bool															m_keepRecoilAcrossStates;  ///< Don't reset recoil bones when switching states
 
 	HeadlightShaderTuning							m_headlightTuning;  ///< HeadlightShader and the Headlight keys, unset where the model takes GameData.ini's

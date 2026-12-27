@@ -80,6 +80,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * When more than 128 one-shot sound effects are waiting to play, the oldest are dropped down to 64. Loops, stops, pauses, music and speech are never dropped and do not count toward the limit.
 * Transport aircraft can [climb away and disappear](contraZH-Object-Creation-List.md#deliverpayload-flyofftime) after dropping their payload, set per `DeliverPayload` with `FlyOffTime`. They cannot be attacked while they do.
 * On laptops with two GPUs, the game, WorldBuilder, GUIEdit and W3DView ask the NVIDIA or AMD driver to run them on the dedicated GPU.
+* Icon models above units can stay upright, hide from enemies and let clicks pass through, with [OnlyVisibleToAllies and IgnoreMousePicking](contraZH-Objects-and-Modules.md#floating-icon-models) on `W3DModelDraw`.
 * Synced with TheSuperHackers/GeneralsGameCode as of December 2026 and with GeneralsGameCode_Modding
 as of October 2026. The only casualty was the texture filter option, replaced by TheSuperHackers'
 version - see [Rendering](contraZH-Options.md#rendering) for the renamed `AnisotropyLevel` key.
