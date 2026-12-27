@@ -542,6 +542,7 @@ void runCommand(Player *me, const char *line)
 		selectOnly(producer->getID());
 		GameMessage *msg = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UNIT_CREATE);
 		msg->appendIntegerArgument(what->getTemplateID());
+		msg->appendObjectIDArgument(producer->getID());
 		msg->appendIntegerArgument(prod->requestUniqueUnitID());
 	}
 	else if (strcmp(verb, "BUILD") == 0)
