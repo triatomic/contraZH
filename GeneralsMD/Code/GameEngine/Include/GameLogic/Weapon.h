@@ -475,6 +475,7 @@ public:
 	Bool isShowsAmmoPips() const { return m_isShowsAmmoPips; }
 	Bool requiresTransportOccupants() const { return m_requiresTransportOccupants; }
 	Bool isPlayFXWhenStealthed() const { return m_playFXWhenStealthed; }
+	Bool isFireFXPenetrates() const { return m_fireFXPenetrates; }
 	Bool getDieOnDetonate() const { return m_dieOnDetonate; }
 
 	UnsignedInt getContinuousLaserLoopTime() const { return m_continuousLaserLoopTime; }
@@ -497,6 +498,9 @@ public:
 		const Object* thingWeCollidedWith,
 		ObjectID intendedVictimID	// could be INVALID_ID for a position-shot
 	) const;
+
+	/// Moves targetPos back to the first shield field or structure that stops the shot on its way there.
+	void clipFireFXTarget( const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse, const Object* victimObj, Coord3D* targetPos ) const;
 
 	void createPreAttackFX
 	(
@@ -618,6 +622,7 @@ private:
 	Bool m_isShowsAmmoPips;									///< shows ammo pips
 	Bool m_allowAttackGarrisonedBldgs;			///< allow attacks on garrisoned bldgs, even if estimated damage would be zero
 	Bool m_playFXWhenStealthed;					///< Ignores rule about not playing FX when stealthed
+	Bool m_fireFXPenetrates;						///< FireFX flies on to the target instead of ending where the shot is stopped
 	Int m_preAttackDelay;										///< doesn't attack until preAttack delay is finish (triggering detonation, aiming a snipe shot, etc.)
 	Bool m_suppressContainerFireOrder;
 	Real m_continueAttackRange;							///< if nonzero: when you destroy something, look for a similar obj controlled by same player to attack (used mainly for mine-clearing)

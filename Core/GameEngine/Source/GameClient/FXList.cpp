@@ -327,6 +327,8 @@ public:
 		m_probability = 1.0f;
 	}
 
+	virtual Bool usesSecondaryPos() const override { return TRUE; }
+
 	virtual void doFXPos(const Coord3D *primary, const Matrix3D* primaryMtx, const Real primarySpeed, const Coord3D *secondary, const Real /*overrideRadius*/, FXSurfaceInfo* /*surfaceInfo*/) const
 	{
 		if (m_probability <= GameClientRandomValueReal(0, 1))
@@ -424,6 +426,8 @@ public:
 		m_primaryOffset.x = m_primaryOffset.y = m_primaryOffset.z = 0;
 		m_secondaryOffset.x = m_secondaryOffset.y = m_secondaryOffset.z = 0;
 	}
+
+	virtual Bool usesSecondaryPos() const override { return TRUE; }
 
 	virtual void doFXPos(const Coord3D *primary, const Matrix3D* /*primaryMtx*/, const Real /*primarySpeed*/, const Coord3D * secondary, const Real /*overrideRadius*/, FXSurfaceInfo* /*surfaceInfo*/) const
 	{
@@ -1376,6 +1380,19 @@ void FXList::addFXNugget(FXNugget *fxn)
 {
 	m_nuggets.push_back(fxn);
 	TheFXListStore->addFXNugget(fxn);
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool FXList::usesSecondaryPos() const
+{
+	for (FXNuggetList::const_iterator it = m_nuggets.begin(); it != m_nuggets.end(); ++it)
+	{
+		if ((*it)->usesSecondaryPos())
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------

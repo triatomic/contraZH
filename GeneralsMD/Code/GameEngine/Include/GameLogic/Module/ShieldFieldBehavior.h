@@ -68,7 +68,7 @@ public:
 	virtual UpdateSleepTime update() override;
 
 	/// The field whose surface a shot from shooter crosses first on its way from from to to, with the crossing point.
-	static ShieldFieldBehavior* findBlockingField( const Object* shooter, const Coord3D* from, const Coord3D* to, Coord3D* hitPos );
+	static ShieldFieldBehavior* findBlockingField( const Object* shooter, const Coord3D* from, const Coord3D* to, Coord3D* hitPos, Bool isProjectile = FALSE );
 
 	/// Plays the hit FX at the stop point and, with DamageSelf and a weapon, lands the shot's damage on the object.
 	void absorbShot( const WeaponTemplate* weapon, const WeaponBonus& bonus, ObjectID sourceID, const Coord3D* at );

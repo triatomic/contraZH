@@ -145,7 +145,8 @@ public:
 	Real getBoundingCircleRadius() const { return m_boundingCircleRadius; }
 	Real getBoundingSphereRadius() const { return m_boundingSphereRadius; }
 
-	Bool isIntersectedByLineSegment(const Coord3D& loc, const Coord3D& from, const Coord3D& to) const;
+	/// Whether the segment enters this geom from outside, and at which fraction of its length.
+	Bool isIntersectedByLineSegment(const Coord3D& loc, Real angle, const Coord3D& from, const Coord3D& to, Real& entry) const;
 
 	Real getFootprintArea() const;
 
