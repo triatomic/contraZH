@@ -198,7 +198,7 @@ End
 
 A model with `OnlyVisibleToOwningPlayer` now appears when the local player gains control of the object.
 
-`ini/issue496` holds the hero icon changes as a patch. These keys only affect the display.
+These keys only affect the display.
 [Issue #496](https://github.com/triatomic/contraZH/issues/496).
 
 ## Weapon fire particles
