@@ -71,6 +71,7 @@
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/PolygonTrigger.h"
@@ -5788,6 +5789,12 @@ Bool PartitionFilterPossibleToAttack::allow(Object *objOther)
 	CanAttackResult result = m_obj->getAbleToAttackSpecificObject( m_attackType, objOther, m_commandSource );
 	if( result == ATTACKRESULT_POSSIBLE || result == ATTACKRESULT_POSSIBLE_AFTER_MOVING )
 	{
+		if( m_commandSource == CMD_FROM_AI && m_obj->hasWeaponToDealDamageType( DAMAGE_KILLPILOT ) &&
+				ConvertToHijackedVehicleCrateCollide::isHijacker( m_obj ) &&
+				ConvertToHijackedVehicleCrateCollide::isClaimedByOtherHijacker( m_obj, objOther ) )
+		{
+			return FALSE;
+		}
 		return TRUE;
 	}
 	return FALSE;

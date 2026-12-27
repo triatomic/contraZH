@@ -70,6 +70,14 @@ public:
 	ConvertToHijackedVehicleCrateCollide( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
+	/// Target rules only, so a hijacker that is still in the air can ask too.
+	static Bool isHijackableTarget( const Object *hijacker, const Object *other );
+
+	static Bool isHijacker( const Object *obj );
+
+	/// Is another hijacker of ours or of an ally already going for this vehicle?
+	static Bool isClaimedByOtherHijacker( const Object *hijacker, const Object *other );
+
 protected:
 
 	/// This allows specific vetoes to certain types of crates and their data

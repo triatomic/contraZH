@@ -465,6 +465,7 @@ public:
 	AsciiString getCurrentStateName() const { return m_stateMachine->getCurrentStateName(); }
 
 	virtual Object* getEnterTarget();					///< if we are trying to enter something (see enter() above), what is the thing in question? (or null)
+	Bool isGoingFor(const Object *target);	///< are we attacking or entering this object, or about to?
 
 	/**
 		This exists solely to be overridden by children... the idea is that when a unit is targeted by someone else, it

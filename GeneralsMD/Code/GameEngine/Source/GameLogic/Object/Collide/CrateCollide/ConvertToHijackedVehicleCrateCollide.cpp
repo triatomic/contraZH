@@ -81,6 +81,13 @@ Bool ConvertToHijackedVehicleCrateCollide::isValidToExecute( const Object *other
 		return FALSE;
 	}
 
+	return isHijackableTarget( getObject(), other );
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Bool ConvertToHijackedVehicleCrateCollide::isHijackableTarget( const Object *hijacker, const Object *other )
+{
 	if( other->isEffectivelyDead() )
 	{
 		return FALSE;// can't hijack a dead vehicle
@@ -113,7 +120,7 @@ Bool ConvertToHijackedVehicleCrateCollide::isValidToExecute( const Object *other
 		return FALSE;// oops, sorry, I'll jack the next one.
 	}
 
-	Relationship r = getObject()->getRelationship( other );
+	Relationship r = hijacker->getRelationship( other );
 	//Only hijack enemy objects
 	if( r != ENEMIES )
 	{
@@ -154,6 +161,66 @@ Bool ConvertToHijackedVehicleCrateCollide::isValidToExecute( const Object *other
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
+Bool ConvertToHijackedVehicleCrateCollide::isHijacker( const Object *obj )
+{
+	for( BehaviorModule **m = obj->getBehaviorModules(); *m; ++m )
+	{
+		const CollideModuleInterface *collide = (*m)->getCollide();
+		if( collide && collide->isHijackedVehicleCrateCollide() )
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+struct HijackClaimSearch
+{
+	const Object *m_hijacker;
+	const Object *m_target;
+	Bool m_claimed;
+};
+
+//-------------------------------------------------------------------------------------------------
+static void findHijackClaim( Object *obj, void *userData )
+{
+	HijackClaimSearch *search = (HijackClaimSearch *)userData;
+	if( search->m_claimed || obj == search->m_hijacker || obj->isEffectivelyDead() )
+	{
+		return;
+	}
+
+	AIUpdateInterface *ai = obj->getAI();
+	if( ai && ai->isGoingFor( search->m_target ) && ConvertToHijackedVehicleCrateCollide::isHijacker( obj ) )
+	{
+		search->m_claimed = TRUE;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+Bool ConvertToHijackedVehicleCrateCollide::isClaimedByOtherHijacker( const Object *hijacker, const Object *other )
+{
+	HijackClaimSearch search;
+	search.m_hijacker = hijacker;
+	search.m_target = other;
+	search.m_claimed = FALSE;
+
+	for( Int i = 0; i < ThePlayerList->getPlayerCount() && !search.m_claimed; ++i )
+	{
+		const Player *player = ThePlayerList->getNthPlayer( i );
+		if( player == hijacker->getControllingPlayer() ||
+				hijacker->getTeam()->getRelationship( player->getDefaultTeam() ) == ALLIES )
+		{
+			player->iterateObjects( findHijackClaim, &search );
+		}
+	}
+	return search.m_claimed;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
 Bool ConvertToHijackedVehicleCrateCollide::executeCrateBehavior( Object *other )
 {
 	//Check to make sure that the other object is also the goal object in the AIUpdateInterface
@@ -162,7 +229,8 @@ Bool ConvertToHijackedVehicleCrateCollide::executeCrateBehavior( Object *other )
 	//Assume ai is valid because CrateCollide::isValidToExecute(other) checks it.
 	Object *obj = getObject();
 	AIUpdateInterface* ai = obj->getAIUpdateInterface();
-	if (ai && ai->getGoalObject() != other)
+	// Attacks from guard and by an idle turret leave the goal object empty.
+	if (ai && ai->getGoalObject() != other && !ai->isGoingFor( other ))
 	{
 		return false;
 	}

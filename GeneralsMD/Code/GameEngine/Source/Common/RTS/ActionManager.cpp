@@ -53,6 +53,7 @@
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
 #include "GameLogic/Module/CollideModule.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/GasBehavior.h"
@@ -1066,7 +1067,9 @@ Bool ActionManager::canHijackVehicle( const Object *obj, const Object *objectToH
 
 		if( collide->wouldLikeToCollideWith( objectToHijack ) && collide->isHijackedVehicleCrateCollide() )
 		{
-			return TRUE;
+			// Only automatic targeting leaves claimed vehicles alone, orders always go through.
+			return commandSource != CMD_FROM_AI ||
+				!ConvertToHijackedVehicleCrateCollide::isClaimedByOtherHijacker( obj, objectToHijack );
 		}
 	}
 

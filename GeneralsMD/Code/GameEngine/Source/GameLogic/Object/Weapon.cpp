@@ -65,6 +65,7 @@
 #include "GameLogic/Module/BehaviorModule.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Module/ContainModule.h"
+#include "GameLogic/Module/ConvertToHijackedVehicleCrateCollide.h"
 #include "GameLogic/Module/LaserUpdate.h"
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/SpecialPowerCompletionDie.h"
@@ -889,6 +890,13 @@ Real WeaponTemplate::estimateWeaponTemplateDamage(
 #endif
   }
 
+
+	// A flying hijacker dives with a kill pilot weapon, so it must not aim at vehicles it cannot take.
+	if (damageType == DAMAGE_KILLPILOT && ConvertToHijackedVehicleCrateCollide::isHijacker(sourceObj) &&
+			!ConvertToHijackedVehicleCrateCollide::isHijackableTarget(sourceObj, victimObj))
+	{
+		return 0.0f;
+	}
 
 	if ( damageType == DAMAGE_SURRENDER || m_allowAttackGarrisonedBldgs )
 	{
