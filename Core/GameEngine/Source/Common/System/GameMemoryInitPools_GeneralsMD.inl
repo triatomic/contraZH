@@ -223,6 +223,7 @@ static PoolSizeRec PoolSizes[] =
 	{ "NeutronMissileSlowDeathBehavior", 8, 8 },
 	{ "OpenContain", 128, 32 },
 	{ "OverchargeBehavior", 32, 32 },
+	{ "SelfDestructBehavior", 32, 32 },
 	{ "OverlordContain", 32, 32 },
 	{ "HelixContain", 32, 32 },
 	{ "MultiAddOnContain", 64, 32 },

@@ -430,6 +430,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/SalvageCrateCollide.h
     Include/GameLogic/Module/ShroudCrateCollide.h
     Include/GameLogic/Module/SlavedUpdate.h
+    Include/GameLogic/Module/SelfDestructBehavior.h
     Include/GameLogic/Module/SlowDeathBehavior.h
     Include/GameLogic/Module/SmartBombTargetHomingUpdate.h
     Include/GameLogic/Module/SpawnBehavior.h
@@ -893,6 +894,7 @@ set(GAMEENGINE_SRC
     Source/GameLogic/Object/Behavior/PropagandaCenterBehavior.cpp
     Source/GameLogic/Object/Behavior/PropagandaTowerBehavior.cpp
     Source/GameLogic/Object/Behavior/RebuildHoleBehavior.cpp
+    Source/GameLogic/Object/Behavior/SelfDestructBehavior.cpp
     Source/GameLogic/Object/Behavior/SlowDeathBehavior.cpp
     Source/GameLogic/Object/Behavior/SpawnBehavior.cpp
     Source/GameLogic/Object/Behavior/SupplyWarehouseCripplingBehavior.cpp

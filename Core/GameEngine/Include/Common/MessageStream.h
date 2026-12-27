@@ -735,6 +735,7 @@ public:
 #if RTS_ZEROHOUR
 		MSG_DO_MOVETO_FACING,											///< location, angle, rows, formation style
 		MSG_SET_AUTO_QUEUE_UNIT,										///< (producer objectID, thingTemplate ID or 0 for none) the producer builds this unit whenever its queue is empty
+		MSG_TOGGLE_SELF_DESTRUCT,										///< Toggle the health drain of the selected group's SelfDestructBehavior modules
 #endif
 #if defined(GENONLINE)
 		MSG_PING_LOCATION,													///< (location, UiPingType) place a map ping visible to allies and observers

@@ -968,6 +968,14 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			break;
 		}
 #if RTS_ZEROHOUR
+		case GameMessage::MSG_TOGGLE_SELF_DESTRUCT:
+		{
+			if( currentlySelectedGroup )
+			{
+				currentlySelectedGroup->groupToggleSelfDestruct();
+			}
+			break;
+		}
 		case GameMessage::MSG_DO_MOVETO_FACING:
 		{
 			// drag-to-face: line formation (rows deep) across the dragged direction, facing it on arrival
