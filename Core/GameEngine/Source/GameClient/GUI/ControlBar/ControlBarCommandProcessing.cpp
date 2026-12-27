@@ -1803,6 +1803,17 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 
 		}
 
+#if RTS_ZEROHOUR
+		// --------------------------------------------------------------------------------------------
+		case GUI_COMMAND_TOGGLE_SELF_DESTRUCT:
+		{
+
+			TheMessageStream->appendMessage( GameMessage::MSG_TOGGLE_SELF_DESTRUCT );
+			break;
+
+		}
+#endif
+
 		// TheSuperHackers @feature Hold Fire stance. Only send the message here -- the stance itself
 		// is flipped on the logic side, or clients would desync.
 		// --------------------------------------------------------------------------------------------

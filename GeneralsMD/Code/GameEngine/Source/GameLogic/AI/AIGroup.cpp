@@ -58,6 +58,7 @@
 #include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
+#include "GameLogic/Module/SelfDestructBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #include "GameLogic/Module/SpawnBehavior.h"
 #include "GameLogic/Module/SpecialPowerModule.h"
@@ -4100,6 +4101,31 @@ void AIGroup::groupToggleOvercharge( Bool isWaypoint, CommandSourceType cmdSourc
 
 	TheCommandSequence->cleanUpEmptyCommand(cmdNode);
 
+}
+
+/** Start every member's self-destruction, or stop them all when every one is already running. */
+void AIGroup::groupToggleSelfDestruct()
+{
+	std::list<Object *>::iterator i;
+	Bool allActive = TRUE;
+
+	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
+	{
+		const SelfDestructBehavior *selfDestruct = SelfDestructBehavior::find( *i );
+		if( selfDestruct && !selfDestruct->isActive() )
+		{
+			allActive = FALSE;
+		}
+	}
+
+	for( i = m_memberList.begin(); i != m_memberList.end(); ++i )
+	{
+		SelfDestructBehavior *selfDestruct = SelfDestructBehavior::find( *i );
+		if( selfDestruct )
+		{
+			selfDestruct->setActive( !allActive );
+		}
+	}
 }
 
 void AIGroup::groupToggleTunnelAutoPop(CommandSourceType cmdSource)

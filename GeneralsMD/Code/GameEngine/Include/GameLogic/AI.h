@@ -999,6 +999,7 @@ public:
 	void groupCheer( CommandSourceType cmdSource );
 	void groupSell( CommandSourceType cmdSource );
 	void groupToggleOvercharge( Bool isWaypoint, CommandSourceType cmdSource );
+	void groupToggleSelfDestruct();
 	void groupToggleTunnelAutoPop( CommandSourceType cmdSource );
 	// TheSuperHackers @feature Toggle the Hold Fire stance for the whole group.
 	void groupToggleHoldFire(Bool isWaypoint, CommandSourceType cmdSource );

@@ -65,6 +65,7 @@
 #include "GameLogic/Module/CaveContain.h"
 #include "GameLogic/Module/OpenContain.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
+#include "GameLogic/Module/SelfDestructBehavior.h"
 #include "GameLogic/Module/HealContain.h"
 #include "GameLogic/Module/GarrisonContain.h"
 #include "GameLogic/Module/InternetHackContain.h"
@@ -397,6 +398,7 @@ void ModuleFactory::init()
 	addModule( CaveContain );
 	addModule( OpenContain );
 	addModule( OverchargeBehavior );
+	addModule( SelfDestructBehavior );
 	addModule( HealContain );
 	addModule( GarrisonContain );
 	addModule( InternetHackContain );

@@ -48,6 +48,9 @@
 #include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/ProductionUpdate.h"
+#if RTS_ZEROHOUR
+#include "GameLogic/Module/SelfDestructBehavior.h"
+#endif
 #include "GameLogic/Module/SpecialPowerModule.h"
 #include "GameLogic/Module/TransportContain.h"
 #include "GameLogic/Module/MobNexusContain.h"
@@ -1645,6 +1648,22 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			}
 			break;
 		}
+
+#if RTS_ZEROHOUR
+		case GUI_COMMAND_TOGGLE_SELF_DESTRUCT:
+		{
+			const SelfDestructBehavior *selfDestruct = SelfDestructBehavior::find( obj );
+			if( selfDestruct == nullptr )
+			{
+				return COMMAND_RESTRICTED;
+			}
+			if( selfDestruct->isActive() )
+			{
+				return COMMAND_ACTIVE;
+			}
+			break;
+		}
+#endif
 
 		// TheSuperHackers @feature Hold Fire stance.
 		case GUI_COMMAND_HOLD_FIRE:

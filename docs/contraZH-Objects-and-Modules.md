@@ -1730,6 +1730,26 @@ End
 - The effects follow the owner. A captured object takes the new owner's power state.
 - No disabled tint is shown; use `Icon` for feedback.
 
+### SelfDestructBehavior
+
+Drains the object's health until it dies, switched on and off by a
+[TOGGLE_SELF_DESTRUCT](contraZH-CommandButtons.md#toggle_self_destruct) button. Unlike
+`OverchargeBehavior` it never changes power, so it is safe on power plants, and one building can
+have both modules with a button for each.
+
+```
+Behavior = SelfDestructBehavior ModuleTag_Selfd
+  HealthPercentToDrainPerSecond = 5%
+End
+```
+
+* `HealthPercentToDrainPerSecond` - Share of maximum health lost each second. (Default: `0%`)
+
+Selling the object ends the drain, so the sale still pays its refund.
+
+The drain is `PENALTY` damage, so the object's armor must let `PENALTY` through. An armor with
+`Armor = PENALTY 0%` never loses health.
+
 ### GasBehavior
 
 Reacts to the new `GAS` damage type. A gassed object takes damage over time like poison and can

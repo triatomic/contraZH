@@ -127,6 +127,27 @@ Automatic deploying when a target comes into range is unchanged outside the manu
 Selecting a mixed group and pressing the button moves the whole group to one stance rather than flipping each
 unit separately, so a second press does not undo half of them.
 
+### TOGGLE_SELF_DESTRUCT
+
+Starts the health drain of an object's
+[SelfDestructBehavior](contraZH-Objects-and-Modules.md#selfdestructbehavior), and a second press
+stops it.
+
+```
+CommandButton Command_OverchargeDestroy
+  Command           = TOGGLE_SELF_DESTRUCT
+  Options           = CHECK_LIKE   ; shows the button as toggled on
+  TextLabel         = CONTROLBAR:SelfdestructBuildings
+  ButtonImage       = SSSelfdestructBuilding
+  ButtonBorderType  = ACTION
+  DescriptLabel     = CONTROLBAR:ToolTipSCSelfdestructNew
+End
+```
+
+* The button is unavailable on objects without the module.
+* A group starts together, and stops only when every member is already draining.
+* The order applies at once in waypoint mode and is not queued.
+
 ### TOGGLE_TUNNEL_AUTO_POP
 
 Turns a tunnel into an exit. While a player has at least one exit, every other tunnel of that player
