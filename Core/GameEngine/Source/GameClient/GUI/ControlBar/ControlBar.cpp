@@ -558,14 +558,6 @@ void ControlBar::populatePurchaseScience( Player* player )
 	// redundant to StaticTextTitle in the Zero Hour context
 #endif
 
-	win = TheWindowManager->winGetWindowFromId( m_contextParent[ CP_PURCHASE_SCIENCE ], TheNameKeyGenerator->nameToKey( "GeneralsExpPoints.wnd:ProgressBarExperience" ) );
-	if(win)
-	{
-		Int progress;
-		progress = ((player->getSkillPoints() - player->getSkillPointsLevelDown()) * 100) /(player->getSkillPointsLevelUp() - player->getSkillPointsLevelDown());
-		GadgetProgressBarSetProgress(win, progress);
-	}
-
 	win = TheWindowManager->winGetWindowFromId( m_contextParent[ CP_PURCHASE_SCIENCE ], TheNameKeyGenerator->nameToKey( "GeneralsExpPoints.wnd:StaticTextTitle" ) );
 	if(win)
 	{
@@ -620,8 +612,12 @@ void ControlBar::updateContextPurchaseScience()
 	win = TheWindowManager->winGetWindowFromId( m_contextParent[ CP_PURCHASE_SCIENCE ], TheNameKeyGenerator->nameToKey( "GeneralsExpPoints.wnd:ProgressBarExperience" ) );
 	if(win)
 	{
-		Int progress;
-		progress = ((player->getSkillPoints() - player->getSkillPointsLevelDown()) * 100) /(player->getSkillPointsLevelUp() - player->getSkillPointsLevelDown());
+		Int progress = 0;
+		Int skillPointsRequired = player->getSkillPointsLevelUp() - player->getSkillPointsLevelDown();
+		if(skillPointsRequired > 0)
+		{
+			progress = ((player->getSkillPoints() - player->getSkillPointsLevelDown()) * 100) / skillPointsRequired;
+		}
 		GadgetProgressBarSetProgress(win, progress);
 	}
 
