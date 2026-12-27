@@ -883,12 +883,12 @@ and tints fade out evenly instead of ending on a wrong color
 
 ## Point defense lasers skip dead targets
 
-In Generals Online builds, point defense lasers no longer aim at targets that are already dead, and
-transports filled by a map load their units in the same order on every machine
+Point defense lasers no longer aim at targets that are already dead. Transports filled by a map script
+always load units of equal size in the same order
 ([TheSuperHackers#3820](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3820),
 [TheSuperHackers#3825](https://github.com/TheSuperHackers/GeneralsGameCode/pull/3825)).
 
-Changes the simulation. Multiplayer clients need matching engine versions.
+Changes the simulation; affects replays. Multiplayer clients need matching engine versions.
 
 ## Very short sounds end cleanly
 
