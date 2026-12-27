@@ -174,6 +174,33 @@ module's bone inherit that module's correction. Tread marks use the corrected
 center of the two tread bones. The object keeps its gameplay position and
 footprint.
 
+## Floating icon models
+
+Set these optional fields in a `W3DModelDraw` block to use its model as an icon above a unit. Each
+defaults to `No`.
+
+* `OnlyVisibleToAllies = Yes` hides the model from players who are not allied with the owner. Observers
+  and defeated players see it. An observer who watches a player sees what that player sees.
+* `IgnoreMousePicking = Yes` lets clicks pass through the model to whatever is behind it.
+* [IgnoreRotation](Objects-&-Modules.md#w3dmodeldraw)` = Yes` keeps the model upright above the unit when the
+  unit tilts.
+
+```ini
+Draw = W3DModelDraw ModuleTag_Icon
+  IgnoreRotation = Yes
+  OnlyVisibleToAllies = Yes
+  IgnoreMousePicking = Yes
+  DefaultConditionState
+    Model = USAIcon
+  End
+End
+```
+
+A model with `OnlyVisibleToOwningPlayer` now appears when the local player gains control of the object.
+
+These keys only affect the display.
+[Issue #496](https://github.com/triatomic/contraZH/issues/496).
+
 ## Weapon fire particles
 
 `WeaponFireParticleSys = <weapon slot> <particle system>` creates a bone-attached emitter

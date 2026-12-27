@@ -1113,6 +1113,8 @@ W3DModelDrawModuleData::W3DModelDrawModuleData() :
 #endif
 	m_ignoreRotation = FALSE;
 	m_showForOwnerOnly = FALSE;
+	m_showForAlliesOnly = FALSE;
+	m_ignoreMousePicking = FALSE;
 	m_keepRecoilAcrossStates = FALSE;
 	m_flameShader = FALSE;
 	m_electricShader = FALSE;
@@ -1377,6 +1379,8 @@ void W3DModelDrawModuleData::buildFieldParse(MultiIniFieldParse& p)
 #endif
 		{ "IgnoreRotation", INI::parseBool, NULL, offsetof(W3DModelDrawModuleData, m_ignoreRotation) },
 		{ "OnlyVisibleToOwningPlayer", INI::parseBool, NULL, offsetof(W3DModelDrawModuleData, m_showForOwnerOnly) },
+		{ "OnlyVisibleToAllies", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_showForAlliesOnly) },
+		{ "IgnoreMousePicking", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_ignoreMousePicking) },
 		{ "KeepRecoilAcrossStates", INI::parseBool, NULL, offsetof(W3DModelDrawModuleData, m_keepRecoilAcrossStates) },
 		{ "FlameShader", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_flameShader) },
 		{ "ElectricShader", INI::parseBool, nullptr, offsetof(W3DModelDrawModuleData, m_electricShader) },
@@ -2785,13 +2789,48 @@ void W3DModelDraw::updateRenderObjectTransform(Bool adjustForState)
 #endif
 
 //-------------------------------------------------------------------------------------------------
+static Bool isHiddenFromViewer(const W3DModelDrawModuleData* d, const Drawable* draw)
+{
+	const Object* obj = draw ? draw->getObject() : nullptr;
+	const Player* owner = obj ? obj->getControllingPlayer() : nullptr;
+	if (owner == nullptr)
+	{
+		return FALSE;
+	}
+
+	if (d->m_showForOwnerOnly && owner != ThePlayerList->getLocalPlayer())
+	{
+		return TRUE;
+	}
+
+	if (d->m_showForAlliesOnly)
+	{
+		// Observers and defeated players see every model.
+		const Player* viewer = rts::getObservedOrLocalPlayer_Safe();
+		return viewer != nullptr && viewer != owner && viewer->isPlayerActive() &&
+			owner->getRelationship(viewer->getDefaultTeam()) != ALLIES;
+	}
+
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
 void W3DModelDraw::doDrawModule(const Matrix3D* transformMtx)
 {
-	if (getW3DModelDrawModuleData()->m_showForOwnerOnly &&
-		getDrawable() && getDrawable()->getObject() && getDrawable()->getObject()->getControllingPlayer() &&
-		getDrawable()->getObject()->getControllingPlayer() != ThePlayerList->getLocalPlayer()) {
-		setHidden(TRUE);
-		return;
+	const W3DModelDrawModuleData* visibilityData = getW3DModelDrawModuleData();
+	if (visibilityData->m_showForOwnerOnly || visibilityData->m_showForAlliesOnly)
+	{
+		if (isHiddenFromViewer(visibilityData, getDrawable()))
+		{
+			setHidden(TRUE);
+			return;
+		}
+
+		// The owner or the viewer can change while the model is hidden.
+		if (m_renderObject && m_renderObject->Is_Hidden())
+		{
+			setHidden(FALSE);
+		}
 	}
 
 #if !RTS_ZEROHOUR
@@ -4824,6 +4863,11 @@ void W3DModelDraw::setModelState(const ModelConditionInfo* newState)
 				}
    		}
 
+			if (getW3DModelDrawModuleData()->m_ignoreMousePicking)
+			{
+				m_renderObject->Set_Collision_Type( 0 );
+			}
+
 			// add render object to our scene
 			if (W3DDisplay::m_3DScene != nullptr)
 				W3DDisplay::m_3DScene->Add_Render_Object(m_renderObject);
@@ -4911,7 +4955,7 @@ void W3DModelDraw::replaceModelConditionState(const ModelConditionFlags& c)
 void W3DModelDraw::setSelectable(Bool selectable)
 {
 	// set collision type for render object.  Used by WW3D2 collision code.
-	if( m_renderObject )
+	if( m_renderObject && !getW3DModelDrawModuleData()->m_ignoreMousePicking )
 	{
 		int current = m_renderObject->Get_Collision_Type();
 		if (selectable) {
