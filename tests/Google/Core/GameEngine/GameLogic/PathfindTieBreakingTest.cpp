@@ -49,7 +49,7 @@ protected:
 #endif
 };
 
-TEST_F(PathfindTieBreakingTest, SharedTieBreakingIsStableAndPreservesRetailOrdering)
+TEST_F(PathfindTieBreakingTest, SharedTieBreakingIsStableInBothModes)
 {
 	for (int fixed = 0; fixed != 2; ++fixed) {
 #if RETAIL_COMPATIBLE_PATHFINDING
@@ -67,11 +67,8 @@ TEST_F(PathfindTieBreakingTest, SharedTieBreakingIsStableAndPreservesRetailOrder
 		}
 		const int order[] = {1, 2, 0};
 		for (int i = 0; i != 3; ++i) {
-#if RETAIL_COMPATIBLE_PATHFINDING
-			PathfindCell* expected = &cells[fixed ? order[i] : i];
-#else
+			// This fork prefers greater progress in retail pathfinding mode too.
 			PathfindCell* expected = &cells[order[i]];
-#endif
 			ASSERT_EQ(open.getHead(), expected);
 			expected->removeFromOpenList(open);
 			expected->releaseInfo();
