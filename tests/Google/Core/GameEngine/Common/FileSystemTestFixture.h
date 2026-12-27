@@ -66,7 +66,10 @@ protected:
 		TheLocalFileSystem = nullptr;
 
 		std::filesystem::current_path(m_previousDirectory);
-		std::filesystem::remove_all(m_directory);
+
+		// A virus scanner can still hold a file open, which must not fail the test.
+		std::error_code error;
+		std::filesystem::remove_all(m_directory, error);
 	}
 
 	// Writes a file without the file systems of the game. The name is relative to the working directory.

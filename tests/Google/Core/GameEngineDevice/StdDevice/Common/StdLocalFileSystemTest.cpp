@@ -44,7 +44,10 @@ protected:
 	virtual void TearDown() override
 	{
 		std::filesystem::current_path(m_previousDirectory);
-		std::filesystem::remove_all(m_directory);
+
+		// A virus scanner can still hold a file open, which must not fail the test.
+		std::error_code error;
+		std::filesystem::remove_all(m_directory, error);
 	}
 
 	void writeFile(const char *name, const char *content) const
