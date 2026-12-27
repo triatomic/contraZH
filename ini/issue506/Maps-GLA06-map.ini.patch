@@ -1,0 +1,13 @@
+--- a/GLA06/map.ini
++++ b/GLA06/map.ini
+@@ -1,5 +1,10 @@
+ ; GLA06 Map.ini
+ 
++GameData
++  CampaignSellBuildings_Normal = Yes
++  CampaignSellBuildings_Hard   = Yes
++End
++
+ AIData
+   StructureSeconds = 10.0 ;  Ai tries to build a new structure every N seconds.
+   TeamSeconds = 30.0 ;  Ai tries to build a new team every N seconds.
