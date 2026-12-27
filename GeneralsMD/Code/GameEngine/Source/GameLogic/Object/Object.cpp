@@ -6277,6 +6277,15 @@ void Object::applyBuff(const BuffTemplate* buffTemp, UnsignedInt duration, Objec
 }
 
 //-------------------------------------------------------------------------------------------------
+void Object::playUnitSound( const AsciiString& unitSoundName, const AudioEventRTS& globalSound ) const
+{
+	const AudioEventRTS *unitSound = getTemplate()->getPerUnitSound( unitSoundName );
+	AudioEventRTS sound = unitSound->getEventName().isEmpty() ? globalSound : *unitSound;
+	sound.setPosition( getPosition() );
+	TheAudio->addAudioEvent( &sound );
+}
+
+//-------------------------------------------------------------------------------------------------
 Bool Object::hasIronCurtain() const
 {
 	return m_buffEffectHelper && m_buffEffectHelper->hasIronCurtain();

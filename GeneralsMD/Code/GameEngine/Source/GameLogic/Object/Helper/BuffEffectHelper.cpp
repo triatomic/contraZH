@@ -29,11 +29,9 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
-#include "Common/AudioEventRTS.h"
 #include "Common/GameAudio.h"
 #include "Common/MiscAudio.h"
 #include "Common/Player.h"
-#include "Common/ThingTemplate.h"
 #include "Common/Xfer.h"
 
 #include "GameLogic/Module/BuffEffectHelper.h"
@@ -240,22 +238,9 @@ void BuffEffectHelper::refreshIronCurtain()
 		return;
 	}
 
-	AudioEventRTS sound;
-	const AudioEventRTS* unitSound = me->getTemplate()->getPerUnitSound(m_hasIronCurtain ? "SoundIronCurtainStart" : "SoundIronCurtainEnd");
-	if (unitSound && !unitSound->getEventName().isEmpty())
-	{
-		sound = *unitSound;
-	}
-	else
-	{
-		sound = m_hasIronCurtain ? TheAudio->getMiscAudio()->m_unitIronCurtainStart : TheAudio->getMiscAudio()->m_unitIronCurtainEnd;
-	}
-
-	if (!sound.getEventName().isEmpty())
-	{
-		sound.setPosition(me->getPosition());
-		TheAudio->addAudioEvent(&sound);
-	}
+	const MiscAudio* miscAudio = TheAudio->getMiscAudio();
+	me->playUnitSound(m_hasIronCurtain ? "SoundIronCurtainStart" : "SoundIronCurtainEnd",
+		m_hasIronCurtain ? miscAudio->m_unitIronCurtainStart : miscAudio->m_unitIronCurtainEnd);
 }
 
 // ------------------------------------------------------------------------------------------------

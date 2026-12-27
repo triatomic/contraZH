@@ -1601,22 +1601,8 @@ void ActiveBody::onJammingChange( Bool isNowJammed )
 {
 	Object *me = getObject();
 
-	AudioEventRTS sound;
-	const AudioEventRTS *unitSound = me->getTemplate()->getPerUnitSound( isNowJammed ? "SoundJammed" : "SoundUnjammed" );
-	if( unitSound && !unitSound->getEventName().isEmpty() )
-	{
-		sound = *unitSound;
-	}
-	else
-	{
-		sound = isNowJammed ? TheAudio->getMiscAudio()->m_unitJammed : TheAudio->getMiscAudio()->m_unitUnjammed;
-	}
-
-	if( !sound.getEventName().isEmpty() )
-	{
-		sound.setPosition( me->getPosition() );
-		TheAudio->addAudioEvent( &sound );
-	}
+	const MiscAudio *miscAudio = TheAudio->getMiscAudio();
+	me->playUnitSound( isNowJammed ? "SoundJammed" : "SoundUnjammed", isNowJammed ? miscAudio->m_unitJammed : miscAudio->m_unitUnjammed );
 
 	// Other systems hold UNSELECTABLE for their own reasons, so only clear it if jam set it.
 	if( isNowJammed )
@@ -1702,22 +1688,8 @@ void ActiveBody::onFrozenChange( Bool isNowFrozen )
 {
 	Object *me = getObject();
 
-	AudioEventRTS sound;
-	const AudioEventRTS *unitSound = me->getTemplate()->getPerUnitSound( isNowFrozen ? "SoundFrozen" : "SoundUnfrozen" );
-	if( unitSound && !unitSound->getEventName().isEmpty() )
-	{
-		sound = *unitSound;
-	}
-	else
-	{
-		sound = isNowFrozen ? TheAudio->getMiscAudio()->m_unitFrozen : TheAudio->getMiscAudio()->m_unitUnfrozen;
-	}
-
-	if( !sound.getEventName().isEmpty() )
-	{
-		sound.setPosition( me->getPosition() );
-		TheAudio->addAudioEvent( &sound );
-	}
+	const MiscAudio *miscAudio = TheAudio->getMiscAudio();
+	me->playUnitSound( isNowFrozen ? "SoundFrozen" : "SoundUnfrozen", isNowFrozen ? miscAudio->m_unitFrozen : miscAudio->m_unitUnfrozen );
 
 	// Projectiles only get the sound; subdual already jams them and frozen leaves them alone.
 	if( me->isKindOf(KINDOF_PROJECTILE) )
