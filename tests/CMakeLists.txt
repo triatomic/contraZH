@@ -38,7 +38,7 @@ if(TARGET z_ww3d2)
     target_precompile_headers(dds_file_test PRIVATE
         [["Precompiled/BasePrecomp.h"]] # Must be first
         [["dx8wrapper.h"]])
-    target_link_libraries(dds_file_test PRIVATE core_wwdebug core_wwlib core_wwmath z_wwcommon zi_always)
+    target_link_libraries(dds_file_test PRIVATE core_wwdebug core_wwlib core_wwmath core_wwstub z_wwcommon zi_always)
     add_test(NAME dds_file COMMAND dds_file_test)
 
     add_executable(foliage_flex_test
