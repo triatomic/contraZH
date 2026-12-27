@@ -1161,7 +1161,7 @@ CBCommandStatus ControlBar::processCommandUI( GameWindow *control,
 				unitsToQueue = std::min((Int)(player->getMoney()->countMoney() / unitCost), unitsToQueue);
 			}
 
-			unitsToQueue = std::min(calcBuildLimitLeft(player, whatToBuild), unitsToQueue);
+			unitsToQueue = std::min<UnsignedInt>(calcBuildLimitLeft(player, whatToBuild), unitsToQueue);
 
 			const Int unitFrames = whatToBuild->calcTimeToBuild(player);
 			for( Int queued = 0; queued < unitsToQueue; )
