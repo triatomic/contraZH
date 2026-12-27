@@ -82,8 +82,8 @@ public:
   UnsignedInt           m_sustainControlAfterHack;
   Bool                  m_requiresMoveToTurn;	///< if set, orient by moving toward target (for locomotors that can't turn in place) instead of facing in place
   Real                  m_facingAngleTolerance;	///< heading delta (radians) considered "facing target" when m_requiresMoveToTurn
-  KindOfMaskType        m_requiredTargetKindOf;		///< target must have ALL of these kind of bits set (laser guided missiles only)
-  KindOfMaskType        m_forbiddenTargetKindOf;	///< target must have NONE of these kind of bits set (laser guided missiles only)
+  KindOfMaskType        m_requiredTargetKindOf;		///< target must have ALL of these kind of bits set (laser guided missiles and vehicle control)
+  KindOfMaskType        m_forbiddenTargetKindOf;	///< target must have NONE of these kind of bits set (laser guided missiles and vehicle control)
   Int                   m_targetRelationship;			///< bitmask (WEAPON_AFFECTS_ALLIES/ENEMIES/NEUTRALS) of owner->target relationships that may be targeted (laser guided missiles only)
 
 	const ParticleSystemTemplate *m_disableFXParticleSystem;

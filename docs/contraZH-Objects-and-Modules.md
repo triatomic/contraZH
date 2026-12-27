@@ -1137,8 +1137,8 @@ a forced attack, so the usual "you may not attack allies" rule does not stop it.
 you want.
 * The AI never reads CommandButton target options, and its own scan only considers enemies, so it will not use ally or
 neutral locking even when both are configured.
-* These keys currently affect the laser lock ability only. Other abilities that use `SpecialAbilityUpdate` keep their
-own built in target rules and ignore all three.
+* The KindOf keys also apply to [Black Lotus vehicle control](#black-lotus-vehicle-control). Other abilities that use
+`SpecialAbilityUpdate` keep their own built in target rules and ignore all three.
 
 ### Black Lotus vehicle control
 
@@ -1152,6 +1152,11 @@ under temporary control cannot be targeted.
 | `ControlWhileHacking` | `No` | `Yes` keeps control while Lotus maintains the hack. |
 | `SustainControlAfterHack` | `0` | Milliseconds of control after continuous hacking stops. |
 | `EffectDuration` | `0` | Milliseconds of control after a completed hack when `ControlWhileHacking = No`. |
+| `ForbiddenTargetKindOf` | `STRUCTURE` | The target may have none of these KindOfs. |
+| `RequiredTargetKindOf` | `VEHICLE` | The target must have all of these KindOfs. |
+
+The KindOf keys only narrow the target rules above. Leave `TargetRelationship` at its default, because
+only enemy vehicles can be controlled.
 
 Continuous control starts after `UnpackTime` and `PreparationTime`. Moving, stopping, using another
 ability, leaving `AbilityAbortRange`, entering a transport, dying, becoming disabled or changing owners

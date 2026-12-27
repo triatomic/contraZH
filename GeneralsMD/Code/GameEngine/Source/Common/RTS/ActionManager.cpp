@@ -2036,10 +2036,14 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 				return canCaptureBuilding( obj, target, commandSource );
 
 			case SPECIAL_BLACKLOTUS_CONTROL_VEHICLE_HACK:
+			{
+				const SpecialAbilityUpdate *spUpdate = obj->findSpecialAbilityUpdate( spTemplate->getSpecialPowerType() );
 				return !target->isContained() && !target->isVehicleControlled()
 					&& !target->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_CONTROL_HACK )
 					&& !target->isKindOf( KINDOF_STRUCTURE )
+					&& spUpdate && spUpdate->isValidLaserLockTarget( target )
 					&& canDisableVehicleViaHacking( obj, target, commandSource, false );
+			}
 
 			case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
 				return !target->hasIronCurtainImmunity( IRONCURTAIN_IMMUNE_VEHICLE_HACK )
