@@ -287,20 +287,13 @@ class MilesAudioManager : public AudioManager
 		// Looping functions
 		Bool startNextLoop( PlayingAudio *playing );
 
-#if defined(GENONLINE)
 		void prepareStream( AudioEventRTS *event, HSTREAM stream );
-#endif
 		void playStream( AudioEventRTS *event, HSTREAM stream );
 		// Returns the file handle for attachment to the PlayingAudio structure
-#if defined(GENONLINE)
 		void *prepareSample( AudioEventRTS *event, HSAMPLE sample );
 		void *prepareSample3D( AudioEventRTS *event, H3DSAMPLE sample3D );
 		Bool playSample( PlayingAudio *playing );
 		Bool playSample3D( PlayingAudio *playing );
-#else
-		void *playSample( AudioEventRTS *event, HSAMPLE sample );
-		void *playSample3D( AudioEventRTS *event, H3DSAMPLE sample3D );
-#endif
 
 		void buildProviderList();
 		void createListener();
