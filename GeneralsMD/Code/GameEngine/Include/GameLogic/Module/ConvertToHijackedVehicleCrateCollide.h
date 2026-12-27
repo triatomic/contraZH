@@ -70,6 +70,24 @@ public:
 	ConvertToHijackedVehicleCrateCollide( Thing *thing, const ModuleData* moduleData );
 	// virtual destructor prototype provided by memory pool declaration
 
+	static ConvertToHijackedVehicleCrateCollide *find(const Object *object);
+	Bool canPlanCapture(const Object *other) const;
+	void beginCapture(const Coord3D &center, Object *preferred = nullptr);
+	void cancelCapture();
+	void updateCapture();
+	Bool isCapturing() const { return m_captureActive; }
+	ObjectID getCaptureTarget() const { return m_captureTarget; }
+
+private:
+	Bool isEligibleVehicle(const Object *other) const;
+	Bool targetReserved(const Object *target) const;
+	Bool m_captureActive;
+	ObjectID m_captureTarget, m_failedTarget;
+	Coord3D m_captureCenter, m_progressPosition, m_flankPosition;
+	UnsignedInt m_captureScanFrame, m_progressFrame, m_failedUntil, m_flankUntil;
+	Int m_flankAttempts, m_flankStep;
+	Coord3D m_flankPath[3];
+
 protected:
 
 	/// This allows specific vetoes to certain types of crates and their data

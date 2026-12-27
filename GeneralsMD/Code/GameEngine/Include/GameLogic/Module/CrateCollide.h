@@ -101,6 +101,7 @@ enum SabotageVictimType CPP_11(: Int)
   void doSabotageFeedbackFX( const Object *other, SabotageVictimType type = SAB_VICTIM_GENERIC );
 
 protected:
+	Bool isValidPickup(const Object *other, Bool ignoreHeight) const;
 
 	/// This is the game logic execution function that all real CrateCollides will implement
 	virtual Bool executeCrateBehavior( Object *other ) = 0;
