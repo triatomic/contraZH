@@ -147,6 +147,26 @@ assume a clip that only drains, so their sequence restarts as rounds come back.
 
 Set `SuppressContainerFireOrder = Yes` in a `Weapon` definition to keep explicit fire commands for that weapon from ordering the parent unit’s passengers, riders, and add-ons to attack the same target. For the Immolator, set it on the firewall weapon. The default is `No`. Ordinary attack orders and automatic target acquisition work as before.
 
+## FireFXPenetrates
+
+The tracer and ray effects of a `FireFX` end where the shot is stopped, instead of flying through to the middle of the
+target. This is on for every weapon and needs no INI change. It only changes what is drawn, never damage.
+
+* Weapons with a `ProjectileObject` end their FX at the first [shield field](contraZH-Objects-and-Modules.md#shieldfieldbehavior)
+or building that stops the projectile. Buildings count by the weapon's `ProjectileCollidesWith`, so by default the FX
+passes through the shooter's own buildings, as the bullets do.
+* Weapons without one pass through buildings in between, as their damage does, and end at the wall of a targeted building.
+
+`FireFXPenetrates = Yes` in a `Weapon` turns this off, for a railgun or beam that should pierce what it hits. The default
+is `No`. An instant-hit weapon still ends its FX at a shield field with `BlockBeams`.
+
+Notes:
+- Buildings are tested by their `Geometry`, not their model. FX stop in the air where the geometry is larger than the model.
+- `DumbProjectileBehavior` projectiles with a `FirstHeight` or `SecondHeight` above 20 fly an arc, so their FX are left alone.
+- An instant-hit weapon fired right against the targeted building keeps its FX aimed at the middle of the building.
+- A tracer lives for its distance divided by `Speed`, times `DecayAt`. A tracer drawn by a W3D animation moves at the speed of
+that animation, so it overshoots if the animation is faster than `Speed` or `DecayAt` is above `1.0`.
+
 ## Extra Damage Types
 
 Twelve more generic `DamageType` values, for any weapon, armor or `DamageFX` entry:

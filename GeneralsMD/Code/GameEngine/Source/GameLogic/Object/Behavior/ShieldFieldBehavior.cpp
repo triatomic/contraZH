@@ -172,7 +172,7 @@ UpdateSleepTime ShieldFieldBehavior::update()
 }
 
 //-------------------------------------------------------------------------------------------------
-/*static*/ ShieldFieldBehavior* ShieldFieldBehavior::findBlockingField( const Object* shooter, const Coord3D* from, const Coord3D* to, Coord3D* hitPos )
+/*static*/ ShieldFieldBehavior* ShieldFieldBehavior::findBlockingField( const Object* shooter, const Coord3D* from, const Coord3D* to, Coord3D* hitPos, Bool isProjectile )
 {
 	ShieldFieldBehavior *best = nullptr;
 	Real bestT = 0.0f;
@@ -194,7 +194,8 @@ UpdateSleepTime ShieldFieldBehavior::update()
 			continue;
 		}
 
-		if( !field->getShieldFieldBehaviorModuleData()->m_blockBeams || !field->isUp() || !field->blocksShotsFrom( shooter ) || !field->covers( from ) )
+		const ShieldFieldBehaviorModuleData *d = field->getShieldFieldBehaviorModuleData();
+		if( !(isProjectile ? d->m_blockProjectiles : d->m_blockBeams) || !field->isUp() || !field->blocksShotsFrom( shooter ) || !field->covers( from ) )
 		{
 			continue;
 		}

@@ -77,6 +77,7 @@
 
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/AssistedTargetingUpdate.h"
+#include "GameLogic/Module/DumbProjectileBehavior.h"
 #include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/ProjectileStreamUpdate.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
@@ -305,6 +306,7 @@ const FieldParse WeaponTemplate::TheWeaponTemplateFieldParseTable[] =
 	{ "ShowsAmmoPips",						INI::parseBool,													nullptr,							offsetof(WeaponTemplate, m_isShowsAmmoPips) },
 	{ "AllowAttackGarrisonedBldgs", INI::parseBool,												nullptr,							offsetof(WeaponTemplate, m_allowAttackGarrisonedBldgs) },
 	{ "PlayFXWhenStealthed",			INI::parseBool,													nullptr,							offsetof(WeaponTemplate, m_playFXWhenStealthed) },
+	{ "FireFXPenetrates",					INI::parseBool,													nullptr,							offsetof(WeaponTemplate, m_fireFXPenetrates) },
 	{ "PreAttackDelay",						INI::parseDurationUnsignedInt,					nullptr,							offsetof( WeaponTemplate, m_preAttackDelay ) },
 	{ "PreAttackType",						INI::parseIndexList,										TheWeaponPrefireNames, offsetof(WeaponTemplate, m_prefireType) },
 	{ "SuppressContainerFireOrder", INI::parseBool, nullptr, offsetof(WeaponTemplate, m_suppressContainerFireOrder) },
@@ -419,6 +421,7 @@ WeaponTemplate::WeaponTemplate() : m_nextTemplate(nullptr)
 	m_isShowsAmmoPips								= FALSE;
 	m_allowAttackGarrisonedBldgs		= FALSE;
 	m_playFXWhenStealthed						= FALSE;
+	m_fireFXPenetrates							= FALSE;
 	m_preAttackDelay								= 0;
 	m_suppressContainerFireOrder = FALSE;
 	m_continueAttackRange						= 0.0f;
@@ -1036,6 +1039,101 @@ Bool WeaponTemplate::shouldProjectileCollideWith(
 }
 
 //-------------------------------------------------------------------------------------------------
+static Bool isArcingProjectile( const ThingTemplate* projectile )
+{
+	// Bullets with less lift than this fly flat enough to count as straight.
+	const Real minArcHeight = 20.0f;
+
+	const ModuleInfo& info = projectile->getBehaviorModuleInfo();
+	for( Int i = 0; i < info.getCount(); ++i )
+	{
+		if( info.getNthName( i ).compareNoCase( "DumbProjectileBehavior" ) == 0 )
+		{
+			const DumbProjectileBehaviorModuleData *d = (const DumbProjectileBehaviorModuleData *)info.getNthData( i );
+			return !d->m_linearFlightPath && (d->m_firstHeight > minArcHeight || d->m_secondHeight > minArcHeight);
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
+// Runs only for shots the local player sees, so it must not change the simulation.
+void WeaponTemplate::clipFireFXTarget( const Object* sourceObj, WeaponSlotType wslot, Int specificBarrelToUse, const Object* victimObj, Coord3D* targetPos ) const
+{
+	const ThingTemplate *projectile = getProjectileTemplate();
+	if( isContactWeapon() || getDamageDealtAtSelfPosition() || (projectile && isArcingProjectile( projectile )) )
+	{
+		return;
+	}
+
+	Coord3D from;
+	Coord3D to = *targetPos;
+	Real nearest = 1.0f;
+	Real entry;
+	if( projectile )
+	{
+		Matrix3D launchTransform( true );
+		Weapon::calcProjectileLaunchPosition( sourceObj, wslot, specificBarrelToUse, launchTransform, from );
+
+		Coord3D shieldHitPos;
+		if( ShieldFieldBehavior::findBlockingField( sourceObj, &from, &to, &shieldHitPos, TRUE ) )
+		{
+			to = shieldHitPos;
+		}
+
+		Coord3D middle;
+		middle.x = (from.x + to.x) * 0.5f;
+		middle.y = (from.y + to.y) * 0.5f;
+		middle.z = (from.z + to.z) * 0.5f;
+		const Real reach = WWMath::Sqrt( sqr( to.x - from.x ) + sqr( to.y - from.y ) ) * 0.5f;
+
+		PartitionFilterAlive filterAlive;
+		PartitionFilterSameMapStatus filterMapStatus( sourceObj );
+		PartitionFilterAcceptByKindOf filterKindOf( MAKE_KINDOF_MASK( KINDOF_STRUCTURE ), MAKE_KINDOF_MASK( KINDOF_NO_COLLIDE ) );
+		PartitionFilterRejectByObjectStatus filterStatus( MAKE_OBJECT_STATUS_MASK( OBJECT_STATUS_NO_COLLISIONS ), OBJECT_STATUS_MASK_NONE );
+		PartitionFilter *filters[] = { &filterKindOf, &filterAlive, &filterMapStatus, &filterStatus, nullptr };
+
+		const ObjectID victimID = victimObj ? victimObj->getID() : INVALID_ID;
+		ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( &middle, reach, FROM_BOUNDINGSPHERE_2D, filters );
+		MemoryPoolObjectHolder hold( iter );
+		for( Object *other = iter->first(); other; other = iter->next() )
+		{
+			// The projectile does not exist yet, and its shooter has the same owner and relationships.
+			if( other->getGeometryInfo().isIntersectedByLineSegment( *other->getPosition(), other->getOrientation(), from, to, entry )
+				&& entry < nearest && shouldProjectileCollideWith( sourceObj, sourceObj, other, victimID ) )
+			{
+				nearest = entry;
+			}
+		}
+	}
+	else
+	{
+		// An instant-hit shot reaches its target through anything but a shield, so only the target's own walls stop it.
+		if( victimObj == nullptr || !victimObj->isKindOf( KINDOF_STRUCTURE ) )
+		{
+			return;
+		}
+		sourceObj->getGeometryInfo().getCenterPosition( *sourceObj->getPosition(), from );
+		if( !victimObj->getGeometryInfo().isIntersectedByLineSegment( *victimObj->getPosition(), victimObj->getOrientation(), from, to, entry ) )
+		{
+			return;
+		}
+
+		// The barrel may reach past a wall this close, and the FX would then fly backwards.
+		const Real distSqr = sqr( to.x - from.x ) + sqr( to.y - from.y ) + sqr( to.z - from.z );
+		if( distSqr * sqr( entry ) <= sqr( sourceObj->getGeometryInfo().getBoundingSphereRadius() ) )
+		{
+			return;
+		}
+		nearest = entry;
+	}
+
+	targetPos->x = from.x + (to.x - from.x) * nearest;
+	targetPos->y = from.y + (to.y - from.y) * nearest;
+	targetPos->z = from.z + (to.z - from.z) * nearest;
+}
+
+//-------------------------------------------------------------------------------------------------
 UnsignedInt WeaponTemplate::fireWeaponTemplate
 (
 	const Object *sourceObj,
@@ -1265,6 +1363,11 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		}
 		else
 		{
+			if( fx != nullptr && !isProjectileDetonation && !isFireFXPenetrates() && fx->usesSecondaryPos() )
+			{
+				clipFireFXTarget( sourceObj, wslot, specificBarrelToUse, victimObj, &targetPos );
+			}
+
 			handled = sourceObj->getDrawable()->handleWeaponFireFX(wslot,
 																															specificBarrelToUse,
 																															fx,

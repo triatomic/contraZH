@@ -20,6 +20,10 @@ add_executable(countdown_step_test CountdownStepTest.cpp)
 target_include_directories(countdown_step_test PRIVATE ../GeneralsMD/Code/GameEngine/Include)
 add_test(NAME countdown_step COMMAND countdown_step_test)
 
+add_executable(segment_entry_test SegmentEntryTest.cpp)
+target_include_directories(segment_entry_test PRIVATE ../GeneralsMD/Code/GameEngine/Include)
+add_test(NAME segment_entry COMMAND segment_entry_test)
+
 # Only a 64-bit build maps archives.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     add_executable(archive_mapping_test

@@ -109,6 +109,9 @@ public:
 	*/
 	virtual void doFXObj(const Object* primary, const Object* secondary = NULL, FXSurfaceInfo* surfaceInfo = NULL) const;
 
+	/// Whether doFXPos draws towards the secondary position.
+	virtual Bool usesSecondaryPos() const { return FALSE; }
+
 private:
 
 };
@@ -156,6 +159,9 @@ public:
 		add a nugget to the list. It belongs to the Store, so lists can share it.
 	*/
 	void addFXNugget(FXNugget *fxn);
+
+	/// Whether any nugget draws towards the secondary position.
+	Bool usesSecondaryPos() const;
 
 #if defined(RTS_DEBUG) || defined(_ALLOW_DEBUG_CHEATS_IN_RELEASE)
 	// TheSuperHackers @feature The FXList's own name, kept only so nuggets can stamp it onto the
