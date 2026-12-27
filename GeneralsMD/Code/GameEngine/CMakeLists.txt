@@ -401,6 +401,7 @@ set(GAMEENGINE_SRC
     Include/GameLogic/Module/PreorderCreate.h
     Include/GameLogic/Module/PrisonBehavior.h
     Include/GameLogic/Module/PrisonDockUpdate.h
+    Include/GameLogic/Module/ProductionProgress.h
     Include/GameLogic/Module/ProductionUpdate.h
     Include/GameLogic/Module/ProjectileStreamUpdate.h
     Include/GameLogic/Module/ProneUpdate.h

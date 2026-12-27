@@ -51,6 +51,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/ParkingPlaceBehavior.h"
+#include "GameLogic/Module/ProductionProgress.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #if defined(GENONLINE)
 #include "Common/LocalApiLive.h"
@@ -838,11 +839,9 @@ UpdateSleepTime ProductionUpdate::update()
 	else
 		totalProductionFrames = production->m_upgradeToResearch->calcTimeToBuild( player );
 
-	// rounding to the nearest frame leaves the count unchanged while the build time stays the same
 	if( TheGlobalData->m_keepProductionProgress )
 	{
-		const Real progress = std::min( production->m_percentComplete, 100.0f ) / 100.0f;
-		production->m_framesUnderConstruction = REAL_TO_INT( progress * totalProductionFrames + 0.5f );
+		production->m_framesUnderConstruction = getFramesForProgress( production->m_percentComplete, totalProductionFrames );
 	}
 
 	// increase the frames we've been under production for

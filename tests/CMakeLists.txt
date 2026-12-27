@@ -24,6 +24,10 @@ add_executable(segment_entry_test SegmentEntryTest.cpp)
 target_include_directories(segment_entry_test PRIVATE ../GeneralsMD/Code/GameEngine/Include)
 add_test(NAME segment_entry COMMAND segment_entry_test)
 
+add_executable(production_progress_test ProductionProgressTest.cpp)
+target_include_directories(production_progress_test PRIVATE ../GeneralsMD/Code/GameEngine/Include)
+add_test(NAME production_progress COMMAND production_progress_test)
+
 # Only a 64-bit build maps archives.
 if(MSVC AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     add_executable(archive_mapping_test
