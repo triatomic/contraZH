@@ -91,7 +91,7 @@ private:
 #ifdef ALLOW_SURRENDER
 	GameMessage::Type handlePickUpPrisonerCommand( Drawable *draw, Object *obj, CommandEvaluateType type );
 #endif
-	GameMessage::Type handleSetRallyPointCommand( const Coord3D *pos, CommandEvaluateType type );
+	GameMessage::Type handleSetRallyPointCommand( const Coord3D *pos, CommandEvaluateType type, Object *target = nullptr );
 	GameMessage::Type handleInvalidShotCommand( const Coord3D *pos );
 	GameMessage::Type handleDefaultMoveCommand( Drawable *draw, Drawable *drawableInWay, const Coord3D *pos, CommandEvaluateType type );
 
