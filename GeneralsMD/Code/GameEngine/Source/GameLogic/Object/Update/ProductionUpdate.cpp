@@ -51,6 +51,7 @@
 #include "GameLogic/GameLogic.h"
 #include "GameLogic/Module/CreateModule.h"
 #include "GameLogic/Module/ParkingPlaceBehavior.h"
+#include "GameLogic/Module/ProductionProgress.h"
 #include "GameLogic/Module/ProductionUpdate.h"
 #if defined(GENONLINE)
 #include "Common/LocalApiLive.h"
@@ -831,15 +832,20 @@ UpdateSleepTime ProductionUpdate::update()
 
 	}
 
-	// increase the frames we've been under production for
-	production->m_framesUnderConstruction++;
-
 	// how many total logic frames does it take to produce this unit
 	Int totalProductionFrames;
 	if( production->m_type == PRODUCTION_UNIT )
 		totalProductionFrames = production->m_objectToProduce->calcTimeToBuild( player );
 	else
 		totalProductionFrames = production->m_upgradeToResearch->calcTimeToBuild( player );
+
+	if( TheGlobalData->m_keepProductionProgress )
+	{
+		production->m_framesUnderConstruction = getFramesForProgress( production->m_percentComplete, totalProductionFrames );
+	}
+
+	// increase the frames we've been under production for
+	production->m_framesUnderConstruction++;
 
 	// figure out our percent complete
 	production->m_percentComplete = INT_TO_REAL( production->m_framesUnderConstruction ) /
