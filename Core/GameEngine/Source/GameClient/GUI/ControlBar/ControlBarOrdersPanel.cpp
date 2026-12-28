@@ -18,8 +18,8 @@
 
 // Orders panel. A drawer at the right edge of the command bar with the battle stance of the selected
 // units and the reverse move order. Its handle opens and closes it. Under the Pro art it wears the
-// bar's own frame and slides out to the right. The Classic bar leaves no room there, so the drawer
-// sits on top of that bar and slides out to the left.
+// bar's own frame, slides out to the right and is as tall as the bar, so more buttons fit below. The
+// Classic bar leaves no room there, so the drawer sits on top of that bar and slides out to the left.
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
@@ -50,7 +50,11 @@ enum { ORDERS_STANCE, ORDERS_REVERSE_MOVE };
 // the pictures' sizes, in pixels of a 1920 by 1080 screen
 static const Int ORDERS_BUTTON_WIDTH = 44;
 static const Int ORDERS_BUTTON_HEIGHT = 26;
-static const Int ORDERS_HANDLE_WIDTH = 18;
+static const Int ORDERS_HANDLE_WIDTH = 16;
+static const Int ORDERS_HANDLE_HEIGHT = 128;
+static const Int ORDERS_SHORT_HANDLE_WIDTH = 18;	// on the Classic bar, as high as a button
+// from the top of the bar's stone line down to its first command row
+static const Int ORDERS_FIRST_BUTTON = 22;
 static const Int ORDERS_BUTTON_GAP = 4;
 static const Int ORDERS_PLAIN_INSET = 4;
 // from the Classic power bar up to the top of the rail it lies in
@@ -218,13 +222,15 @@ void ControlBar::layoutOrdersPanel()
 {
 	const Int buttonWidth = scaleX( ORDERS_BUTTON_WIDTH );
 	const Int buttonHeight = scaleY( ORDERS_BUTTON_HEIGHT );
-	const Int handleWidth = scaleX( ORDERS_HANDLE_WIDTH );
-
-	ICoord2D inset, handleInset, corner;
-	const Bool framed = getCameoFrameInset( &inset, 100 ) && getBarRightEdge( &corner );
+	ICoord2D inset, handleInset;
+	IRegion2D edge;
+	const Bool framed = getCameoFrameInset( &inset, 100 ) && getBarRightEdge( &edge );
+	const Int handleWidth = scaleX( framed ? ORDERS_HANDLE_WIDTH : ORDERS_SHORT_HANDLE_WIDTH );
+	const Int handleHeight = framed ? scaleY( ORDERS_HANDLE_HEIGHT ) : buttonHeight;
 	if( framed )
 	{
-		getCameoFrameInset( &handleInset, COMMAND_GROUP_FRAME_PERCENT );
+		handleInset.x = 0;
+		handleInset.y = 0;
 	}
 	else
 	{
@@ -238,17 +244,18 @@ void ControlBar::layoutOrdersPanel()
 	const Int strideX = buttonWidth + scaleX( ORDERS_BUTTON_GAP );
 	const Int strideY = buttonHeight + scaleY( ORDERS_BUTTON_GAP );
 	const Int width = columns * strideX - scaleX( ORDERS_BUTTON_GAP ) + 2 * inset.x;
-	const Int height = rows * strideY - scaleY( ORDERS_BUTTON_GAP ) + 2 * inset.y;
+	const Int height = framed ? edge.hi.y - edge.lo.y : rows * strideY - scaleY( ORDERS_BUTTON_GAP ) + 2 * inset.y;
+	const Int firstButton = framed ? scaleY( ORDERS_FIRST_BUTTON ) : inset.y;
 	const Int shownWidth = REAL_TO_INT( width * m_ordersShown );
 	const Int handleBoxWidth = handleWidth + 2 * handleInset.x;
-	const Int handleBoxHeight = buttonHeight + 2 * handleInset.y;
+	const Int handleBoxHeight = handleHeight + 2 * handleInset.y;
 
 	ICoord2D panelPos, handlePos;
 	if( framed )
 	{
-		panelPos = corner;
-		handlePos.x = corner.x + shownWidth;
-		handlePos.y = corner.y + ( height - handleBoxHeight ) / 2;
+		panelPos = edge.lo;
+		handlePos.x = std::max( edge.hi.x, edge.lo.x + shownWidth );
+		handlePos.y = edge.lo.y + ( height - handleBoxHeight ) / 2;
 	}
 	else
 	{
@@ -292,7 +299,7 @@ void ControlBar::layoutOrdersPanel()
 	m_ordersHandleBox->winSetPosition( handlePos.x, handlePos.y );
 	m_ordersHandleBox->winSetSize( handleBoxWidth, handleBoxHeight );
 	m_ordersHandle->winSetPosition( handleInset.x, handleInset.y );
-	m_ordersHandle->winSetSize( handleWidth, buttonHeight );
+	m_ordersHandle->winSetSize( handleWidth, handleHeight );
 
 	m_ordersPanel->winSetPosition( panelPos.x, panelPos.y );
 	m_ordersPanel->winSetSize( shownWidth, height );
@@ -308,7 +315,7 @@ void ControlBar::layoutOrdersPanel()
 		{
 			button->winHide( hide );
 		}
-		button->winSetPosition( inset.x + i % columns * strideX, inset.y + i / columns * strideY );
+		button->winSetPosition( inset.x + i % columns * strideX, firstButton + i / columns * strideY );
 	}
 }
 
@@ -379,9 +386,19 @@ static Bool canSelectionReverse()
 void ControlBar::refreshOrdersPanel( const char *army )
 {
 	const Bool open = TheGlobalData->m_ordersPanelOpen;
-	ICoord2D corner;
-	const Bool slidesRight = getBarRightEdge( &corner );
-	setOrdersPicture( m_ordersHandle, army, open == slidesRight ? "Close" : "Open", FALSE );
+	IRegion2D edge;
+	if( getBarRightEdge( &edge ) )
+	{
+		setOrdersPicture( m_ordersHandle, army, open ? "Close" : "Open", FALSE );
+	}
+	else
+	{
+		setOrdersPicture( m_ordersHandle, army, open ? "CloseShort" : "OpenShort", FALSE );
+	}
+	if( m_ordersShown <= 0.0f )
+	{
+		return;
+	}
 
 	Bool mixed;
 	ObjectID leader;
@@ -494,14 +511,14 @@ void ControlBar::drawOrdersPanel( GameWindow *box )
 	ICoord2D size, inset;
 	box->winGetScreenPosition( &rect.lo.x, &rect.lo.y );
 	box->winGetSize( &size.x, &size.y );
-	const Int framePercent = box == m_ordersPanel ? 100 : COMMAND_GROUP_FRAME_PERCENT;
-	if( getCameoFrameInset( &inset, framePercent ) )
+	if( getCameoFrameInset( &inset, 100 ) )
 	{
-		if( size.x > 2 * inset.x )
+		// the handle's picture has its own rim
+		if( box == m_ordersPanel && size.x > 2 * inset.x )
 		{
 			rect.hi.x = rect.lo.x + size.x;
 			rect.hi.y = rect.lo.y + size.y;
-			drawCameoFrame( rect, framePercent );
+			drawCameoFrame( rect, 100 );
 		}
 		return;
 	}

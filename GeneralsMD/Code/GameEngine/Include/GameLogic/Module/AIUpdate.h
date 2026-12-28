@@ -676,13 +676,15 @@ public:
 	Bool isRetaliationAllowed() const;											///< may we return fire when attacked? (only Hold Fire can forbid it)
 
 	BattleStance getBattleStance() const;										///< the ordered stance, or the player's default without one
-	BattleStance getOrderedBattleStance() const { return m_battleStance; }	///< BattleStance_Unset when no stance was ordered
 	Bool canTakeBattleStance() const;												///< a unit the player orders about, never a defense, a missile or the plane of a special power
 	void setBattleStance( BattleStance stance );						///< logic side only!
 	Object *getNextStanceTarget();													///< the enemy out of weapon range that an idle unit's stance sends it to
 	Bool canChaseByStance( const Object *victim ) const;		///< does the Aggressive stance let us go after this victim?
 	Bool isChasingByStance( const Object *victim ) const;		///< same, and are we on an attack we picked ourselves?
 	Bool mustEndStanceChase( const Object *victim ) const;	///< has the victim of our own attack got away?
+	/// The victim an assault transport or mob nexus picked for us, which the No Attack stance lets us fight
+	ObjectID getLeaderVictimID() const { return m_leaderVictimID; }
+	void setLeaderVictimID( ObjectID id ) { m_leaderVictimID = id; }
 
 	// Common AI "status" effects -------------------------------------------------------------------
 	Bool hasNationalism() const;
@@ -962,7 +964,9 @@ private:
 	AttitudeType	m_attitude;
 	UnsignedInt		m_nextMoodCheckTime;
 	BattleStance	m_battleStance;							///< the ordered stance. BattleStance_NoAttack is TheSuperHackers' Hold Fire
+	BattleStance	m_stanceBeforeHoldFire;			///< what the Hold Fire command brings back when it is turned off
 	UnsignedInt		m_nextStanceScanTime;				///< Not saved, a loaded unit scans at once.
+	ObjectID			m_leaderVictimID;						///< Not saved, the leader orders the attack again.
 	Bool canLeavePostByStance() const;
 	Real getStanceRange() const;
 	WeaponSlotType	m_queuedShotsSlot;

@@ -152,8 +152,9 @@ static const Int HOUSING_LEFT = 505;
 static const Int HOUSING_RIGHT = 1413;
 // the bar's top stone line, which the housing's sides and panel run down to
 static const Int BAR_STONE_TOP = 334;
-// the top of the first command row
-static const Int COMMAND_ROW_TOP = 356;
+// the bar's outer right edge and the end of its art
+static const Int BAR_RIGHT = 1418;
+static const Int BAR_BOTTOM = 512;
 // the money tab, the only art above the bar's top edge
 static const Int MONEY_TAB_LEFT = 862;
 static const Int MONEY_TAB_TOP = 302;
@@ -434,7 +435,7 @@ Bool ControlBar::getCameoFrameInset( ICoord2D *inset, Int framePercent ) const
 }
 
 //-------------------------------------------------------------------------------------------------
-Bool ControlBar::getBarRightEdge( ICoord2D *corner ) const
+Bool ControlBar::getBarRightEdge( IRegion2D *edge ) const
 {
 	GameWindow *commandWindow = m_contextParent[ CP_COMMAND ] ? m_contextParent[ CP_COMMAND ] : m_contextParent[ CP_MASTER ];
 	Coord2D scale;
@@ -442,9 +443,12 @@ Bool ControlBar::getBarRightEdge( ICoord2D *corner ) const
 	{
 		return FALSE;
 	}
-	commandWindow->winGetScreenPosition( &corner->x, &corner->y );
-	corner->x += scaleArt( HOUSING_RIGHT - BAR_LEFT, scale.x );
-	corner->y += scaleArt( COMMAND_ROW_TOP - BAR_TOP, scale.y );
+	ICoord2D commandPos;
+	commandWindow->winGetScreenPosition( &commandPos.x, &commandPos.y );
+	edge->lo.x = commandPos.x + scaleArt( HOUSING_RIGHT - BAR_LEFT, scale.x );
+	edge->hi.x = commandPos.x + scaleArt( BAR_RIGHT - BAR_LEFT, scale.x );
+	edge->lo.y = commandPos.y + scaleArt( BAR_STONE_TOP - BAR_TOP, scale.y );
+	edge->hi.y = commandPos.y + scaleArt( BAR_BOTTOM - BAR_TOP, scale.y );
 	return TRUE;
 }
 

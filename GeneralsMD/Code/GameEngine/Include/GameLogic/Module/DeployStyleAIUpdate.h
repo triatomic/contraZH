@@ -119,6 +119,7 @@ public:
 	/// Holds the chosen stance until another order.
 	void toggleManualDeploy();
 	Bool isManuallyDeployed() const { return m_manualDeploy; }
+	Bool isManuallyPacked() const { return m_manualPack; }
 	Bool isDeployedOrDeploying() const { return m_state == DEPLOY || m_state == READY_TO_ATTACK; }
 
 protected:

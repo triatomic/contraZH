@@ -1124,8 +1124,8 @@ protected:
 	GameWindow *createOrdersBox( Int slotCount, GameWindow **buttons );
 	BattleStance getSelectedStance( Bool *mixed, ObjectID *leaderID );
 #endif
-	/// screen position of the Pro bar's right edge at the top command row's height, or FALSE without that art
-	Bool getBarRightEdge( ICoord2D *corner ) const;
+	/// the Pro bar's right stone line on screen, from its top down to the end of the art, or FALSE without that art
+	Bool getBarRightEdge( IRegion2D *edge ) const;
 
 	const char *getSchemeArmy() const;		///< America, China, GLA or Observer, whose art the active scheme draws
 

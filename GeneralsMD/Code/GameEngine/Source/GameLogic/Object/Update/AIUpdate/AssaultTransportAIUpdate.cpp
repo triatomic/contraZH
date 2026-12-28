@@ -188,6 +188,7 @@ UpdateSleepTime AssaultTransportAIUpdate::update()
 					//Generally only player commands allow this, so this flag allows AI commands to do the same.
 					//We need to turn this off though, because this ex-member is no longer under transport control.
 					ai->setAllowedToChase( FALSE );
+					ai->setLeaderVictimID( INVALID_ID );
 				}
 				m_currentMembers--;
 			}
@@ -310,6 +311,7 @@ UpdateSleepTime AssaultTransportAIUpdate::update()
 							if( ai->getGoalObject() != designatedTarget )
 							{
 								//Okay, this dude is outside and waiting... order him to attack the designated target
+								ai->setLeaderVictimID( designatedTarget->getID() );
 								ai->aiAttackObject( designatedTarget, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI );
 							}
 						}

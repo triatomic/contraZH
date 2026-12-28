@@ -1079,6 +1079,17 @@ MetaMapRec *MetaMap::getMetaMapRec(GameMessage::Type t)
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool MetaMap::hasMetaMapRec(GameMessage::Type t) const
+{
+	const MetaMapRec *rec = m_metaMaps;
+	while (rec && rec->m_meta != t)
+	{
+		rec = rec->m_next;
+	}
+	return rec != nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
 // The translator fires only the first record that matches a key, so a record added here leaves
 // a key that any other record holds to that one.
 MetaMapRec *MetaMap::appendMetaMapRec(GameMessage::Type t)
@@ -1800,12 +1811,7 @@ void MetaMap::generateMetaMap()
 		};
 		for (Int i = 0; i < ARRAY_SIZE(goKeys); ++i)
 		{
-			const MetaMapRec *existing = getFirstMetaMapRec();
-			while (existing && existing->m_meta != goKeys[i].meta)
-			{
-				existing = existing->m_next;
-			}
-			if (existing)
+			if (hasMetaMapRec(goKeys[i].meta))
 			{
 				continue;
 			}
@@ -1824,12 +1830,7 @@ void MetaMap::generateMetaMap()
 		const GameMessage::Type facingDragTypes[] = { GameMessage::MSG_META_BEGIN_FACING_DRAG, GameMessage::MSG_META_END_FACING_DRAG };
 		for (Int i = 0; i < ARRAY_SIZE(facingDragTypes); ++i)
 		{
-			const MetaMapRec *existing = getFirstMetaMapRec();
-			while (existing && existing->m_meta != facingDragTypes[i])
-			{
-				existing = existing->m_next;
-			}
-			if (!existing)
+			if (!hasMetaMapRec(facingDragTypes[i]))
 			{
 				MetaMapRec *map = getMetaMapRec(facingDragTypes[i]);
 				map->m_key = MK_MOUSE_LEFT_RIGHT;
@@ -1846,12 +1847,7 @@ void MetaMap::generateMetaMap()
 		for (Int i = 0; GameMessage::MSG_META_SPECIAL_POWER_1 + i <= GameMessage::MSG_META_SPECIAL_POWER_16; ++i)
 		{
 			const GameMessage::Type meta = (GameMessage::Type)(GameMessage::MSG_META_SPECIAL_POWER_1 + i);
-			const MetaMapRec *existing = getFirstMetaMapRec();
-			while (existing && existing->m_meta != meta)
-			{
-				existing = existing->m_next;
-			}
-			if (existing)
+			if (hasMetaMapRec(meta))
 			{
 				continue;
 			}
@@ -1878,12 +1874,7 @@ void MetaMap::generateMetaMap()
 	}
 	{
 		// Plain V is unbound in the engine defaults and in Contra's CommandMap.ini, but a chat line and a button with a V hotkey still get it.
-		const MetaMapRec *existing = getFirstMetaMapRec();
-		while (existing && existing->m_meta != GameMessage::MSG_META_VOICE_TALK)
-		{
-			existing = existing->m_next;
-		}
-		if (!existing)
+		if (!hasMetaMapRec(GameMessage::MSG_META_VOICE_TALK))
 		{
 			MetaMapRec *map = appendMetaMapRec(GameMessage::MSG_META_VOICE_TALK);
 			map->m_category = CATEGORY_MISC;
@@ -1895,12 +1886,7 @@ void MetaMap::generateMetaMap()
 	}
 	{
 		// Buttons act on the release of a letter, so Ctrl plus a letter would also press one when Ctrl is let go first.
-		const MetaMapRec *existing = getFirstMetaMapRec();
-		while (existing && existing->m_meta != GameMessage::MSG_META_NEXT_BATTLE_STANCE)
-		{
-			existing = existing->m_next;
-		}
-		if (!existing)
+		if (!hasMetaMapRec(GameMessage::MSG_META_NEXT_BATTLE_STANCE))
 		{
 			MetaMapRec *map = appendMetaMapRec(GameMessage::MSG_META_NEXT_BATTLE_STANCE);
 			map->m_category = CATEGORY_CONTROL;

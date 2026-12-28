@@ -402,9 +402,10 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_turretSyncFlag = TURRET_INVALID;
 	m_attitude = ATTITUDE_NORMAL;
 	m_nextMoodCheckTime = 0;
-	// TheSuperHackers @feature Hold Fire always starts off.
 	m_battleStance = BattleStance_Unset;
+	m_stanceBeforeHoldFire = BattleStance_Unset;
 	m_nextStanceScanTime = 0;
+	m_leaderVictimID = INVALID_ID;
 	m_queuedShotsSlot = PRIMARY_WEAPON;
 	m_queuedShotsLeft = 0;
 	m_queuedShotsPos.zero();
@@ -5590,14 +5591,18 @@ void AIUpdateInterface::setHoldingFire( Bool holding )
 
 	if( holding )
 	{
+		const BattleStance before = m_battleStance;
 		setBattleStance( BattleStance_NoAttack );
+		m_stanceBeforeHoldFire = before;
 		return;
 	}
 
-	// A player whose default is No Attack still gets a unit that fires.
-	const Player *player = getObject()->getControllingPlayer();
-	const Bool defaultHolds = player && player->getDefaultBattleStance() == BattleStance_NoAttack;
-	setBattleStance( defaultHolds ? BattleStance_Standard : BattleStance_Unset );
+	setBattleStance( m_stanceBeforeHoldFire );
+	if( isHoldingFire() )
+	{
+		// the player's default is No Attack, and the command still has to give a unit that fires
+		setBattleStance( BattleStance_Standard );
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5638,6 +5643,7 @@ void AIUpdateInterface::setBattleStance( BattleStance stance )
 	}
 
 	m_battleStance = stance;
+	m_stanceBeforeHoldFire = BattleStance_Unset;
 	m_nextStanceScanTime = 0;
 
 	const BattleStance current = getBattleStance();
@@ -5690,7 +5696,7 @@ Bool AIUpdateInterface::canLeavePostByStance() const
 	}
 
 	const DeployStyleAIUpdate *deploy = getDeployStyleAIUpdate();
-	return deploy == nullptr || !deploy->isManuallyDeployed();
+	return deploy == nullptr || (!deploy->isManuallyDeployed() && !deploy->isManuallyPacked());
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -5815,6 +5821,15 @@ Bool AIUpdateInterface::isFireSuppressedByHoldFire( void ) const
 {
 	if( isHoldingFire() )
 		return TRUE;
+
+	// the player orders a mob through its nexus, never its members
+	if( getObject()->isKindOf( KINDOF_IGNORED_IN_GUI ) )
+	{
+		const Object *nexus = TheGameLogic->findObjectByID( getObject()->getProducerID() );
+		const AIUpdateInterface *nexusAI = nexus ? nexus->getAI() : nullptr;
+		if( nexusAI && nexusAI->isHoldingFire() )
+			return TRUE;
+	}
 
 	// Walk up the containment chain. Containers with no AI (eg. garrisonable buildings)
 	// simply cannot hold fire, so keep walking past them.
@@ -6096,6 +6111,7 @@ void AIUpdateInterface::resetNextMoodCheckTime()
 void AIUpdateInterface::setNextMoodCheckTime( UnsignedInt frame )
 {
 	m_nextMoodCheckTime = frame;
+	m_nextStanceScanTime = frame;
 	m_randomlyOffsetMoodCheck = false;
 }
 
@@ -6966,6 +6982,7 @@ void AIUpdateInterface::crc( Xfer *x )
 	* 11: Added the attack placement (OCL Attack through SPECIAL_POWER_CONSTRUCT)
 	* 100: Added formation state after this fork's version 12 fields
 	* 104: Added m_battleStance, written for every ordered stance
+	* 105: Added m_stanceBeforeHoldFire
 	*/
 // ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::xfer( Xfer *xfer )
@@ -6976,7 +6993,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 104;
+	const XferVersion currentVersion = 105;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
   XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
@@ -6990,7 +7007,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
   }
   if (m_battleStance != BattleStance_Unset)
   {
-    version = 104;
+    version = 105;
   }
   xfer->xferVersion( &version, currentVersion );
 
@@ -7319,6 +7336,10 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	if (version >= 104)
 	{
 		xfer->xferUser(&m_battleStance, sizeof(m_battleStance));
+	}
+	if (version >= 105)
+	{
+		xfer->xferUser(&m_stanceBeforeHoldFire, sizeof(m_stanceBeforeHoldFire));
 	}
 
 }

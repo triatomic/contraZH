@@ -685,7 +685,7 @@ CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attac
 	if (commandSource == CMD_FROM_AI && !isForcedAttack(attackType))
 	{
 		const AIUpdateInterface* sourceAI = source->getAI();
-		if (sourceAI && sourceAI->isFireSuppressedByHoldFire())
+		if (sourceAI && sourceAI->isFireSuppressedByHoldFire() && victim->getID() != sourceAI->getLeaderVictimID())
 			return ATTACKRESULT_NOT_POSSIBLE;
 	}
 
