@@ -223,6 +223,11 @@ void EMPUpdate::doDisableAttack()
 				continue;
 			}
 
+			if( curVictim->getID() == object->getShooterID() )
+			{
+				continue;
+			}
+
 			//Kris -- October 28, 2003 -- Patch 1.01
 			//If the EMP hits an airborne target, then don't allow the EMP
 			//blast to effect anything on the ground.

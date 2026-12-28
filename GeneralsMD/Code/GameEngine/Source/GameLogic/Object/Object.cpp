@@ -348,6 +348,7 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	// which use this ID.
 	m_id = INVALID_ID;
 	m_producerID = INVALID_ID;
+	m_shooterID = INVALID_ID;
 	m_builderID = INVALID_ID;
 
 	m_status = objectStatusMask;
@@ -2013,6 +2014,9 @@ Player * Object::getControllingPlayer() const
 void Object::setProducer(const Object* obj)
 {
 	m_producerID = obj ? obj->getID() : INVALID_ID;
+
+	// A unit delivered by a projectile fights for itself.
+	m_shooterID = obj && !isKindOf(KINDOF_SELECTABLE) ? obj->getShooterID() : INVALID_ID;
 // seems like a good idea, but is not. (srj)
 //	if (obj)
 //		m_indicatorColor = obj->m_indicatorColor;
@@ -4688,7 +4692,7 @@ void Object::xfer( Xfer *xfer )
 #endif
 
 #else
-	const XferVersion currentVersion = 11;
+	const XferVersion currentVersion = 12;
 #endif
 	XferVersion version = currentVersion;
 	xfer->xferVersion( &version, currentVersion );
@@ -5173,6 +5177,11 @@ void Object::xfer( Xfer *xfer )
 	else if (xfer->getXferMode() == XFER_LOAD)
 	{
 		m_sellAgeStartFrame = 0;
+	}
+
+	if (version >= 12)
+	{
+		xfer->xferObjectID(&m_shooterID);
 	}
 
 }  // end xfer

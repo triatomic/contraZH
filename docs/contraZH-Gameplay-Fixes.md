@@ -946,6 +946,18 @@ under fire strike back at it.
 
 Changes the simulation; affects replays. Multiplayer clients need matching engine versions.
 
+## Units are safe from their own cluster and EMP missiles
+
+A unit no longer takes splash damage from projectiles that its own projectile launched, directly or through
+an object created by an `ObjectCreationList`. EMP bursts (`EMPUpdate`) from its projectiles skip it too.
+Before, only the projectile that the unit fired itself was harmless to it, so a cluster weapon fired at a
+close target hurt its launcher, and a jet could be killed by its own EMP missile.
+
+Other friendly units are still hit. `SELF` in `RadiusDamageAffects` still lets splash damage hurt the
+shooter. Fire, poison and radiation left on the ground also still hurt it.
+
+Changes the simulation; affects replays. Multiplayer clients need matching engine versions.
+
 ## Very short sounds end cleanly
 
 A very short sound could finish before the game had listed it as playing, so its end was missed. Sounds
