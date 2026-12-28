@@ -89,6 +89,7 @@
 #include "GameClient/GadgetListBox.h"
 #include "GameClient/HotKey.h"
 #include "GameClient/Image.h"
+#include "GameClient/MetaEvent.h"
 #include "GameClient/GameWindowTransitions.h"
 #include "GameClient/GUICallbacks.h"
 #include "GameClient/Module/BeaconClientUpdate.h"
@@ -2992,6 +2993,42 @@ void ControlBar::findGridSlots()
 	}
 }
 
+//-------------------------------------------------------------------------------------------------
+void ControlBar::freeStopKey( const Object *obj, const CommandSet *commandSet )
+{
+	if( !TheGlobalData->m_gridHotkeysEnabled || !TheGlobalData->m_gridHotkeyUnitOrders ||
+			TheHotKeyManager == nullptr || TheMetaMap == nullptr || !obj->hasAnyWeapon() )
+	{
+		return;
+	}
+
+	for( Int i = 0; i < MAX_COMMANDS_PER_SET; ++i )
+	{
+		const CommandButton *command = commandSet->getCommandButton( i );
+		if( command && command->getCommandType() == GUI_COMMAND_STOP )
+		{
+			return;
+		}
+	}
+
+	for( const MetaMapRec *rec = TheMetaMap->getFirstMetaMapRec(); rec; rec = rec->m_next )
+	{
+		if( rec->m_meta != GameMessage::MSG_META_STOP || rec->m_modState != NONE || rec->m_usableIn == COMMANDUSABLE_NONE )
+		{
+			continue;
+		}
+
+		const AsciiString key = HotKeyManager::hotKeyName( rec->m_key );
+		GameWindow *slot = TheHotKeyManager->findHotKeyWindow( key, FALSE );
+		const CommandButton *command = slot ? (const CommandButton *)GadgetButtonGetData( slot ) : nullptr;
+		if( command && command->getCommandType() == GUI_COMMAND_EXIT_CONTAINER )
+		{
+			TheHotKeyManager->removeHotKey( key );
+		}
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
 void ControlBar::setControlCommand( GameWindow *button, const CommandButton *commandButton )
 {
 

@@ -951,6 +951,7 @@ public:
 	// TheSuperHackers @feature Grid hotkey for a command bar slot, empty if not applicable.
 	AsciiString getGridHotKeyForButton( GameWindow *button ) const;
 	void findGridSlots();	///< ranks the command windows by position into rows and columns
+	void freeStopKey( const Object *obj, const CommandSet *commandSet );	///< keeps passenger slots off the Stop command's key when an armed object has no Stop button
 
 	void getForegroundMarkerPos(Int *x, Int *y);
 	void getBackgroundMarkerPos(Int *x, Int *y);

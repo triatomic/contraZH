@@ -86,7 +86,6 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 
 	if ( t == GameMessage::MSG_RAW_KEY_UP || (holdToAim && t == GameMessage::MSG_RAW_KEY_DOWN) )
 	{
-		const KeyDefType key = (KeyDefType)msg->getArgument(0)->integer;
 		const KeyState keyState = (KeyState)msg->getArgument(1)->integer;
 
 		// TheSuperHackers @feature Let Shift through so shift+hotkey batches production the same
@@ -96,18 +95,7 @@ GameMessageDisposition HotKeyTranslator::translateGameMessage(const GameMessage 
 		if( keyState & KEY_STATE_CONTROL )
 			return disp;
 
-		WideChar printableKey = TheKeyboard->getPrintableKey(key, 0);
-		UnicodeString uKey;
-		uKey.concat(printableKey);
-		AsciiString aKey;
-		aKey.translate(uKey);
-
-		// a side button arrives as a key press of a mouse key code, which has no printable letter
-		const char *mouseKey = HotKeyManager::mouseKeyName( msg->getArgument(0)->integer );
-		if( mouseKey )
-		{
-			aKey = mouseKey;
-		}
+		const AsciiString aKey = HotKeyManager::hotKeyName( msg->getArgument(0)->integer );
 		if( TheHotKeyManager )
 		{
 			// key down arms and previews, key up commits at wherever the cursor ended up
@@ -178,6 +166,14 @@ void HotKeyManager::addHotKey( GameWindow *win, const AsciiString& keyIn, Bool p
 	newHK.m_win = win;
 	newHK.m_priority = priority;
 	m_hotKeyMap[key] = newHK;
+}
+
+//-----------------------------------------------------------------------------
+void HotKeyManager::removeHotKey( const AsciiString& keyIn )
+{
+	AsciiString key = keyIn;
+	key.toLower();
+	m_hotKeyMap.erase( key );
 }
 
 //-----------------------------------------------------------------------------
@@ -414,6 +410,19 @@ const char *HotKeyManager::mouseKeyName( Int key )
 {
 	const Int index = mouseKeyIndex( key );
 	return index >= 0 ? MOUSE_KEYS[ index ].name : nullptr;
+}
+
+//-----------------------------------------------------------------------------
+AsciiString HotKeyManager::hotKeyName( Int key )
+{
+	AsciiString name = mouseKeyName( key );
+	if( name.isEmpty() )
+	{
+		UnicodeString letter;
+		letter.concat( TheKeyboard->getPrintableKey( (KeyDefType)key, 0 ) );
+		name.translate( letter );
+	}
+	return name;
 }
 
 //-----------------------------------------------------------------------------

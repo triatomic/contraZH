@@ -867,17 +867,7 @@ void MetaEventTranslator::onKeyPressed(GameMessageDisposition &disp, KeyState sy
 #endif
 						TheGlobalData && TheGlobalData->m_gridHotkeysEnabled && TheHotKeyManager )
 				{
-					WideChar wKey = TheKeyboard->getPrintableKey( (KeyDefType)keyType, 0 );
-					UnicodeString uKey;
-					uKey.concat( wKey );
-					AsciiString aKey;
-					aKey.translate( uKey );
-					const char *mouseKey = HotKeyManager::mouseKeyName( keyType );
-					if( mouseKey )
-					{
-						aKey = mouseKey;
-					}
-
+					const AsciiString aKey = HotKeyManager::hotKeyName( keyType );
 					if( aKey.isNotEmpty() && TheHotKeyManager->isHotKeyClaimed( aKey ) )
 					{
 						disp = KEEP_MESSAGE;	// let HotKeyTranslator have it

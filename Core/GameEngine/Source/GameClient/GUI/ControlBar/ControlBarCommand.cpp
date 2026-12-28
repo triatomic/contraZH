@@ -515,6 +515,8 @@ void ControlBar::populateCommand( Object *obj )
 
 	}
 
+	freeStopKey( obj, commandSet );
+
 	//
 	// to avoid a one frame delay where windows may become enabled/disabled, run the update
 	// at once to get it all in the correct state immediately

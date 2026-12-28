@@ -218,6 +218,9 @@ grid slot on the same key swaps with them and takes the unit order's grid key. P
 have no such buttons, so the whole grid works unchanged. Off, unit orders take their slot's grid key
 like any other button.
 
+An armed container without a Stop button, such as a tunnel network with its gun upgrade, leaves the key
+of the Stop command (S) to that command. The passenger slot in that place has no key and still works by click.
+
 ## Options menu tabs
 
 A layout that pairs radio buttons named `Tab<Name>` with windows named `Page<Name>` gets a tabbed

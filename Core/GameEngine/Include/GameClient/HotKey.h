@@ -97,6 +97,7 @@ public:
 	// TheSuperHackers @feature A priority key takes the key from a normal holder and keeps it
 	// against any later normal claim.
 	void addHotKey( GameWindow *win, const AsciiString& key, Bool priority = FALSE );
+	void removeHotKey( const AsciiString& key );
 	Bool executeHotKey( const AsciiString& key); // called front eh HotKeyTranslator
 
 	AsciiString searchHotKey( const AsciiString& label);
@@ -138,6 +139,7 @@ public:
 
 	// Mouse inputs bound like keys: their names in Hotkeys.ini and the hotkey map, and their labels
 	static const char *mouseKeyName( Int key );	///< "mouse4" for a mouse key code, null for anything else
+	static AsciiString hotKeyName( Int key );	///< a key code's name in the hotkey map: its mouse name, else its letter, empty for neither
 	static Int mouseKeyFromName( const AsciiString& name );	///< the mouse key code a name stands for, 0 for none
 	static const WideChar *mouseKeyText( Int key );	///< "Mouse 4" for a mouse key code, null for anything else
 	// A corner label's code is a corner character, and above it the chord's modifiers, drawn before the key as ! # ^
