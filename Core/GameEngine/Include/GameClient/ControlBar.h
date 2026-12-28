@@ -840,7 +840,7 @@ public:
 
 #if RTS_ZEROHOUR
 	void processOrdersPanelClick( GameWindow *button, Bool rightClick );
-	void stepSelectedStance( Bool back, Bool announce );	///< announce names the new stance on screen, for a key pressed with the panel shut
+	void stepSelectedStance();	///< for the hotkey, which works with the panel shut, so the new stance is named on screen
 	void drawOrdersPanel( GameWindow *box );
 	void showOrdersTooltip( GameWindow *button, Int delay ) const;
 #endif
@@ -1124,6 +1124,8 @@ protected:
 	void refreshOrdersPanel( const char *army );
 	GameWindow *createOrdersBox( Int slotCount, GameWindow **buttons );
 	BattleStance getSelectedStance( Bool *mixed, ObjectID *leaderID );
+	void orderSelectedStance( BattleStance stance );
+	Bool isPressBesideStanceList() const;
 #endif
 	/// the Pro bar's right stone line on screen, from its top down to the end of the art, or FALSE without that art
 	Bool getBarRightEdge( IRegion2D *edge ) const;
@@ -1299,6 +1301,10 @@ protected:
 	BattleStance m_ordersStanceSent;
 	BattleStance m_ordersStanceShown;
 	UnsignedInt m_ordersStanceTime;
+	GameWindow *m_stanceList;																	///< top level container of the list that the stance button brings out
+	GameWindow *m_stanceButtons[ BattleStance_Count ];
+	Bool m_stanceListOpen;
+	Real m_stanceListShown;																		///< how far the list is out, 0 to 1
 #endif
 
 	Bool m_hudSidesSwapped;																		///< the radar is at the right and the selected unit's panel at the left

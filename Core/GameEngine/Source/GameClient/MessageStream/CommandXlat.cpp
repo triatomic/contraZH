@@ -3735,7 +3735,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			break;
 
 		case GameMessage::MSG_META_NEXT_BATTLE_STANCE:
-			TheControlBar->stepSelectedStance( FALSE, TRUE );
+			TheControlBar->stepSelectedStance();
 			disp = DESTROY_MESSAGE;
 			break;
 #endif

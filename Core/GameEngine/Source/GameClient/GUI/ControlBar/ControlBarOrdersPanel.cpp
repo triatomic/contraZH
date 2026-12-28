@@ -20,6 +20,7 @@
 // units and the reverse move order. Its handle opens and closes it. Under the Pro art it wears the
 // bar's own frame, slides out to the right and is as tall as the bar, so more buttons fit below. The
 // Classic bar leaves no room there, so the drawer sits on top of that bar and slides out to the left.
+// The stance button brings out a list of all stances above the drawer.
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
 
@@ -103,24 +104,29 @@ static Int scaleY( Int pixels )
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setOrdersPicture( GameWindow *button, const char *army, const char *picture, Bool enable, Bool armed )
+static const Image *findOrdersImage( const char *army, const char *picture, const char *state, const Image *fallback )
 {
 	AsciiString name;
-	name.format( "OrdersPanel%s%s", army, picture );
+	name.format( "OrdersPanel%s%s%s", army, picture, state );
 	const Image *image = TheMappedImageCollection->findImageByName( name );
-	name.concat( "H" );
-	const Image *hiliteImage = TheMappedImageCollection->findImageByName( name );
-	name.format( "OrdersPanel%s%sD", army, picture );
-	const Image *disabledImage = TheMappedImageCollection->findImageByName( name );
-	name.format( "OrdersPanel%s%sP", army, picture );
-	const Image *pressedImage = TheMappedImageCollection->findImageByName( name );
+	return image ? image : fallback;
+}
+
+//-------------------------------------------------------------------------------------------------
+static void setOrdersPicture( GameWindow *button, const char *army, const char *picture, Bool enable, Bool held )
+{
+	// older art lacks some states, and a button without a picture would vanish
+	const Image *image = findOrdersImage( army, picture, "", nullptr );
+	const Image *hiliteImage = findOrdersImage( army, picture, "H", image );
+	const Image *pressedImage = findOrdersImage( army, picture, "P", hiliteImage );
+	const Image *disabledImage = findOrdersImage( army, picture, "D", image );
 
 	button->winEnable( enable );
 	GadgetButtonSetDisabledImage( button, disabledImage );
 	GadgetButtonSetDisabledSelectedImage( button, disabledImage );
 
-	GadgetButtonSetEnabledImage( button, armed ? pressedImage : image );
-	GadgetButtonSetHiliteImage( button, armed ? pressedImage : hiliteImage );
+	GadgetButtonSetEnabledImage( button, held ? pressedImage : image );
+	GadgetButtonSetHiliteImage( button, held ? pressedImage : hiliteImage );
 	GadgetButtonSetHiliteSelectedImage( button, pressedImage );
 }
 
@@ -161,6 +167,9 @@ void ControlBar::initOrdersPanel()
 {
 	m_ordersPanel = createOrdersBox( MAX_ORDERS_PANEL_BUTTONS, m_ordersButtons );
 	m_ordersHandleBox = createOrdersBox( 1, &m_ordersHandle );
+	m_stanceList = createOrdersBox( BattleStance_Count, m_stanceButtons );
+	m_stanceListOpen = FALSE;
+	m_stanceListShown = 0.0f;
 	m_ordersShown = TheGlobalData->m_ordersPanelOpen ? 1.0f : 0.0f;
 	m_ordersSlideTime = timeGetTime();
 }
@@ -177,13 +186,43 @@ void ControlBar::destroyOrdersPanel()
 	{
 		TheWindowManager->winDestroy( m_ordersHandleBox );
 	}
+	if( m_stanceList )
+	{
+		TheWindowManager->winDestroy( m_stanceList );
+	}
 	m_ordersPanel = nullptr;
 	m_ordersHandleBox = nullptr;
 	m_ordersHandle = nullptr;
+	m_stanceList = nullptr;
 	for( Int i = 0; i < MAX_ORDERS_PANEL_BUTTONS; ++i )
 	{
 		m_ordersButtons[ i ] = nullptr;
 	}
+	for( Int i = 0; i < BattleStance_Count; ++i )
+	{
+		m_stanceButtons[ i ] = nullptr;
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+static Real slideTo( Bool out, Real shown, Real step )
+{
+	return out ? std::min( 1.0f, shown + step ) : std::max( 0.0f, shown - step );
+}
+
+//-------------------------------------------------------------------------------------------------
+/** A press anywhere but on the stance list or its button. The press itself still does its usual job. */
+//-------------------------------------------------------------------------------------------------
+Bool ControlBar::isPressBesideStanceList() const
+{
+	const MouseIO *mouse = TheMouse->getMouseStatus();
+	if( mouse->leftState == MBS_Up && mouse->rightState == MBS_Up )
+	{
+		return FALSE;
+	}
+	GameWindow *stanceButton = m_ordersButtons[ ORDERS_STANCE ];
+	return !m_stanceList->winPointInWindow( mouse->pos.x, mouse->pos.y ) &&
+		!( stanceButton && stanceButton->winPointInWindow( mouse->pos.x, mouse->pos.y ) );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -191,7 +230,7 @@ void ControlBar::destroyOrdersPanel()
 //-------------------------------------------------------------------------------------------------
 void ControlBar::updateOrdersPanel()
 {
-	if( m_ordersPanel == nullptr || m_ordersHandle == nullptr )
+	if( m_ordersPanel == nullptr || m_ordersHandle == nullptr || m_stanceList == nullptr )
 	{
 		return;
 	}
@@ -199,8 +238,7 @@ void ControlBar::updateOrdersPanel()
 	const UnsignedInt now = timeGetTime();
 	const Real step = (Real)( now - m_ordersSlideTime ) / ORDERS_SLIDE_TIME;
 	m_ordersSlideTime = now;
-	const Real goal = TheGlobalData->m_ordersPanelOpen ? 1.0f : 0.0f;
-	m_ordersShown = goal > m_ordersShown ? std::min( goal, m_ordersShown + step ) : std::max( goal, m_ordersShown - step );
+	m_ordersShown = slideTo( TheGlobalData->m_ordersPanelOpen, m_ordersShown, step );
 
 	// an observer gives no orders, and a game folder without the pictures has no panel
 	const char *army = getSchemeArmy();
@@ -216,6 +254,22 @@ void ControlBar::updateOrdersPanel()
 	if( m_ordersPanel->winIsHidden() == showPanel )
 	{
 		m_ordersPanel->winHide( !showPanel );
+	}
+
+	if( !show || !TheGlobalData->m_ordersPanelOpen )
+	{
+		m_stanceListOpen = FALSE;
+		m_stanceListShown = 0.0f;
+	}
+	else if( m_stanceListOpen && isPressBesideStanceList() )
+	{
+		m_stanceListOpen = FALSE;
+	}
+	m_stanceListShown = slideTo( m_stanceListOpen, m_stanceListShown, step );
+	const Bool showList = m_stanceListShown > 0.0f;
+	if( m_stanceList->winIsHidden() == showList )
+	{
+		m_stanceList->winHide( !showList );
 	}
 	if( !show )
 	{
@@ -327,6 +381,19 @@ void ControlBar::layoutOrdersPanel()
 		}
 		button->winSetPosition( inset.x + i % columns * strideX, firstButton + i / columns * strideY );
 	}
+
+	// the list grows up from the drawer's top, in line with the stance button, and spreads its buttons as it goes
+	const Int listTravel = REAL_TO_INT( ( BattleStance_Count - 1 ) * strideY * m_stanceListShown );
+	const Int listHeight = buttonHeight + listTravel + 2 * inset.y;
+	m_stanceList->winSetPosition( panelPos.x, panelPos.y - listHeight );
+	m_stanceList->winSetSize( buttonWidth + 2 * inset.x, listHeight );
+	for( Int i = 0; i < BattleStance_Count; ++i )
+	{
+		if( m_stanceButtons[ i ] )
+		{
+			m_stanceButtons[ i ]->winSetPosition( inset.x, inset.y + listTravel * i / ( BattleStance_Count - 1 ) );
+		}
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -423,7 +490,11 @@ void ControlBar::refreshOrdersPanel( const char *army )
 		return;
 	}
 
-	setOrdersPicture( stanceButton, army, OptionPreferences::getBattleStanceName( stance ), hasStance, FALSE );
+	if( !hasStance )
+	{
+		m_stanceListOpen = FALSE;
+	}
+	setOrdersPicture( stanceButton, army, OptionPreferences::getBattleStanceName( stance ), hasStance, m_stanceListOpen );
 	const UnicodeString mark = mixed ? UnicodeString( L"+" ) : UnicodeString::TheEmptyString;
 	if( mark != stanceButton->winGetText() )
 	{
@@ -433,6 +504,14 @@ void ControlBar::refreshOrdersPanel( const char *army )
 	setOrdersPicture( reverseButton, army, "ReverseMove", canSelectionReverse(), TheInGameUI->isInReverseMoveToMode() );
 
 	m_ordersStanceShown = stance;
+
+	for( Int i = 0; i < BattleStance_Count; ++i )
+	{
+		if( m_stanceButtons[ i ] )
+		{
+			setOrdersPicture( m_stanceButtons[ i ], army, OptionPreferences::getBattleStanceName( (BattleStance)i ), TRUE, !mixed && i == stance );
+		}
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -451,6 +530,13 @@ void ControlBar::showOrdersTooltip( GameWindow *button, Int delay ) const
 		label = "TOOLTIP:ReverseMove";
 		meta = GameMessage::MSG_META_TOGGLE_REVERSEMOVE;
 	}
+	for( Int i = 0; i < BattleStance_Count; ++i )
+	{
+		if( button == m_stanceButtons[ i ] )
+		{
+			label.format( "TOOLTIP:BattleStance%d", i );
+		}
+	}
 
 	Int keyFirst, keyCount;
 	TheMouse->setCursorTooltip( HotkeysMenuAddKey( TheGameText->fetch( label ), meta, &keyFirst, &keyCount ), delay );
@@ -459,7 +545,25 @@ void ControlBar::showOrdersTooltip( GameWindow *button, Int delay ) const
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-void ControlBar::stepSelectedStance( Bool back, Bool announce )
+void ControlBar::orderSelectedStance( BattleStance stance )
+{
+	Bool mixed;
+	ObjectID leader;
+	if( getSelectedStance( &mixed, &leader ) == BattleStance_Unset )
+	{
+		return;
+	}
+	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_SET_BATTLE_STANCE );
+	msg->appendIntegerArgument( stance );
+
+	m_ordersStanceSent = stance;
+	m_ordersStanceTime = timeGetTime();
+	m_ordersStanceLeader = leader;
+}
+
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void ControlBar::stepSelectedStance()
 {
 	Bool mixed;
 	ObjectID leader;
@@ -468,20 +572,12 @@ void ControlBar::stepSelectedStance( Bool back, Bool announce )
 	{
 		return;
 	}
-	const BattleStance next = (BattleStance)( ( stance + ( back ? BattleStance_Count - 1 : 1 ) ) % BattleStance_Count );
-	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_SET_BATTLE_STANCE );
-	msg->appendIntegerArgument( next );
+	const BattleStance next = (BattleStance)( ( stance + 1 ) % BattleStance_Count );
+	orderSelectedStance( next );
 
-	m_ordersStanceSent = next;
-	m_ordersStanceTime = timeGetTime();
-	m_ordersStanceLeader = leader;
-
-	if( announce )
-	{
-		AsciiString label;
-		label.format( "GUI:DefaultStance%d", (Int)next );
-		TheInGameUI->message( UnicodeString( L"%ls" ), TheGameText->fetch( label ).str() );
-	}
+	AsciiString label;
+	label.format( "GUI:DefaultStance%d", (Int)next );
+	TheInGameUI->message( UnicodeString( L"%ls" ), TheGameText->fetch( label ).str() );
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -507,7 +603,18 @@ void ControlBar::processOrdersPanelClick( GameWindow *button, Bool rightClick )
 	}
 	else if( button == m_ordersButtons[ ORDERS_STANCE ] )
 	{
-		stepSelectedStance( rightClick, FALSE );
+		m_stanceListOpen = !m_stanceListOpen;
+	}
+	else
+	{
+		for( Int i = 0; i < BattleStance_Count; ++i )
+		{
+			if( button == m_stanceButtons[ i ] )
+			{
+				orderSelectedStance( (BattleStance)i );
+				m_stanceListOpen = FALSE;
+			}
+		}
 	}
 }
 
@@ -522,7 +629,7 @@ void ControlBar::drawOrdersPanel( GameWindow *box )
 	if( getCameoFrameInset( &inset, 100 ) )
 	{
 		// the handle's picture has its own rim
-		if( box == m_ordersPanel && size.x > 2 * inset.x )
+		if( box != m_ordersHandleBox && size.x > 2 * inset.x )
 		{
 			rect.hi.x = rect.lo.x + size.x;
 			rect.hi.y = rect.lo.y + size.y;

@@ -391,8 +391,9 @@ A drawer at the right edge of the command bar, as tall as the bar. The slim hand
 closes it, and `OrdersPanelOpen` remembers which. In the Classic interface style it is a small one on
 top of the bar.
 
-* **Stance** shows the stance of the selected units. Click for the next stance, right click for the one
-before. A `+` marks a selection with different stances, and a click gives all of them one stance.
+* **Stance** shows the stance of the selected units. A click brings out a list of all five above it, with
+the current one lit. Pick one, or click anywhere else to close the list. A `+` marks a selection with
+different stances, and the pick goes to all of them.
 * **Reverse move** arms a [reverse move](#reverse-move-hotkey) for the next click on the ground.
 
 Ctrl+Space steps the selected units to their next stance without the panel, and the new stance shows on
@@ -401,8 +402,8 @@ The tooltips of the stance, reverse move and idle worker buttons name the key ea
 the `HotKeyTextColor` of `GameData.ini`.
 
 The pictures are mapped images named `OrdersPanel<America|China|GLA><picture>`, with an `H` at the end
-for the mouse-over one, a `P` for the one of a pressed button or an armed reverse move, and a `D` for
-the disabled one of a button. The pictures are `Standard`, `Aggressive`, `Defensive`, `StandGround`,
+for the mouse-over one, a `P` for the one of a button that is pressed or in use, and a `D` for the
+disabled one of a button. A missing one falls back to the plain picture. The pictures are `Standard`, `Aggressive`, `Defensive`, `StandGround`,
 `NoAttack`, `ReverseMove`, `Open` and `Close` for the handle, and `OpenShort` and `CloseShort` for the
 one on the Classic bar. Without them there is no panel.
 

@@ -1199,6 +1199,13 @@ ControlBar::ControlBar()
 	m_ordersStanceSent = BattleStance_Unset;
 	m_ordersStanceShown = BattleStance_Standard;
 	m_ordersStanceTime = 0;
+	m_stanceList = nullptr;
+	for( i = 0; i < BattleStance_Count; i++ )
+	{
+		m_stanceButtons[i] = nullptr;
+	}
+	m_stanceListOpen = FALSE;
+	m_stanceListShown = 0.0f;
 #endif
 	m_hudSidesSwapped = FALSE;
 	m_hudCentreLeft = 0;
