@@ -449,6 +449,12 @@ Mob members in their `PLAYER_UPGRADE` weapon set used to stay in the idle pose, 
 bones, while firing a primary weapon. Mods had to leave the primary slot empty, which stopped the
 mob from force firing at the ground. The primary slot now animates like the other slots.
 
+## Emptied weapon slots stop animating
+
+A unit that switched to a weapon set without a weapon in the slot it was firing kept that slot's
+firing pose and weapon bones. The slot's firing, reloading and pre-attack states now end when the
+slot becomes empty. This replaces a special case that covered only the primary slot of angry mobs.
+
 ## Stealth kills no longer reveal the killer
 
 The floating bounty text is shown only to players who can see the killer: its owner, allies, and

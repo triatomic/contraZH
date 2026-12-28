@@ -5595,6 +5595,11 @@ void Object::adjustModelConditionForWeaponStatus()
 		const Weapon* w = m_weaponSet.getWeaponInWeaponSlot((WeaponSlotType)i);
 		if (!w)
 		{
+			// A weapon set change can empty a slot that was still firing.
+			if (m_drawable && m_lastWeaponCondition[i] != WSF_NONE)
+			{
+				m_drawable->clearModelConditionFlags(s_allWeaponFireFlags[i]);
+			}
 			m_lastWeaponCondition[i] = WSF_NONE;
 			continue;
 		}
