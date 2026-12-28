@@ -103,7 +103,7 @@ static Int scaleY( Int pixels )
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setOrdersPicture( GameWindow *button, const char *army, const char *picture, Bool enable, Bool lit )
+static void setOrdersPicture( GameWindow *button, const char *army, const char *picture, Bool enable, Bool armed )
 {
 	AsciiString name;
 	name.format( "OrdersPanel%s%s", army, picture );
@@ -112,14 +112,16 @@ static void setOrdersPicture( GameWindow *button, const char *army, const char *
 	const Image *hiliteImage = TheMappedImageCollection->findImageByName( name );
 	name.format( "OrdersPanel%s%sD", army, picture );
 	const Image *disabledImage = TheMappedImageCollection->findImageByName( name );
+	name.format( "OrdersPanel%s%sP", army, picture );
+	const Image *pressedImage = TheMappedImageCollection->findImageByName( name );
 
 	button->winEnable( enable );
 	GadgetButtonSetDisabledImage( button, disabledImage );
 	GadgetButtonSetDisabledSelectedImage( button, disabledImage );
 
-	GadgetButtonSetEnabledImage( button, lit ? hiliteImage : image );
-	GadgetButtonSetHiliteImage( button, hiliteImage );
-	GadgetButtonSetHiliteSelectedImage( button, hiliteImage );
+	GadgetButtonSetEnabledImage( button, armed ? pressedImage : image );
+	GadgetButtonSetHiliteImage( button, armed ? pressedImage : hiliteImage );
+	GadgetButtonSetHiliteSelectedImage( button, pressedImage );
 }
 
 //-------------------------------------------------------------------------------------------------
