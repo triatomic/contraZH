@@ -14,6 +14,7 @@ Everything here is additional to upstream; the rest of these docs still applies.
 * `ScatterShotUpdate` no longer crashes on saving or when its target dies, its target options work as documented, and kills by submunitions [count for the unit that fired](contraZH-Gameplay-Fixes.md#scatter-shots-pick-targets-and-credit-kills-correctly).
 * Units no longer hurt themselves with [their own cluster and EMP missiles](contraZH-Gameplay-Fixes.md#units-are-safe-from-their-own-cluster-and-emp-missiles).
 * Upgraded angry mobs [animate their primary weapon](contraZH-Gameplay-Fixes.md#upgraded-angry-mobs-animate-their-primary-weapon), so they can also force fire at the ground.
+* Units no longer keep a firing pose when a weapon set change [empties the slot they were firing](contraZH-Gameplay-Fixes.md#emptied-weapon-slots-stop-animating).
 * Units that die inside a destroyed transport can give experience to its killer, with [OccupantsGrantExperience](contraZH-GameData.md#occupantsgrantexperience). It is off by default and can be set per transport.
 * Units have [battle stances](contraZH-Options.md#battle-stances): Aggressive, Defensive, Stand ground and No attack. An expanding [orders panel](contraZH-Options.md#orders-panel) beside the command bar steps through them and has a reverse move button. The Options menu sets the default stance.
 * The [interface style](contraZH-Options.md#display) (`InterfaceStyle`) switches between the classical, Pro bar and Contra control bars from the Options menu, also during a match, without the launcher or a restart.

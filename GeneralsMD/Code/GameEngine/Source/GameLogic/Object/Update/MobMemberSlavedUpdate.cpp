@@ -168,22 +168,6 @@ UpdateSleepTime MobMemberSlavedUpdate::update()
 //	myDraw->colorTint( &m_personalColor );
 
 
-	const ModelConditionFlags flags = myDraw->getModelConditionFlags();
-	// An emptied primary slot never clears its own firing flags.
-	if (flags.anyIntersectionWith(MAKE_MODELCONDITION_MASK(MODELCONDITION_WEAPONSET_PLAYER_UPGRADE)) && !me->hasWeaponSlot(PRIMARY_WEAPON))
-	{
-		ModelConditionFlags clearFlags;
-		clearFlags.clear();
-		clearFlags.set( MODELCONDITION_RELOADING_A );
-		clearFlags.set( MODELCONDITION_BETWEEN_FIRING_SHOTS_A );
-		clearFlags.set( MODELCONDITION_PREATTACK_A );
-		clearFlags.set( MODELCONDITION_FIRING_A );
-		clearFlags.set( MODELCONDITION_USING_WEAPON_A );
-		myDraw->clearModelConditionFlags( clearFlags );
-	}
-
-
-
 #if defined(GENONLINE)
 	// GenOnline @bugfix arcticdolphin 15/12/2026 The catch up crisis timer counts passes of this wait, so its bail time needs no conversion of its own.
 	if ( ++m_framesToWait < ConvertBaseFramesToFrames(16))
