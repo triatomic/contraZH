@@ -259,6 +259,9 @@ public:
 	void							Set_Caster_Group(unsigned group) { CasterGroup = group; }
 	unsigned						Get_Caster_Group() const { return CasterGroup; }
 
+	// The same mesh without backface culling, made once and kept as long as this model.
+	MeshModelClass *			Peek_Two_Sided_Model();
+
 protected:
 
 	// MeshClass will set this for skins so that they can get the bone transforms
@@ -336,6 +339,7 @@ protected:
 	// DX8 Mesh rendering system data
 	DX8PolygonRendererList								PolygonRendererList;
 	unsigned													CasterGroup = 0;
+	MeshModelClass *										TwoSidedModel = nullptr;
 
 	// Jani: Adding this here temporarily... must fine better place
 	GapFillerClass *										GapFiller;

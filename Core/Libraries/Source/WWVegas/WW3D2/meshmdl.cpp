@@ -121,6 +121,7 @@ MeshModelClass & MeshModelClass::operator = (const MeshModelClass & that)
 		// Remove all polygon renderers, this will remove the mesh from the rendering system.
 		// The mesh will be initialized to rendering system the next time it is rendered.
 		TheDX8MeshRenderer.Unregister_Mesh_Type(this);
+		REF_PTR_RELEASE(TwoSidedModel);
 
 		MeshGeometryClass::operator = (that);
 
@@ -166,6 +167,7 @@ void MeshModelClass::Reset(int polycount,int vertcount,int passcount)
 	// Release everything we have and reset to initial state
 
 	TheDX8MeshRenderer.Unregister_Mesh_Type(this);
+	REF_PTR_RELEASE(TwoSidedModel);
 
 	MatInfo->Reset();
 	DefMatDesc->Reset(polycount,vertcount,passcount);
@@ -174,6 +176,25 @@ void MeshModelClass::Reset(int polycount,int vertcount,int passcount)
 	AlternateMatDesc = nullptr;
 
 	CurMatDesc = DefMatDesc;
+}
+
+MeshModelClass * MeshModelClass::Peek_Two_Sided_Model()
+{
+	if (Get_Flag(TWO_SIDED))
+	{
+		return this;
+	}
+	if (TwoSidedModel == nullptr)
+	{
+		TwoSidedModel = NEW_REF(MeshModelClass,(*this));
+		TwoSidedModel->Set_Flag(TWO_SIDED,true);
+		TwoSidedModel->DefMatDesc->Disable_Backface_Culling();
+		if (TwoSidedModel->AlternateMatDesc != nullptr)
+		{
+			TwoSidedModel->AlternateMatDesc->Disable_Backface_Culling();
+		}
+	}
+	return TwoSidedModel;
 }
 
 void MeshModelClass::Prepare_Foliage()

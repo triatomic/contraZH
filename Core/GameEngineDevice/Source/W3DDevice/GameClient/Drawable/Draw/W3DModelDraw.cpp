@@ -6443,6 +6443,9 @@ Bool W3DModelDraw::clientOnly_copyTurret(Int turret, ThrownTurretShape *shape)
 		const Bool isTurret = isBoneAtOrBelow(htree, bone, turretBone);
 		if (isVisible && isTurret)
 		{
+			// Models lack the faces that only a torn off turret shows.
+			static_cast<MeshClass *>(mesh)->Make_Two_Sided();
+
 			AABoxClass box;
 			mesh->Get_Obj_Space_Bounding_Box(box);
 			const Matrix3D &transform = copy->Get_Bone_Transform(bone);

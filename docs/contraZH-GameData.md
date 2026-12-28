@@ -240,6 +240,8 @@ are meshes that the vehicle was hiding at that moment.
 * Crew on the turret do not fly with it. The game takes as crew every mesh that an `UNMANNED` condition
 state hides and the same state without `UNMANNED` does not, and every
 mesh attached below one.
+* Backface culling is off on a flying turret, so the sides that its model leaves open show the inside of the
+other faces. The vehicle keeps its culling.
 * Turret debris from the unit's own death effect is hidden when the real turret flies, so there are never
 two. The game tells it by mesh names that start with `TUR`, `BARREL` or `BRL`.
 * Turrets land on the ground and on bridges. They pass through buildings and units.

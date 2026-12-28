@@ -918,6 +918,12 @@ void MeshClass::Make_Unique(bool force_meshmdl_clone)
 	REF_PTR_RELEASE(newmesh);
 }
 
+void MeshClass::Make_Two_Sided()
+{
+	MeshModelClass * two_sided = Model->Peek_Two_Sided_Model();
+	REF_PTR_SET(Model,two_sided);
+}
+
 WW3DErrorType MeshClass::Load_W3D(ChunkLoadClass & cload)
 {
 	Vector3 boxmin,boxmax;
