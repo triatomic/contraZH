@@ -120,7 +120,7 @@ struct PathPointInfo
 extern Bool outOfWeaponRangeObject( State *thisState, void* userData );
 extern Bool outOfWeaponRangePosition( State *thisState, void* userData );
 extern Bool wantToSquishTarget( State *thisState, void* userData );
-extern Bool isAttackViewBlockedToPosition( const Object *obj, const Coord3D *pos );
+extern Bool isAttackViewBlockedToPosition( const Object *obj, const Coord3D *pos, const Object *victim = nullptr );
 
 //-----------------------------------------------------------------------------------------------------------
 /**

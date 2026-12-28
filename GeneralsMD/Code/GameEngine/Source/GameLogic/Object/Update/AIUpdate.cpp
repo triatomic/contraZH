@@ -6445,6 +6445,12 @@ Object* AIUpdateInterface::getNextMoodTarget( Bool calledByAI, Bool calledDuring
 	if (calledByAI && obj->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN)
 	{
 		flags |= AI::WITHIN_ATTACK_RANGE;
+
+		// an attack move may still drive around the obstacle
+		if (calledDuringIdle && TheGlobalData->m_idleScanNeedsClearView)
+		{
+			flags |= AI::CLEAR_ATTACK_VIEW;
+		}
 	}
 
 	// Instead of shroud affecting the ability to attack, it affects the ability to target.

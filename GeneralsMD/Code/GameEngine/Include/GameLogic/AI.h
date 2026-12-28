@@ -278,7 +278,8 @@ public:
 		ATTACK_BUILDINGS									= 1 << 3,
 		WITHIN_ATTACK_RANGE								= 1 << 4,
 		UNFOGGED													= 1 << 5,
-		IGNORE_ATTACK_PRIORITY_DISTANCE = 1 << 6
+		IGNORE_ATTACK_PRIORITY_DISTANCE = 1 << 6,
+		CLEAR_ATTACK_VIEW									= 1 << 7
 	};
 	Object *findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
 		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, const Vector3 *aimDirection=nullptr, const TurretAI *scanningTurret=nullptr);

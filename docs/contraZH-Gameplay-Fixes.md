@@ -988,6 +988,20 @@ it after losing a target mid-turn.
 Changes the simulation in GO 60 Hz builds; affects replays.
 ([#153](https://github.com/triatomic/contraZH/issues/153))
 
+## Turrets recenter with enemies out of reach
+
+A player's idle unit looked for targets within range of any of its weapons, even one it may not
+choose by itself or one that cannot hit the target. It then kept starting attacks it could not make,
+and its turret never turned back. MARP did this because of its Tomahawk, and Quad Cannons because
+their anti-air guns reach further than their ground guns.
+
+* Only weapons that `AutoChooseSources` allows `FROM_AI` and that can hit the target count now.
+* While a weapon is locked, such as one chosen with a weapon switch button, only that weapon counts.
+* Enemies in range but behind an obstacle still count, unless
+[IdleScanNeedsClearView](contraZH-GameData.md#idlescanneedsclearview) is on.
+
+Changes the simulation and affects replays.
+
 ## Skirmish combat orders
 
 Dedicated interceptors can stay on the airfield until a visible enemy aircraft is airborne.

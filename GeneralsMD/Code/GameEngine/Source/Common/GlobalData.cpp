@@ -313,6 +313,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "QueueReorder",							INI::parseBool,				nullptr,			offsetof( GlobalData, m_queueReorder ) },
 	{ "NoOccupantFriendlyFire",			INI::parseBool,				nullptr,			offsetof( GlobalData, m_noOccupantFriendlyFire ) },
 	{ "OccupantsGrantExperience",		INI::parseBool,				nullptr,			offsetof( GlobalData, m_occupantsGrantExperience ) },
+	{ "IdleScanNeedsClearView",		INI::parseBool,				nullptr,			offsetof( GlobalData, m_idleScanNeedsClearView ) },
 	{ "BatchParticles",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_batchParticles ) },
 	{ "TextureAtlas",						INI::parseBool,				nullptr,			offsetof( GlobalData, m_textureAtlas ) },
 	{ "SkipTranslucencySort",			INI::parseBool,				nullptr,			offsetof( GlobalData, m_skipTranslucencySort ) },
@@ -1083,6 +1084,7 @@ GlobalData::GlobalData()
   m_queueReorder = FALSE;
   m_noOccupantFriendlyFire = FALSE;
   m_occupantsGrantExperience = FALSE;
+  m_idleScanNeedsClearView = FALSE;
   m_batchParticles = FALSE;
   m_textureAtlas = FALSE;
   m_skipTranslucencySort = FALSE;

@@ -1521,9 +1521,9 @@ Bool wantToSquishTarget( State *thisState, void* userData )
 }
 
 /**
- * Return true if an obstacle or the terrain blocks the object's shot at a ground position.
+ * Return true if an obstacle or the terrain blocks the object's shot at a position, or at a victim standing there.
  */
-Bool isAttackViewBlockedToPosition( const Object *obj, const Coord3D *pos )
+Bool isAttackViewBlockedToPosition( const Object *obj, const Coord3D *pos, const Object *victim )
 {
 	const AIUpdateInterface *ai = obj->getAI();
 	Bool onGround = true;
@@ -1548,7 +1548,7 @@ Bool isAttackViewBlockedToPosition( const Object *obj, const Coord3D *pos )
 
 	if (onGround)
 	{
-		return TheAI->pathfinder()->isAttackViewBlockedByObstacle(obj, *obj->getPosition(), nullptr, *pos);
+		return TheAI->pathfinder()->isAttackViewBlockedByObstacle(obj, *obj->getPosition(), victim, *pos);
 	}
 	return false;
 }
