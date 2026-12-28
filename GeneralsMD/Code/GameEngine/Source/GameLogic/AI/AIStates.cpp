@@ -1802,6 +1802,20 @@ StateReturnType AIIdleState::update()
 					// since we just changed the state, it doesn't really matter what we return here.
 					return STATE_CONTINUE;
 				}
+
+				enemy = ai->getNextStanceTarget();
+				if (enemy)
+				{
+					if (ai->getBattleStance() == BattleStance_Aggressive)
+					{
+						ai->aiAttackObject(enemy, NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+					}
+					else
+					{
+						ai->aiGuardRetaliate(enemy, obj->getPosition(), NO_MAX_SHOTS_LIMIT, CMD_FROM_AI);
+					}
+					return STATE_CONTINUE;
+				}
 			}
 		}
 
@@ -3156,7 +3170,7 @@ StateReturnType AIAttackApproachTargetState::onEnter()
 		{
 			if (source->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN)
 			{
-				if (ai->getLastCommandSource() == CMD_FROM_AI && !ai->isAllowedToChase() )
+				if (ai->getLastCommandSource() == CMD_FROM_AI && !ai->isAllowedToChase() && !ai->isChasingByStance(victim))
 				{
 					if (!weapon->isContactWeapon())
 					{
@@ -3246,6 +3260,10 @@ StateReturnType AIAttackApproachTargetState::updateInternal()
 			if (!isTargetingMine)
 				return STATE_FAILURE;
 #endif
+		}
+		if (ai->mustEndStanceChase(victim))
+		{
+			return STATE_FAILURE;
 		}
 		ai->setCurrentVictim(victim);
 		// Attacking an object.
@@ -3535,7 +3553,7 @@ StateReturnType AIAttackPursueTargetState::onEnter()
 	{
 		if (source->getControllingPlayer()->getPlayerType() == PLAYER_HUMAN)
 		{
-			if (ai->getLastCommandSource() == CMD_FROM_AI)
+			if (ai->getLastCommandSource() == CMD_FROM_AI && !ai->isChasingByStance(getMachineGoalObject()))
 			{
 				return STATE_SUCCESS;
 
@@ -3603,6 +3621,10 @@ StateReturnType AIAttackPursueTargetState::updateInternal()
 		if( victim->testStatus( OBJECT_STATUS_STEALTHED ) && !victim->testStatus( OBJECT_STATUS_DETECTED ) && !victim->testStatus( OBJECT_STATUS_DISGUISED ) )
 		{
 			return STATE_FAILURE;	// If obj is stealthed, can no longer pursue.
+		}
+		if (ai->mustEndStanceChase(victim))
+		{
+			return STATE_FAILURE;
 		}
 		ai->setCurrentVictim(victim);
 		// Attacking an object.

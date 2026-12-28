@@ -747,6 +747,38 @@ RadarLayout OptionPreferences::getRadarLayout(void) const
 	return RadarLayout_Default;
 }
 
+static const char *const BattleStanceNames[] = { "Standard", "Aggressive", "Defensive", "StandGround", "NoAttack" };
+static_assert( ARRAY_SIZE(BattleStanceNames) == BattleStance_Count, "BattleStanceNames out of date" );
+
+Bool OptionPreferences::getOrdersPanelOpen(void) const
+{
+	return getBool("OrdersPanelOpen", FALSE);
+}
+
+const char *OptionPreferences::getBattleStanceName(BattleStance stance)
+{
+	return BattleStanceNames[stance];
+}
+
+BattleStance OptionPreferences::getDefaultBattleStance(void) const
+{
+	OptionPreferences::const_iterator it = find("DefaultStance");
+	if (it == end())
+	{
+		return BattleStance_Default;
+	}
+
+	for (Int i = 0; i < BattleStance_Count; ++i)
+	{
+		if (stricmp(it->second.str(), BattleStanceNames[i]) == 0)
+		{
+			return (BattleStance)i;
+		}
+	}
+
+	return BattleStance_Default;
+}
+
 // TheSuperHackers @feature Options.ini: EasyMilitaryDrag = Yes leaves builders out of a drag
 // selection, so boxing over a base picks up the army without dragging them along. Covers
 // KINDOF_DOZER and KINDOF_IGNORES_SELECT_ALL, the same kinds Select All already disqualifies.

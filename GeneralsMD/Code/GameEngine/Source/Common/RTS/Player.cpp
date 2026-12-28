@@ -543,6 +543,7 @@ void Player::init(const PlayerTemplate* pt)
 	//Always off at the beginning of a game! Only GameLogic::update has
 	//the power to turn it on. Don't want to cause desyncs!
 	m_logicalRetaliationModeEnabled = FALSE;
+	m_defaultBattleStance = BattleStance_Default;
 }
 
 //=============================================================================
@@ -786,6 +787,11 @@ void Player::update()
 #endif
 					msg->appendBooleanArgument( TheGlobalData->m_clientRetaliationModeEnabled );
 				}
+			}
+			if( getPlayerType() == PLAYER_HUMAN && TheGlobalData->m_defaultBattleStance != getDefaultBattleStance() )
+			{
+				GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_SET_DEFAULT_BATTLE_STANCE );
+				msg->appendIntegerArgument( TheGlobalData->m_defaultBattleStance );
 			}
 		}
 	}

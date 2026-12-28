@@ -30,6 +30,7 @@
 #pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
+#include "Common/MessageStream.h"
 #include "GameClient/GameWindow.h"
 
 // EXTERNALS //////////////////////////////////////////////////////////////////////////////////////
@@ -84,6 +85,7 @@ extern WindowMsgHandledType CampaignChaptersMenuInput( GameWindow *window, Unsig
 extern void HotkeysMenuOpen();
 extern GameWindow *HotkeysMenuOptionsButton();	///< the options menu's Hotkeys button, made beside Shaders when the layout lacks one
 extern UnicodeString HotkeysMenuText( const char *label );	///< a label's text, or the screen's built-in English
+extern UnicodeString HotkeysMenuAddKey( const UnicodeString& text, GameMessage::Type meta, Int *first, Int *count );	///< the text with the command's key in brackets behind its first line, and where that is. Unchanged with a count of 0 when the command has no key
 extern WindowMsgHandledType HotkeysMenuSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 extern WindowMsgHandledType HotkeysMenuInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
 

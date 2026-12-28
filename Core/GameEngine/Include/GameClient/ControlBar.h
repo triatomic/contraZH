@@ -31,6 +31,7 @@
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "Common/AudioEventRTS.h"
+#include "Common/BattleStance.h"
 #include "Common/GameType.h"
 #include "Common/Overridable.h"
 #include "Common/Science.h"
@@ -505,6 +506,7 @@ enum { MAX_SMART_SELECTION_BUTTONS = 16 };	///< TheSuperHackers @feature per typ
 enum { MAX_COMMAND_GROUP_BUTTONS = 10 };		///< TheSuperHackers @feature one cameo per hotkey squad, in a box at the screen's top left corner
 enum { MAX_BUILD_QUEUE_BAR_BUTTONS = 10 };	///< TheSuperHackers @feature one cameo per queued unit type or upgrade, in a box above the radar
 enum { MAX_IDLE_TRACKER_BUTTONS = 4 };			///< TheSuperHackers @feature one cell per kind of idle unit, in a box at the top right
+enum { MAX_ORDERS_PANEL_BUTTONS = 2 };			///< battle stance and reverse move, in a drawer at the command bar's edge
 enum { CAMEO_SCALE_PERCENT = 60 };								///< cameo size as a share of a command button
 enum { COMMAND_GROUP_CAMEO_SCALE_PERCENT = 46 };	///< command group cameo width and box cell size as a share of a command button
 enum { COMMAND_GROUP_FRAME_PERCENT = 50 };				///< the command group box's frame thickness as a share of the housing's
@@ -835,6 +837,13 @@ public:
 	void cycleRadarMode( Int direction );
 	/// screen y of the radar mode button, or bottom when that is higher or no button shows
 	Int getRadarModeButtonTop( Int bottom ) const;
+
+#if RTS_ZEROHOUR
+	void processOrdersPanelClick( GameWindow *button, Bool rightClick );
+	void stepSelectedStance( Bool back, Bool announce );	///< announce names the new stance on screen, for a key pressed with the panel shut
+	void drawOrdersPanel( GameWindow *box );
+	void showOrdersTooltip( GameWindow *button, Int delay ) const;
+#endif
 	/// put the radar at the right of the screen and the selected unit's panel at the left, or back
 	void setHudSidesSwapped( Bool swapped );
 	Bool areHudSidesSwapped() const { return m_hudSidesSwapped; }
@@ -1106,6 +1115,18 @@ protected:
 	void initRadarModeButton();
 	void updateRadarModeButton();
 
+#if RTS_ZEROHOUR
+	void initOrdersPanel();
+	void destroyOrdersPanel();
+	void updateOrdersPanel();
+	void layoutOrdersPanel();
+	void refreshOrdersPanel( const char *army );
+	GameWindow *createOrdersBox( Int slotCount, GameWindow **buttons );
+	BattleStance getSelectedStance( Bool *mixed, ObjectID *leaderID );
+#endif
+	/// screen position of the Pro bar's right edge at the top command row's height, or FALSE without that art
+	Bool getBarRightEdge( ICoord2D *corner ) const;
+
 	const char *getSchemeArmy() const;		///< America, China, GLA or Observer, whose art the active scheme draws
 
 	static const Image* calculateVeterancyOverlayForLevel( VeterancyLevel level );
@@ -1265,6 +1286,19 @@ protected:
 	ICoord2D m_radarModeHome;																	///< the container's place while the control bar is fully up
 	const char *m_radarModeSide;															///< getSchemeArmy of the shown button, null before the first update
 	Int m_radarModeLayout;																		///< RadarLayout the shown button has the picture of
+
+#if RTS_ZEROHOUR
+	GameWindow *m_ordersPanel;																///< top level container of the drawer, created in code
+	GameWindow *m_ordersButtons[ MAX_ORDERS_PANEL_BUTTONS ];
+	GameWindow *m_ordersHandleBox;														///< top level container of the handle, which stays while the drawer is shut
+	GameWindow *m_ordersHandle;
+	Real m_ordersShown;																				///< how far the drawer is out, 0 to 1
+	UnsignedInt m_ordersSlideTime;														///< when m_ordersShown was last moved
+	ObjectID m_ordersStanceLeader;														///< first unit of the selection a stance was just sent for, or INVALID_ID
+	BattleStance m_ordersStanceSent;
+	BattleStance m_ordersStanceShown;
+	UnsignedInt m_ordersStanceTime;
+#endif
 
 	Bool m_hudSidesSwapped;																		///< the radar is at the right and the selected unit's panel at the left
 	Int m_hudCentreLeft;																			///< the bar's middle keeps its place from here to as far from the right edge, 0 when the art is one piece

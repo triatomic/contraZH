@@ -670,10 +670,19 @@ public:
 
 	// TheSuperHackers @feature Hold Fire stance -- suppresses automatic target acquisition,
 	// while still allowing explicitly commanded attacks.
-	Bool isHoldingFire() const { return m_isHoldingFire; }	///< is this object itself holding fire?
+	Bool isHoldingFire() const { return getBattleStance() == BattleStance_NoAttack; }	///< is this object itself holding fire?
 	void setHoldingFire( Bool holding );										///< set the hold fire stance (logic side only!)
 	Bool isFireSuppressedByHoldFire() const;								///< are we, or any container we are inside of, holding fire?
 	Bool isRetaliationAllowed() const;											///< may we return fire when attacked? (only Hold Fire can forbid it)
+
+	BattleStance getBattleStance() const;										///< the ordered stance, or the player's default without one
+	BattleStance getOrderedBattleStance() const { return m_battleStance; }	///< BattleStance_Unset when no stance was ordered
+	Bool canTakeBattleStance() const;												///< a unit the player orders about, never a defense, a missile or the plane of a special power
+	void setBattleStance( BattleStance stance );						///< logic side only!
+	Object *getNextStanceTarget();													///< the enemy out of weapon range that an idle unit's stance sends it to
+	Bool canChaseByStance( const Object *victim ) const;		///< does the Aggressive stance let us go after this victim?
+	Bool isChasingByStance( const Object *victim ) const;		///< same, and are we on an attack we picked ourselves?
+	Bool mustEndStanceChase( const Object *victim ) const;	///< has the victim of our own attack got away?
 
 	// Common AI "status" effects -------------------------------------------------------------------
 	Bool hasNationalism() const;
@@ -952,8 +961,10 @@ private:
 	// AI -------------------------------------------------------------------------------------------
 	AttitudeType	m_attitude;
 	UnsignedInt		m_nextMoodCheckTime;
-	// TheSuperHackers @feature Hold Fire stance. True when this object will not auto-acquire targets.
-	Bool					m_isHoldingFire;
+	BattleStance	m_battleStance;							///< the ordered stance. BattleStance_NoAttack is TheSuperHackers' Hold Fire
+	UnsignedInt		m_nextStanceScanTime;				///< Not saved, a loaded unit scans at once.
+	Bool canLeavePostByStance() const;
+	Real getStanceRange() const;
 	WeaponSlotType	m_queuedShotsSlot;
 	Int						m_queuedShotsLeft;
 	Coord3D				m_queuedShotsPos;

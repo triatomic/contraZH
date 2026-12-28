@@ -152,6 +152,8 @@ static const Int HOUSING_LEFT = 505;
 static const Int HOUSING_RIGHT = 1413;
 // the bar's top stone line, which the housing's sides and panel run down to
 static const Int BAR_STONE_TOP = 334;
+// the top of the first command row
+static const Int COMMAND_ROW_TOP = 356;
 // the money tab, the only art above the bar's top edge
 static const Int MONEY_TAB_LEFT = 862;
 static const Int MONEY_TAB_TOP = 302;
@@ -428,6 +430,21 @@ Bool ControlBar::getCameoFrameInset( ICoord2D *inset, Int framePercent ) const
 	const Coord2D frameScale = getFrameScale( scale, framePercent );
 	inset->x = scaleArt( FRAME_THICKNESS_X, frameScale.x ) + scaleArt( FRAME_PADDING, scale.x );
 	inset->y = scaleArt( FRAME_THICKNESS_Y, frameScale.y ) + scaleArt( FRAME_PADDING, scale.y );
+	return TRUE;
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool ControlBar::getBarRightEdge( ICoord2D *corner ) const
+{
+	GameWindow *commandWindow = m_contextParent[ CP_COMMAND ] ? m_contextParent[ CP_COMMAND ] : m_contextParent[ CP_MASTER ];
+	Coord2D scale;
+	if( commandWindow == nullptr || findFramePart( &scale ) == nullptr )
+	{
+		return FALSE;
+	}
+	commandWindow->winGetScreenPosition( &corner->x, &corner->y );
+	corner->x += scaleArt( HOUSING_RIGHT - BAR_LEFT, scale.x );
+	corner->y += scaleArt( COMMAND_ROW_TOP - BAR_TOP, scale.y );
 	return TRUE;
 }
 
@@ -718,6 +735,9 @@ void ControlBar::initSmartSelectionBar( const ICoord2D &commandButtonSize )
 	initCommandGroupBar( commandButtonSize );
 	initBuildQueueBar();
 	initIdleTracker();
+#if RTS_ZEROHOUR
+	initOrdersPanel();
+#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -736,6 +756,9 @@ void ControlBar::destroySmartSelectionBar()
 	destroyCommandGroupBar();
 	destroyBuildQueueBar();
 	destroyIdleTracker();
+#if RTS_ZEROHOUR
+	destroyOrdersPanel();
+#endif
 	if( m_cameoRowBlocker )
 	{
 		TheWindowManager->winDestroy( m_cameoRowBlocker );

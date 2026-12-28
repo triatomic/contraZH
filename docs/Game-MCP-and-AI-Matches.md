@@ -40,7 +40,7 @@ generalszh.exe -mcp -mcpGame "Tournament Desert" -mcpPlayers FactionAmerica,Fact
 | Game | `game.status`, `game.pause`, `game.resume`, `game.step`, `game.set_speed`, `game.messages`, `game.save`, `game.load`, `game.quit` |
 | Objects | `objects.list`, `objects.get`, `objects.templates`, `objects.spawn`, `objects.destroy`, `objects.set` |
 | Players | `players.list`, `players.get`, `players.set` |
-| Orders | `orders.move`, `orders.attack`, `orders.stop`, `orders.guard`, `orders.sell`, `orders.build`, `orders.produce`, `orders.upgrade`, `orders.special_power`, `orders.purchase_science` |
+| Orders | `orders.move`, `orders.attack`, `orders.stop`, `orders.guard`, `orders.stance`, `orders.sell`, `orders.build`, `orders.produce`, `orders.upgrade`, `orders.special_power`, `orders.purchase_science` |
 | Scripts | `scripts.run`, `scripts.set_active`, `scripts.flags`, `scripts.counters` |
 | View | `view.camera`, `view.screenshot` |
 

@@ -36,6 +36,9 @@ End
 Per-object parameter:
 * `HoldFireAllowsRetaliation = Yes` - (Default. `No` stops the unit returning fire even when attacked.)
 
+It is the No attack [battle stance](contraZH-Options.md#battle-stances), so either one shows and
+changes the other.
+
 Note: garrisoned buildings cannot hold fire (most have no AI module). Infantry inside a *unit* are
 covered.
 

@@ -34,6 +34,7 @@
 #include "WW3D2/texturefilter.h"
 
 #include "Common/UserPreferences.h"
+#include "Common/BattleStance.h"
 #include "GameClient/Color.h"
 
 typedef UnsignedInt CursorCaptureMode;
@@ -278,6 +279,10 @@ public:
 	RadarBlipSize getRadarBlipSize() const;
 	RadarLayout getRadarLayout() const;
 	static const char *getRadarLayoutName(RadarLayout layout);	///< the RadarLayout value in Options.ini
+	// Options.ini: DefaultStance = Standard | Aggressive | Defensive | StandGround | NoAttack
+	BattleStance getDefaultBattleStance() const;
+	Bool getOrdersPanelOpen() const;	///< OrdersPanelOpen, which the panel's handle writes
+	static const char *getBattleStanceName(BattleStance stance);	///< the DefaultStance value in Options.ini
 	// TheSuperHackers @feature How long a particle name lingers in the debug overlay after its
 	// system is gone, in milliseconds. 0 (and an absent key) keeps the original behaviour, where a
 	// name shows only while its system is alive.

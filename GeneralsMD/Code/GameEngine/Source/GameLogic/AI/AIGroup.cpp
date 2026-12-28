@@ -4227,6 +4227,18 @@ void AIGroup::groupToggleHoldFire(Bool isWaypoint, CommandSourceType cmdSource )
 
 }
 
+void AIGroup::groupSetBattleStance( BattleStance stance )
+{
+	for( std::list<Object *>::iterator i = m_memberList.begin(); i != m_memberList.end(); ++i )
+	{
+		AIUpdateInterface *ai = (*i)->getAI();
+		if( ai && ai->canTakeBattleStance() )
+		{
+			ai->setBattleStance( stance );
+		}
+	}
+}
+
 // ------------------------------------------------------------------------------------------------
 /** Start the group firing a weapon, or stop it if any member is already firing that weapon. */
 // ------------------------------------------------------------------------------------------------

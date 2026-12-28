@@ -13,6 +13,7 @@ set(GAMEENGINE_SRC
     Include/Common/AudioRandomValue.h
     Include/Common/AudioRequest.h
     Include/Common/AudioSettings.h
+    Include/Common/BattleStance.h
 #    Include/Common/BattleHonors.h
     Include/Common/BezFwdIterator.h
     Include/Common/BezierSegment.h
@@ -773,6 +774,7 @@ set(GAMEENGINE_SRC
     Source/GameClient/GUI/ControlBar/ControlBarObserver.cpp
     Source/GameClient/GUI/ControlBar/ControlBarOCLTimer.cpp
     Source/GameClient/GUI/ControlBar/ControlBarPrintPositions.cpp
+    Source/GameClient/GUI/ControlBar/ControlBarOrdersPanel.cpp
     Source/GameClient/GUI/ControlBar/ControlBarRadarMode.cpp
     Source/GameClient/GUI/ControlBar/ControlBarResizer.cpp
     Source/GameClient/GUI/ControlBar/ControlBarScheme.cpp

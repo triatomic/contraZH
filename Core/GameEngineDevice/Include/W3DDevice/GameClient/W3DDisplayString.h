@@ -83,6 +83,7 @@ public:
 	virtual void setWordWrapCentered( Bool isCentered ) override; ///< If this is set to true, the text on a new line is centered
 	virtual void setFont( GameFont *font ) override;							///< set a font for display
 	virtual void setUseHotkey( Bool useHotkey, Color hotKeyColor = 0xffffffff ) override;
+	virtual void setHighlight( Int first, Int count, Color color ) override;
 	virtual void setClipRegion( IRegion2D *region ) override;		///< clip text in this region
 
 protected:
@@ -92,6 +93,7 @@ protected:
 	void usingResources( UnsignedInt frame );  /**< call this whenever display
 																						 resources are in use */
 	void computeExtents();  ///< compupte text width and height
+	void buildHighlight();
 
 	Render2DSentenceClass m_textRenderer;  ///< for drawing text
 	Render2DSentenceClass m_textRendererHotKey;  ///< for drawing text
@@ -102,6 +104,12 @@ protected:
 	Bool m_useHotKey;
 	ICoord2D m_hotKeyPos;
 	Color m_hotKeyColor;
+	Render2DSentenceClass *m_highlightRenderer;	///< made for the first highlight, since hardly any string has one
+	Int m_highlightFirst;
+	Int m_highlightCount;
+	Int m_highlightX;				///< where the highlighted characters start in the line
+	Color m_highlightColor;
+	Int m_wordWrap;
 	ICoord2D m_textPos;  ///< current text pos set in text renderer
 	Color m_currTextColor,  ///< current color used in text renderer
 				m_currDropColor;  ///< current color used for shadow in text

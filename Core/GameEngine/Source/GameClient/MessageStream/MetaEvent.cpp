@@ -216,6 +216,7 @@ static const LookupListRec GameMessageMetaTypeNames[] =
 	{ "SPECIAL_POWER_15", GameMessage::MSG_META_SPECIAL_POWER_15 },
 	{ "SPECIAL_POWER_16", GameMessage::MSG_META_SPECIAL_POWER_16 },
 	{ "VOICE_TALK", GameMessage::MSG_META_VOICE_TALK },
+	{ "NEXT_BATTLE_STANCE", GameMessage::MSG_META_NEXT_BATTLE_STANCE },
 #endif
 #if defined(GENONLINE)
 	{ "TOGGLE_NETWORK_STATS",											GameMessage::MSG_META_TOGGLE_NETWORK_STATS },
@@ -1890,6 +1891,23 @@ void MetaMap::generateMetaMap()
 			map->m_transition = DOWN;
 			map->m_modState = NONE;
 			map->m_usableIn = COMMANDUSABLE_EVERYWHERE;
+		}
+	}
+	{
+		// Buttons act on the release of a letter, so Ctrl plus a letter would also press one when Ctrl is let go first.
+		const MetaMapRec *existing = getFirstMetaMapRec();
+		while (existing && existing->m_meta != GameMessage::MSG_META_NEXT_BATTLE_STANCE)
+		{
+			existing = existing->m_next;
+		}
+		if (!existing)
+		{
+			MetaMapRec *map = appendMetaMapRec(GameMessage::MSG_META_NEXT_BATTLE_STANCE);
+			map->m_category = CATEGORY_CONTROL;
+			map->m_key = MK_SPACE;
+			map->m_transition = DOWN;
+			map->m_modState = CTRL;
+			map->m_usableIn = COMMANDUSABLE_GAME;
 		}
 	}
 #endif

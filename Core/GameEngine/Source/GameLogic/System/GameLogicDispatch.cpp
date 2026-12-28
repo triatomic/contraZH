@@ -976,6 +976,24 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			}
 			break;
 		}
+		case GameMessage::MSG_SET_BATTLE_STANCE:
+		{
+			const Int stance = msg->getArgument( 0 )->integer;
+			if( currentlySelectedGroup && stance >= BattleStance_Unset && stance < BattleStance_Count )
+			{
+				currentlySelectedGroup->groupSetBattleStance( (BattleStance)stance );
+			}
+			break;
+		}
+		case GameMessage::MSG_SET_DEFAULT_BATTLE_STANCE:
+		{
+			const Int stance = msg->getArgument( 0 )->integer;
+			if( stance >= BattleStance_Standard && stance < BattleStance_Count )
+			{
+				getMessagePlayer( msg )->setDefaultBattleStance( (BattleStance)stance );
+			}
+			break;
+		}
 		case GameMessage::MSG_DO_MOVETO_FACING:
 		{
 			// drag-to-face: line formation (rows deep) across the dragged direction, facing it on arrival

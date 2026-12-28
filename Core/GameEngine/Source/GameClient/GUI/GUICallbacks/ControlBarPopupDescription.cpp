@@ -289,6 +289,8 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
 	Bool fireScienceButton = false;
 	UnsignedInt costToBuild = 0;
 	Bool isUseSpecialpowerButtonWithCost = false;
+	// the characters of the name that spell its key
+	Int keyFirst = 0, keyCount = 0;
 
 
 
@@ -473,6 +475,13 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
 				}
 			}
 		}
+
+#if RTS_ZEROHOUR
+		if( commandButton->getName().compareNoCase( "NonCommand_IdleWorker" ) == 0 )
+		{
+			name = HotkeysMenuAddKey( name, GameMessage::MSG_META_SELECT_NEXT_IDLE_WORKER, &keyFirst, &keyCount );
+		}
+#endif
 
 		if( thingTemplate && commandButton->getCommandType() != GUI_COMMAND_PURCHASE_SCIENCE )
 		{
@@ -696,6 +705,7 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
 	if(win)
 	{
 		GadgetStaticTextSetText(win, name);
+		( (TextData *)win->winGetUserData() )->text->setHighlight( keyFirst, keyCount, TheGlobalData->m_hotKeyTextColor );
 	}
 
 	win = TheWindowManager->winGetWindowFromId(m_buildToolTipLayout->getFirstWindow(), TheNameKeyGenerator->nameToKey("ControlBarPopupDescription.wnd:StaticTextCost"));

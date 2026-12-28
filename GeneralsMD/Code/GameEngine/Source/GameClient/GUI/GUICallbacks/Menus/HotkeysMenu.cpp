@@ -242,6 +242,7 @@ const BuiltInText BUILT_IN_TEXT[] =
 	{ "GUI:HotkeysCommandTAKE_SCREENSHOT_PNG", L"Screenshot as PNG" },
 	{ "GUI:HotkeysCommandSPECIAL_POWER", L"Special power %d" },
 	{ "GUI:HotkeysCommandVOICE_TALK", L"Voice chat (hold)" },
+	{ "GUI:HotkeysCommandNEXT_BATTLE_STANCE", L"Next stance" },
 #if defined(GENONLINE)
 	{ "GUI:HotkeysCategoryGO", L"GO" },
 	{ "GUI:HotkeysTabGO", L"GO" },
@@ -2616,6 +2617,45 @@ UnicodeString HotkeysMenuText( const char *label )
 		{
 			return UnicodeString( BUILT_IN_TEXT[i].text );
 		}
+	}
+	return text;
+}
+
+//-------------------------------------------------------------------------------------------------
+UnicodeString HotkeysMenuAddKey( const UnicodeString& text, GameMessage::Type meta, Int *first, Int *count )
+{
+	*first = 0;
+	*count = 0;
+	for( const MetaMapRec *rec = TheMetaMap ? TheMetaMap->getFirstMetaMapRec() : nullptr; rec; rec = rec->m_next )
+	{
+		if( rec->m_meta != meta )
+		{
+			continue;
+		}
+		Binding binding;
+		binding.key = rec->m_key;
+		binding.transition = rec->m_transition;
+		binding.modState = rec->m_modState;
+		binding.usableIn = rec->m_usableIn;
+		if( !isBound( binding ) )
+		{
+			continue;
+		}
+
+		const WideChar *whole = text.str();
+		const WideChar *lineEnd = wcschr( whole, L'\n' );
+		UnicodeString line = text;
+		if( lineEnd )
+		{
+			line.truncateTo( (Int)( lineEnd - whole ) );
+		}
+		// the brackets keep the text's color, as around the letter of a command button
+		const UnicodeString key = chordText( binding );
+		*first = line.getLength() + 2;
+		*count = key.getLength();
+		UnicodeString keyed;
+		keyed.format( L"%ls (%ls)%ls", line.str(), key.str(), lineEnd ? lineEnd : L"" );
+		return keyed;
 	}
 	return text;
 }

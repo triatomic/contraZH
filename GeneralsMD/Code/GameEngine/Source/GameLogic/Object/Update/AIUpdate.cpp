@@ -69,8 +69,10 @@
 #include "GameLogic/Module/PhysicsUpdate.h"
 #include "GameLogic/Module/ProneUpdate.h"
 #include "GameLogic/Module/DeliverPayloadAIUpdate.h"
+#include "GameLogic/Module/DeployStyleAIUpdate.h"
 #include "GameLogic/Module/HackInternetAIUpdate.h"
 #include "GameLogic/Module/HordeUpdate.h"
+#include "GameLogic/Module/JetAIUpdate.h"
 #include "GameLogic/Module/RadiusDecalUpdate.h"
 #include "GameLogic/Module/StealthUpdate.h"
 #include "GameLogic/ArmorSet.h"
@@ -401,7 +403,8 @@ AIUpdateInterface::AIUpdateInterface( Thing *thing, const ModuleData* moduleData
 	m_attitude = ATTITUDE_NORMAL;
 	m_nextMoodCheckTime = 0;
 	// TheSuperHackers @feature Hold Fire always starts off.
-	m_isHoldingFire = FALSE;
+	m_battleStance = BattleStance_Unset;
+	m_nextStanceScanTime = 0;
 	m_queuedShotsSlot = PRIMARY_WEAPON;
 	m_queuedShotsLeft = 0;
 	m_queuedShotsPos.zero();
@@ -5582,16 +5585,225 @@ AttitudeType AIUpdateInterface::getAttitude() const
  */
 void AIUpdateInterface::setHoldingFire( Bool holding )
 {
-	if( m_isHoldingFire == holding )
+	if( isHoldingFire() == holding )
 		return;
 
-	m_isHoldingFire = holding;
+	if( holding )
+	{
+		setBattleStance( BattleStance_NoAttack );
+		return;
+	}
 
-	// When we stop holding fire, look for targets right away rather than waiting out a stale
-	// mood timer. This also staggers the re-check, so releasing a large group does not make
-	// every unit in it scan on the very same frame.
-	if( !holding )
+	// A player whose default is No Attack still gets a unit that fires.
+	const Player *player = getObject()->getControllingPlayer();
+	const Bool defaultHolds = player && player->getDefaultBattleStance() == BattleStance_NoAttack;
+	setBattleStance( defaultHolds ? BattleStance_Standard : BattleStance_Unset );
+}
+
+//-------------------------------------------------------------------------------------------------
+BattleStance AIUpdateInterface::getBattleStance() const
+{
+	if( m_battleStance != BattleStance_Unset )
+	{
+		return m_battleStance;
+	}
+
+	const Player *player = getObject()->getControllingPlayer();
+	if( player == nullptr || player->getDefaultBattleStance() == BattleStance_Standard || !canTakeBattleStance() )
+	{
+		return BattleStance_Standard;
+	}
+	return player->getDefaultBattleStance();
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::canTakeBattleStance() const
+{
+	const Object *obj = getObject();
+	if( !obj->isKindOf( KINDOF_SELECTABLE ) || obj->isKindOf( KINDOF_IMMOBILE ) || obj->isKindOf( KINDOF_PROJECTILE ) ||
+			obj->isKindOf( KINDOF_IGNORED_IN_GUI ) || obj->isKindOf( KINDOF_DRONE ) )
+	{
+		return FALSE;
+	}
+	// a transport without a weapon still holds the fire of its passengers
+	return obj->hasAnyWeapon() || obj->getContain() != nullptr;
+}
+
+//-------------------------------------------------------------------------------------------------
+void AIUpdateInterface::setBattleStance( BattleStance stance )
+{
+	if( m_battleStance == stance )
+	{
+		return;
+	}
+
+	m_battleStance = stance;
+	m_nextStanceScanTime = 0;
+
+	const BattleStance current = getBattleStance();
+	if( current == BattleStance_StandGround || current == BattleStance_NoAttack )
+	{
+		// Drop an attack the unit picked itself, but never one it was ordered to make.
+		const StateID state = getStateMachine()->getCurrentStateID();
+		if( getLastCommandSource() == CMD_FROM_AI && (state == AI_ATTACK_OBJECT || state == AI_GUARD_RETALIATE) )
+		{
+			aiIdle( CMD_FROM_AI );
+		}
+	}
+
+	// Look for targets right away rather than waiting out a stale mood timer. The random offset
+	// keeps a large group from scanning on one frame.
+	if( current != BattleStance_NoAttack )
+	{
 		wakeUpAndAttemptToTarget();
+	}
+}
+
+//-------------------------------------------------------------------------------------------------
+/** May the unit's stance move it at all? The caller checks which stance it is. */
+//-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::canLeavePostByStance() const
+{
+	const Object *obj = getObject();
+	const Player *player = obj->getControllingPlayer();
+	if( player == nullptr || player->getPlayerType() != PLAYER_HUMAN )
+	{
+		return FALSE;
+	}
+
+	if( !canAutoAcquire() || !obj->isMobile() || obj->getContainedBy() || obj->isKindOf( KINDOF_IMMOBILE ) ||
+			obj->isKindOf( KINDOF_IGNORED_IN_GUI ) || (obj->isKindOf( KINDOF_DRONE ) && !obj->isKindOf( KINDOF_CAN_RETALIATE )) )
+	{
+		return FALSE;
+	}
+
+	// These units stay put unless the player picks the stance for them.
+	if( m_battleStance == BattleStance_Unset && obj->isKindOf( KINDOF_CANNOT_RETALIATE ) )
+	{
+		return FALSE;
+	}
+
+	const JetAIUpdate *jet = getJetAIUpdate();
+	if( jet && jet->friend_needsRunway() )
+	{
+		return FALSE;
+	}
+
+	const DeployStyleAIUpdate *deploy = getDeployStyleAIUpdate();
+	return deploy == nullptr || !deploy->isManuallyDeployed();
+}
+
+//-------------------------------------------------------------------------------------------------
+/** The guard ranges of AIData.ini, so a defensive unit covers the area it would cover on guard. */
+//-------------------------------------------------------------------------------------------------
+Real AIUpdateInterface::getStanceRange() const
+{
+	if( getBattleStance() == BattleStance_Defensive )
+	{
+		return AIGuardRetaliateMachine::getStdGuardRange( getObject() );
+	}
+	return TheAI->getAdjustedVisionRangeForObject( getObject(), AI_VISIONFACTOR_OWNERTYPE | AI_VISIONFACTOR_MOOD );
+}
+
+//-------------------------------------------------------------------------------------------------
+class PartitionFilterRejectAirborne : public PartitionFilter
+{
+public:
+	virtual Bool allow( Object *other ) override { return !other->isAirborneTarget(); }
+#if defined(RTS_DEBUG)
+	virtual const char *debugGetName() override { return "PartitionFilterRejectAirborne"; }
+#endif
+};
+
+//-------------------------------------------------------------------------------------------------
+Object *AIUpdateInterface::getNextStanceTarget()
+{
+	const BattleStance stance = getBattleStance();
+	if( stance != BattleStance_Aggressive && stance != BattleStance_Defensive )
+	{
+		return nullptr;
+	}
+
+	const UnsignedInt now = TheGameLogic->getFrame();
+	if( now < m_nextStanceScanTime )
+	{
+		return nullptr;
+	}
+	m_nextStanceScanTime = now + LOGICFRAMES_PER_SECOND;
+
+	Object *obj = getObject();
+	if( !isIdle() || !canLeavePostByStance() || obj->testStatus( OBJECT_STATUS_IS_USING_ABILITY ) )
+	{
+		return nullptr;
+	}
+
+	if( obj->testStatus( OBJECT_STATUS_STEALTHED ) && !canAutoAcquireWhileStealthed() )
+	{
+		return nullptr;
+	}
+
+	// A turret that is busy already has an enemy in range.
+	for( Int i = 0; i < MAX_TURRETS; ++i )
+	{
+		if( m_turretAI[ i ] && getTurretTargetObject( (WhichTurretType)i, FALSE ) )
+		{
+			return nullptr;
+		}
+	}
+
+	UnsignedInt flags = AI::CAN_ATTACK | AI::UNFOGGED;
+	if( TheAI->getAiData()->m_attackIgnoreInsignificantBuildings )
+	{
+		flags |= AI::IGNORE_INSIGNIFICANT_BUILDINGS;
+	}
+	if( getAIUpdateModuleData()->m_autoAcquireEnemiesWhenIdle & AAS_Idle_Attack_Buildings )
+	{
+		flags |= AI::ATTACK_BUILDINGS;
+	}
+
+	PartitionFilterRejectAirborne notAirborne;
+	return TheAI->findClosestEnemy( obj, getStanceRange(), flags, getAttackInfo(), &notAirborne );
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::canChaseByStance( const Object *victim ) const
+{
+	if( victim == nullptr || getBattleStance() != BattleStance_Aggressive || !canLeavePostByStance() || victim->isAirborneTarget() )
+	{
+		return FALSE;
+	}
+
+	const Object *obj = getObject();
+	if( victim->getShroudedStatus( obj->getControllingPlayer()->getPlayerIndex() ) != OBJECTSHROUD_CLEAR )
+	{
+		return FALSE;
+	}
+
+	return ThePartitionManager->getDistanceSquared( obj, victim, FROM_BOUNDINGSPHERE_2D ) <= sqr( getStanceRange() );
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::isChasingByStance( const Object *victim ) const
+{
+	return m_lastCommandSource == CMD_FROM_AI && getStateMachine()->getCurrentStateID() == AI_ATTACK_OBJECT && canChaseByStance( victim );
+}
+
+//-------------------------------------------------------------------------------------------------
+Bool AIUpdateInterface::mustEndStanceChase( const Object *victim ) const
+{
+	if( m_lastCommandSource != CMD_FROM_AI || getStateMachine()->getCurrentStateID() != AI_ATTACK_OBJECT || m_allowedToChase )
+	{
+		return FALSE;
+	}
+
+	const Object *obj = getObject();
+	const Weapon *weapon = obj->getCurrentWeapon();
+	if( obj->getControllingPlayer()->getPlayerType() != PLAYER_HUMAN || (weapon && weapon->isContactWeapon()) )
+	{
+		return FALSE;
+	}
+
+	return !canChaseByStance( victim );
 }
 
 /**
@@ -5601,7 +5813,7 @@ void AIUpdateInterface::setHoldingFire( Bool holding )
  */
 Bool AIUpdateInterface::isFireSuppressedByHoldFire( void ) const
 {
-	if( m_isHoldingFire )
+	if( isHoldingFire() )
 		return TRUE;
 
 	// Walk up the containment chain. Containers with no AI (eg. garrisonable buildings)
@@ -6753,6 +6965,7 @@ void AIUpdateInterface::crc( Xfer *x )
 	* 10: Added the order held while jammed
 	* 11: Added the attack placement (OCL Attack through SPECIAL_POWER_CONSTRUCT)
 	* 100: Added formation state after this fork's version 12 fields
+	* 104: Added m_battleStance, written for every ordered stance
 	*/
 // ------------------------------------------------------------------------------------------------
 void AIUpdateInterface::xfer( Xfer *xfer )
@@ -6763,7 +6976,7 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 #else
 	const XferVersion baseVersion = 12;
 #endif
-	const XferVersion currentVersion = 103;
+	const XferVersion currentVersion = 104;
 	const Bool isInFormationMove = m_exactFormationMove || m_faceOnArrival || m_facingAroundCenter || m_hasFormationSlot
 		|| m_formationSpeed > 0.0f;
   XferVersion version = m_localAttackAreaRetargeting ? 101 : (isInFormationMove ? 100 : baseVersion);
@@ -6773,7 +6986,11 @@ void AIUpdateInterface::xfer( Xfer *xfer )
   }
   if (m_jammedOrderPlayer >= 0 && m_jammedOrder.isContainerFireOrderSuppressed())
   {
-    version = currentVersion;
+    version = 103;
+  }
+  if (m_battleStance != BattleStance_Unset)
+  {
+    version = 104;
   }
   xfer->xferVersion( &version, currentVersion );
 
@@ -7006,7 +7223,14 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 
 	// TheSuperHackers @feature Hold Fire stance. Must stay at the end so older saves still load.
 	if (version >= 7)
-		xfer->xferBool(&m_isHoldingFire);
+	{
+		Bool isHoldingFire = m_battleStance == BattleStance_NoAttack;
+		xfer->xferBool(&isHoldingFire);
+		if (xfer->getXferMode() == XFER_LOAD)
+		{
+			m_battleStance = isHoldingFire ? BattleStance_NoAttack : BattleStance_Unset;
+		}
+	}
 
 	// OCL Attack FireRegardlessOfOrders. Must stay at the end so older saves still load.
 	if (version >= 8)
@@ -7090,6 +7314,11 @@ void AIUpdateInterface::xfer( Xfer *xfer )
 	else if (xfer->getXferMode() == XFER_LOAD)
 	{
 		m_upgradedLocomotorSet = LOCOMOTORSET_NORMAL_UPGRADED;
+	}
+
+	if (version >= 104)
+	{
+		xfer->xferUser(&m_battleStance, sizeof(m_battleStance));
 	}
 
 }
