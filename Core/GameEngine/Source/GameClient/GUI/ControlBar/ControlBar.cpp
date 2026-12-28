@@ -1184,6 +1184,21 @@ ControlBar::ControlBar()
 	m_radarModeHome.y = 0;
 	m_radarModeSide = nullptr;
 	m_radarModeLayout = -1;
+#if RTS_ZEROHOUR
+	m_ordersPanel = nullptr;
+	for( i = 0; i < MAX_ORDERS_PANEL_BUTTONS; i++ )
+	{
+		m_ordersButtons[i] = nullptr;
+	}
+	m_ordersHandleBox = nullptr;
+	m_ordersHandle = nullptr;
+	m_ordersShown = 0.0f;
+	m_ordersSlideTime = 0;
+	m_ordersStanceLeader = INVALID_ID;
+	m_ordersStanceSent = BattleStance_Unset;
+	m_ordersStanceShown = BattleStance_Standard;
+	m_ordersStanceTime = 0;
+#endif
 	m_hudSidesSwapped = FALSE;
 	m_hudCentreLeft = 0;
 	m_scienceLayout = nullptr;
@@ -1804,6 +1819,9 @@ void ControlBar::update()
 		}
 
 	updateRadarModeButton();
+#if RTS_ZEROHOUR
+	updateOrdersPanel();
+#endif
 
 	if(m_animateWindowManagerForGenShortcuts)
 		m_animateWindowManagerForGenShortcuts->update();

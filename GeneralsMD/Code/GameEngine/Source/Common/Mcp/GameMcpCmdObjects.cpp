@@ -29,6 +29,7 @@
 
 #include "Common/KindOf.h"
 #include "Common/NameKeyGenerator.h"
+#include "Common/OptionPreferences.h"
 #include "Common/Player.h"
 #include "Common/Team.h"
 #include "Common/ThingFactory.h"
@@ -132,6 +133,7 @@ McpJson describeAI(const Object *object)
 	result.set("state_type", (int)ai->getAIStateType());
 	result.set("idle", ai->isIdle() != FALSE).set("moving", ai->isMoving() != FALSE).set("attacking", ai->isAttacking() != FALSE);
 	result.set("last_command_source", (int)ai->getLastCommandSource());
+	result.set("stance", OptionPreferences::getBattleStanceName(ai->getBattleStance()));
 	result.set("speed", ai->getCurLocomotorSpeed());
 	AIUpdateInterface *mutableAI = const_cast<AIUpdateInterface *>(ai);
 	const Object *goal = mutableAI->getGoalObject();

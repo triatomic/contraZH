@@ -538,6 +538,7 @@ public:
 		MSG_META_SPECIAL_POWER_15,
 		MSG_META_SPECIAL_POWER_16,
 		MSG_META_VOICE_TALK,												///< held to talk in voice chat, VoiceChat reads the key state
+		MSG_META_NEXT_BATTLE_STANCE,								///< step the selected units to their next stance
 #endif
 
 #if defined(GENONLINE)
@@ -736,6 +737,8 @@ public:
 		MSG_DO_MOVETO_FACING,											///< location, angle, rows, formation style
 		MSG_SET_AUTO_QUEUE_UNIT,										///< (producer objectID, thingTemplate ID or 0 for none) the producer builds this unit whenever its queue is empty
 		MSG_TOGGLE_SELF_DESTRUCT,										///< Toggle the health drain of the selected group's SelfDestructBehavior modules
+		MSG_SET_BATTLE_STANCE,											///< (BattleStance) the selected group takes this stance, BattleStance_Unset returns it to the default
+		MSG_SET_DEFAULT_BATTLE_STANCE,							///< (BattleStance) the stance of the sender's units that were never given one
 #endif
 #if defined(GENONLINE)
 		MSG_PING_LOCATION,													///< (location, UiPingType) place a map ping visible to allies and observers

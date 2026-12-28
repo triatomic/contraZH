@@ -353,6 +353,55 @@ Notes:
 * **Hand edits during a session are overwritten.** SAVE writes the screen's keys, which were read
   when the game started; edit `Hotkeys.ini` by hand only while the game is closed.
 
+## Battle stances
+
+A stance tells an idle unit what to do about the enemies around it. A direct order always comes
+first, and a unit takes up its stance again once it is idle.
+
+| Stance | Idle unit |
+|---|---|
+| Standard | Shoots what comes in range. Answers attacks if Retaliation is on. The game's own behavior |
+| Aggressive | Goes after any enemy it can see nearby, gives up when the enemy gets away, and stays where the fight ended |
+| Defensive | Fights enemies around its position and returns to it |
+| Stand ground | Shoots what comes in range and never moves |
+| No attack | Only fires on an attack order, like the [HOLD_FIRE](contraZH-CommandButtons.md#hold_fire) button |
+
+* `DefaultStance = Standard` - (`Standard` | `Aggressive` | `Defensive` | `StandGround` | `NoAttack`.
+The stance of your units that were never given one, also the Default stance dropdown on the Controls
+page. It applies within a second, also during a match. Base defenses keep Standard.)
+
+Notes:
+* On No attack a unit does not fire on attack move or guard either, only on an order to attack a target.
+* A captured unit takes its new owner's default stance.
+* An angry mob and the troops of an assault transport follow the stance of the mob or the transport.
+* Aggressive reaches as far as `GuardOuterModifierHuman` and Defensive as far as
+`GuardInnerModifierHuman` of `AIData.ini` allow a guarding unit.
+* No stance sends a unit after aircraft, though it still shoots them in range.
+* Jets that need a runway and manually deployed units never leave their place on their own. Units with
+`CANNOT_RETALIATE` do so only when the stance was picked for them, not by default.
+* A unit whose `AutoAcquireEnemiesWhenIdle` is off picks no targets in any stance.
+* Stances work in LAN and Generals Online matches and are kept in saves.
+
+### Orders panel
+
+A drawer at the right edge of the command bar, as tall as the bar. The slim handle beside it opens and
+closes it, and `OrdersPanelOpen` remembers which. In the Classic interface style it is a small one on
+top of the bar.
+
+* **Stance** shows the stance of the selected units. Click for the next stance, right click for the one
+before. A `+` marks a selection with different stances, and a click gives all of them one stance.
+* **Reverse move** arms a [reverse move](#reverse-move-hotkey) for the next click on the ground.
+
+Ctrl+Space steps the selected units to their next stance without the panel, and the new stance shows on
+screen. `NEXT_BATTLE_STANCE` in CommandMap.ini or the [Hotkeys screen](#hotkeys-screen) rebinds it.
+The tooltips of the stance, reverse move and idle worker buttons name the key each one is set to, in
+the `HotKeyTextColor` of `GameData.ini`.
+
+The pictures are mapped images named `OrdersPanel<America|China|GLA><picture>`, with an `H` at the end
+for the mouse-over one and a `D` for the disabled one of a button. The pictures are `Standard`, `Aggressive`, `Defensive`, `StandGround`,
+`NoAttack`, `ReverseMove`, `Open` and `Close` for the handle, and `OpenShort` and `CloseShort` for the
+one on the Classic bar. Without them there is no panel.
+
 ## Reverse move hotkey
 
 Caps Lock arms a reverse move for the whole selection; the next terrain click drives there in

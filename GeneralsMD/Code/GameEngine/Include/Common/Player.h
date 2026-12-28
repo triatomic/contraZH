@@ -44,6 +44,7 @@
 
 #pragma once
 
+#include "Common/BattleStance.h"
 #include "Common/AcademyStats.h"
 #include "Common/Debug.h"
 #include "Common/Energy.h"
@@ -753,6 +754,10 @@ public:
 	Bool isLogicalRetaliationModeEnabled() const { return m_logicalRetaliationModeEnabled; }
 	void setLogicalRetaliationModeEnabled( Bool set ) { m_logicalRetaliationModeEnabled = set; }
 
+	/// The stance of units that were never given one. Set by message, like the retaliation mode.
+	BattleStance getDefaultBattleStance() const { return m_defaultBattleStance; }
+	void setDefaultBattleStance( BattleStance stance ) { m_defaultBattleStance = stance; }
+
 private:
 
 	/** give the science. doesn't check prereqs, nor charge to purchase points...
@@ -928,4 +933,5 @@ private:
 
 	Bool									m_isPlayerDead;
 	Bool									m_logicalRetaliationModeEnabled;
+	BattleStance					m_defaultBattleStance;
 };

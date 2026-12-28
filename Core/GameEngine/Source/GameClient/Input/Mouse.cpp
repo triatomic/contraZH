@@ -936,6 +936,13 @@ void Mouse::createStreamMessages()
 }
 
 //-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+void Mouse::setTooltipHighlight( Int first, Int count )
+{
+	m_tooltipDisplayString->setHighlight( first, count, TheGlobalData->m_hotKeyTextColor );
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Set the string to display at the cursor for the tooltip */
 //-------------------------------------------------------------------------------------------------
 void Mouse::setCursorTooltip( UnicodeString tooltip, Int delay, const RGBColor *color, Real width )
@@ -966,6 +973,7 @@ void Mouse::setCursorTooltip( UnicodeString tooltip, Int delay, const RGBColor *
 
 	if (forceRecalc || (!m_isTooltipEmpty && tooltip.compare(m_tooltipDisplayString->getText())))
 	{
+		m_tooltipDisplayString->setHighlight( 0, 0, 0 );
 		m_tooltipDisplayString->setText(tooltip);
 		//DEBUG_LOG(("Tooltip: %ls", tooltip.str()));
 	}

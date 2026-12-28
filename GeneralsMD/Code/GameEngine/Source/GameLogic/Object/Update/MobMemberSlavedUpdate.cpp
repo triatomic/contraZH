@@ -340,6 +340,7 @@ UpdateSleepTime MobMemberSlavedUpdate::update()
 			{
 				if ( primaryVictim ) // I remember the last target
 				{
+					myAI->setLeaderVictimID( primaryVictim->getID() );
 					myAI->aiAttackObject( primaryVictim, 999, CMD_FROM_AI );
 				}
 				else if( ! masterAI->isAttacking())// there Is no previous target and master isn't attacking

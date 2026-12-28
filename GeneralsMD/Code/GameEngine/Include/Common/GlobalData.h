@@ -260,6 +260,8 @@ public:
 	// Holds a RadarBlipSize; stored as Int to avoid pulling OptionPreferences.h in here.
 	Int m_radarBlipSize;
 	Int m_radarLayout;							///< a RadarLayout, only used with m_newRadar
+	Bool m_ordersPanelOpen;					///< the drawer with the stance and reverse move buttons
+	Int m_defaultBattleStance;			///< a BattleStance, Player::update sends it to the logic
 	// TheSuperHackers @feature How long a particle name lingers in the debug name overlay after
 	// its system is gone, in milliseconds. 0 shows names only while the system is alive.
 	Int m_particleNameLingerMS;

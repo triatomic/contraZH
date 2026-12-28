@@ -93,6 +93,7 @@ public:
 	virtual Int getWidth( Int charPos = -1 ) = 0; ///< get text with up to charPos characters, 1- = all characters
 
 	virtual void setUseHotkey( Bool useHotkey, Color hotKeyColor ) = 0;
+	virtual void setHighlight( Int first, Int count, Color color ) = 0;	///< draw these characters of the first line in another color, none with a count of 0
 
 	virtual void setClipRegion( IRegion2D *region );  ///< clip text in this region
 
@@ -144,6 +145,7 @@ public:
 	}
 	virtual Int getWidth( Int charPos = -1 ) override { return 0; }
 	virtual void setUseHotkey( Bool useHotkey, Color hotKeyColor ) override {}
+	virtual void setHighlight( Int first, Int count, Color color ) override {}
 };
 EMPTY_DTOR(DisplayStringDummy)
 

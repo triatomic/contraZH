@@ -28,6 +28,7 @@
 #include "GameMcpCommands.h"
 
 #include "Common/MessageStream.h"
+#include "Common/OptionPreferences.h"
 #include "Common/Player.h"
 #include "Common/Science.h"
 #include "Common/SpecialPower.h"
@@ -253,6 +254,27 @@ McpJson cmdSpecialPower(const McpJson &args)
 	return queued(std::vector<Object *>(1, source));
 }
 
+McpJson cmdStance(const McpJson &args)
+{
+	std::vector<Object *> objects;
+	gameMcpRequireObjects(args, objects);
+	const std::string name = gameMcpArgString(args, "stance");
+	Int stance = BattleStance_Unset;
+	if (stricmp(name.c_str(), "Unset") != 0) {
+		for (stance = 0; stance < BattleStance_Count; ++stance) {
+			if (stricmp(name.c_str(), OptionPreferences::getBattleStanceName((BattleStance)stance)) == 0) {
+				break;
+			}
+		}
+	}
+	if (stance == BattleStance_Count) {
+		gameMcpFail("unknown stance '%s'", name.c_str());
+	}
+	GameMessage *msg = appendOrder(GameMessage::MSG_SET_BATTLE_STANCE, selectObjects(objects));
+	msg->appendIntegerArgument(stance);
+	return queued(objects);
+}
+
 McpJson cmdPurchaseScience(const McpJson &args)
 {
 	Player *player = gameMcpPlayerArg(args, "player");
@@ -274,6 +296,7 @@ void gameMcpRegisterOrderCommands()
 	gameMcpRegisterCommand("orders.attack", cmdAttack, "{ids, target, force?} | {ids, x, y} Attacks an object, or fires at the ground.");
 	gameMcpRegisterCommand("orders.stop", cmdStop, "{ids} Stops units.");
 	gameMcpRegisterCommand("orders.guard", cmdGuard, "{ids, target | x, y, mode=0} Guards an object or position (mode 0 normal, 1 without pursuit, 2 flying units only).");
+	gameMcpRegisterCommand("orders.stance", cmdStance, "{ids, stance} Sets the battle stance of units (Standard, Aggressive, Defensive, StandGround, NoAttack or Unset).");
 	gameMcpRegisterCommand("orders.sell", cmdSell, "{ids} Sells structures.");
 	gameMcpRegisterCommand("orders.build", cmdBuild, "{dozer, template, x, y, angle=0} A dozer or worker builds a structure.");
 	gameMcpRegisterCommand("orders.produce", cmdProduce, "{factory, template, count=1} Queues units in a production building.");

@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include "Common/BattleStance.h"
 #include "Common/Snapshot.h"
 #include "Common/SubsystemInterface.h"
 #include "Common/GameMemory.h"
@@ -1003,6 +1004,7 @@ public:
 	void groupToggleTunnelAutoPop( CommandSourceType cmdSource );
 	// TheSuperHackers @feature Toggle the Hold Fire stance for the whole group.
 	void groupToggleHoldFire(Bool isWaypoint, CommandSourceType cmdSource );
+	void groupSetBattleStance( BattleStance stance );
 	void groupToggleDeploy(Bool isWaypoint, CommandSourceType cmdSource );
 	void groupToggleFireWeapon( WeaponSlotType weaponSlot, Int maxShotsToFire, Bool isWayPoint, CommandSourceType cmdSource );
 #ifdef ALLOW_SURRENDER

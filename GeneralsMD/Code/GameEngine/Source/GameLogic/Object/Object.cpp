@@ -5303,6 +5303,7 @@ void Object::onCapture( Player *oldOwner, Player *newOwner )
 			}
 		}
 #endif
+		getAIUpdateInterface()->setBattleStance( BattleStance_Unset );
 	}
 
 	// this gets the new owner some points

@@ -96,6 +96,12 @@ W3DDisplayString::W3DDisplayString()
 	m_hotKeyPos.x = 0;
 	m_hotKeyPos.y = 0;
 	m_hotKeyColor = GameMakeColor(255,255,255,255);
+	m_highlightRenderer = nullptr;
+	m_highlightFirst = 0;
+	m_highlightCount = 0;
+	m_highlightX = 0;
+	m_highlightColor = 0;
+	m_wordWrap = 0;
 
 }
 
@@ -104,6 +110,7 @@ W3DDisplayString::W3DDisplayString()
 //=============================================================================
 W3DDisplayString::~W3DDisplayString()
 {
+	delete m_highlightRenderer;
 
 }
 
@@ -183,6 +190,7 @@ void W3DDisplayString::draw( Int x, Int y, Color color, Color dropColor, Int xDr
 			m_textRenderer.Build_Sentence( getText().str(), nullptr, nullptr );
 			m_textRendererHotKey.Reset();
 		}
+		buildHighlight();
 		m_fontChanged = FALSE;
 		m_textChanged = FALSE;
 		needNewPolys = TRUE;
@@ -232,6 +240,13 @@ void W3DDisplayString::draw( Int x, Int y, Color color, Color dropColor, Int xDr
 			m_textRendererHotKey.Draw_Sentence( m_hotKeyColor );
 		}
 
+		if( m_highlightRenderer && m_highlightRenderer->Has_Sentence_Data() )
+		{
+			m_highlightRenderer->Reset_Polys();
+			m_highlightRenderer->Set_Location( Vector2( m_textPos.x + m_highlightX, m_textPos.y ) );
+			m_highlightRenderer->Draw_Sentence( m_highlightColor );
+		}
+
 	}
 
 	TheDisplay->flush();
@@ -242,6 +257,11 @@ void W3DDisplayString::draw( Int x, Int y, Color color, Color dropColor, Int xDr
 	}
 
 	m_textRenderer.Render();
+	// over the same characters of the text, which gave them their shadow
+	if( m_highlightRenderer && m_highlightRenderer->Has_Sentence_Data() )
+	{
+		m_highlightRenderer->Render();
+	}
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 01/12/2026 A boxed span gets a one pixel outline with a pixel of room left and right of its glyphs.
 	// The renderer keeps only boxes inside the string's own clip, and the display clip can still hold another cell's region, such as a list box icon column.
@@ -370,6 +390,10 @@ void W3DDisplayString::setClipRegion( IRegion2D *region )
 																								 m_clipRegion.lo.y,
 																								 m_clipRegion.hi.x,
 																								 m_clipRegion.hi.y ) );
+		if( m_highlightRenderer )
+		{
+			m_highlightRenderer->Set_Clipping_Rect( RectClass( m_clipRegion.lo.x, m_clipRegion.lo.y, m_clipRegion.hi.x, m_clipRegion.hi.y ) );
+		}
 	}
 
 }
@@ -415,6 +439,7 @@ void W3DDisplayString::computeExtents()
 //=============================================================================
 void W3DDisplayString::setWordWrap( Int wordWrap )
 {
+	m_wordWrap = wordWrap;
 	// set the Word Wrap
 	if(m_textRenderer.Set_Wrapping_Width(wordWrap))
 		notifyTextChanged();
@@ -430,6 +455,73 @@ void W3DDisplayString::setUseHotkey( Bool useHotkey, Color hotKeyColor )
 	m_hotKeyColor = hotKeyColor;
 	m_textRenderer.Set_Hot_Key_Parse(useHotkey);
 	notifyTextChanged();
+}
+
+// W3DDisplayString::setHighlight =============================================
+//=============================================================================
+void W3DDisplayString::setHighlight( Int first, Int count, Color color )
+{
+	if( m_highlightFirst == first && m_highlightCount == count && m_highlightColor == color )
+	{
+		return;
+	}
+	m_highlightFirst = first;
+	m_highlightCount = count;
+	m_highlightColor = color;
+	notifyTextChanged();
+}
+
+// W3DDisplayString::buildHighlight ===========================================
+//=============================================================================
+void W3DDisplayString::buildHighlight()
+{
+	if( m_highlightRenderer )
+	{
+		m_highlightRenderer->Reset();
+	}
+	FontCharsClass *font = m_textRenderer.Peek_Font();
+	const Int end = m_highlightFirst + m_highlightCount;
+	if( m_highlightCount <= 0 || m_highlightFirst < 0 || end > getTextLength() || font == nullptr )
+	{
+		return;
+	}
+
+	UnicodeString marked;
+	Int width = 0;
+	const WideChar *text = m_textString.str();
+	for( Int i = 0; i < end; ++i )
+	{
+		if( text[ i ] == L'\n' )
+		{
+			return;
+		}
+		if( i == m_highlightFirst )
+		{
+			m_highlightX = width;
+		}
+		if( m_useHotKey && text[ i ] == L'&' )
+		{
+			continue;
+		}
+		if( i >= m_highlightFirst )
+		{
+			marked.concat( text[ i ] );
+		}
+		width += font->Get_Char_Spacing( text[ i ] );
+	}
+	// a line this long wraps, so the characters may be on another one
+	if( m_wordWrap > 0 && width >= m_wordWrap )
+	{
+		return;
+	}
+
+	if( m_highlightRenderer == nullptr )
+	{
+		m_highlightRenderer = NEW Render2DSentenceClass;
+		m_highlightRenderer->Set_Clipping_Rect( RectClass( m_clipRegion.lo.x, m_clipRegion.lo.y, m_clipRegion.hi.x, m_clipRegion.hi.y ) );
+	}
+	m_highlightRenderer->Set_Font( font );
+	m_highlightRenderer->Build_Sentence( marked.str(), nullptr, nullptr );
 }
 
 // W3DDisplayString::setWordWrapCentered ======================================
