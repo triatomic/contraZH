@@ -398,7 +398,7 @@ The tooltips of the stance, reverse move and idle worker buttons name the key ea
 the `HotKeyTextColor` of `GameData.ini`.
 
 The pictures are mapped images named `OrdersPanel<America|China|GLA><picture>`, with an `H` at the end
-for the mouse-over one. The pictures are `Standard`, `Aggressive`, `Defensive`, `StandGround`,
+for the mouse-over one and a `D` for the disabled one of a button. The pictures are `Standard`, `Aggressive`, `Defensive`, `StandGround`,
 `NoAttack`, `ReverseMove`, `Open` and `Close` for the handle, and `OpenShort` and `CloseShort` for the
 one on the Classic bar. Without them there is no panel.
 

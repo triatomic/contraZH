@@ -103,13 +103,19 @@ static Int scaleY( Int pixels )
 }
 
 //-------------------------------------------------------------------------------------------------
-static void setOrdersPicture( GameWindow *button, const char *army, const char *picture, Bool lit )
+static void setOrdersPicture( GameWindow *button, const char *army, const char *picture, Bool enable, Bool lit )
 {
 	AsciiString name;
 	name.format( "OrdersPanel%s%s", army, picture );
 	const Image *image = TheMappedImageCollection->findImageByName( name );
 	name.concat( "H" );
 	const Image *hiliteImage = TheMappedImageCollection->findImageByName( name );
+	name.format( "OrdersPanel%s%sD", army, picture );
+	const Image *disabledImage = TheMappedImageCollection->findImageByName( name );
+
+	button->winEnable( enable );
+	GadgetButtonSetDisabledImage( button, disabledImage );
+	GadgetButtonSetDisabledSelectedImage( button, disabledImage );
 
 	GadgetButtonSetEnabledImage( button, lit ? hiliteImage : image );
 	GadgetButtonSetHiliteImage( button, hiliteImage );
@@ -137,6 +143,8 @@ GameWindow *ControlBar::createOrdersBox( Int slotCount, GameWindow **buttons )
 	{
 		if( buttons[ i ] )
 		{
+			// the overlays are plain boxes, and these pictures have a shape and states of their own
+			buttons[ i ]->winClearStatus( WIN_STATUS_USE_OVERLAY_STATES );
 			buttons[ i ]->winSetDrawFunc( TheWindowManager->getPushButtonImageDrawFunc() );
 			buttons[ i ]->winSetTooltipFunc( OrdersPanelTooltip );
 			buttons[ i ]->winHide( FALSE );
@@ -389,11 +397,11 @@ void ControlBar::refreshOrdersPanel( const char *army )
 	IRegion2D edge;
 	if( getBarRightEdge( &edge ) )
 	{
-		setOrdersPicture( m_ordersHandle, army, open ? "Close" : "Open", FALSE );
+		setOrdersPicture( m_ordersHandle, army, open ? "Close" : "Open", TRUE, FALSE );
 	}
 	else
 	{
-		setOrdersPicture( m_ordersHandle, army, open ? "CloseShort" : "OpenShort", FALSE );
+		setOrdersPicture( m_ordersHandle, army, open ? "CloseShort" : "OpenShort", TRUE, FALSE );
 	}
 	if( m_ordersShown <= 0.0f )
 	{
@@ -413,16 +421,14 @@ void ControlBar::refreshOrdersPanel( const char *army )
 		return;
 	}
 
-	setOrdersPicture( stanceButton, army, OptionPreferences::getBattleStanceName( stance ), FALSE );
-	stanceButton->winEnable( hasStance );
+	setOrdersPicture( stanceButton, army, OptionPreferences::getBattleStanceName( stance ), hasStance, FALSE );
 	const UnicodeString mark = mixed ? UnicodeString( L"+" ) : UnicodeString::TheEmptyString;
 	if( mark != stanceButton->winGetText() )
 	{
 		GadgetButtonSetText( stanceButton, mark );
 	}
 
-	setOrdersPicture( reverseButton, army, "ReverseMove", TheInGameUI->isInReverseMoveToMode() );
-	reverseButton->winEnable( canSelectionReverse() );
+	setOrdersPicture( reverseButton, army, "ReverseMove", canSelectionReverse(), TheInGameUI->isInReverseMoveToMode() );
 
 	m_ordersStanceShown = stance;
 }
