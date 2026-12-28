@@ -1,0 +1,23 @@
+--- a/data/ini/object/assaultgeneral.ini
++++ b/data/ini/object/assaultgeneral.ini
+@@ -26742,7 +26742,7 @@
+
+   ; *** ENGINEERING Parameters ***
+   RadarPriority = STRUCTURE
+-  KindOf        = PRELOAD STRUCTURE SELECTABLE IMMOBILE SCORE CAPTURABLE MP_COUNT_FOR_VICTORY FS_TECHNOLOGY
++  KindOf        = PRELOAD STRUCTURE SELECTABLE IMMOBILE SCORE CAPTURABLE MP_COUNT_FOR_VICTORY FS_TECHNOLOGY AUTO_RALLYPOINT
+
+   Body = StructureBody ModuleTag_05
+     MaxHealth               = 3000.0
+@@ -26762,6 +26762,11 @@
+     FX = FX_GLAStructureMediumDeath
+     OCL = OCL_GLAAsltBuildingExplode
+     ExemptStatus = UNDER_CONSTRUCTION
++  End
++
++  Behavior = DefaultProductionExitUpdate ModuleTag_LocalRallyExit
++    UnitCreatePoint = X:0.0 Y:0.0 Z:0.0
++    NaturalRallyPoint = X:90.0 Y:0.0 Z:0.0
+   End
+
+   Behavior = ProductionUpdate ModuleTag_10
