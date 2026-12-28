@@ -505,6 +505,10 @@ void ControlBar::refreshOrdersPanel( const char *army )
 
 	m_ordersStanceShown = stance;
 
+	if( m_stanceListShown <= 0.0f )
+	{
+		return;
+	}
 	for( Int i = 0; i < BattleStance_Count; ++i )
 	{
 		if( m_stanceButtons[ i ] )
