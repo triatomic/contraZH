@@ -284,6 +284,11 @@ UpdateSleepTime WorkerAIUpdate::update()
 	if( getObject()->isEffectivelyDead() )
 		return UPDATE_SLEEP_NONE;
 
+	if (hasProductionFollow())
+	{
+		return UPDATE_SLEEP_NONE;
+	}
+
 	// run our own state machine, and the appropriate sub machine
 	m_workerMachine->updateStateMachine();
 
@@ -701,6 +706,7 @@ void WorkerAIUpdate::newTask( DozerTask task, Object* target )
 
 	}
 
+	clearProductionFollow();
 	// set the new task target and the frame in which we got this order
 	m_task[ task ].m_targetObjectID = target->getID();
 	m_task[ task ].m_taskOrderFrame = TheGameLogic->getFrame();
@@ -1102,6 +1108,10 @@ void WorkerAIUpdate::aiDoCommand(const AICommandParms* parms)
 	if (!isAllowedToRespondToAiCommands(parms))
 		return;
 
+	if (parms->m_cmdSource == CMD_FROM_PLAYER || parms->m_cmdSource == CMD_FROM_SCRIPT)
+	{
+		clearProductionFollow();
+	}
 	// create our machines if they don't yet exist
 	createMachines();
 
