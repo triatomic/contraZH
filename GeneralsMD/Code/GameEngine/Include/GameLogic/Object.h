@@ -544,6 +544,7 @@ public:
 	Weapon* getWeaponInWeaponSlot(WeaponSlotType wslot) const { return m_weaponSet.getWeaponInWeaponSlot(wslot); }
 	UnsignedInt getWeaponInWeaponSlotCommandSourceMask( WeaponSlotType wSlot ) const { return m_weaponSet.getNthCommandSourceMask( wSlot ); }
 	Bool getWeaponInWeaponSlotSyncedToSlot(WeaponSlotType thisSlot, WeaponSlotType otherSlot) const;
+	Bool isWeaponSlotAllowedForCommandSource(WeaponSlotType wslot, CommandSourceType cmdSource) const { return m_weaponSet.isSlotAllowedForCommandSource(wslot, cmdSource); }
 	Bool canWeaponSlotAttackGround(WeaponSlotType wslot, CommandSourceType cmdSource) const { return m_weaponSet.canSlotAttackGround(wslot, cmdSource); }
 	Bool canFireSyncedWeapon(WeaponSlotType wslot, const Object* victim, const Coord3D* pos) const { return m_weaponSet.canFireSyncedWeapon(wslot, this, victim, pos); }
 

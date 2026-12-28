@@ -579,6 +579,10 @@ public:
 
 	virtual Bool allow(Object* objOther) override
 	{
+		WeaponSlotType curSlot = PRIMARY_WEAPON;
+		m_obj->getCurrentWeapon(&curSlot);
+		const Bool locked = m_obj->isCurWeaponLocked();
+
 		for (Int i = 0; i < WEAPONSLOT_COUNT;	i++ )
 		{
 			// ignore empty slots.
@@ -586,7 +590,13 @@ public:
 			if (w == nullptr)
 				continue;
 
-			if (w->isWithinAttackRange(m_obj, objOther))
+			// a lock overrides AutoChooseSources
+			if (locked ? i != curSlot : !m_obj->isWeaponSlotAllowedForCommandSource((WeaponSlotType)i, CMD_FROM_AI))
+			{
+				continue;
+			}
+
+			if (w->isWithinAttackRange(m_obj, objOther) && (w->getAntiMask() & WeaponSet::getVictimAntiMask(objOther)) != 0)
 			{
 				return true;
 			}
