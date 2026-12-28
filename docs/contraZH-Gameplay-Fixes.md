@@ -443,6 +443,12 @@ charge now carries over and finishes on schedule.
 Note: dropping out of snipe mode entirely is data - a set change drops the weapon lock unless the
 set is marked `WeaponLockSharedAcrossSets`.
 
+## Upgraded angry mobs animate their primary weapon
+
+Mob members in their `PLAYER_UPGRADE` weapon set used to stay in the idle pose, with idle weapon
+bones, while firing a primary weapon. Mods had to leave the primary slot empty, which stopped the
+mob from force firing at the ground. The primary slot now animates like the other slots.
+
 ## Stealth kills no longer reveal the killer
 
 The floating bounty text is shown only to players who can see the killer: its owner, allies, and

@@ -169,7 +169,8 @@ UpdateSleepTime MobMemberSlavedUpdate::update()
 
 
 	const ModelConditionFlags flags = myDraw->getModelConditionFlags();
-	if (flags.anyIntersectionWith(MAKE_MODELCONDITION_MASK(MODELCONDITION_WEAPONSET_PLAYER_UPGRADE)))
+	// An emptied primary slot never clears its own firing flags.
+	if (flags.anyIntersectionWith(MAKE_MODELCONDITION_MASK(MODELCONDITION_WEAPONSET_PLAYER_UPGRADE)) && !me->hasWeaponSlot(PRIMARY_WEAPON))
 	{
 		ModelConditionFlags clearFlags;
 		clearFlags.clear();
