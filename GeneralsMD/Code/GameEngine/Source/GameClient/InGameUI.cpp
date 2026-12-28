@@ -114,6 +114,7 @@
 #include "GameLogic/AIPathfind.h"
 #include "GameLogic/CommandSequence.h"
 #include "GameLogic/Module/AIUpdate.h"
+#include "GameLogic/Module/AssistedTargetingUpdate.h"
 #include "GameLogic/Module/BodyModule.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Object.h"
@@ -5927,8 +5928,30 @@ void InGameUI::destroySpecialPowerLocationDecals( void )
 //-------------------------------------------------------------------------------------------------
 // TheSuperHackers @feature Placement range ring.
 //-------------------------------------------------------------------------------------------------
+/** TRUE for a weapon the template only fires when another of its kind asks for help. */
+//-------------------------------------------------------------------------------------------------
+static Bool isAssistOnlyWeapon( const ThingTemplate *build, const WeaponTemplateSet& set, WeaponSlotType slot )
+{
+	if( set.getNthCommandSourceMask( slot ) != 0 )
+	{
+		return FALSE;
+	}
+
+	const ModuleInfo& info = build->getBehaviorModuleInfo();
+	for( Int i = 0; i < info.getCount(); ++i )
+	{
+		if( info.getNthName( i ).compareNoCase( "AssistedTargetingUpdate" ) == 0
+				&& ((const AssistedTargetingUpdateModuleData *)info.getNthData( i ))->m_weaponSlot == slot )
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Widest reach against ground targets and widest reach against air targets of any weapon the
-	* template can ever field.
+	* template can ever field, apart from assist-only ones.
 	*
 	* Every weapon set counts, not just the default one, so an upgradeable defense shows the reach it
 	* ends up with rather than one the player has to measure again after the upgrade. */
@@ -5955,7 +5978,7 @@ void InGameUI::getPlacementRangeCircleRadii( const ThingTemplate *build, Real &g
 		for( Int slot = 0; slot < WEAPONSLOT_COUNT; ++slot )
 		{
 			const WeaponTemplate *weapon = it->getNth( (WeaponSlotType)slot );
-			if( weapon == nullptr )
+			if( weapon == nullptr || isAssistOnlyWeapon( build, *it, (WeaponSlotType)slot ) )
 			{
 				continue;
 			}
