@@ -219,6 +219,9 @@ public:
 	ObjectID getProducerID() const { return m_producerID; }
 	void setProducer(const Object* obj);
 
+	ObjectID getShooterID() const { return m_shooterID; }					///< unit that fired the first projectile of the chain we come from, if any
+	void setShooterID( ObjectID id ) { m_shooterID = id; }
+
 	ObjectID getBuilderID() const { return m_builderID; }
 	void setBuilder( const Object *obj );
 
@@ -824,6 +827,7 @@ private:
 
 	ObjectID			m_id;												///< this object's unique ID
 	ObjectID			m_producerID;								///< object that produced us, if any
+	ObjectID			m_shooterID;								///< see getShooterID
 	ObjectID			m_builderID;								///< object that is building or has built us (dozers or workers are builders)
 	Drawable*			m_drawable;									///< drawable (if any) for this object
 	AsciiString		m_name;										///< internal name

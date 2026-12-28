@@ -1643,6 +1643,10 @@ UnsignedInt WeaponTemplate::fireWeaponTemplate
 		Player *owningPlayer = sourceObj->getControllingPlayer(); //Need to know so missiles don't collide with firer
 		Object *projectile = TheThingFactory->newObject( getProjectileTemplate(), owningPlayer->getDefaultTeam() );
 		projectile->setProducer(sourceObj);
+		if (projectile->getShooterID() == INVALID_ID)
+		{
+			projectile->setShooterID(sourceObj->getID());
+		}
 		projectile->copyWeaponScalars(sourceObj);
 
 		//If the player has battle plans (America Strategy Center), then apply those bonuses
@@ -2328,6 +2332,12 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 							if( source == curVictim || source->getProducerID() == curVictim->getID() )
 							{
 								//DEBUG_LOG(("skipping damage done to SELF..."));
+								continue;
+							}
+
+							// fire and poison left behind by a projectile still hurt its shooter
+							if( source->getShooterID() == curVictim->getID() && source->getProjectileUpdateInterface() )
+							{
 								continue;
 							}
 
