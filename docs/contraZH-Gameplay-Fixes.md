@@ -997,6 +997,8 @@ their anti-air guns reach further than their ground guns.
 
 * Only weapons that `AutoChooseSources` allows `FROM_AI` and that can hit the target count now.
 * While a weapon is locked, such as one chosen with a weapon switch button, only that weapon counts.
+* Enemies in range but behind an obstacle still count, unless
+[IdleScanNeedsClearView](contraZH-GameData.md#idlescanneedsclearview) is on.
 
 Changes the simulation and affects replays.
 

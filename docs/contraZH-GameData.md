@@ -532,6 +532,27 @@ the unit with the least time left finishes the capture.
 * The flag animation follows the changed speed.
 * Changes the simulation; replays must use the same setting. At `0%` nothing changes.
 
+## IdleScanNeedsClearView
+
+* `IdleScanNeedsClearView = No` - (Default. `Yes` makes a player's idle units and turrets skip targets
+that an obstacle hides from their weapon.)
+
+```
+GameData
+  IdleScanNeedsClearView = Yes
+End
+```
+
+Without it, an idle unit keeps choosing an enemy in range behind a building. It cannot fire and does
+not drive around the building by itself, so its turret never turns back.
+
+Notes:
+* Buildings and terrain only hide targets from units with `KindOf = ATTACK_NEEDS_LINE_OF_SIGHT`. A bridge
+deck hides targets from every ground unit.
+* Needs `AttackUsesLineOfSight = Yes` in `AIData.ini`.
+* Attack move, direct orders and computer players are unaffected.
+* Changes the simulation; replays must use the same setting.
+
 ## Distance fog
 
 The D3D9 game can blend distant scenery into a haze tinted by the map's current sun and ambient

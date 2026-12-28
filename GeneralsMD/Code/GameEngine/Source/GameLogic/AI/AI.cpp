@@ -38,6 +38,7 @@
 #include "Common/XferCRC.h"
 
 #include "GameLogic/AI.h"
+#include "GameLogic/AIStateMachine.h"
 #include "GameLogic/PartitionManager.h"
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/Module/ContainModule.h"
@@ -609,6 +610,30 @@ public:
 #endif
 };
 
+//-----------------------------------------------------------------------------
+class PartitionFilterClearAttackView : public PartitionFilter
+{
+private:
+	const Object* m_obj;
+public:
+	PartitionFilterClearAttackView(const Object* obj) : m_obj(obj) { }
+
+	virtual Bool allow(Object* objOther) override
+	{
+		// the attack states skip the view check for the same two cases
+		const Weapon* w = m_obj->getCurrentWeapon();
+		if ((w && w->isContactWeapon()) || objOther->isSignificantlyAboveTerrain())
+		{
+			return true;
+		}
+		return !isAttackViewBlockedToPosition(m_obj, objOther->getPosition(), objOther);
+	}
+
+#if defined(RTS_DEBUG)
+	virtual const char* debugGetName() override { return "PartitionFilterClearAttackView"; }
+#endif
+};
+
 
 typedef struct
 {
@@ -650,6 +675,8 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 	PartitionFilterLiveMapEnemies filterObvious(me);
 
 	PartitionFilterWithinAttackRange filterWithinAttackRange(me);
+
+	PartitionFilterClearAttackView filterClearAttackView(me);
 
 	// never target buildings (unless they can attack)
 	PartitionFilterRejectBuildings filterBldgs(me);
@@ -709,6 +736,11 @@ Object *AI::findClosestEnemy( const Object *me, Real range, UnsignedInt qualifie
 
 	if (qualifiers & IGNORE_INSIGNIFICANT_BUILDINGS)
 		filters[numFilters++] = &filterInsignificant;
+
+	if (qualifiers & CLEAR_ATTACK_VIEW)
+	{
+		filters[numFilters++] = &filterClearAttackView;
+	}
 
 	filters[numFilters++] = &filterStealth;
 
