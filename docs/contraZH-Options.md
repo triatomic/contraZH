@@ -376,6 +376,8 @@ page. It applies within a second, also during a match. Base defenses keep Standa
 Notes:
 * On No attack a unit does not fire on attack move or guard either, only on an order to attack a target.
 * A captured unit takes its new owner's default stance.
+* A `DRONE` with `CAN_ATTACK` and a weapon takes a stance, such as a hero tank or an armed sentry drone. Trains
+and drones that follow another unit do not.
 * An angry mob and the troops of an assault transport follow the stance of the mob or the transport.
 * Aggressive reaches as far as `GuardOuterModifierHuman` and Defensive as far as
 `GuardInnerModifierHuman` of `AIData.ini` allow a guarding unit.

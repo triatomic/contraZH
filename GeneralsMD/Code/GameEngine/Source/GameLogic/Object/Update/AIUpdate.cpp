@@ -5626,10 +5626,18 @@ Bool AIUpdateInterface::canTakeBattleStance() const
 {
 	const Object *obj = getObject();
 	if( !obj->isKindOf( KINDOF_SELECTABLE ) || obj->isKindOf( KINDOF_IMMOBILE ) || obj->isKindOf( KINDOF_PROJECTILE ) ||
-			obj->isKindOf( KINDOF_IGNORED_IN_GUI ) || obj->isKindOf( KINDOF_DRONE ) )
+			obj->isKindOf( KINDOF_IGNORED_IN_GUI ) )
 	{
 		return FALSE;
 	}
+
+	// Many tanks, heroes and cyborgs are drones only so that nobody takes them over. A drone that follows a master is unselectable.
+	static const NameKeyType railroadKey = NAMEKEY( "RailroadBehavior" );
+	if( obj->isKindOf( KINDOF_DRONE ) && ( !obj->isKindOf( KINDOF_CAN_ATTACK ) || obj->testStatus( OBJECT_STATUS_UNSELECTABLE ) || obj->findUpdateModule( railroadKey ) ) )
+	{
+		return FALSE;
+	}
+
 	// a transport without a weapon still holds the fire of its passengers
 	return obj->hasAnyWeapon() || obj->getContain() != nullptr;
 }
@@ -5678,7 +5686,7 @@ Bool AIUpdateInterface::canLeavePostByStance() const
 	}
 
 	if( !canAutoAcquire() || !obj->isMobile() || obj->getContainedBy() || obj->isKindOf( KINDOF_IMMOBILE ) ||
-			obj->isKindOf( KINDOF_IGNORED_IN_GUI ) || (obj->isKindOf( KINDOF_DRONE ) && !obj->isKindOf( KINDOF_CAN_RETALIATE )) )
+			obj->isKindOf( KINDOF_IGNORED_IN_GUI ) )
 	{
 		return FALSE;
 	}
