@@ -63,6 +63,7 @@ outline around it. A drag still turns the camera.
 
 * The outline is fainter where another mesh covers the selected one, and it also shows for a mesh selected in the tree.
 * A click on nothing takes the outline away. The row in the tree stays selected, and a click on it brings the outline back.
+* Ctrl+C, or **Object > Copy Mesh Name**, copies the name of the selected mesh or bone. A model that is a single mesh needs no selection. **Camera > Copy Screen Size To Clipboard** has no shortcut.
 * After a click in the viewport, the Up and Down keys still go to the previous and next object. With the focus in the tree they go from row to row.
 * The click takes the nearest visible mesh, so it passes through the back of a one-sided mesh. Headlight cones and additive meshes are taken only where no other mesh is behind them.
 * In bone mode a click takes a bone first, and the mesh where there is none. The whole mesh turns orange there.

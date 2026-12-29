@@ -325,6 +325,7 @@ BEGIN
         MENUITEM "Rotate &Z\tRt Arrow",         IDM_OBJECT_ROTATE_Z
         MENUITEM SEPARATOR
         MENUITEM "&Properties...\tEnter",       IDM_OBJECT_PROPERTIES
+        MENUITEM "&Copy Mesh Name\tCtrl+C",     IDM_COPY_MESH_NAME
         MENUITEM SEPARATOR
         MENUITEM "&Restrict Anims",             IDM_RESTRICT_ANIMS
         MENUITEM SEPARATOR
@@ -391,7 +392,7 @@ BEGIN
         MENUITEM "Rotate &Z Only",              IDM_CAMERA_ALLOW_ROTATE_Z
         MENUITEM SEPARATOR
         MENUITEM "&Invert Movement (Y)",        IDM_CAMERA_INVERT_Y
-        MENUITEM "&Copy Screen Size To Clipboard\tCtrl+C",
+        MENUITEM "&Copy Screen Size To Clipboard",
                                                 IDM_COPY_SCREEN_SIZE
         MENUITEM SEPARATOR
         MENUITEM "&Animate Camera\tF8",         IDM_CAMERA_ANIMATE
@@ -573,7 +574,7 @@ BEGIN
     "9",            IDM_SETTINGS9,          VIRTKEY, NOINVERT
     "A",            IDM_MAKE_AGGREGATE,     VIRTKEY, CONTROL, NOINVERT
     "B",            IDM_CAMERA_BACK,        VIRTKEY, CONTROL, NOINVERT
-    "C",            IDM_COPY_SCREEN_SIZE,   VIRTKEY, CONTROL, NOINVERT
+    "C",            IDM_COPY_MESH_NAME,     VIRTKEY, CONTROL, NOINVERT
     "D",            IDM_SET_CAMERA_DISTANCE, VIRTKEY, CONTROL, NOINVERT
     "F",            IDM_CAMERA_FRONT,       VIRTKEY, CONTROL, NOINVERT
     "F",            IDM_BACKGROUND_FOG,     VIRTKEY, CONTROL, ALT, NOINVERT
@@ -3044,6 +3045,7 @@ END
 STRINGTABLE DISCARDABLE
 BEGIN
     IDM_ADVANCED_ANIM       "Advanced animation controls for mixing multiple animations"
+    IDM_COPY_MESH_NAME      "Copy the name of the selected mesh or bone to the clipboard."
     IDM_COPY_SCREEN_SIZE    "Copy the displayed screen size of the current object to the clipboard."
     IDC_LIST_MISSING_TEXTURES
                             "Disiplay a list of missing textures\nMissing Textures"

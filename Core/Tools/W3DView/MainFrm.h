@@ -196,6 +196,8 @@ protected:
 	afx_msg void OnUpdateAdvancedAnim(CCmdUI* pCmdUI);
 	afx_msg void OnCameraSettings();
 	afx_msg void OnCopyScreenSize();
+	afx_msg void OnCopyMeshName();
+	afx_msg void OnUpdateCopyMeshName(CCmdUI* pCmdUI);
 	afx_msg void OnListMissingTextures();
 	afx_msg void OnCopyAssets();
 	afx_msg void OnUpdateCopyAssets(CCmdUI* pCmdUI);

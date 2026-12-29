@@ -50,6 +50,7 @@
 #include "WW3D2/part_ldr.h"
 #include "WW3D2/agg_def.h"
 #include "BoneMgrDialog.h"
+#include "BoneView.h"
 #include "GroundHeightDialog.h"
 #include "Utils.h"
 #include "LogDialog.h"
@@ -249,6 +250,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(IDM_ADVANCED_ANIM, OnUpdateAdvancedAnim)
 	ON_COMMAND(IDM_CAMERA_SETTINGS, OnCameraSettings)
 	ON_COMMAND(IDM_COPY_SCREEN_SIZE, OnCopyScreenSize)
+	ON_COMMAND(IDM_COPY_MESH_NAME, OnCopyMeshName)
+	ON_UPDATE_COMMAND_UI(IDM_COPY_MESH_NAME, OnUpdateCopyMeshName)
 	ON_COMMAND(IDC_LIST_MISSING_TEXTURES, OnListMissingTextures)
 	ON_COMMAND(IDC_COPY_ASSETS, OnCopyAssets)
 	ON_UPDATE_COMMAND_UI(IDC_COPY_ASSETS, OnUpdateCopyAssets)
@@ -4122,6 +4125,49 @@ CMainFrame::OnCameraSettings ()
 }
 
 
+static void Copy_To_Clipboard (CWnd *owner, const CString &text)
+{
+	if (!owner->OpenClipboard ())
+	{
+		return;
+	}
+
+	const int len = text.GetLength () + 1;
+	HGLOBAL global_mem = ::GlobalAlloc (GHND, len);
+	if (global_mem != nullptr)
+	{
+		::memcpy (::GlobalLock (global_mem), (LPCTSTR)text, len);
+		::GlobalUnlock (global_mem);
+		::EmptyClipboard ();
+		::SetClipboardData (CF_TEXT, global_mem);
+	}
+	::CloseClipboard ();
+}
+
+
+// The selected mesh or bone, or the displayed object when it is a single mesh
+static CString Get_Mesh_Name_To_Copy ()
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument ();
+	if (doc == nullptr)
+	{
+		return CString ();
+	}
+
+	if (doc->GetSelectedItemType () != TypeUnknown)
+	{
+		return CString ((const char *)doc->GetSelectedItemName ());
+	}
+
+	RenderObjClass *render_obj = doc->GetDisplayedObject ();
+	if (render_obj != nullptr && render_obj->Class_ID () == RenderObjClass::CLASSID_MESH)
+	{
+		return CString (BoneView::Get_Part_Name (render_obj->Get_Name ()));
+	}
+	return CString ();
+}
+
+
 ////////////////////////////////////////////////////////////////////////////
 //
 //  OnCopyScreenSize
@@ -4143,24 +4189,35 @@ CMainFrame::OnCopyScreenSize ()
 	//
 	CString size_string;
 	size_string.Format ("MaxScreenSize=%f", screen_size);
-	int len = size_string.GetLength () + 1;
+	Copy_To_Clipboard (this, size_string);
+}
 
-	//
-	//	Allocate a chunk of clipboard-safe memory, and
-	// copy the string to it.
-	//
-	HGLOBAL global_mem	= ::GlobalAlloc (GHND, len);
-	LPTSTR global_ptr		= (LPTSTR)::GlobalLock (global_mem);
-	::memcpy (global_ptr, size_string, len);
-	::GlobalUnlock (global_mem);
 
-	//
-	//	Copy the string to the clipboard
-	//
-	OpenClipboard ();
-	::EmptyClipboard ();
-	::SetClipboardData (CF_TEXT, global_mem);
-	CloseClipboard ();
+////////////////////////////////////////////////////////////////////////////
+//
+//  OnCopyMeshName
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CMainFrame::OnCopyMeshName ()
+{
+	const CString name = Get_Mesh_Name_To_Copy ();
+	if (!name.IsEmpty ())
+	{
+		Copy_To_Clipboard (this, name);
+	}
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  OnUpdateCopyMeshName
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CMainFrame::OnUpdateCopyMeshName (CCmdUI *pCmdUI)
+{
+	pCmdUI->Enable (!Get_Mesh_Name_To_Copy ().IsEmpty ());
 }
 
 
