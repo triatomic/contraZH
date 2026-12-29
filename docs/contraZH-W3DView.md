@@ -39,6 +39,10 @@ The build steps are on the [WorldBuilder page](WorldBuilder-Qt.md#64-bit-build).
 | Red ball | A primitive |
 | Yellow speaker | A sound |
 
+The toolbar uses the same colours. Its save buttons are disks marked E for an emitter, A for an aggregate,
+L for an LOD, P for a primitive and S for a sound, and they turn grey when there is nothing to save.
+In the Object controls bar a green button is on and a grey one is off.
+
 ## Asset filter
 
 The **Filter assets** box on the toolbar narrows the asset tree to the names that hold the typed

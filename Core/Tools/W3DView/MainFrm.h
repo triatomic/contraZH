@@ -435,11 +435,7 @@ private:
 	int m_cachedPolys;
 	int m_cachedVertices;
 	int m_cachedTriangles;
-	// TheSuperHackers @feature Dark-mode toolbar image list. The light variant is
-	// the MFC-owned image list installed by LoadToolBar(IDR_MAINFRAME); we keep a
-	// non-owning pointer to it so we can swap back.
-	CImageList m_toolbarImgDark;
-	CImageList* m_toolbarImgLight;
+	CImageList m_toolbarImages;
 	// TheSuperHackers @feature View > Lock Toolbars — when true, FloatControlBar
 	// is suppressed so docked bars can't be torn off by drag/double-click.
 	// Persisted in MFC profile under Config\LockToolbars.

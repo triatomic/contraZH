@@ -150,6 +150,16 @@ CFancyToolbar::Create
 
 //////////////////////////////////////////////////////////////
 //
+//  Get_Background_Brush
+//
+static HBRUSH
+Get_Background_Brush ()
+{
+    return W3DDarkMode::IsDark () ? W3DDarkMode::GetDlgBackgroundBrush () : ::GetSysColorBrush (COLOR_BTNFACE);
+}
+
+//////////////////////////////////////////////////////////////
+//
 //  DrawButton
 //
 void
@@ -168,8 +178,11 @@ CFancyToolbar::DrawButton
         // Select the BMP to paint into the DC
         HBITMAP hOldBMP = (HBITMAP)::SelectObject (hMemDC, hBMP);
 
-        // Paint the BMP in its slot
-        ::BitBlt (hDC, iXPos, iYPos, BUTTON_WIDTH, BUTTON_HEIGHT, hMemDC, 0, 0, SRCCOPY);
+        // The BMP has alpha, so the last state is cleared first
+        RECT slot = { iXPos, iYPos, iXPos + BUTTON_WIDTH, iYPos + BUTTON_HEIGHT };
+        BLENDFUNCTION blend = { AC_SRC_OVER, 0, 255, AC_SRC_ALPHA };
+        ::FillRect (hDC, &slot, Get_Background_Brush ());
+        ::GdiAlphaBlend (hDC, iXPos, iYPos, BUTTON_WIDTH, BUTTON_HEIGHT, hMemDC, 0, 0, BUTTON_WIDTH, BUTTON_HEIGHT, blend);
 
         // Select the old BMP back into the DC and free the DC
         ::SelectObject (hMemDC, hOldBMP);
@@ -194,8 +207,8 @@ CFancyToolbar::AddButton
     int iButton = m_iButtons ++;
 
     // Fill in the internal button structure for this entry
-    m_pButtonArray[iButton].hBMPUp = ::LoadBitmap (::AfxGetResourceHandle (), MAKEINTRESOURCE (iBMPUp));
-    m_pButtonArray[iButton].hBMPDn = ::LoadBitmap (::AfxGetResourceHandle (), MAKEINTRESOURCE (iBMPDn));
+    m_pButtonArray[iButton].hBMPUp = (HBITMAP)::LoadImage (::AfxGetResourceHandle (), MAKEINTRESOURCE (iBMPUp), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
+    m_pButtonArray[iButton].hBMPDn = (HBITMAP)::LoadImage (::AfxGetResourceHandle (), MAKEINTRESOURCE (iBMPDn), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
     m_pButtonArray[iButton].iCommandID = iCommandID;
     m_pButtonArray[iButton].buttonType = buttonType;
     m_pButtonArray[iButton].currentState = StateUp;
@@ -217,17 +230,8 @@ CFancyToolbar::Paint ()
         RECT rect;
         ::GetClientRect (m_hWnd, &rect);
 
-        // Paint the background — dark theme uses the dialog bg, light keeps the legacy gray.
-        if (W3DDarkMode::IsDark ())
-        {
-            ::FillRect (hDC, &rect, W3DDarkMode::GetDlgBackgroundBrush ());
-        }
-        else
-        {
-            HBRUSH hBrush = ::CreateSolidBrush (RGB (192, 192, 192));
-            ::FillRect (hDC, &rect, hBrush);
-            ::DeleteObject (hBrush);
-        }
+        // Paint the background
+        ::FillRect (hDC, &rect, Get_Background_Brush ());
 
         // Loop through each button and paint it
         int iXPos = BORDER_LEFT;

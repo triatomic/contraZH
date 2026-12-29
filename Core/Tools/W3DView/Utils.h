@@ -33,6 +33,14 @@ class RenderObjClass;
 
 /////////////////////////////////////////////////////////////////////////////
 //
+// Constants
+//
+const int TOOLBAR_ICON_WIDTH = 16;
+const int TOOLBAR_ICON_HEIGHT = 15;
+
+
+/////////////////////////////////////////////////////////////////////////////
+//
 // Macros
 //
 #define SAFE_DELETE(pobject) { delete pobject; pobject = nullptr; }
@@ -123,6 +131,7 @@ bool						Copy_File (LPCTSTR existing_filename, LPCTSTR new_filename, bool bforc
 HBITMAP					Make_Bitmap_From_Texture (TextureClass &texture, int width, int height);
 CString					Get_Texture_Name (TextureClass &texture);
 TextureClass *			Load_RC_Texture (LPCTSTR resource_name);
+void						Load_Toolbar_Icons (CImageList &images);
 void						Find_Missing_Textures (DynamicVectorClass<CString> &list, LPCTSTR filename, int frame_count = 1);
 
 

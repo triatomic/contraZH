@@ -29,6 +29,7 @@
 #include "MainFrm.h"
 #include "DataTreeView.h"
 #include "Utils.h"
+#include "resource.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/ww3dformat.h"
@@ -938,4 +939,23 @@ Get_Graphic_View ()
 	}
 
 	return view;
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Load_Toolbar_Icons
+//
+////////////////////////////////////////////////////////////////////////////
+void
+Load_Toolbar_Icons (CImageList &images)
+{
+	// A DIB section keeps the alpha of the strip, so one strip serves both themes
+	HBITMAP strip = (HBITMAP)::LoadImage (::AfxGetResourceHandle (), MAKEINTRESOURCE (IDR_MAINFRAME), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION);
+	images.Create (TOOLBAR_ICON_WIDTH, TOOLBAR_ICON_HEIGHT, ILC_COLOR32 | ILC_MASK, 0, 1);
+	if (strip != nullptr)
+	{
+		::ImageList_Add (images.GetSafeHandle (), strip, nullptr);
+		::DeleteObject (strip);
+	}
 }

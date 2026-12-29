@@ -55,9 +55,6 @@ namespace
 	const int PLACEHOLDER_ID = 2;
 
 	// The shader toggle and bone mode icons sit in the main toolbar strip, after the file buttons
-	const int TOOLBAR_ICON_WIDTH = 16;
-	const int TOOLBAR_ICON_HEIGHT = 15;
-	const int TOOLBAR_STRIP_ICONS = 18;
 	const int TOOLBAR_FIRST_SHADER_ICON = 10;
 	const UINT TOOLBAR_BUTTONS[] =
 	{
@@ -70,17 +67,6 @@ namespace
 		IDM_BONE_MODE_NEXT,
 	};
 	const int TOOLBAR_BUTTON_COUNT = sizeof(TOOLBAR_BUTTONS) / sizeof(TOOLBAR_BUTTONS[0]);
-
-	// Grey is the strip's transparent colour, as in every MFC toolbar bitmap
-	void Load_Toolbar_Strip(CImageList &images, UINT bitmap_id)
-	{
-		images.Create(TOOLBAR_ICON_WIDTH, TOOLBAR_ICON_HEIGHT, ILC_COLOR24 | ILC_MASK, TOOLBAR_STRIP_ICONS, 0);
-		HBITMAP bitmap = ::LoadBitmap(::AfxGetResourceHandle(), MAKEINTRESOURCE(bitmap_id));
-		if (bitmap != nullptr) {
-			::ImageList_AddMasked(images.GetSafeHandle(), bitmap, RGB(192, 192, 192));
-			::DeleteObject(bitmap);
-		}
-	}
 
 	// Ground-height slider (Qt QSlider): strip width left of the preview, and
 	// tick count (position resolution) across the pane's z range.
@@ -864,23 +850,8 @@ CMaterialViewerFrame::CreateToolBar()
 		m_ToolBar.SetButtonInfo(i, TOOLBAR_BUTTONS[i], TBBS_BUTTON, TOOLBAR_FIRST_SHADER_ICON + i);
 	}
 
-	Load_Toolbar_Strip(m_ToolBarImagesLight, IDR_MAINFRAME);
-	Load_Toolbar_Strip(m_ToolBarImagesDark, IDR_MAINFRAME_DM);
-	ApplyToolBarTheme();
-}
-
-void
-CMaterialViewerFrame::ApplyToolBarTheme()
-{
-	if (!::IsWindow(m_ToolBar.m_hWnd)) {
-		return;
-	}
-
-	CImageList &images = W3DDarkMode::IsDark() ? m_ToolBarImagesDark : m_ToolBarImagesLight;
-	if (images.GetSafeHandle() != nullptr) {
-		m_ToolBar.GetToolBarCtrl().SetImageList(&images);
-	}
-	m_ToolBar.Invalidate();
+	::Load_Toolbar_Icons(m_ToolBarImages);
+	m_ToolBar.GetToolBarCtrl().SetImageList(&m_ToolBarImages);
 }
 
 void
@@ -2410,7 +2381,9 @@ CMaterialViewerFrame::OnThemeChanged(WPARAM wparam, LPARAM lparam)
 {
 	W3DDarkMode::ApplyToWindow(m_hWnd);
 	ApplyPanelTheme();
-	ApplyToolBarTheme();
+	if (::IsWindow(m_ToolBar.m_hWnd)) {
+		m_ToolBar.Invalidate();
+	}
 	if (::IsWindow(m_AnimBar.m_hWnd)) {
 		m_AnimBar.SendMessage(WM_W3DVIEW_THEME_CHANGED, wparam, lparam);
 	}

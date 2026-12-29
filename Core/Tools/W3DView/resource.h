@@ -673,10 +673,6 @@
 #define IDM_THEME_AUTO                  32946
 // TheSuperHackers @feature Lock toolbars (disable drag-float / drag-dock).
 #define IDM_LOCK_TOOLBARS               32949
-// TheSuperHackers @feature Dark-mode toolbar bitmap. Mirrors the light scheme:
-// one combined 272x15 strip with 17 buttons, swapped in via TB_SETIMAGELIST when
-// dark mode is active.
-#define IDR_MAINFRAME_DM                700
 // Dark-mode tree-view icons (10 unique types). Light variants are the existing
 // IDI_ANIMATION / IDI_MESH / etc. resources already in res\.
 #define IDI_TREE_ANIMATION_DM             720

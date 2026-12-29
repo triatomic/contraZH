@@ -421,6 +421,35 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	//}}AFX_MSG_MAP
 END_MESSAGE_MAP()
 
+// The icons of the strip follow this order, without the separators
+static const UINT TOOLBAR_BUTTONS[] =
+{
+	ID_FILE_NEW,
+	ID_FILE_OPEN,
+	ID_SEPARATOR,
+	IDM_SAVE_EMITTER,
+	IDM_SAVE_AGGREGATE,
+	IDM_LOD_SAVE,
+	IDM_EXPORT_PRIMITIVE,
+	IDM_EXPORT_SOUND_OBJ,
+	ID_SEPARATOR,
+	IDC_LIST_MISSING_TEXTURES,
+	ID_SEPARATOR,
+	IDC_COPY_ASSETS,
+	ID_SEPARATOR,
+	IDC_ADD_TO_LINEUP,
+	ID_SEPARATOR,
+	IDM_TOGGLE_ALPHA,
+	IDM_SHADER_ADDITIVE,
+	IDM_SHADER_ALPHA_TEST,
+	IDM_SHADER_ALPHA_BLEND,
+	IDM_SHADER_ALPHA_BLEND_TEST,
+	IDM_SHADER_DOUBLE_SIDED,
+	IDM_BONE_MODE_NEXT,
+	ID_SEPARATOR,
+	ID_APP_ABOUT,
+};
+
 static UINT indicators[] =
 {
 	ID_SEPARATOR,           // status line indicator
@@ -460,7 +489,6 @@ CMainFrame::CMainFrame ()
 		m_cachedPolys (0),
 		m_cachedVertices (0),
 		m_cachedTriangles (0),
-		m_toolbarImgLight (nullptr),
 		m_bToolbarsLocked (false)
 {
 	m_bToolbarsLocked =
@@ -504,33 +532,15 @@ CMainFrame::OnCreate (LPCREATESTRUCT lpCreateStruct)
 	}
 
 	if (!m_wndToolBar.Create(this) ||
-		 !m_wndToolBar.LoadToolBar(IDR_MAINFRAME)) {
+		 !m_wndToolBar.SetButtons(TOOLBAR_BUTTONS, sizeof(TOOLBAR_BUTTONS)/sizeof(UINT))) {
 		TRACE0("Failed to create toolbar\n");
 		return -1;      // fail to create
 	}
 
-	// TheSuperHackers @feature Build the dark-mode toolbar image list from the
-	// dark Toolbar.bmp (mirrors how LoadToolBar(IDR_MAINFRAME) builds the light
-	// list). We keep a non-owning pointer to the light list so we can swap back.
-	{
-		m_toolbarImgLight = m_wndToolBar.GetToolBarCtrl().GetImageList();
-
-		// 18 buttons * 16px wide, 15px tall, palette index 15 as the transparency
-		// mask color (matches the convention used by CToolBar::LoadToolBar).
-		// A 4-bit list would snap the strip's own palette colours to the VGA ones.
-		m_toolbarImgDark.Create (16, 15, ILC_COLOR24 | ILC_MASK, 18, 0);
-		HBITMAP hbm = ::LoadBitmap (::AfxGetResourceHandle (),
-			MAKEINTRESOURCE (IDR_MAINFRAME_DM));
-		if (hbm) {
-			::ImageList_AddMasked (m_toolbarImgDark.GetSafeHandle (), hbm,
-				RGB (192, 192, 192));   // standard MFC toolbar transparency color
-			::DeleteObject (hbm);
-		}
-
-		if (W3DDarkMode::IsDark () && m_toolbarImgDark.GetSafeHandle ()) {
-			m_wndToolBar.GetToolBarCtrl ().SetImageList (&m_toolbarImgDark);
-		}
-	}
+	m_wndToolBar.SetSizes(CSize(TOOLBAR_ICON_WIDTH + 7, TOOLBAR_ICON_HEIGHT + 7),
+		CSize(TOOLBAR_ICON_WIDTH, TOOLBAR_ICON_HEIGHT));
+	::Load_Toolbar_Icons(m_toolbarImages);
+	m_wndToolBar.GetToolBarCtrl().SetImageList(&m_toolbarImages);
 
 	// The filter box for the asset tree sits at the end of the toolbar, in a
 	// separator wide enough to hold it
@@ -5744,12 +5754,8 @@ void CMainFrame::OnUpdateLockToolbars(CCmdUI* pCmdUI)
 	pCmdUI->SetCheck(m_bToolbarsLocked ? 1 : 0);
 }
 
-LRESULT CMainFrame::OnW3DViewThemeChanged(WPARAM wDark, LPARAM /*lParam*/)
+LRESULT CMainFrame::OnW3DViewThemeChanged(WPARAM /*wParam*/, LPARAM /*lParam*/)
 {
-	CImageList* active = wDark ? &m_toolbarImgDark : m_toolbarImgLight;
-	if (active && active->GetSafeHandle ()) {
-		m_wndToolBar.GetToolBarCtrl ().SetImageList (active);
-	}
 	m_wndToolBar.Invalidate ();
 	return 0;
 }
