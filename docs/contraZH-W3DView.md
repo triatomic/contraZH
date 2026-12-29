@@ -35,6 +35,9 @@ The build steps are on the [WorldBuilder page](WorldBuilder-Qt.md#64-bit-build).
 | Magenta play sign over a time bar | A time-coded compressed animation |
 | Blue triangle | An adaptive delta compressed animation |
 | Green picture | A texture |
+| Teal squares, one inside the other | A level of detail (LOD) model |
+| Red ball | A primitive |
+| Yellow speaker | A sound |
 
 ## Asset filter
 
