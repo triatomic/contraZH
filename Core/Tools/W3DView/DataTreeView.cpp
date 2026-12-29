@@ -485,6 +485,22 @@ CDataTreeView::Select_Part (LPCTSTR name)
 
 ////////////////////////////////////////////////////////////////////////////
 //
+//  Get_Animation_Icon
+//
+int
+CDataTreeView::Get_Animation_Icon (HAnimClass *anim) const
+{
+	HCompressedAnimClass *compressed = dynamic_cast<HCompressedAnimClass *> (anim);
+	if (compressed == nullptr)
+	{
+		return m_iAnimationIcon;
+	}
+	return (compressed->Get_Flavor () == ANIM_FLAVOR_ADAPTIVE_DELTA) ? m_iADAnimationIcon : m_iTCAnimationIcon;
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
 //  Add_Folder
 //
 HTREEITEM
@@ -1282,7 +1298,8 @@ CDataTreeView::LoadAnimationsIntoTree ()
 
 					if (FindChildItem (htarget, anim_name) == nullptr)
 					{
-						HTREEITEM hanim = tree.InsertItem (anim_name, m_iAnimationIcon, m_iAnimationIcon, htarget, TVI_LAST);
+						const int icon = Get_Animation_Icon (anim);
+						HTREEITEM hanim = tree.InsertItem (anim_name, icon, icon, htarget, TVI_LAST);
 						tree.SetItemData (hanim, (uintptr_t)new AssetInfoClass (anim_name, TypeAnimation));
 						changed.insert (htarget);
 					}
@@ -1344,7 +1361,8 @@ CDataTreeView::LoadAnimationsIntoTree (HTREEITEM hItem)
 
 				if (FindChildItem (htarget, anim_name) == nullptr)
 				{
-					HTREEITEM hanim = GetTreeCtrl ().InsertItem (anim_name, m_iAnimationIcon, m_iAnimationIcon, htarget, TVI_SORT);
+					const int icon = Get_Animation_Icon (anim);
+					HTREEITEM hanim = GetTreeCtrl ().InsertItem (anim_name, icon, icon, htarget, TVI_SORT);
 					GetTreeCtrl ().SetItemData (hanim, (uintptr_t)new AssetInfoClass (anim_name, TypeAnimation));
 				}
 			}

@@ -24,6 +24,18 @@ The CMake option `RTS_BUILD_64BIT` builds W3DView as the 64-bit `W3DViewZH_x64.e
 models past the memory limit of a 32-bit program. It plays no sound, because `mss32.dll` is 32-bit.
 The build steps are on the [WorldBuilder page](WorldBuilder-Qt.md#64-bit-build).
 
+## Asset icons
+
+| Icon | Row |
+|---|---|
+| Orange tree | A model with a skeleton, an aggregate or an emitter |
+| Blue cube | A mesh |
+| Blue bone | A bone |
+| Purple play sign | An animation |
+| Magenta play sign over a time bar | A time-coded compressed animation |
+| Blue triangle | An adaptive delta compressed animation |
+| Green picture | A texture |
+
 ## Asset filter
 
 The **Filter assets** box on the toolbar narrows the asset tree to the names that hold the typed

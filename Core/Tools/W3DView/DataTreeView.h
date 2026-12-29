@@ -32,6 +32,7 @@
 // Forward declarations
 class RenderObjClass;
 class AssetInfoClass;
+class HAnimClass;
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -201,6 +202,7 @@ protected:
 		bool					Is_Mesh_Reference (HTREEITEM hItem) const;
 		bool					Is_Part_Row (HTREEITEM hitem) const;
 		HTREEITEM			Get_Step_Start ();
+		int					Get_Animation_Icon (HAnimClass *anim) const;
 		void					Set_Mesh_Visibility (HTREEITEM hItem, bool visible);
 		void					Set_Mesh_Visibility_Recursive (HTREEITEM hItem, bool visible);
 
