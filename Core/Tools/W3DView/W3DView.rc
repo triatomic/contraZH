@@ -167,7 +167,7 @@ BEGIN
     BUTTON      IDM_SHADER_ALPHA_BLEND
     BUTTON      IDM_SHADER_ALPHA_BLEND_TEST
     BUTTON      IDM_SHADER_DOUBLE_SIDED
-    BUTTON      IDM_BONE_MODE
+    BUTTON      IDM_BONE_MODE_NEXT
     SEPARATOR
     BUTTON      ID_APP_ABOUT
 END
@@ -3079,7 +3079,8 @@ BEGIN
     IDM_EDIT_SOUND_OBJECT   "Edit the currently displayed sound object.\nEdit Sound Object"
     IDM_EXPORT_SOUND_OBJ    "Export Sound Object\nExport Sound Object"
     IDM_WIREFRAME_MODE      "Toggle wireframe rendering mode.\nWireframe Mode"
-    IDM_BONE_MODE           "Shows the skeleton as bones and joints inside an x-ray of the mesh.\nBone Mode"
+    IDM_BONE_MODE           "Shows the skeleton as bones and joints inside an x-ray of the mesh."
+    IDM_BONE_MODE_NEXT      "Steps bone mode through its three looks, then turns it off.\nBone Mode"
     IDM_BONE_LOOK_MAX       "Bone mode draws tapered bones inside a see-through mesh."
     IDM_BONE_LOOK_BIPED     "Bone mode draws blocks coloured by side inside a glowing mesh."
     IDM_BONE_LOOK_STICKS    "Bone mode draws sticks and axes inside a wireframe mesh."

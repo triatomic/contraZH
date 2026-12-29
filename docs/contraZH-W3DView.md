@@ -90,9 +90,10 @@ hidden mesh keeps its box.
 
 ## Bone mode
 
-The bone button on the toolbar, or **View > Bones > Bone Mode**, shows the skeleton as solid bones
-and joints inside an x-ray of the mesh. **View > Bones** holds three looks, and picking one also turns
-the mode on.
+Bone mode shows the skeleton as solid bones and joints inside an x-ray of the mesh. Each click on the
+bone button of the toolbar brings up the next of three looks, and the click after the last one turns
+the mode off. **View > Bones > Bone Mode** turns the mode on and off in the look used last, and picking
+a look in the same menu also turns it on.
 
 | Look | Bones | Mesh |
 |---|---|---|

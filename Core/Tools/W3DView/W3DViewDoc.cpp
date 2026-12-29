@@ -3299,3 +3299,15 @@ CW3DViewDoc::EnableFog (bool enable)
 		m_bFogEnabled = enable;
 	}
 }
+
+
+// The button walks through the looks from the first one, then turns the mode off
+UINT
+CW3DViewDoc::GetNextBoneCommand (bool shown) const
+{
+	if (!shown)
+	{
+		return IDM_BONE_LOOK_MAX;
+	}
+	return (m_boneLook + 1 < BoneView::LOOK_COUNT) ? IDM_BONE_LOOK_MAX + m_boneLook + 1 : IDM_BONE_MODE;
+}

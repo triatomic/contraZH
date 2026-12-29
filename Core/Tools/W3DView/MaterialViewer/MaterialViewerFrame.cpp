@@ -67,7 +67,7 @@ namespace
 		IDM_SHADER_ALPHA_BLEND,
 		IDM_SHADER_ALPHA_BLEND_TEST,
 		IDM_SHADER_DOUBLE_SIDED,
-		IDM_BONE_MODE,
+		IDM_BONE_MODE_NEXT,
 	};
 	const int TOOLBAR_BUTTON_COUNT = sizeof(TOOLBAR_BUTTONS) / sizeof(TOOLBAR_BUTTONS[0]);
 
@@ -263,6 +263,8 @@ BEGIN_MESSAGE_MAP(CMaterialViewerFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(IDM_MATVIEWER_TINT_SELECTION, OnUpdateTintSelection)
 	ON_COMMAND(IDM_BONE_MODE, OnBoneMode)
 	ON_UPDATE_COMMAND_UI(IDM_BONE_MODE, OnUpdateBoneMode)
+	ON_COMMAND(IDM_BONE_MODE_NEXT, OnBoneModeNext)
+	ON_UPDATE_COMMAND_UI(IDM_BONE_MODE_NEXT, OnUpdateBoneMode)
 	ON_COMMAND_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnBoneLook)
 	ON_UPDATE_COMMAND_UI_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnUpdateBoneLook)
 	ON_COMMAND(IDM_TOGGLE_ALPHA, OnToggleAlpha)
@@ -1780,6 +1782,15 @@ CMaterialViewerFrame::OnBoneMode()
 		ShowWholeObject();
 	}
 	m_Preview->Set_Bone_Mode(on);
+}
+
+void
+CMaterialViewerFrame::OnBoneModeNext()
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	if (doc != nullptr && m_Preview != nullptr) {
+		SendMessage(WM_COMMAND, doc->GetNextBoneCommand(m_Preview->Is_Bone_Mode_Shown()));
+	}
 }
 
 void

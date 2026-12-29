@@ -300,6 +300,7 @@ protected:
 	afx_msg void OnDropFiles(HDROP hDropInfo);
 	// TheSuperHackers @feature Tria 18/04/2026 Bones submenu in View menu.
 	afx_msg void OnBoneMode();
+	afx_msg void OnBoneModeNext();
 	afx_msg void OnUpdateBoneMode(CCmdUI* pCmdUI);
 	afx_msg void OnBoneLook(UINT id);
 	afx_msg void OnUpdateBoneLook(CCmdUI* pCmdUI);

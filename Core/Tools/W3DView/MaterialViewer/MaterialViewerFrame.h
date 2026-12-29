@@ -125,6 +125,7 @@ protected:
 	afx_msg void OnTintSelection();
 	afx_msg void OnUpdateTintSelection(CCmdUI *cmd_ui);
 	afx_msg void OnBoneMode();
+	afx_msg void OnBoneModeNext();
 	afx_msg void OnUpdateBoneMode(CCmdUI *cmd_ui);
 	afx_msg void OnBoneLook(UINT id);
 	afx_msg void OnUpdateBoneLook(CCmdUI *cmd_ui);

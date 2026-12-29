@@ -743,6 +743,7 @@
 #define IDM_BONE_LOOK_BIPED             32979
 #define IDM_BONE_LOOK_STICKS            32980
 #define IDM_COPY_MESH_NAME              32981
+#define IDM_BONE_MODE_NEXT              32982
 #define IDC_TREE_FILTER                 1190
 
 // Next default values for new objects
@@ -751,7 +752,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_3D_CONTROLS                     1
 #define _APS_NEXT_RESOURCE_VALUE        732
-#define _APS_NEXT_COMMAND_VALUE         32982
+#define _APS_NEXT_COMMAND_VALUE         32983
 #define _APS_NEXT_CONTROL_VALUE         1191
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

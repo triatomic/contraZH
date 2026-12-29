@@ -380,6 +380,7 @@ public:
 	void						SetBoneMode (bool b) { m_bBoneMode = b; }
 	int						GetBoneLook (void) const { return m_boneLook; }
 	void						SetBoneLook (int look) { m_boneLook = look; }
+	UINT						GetNextBoneCommand (bool shown) const;
 	float						GetBoneDiamondSize (void) const { return m_fBoneDiamondSize; }
 	// The size menu's Medium entry stands for bones scaled to the model
 	float						GetBoneModeSize (void) const { return m_fBoneDiamondSize / 0.15f; }

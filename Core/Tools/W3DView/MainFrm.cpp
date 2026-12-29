@@ -353,6 +353,8 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	// TheSuperHackers @feature Tria 18/04/2026 Bones submenu in View menu.
 	ON_COMMAND(IDM_BONE_MODE, OnBoneMode)
 	ON_UPDATE_COMMAND_UI(IDM_BONE_MODE, OnUpdateBoneMode)
+	ON_COMMAND(IDM_BONE_MODE_NEXT, OnBoneModeNext)
+	ON_UPDATE_COMMAND_UI(IDM_BONE_MODE_NEXT, OnUpdateBoneMode)
 	ON_COMMAND_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnBoneLook)
 	ON_UPDATE_COMMAND_UI_RANGE(IDM_BONE_LOOK_MAX, IDM_BONE_LOOK_STICKS, OnUpdateBoneLook)
 	ON_COMMAND(IDM_SHOW_BONE_PIVOTS, OnShowBonePivots)
@@ -5324,6 +5326,14 @@ void CMainFrame::OnBoneMode()
 	CW3DViewDoc *doc = ::GetCurrentDocument();
 	if (doc != nullptr) {
 		SetBoneMode(doc, !doc->GetBoneMode());
+	}
+}
+
+void CMainFrame::OnBoneModeNext()
+{
+	CW3DViewDoc *doc = ::GetCurrentDocument();
+	if (doc != nullptr) {
+		SendMessage(WM_COMMAND, doc->GetNextBoneCommand(doc->GetBoneMode()));
 	}
 }
 
