@@ -432,12 +432,12 @@ void PoisonedBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
-	const XferVersion currentVersion = 2;
-#else
 	const XferVersion currentVersion = 4;
-#endif
+#if RETAIL_COMPATIBLE_XFER_SAVE
+	XferVersion version = m_activeTier == POISON_TIER_PLAIN ? 2 : currentVersion;
+#else
 	XferVersion version = currentVersion;
+#endif
 	xfer->xferVersion( &version, currentVersion );
 
 	// extend base class

@@ -1115,6 +1115,7 @@ Notes:
 * The tier is picked per hit from the attacker, not the victim. The upgrade counts if the attacking player has researched it or the attacking object itself carries it, so both player and object upgrades work.
 * Gamma is checked before Beta. If neither upgrade is present the hit applies normal poison.
 * Only one tier is active at a time and poison never stacks. A stronger hit takes over damage, interval and duration; an equally strong hit refreshes them as retail does; a weaker hit is ignored while the stronger poison is still running.
+* Saves preserve the active tier and its remaining ticks. With retail-compatible saving enabled, plain poison uses the retail record and active Beta or Gamma poison uses the extended record.
 * A hit with `DeathType = POISONED` is promoted to `POISONED_BETA` or `POISONED_GAMMA` for the active tier, so die modules and death FX can tell the tiers apart. A weapon that already names a tier death type is left alone.
 * If the attacker no longer exists when the damage lands, the hit counts as normal poison.
 * Healing of any kind still cures poison completely and clears the tier.
