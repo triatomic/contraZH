@@ -126,6 +126,15 @@ bool						Are_Glide_Drivers_Acceptable ();
 bool						Copy_File (LPCTSTR existing_filename, LPCTSTR new_filename, bool bforce_copy = false);
 
 //
+//	Cursor routines
+//
+
+// Keeps the cursor inside the window for as long as a drag lasts
+void						Lock_Cursor_To_Window (HWND hwnd);
+void						Unlock_Cursor ();
+bool						Is_Cursor_Locked ();
+
+//
 //	Texture routines
 //
 HBITMAP					Make_Bitmap_From_Texture (TextureClass &texture, int width, int height);

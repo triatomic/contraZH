@@ -1170,7 +1170,7 @@ CGraphicView::OnSize
 		// Keep the clip rect in sync if a drag is in progress.
 		if (m_bMouseDown || m_bRMouseDown || m_bMMouseDown)
 		{
-			Clip_Cursor_To_View ();
+			Lock_Cursor_To_Window (m_hWnd);
 		}
 	}
 }
@@ -1659,21 +1659,6 @@ fnTimerCallback
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  Clip_Cursor_To_View
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CGraphicView::Clip_Cursor_To_View (void)
-{
-	RECT rect;
-	GetClientRect (&rect);
-	ClientToScreen (&rect);
-	::ClipCursor (&rect);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
 //  Wrap_Cursor_In_View
 //
 //  When the cursor reaches within EDGE_MARGIN of a viewport edge during an
@@ -1685,6 +1670,10 @@ CGraphicView::Clip_Cursor_To_View (void)
 bool
 CGraphicView::Wrap_Cursor_In_View (CPoint &point)
 {
+	if (!Is_Cursor_Locked ()) {
+		return false;
+	}
+
 	const int EDGE_MARGIN = 4;
 
 	RECT rect;
@@ -1748,7 +1737,7 @@ CGraphicView::OnLButtonDown
 
 	// Capture all mouse messages
 	SetCapture ();
-	Clip_Cursor_To_View ();
+	Lock_Cursor_To_Window (m_hWnd);
 
 	// Mouse button is down
 	m_bMouseDown = TRUE;
@@ -1794,7 +1783,7 @@ CGraphicView::OnLButtonUp
 
     if (!m_bRMouseDown && !m_bMMouseDown)
     {
-        ::ClipCursor (nullptr);
+        Unlock_Cursor ();
         ReleaseCapture ();
 
         // A click that did not orbit selects what is under it
@@ -2606,7 +2595,7 @@ CGraphicView::OnRButtonUp
 		((CW3DViewDoc *)GetDocument())->Set_Cursor ("cursor.tga");
 		if (!m_bMMouseDown)
 		{
-			::ClipCursor (nullptr);
+			Unlock_Cursor ();
 			ReleaseCapture ();
 		}
 	}
@@ -2635,7 +2624,7 @@ CGraphicView::OnRButtonDown
 {
     // Capture all mouse messages
     SetCapture ();
-    Clip_Cursor_To_View ();
+    Lock_Cursor_To_Window (m_hWnd);
 
     // Mouse button is down
     m_bRMouseDown = TRUE;
@@ -2672,7 +2661,7 @@ CGraphicView::OnMButtonDown
 )
 {
     SetCapture ();
-    Clip_Cursor_To_View ();
+    Lock_Cursor_To_Window (m_hWnd);
     m_bMMouseDown = TRUE;
     m_RightClick = false;
     m_lastPoint = point;
@@ -2723,7 +2712,7 @@ CGraphicView::OnMButtonUp
     if (!m_bMouseDown && !m_bRMouseDown) {
         ::SetCursor (::LoadCursor (nullptr, MAKEINTRESOURCE (IDC_ARROW)));
         ((CW3DViewDoc *)GetDocument())->Set_Cursor ("cursor.tga");
-        ::ClipCursor (nullptr);
+        Unlock_Cursor ();
         ReleaseCapture ();
     }
 

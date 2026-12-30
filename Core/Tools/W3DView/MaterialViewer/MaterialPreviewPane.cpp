@@ -1666,24 +1666,15 @@ CMaterialPreviewPane::Orbit_Camera(int deltaX, int deltaY)
 	m_Camera->Set_Transform(transform);
 }
 
-// Confines the cursor to the pane's client rect during a drag.
-void
-CMaterialPreviewPane::Clip_Cursor_To_View()
-{
-	RECT rect;
-	GetClientRect(&rect);
-	CPoint tl(rect.left, rect.top), br(rect.right, rect.bottom);
-	ClientToScreen(&tl);
-	ClientToScreen(&br);
-	RECT screen = { tl.x, tl.y, br.x, br.y };
-	::ClipCursor(&screen);
-}
-
 // Wraps the cursor to the opposite edge when it reaches a border, so orbit/pan
 // drags are effectively infinite.
 bool
 CMaterialPreviewPane::Wrap_Cursor_In_View(CPoint &point)
 {
+	if (!Is_Cursor_Locked()) {
+		return false;
+	}
+
 	const int EDGE_MARGIN = 4;
 
 	RECT rect;
@@ -1884,7 +1875,7 @@ CMaterialPreviewPane::OnLButtonDown(UINT flags, CPoint point)
 	}
 
 	SetCapture();
-	Clip_Cursor_To_View();
+	Lock_Cursor_To_Window(m_hWnd);
 	m_bMouseDown = TRUE;
 	m_LastPoint = point;
 	m_ClickPoint = point;
@@ -1915,7 +1906,7 @@ CMaterialPreviewPane::OnLButtonUp(UINT flags, CPoint point)
 	const BOOL was_down = m_bMouseDown;
 	m_bMouseDown = FALSE;
 	if (!m_bRMouseDown && !m_bMMouseDown) {
-		::ClipCursor(nullptr);
+		Unlock_Cursor();
 		ReleaseCapture();
 
 		// A click that did not orbit selects what is under it. Ctrl moves the light.
@@ -1931,7 +1922,7 @@ void
 CMaterialPreviewPane::OnRButtonDown(UINT flags, CPoint point)
 {
 	SetCapture();
-	Clip_Cursor_To_View();
+	Lock_Cursor_To_Window(m_hWnd);
 	m_bRMouseDown = TRUE;
 	m_LastPoint = point;
 	CWnd::OnRButtonDown(flags, point);
@@ -1942,7 +1933,7 @@ CMaterialPreviewPane::OnRButtonUp(UINT flags, CPoint point)
 {
 	m_bRMouseDown = FALSE;
 	if (!m_bMouseDown && !m_bMMouseDown) {
-		::ClipCursor(nullptr);
+		Unlock_Cursor();
 		ReleaseCapture();
 	}
 	CWnd::OnRButtonUp(flags, point);
@@ -1952,7 +1943,7 @@ void
 CMaterialPreviewPane::OnMButtonDown(UINT flags, CPoint point)
 {
 	SetCapture();
-	Clip_Cursor_To_View();
+	Lock_Cursor_To_Window(m_hWnd);
 	m_bMMouseDown = TRUE;
 	m_LastPoint = point;
 	m_MButtonDownPoint = point;
@@ -1974,7 +1965,7 @@ CMaterialPreviewPane::OnMButtonUp(UINT flags, CPoint point)
 	}
 
 	if (!m_bMouseDown && !m_bRMouseDown) {
-		::ClipCursor(nullptr);
+		Unlock_Cursor();
 		ReleaseCapture();
 	}
 	CWnd::OnMButtonUp(flags, point);

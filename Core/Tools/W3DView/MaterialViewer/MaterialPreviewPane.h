@@ -231,7 +231,6 @@ private:
 	void Render_Lamp_Light();
 
 	// Confines/wraps the cursor to the pane while dragging (infinite drag).
-	void Clip_Cursor_To_View();
 	bool Wrap_Cursor_In_View(CPoint &point);
 
 	IDirect3DSwapChain8	*m_SwapChain;

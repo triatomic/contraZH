@@ -293,7 +293,6 @@ protected:
         //
         //  Private Methods
         //
-        void                    Clip_Cursor_To_View (void);
         bool                    Wrap_Cursor_In_View (CPoint &point);
         void                    Orbit_Camera (int deltaX, int deltaY, CW3DViewDoc *doc);
         void                    Apply_Camera_Transform (const Matrix3D &transform, CW3DViewDoc *doc);

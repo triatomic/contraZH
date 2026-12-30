@@ -959,3 +959,55 @@ Load_Toolbar_Icons (CImageList &images)
 		::DeleteObject (strip);
 	}
 }
+
+
+static bool s_CursorLocked = false;
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Lock_Cursor_To_Window
+//
+////////////////////////////////////////////////////////////////////////////
+void
+Lock_Cursor_To_Window (HWND hwnd)
+{
+	// The lock reaches the user's cursor even from a hidden desktop, so a posted click must not set it
+	if (::GetAsyncKeyState (VK_LBUTTON) >= 0 && ::GetAsyncKeyState (VK_RBUTTON) >= 0 && ::GetAsyncKeyState (VK_MBUTTON) >= 0)
+	{
+		return;
+	}
+
+	RECT rect;
+	::GetClientRect (hwnd, &rect);
+	::MapWindowPoints (hwnd, nullptr, (POINT *)&rect, 2);
+	::ClipCursor (&rect);
+	s_CursorLocked = true;
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Unlock_Cursor
+//
+////////////////////////////////////////////////////////////////////////////
+void
+Unlock_Cursor ()
+{
+	if (s_CursorLocked)
+	{
+		::ClipCursor (nullptr);
+		s_CursorLocked = false;
+	}
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Is_Cursor_Locked
+//
+////////////////////////////////////////////////////////////////////////////
+bool
+Is_Cursor_Locked ()
+{
+	return s_CursorLocked;
+}
