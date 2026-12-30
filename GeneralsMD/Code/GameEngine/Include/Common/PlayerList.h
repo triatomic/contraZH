@@ -92,6 +92,12 @@ public:
 	void teamAboutToBeDeleted(Team* team);
 
 	/**
+		Add a computer player to the running match with the given relationship to the local player.
+		Returns null when the list is full. A save made afterwards does not load.
+	*/
+	Player *addPlayer(Relationship relationship);
+
+	/**
 		return the total number of players (including the neutral player).
 	*/
 	inline Int getPlayerCount() { return m_playerCount; }

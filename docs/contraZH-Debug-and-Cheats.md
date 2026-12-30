@@ -111,7 +111,7 @@ Set the value beside a cheat, then click its Run box.
 
 | Cheat | Value | Effect |
 |---|---|---|
-| Give selection to | Enemies, Neutral, Allies or Self | Hands the selected objects to the first player with that relationship. |
+| Give selection to | Enemies, Neutral, Allies or Self | Hands the selected objects to the first player with that relationship, and [adds that player](contraZH-ChatCommands.md#changing-who-owns-the-selection) if there is none. |
 | Control player | A player from the list | Switches control, shroud, radar and control bar to that player. |
 | Add money | Credits, default 10000 | Adds credits. A negative number removes them. |
 | Add rank | Ranks, default 1 | Grants ranks, capped at the highest rank. |

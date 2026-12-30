@@ -48,6 +48,7 @@
 #include "Common/DataChunk.h"
 #include "Common/GameState.h"
 #include "Common/GlobalData.h"
+#include "Common/MultiplayerSettings.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/PlayerTemplate.h"
@@ -238,6 +239,78 @@ void PlayerList::newGame()
 	{
 		assignSlotIndices(*TheGameInfo);
 	}
+}
+
+//-----------------------------------------------------------------------------
+Player *PlayerList::addPlayer(Relationship relationship)
+{
+	if (m_playerCount >= MAX_PLAYER_COUNT)
+	{
+		return nullptr;
+	}
+
+	// The first multiplayer color that nobody uses.
+	const MultiplayerColorDefinition *color = nullptr;
+	for (Int c = 0; c < TheMultiplayerSettings->getNumColors() && color == nullptr; ++c)
+	{
+		color = TheMultiplayerSettings->getColor(c);
+		for (Int i = 0; i < m_playerCount && color != nullptr; ++i)
+		{
+			if (m_players[i]->getPlayerColor() == (color->getColor() | 0xff000000))
+			{
+				color = nullptr;
+			}
+		}
+	}
+
+	AsciiString playerName;
+	playerName.format("AddedPlayer%d", m_playerCount);
+	UnicodeString displayName;
+	displayName.format(L"%ls %d", relationship == ENEMIES ? L"Enemy" : relationship == ALLIES ? L"Ally" : L"Neutral", m_playerCount);
+
+	Dict d;
+	d.setAsciiString(TheKey_playerName, playerName);
+	d.setBool(TheKey_playerIsHuman, FALSE);
+	d.setUnicodeString(TheKey_playerDisplayName, displayName);
+	d.setAsciiString(TheKey_playerFaction, KEYNAME(m_local->getPlayerTemplate()->getNameKey()));
+	if (color != nullptr)
+	{
+		d.setInt(TheKey_playerColor, color->getColor());
+		d.setInt(TheKey_playerNightColor, color->getNightColor());
+	}
+
+	Player *player = m_players[m_playerCount++];
+	player->initFromDict(&d);
+
+	AsciiString teamName;
+	teamName.format("team%s", playerName.str());
+	d.clear();
+	d.setAsciiString(TheKey_teamName, teamName);
+	d.setAsciiString(TheKey_teamOwner, playerName);
+	d.setBool(TheKey_teamIsSingleton, TRUE);
+	TheTeamFactory->initTeam(teamName, playerName, TRUE, &d);
+	player->setDefaultTeam();
+
+	// An ally shares the local player's friends and foes, and an enemy has them swapped.
+	for (Int i = 0; i < m_playerCount - 1; ++i)
+	{
+		Player *other = m_players[i];
+		const Relationship localView = other == m_local ? ALLIES : m_local->getRelationship(other->getDefaultTeam());
+		Relationship view = NEUTRAL;
+		if (relationship == ALLIES)
+		{
+			view = localView;
+		}
+		else if (relationship == ENEMIES && localView != NEUTRAL)
+		{
+			view = localView == ALLIES ? ENEMIES : ALLIES;
+		}
+		player->setPlayerRelationship(other, view);
+		other->setPlayerRelationship(player, view);
+	}
+	player->setPlayerRelationship(player, ALLIES);
+
+	return player;
 }
 
 //-----------------------------------------------------------------------------

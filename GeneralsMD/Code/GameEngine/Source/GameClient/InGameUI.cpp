@@ -1968,6 +1968,28 @@ GameWindow *createDebugCheatNameCombo(Int y, const wchar_t *const *names, Int co
 	return combo;
 }
 
+// Lists the players the combo does not show yet. Slot 0 is the neutral player, which ControlPlayer refuses.
+void addDebugCheatPlayers()
+{
+	GameWindow *combo = DebugCheatControls[DEBUG_CHEAT_CONTROL_PLAYER];
+	if (!combo)
+	{
+		return;
+	}
+	for (Int slot = GadgetComboBoxGetLength(combo) + 1; slot < ThePlayerList->getPlayerCount(); ++slot)
+	{
+		Player *player = ThePlayerList->getNthPlayer(slot);
+		UnicodeString name = player->getPlayerDisplayName();
+		if (name.isEmpty())
+		{
+			name.translate(TheNameKeyGenerator->keyToName(player->getPlayerNameKey()));
+		}
+		UnicodeString label;
+		label.format(L"%d  %ls", slot, name.str());
+		GadgetComboBoxAddEntry(combo, label, GameMakeColor(235, 235, 235, 255));
+	}
+}
+
 void createDebugCheats()
 {
 	if (DebugCheatControls[0] || !ThePlayerList)
@@ -1976,7 +1998,6 @@ void createDebugCheats()
 	}
 	GameFont *font = TheWindowManager->winFindFont("Tahoma", 9, FALSE);
 	const Int width = SHADER_PANEL_WIDTH - DEBUG_CHEAT_CONTROL_X - DEBUG_CHEAT_RUN_WIDTH - 16;
-	const Color textColor = GameMakeColor(235, 235, 235, 255);
 	for (Int i = 0; i < DEBUG_CHEAT_VALUE_COUNT; ++i)
 	{
 		const Int y = DEBUG_CHEAT_TOP + i * DEBUG_CHEAT_ROW_HEIGHT;
@@ -1987,21 +2008,8 @@ void createDebugCheats()
 		}
 		else if (i == DEBUG_CHEAT_CONTROL_PLAYER)
 		{
-			// Slot 0 is the neutral player, which ControlPlayer refuses.
-			const Int players = ThePlayerList->getPlayerCount() - 1;
-			DebugCheatControls[i] = createUnitSpawnerCombo(y, players, font, DEBUG_CHEAT_CONTROL_X, width);
-			for (Int slot = 1; slot <= players; ++slot)
-			{
-				Player *player = ThePlayerList->getNthPlayer(slot);
-				UnicodeString name = player->getPlayerDisplayName();
-				if (name.isEmpty())
-				{
-					name.translate(TheNameKeyGenerator->keyToName(player->getPlayerNameKey()));
-				}
-				UnicodeString label;
-				label.format(L"%d  %ls", slot, name.str());
-				GadgetComboBoxAddEntry(DebugCheatControls[i], label, textColor);
-			}
+			DebugCheatControls[i] = createUnitSpawnerCombo(y, MAX_PLAYER_COUNT - 1, font, DEBUG_CHEAT_CONTROL_X, width);
+			addDebugCheatPlayers();
 		}
 		else if (i == DEBUG_CHEAT_TIME_OF_DAY)
 		{
@@ -2199,6 +2207,7 @@ void runDebugCheat(Int id)
 			return;
 	}
 	command.execute(args);
+	addDebugCheatPlayers();
 }
 
 // The cheat whose Run box or action cell holds this panel point, or -1.

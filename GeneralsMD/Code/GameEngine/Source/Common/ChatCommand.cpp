@@ -535,18 +535,21 @@ void ChatCommand::execute( const AsciiString& args ) const
 	// first, because the local player may not own what it ends up with.
 	if (m_setSelectedOwner != OWNER_UNCHANGED && TheInGameUI)
 	{
+		std::vector<Object *> objects;
+		gatherSelectedObjects( objects );
+
 		Player *newOwner = findOwnerForChatCommand( m_setSelectedOwner );
+		if (newOwner == nullptr && ThePlayerList && !objects.empty())
+			newOwner = ThePlayerList->addPlayer( (Relationship)m_setSelectedOwner );
+
 		Team *newTeam = newOwner ? newOwner->getDefaultTeam() : nullptr;
 		if (newTeam == nullptr)
 		{
-			// a skirmish with no teammate has nobody to be allied with, which is worth saying out loud
-			TheInGameUI->message( UnicodeString( L"No player to give the selection to." ) );
+			if (!objects.empty())
+				TheInGameUI->message( UnicodeString( L"No free player slot to give the selection to." ) );
 		}
 		else
 		{
-			std::vector<Object *> objects;
-			gatherSelectedObjects( objects );
-
 			if (!objects.empty())
 				TheInGameUI->deselectAllDrawables();
 

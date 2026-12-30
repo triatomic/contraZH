@@ -111,8 +111,12 @@ several opponents the objects always go to the same one. `NEUTRAL` gives them to
 which is how civilian structures are owned. `SELF` gives them back to you.
 
 The selection is cleared as the owner changes, since objects you no longer own cannot stay selected.
-Nothing happens if the map has no player with the relationship asked for - a one-on-one skirmish has
-no ally to give anything to.
+If no living player has the relationship asked for, the command adds one. `ENEMIES` adds a computer
+player hostile to you and your allies. `ALLIES` adds one that shares your allies and enemies. The new
+player has your faction and an unused color, does not build a base, and does not count for victory.
+Later uses of the command give to the same player.
+
+A save made after a player was added does not load.
 
 ## Spawning a typed object
 
