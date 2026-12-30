@@ -342,6 +342,14 @@ static std::vector<std::string> Get_Selected_Meshes (CW3DViewDoc *doc)
 	return names;
 }
 
+// The selected mesh's counts in the status bar, or the object's when no mesh is selected
+static void Show_Polygon_Count (CMainFrame *frame, CW3DViewDoc *doc, RenderObjClass *render_obj)
+{
+	std::string label;
+	const ViewportStats::Counts counts = ViewportStats::Count_Selection (render_obj, Get_Selected_Meshes (doc), label);
+	frame->UpdatePolygonCount (counts.polys, counts.verts, counts.polys);
+}
+
 static void Render_Bone_Mode (CGraphicView *view, CW3DViewDoc *doc, CameraClass *camera)
 {
 	CRect rect;
@@ -1457,7 +1465,7 @@ CGraphicView::RepaintView
 			m_ViewCube.Render (m_hWnd, m_pCamera->Get_Transform ());
 			if (ViewportStats::Is_Visible ())
 			{
-				ViewportStats::Render (prender_obj);
+				ViewportStats::Render (prender_obj, Get_Selected_Meshes (doc));
 			}
 
 			// Finish out the rendering process
@@ -1476,9 +1484,7 @@ CGraphicView::RepaintView
 			m_ParticleCountUpdate = cur_ticks;
 			doc->Update_Particle_Count ();
 
-			int polys = (prender_obj != nullptr) ? prender_obj->Get_Num_Polys () : 0;
-			int verts = ViewportStats::Count_Vertices (prender_obj);
-			((CMainFrame *)::AfxGetMainWnd ())->UpdatePolygonCount (polys, verts, polys);
+			Show_Polygon_Count ((CMainFrame *)::AfxGetMainWnd (), doc, prender_obj);
 		}
 
 		//
@@ -2261,7 +2267,7 @@ CGraphicView::OnMouseMove
 					if (prender_obj != nullptr) {
 
 						// Ensure the status bar is updated with the correct poly count
-						pCMainWnd->UpdatePolygonCount (prender_obj->Get_Num_Polys (), ViewportStats::Count_Vertices (prender_obj), prender_obj->Get_Num_Polys ());
+						Show_Polygon_Count (pCMainWnd, doc, prender_obj);
 					}
 
 					// Ensure the status bar is updated with the correct camera distance
@@ -2475,7 +2481,7 @@ CGraphicView::Reset_Camera_To_Display_Object (RenderObjClass &render_object)
 	// Update the polygon count in the main window
 	CMainFrame *pCMainWnd = (CMainFrame *)::AfxGetMainWnd ();
 	if (pCMainWnd != nullptr) {
-		pCMainWnd->UpdatePolygonCount (render_object.Get_Num_Polys (), ViewportStats::Count_Vertices (&render_object), render_object.Get_Num_Polys ());
+		Show_Polygon_Count (pCMainWnd, (CW3DViewDoc *)GetDocument (), &render_object);
 	}
 
 	// Load the settings in the default.dat if its in the local directory.
@@ -2695,7 +2701,7 @@ CGraphicView::OnMouseWheel
             if (pCMainWnd != nullptr) {
                 RenderObjClass *prender_obj = doc->GetDisplayedObject ();
                 if (prender_obj != nullptr)
-                    pCMainWnd->UpdatePolygonCount (prender_obj->Get_Num_Polys (), ViewportStats::Count_Vertices (prender_obj), prender_obj->Get_Num_Polys ());
+                    Show_Polygon_Count (pCMainWnd, doc, prender_obj);
                 pCMainWnd->UpdateCameraDistance (m_CameraDistance);
             }
         }
@@ -2836,7 +2842,7 @@ CGraphicView::SetCameraPos (CAMERA_POS cameraPos)
             RenderObjClass *pCRenderObj = doc->GetDisplayedObject ();
             if (pCRenderObj)
             {
-                pCMainWnd->UpdatePolygonCount (pCRenderObj->Get_Num_Polys (), ViewportStats::Count_Vertices (pCRenderObj), pCRenderObj->Get_Num_Polys ());
+                Show_Polygon_Count (pCMainWnd, doc, pCRenderObj);
             }
 
             pCMainWnd->UpdateCameraDistance(m_CameraDistance);

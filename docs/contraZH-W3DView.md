@@ -92,6 +92,15 @@ brings up. The clicked mesh becomes the one the panel shows, and the outline rep
 Ctrl still moves the light. **View > Tint Selected Mesh** draws a tint instead of the outline, and a
 hidden mesh keeps its box.
 
+## Poly and vertex counts
+
+The `7` key shows the counts at the top left of the view, in the main window and the Material Viewer.
+The status bar shows the same number, and a click on it switches between polys, vertices and triangles.
+
+* With a mesh selected, the counts are those of that mesh, and the panel adds its name and the totals of the model.
+* A poly counts once, however many passes draw it.
+* The totals leave out hidden meshes, collision boxes and the levels of detail that are not on display.
+
 ## Bone mode
 
 Bone mode shows the skeleton as solid bones and joints inside an x-ray of the mesh. Each click on the
@@ -465,7 +474,7 @@ one viewer is running. With several open, call `get_viewer_state` first and pass
 | `selected.vertices` | Vertex total of the displayed object. |
 | `selected.texturePaths` | The folders set under File > Texture Path, which W3DView searches for textures. |
 
-The two totals are the ones the `7` key draws in the viewport.
+The two totals cover the whole object, whatever mesh is selected.
 
 ### read_model
 

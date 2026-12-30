@@ -109,14 +109,12 @@ CMeshPropPage::OnInitDialog ()
             // Put the description onto the dialog
             SetDlgItemText (IDC_DESCRIPTION, stringDesc);
 
-            // Put the polygon count onto the dialog
-            SetDlgItemInt (IDC_POLYGON_COUNT, pCMesh->Get_Num_Polys ());
-
             MeshModelClass *pmeshmodel = pCMesh->Get_Model ();
             ASSERT (pmeshmodel);
             if (pmeshmodel)
             {
-                // Put the vertex count onto the dialog
+                // Put the polygon and vertex counts onto the dialog
+                SetDlgItemInt (IDC_POLYGON_COUNT, pmeshmodel->Get_Polygon_Count ());
                 SetDlgItemInt (IDC_VERTEX_COUNT, pmeshmodel->Get_Vertex_Count ());
             }
 

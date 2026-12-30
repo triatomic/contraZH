@@ -20,6 +20,9 @@
 
 #include "ViewportOverlay.h"
 
+#include "BoneView.h"
+
+#include "WW3D2/hlod.h"
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "WW3D2/rendobj.h"
@@ -35,32 +38,49 @@
 namespace
 {
 
-// Cube layout, in pixels
-const float CUBE_HALF = 26.0F;
-const float CUBE_INSET = 58.0F;
+// Cube layout, in pixels. The picture holds the cube in any turn.
+const float CUBE_HALF = 30.0F;
+const float CUBE_INSET = 66.0F;
+const int CUBE_PICTURE = 128;
+
+// Radius of the cube's edges, where the cube runs from -1 to 1
+const float CUBE_ROUND = 0.16F;
+
+// Samples per pixel along each axis
+const int CUBE_SAMPLES = 3;
+const float CUBE_OPACITY = 0.92F;
 
 // Face coordinate where the edge and corner regions begin
-const float EDGE_SPLIT = 0.55F;
+const float EDGE_SPLIT = 0.62F;
 
 const DWORD SNAP_MS = 180;
 const int DRAG_START_PIXELS = 3;
 const int ORBIT_GAIN = 3;
 
-const int LABEL_CELL = 64;
-const int ATLAS_WIDTH = 512;
+const int LABEL_CELL = 128;
+const int LABEL_FONT = 26;
+const int ATLAS_WIDTH = LABEL_CELL * 6;
 
-const int STATS_WIDTH = 256;
-const int STATS_HEIGHT = 64;
-const int STATS_LINE_HEIGHT = 20;
+const Vector3 COLOR_CUBE(232.0F, 236.0F, 242.0F);
+const Vector3 COLOR_CUBE_HOVER(74.0F, 144.0F, 235.0F);
+const Vector3 COLOR_LABEL(44.0F, 52.0F, 66.0F);
+const Vector3 COLOR_LABEL_HOVER(255.0F, 255.0F, 255.0F);
+
+const int STATS_FONT = 13;
+const int STATS_LINE_HEIGHT = 18;
+const int STATS_PAD_X = 10;
+const int STATS_PAD_Y = 6;
+const int STATS_COLUMN_GAP = 14;
+const float STATS_ROUND = 6.0F;
 const float STATS_LEFT = 10.0F;
-const float STATS_TOP = 8.0F;
-const DWORD STATS_REFRESH_MS = 250;
+const float STATS_TOP = 10.0F;
+const float STATS_OPACITY = 0.75F;
 
-const DWORD COLOR_HOVER = 0xFF5096EB;
-const DWORD COLOR_EDGE = 0xFF464646;
-const DWORD COLOR_LABEL = 0xFF1E1E1E;
-const DWORD COLOR_STATS = 0xFFFFE15A;
-const DWORD COLOR_SHADOW = 0xFF000000;
+const Vector3 COLOR_STATS_PANEL(22.0F, 25.0F, 31.0F);
+const Vector3 COLOR_STATS_NAME(255.0F, 170.0F, 64.0F);
+const Vector3 COLOR_STATS_LABEL(150.0F, 160.0F, 175.0F);
+const Vector3 COLOR_STATS_VALUE(240.0F, 243.0F, 248.0F);
+const Vector3 COLOR_STATS_TOTAL(130.0F, 140.0F, 155.0F);
 
 // right and up are the label's axes, as seen by a camera facing the side
 struct CubeFace
@@ -74,15 +94,15 @@ struct CubeFace
 // Front is +X, matching Camera > Front
 const CubeFace FACES[6] =
 {
-	{ Vector3(1.0F, 0.0F, 0.0F),	Vector3(0.0F, 1.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"Front" },
-	{ Vector3(-1.0F, 0.0F, 0.0F),	Vector3(0.0F, -1.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"Back" },
-	{ Vector3(0.0F, -1.0F, 0.0F),	Vector3(1.0F, 0.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"Left" },
-	{ Vector3(0.0F, 1.0F, 0.0F),	Vector3(-1.0F, 0.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"Right" },
-	{ Vector3(0.0F, 0.0F, 1.0F),	Vector3(0.0F, 1.0F, 0.0F),	Vector3(-1.0F, 0.0F, 0.0F),	"Top" },
-	{ Vector3(0.0F, 0.0F, -1.0F),	Vector3(0.0F, 1.0F, 0.0F),	Vector3(1.0F, 0.0F, 0.0F),	"Bottom" },
+	{ Vector3(1.0F, 0.0F, 0.0F),	Vector3(0.0F, 1.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"FRONT" },
+	{ Vector3(-1.0F, 0.0F, 0.0F),	Vector3(0.0F, -1.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"BACK" },
+	{ Vector3(0.0F, -1.0F, 0.0F),	Vector3(1.0F, 0.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"LEFT" },
+	{ Vector3(0.0F, 1.0F, 0.0F),	Vector3(-1.0F, 0.0F, 0.0F),	Vector3(0.0F, 0.0F, 1.0F),	"RIGHT" },
+	{ Vector3(0.0F, 0.0F, 1.0F),	Vector3(0.0F, 1.0F, 0.0F),	Vector3(-1.0F, 0.0F, 0.0F),	"TOP" },
+	{ Vector3(0.0F, 0.0F, -1.0F),	Vector3(0.0F, 1.0F, 0.0F),	Vector3(1.0F, 0.0F, 0.0F),	"BOTTOM" },
 };
 
-// The cube is drawn orthographically, so each face is a parallelogram and maps a label exactly
+// The axes of an orthographic view of the cube, and its centre in the viewport
 struct CubeView
 {
 	Vector3	right;
@@ -238,9 +258,42 @@ void End_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved)
 namespace
 {
 
-// White pixels whose alpha is the glyph coverage
-bool Rasterize_Text(int width, int height, const char *const *text, const RECT *rects, int count,
-	int font_height, UINT format, std::vector<DWORD> &pixels)
+struct TextItem
+{
+	std::string	text;
+	RECT			rect;
+	UINT			format;
+	Vector3		color;
+};
+
+// Greyscale antialiasing, because ClearType's colour fringes are not a coverage value
+HFONT Create_Overlay_Font(int height)
+{
+	return ::CreateFontA(-height, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+		OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe UI");
+}
+
+int Get_Text_Width(const std::string &text, int font_height)
+{
+	SIZE size = { 0, 0 };
+	HDC dc = ::CreateCompatibleDC(nullptr);
+	if (dc != nullptr)
+	{
+		HFONT font = Create_Overlay_Font(font_height);
+		HGDIOBJ old_font = ::SelectObject(dc, (font != nullptr) ? (HGDIOBJ)font : ::GetStockObject(DEFAULT_GUI_FONT));
+		::GetTextExtentPoint32A(dc, text.c_str(), (int)text.size(), &size);
+		::SelectObject(dc, old_font);
+		if (font != nullptr)
+		{
+			::DeleteObject(font);
+		}
+		::DeleteDC(dc);
+	}
+	return size.cx;
+}
+
+// Writes the glyph coverage of each pixel, 0 to 255
+bool Rasterize_Text(int width, int height, const std::vector<TextItem> &items, int font_height, std::vector<BYTE> &coverage)
 {
 	HDC dc = ::CreateCompatibleDC(nullptr);
 	if (dc == nullptr)
@@ -272,28 +325,24 @@ bool Rasterize_Text(int width, int height, const char *const *text, const RECT *
 	const int pixel_count = width * height;
 	::ZeroMemory(bits, pixel_count * 4);
 
-	// Greyscale antialiasing, because ClearType's colour fringes are not a coverage value
-	HFONT font = ::CreateFontA(-font_height, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
-		OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, "Segoe UI");
-
+	HFONT font = Create_Overlay_Font(font_height);
 	HGDIOBJ old_bitmap = ::SelectObject(dc, bitmap);
 	HGDIOBJ old_font = ::SelectObject(dc, (font != nullptr) ? (HGDIOBJ)font : ::GetStockObject(DEFAULT_GUI_FONT));
 	::SetTextColor(dc, RGB(255, 255, 255));
 	::SetBkMode(dc, TRANSPARENT);
 
-	for (int i = 0; i < count; i++)
+	for (size_t i = 0; i < items.size(); i++)
 	{
-		RECT rect = rects[i];
-		::DrawTextA(dc, text[i], -1, &rect, format);
+		RECT rect = items[i].rect;
+		::DrawTextA(dc, items[i].text.c_str(), -1, &rect, items[i].format | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
 	}
 	::GdiFlush();
 
-	pixels.resize(pixel_count);
+	coverage.resize(pixel_count);
 	const DWORD *source = (const DWORD *)bits;
 	for (int p = 0; p < pixel_count; p++)
 	{
-		const DWORD coverage = source[p] & 0xFF;
-		pixels[p] = (coverage << 24) | 0x00FFFFFF;
+		coverage[p] = (BYTE)(source[p] & 0xFF);
 	}
 
 	::SelectObject(dc, old_font);
@@ -349,18 +398,40 @@ void Set_Vertex(OverlayVertex &vertex, float x, float y, DWORD color, float u, f
 	vertex.v = v;
 }
 
-// Corners run top left, top right, bottom left, bottom right
-void Add_Quad(OverlayVertex *vertices, int &count, const float *px, const float *py, DWORD color,
-	float u0, float v0, float u1, float v1)
+DWORD Pack_Color(const Vector3 &color, float alpha)
 {
-	const float us[4] = { u0, u1, u0, u1 };
-	const float vs[4] = { v0, v0, v1, v1 };
-	const int order[6] = { 0, 1, 2, 2, 1, 3 };
-	for (int i = 0; i < 6; i++)
+	const int r = (int)min(max(color.X + 0.5F, 0.0F), 255.0F);
+	const int g = (int)min(max(color.Y + 0.5F, 0.0F), 255.0F);
+	const int b = (int)min(max(color.Z + 0.5F, 0.0F), 255.0F);
+	return D3DCOLOR_ARGB((int)(alpha * 255.0F + 0.5F), r, g, b);
+}
+
+// Blends a picture over the viewport, one texel per pixel
+void Draw_Picture(IDirect3DDevice8 *dev, float left, float top, int width, int height, const std::vector<DWORD> &pixels)
+{
+	OverlayStates saved;
+	Begin_Overlay(dev, saved);
+
+	IDirect3DTexture8 *texture = Create_Overlay_Texture(dev, width, height, &pixels[0]);
+	if (texture != nullptr)
 	{
-		const int corner = order[i];
-		Set_Vertex(vertices[count++], px[corner], py[corner], color, us[corner], vs[corner]);
+		const float right = left + (float)width;
+		const float bottom = top + (float)height;
+		OverlayVertex vertices[4];
+		Set_Vertex(vertices[0], left, top, 0xFFFFFFFF, 0.0F, 0.0F);
+		Set_Vertex(vertices[1], right, top, 0xFFFFFFFF, 1.0F, 0.0F);
+		Set_Vertex(vertices[2], left, bottom, 0xFFFFFFFF, 0.0F, 1.0F);
+		Set_Vertex(vertices[3], right, bottom, 0xFFFFFFFF, 1.0F, 1.0F);
+
+		// The picture brings its own colours
+		Set_Overlay_Texture(dev, texture);
+		Renderer::Set_Texture_Stage_State_Raw(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1);
+		dev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(OverlayVertex));
+		Renderer::Bind_Texture_Raw(0, nullptr);
+		texture->Release();
 	}
+
+	End_Overlay(dev, saved);
 }
 
 bool Get_Cube_View(HWND hwnd, const Matrix3D &camera, CubeView &view)
@@ -394,16 +465,6 @@ bool Is_Face_Visible(const CubeView &view, const CubeFace &face)
 	return Vector3::Dot_Product(face.normal, view.back) > 0.05F;
 }
 
-// a and b run -1 to 1 along the face's right and up axes
-void Face_Corners(const CubeView &view, const CubeFace &face, float a0, float a1, float b0, float b1,
-	float *px, float *py)
-{
-	Project(view, face.normal + face.right * a0 + face.up * b1, px[0], py[0]);
-	Project(view, face.normal + face.right * a1 + face.up * b1, px[1], py[1]);
-	Project(view, face.normal + face.right * a0 + face.up * b0, px[2], py[2]);
-	Project(view, face.normal + face.right * a1 + face.up * b0, px[3], py[3]);
-}
-
 int Region_Index(float coordinate)
 {
 	if (coordinate < -EDGE_SPLIT)
@@ -415,25 +476,6 @@ int Region_Index(float coordinate)
 		return 1;
 	}
 	return 0;
-}
-
-void Region_Range(float index, float &low, float &high)
-{
-	if (index < -0.5F)
-	{
-		low = -1.0F;
-		high = -EDGE_SPLIT;
-	}
-	else if (index > 0.5F)
-	{
-		low = EDGE_SPLIT;
-		high = 1.0F;
-	}
-	else
-	{
-		low = -EDGE_SPLIT;
-		high = EDGE_SPLIT;
-	}
 }
 
 // Looks at center from the region's side. Straight up and down keep Front at the bottom and top.
@@ -455,24 +497,183 @@ Matrix3D Build_Snap_Transform(const Vector3 &region, const Vector3 &center, floa
 	return Matrix3D(right, up, back, center + back * distance);
 }
 
-const std::vector<DWORD> &Get_Label_Atlas()
+const std::vector<BYTE> &Get_Label_Atlas()
 {
-	static std::vector<DWORD> atlas;
+	static std::vector<BYTE> atlas;
 	if (atlas.empty())
 	{
-		const char *text[6];
-		RECT rects[6];
+		std::vector<TextItem> items(6);
 		for (int i = 0; i < 6; i++)
 		{
-			text[i] = FACES[i].label;
-			::SetRect(&rects[i], i * LABEL_CELL, 0, (i + 1) * LABEL_CELL, LABEL_CELL);
+			items[i].text = FACES[i].label;
+			items[i].format = DT_CENTER;
+			::SetRect(&items[i].rect, i * LABEL_CELL, 0, (i + 1) * LABEL_CELL, LABEL_CELL);
 		}
-		Rasterize_Text(ATLAS_WIDTH, LABEL_CELL, text, rects, 6, 15, DT_CENTER | DT_VCENTER | DT_SINGLELINE, atlas);
+		if (!Rasterize_Text(ATLAS_WIDTH, LABEL_CELL, items, LABEL_FONT, atlas))
+		{
+			atlas.assign(ATLAS_WIDTH * LABEL_CELL, 0);
+		}
 	}
 	return atlas;
 }
 
-void Format_Count(const char *name, int value, char *out, size_t size)
+// a and b run -1 to 1 along the face's right and up axes
+float Sample_Label(const std::vector<BYTE> &atlas, int face, float a, float b)
+{
+	const float limit = (float)LABEL_CELL - 1.001F;
+	const float x = min(max((a + 1.0F) * 0.5F * (float)LABEL_CELL - 0.5F, 0.0F), limit);
+	const float y = min(max((1.0F - b) * 0.5F * (float)LABEL_CELL - 0.5F, 0.0F), limit);
+	const int ix = (int)x;
+	const int iy = (int)y;
+	const float fx = x - (float)ix;
+	const float fy = y - (float)iy;
+
+	const BYTE *row = &atlas[iy * ATLAS_WIDTH + face * LABEL_CELL + ix];
+	const float upper = (float)row[0] + ((float)row[1] - (float)row[0]) * fx;
+	const float lower = (float)row[ATLAS_WIDTH] + ((float)row[ATLAS_WIDTH + 1] - (float)row[ATLAS_WIDTH]) * fx;
+	return (upper + (lower - upper) * fy) / 255.0F;
+}
+
+// The point of the rounded cube that the view shows at origin, a point on the plane through the cube's centre
+bool Trace_Cube(const Vector3 &origin, const Vector3 &back, Vector3 &point, Vector3 &normal)
+{
+	float enter = -1000.0F;
+	float leave = 1000.0F;
+	for (int axis = 0; axis < 3; axis++)
+	{
+		if (fabsf(back[axis]) < 0.00001F)
+		{
+			if (fabsf(origin[axis]) > 1.0F)
+			{
+				return false;
+			}
+			continue;
+		}
+		const float a = (1.0F - origin[axis]) / back[axis];
+		const float b = (-1.0F - origin[axis]) / back[axis];
+		enter = max(enter, min(a, b));
+		leave = min(leave, max(a, b));
+	}
+	if (enter > leave)
+	{
+		return false;
+	}
+
+	// From the sharp cube, step inwards to the rounded one
+	const float core = 1.0F - CUBE_ROUND;
+	point = origin + back * leave;
+	for (int step = 0; step < 12; step++)
+	{
+		Vector3 offset;
+		for (int axis = 0; axis < 3; axis++)
+		{
+			offset[axis] = point[axis] - min(max(point[axis], -core), core);
+		}
+		const float length = offset.Length();
+		if (length - CUBE_ROUND < 0.01F)
+		{
+			normal = offset * (1.0F / max(length, 0.0001F));
+			return true;
+		}
+		point -= back * (length - CUBE_ROUND);
+	}
+	return false;
+}
+
+// Whether the point lies in the region the mouse is on. A face lights up whole.
+bool Is_Hovered(const Vector3 &point, const Vector3 &hover)
+{
+	if (fabsf(hover.X) + fabsf(hover.Y) + fabsf(hover.Z) < 1.5F)
+	{
+		return Vector3::Dot_Product(point, hover) >= max(max(fabsf(point.X), fabsf(point.Y)), fabsf(point.Z)) - 0.0001F;
+	}
+	for (int axis = 0; axis < 3; axis++)
+	{
+		if ((float)Region_Index(point[axis]) != hover[axis])
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+Vector3 Shade_Cube(const Vector3 &point, const Vector3 &normal, const Vector3 &back, const Vector3 &light, const Vector3 &half, const Vector3 *hover)
+{
+	const float facing = max(Vector3::Dot_Product(normal, back), 0.0F);
+	float shade = 0.5F + 0.5F * max(Vector3::Dot_Product(normal, light), 0.0F);
+
+	// The outline darkens, so the cube stands out from a light background
+	shade *= 0.8F + 0.2F * min(facing * 2.5F, 1.0F);
+
+	float shine = max(Vector3::Dot_Product(normal, half), 0.0F);
+	for (int i = 0; i < 5; i++)
+	{
+		shine *= shine;
+	}
+
+	const bool lit = hover != nullptr && Is_Hovered(point, *hover);
+	if (lit)
+	{
+		shade = 0.4F + 0.6F * shade;
+	}
+
+	Vector3 color = (lit ? COLOR_CUBE_HOVER : COLOR_CUBE) * shade + Vector3(28.0F, 28.0F, 28.0F) * shine;
+
+	for (int i = 0; i < 6; i++)
+	{
+		const CubeFace &face = FACES[i];
+		if (Vector3::Dot_Product(point, face.normal) < 0.995F)
+		{
+			continue;
+		}
+
+		// A label seen almost edge on is unreadable, so it fades out
+		const float fade = min(max(facing * 3.0F - 0.3F, 0.0F), 1.0F);
+		const float ink = fade * Sample_Label(Get_Label_Atlas(), i, Vector3::Dot_Product(point, face.right), Vector3::Dot_Product(point, face.up));
+		return color * (1.0F - ink) + (lit ? COLOR_LABEL_HOVER : COLOR_LABEL) * ink;
+	}
+	return color;
+}
+
+void Paint_Cube(const CubeView &view, const Vector3 *hover, std::vector<DWORD> &pixels)
+{
+	// The light stays at the upper left of the view
+	Vector3 light = view.right * -0.35F + view.up * 0.6F + view.back * 0.72F;
+	light.Normalize();
+	Vector3 half = light + view.back;
+	half.Normalize();
+
+	const float opacity = (hover != nullptr) ? 1.0F : CUBE_OPACITY;
+	const float middle = (float)CUBE_PICTURE * 0.5F;
+	pixels.assign(CUBE_PICTURE * CUBE_PICTURE, 0);
+	for (int y = 0; y < CUBE_PICTURE; y++)
+	{
+		for (int x = 0; x < CUBE_PICTURE; x++)
+		{
+			Vector3 sum(0.0F, 0.0F, 0.0F);
+			int hits = 0;
+			for (int sample = 0; sample < CUBE_SAMPLES * CUBE_SAMPLES; sample++)
+			{
+				const float sx = (float)x + ((float)(sample % CUBE_SAMPLES) + 0.5F) / (float)CUBE_SAMPLES;
+				const float sy = (float)y + ((float)(sample / CUBE_SAMPLES) + 0.5F) / (float)CUBE_SAMPLES;
+				const Vector3 origin = view.right * ((sx - middle) / CUBE_HALF) + view.up * ((middle - sy) / CUBE_HALF);
+				Vector3 point;
+				Vector3 normal;
+				if (Trace_Cube(origin, view.back, point, normal))
+				{
+					sum += Shade_Cube(point, normal, view.back, light, half, hover);
+					hits++;
+				}
+			}
+			if (hits > 0)
+			{
+				pixels[y * CUBE_PICTURE + x] = Pack_Color(sum * (1.0F / (float)hits), opacity * (float)hits / (float)(CUBE_SAMPLES * CUBE_SAMPLES));
+			}
+		}
+	}
+}
+
+std::string Format_Count(int value)
 {
 	char digits[16];
 	const int length = ::sprintf(digits, "%d", value);
@@ -489,24 +690,216 @@ void Format_Count(const char *name, int value, char *out, size_t size)
 		grouped[written++] = digits[i];
 	}
 	grouped[written] = '\0';
-
-	::_snprintf(out, size, "%s: %s", name, grouped);
-	out[size - 1] = '\0';
+	return grouped;
 }
 
 bool s_StatsLoaded = false;
 bool s_StatsVisible = false;
 
-struct StatsCache
+// The cube is painted again only when it turns or the hovered region changes
+struct CubeCache
 {
-	RenderObjClass		*obj;
-	DWORD				ticks;
-	int					polys;
-	int					verts;
+	Vector3				right;
+	Vector3				up;
+	Vector3				hover;
 	std::vector<DWORD>	pixels;
 };
 
-StatsCache s_Stats = { nullptr, 0, -1, -1 };
+CubeCache s_Cube;
+
+struct StatsCache
+{
+	std::string				name;
+	ViewportStats::Counts	shown;
+	ViewportStats::Counts	total;
+	int						width;
+	int						height;
+	std::vector<DWORD>		pixels;
+};
+
+StatsCache s_Stats;
+
+void Add_Text(std::vector<TextItem> &items, const std::string &text, int left, int top, int width, UINT format, const Vector3 &color)
+{
+	TextItem item;
+	item.text = text;
+	item.format = format;
+	item.color = color;
+	::SetRect(&item.rect, left, top, left + width, top + STATS_LINE_HEIGHT);
+	items.push_back(item);
+}
+
+// A rounded panel with the counts, and with the name and the totals when only some meshes are counted
+void Paint_Stats(StatsCache &stats)
+{
+	const bool has_name = !stats.name.empty();
+	const bool has_total = stats.shown.polys != stats.total.polys || stats.shown.verts != stats.total.verts;
+	const std::string labels[2] = { "Polys", "Verts" };
+	const std::string values[2] = { Format_Count(stats.shown.polys), Format_Count(stats.shown.verts) };
+	std::string totals[2];
+	if (has_total)
+	{
+		totals[0] = " / " + Format_Count(stats.total.polys);
+		totals[1] = " / " + Format_Count(stats.total.verts);
+	}
+
+	int label_width = 0;
+	int value_width = 0;
+	int total_width = 0;
+	for (int i = 0; i < 2; i++)
+	{
+		label_width = max(label_width, Get_Text_Width(labels[i], STATS_FONT) + STATS_COLUMN_GAP);
+		value_width = max(value_width, Get_Text_Width(values[i], STATS_FONT));
+		total_width = max(total_width, Get_Text_Width(totals[i], STATS_FONT));
+	}
+	const int name_width = Get_Text_Width(stats.name, STATS_FONT);
+
+	stats.width = max(label_width + value_width + total_width, name_width) + STATS_PAD_X * 2;
+	stats.height = STATS_LINE_HEIGHT * (has_name ? 3 : 2) + STATS_PAD_Y * 2;
+
+	std::vector<TextItem> items;
+	int top = STATS_PAD_Y;
+	if (has_name)
+	{
+		Add_Text(items, stats.name, STATS_PAD_X, top, name_width, DT_LEFT, COLOR_STATS_NAME);
+		top += STATS_LINE_HEIGHT;
+	}
+	for (int i = 0; i < 2; i++)
+	{
+		const int value_left = STATS_PAD_X + label_width;
+		Add_Text(items, labels[i], STATS_PAD_X, top, label_width, DT_LEFT, COLOR_STATS_LABEL);
+		Add_Text(items, values[i], value_left, top, value_width, DT_RIGHT, COLOR_STATS_VALUE);
+		Add_Text(items, totals[i], value_left + value_width, top, total_width, DT_LEFT, COLOR_STATS_TOTAL);
+		top += STATS_LINE_HEIGHT;
+	}
+
+	std::vector<BYTE> coverage;
+	stats.pixels.clear();
+	if (!Rasterize_Text(stats.width, stats.height, items, STATS_FONT, coverage))
+	{
+		return;
+	}
+
+	const float half_width = (float)stats.width * 0.5F;
+	const float half_height = (float)stats.height * 0.5F;
+	stats.pixels.resize(stats.width * stats.height);
+	for (int y = 0; y < stats.height; y++)
+	{
+		for (int x = 0; x < stats.width; x++)
+		{
+			Vector3 text_color = COLOR_STATS_VALUE;
+			const POINT place = { x, y };
+			for (size_t i = 0; i < items.size(); i++)
+			{
+				if (::PtInRect(&items[i].rect, place))
+				{
+					text_color = items[i].color;
+					break;
+				}
+			}
+
+			const float corner_x = max(fabsf((float)x + 0.5F - half_width) - (half_width - STATS_ROUND), 0.0F);
+			const float corner_y = max(fabsf((float)y + 0.5F - half_height) - (half_height - STATS_ROUND), 0.0F);
+			const float outside = sqrtf(corner_x * corner_x + corner_y * corner_y) - STATS_ROUND;
+			const float inside = min(max(0.5F - outside, 0.0F), 1.0F);
+
+			const float ink = (float)coverage[y * stats.width + x] / 255.0F;
+			const float panel = STATS_OPACITY * (1.0F - ink);
+			const Vector3 color = (text_color * ink + COLOR_STATS_PANEL * panel) * (1.0F / (ink + panel));
+			stats.pixels[y * stats.width + x] = Pack_Color(color, (ink + panel) * inside);
+		}
+	}
+}
+
+void Add_Counts(RenderObjClass *obj, ViewportStats::Counts &counts);
+
+// Hidden parts are not drawn, and neither are the boxes a model carries for collision
+void Add_Part_Counts(RenderObjClass *part, ViewportStats::Counts &counts)
+{
+	if (part == nullptr)
+	{
+		return;
+	}
+	const int class_id = part->Class_ID();
+	if (class_id != RenderObjClass::CLASSID_AABOX && class_id != RenderObjClass::CLASSID_OBBOX && part->Is_Not_Hidden_At_All())
+	{
+		Add_Counts(part, counts);
+	}
+	part->Release_Ref();
+}
+
+// Get_Num_Polys counts a mesh once per pass, so the numbers of a mesh come from its model
+void Add_Counts(RenderObjClass *obj, ViewportStats::Counts &counts)
+{
+	if (obj->Class_ID() == RenderObjClass::CLASSID_MESH)
+	{
+		MeshModelClass *model = static_cast<MeshClass *>(obj)->Peek_Model();
+		if (model != nullptr)
+		{
+			counts.polys += model->Get_Polygon_Count();
+			counts.verts += model->Get_Vertex_Count();
+		}
+		return;
+	}
+
+	if (obj->Class_ID() == RenderObjClass::CLASSID_HLOD)
+	{
+		// Only the level of detail on display
+		HLodClass *hlod = static_cast<HLodClass *>(obj);
+		const int level = hlod->Get_LOD_Level();
+		for (int i = 0; i < hlod->Get_Lod_Model_Count(level); i++)
+		{
+			Add_Part_Counts(hlod->Get_Lod_Model(level, i), counts);
+		}
+		for (int i = 0; i < hlod->Get_Additional_Model_Count(); i++)
+		{
+			Add_Part_Counts(hlod->Get_Additional_Model(i), counts);
+		}
+		return;
+	}
+
+	const int part_count = obj->Get_Num_Sub_Objects();
+	if (part_count == 0)
+	{
+		counts.polys += obj->Get_Num_Polys();
+		return;
+	}
+	for (int i = 0; i < part_count; i++)
+	{
+		Add_Part_Counts(obj->Get_Sub_Object(i), counts);
+	}
+}
+
+// Returns the number of meshes found and writes the short name of the last one
+int Add_Named_Counts(RenderObjClass *obj, const std::vector<std::string> &names, ViewportStats::Counts &counts, std::string &found)
+{
+	if (obj->Class_ID() == RenderObjClass::CLASSID_MESH)
+	{
+		const char *part_name = BoneView::Get_Part_Name(obj->Get_Name());
+		for (size_t i = 0; i < names.size(); i++)
+		{
+			if (::lstrcmpiA(part_name, names[i].c_str()) == 0)
+			{
+				Add_Counts(obj, counts);
+				found = part_name;
+				return 1;
+			}
+		}
+		return 0;
+	}
+
+	int total = 0;
+	for (int i = 0; i < obj->Get_Num_Sub_Objects(); i++)
+	{
+		RenderObjClass *part = obj->Get_Sub_Object(i);
+		if (part != nullptr)
+		{
+			total += Add_Named_Counts(part, names, counts, found);
+			part->Release_Ref();
+		}
+	}
+	return total;
+}
 
 }	// namespace
 
@@ -724,78 +1117,20 @@ void ViewCubeClass::Render(HWND hwnd, const Matrix3D &camera)
 		}
 	}
 
-	// At most three faces show, each with a fill and a hover patch, a label and four edges
-	OverlayVertex fills[3 * 12];
-	OverlayVertex labels[3 * 6];
-	OverlayVertex edges[3 * 8];
-	int fill_count = 0;
-	int label_count = 0;
-	int edge_count = 0;
-
-	for (int i = 0; i < 6; i++)
+	if (!has_hover)
 	{
-		const CubeFace &face = FACES[i];
-		if (!Is_Face_Visible(view, face) || fill_count >= 3 * 12)
-		{
-			continue;
-		}
-
-		float px[4];
-		float py[4];
-		Face_Corners(view, face, -1.0F, 1.0F, -1.0F, 1.0F, px, py);
-
-		// Faces turned away from the camera are darker
-		const float shade = 0.72F + 0.28F * Vector3::Dot_Product(face.normal, view.back);
-		const DWORD grey = (DWORD)(218.0F * shade);
-		Add_Quad(fills, fill_count, px, py, 0xEB000000 | (grey << 16) | (grey << 8) | grey, 0.0F, 0.0F, 0.0F, 0.0F);
-
-		const float u0 = (float)(i * LABEL_CELL) / (float)ATLAS_WIDTH;
-		const float u1 = (float)((i + 1) * LABEL_CELL) / (float)ATLAS_WIDTH;
-		Add_Quad(labels, label_count, px, py, COLOR_LABEL, u0, 0.0F, u1, 1.0F);
-
-		const int outline[8] = { 0, 1, 1, 3, 3, 2, 2, 0 };
-		for (int e = 0; e < 8; e++)
-		{
-			Set_Vertex(edges[edge_count++], px[outline[e]], py[outline[e]], COLOR_EDGE, 0.0F, 0.0F);
-		}
-
-		// An edge or corner region lights up on every face it touches
-		if (has_hover && Vector3::Dot_Product(hover, face.normal) > 0.5F)
-		{
-			float a0, a1, b0, b1;
-			Region_Range(Vector3::Dot_Product(hover, face.right), a0, a1);
-			Region_Range(Vector3::Dot_Product(hover, face.up), b0, b1);
-			Face_Corners(view, face, a0, a1, b0, b1, px, py);
-			Add_Quad(fills, fill_count, px, py, COLOR_HOVER, 0.0F, 0.0F, 0.0F, 0.0F);
-		}
+		hover.Set(0.0F, 0.0F, 0.0F);
+	}
+	if (s_Cube.pixels.empty() || s_Cube.right != view.right || s_Cube.up != view.up || s_Cube.hover != hover)
+	{
+		Paint_Cube(view, has_hover ? &hover : nullptr, s_Cube.pixels);
+		s_Cube.right = view.right;
+		s_Cube.up = view.up;
+		s_Cube.hover = hover;
 	}
 
-	if (fill_count == 0)
-	{
-		return;
-	}
-
-	OverlayStates saved;
-	Begin_Overlay(dev, saved);
-
-	Set_Overlay_Texture(dev, nullptr);
-	dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, fill_count / 3, fills, sizeof(OverlayVertex));
-	dev->DrawPrimitiveUP(D3DPT_LINELIST, edge_count / 2, edges, sizeof(OverlayVertex));
-
-	const std::vector<DWORD> &atlas = Get_Label_Atlas();
-	if (!atlas.empty())
-	{
-		IDirect3DTexture8 *texture = Create_Overlay_Texture(dev, ATLAS_WIDTH, LABEL_CELL, &atlas[0]);
-		if (texture != nullptr)
-		{
-			Set_Overlay_Texture(dev, texture);
-			dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, label_count / 3, labels, sizeof(OverlayVertex));
-			Renderer::Bind_Texture_Raw(0, nullptr);
-			texture->Release();
-		}
-	}
-
-	End_Overlay(dev, saved);
+	const float half = (float)CUBE_PICTURE * 0.5F;
+	Draw_Picture(dev, view.cx - half, view.cy - half, CUBE_PICTURE, CUBE_PICTURE, s_Cube.pixels);
 }
 
 
@@ -847,34 +1182,36 @@ bool ViewportStats::Is_Toggle_Key(const MSG *msg)
 	return true;
 }
 
-int ViewportStats::Count_Vertices(RenderObjClass *obj)
+ViewportStats::Counts ViewportStats::Count(RenderObjClass *obj)
 {
-	if (obj == nullptr)
+	Counts counts = { 0, 0 };
+	if (obj != nullptr)
 	{
-		return 0;
+		Add_Counts(obj, counts);
 	}
-
-	if (obj->Class_ID() == RenderObjClass::CLASSID_MESH)
-	{
-		MeshModelClass *model = static_cast<MeshClass *>(obj)->Peek_Model();
-		return (model != nullptr) ? model->Get_Vertex_Count() : 0;
-	}
-
-	int total = 0;
-	const int count = obj->Get_Num_Sub_Objects();
-	for (int i = 0; i < count; i++)
-	{
-		RenderObjClass *sub = obj->Get_Sub_Object(i);
-		if (sub != nullptr)
-		{
-			total += Count_Vertices(sub);
-			sub->Release_Ref();
-		}
-	}
-	return total;
+	return counts;
 }
 
-void ViewportStats::Render(RenderObjClass *obj)
+ViewportStats::Counts ViewportStats::Count_Selection(RenderObjClass *obj, const std::vector<std::string> &names, std::string &label)
+{
+	label.clear();
+	if (obj != nullptr && !names.empty())
+	{
+		Counts counts = { 0, 0 };
+		const int found = Add_Named_Counts(obj, names, counts, label);
+		if (found > 1)
+		{
+			label = Format_Count(found) + " meshes";
+		}
+		if (found > 0)
+		{
+			return counts;
+		}
+	}
+	return Count(obj);
+}
+
+void ViewportStats::Render(RenderObjClass *obj, const std::vector<std::string> &names)
 {
 	IDirect3DDevice8 *dev = DX8Wrapper::_Get_D3D_Device8();
 	if (dev == nullptr)
@@ -882,60 +1219,21 @@ void ViewportStats::Render(RenderObjClass *obj)
 		return;
 	}
 
-	// Counting walks the whole hierarchy, so it runs a few times a second
-	const DWORD now = ::GetTickCount();
-	if (obj != s_Stats.obj || now - s_Stats.ticks > STATS_REFRESH_MS || s_Stats.pixels.empty())
+	std::string label;
+	const Counts shown = Count_Selection(obj, names, label);
+	const Counts total = Count(obj);
+	if (s_Stats.pixels.empty() || s_Stats.name != label ||
+		s_Stats.shown.polys != shown.polys || s_Stats.shown.verts != shown.verts ||
+		s_Stats.total.polys != total.polys || s_Stats.total.verts != total.verts)
 	{
-		const int polys = (obj != nullptr) ? obj->Get_Num_Polys() : 0;
-		const int verts = Count_Vertices(obj);
-		if (polys != s_Stats.polys || verts != s_Stats.verts || s_Stats.pixels.empty())
-		{
-			char poly_text[48];
-			char vert_text[48];
-			Format_Count("Polys", polys, poly_text, sizeof(poly_text));
-			Format_Count("Verts", verts, vert_text, sizeof(vert_text));
-
-			const char *text[2] = { poly_text, vert_text };
-			RECT rects[2];
-			::SetRect(&rects[0], 0, 0, STATS_WIDTH, STATS_LINE_HEIGHT);
-			::SetRect(&rects[1], 0, STATS_LINE_HEIGHT, STATS_WIDTH, STATS_LINE_HEIGHT * 2);
-			Rasterize_Text(STATS_WIDTH, STATS_HEIGHT, text, rects, 2, 15, DT_LEFT | DT_TOP | DT_SINGLELINE, s_Stats.pixels);
-		}
-		s_Stats.obj = obj;
-		s_Stats.ticks = now;
-		s_Stats.polys = polys;
-		s_Stats.verts = verts;
+		s_Stats.name = label;
+		s_Stats.shown = shown;
+		s_Stats.total = total;
+		Paint_Stats(s_Stats);
 	}
 
-	if (s_Stats.pixels.empty())
+	if (!s_Stats.pixels.empty())
 	{
-		return;
+		Draw_Picture(dev, STATS_LEFT, STATS_TOP, s_Stats.width, s_Stats.height, s_Stats.pixels);
 	}
-
-	OverlayStates saved;
-	Begin_Overlay(dev, saved);
-
-	IDirect3DTexture8 *texture = Create_Overlay_Texture(dev, STATS_WIDTH, STATS_HEIGHT, &s_Stats.pixels[0]);
-	if (texture != nullptr)
-	{
-		// A dark copy one pixel down and right keeps the text readable on a light background
-		OverlayVertex vertices[12];
-		int count = 0;
-		for (int pass = 0; pass < 2; pass++)
-		{
-			const float offset = (pass == 0) ? 1.0F : 0.0F;
-			const float left = STATS_LEFT + offset;
-			const float top = STATS_TOP + offset;
-			const float px[4] = { left, left + (float)STATS_WIDTH, left, left + (float)STATS_WIDTH };
-			const float py[4] = { top, top, top + (float)STATS_HEIGHT, top + (float)STATS_HEIGHT };
-			Add_Quad(vertices, count, px, py, (pass == 0) ? COLOR_SHADOW : COLOR_STATS, 0.0F, 0.0F, 1.0F, 1.0F);
-		}
-
-		Set_Overlay_Texture(dev, texture);
-		dev->DrawPrimitiveUP(D3DPT_TRIANGLELIST, count / 3, vertices, sizeof(OverlayVertex));
-		Renderer::Bind_Texture_Raw(0, nullptr);
-		texture->Release();
-	}
-
-	End_Overlay(dev, saved);
 }

@@ -391,11 +391,12 @@ std::string Handle_Get_State()
 	Add_String(out, "displayedObject", object_name);
 	Add_String(out, "sourceFile", source_file);
 
-	// The same totals the 7 key draws in the viewport
+	// The totals of the whole object, whatever is selected
 	CW3DViewDoc *document = ::GetCurrentDocument();
 	RenderObjClass *object = (document != nullptr) ? document->GetDisplayedObject() : nullptr;
-	Add_Int(out, "polygons", (object != nullptr) ? object->Get_Num_Polys() : 0);
-	Add_Int(out, "vertices", ViewportStats::Count_Vertices(object));
+	const ViewportStats::Counts counts = ViewportStats::Count(object);
+	Add_Int(out, "polygons", counts.polys);
+	Add_Int(out, "vertices", counts.verts);
 	Add_Bone_State(out, document);
 	Add_Texture_Paths(out);
 
@@ -507,8 +508,9 @@ std::string Handle_List_Meshes()
 		Add_String(out, "name", part->Get_Name());
 		Add_Bool(out, "isMesh", part->Class_ID() == RenderObjClass::CLASSID_MESH);
 		Add_Bool(out, "hidden", part->Is_Hidden() != 0);
-		Add_Int(out, "polygons", part->Get_Num_Polys());
-		Add_Int(out, "vertices", ViewportStats::Count_Vertices(part));
+		const ViewportStats::Counts counts = ViewportStats::Count(part);
+		Add_Int(out, "polygons", counts.polys);
+		Add_Int(out, "vertices", counts.verts);
 		Close(out, '}');
 		part->Release_Ref();
 	}

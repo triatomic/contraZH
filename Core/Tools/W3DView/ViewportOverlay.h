@@ -25,6 +25,9 @@
 #include "WWMath/quat.h"
 #include "WW3D2/dx8wrapper.h"
 
+#include <string>
+#include <vector>
+
 class RenderObjClass;
 
 // The device states the wrapper's cache does not put back by itself
@@ -105,8 +108,19 @@ namespace ViewportStats
 	// A plain 7 press, without modifiers or auto-repeat, while no edit box has the focus
 	bool Is_Toggle_Key(const MSG *msg);
 
-	int Count_Vertices(RenderObjClass *obj);
+	struct Counts
+	{
+		int	polys;
+		int	verts;
+	};
 
-	// Draws inside the render bracket, after the scene
-	void Render(RenderObjClass *obj);
+	// The visible meshes of obj, each polygon once however many passes draw it
+	Counts Count(RenderObjClass *obj);
+
+	// The meshes with these names, or all of obj when it has none of them. Names carry no "OBJECT." prefix.
+	// label gets the mesh's name or the number of meshes, and stays empty for all of obj.
+	Counts Count_Selection(RenderObjClass *obj, const std::vector<std::string> &names, std::string &label);
+
+	// Draws inside the render bracket, after the scene. names are the selected meshes.
+	void Render(RenderObjClass *obj, const std::vector<std::string> &names);
 }

@@ -1840,7 +1840,11 @@ CMaterialPreviewPane::Render()
 	// View cube and the 7 key statistics, over everything else
 	m_ViewCube.Render(m_hWnd, m_Camera->Get_Transform());
 	if (ViewportStats::Is_Visible()) {
-		ViewportStats::Render(m_RenderObj);
+		std::vector<std::string> selected;
+		for (size_t i = 0; i < m_HighlightMeshNames.size(); i++) {
+			selected.push_back(BoneView::Get_Part_Name(m_HighlightMeshNames[i].c_str()));
+		}
+		ViewportStats::Render(m_RenderObj, selected);
 	}
 
 	WW3D::End_Render(false);

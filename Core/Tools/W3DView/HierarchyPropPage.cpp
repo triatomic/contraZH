@@ -110,9 +110,6 @@ CHierarchyPropPage::OnInitDialog ()
             // Put the description onto the dialog
             SetDlgItemText (IDC_DESCRIPTION, stringDesc);
 
-            // Put the polygon count onto the dialog
-            SetDlgItemInt (IDC_TOTAL_POLYGONS, pCHierarchy->Get_Num_Polys ());
-
             // Count total vertices and triangles by walking all subobject meshes.
             int totalVertices = 0;
             int totalTriangles = 0;
@@ -136,6 +133,7 @@ CHierarchyPropPage::OnInitDialog ()
                     pSub = nullptr;
                 }
             }
+            SetDlgItemInt (IDC_TOTAL_POLYGONS,  totalTriangles);
             SetDlgItemInt (IDC_TOTAL_VERTICES,  totalVertices);
             SetDlgItemInt (IDC_TOTAL_TRIANGLES, totalTriangles);
 
