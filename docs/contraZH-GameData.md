@@ -333,7 +333,7 @@ GameData
 End
 ```
 
-Both timings use milliseconds. The interval sets how often poison deals damage. The duration runs from the last dose. The block accepts the same Beta and Gamma keys as `PoisonedBehavior`. Both tiers start disabled until you set their upgrade triggers.
+Both timings use milliseconds. The interval must be positive. The duration runs from the last dose. Infantry with an explicit module use these timings for any omitted plain fields. The block accepts the same Beta and Gamma keys as `PoisonedBehavior`. Both tiers start disabled until you set their upgrade triggers.
 
 ## Subdual Overlay Textures
 

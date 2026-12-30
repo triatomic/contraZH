@@ -62,6 +62,7 @@ class PoisonedBehaviorModuleData : public UpdateModuleData
 {
 public:
 	PoisonTierData m_tier[POISON_TIER_COUNT];
+	Bool m_plainDurationSet;
 	mutable Bool m_upgradesResolved;
 	mutable Bool m_hasAnyTierUpgrade;
 
@@ -70,8 +71,8 @@ public:
 	static void buildFieldParse(MultiIniFieldParse& p);
 
 	// A tier interval or duration of 0 falls back to the plain value
-	UnsignedInt getDamageInterval( PoisonTier tier ) const;
-	UnsignedInt getDuration( PoisonTier tier ) const;
+	UnsignedInt getDamageInterval( PoisonTier tier, const Object* victim ) const;
+	UnsignedInt getDuration( PoisonTier tier, const Object* victim ) const;
 	Real getDamageBonus( PoisonTier tier ) const;
 	// Upgrade.ini is not parsed yet when this module data is, so resolve on first use
 	void resolveUpgrades() const;

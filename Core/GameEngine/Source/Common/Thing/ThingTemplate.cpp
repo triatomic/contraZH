@@ -44,6 +44,9 @@
 #include "Common/GameCommon.h"
 #include "Common/GlobalData.h"
 #include "Common/INI.h"
+#if defined(RTS_ZEROHOUR)
+#include "Common/INIException.h"
+#endif
 #include "Common/MessageStream.h"
 #include "Common/Module.h"
 #include "Common/ModuleFactory.h"
@@ -675,6 +678,19 @@ void ThingTemplate::parseModuleName(INI* ini, void *instance, void* store, const
 			ini->getLineNum(), ini->getFilename().str(), moduleTagStr.str(), self->m_moduleBeingReplacedName.str(), self->getName().str()));
 		throw INI_INVALID_DATA;
 	}
+
+#if defined(RTS_ZEROHOUR)
+	if (tokenStr.compare("PoisonedBehavior") == 0)
+	{
+		for (Int i = 0; i < mi->getCount(); ++i)
+		{
+			if (mi->getNthName(i).compare("PoisonedBehavior") == 0)
+			{
+				throw INIException("Duplicate PoisonedBehavior. Remove the inherited module before adding a replacement.");
+			}
+		}
+	}
+#endif
 
 	ModuleData* data = TheModuleFactory->newModuleDataFromINI(ini, tokenStr, type, moduleTagStr);
 

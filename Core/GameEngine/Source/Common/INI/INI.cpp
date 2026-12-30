@@ -1994,8 +1994,8 @@ void INI::initFromINIMulti( void *what, const MultiIniFieldParse& parseTableList
 
 
 							char buff[1024];
-							snprintf(buff, ARRAY_SIZE(buff), "[LINE: %d - FILE: '%s'] Error reading field '%s'\n",
-								INI::getLineNum(), INI::getFilename().str(), field);
+							snprintf(buff, ARRAY_SIZE(buff), "[LINE: %d - FILE: '%s'] Error reading field '%s'\n%s",
+								INI::getLineNum(), INI::getFilename().str(), field, getCaughtMessage().str());
 							throw INIException(buff);
 						}
 
