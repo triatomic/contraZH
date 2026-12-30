@@ -28,7 +28,6 @@
 #include "WW3D2/hcanim.h"
 #include "WW3D2/dynamesh.h"
 #include "WW3D2/rendobj.h"
-#include "LODDefs.h"
 #include "WWLib/hashtemplate.h"
 #include "WWLib/wwstring.h"
 #include "AssetTypes.h"
@@ -134,14 +133,12 @@ public:
 	// Without looping, playback pauses on the last frame
 	bool					Is_Animation_Looping () const		{ return m_bLoopAnimation; }
 	void					Set_Animation_Looping (bool loop)	{ m_bLoopAnimation = loop; }
-	const HTreeClass *	Get_Current_HTree () const;
 
 	//
 	// Creation/destruction methods
 	//
 	void					InitScene ();
 	void					LoadAssetsFromFile (LPCTSTR lpszPathName);
-	HLodPrototypeClass *GenerateLOD (LPCTSTR pszLODBaseName, LOD_NAMING_TYPE type);
 	void					CleanupResources ();
 	bool					Is_Initialized ()	{ return m_IsInitialized; }
 
@@ -169,9 +166,6 @@ public:
 	int					GetChannelQnBytes(){return m_nChannelQnBytes;}
 	void					SetChannelQnBytes(int n_bytes){m_nChannelQnBytes = n_bytes;}
 	BOOL					GetAnimationBlend () const	{ return m_bAnimBlend; }
-	bool					Is_Camera_Animated () const	{ return m_bAnimateCamera; }
-	void					Animate_Camera (bool banimate);
-	void					Import_Facial_Animation (const CString &hierarchy_name, const CString &filename);
 	void					Play_Animation_Sound ();
 
 	//
@@ -222,40 +216,26 @@ public:
 	//
 	//	Primitive serialization methods
 	//
-	bool					Save_Selected_Primitive ();
-	bool					Save_Current_Sphere (const CString &filename);
-	bool					Save_Current_Ring (const CString &filename);
 
 	//
 	//	Aggregate methods
 	//
-	void					Auto_Assign_Bones ();
-	bool					Save_Selected_Aggregate ();
-	bool					Save_Current_Aggregate (const CString &filename);
 
 	//
 	//	Sound object methods
 	//
-	bool					Save_Selected_Sound_Object ();
-	bool					Save_Current_Sound_Object (const CString &filename);
 
 	//
 	//  LOD methods
 	//
-	bool					Save_Current_LOD (const CString &filename);
-	bool					Save_Selected_LOD ();
-	void					Switch_LOD (int increment = 1, RenderObjClass *render_obj = nullptr);
 
 	//
 	// Alternate Material interface.
 	//
-	void					Toggle_Alternate_Materials(RenderObjClass * obj = nullptr);
 
 	//
 	//	Prototype methods
 	//
-	void					Update_Aggregate_Prototype (RenderObjClass &render_obj);
-	void					Update_LOD_Prototype (HLodClass &hlod);
 
 	//
 	//	Cursor management
@@ -279,7 +259,6 @@ public:
 	bool					Is_FOV_Manual () const				{ return m_ManualFOV; }
 	bool					Are_Clip_Planes_Manual () const	{ return m_ManualClipPlanes; }
 
-	void					Update_Camera ();
 	void					Save_Camera_Settings ();
 	void					Load_Camera_Settings ();
 
@@ -340,7 +319,6 @@ private:
 	void						Sync_Animation_Time ();
 	BOOL						m_bAnimBlend;
 	bool						m_bLoopAnimation;
-	bool						m_bAnimateCamera;
 	bool						m_bAutoCameraReset;
 	bool						m_bOneTimeReset;
 	bool						m_ManualFOV;

@@ -662,41 +662,6 @@ Is_Aggregate (const char *asset_name)
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  Rename_Aggregate_Prototype
-//
-void
-Rename_Aggregate_Prototype
-(
-	const char *old_name,
-	const char *new_name
-)
-{
-	// Params valid?
-	if ((old_name != nullptr) &&
-		 (new_name != nullptr) &&
-		 (::lstrcmpi (old_name, new_name) != 0)) {
-
-		// Get the prototype from the asset manager
-		AggregatePrototypeClass *proto = nullptr;
-		proto = (AggregatePrototypeClass *)WW3DAssetManager::Get_Instance ()->Find_Prototype (old_name);
-		if (proto != nullptr) {
-
-			// Copy the definition from the prototype and remove the prototype
-			AggregateDefClass *pdefinition = proto->Get_Definition ();
-			AggregateDefClass *pnew_definition = pdefinition->Clone ();
-			WW3DAssetManager::Get_Instance ()->Remove_Prototype (old_name);
-
-			// Rename the definition, create a new prototype, and add it to the asset manager
-			pnew_definition->Set_Name (new_name);
-			proto = new AggregatePrototypeClass (pnew_definition);
-			WW3DAssetManager::Get_Instance ()->Add_Prototype (proto);
-		}
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
 //  Is_Real_LOD
 //
 bool

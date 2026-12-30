@@ -34,7 +34,6 @@
 #include "WWAudio/WWAudio.h"
 #include "ViewerAssetMgr.h"
 #include "Globals.h"
-#include "AnimatedSoundOptionsDialog.h"
 #include "WW3D2/animatedsoundmgr.h"
 #include "W3DDarkMode.h"
 #include "JobSystem.h"
@@ -214,7 +213,6 @@ BOOL CW3DViewApp::InitInstance ()
 		//	Initialize the libraries
 		//
 		WWMath::Init ();
-		AnimatedSoundOptionsDialogClass::Load_Animated_Sound_Settings ();
 
 		// TheSuperHackers @performance Spin up the background job system before
 		// any document is created so asset/texture/anim-report work can run off

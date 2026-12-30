@@ -55,7 +55,7 @@ namespace
 	const int PLACEHOLDER_ID = 2;
 
 	// The shader toggle and bone mode icons sit in the main toolbar strip, after the file buttons
-	const int TOOLBAR_FIRST_SHADER_ICON = 10;
+	const int TOOLBAR_FIRST_SHADER_ICON = 6;
 	const UINT TOOLBAR_BUTTONS[] =
 	{
 		IDM_TOGGLE_ALPHA,

@@ -39,9 +39,20 @@ The build steps are on the [WorldBuilder page](WorldBuilder-Qt.md#64-bit-build).
 | Red ball | A primitive |
 | Yellow speaker | A sound |
 
-The toolbar uses the same colours. Its save buttons are disks marked E for an emitter, A for an aggregate,
-L for an LOD, P for a primitive and S for a sound, and they turn grey when there is nothing to save.
+The toolbar uses the same colours. Its disk marked E saves an emitter, and it is grey when no emitter is
+selected.
 In the Object controls bar a green button is on and a grey one is off.
+
+## Removed menu commands
+
+W3DView no longer has the commands for features that Contra's models do not use:
+
+* N-patches, precalculated lighting, alternate materials and facial animations
+* the camera that follows a `CAMERA` bone while an animation plays
+* making, editing and exporting sound objects, spheres, rings, aggregates and LOD models
+* Munge Sort on Load, which the game never does
+
+Files that hold such objects still open and show in the asset tree.
 
 ## Asset filter
 
@@ -121,6 +132,7 @@ a look in the same menu also turns it on.
 * A pivot that no bone reaches hangs on a dashed line. A pink box marks a pivot without a mesh, such as a smoke or muzzle position.
 * The colours of the sides follow names with a separate `L` or `R`, such as `BIP01 L THIGH`.
 * Bone Size scales the bones. Medium fits them to the model.
+* **Show Sub-objects and Bones** in the same menu draws the older bone markers over the plain model. Show Bone Pivots adds their axes, so it is grey without them.
 * Headlight cones and additive meshes are left out, because they would cover the bones.
 * The mode works while an animation plays, and W3DView remembers it and the look.
 * The Material Viewer has the mode on its own toolbar and under **View > Bones**. It starts off there, shares the look and the bone size with the main viewport, and brings up the whole object. The panel's mesh keeps its outline, and a click on a bone highlights that bone instead.

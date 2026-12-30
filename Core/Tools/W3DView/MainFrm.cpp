@@ -41,7 +41,6 @@
 #include "SceneLightDialog.h"
 #include "BackgroundColorDialog.h"
 #include "SaveSettingsDialog.h"
-#include "EditLODDialog.h"
 #include "WW3D2/w3derr.h"
 #include "BackgroundObjectDialog.h"
 #include "BackgroundBMPDialog.h"
@@ -49,14 +48,11 @@
 #include "EmitterPropertySheet.h"
 #include "WW3D2/part_ldr.h"
 #include "WW3D2/agg_def.h"
-#include "BoneMgrDialog.h"
 #include "BoneView.h"
 #include "GroundHeightDialog.h"
 #include "Utils.h"
 #include "LogDialog.h"
 #include "WW3D2/light.h"
-#include "AggregateNameDialog.h"
-#include "LODDefs.h"
 #include "WW3D2/part_emt.h"
 #include "RestrictedFileDialog.h"
 #include "WW3D2/hlod.h"
@@ -79,17 +75,15 @@
 #include "DirectoryDialog.h"
 #include "TexturePathDialog.h"
 #include "ResolutionDialog.h"
-#include "SpherePropertySheet.h"
-#include "RingPropertySheet.h"
 #include "AddToLineupDialog.h"
 #include "CameraDistanceDialog.h"
-#include "SoundEditDialog.h"
 #include "WWAudio/WWAudio.h"
 #include "WW3D2/soundrobj.h"
+#include "WW3D2/ringobj.h"
+#include "WW3D2/sphereobj.h"
 #include "WW3D2/rddesc.h"
 #include "ScaleDialog.h"
 #include "GammaDialog.h"
-#include "AnimatedSoundOptionsDialog.h"
 
 
 //#undef STRICT
@@ -120,7 +114,7 @@ void Set_Highest_LOD (RenderObjClass *render_obj);	// DataTreeView.cpp
 //
 //  Local Constants
 //
-const int SPECIAL_MENU_SLOT     = 6;
+const int SPECIAL_MENU_SLOT     = 4;
 
 
 /////////////////////////////////////////////////////////////////////////////
@@ -153,7 +147,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_WM_CREATE()
 	ON_COMMAND(IDM_OBJECT_PROPERTIES, OnObjectProperties)
 	ON_UPDATE_COMMAND_UI(IDM_OBJECT_PROPERTIES, OnUpdateObjectProperties)
-	ON_COMMAND(IDM_LOD_GENERATE, OnLodGenerate)
 	ON_WM_ACTIVATEAPP()
 	ON_COMMAND(ID_FILE_OPEN, OnFileOpen)
 	ON_COMMAND(ID_FILE_OPEN_FOLDER, OnFileOpenFolder)
@@ -177,9 +170,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(IDM_BACKGROUND_BMP, OnBackgroundBMP)
 	ON_COMMAND(IDM_SAVE_SETTINGS, OnSaveSettings)
 	ON_COMMAND(IDM_LOAD_SETTINGS, OnLoadSettings)
-	ON_COMMAND(IDM_LOD_SET_SWITCH, OnLODSetSwitch)
-	ON_COMMAND(IDM_LOD_SAVE, OnLODSave)
-	ON_COMMAND(IDM_LOD_SAVEALL, OnLODSaveAll)
 	ON_COMMAND(IDM_BACKGROUND_OBJECT, OnBackgroundObject)
 	ON_UPDATE_COMMAND_UI(IDM_VIEW_ANIMATION_BAR, OnUpdateViewAnimationBar)
 	ON_UPDATE_COMMAND_UI(IDM_VIEW_OBJECT_BAR, OnUpdateViewObjectBar)
@@ -207,13 +197,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(IDM_EDIT_EMITTER, OnUpdateEditEmitter)
 	ON_COMMAND(IDM_SAVE_EMITTER, OnSaveEmitter)
 	ON_UPDATE_COMMAND_UI(IDM_SAVE_EMITTER, OnUpdateSaveEmitter)
-	ON_COMMAND(IDM_BONE_AUTO_ASSIGN, OnBoneAutoAssign)
-	ON_COMMAND(IDM_BONE_MANAGEMENT, OnBoneManagement)
-	ON_COMMAND(IDM_SAVE_AGGREGATE, OnSaveAggregate)
-	ON_COMMAND(IDM_CAMERA_ANIMATE, OnCameraAnimate)
-	ON_UPDATE_COMMAND_UI(IDM_CAMERA_ANIMATE, OnUpdateCameraAnimate)
-	ON_UPDATE_COMMAND_UI(IDM_LOD_SAVE, OnUpdateLodSave)
-	ON_UPDATE_COMMAND_UI(IDM_SAVE_AGGREGATE, OnUpdateSaveAggregate)
 	ON_COMMAND(IDM_CAMERA_RESET_ON_LOAD, OnCameraResetOnLoad)
 	ON_UPDATE_COMMAND_UI(IDM_CAMERA_RESET_ON_LOAD, OnUpdateCameraResetOnLoad)
 	ON_COMMAND(IDM_CAMERA_INVERT_Y, OnCameraInvertY)
@@ -229,18 +212,6 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(IDM_INC_LIGHT, OnIncLight)
 	ON_COMMAND(IDM_DEC_AMBIENT_LIGHT, OnDecAmbientLight)
 	ON_COMMAND(IDM_INC_AMBIENT_LIGHT, OnIncAmbientLight)
-	ON_COMMAND(IDM_MAKE_AGGREGATE, OnMakeAggregate)
-	ON_COMMAND(IDM_RENAME_AGGREGATE, OnRenameAggregate)
-	ON_COMMAND(IDM_CRASH_APP, OnCrashApp)
-	ON_COMMAND(IDM_LOD_RECORD_SCREEN_AREA, OnLODRecordScreenArea)
-	ON_COMMAND(IDM_LOD_INCLUDE_NULL, OnLODIncludeNull)
-	ON_UPDATE_COMMAND_UI(IDM_LOD_INCLUDE_NULL, OnUpdateLODIncludeNull)
-	ON_COMMAND(IDM_LOD_PREV_LEVEL, OnLodPrevLevel)
-	ON_UPDATE_COMMAND_UI(IDM_LOD_PREV_LEVEL, OnUpdateLodPrevLevel)
-	ON_COMMAND(IDM_LOD_NEXT_LEVEL, OnLodNextLevel)
-	ON_UPDATE_COMMAND_UI(IDM_LOD_NEXT_LEVEL, OnUpdateLodNextLevel)
-	ON_COMMAND(IDM_LOD_AUTOSWITCH, OnLodAutoswitch)
-	ON_UPDATE_COMMAND_UI(IDM_LOD_AUTOSWITCH, OnUpdateLodAutoswitch)
 	ON_UPDATE_COMMAND_UI(IDM_MAKE_MOVIE, OnUpdateMakeMovie)
 	ON_COMMAND(IDM_MAKE_MOVIE, OnMakeMovie)
 	ON_COMMAND(IDM_SAVE_SCREENSHOT, OnSaveScreenshot)
@@ -255,38 +226,14 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_COMMAND(IDC_LIST_MISSING_TEXTURES, OnListMissingTextures)
 	ON_COMMAND(IDC_COPY_ASSETS, OnCopyAssets)
 	ON_UPDATE_COMMAND_UI(IDC_COPY_ASSETS, OnUpdateCopyAssets)
-	ON_COMMAND(IDM_LIGHTING_EXPOSE, OnLightingExpose)
-	ON_UPDATE_COMMAND_UI(IDM_LIGHTING_EXPOSE, OnUpdateLightingExpose)
 	ON_COMMAND(IDM_TEXTURE_PATH, OnTexturePath)
 	ON_COMMAND(IDM_CHANGE_RESOLUTION, OnChangeResolution)
-	ON_COMMAND(IDM_CREATE_SPHERE, OnCreateSphere)
-	ON_COMMAND(IDM_CREATE_RING, OnCreateRing)
-	ON_UPDATE_COMMAND_UI(IDM_EDIT_PRIMITIVE, OnUpdateEditPrimitive)
-	ON_COMMAND(IDM_EDIT_PRIMITIVE, OnEditPrimitive)
-	ON_COMMAND(IDM_EXPORT_PRIMITIVE, OnExportPrimitive)
-	ON_UPDATE_COMMAND_UI(IDM_EXPORT_PRIMITIVE, OnUpdateExportPrimitive)
 	ON_COMMAND(IDM_KILL_SCENE_LIGHT, OnKillSceneLight)
-	ON_COMMAND(IDM_PRELIT_MULTIPASS, OnPrelitMultipass)
-	ON_UPDATE_COMMAND_UI(IDM_PRELIT_MULTIPASS, OnUpdatePrelitMultipass)
-	ON_COMMAND(IDM_PRELIT_MULTITEX, OnPrelitMultitex)
-	ON_UPDATE_COMMAND_UI(IDM_PRELIT_MULTITEX, OnUpdatePrelitMultitex)
-	ON_COMMAND(IDM_PRELIT_VERTEX, OnPrelitVertex)
-	ON_UPDATE_COMMAND_UI(IDM_PRELIT_VERTEX, OnUpdatePrelitVertex)
 	ON_COMMAND(IDC_ADD_TO_LINEUP, OnAddToLineup)
 	ON_UPDATE_COMMAND_UI(IDC_ADD_TO_LINEUP, OnUpdateAddToLineup)
-	ON_COMMAND(IDM_IMPORT_FACIAL_ANIMS, OnImportFacialAnims)
-	ON_UPDATE_COMMAND_UI(IDM_IMPORT_FACIAL_ANIMS, OnUpdateImportFacialAnims)
 	ON_COMMAND(IDM_RESTRICT_ANIMS, OnRestrictAnims)
 	ON_UPDATE_COMMAND_UI(IDM_RESTRICT_ANIMS, OnUpdateRestrictAnims)
-	ON_COMMAND(IDM_BIND_SUBOBJECT_LOD, OnBindSubobjectLod)
-	ON_UPDATE_COMMAND_UI(IDM_BIND_SUBOBJECT_LOD, OnUpdateBindSubobjectLod)
 	ON_COMMAND(IDM_SET_CAMERA_DISTANCE, OnSetCameraDistance)
-	ON_COMMAND(IDM_OBJECT_ALTERNATE_MATERIALS, OnObjectAlternateMaterials)
-	ON_COMMAND(IDM_CREATE_SOUND_OBJECT, OnCreateSoundObject)
-	ON_COMMAND(IDM_EDIT_SOUND_OBJECT, OnEditSoundObject)
-	ON_UPDATE_COMMAND_UI(IDM_EDIT_SOUND_OBJECT, OnUpdateEditSoundObject)
-	ON_COMMAND(IDM_EXPORT_SOUND_OBJ, OnExportSoundObj)
-	ON_UPDATE_COMMAND_UI(IDM_EXPORT_SOUND_OBJ, OnUpdateExportSoundObj)
 	ON_COMMAND(IDM_WIREFRAME_MODE, OnWireframeMode)
 	ON_UPDATE_COMMAND_UI(IDM_WIREFRAME_MODE, OnUpdateWireframeMode)
 	ON_UPDATE_COMMAND_UI(IDM_BACKGROUND_FOG, OnUpdateBackgroundFog)
@@ -319,32 +266,9 @@ BEGIN_MESSAGE_MAP(CMainFrame, CFrameWnd)
 	ON_UPDATE_COMMAND_UI(IDM_MSAA_2X, OnUpdateMsaa2x)
 	ON_UPDATE_COMMAND_UI(IDM_MSAA_4X, OnUpdateMsaa4x)
 	ON_UPDATE_COMMAND_UI(IDM_MSAA_8X, OnUpdateMsaa8x)
-	ON_COMMAND(IDM_CAMERA_BONE_POS_X, OnCameraBonePosX)
-	ON_UPDATE_COMMAND_UI(IDM_CAMERA_BONE_POS_X, OnUpdateCameraBonePosX)
-	ON_COMMAND(ID_VIEW_PATCH_GAP_FILL, OnViewPatchGapFill)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_PATCH_GAP_FILL, OnUpdateViewPatchGapFill)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_1, OnViewSubdivision1)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_1, OnUpdateViewSubdivision1)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_2, OnViewSubdivision2)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_2, OnUpdateViewSubdivision2)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_3, OnViewSubdivision3)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_3, OnUpdateViewSubdivision3)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_4, OnViewSubdivision4)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_4, OnUpdateViewSubdivision4)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_5, OnViewSubdivision5)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_5, OnUpdateViewSubdivision5)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_6, OnViewSubdivision6)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_6, OnUpdateViewSubdivision6)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_7, OnViewSubdivision7)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_7, OnUpdateViewSubdivision7)
-	ON_COMMAND(ID_VIEW_SUBDIVISION_8, OnViewSubdivision8)
-	ON_UPDATE_COMMAND_UI(ID_VIEW_SUBDIVISION_8, OnUpdateViewSubdivision8)
-	ON_COMMAND(IDM_MUNGE_SORT_ON_LOAD, OnMungeSortOnLoad)
-	ON_UPDATE_COMMAND_UI(IDM_MUNGE_SORT_ON_LOAD, OnUpdateMungeSortOnLoad)
 	ON_COMMAND(IDM_ENABLE_GAMMA_CORRECTION, OnEnableGammaCorrection)
 	ON_UPDATE_COMMAND_UI(IDM_ENABLE_GAMMA_CORRECTION, OnUpdateEnableGammaCorrection)
 	ON_COMMAND(IDM_SET_GAMMA, OnSetGamma)
-	ON_COMMAND(IDM_EDIT_ANIMATED_SOUNDS_OPTIONS, OnEditAnimatedSoundsOptions)
 	// TheSuperHackers @feature Async batch file loading
 	ON_MESSAGE(WM_USER_LOAD_NEXT_FILE, OnLoadNextFile)
 	// TheSuperHackers @feature Reload assets with updated texture path priority (Ctrl+Shift+R)
@@ -428,10 +352,6 @@ static const UINT TOOLBAR_BUTTONS[] =
 	ID_FILE_OPEN,
 	ID_SEPARATOR,
 	IDM_SAVE_EMITTER,
-	IDM_SAVE_AGGREGATE,
-	IDM_LOD_SAVE,
-	IDM_EXPORT_PRIMITIVE,
-	IDM_EXPORT_SOUND_OBJ,
 	ID_SEPARATOR,
 	IDC_LIST_MISSING_TEXTURES,
 	ID_SEPARATOR,
@@ -756,20 +676,6 @@ CMainFrame::OnCreateClient
 				WW3DAssetManager::Get_Instance()->Register_Prototype_Loader (&_SphereLoader);
 				WW3DAssetManager::Get_Instance()->Register_Prototype_Loader (&_SoundRenderObjLoader);
 
-				//
-				// Restore the N-Patch Subdivision Level and Gap-Filling settings from the last session.
-				//
-				int subdivision_level	= ::AfxGetApp()->GetProfileInt("Config", "NPatchesSubdivision", 4);
-				int gap_filling			= ::AfxGetApp()->GetProfileInt("Config", "NPatchesGapFilling", 0);
-				WW3D::Set_NPatches_Gap_Filling_Mode(gap_filling ? WW3D::NPATCHES_GAP_FILLING_ENABLED : WW3D::NPATCHES_GAP_FILLING_DISABLED);
-				WW3D::Set_NPatches_Level((unsigned int)subdivision_level);
-
-				//
-				// Restore munge sort on load settings
-				//
-				int munge_sort=::AfxGetApp()->GetProfileInt("Config", "MungeSortOnLoad",0);
-				WW3D::Enable_Munge_Sort_On_Load(munge_sort==1?true:false);
-
 				int sort=::AfxGetApp()->GetProfileInt("Config", "EnableSorting",1);
 				WW3D::Enable_Sorting(sort==1?true:false);
 
@@ -1003,16 +909,8 @@ CMainFrame::ShowObjectProperties ()
             }
             break;
 
-				case TypeSound:
-					OnEditSoundObject ();
-					break;
-
 				case TypeEmitter:
 					OnEditEmitter ();
-					break;
-
-				case TypePrimitives:
-					OnEditPrimitive ();
 					break;
         }
     }
@@ -1055,9 +953,6 @@ CMainFrame::OnSelectionChanged (ASSET_TYPE newAssetType)
         {
             case TypeAnimation:
 				case TypeCompressedAnimation:
-            case TypeLOD:
-            case TypeHierarchy:
-				case TypeAggregate:
             {
                 CMenu *pMainMenu = GetMenu ();
                 if (pMainMenu)
@@ -1096,134 +991,11 @@ CMainFrame::OnSelectionChanged (ASSET_TYPE newAssetType)
                 }
             }
             break;
-
-            case TypeHierarchy:
-            {
-                CMenu *pMainMenu = GetMenu ();
-                if (pMainMenu)
-                {
-                    // Load the menu from the resources
-                    HMENU hSubMenu = ::LoadMenu (::AfxGetResourceHandle (), MAKEINTRESOURCE(IDR_HIERARCHY_MENU));
-                    hSubMenu = ::GetSubMenu (hSubMenu, 0);
-
-                    // Add this menu to the menu bar
-                    MENUITEMINFO menuInfo = { sizeof (MENUITEMINFO), 0 };
-                    menuInfo.fMask = MIIM_SUBMENU | MIIM_TYPE | MIIM_DATA;
-                    menuInfo.hSubMenu = hSubMenu;
-                    menuInfo.fType = MFT_STRING;
-                    menuInfo.dwTypeData = const_cast<LPSTR>("&Hierarchy");
-                    ::InsertMenuItem (*pMainMenu, SPECIAL_MENU_SLOT, TRUE, &menuInfo);
-
-                    // Redrew the menu
-                    DrawMenuBar ();
-                }
-            }
-            break;
-
-            case TypeAggregate:
-            {
-                CMenu *pMainMenu = GetMenu ();
-                if (pMainMenu)
-                {
-                    // Load the menu from the resources
-                    HMENU hSubMenu = ::LoadMenu (::AfxGetResourceHandle (), MAKEINTRESOURCE(IDR_AGGREGATE_MENU));
-                    hSubMenu = ::GetSubMenu (hSubMenu, 0);
-
-                    // Add this menu to the menu bar
-                    MENUITEMINFO menuInfo = { sizeof (MENUITEMINFO), 0 };
-                    menuInfo.fMask = MIIM_SUBMENU | MIIM_TYPE | MIIM_DATA;
-                    menuInfo.hSubMenu = hSubMenu;
-                    menuInfo.fType = MFT_STRING;
-                    menuInfo.dwTypeData = const_cast<LPSTR>("&Aggregate");
-                    ::InsertMenuItem (*pMainMenu, SPECIAL_MENU_SLOT, TRUE, &menuInfo);
-
-                    // Redrew the menu
-                    DrawMenuBar ();
-                }
-            }
-            break;
-
-            case TypeLOD:
-            {
-                CMenu *pMainMenu = GetMenu ();
-                if (pMainMenu)
-                {
-                    // Load the menu from the resources
-                    HMENU hSubMenu = ::LoadMenu (::AfxGetResourceHandle (), MAKEINTRESOURCE(IDR_LOD_MENU));
-                    hSubMenu = ::GetSubMenu (hSubMenu, 0);
-
-                    // Add this menu to the menu bar
-                    MENUITEMINFO menuInfo = { sizeof (MENUITEMINFO), 0 };
-                    menuInfo.fMask = MIIM_SUBMENU | MIIM_TYPE | MIIM_DATA;
-                    menuInfo.hSubMenu = hSubMenu;
-                    menuInfo.fType = MFT_STRING;
-                    menuInfo.dwTypeData = const_cast<LPSTR>("&LOD");
-                    ::InsertMenuItem (*pMainMenu, SPECIAL_MENU_SLOT, TRUE, &menuInfo);
-
-                    // Redrew the menu
-                    DrawMenuBar ();
-                }
-            }
-            break;
         }
 
         // Remember the new asset type for later
         m_currentAssetType = newAssetType;
     }
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLodGenerate
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLodGenerate ()
-{
-	// Get a pointer to the 'data' pane's window
-	CDataTreeView *ptree_view = (CDataTreeView *)m_wndSplitter.GetPane (0, 0);
-
-	// Were we successful in view's getting the pointer?
-	ASSERT (ptree_view != nullptr);
-	if ((ptree_view != nullptr) &&
-		 ptree_view->GetCurrentSelectionName ()) {
-
-		// Get the name of the currently selected hierarchy
-		LPCTSTR pszName = ptree_view->GetCurrentSelectionName ();
-
-		// Does this name fit with the format expected?
-		LOD_NAMING_TYPE type = TYPE_COMMANDO;
-		if (Is_LOD_Name_Valid (pszName, type)) {
-
-			// Get the 'base' name from the hierarchy's name
-			CString stringName = pszName;
-
-			if (type == TYPE_COMMANDO) {
-				stringName = stringName.Left (stringName.GetLength () - 2);
-			} else {
-				stringName = stringName.Left (stringName.GetLength () - 1);
-			}
-
-			// Get a pointer to the document so we can create an LOD
-			CW3DViewDoc *pdoc = (CW3DViewDoc *)GetActiveDocument ();
-			ASSERT (pdoc != nullptr);
-			if (pdoc != nullptr) {
-
-				// Attempt to generate an LOD from the name of the
-				// currently selected hierarchy
-				HLodPrototypeClass *plod_prototype = pdoc->GenerateLOD (stringName, type);
-				if (plod_prototype != nullptr) {
-
-					// Add this prototype to the asset manager
-					WW3DAssetManager::Get_Instance ()->Add_Prototype (plod_prototype);
-
-					// Add this LOD to the tree view
-					ptree_view->Add_Asset_To_Tree (plod_prototype->Get_Name (), TypeLOD, true);
-				}
-			}
-		}
-	}
 }
 
 
@@ -2430,49 +2202,6 @@ CMainFrame::OnLoadSettings ()
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  OnLODSetSwitch
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLODSetSwitch ()
-{
-    // Display the edit LOD dialog
-    CEditLODDialog editLODDialog (this);
-    editLODDialog.DoModal ();
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLODSave
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLODSave ()
-{
-	// Get the controlling doc object so we can have it save the
-	// LOD for us.
-	CW3DViewDoc *pdoc = (CW3DViewDoc *)GetActiveDocument ();
-	if (pdoc != nullptr) {
-		pdoc->Save_Selected_LOD ();
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLODSaveAll
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLODSaveAll ()
-{
-    MessageBox ("Not implemented yet.", "Test", MB_OK | MB_ICONEXCLAMATION);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
 //  OnBackgroundObject
 //
 ////////////////////////////////////////////////////////////////////////////
@@ -3159,98 +2888,6 @@ CMainFrame::OnUpdateSaveEmitter (CCmdUI *pCmdUI)
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  OnBoneAutoAssign
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnBoneAutoAssign ()
-{
-	((CW3DViewDoc *)GetActiveDocument ())->Auto_Assign_Bones ();
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnBoneManagement
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnBoneManagement ()
-{
-	// Get the currently selected hierarchy model
-	RenderObjClass *prender_obj = ((CW3DViewDoc *)GetActiveDocument ())->GetDisplayedObject ();
-
-	// Show the bone manager dialog
-	BoneMgrDialogClass dialog (prender_obj, this);
-	dialog.DoModal ();
-	Update_Emitters_List ();
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnSaveAggregate
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnSaveAggregate ()
-{
-	((CW3DViewDoc *)GetActiveDocument ())->Save_Selected_Aggregate ();
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnCameraAnimate
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnCameraAnimate ()
-{
-	// Toggel the animated state
-	bool banimated = ((CW3DViewDoc *)GetActiveDocument ())->Is_Camera_Animated ();
-	((CW3DViewDoc *)GetActiveDocument ())->Animate_Camera (banimated == false);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnSaveAggregate
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateCameraAnimate (CCmdUI *pCmdUI)
-{
-	pCmdUI->SetCheck (((CW3DViewDoc *)GetActiveDocument ())->Is_Camera_Animated ());
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateLodSave
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateLodSave (CCmdUI *pCmdUI)
-{
-	pCmdUI->Enable (m_currentAssetType == TypeLOD);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateSaveAggregate
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateSaveAggregate (CCmdUI *pCmdUI)
-{
-	pCmdUI->Enable (m_currentAssetType == TypeAggregate);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
 //  OnCameraResetOnLoad
 //
 ////////////////////////////////////////////////////////////////////////////
@@ -3452,11 +3089,6 @@ CMainFrame::OnDestroy ()
 
 	// Cache this information in the registry
 	theApp.WriteProfileInt ("Config",
-									"AnimateCamera",
-									(int)((CW3DViewDoc *)GetActiveDocument ())->Is_Camera_Animated ());
-
-	// Cache this information in the registry
-	theApp.WriteProfileInt ("Config",
 									"ResetCamera",
 									(int)((CW3DViewDoc *)GetActiveDocument ())->Is_Camera_Auto_Reset_On ());
 
@@ -3556,80 +3188,6 @@ CMainFrame::OnIncAmbientLight ()
 		// Increment the intensity and pass it back to the light
 		Adjust_Light_Intensity (color, 0.05F);
 		pdoc->GetScene ()->Set_Ambient_Light (color);
-	}
-}
-
-void CMainFrame::OnLightingExpose()
-{
-	// Toggle.
-	WW3D::Expose_Prelit (!WW3D::Expose_Prelit());
-}
-
-void CMainFrame::OnUpdateLightingExpose (CCmdUI *pcmdui)
-{
-	pcmdui->SetCheck (WW3D::Expose_Prelit());
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnMakeAggregate
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnMakeAggregate ()
-{
-	// Show the name dialog to the user
-	AggregateNameDialogClass dialog (this);
-	if (dialog.DoModal () == IDOK) {
-
-		CDataTreeView *pdata_tree = (CDataTreeView *)m_wndSplitter.GetPane (0, 0);
-		RenderObjClass *prender_obj = ::GetCurrentDocument ()->GetDisplayedObject ();
-		if (prender_obj != nullptr) {
-
-			// Build a definition object from the hierarchy
-			AggregateDefClass *pdefinition = new AggregateDefClass (*prender_obj);
-			AggregatePrototypeClass *pprototype = new AggregatePrototypeClass (pdefinition);
-			pdefinition->Set_Name (dialog.Get_Name ());
-
-			// Add this prototype to the asset manager
-			WW3DAssetManager::Get_Instance ()->Remove_Prototype (dialog.Get_Name ());
-			WW3DAssetManager::Get_Instance ()->Add_Prototype (pprototype);
-
-			// Add an entry for this aggregate in the tree control
-			pdata_tree->Add_Asset_To_Tree (dialog.Get_Name (), TypeAggregate, true);
-		}
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnRenameAggregate
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnRenameAggregate ()
-{
-	// Get a pointer to the current aggregate
-	RenderObjClass *prender_obj = (::GetCurrentDocument ())->GetDisplayedObject ();
-	if (prender_obj != nullptr) {
-
-		// Show the rename dialog to the user
-		const char *old_name = prender_obj->Get_Name ();
-		AggregateNameDialogClass dialog (IDD_RENAME_AGGREGATE, prender_obj->Get_Name (), this);
-		if (dialog.DoModal () == IDOK) {
-
-			// Rename the prototype
-			::Rename_Aggregate_Prototype (old_name, dialog.Get_Name ());
-
-			// Refresh the UI
-			CDataTreeView *pdata_tree = (CDataTreeView *)m_wndSplitter.GetPane (0, 0);
-			pdata_tree->Refresh_Asset (dialog.Get_Name (), old_name, TypeAggregate);
-
-			// Now let the actual displayed render object know its new name...
-			prender_obj->Set_Name (dialog.Get_Name ());
-		}
 	}
 }
 
@@ -3766,187 +3324,6 @@ CMainFrame::PreTranslateMessage (MSG *pMsg)
 	}
 
 	return CFrameWnd::PreTranslateMessage (pMsg);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnCrashApp
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnCrashApp ()
-{
-	// Usefull HACK to get the program to crash when needed...
-	LPTSTR hack = nullptr;
-	(*hack) = 0;
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLODRecordScreenArea
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLODRecordScreenArea ()
-{
-	// Make sure the current object is an LOD
-	RenderObjClass *prender_obj = ::GetCurrentDocument ()->GetDisplayedObject ();
-	if ((prender_obj != nullptr) &&
-		 (prender_obj->Class_ID () == RenderObjClass::CLASSID_HLOD)) {
-
-		CGraphicView *graphic_view = (CGraphicView *)m_wndSplitter.GetPane (0, 1);
-
-		//
-		//	TODO - Calculate the real screen size of the LOD and pass it onto
-		// the object.
-		//
-		CameraClass *pcamera = graphic_view->GetCamera ();
-		float screen_size = prender_obj->Get_Screen_Size (*pcamera);
-
-		// Let the LOD know what its new clamp is.
-		int index = ((HLodClass *)prender_obj)->Get_LOD_Level ();
-		((HLodClass *)prender_obj)->Set_Max_Screen_Size (index, screen_size);
-
-		// Update the prototype for this lod to reflect the changes
-		::GetCurrentDocument ()->Update_LOD_Prototype (*((HLodClass *)prender_obj));
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLODIncludeNull
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLODIncludeNull ()
-{
-	// Make sure the current object is an LOD
-	RenderObjClass *prender_obj = ::GetCurrentDocument ()->GetDisplayedObject ();
-	if ((prender_obj != nullptr) &&
-		 (prender_obj->Class_ID () == RenderObjClass::CLASSID_HLOD)) {
-
-		// Toggle the nullptr lod
-		bool include = ((HLodClass *)prender_obj)->Is_NULL_Lod_Included ();
-		((HLodClass *)prender_obj)->Include_NULL_Lod (!include);
-
-		// Update the prototype for this lod to reflect the changes
-		::GetCurrentDocument ()->Update_LOD_Prototype (*((HLodClass *)prender_obj));
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateLODIncludeNull
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateLODIncludeNull (CCmdUI *pCmdUI)
-{
-	// Make sure the current object is an LOD
-	RenderObjClass *prender_obj = (::GetCurrentDocument ())->GetDisplayedObject ();
-	if ((prender_obj != nullptr) &&
-		 (prender_obj->Class_ID () == RenderObjClass::CLASSID_HLOD)) {
-
-		// Check or uncheck the menu option depending on the state of the LOD
-		bool check = ((HLodClass *)prender_obj)->Is_NULL_Lod_Included ();
-		pCmdUI->SetCheck (check);
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLodPrevLevel
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLodPrevLevel ()
-{
-	::GetCurrentDocument ()->Switch_LOD (-1);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateLodPrevLevel
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateLodPrevLevel (CCmdUI *pCmdUI)
-{
-	// Make sure the current object is an LOD
-	RenderObjClass *prender_obj = (::GetCurrentDocument ())->GetDisplayedObject ();
-	if ((prender_obj != nullptr) &&
-		 (prender_obj->Class_ID () == RenderObjClass::CLASSID_HLOD)) {
-
-		// Enable the menu option if there is a previous lod to display
-		int current_lod = ((HLodClass *)prender_obj)->Get_LOD_Level ();
-		pCmdUI->Enable (current_lod > 0);
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLodNextLevel
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLodNextLevel ()
-{
-	::GetCurrentDocument ()->Switch_LOD (1);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateLodNextLevel
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateLodNextLevel (CCmdUI *pCmdUI)
-{
-	// Make sure the current object is an LOD
-	RenderObjClass *prender_obj = (::GetCurrentDocument ())->GetDisplayedObject ();
-	if ((prender_obj != nullptr) &&
-		 (prender_obj->Class_ID () == RenderObjClass::CLASSID_HLOD)) {
-
-		// Enable the menu option if there is another lod to display
-		int current_lod = ((HLodClass *)prender_obj)->Get_LOD_Level ();
-		int lod_count = ((HLodClass *)prender_obj)->Get_LOD_Count ();
-		pCmdUI->Enable ((current_lod + 1) < lod_count);
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnLodAutoswitch
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnLodAutoswitch ()
-{
-	// Toggle the autoswitch setting
-	ViewerSceneClass *pscene = ::GetCurrentDocument ()->GetScene ();
-	pscene->Allow_LOD_Switching (!pscene->Are_LODs_Switching ());
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateLodAutoswitch
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateLodAutoswitch (CCmdUI *pCmdUI)
-{
-	ViewerSceneClass *pscene = ::GetCurrentDocument ()->GetScene ();
-	pCmdUI->SetCheck (pscene->Are_LODs_Switching ());
 }
 
 
@@ -4341,129 +3718,6 @@ CMainFrame::OnChangeResolution ()
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  OnCreateSphere
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnCreateSphere ()
-{
-	// Clear the current display
-	CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
-	if (doc) {
-		doc->DisplayObject ((RenderObjClass *)nullptr);
-	}
-
-	//
-	// Display the sphere property sheet
-	//
-	SpherePropertySheetClass dialog (nullptr, IDS_SPHERE_PROP_TITLE, this);
-	dialog.DoModal ();
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnCreateRing
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnCreateRing ()
-{
-	// Clear the current display
-	CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
-	if (doc) {
-		doc->DisplayObject ((RenderObjClass *)nullptr);
-	}
-
-	//
-	// Display the ring property sheet
-	//
-	RingPropertySheetClass dialog (nullptr, IDS_RING_PROP_TITLE, this);
-	dialog.DoModal ();
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnEditPrimitive
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnEditPrimitive ()
-{
-	// Get a pointer to the doc object
-	CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
-	if (doc != nullptr) {
-
-		//
-		// Make a list of emitters containing the currently displayed emitter
-		//
-		RenderObjClass *render_obj = doc->GetDisplayedObject ();
-
-		if (render_obj != nullptr) {
-			if (render_obj->Class_ID () == RenderObjClass::CLASSID_SPHERE) {
-
-				//
-				// Display the sphere property sheet
-				//
-				SpherePropertySheetClass dialog ((SphereRenderObjClass *)render_obj, IDS_SPHERE_PROP_TITLE, this);
-				dialog.DoModal ();
-			} else if (render_obj->Class_ID () == RenderObjClass::CLASSID_RING) {
-
-				//
-				// Display the ring property sheet
-				//
-				RingPropertySheetClass dialog ((RingRenderObjClass *)render_obj, IDS_RING_PROP_TITLE, this);
-				dialog.DoModal ();
-			}
-		}
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateEditPrimitive
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateEditPrimitive (CCmdUI *pCmdUI)
-{
-	CDataTreeView *data_tree = (CDataTreeView *)m_wndSplitter.GetPane (0, 0);
-	if (data_tree != nullptr && data_tree->GetCurrentSelectionType () == TypePrimitives) {
-		pCmdUI->Enable (true);
-	} else {
-		pCmdUI->Enable (false);
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnExportPrimitive
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnExportPrimitive ()
-{
-	((CW3DViewDoc *)GetActiveDocument ())->Save_Selected_Primitive ();
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateExportPrimitive
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateExportPrimitive (CCmdUI *pCmdUI)
-{
-	pCmdUI->Enable (m_currentAssetType == TypePrimitives);
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
 //  OnKillSceneLight
 //
 ////////////////////////////////////////////////////////////////////////////
@@ -4480,122 +3734,6 @@ void CMainFrame::OnKillSceneLight()
 		plight->Set_Specular (black);
 	}
 }
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnPrelitMultipass
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnPrelitMultipass ()
-{
-	if (WW3D::Get_Prelit_Mode () != WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS) {
-
-		//
-		//	Change the loading mode
-		//
-		WW3D::Set_Prelit_Mode (WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS);
-
-		//
-		//	Reload the lightmap models
-		//
-		CDataTreeView *data_tree = (CDataTreeView *)m_wndSplitter.GetPane (0, 0);
-		data_tree->Reload_Lightmap_Models ();
-		::GetCurrentDocument ()->Reload_Displayed_Object ();
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdatePrelitMultipass
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdatePrelitMultipass (CCmdUI *pCmdUI)
-{
-	bool enable = (WW3D::Get_Prelit_Mode () == WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS);
-	pCmdUI->SetCheck (enable);
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnPrelitMultitex
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnPrelitMultitex ()
-{
-	if (WW3D::Get_Prelit_Mode () != WW3D::PRELIT_MODE_LIGHTMAP_MULTI_TEXTURE) {
-
-		//
-		//	Change the loading mode
-		//
-		WW3D::Set_Prelit_Mode (WW3D::PRELIT_MODE_LIGHTMAP_MULTI_TEXTURE);
-
-		//
-		//	Reload the lightmap models
-		//
-		CDataTreeView *data_tree = (CDataTreeView *)m_wndSplitter.GetPane (0, 0);
-		data_tree->Reload_Lightmap_Models ();
-		::GetCurrentDocument ()->Reload_Displayed_Object ();
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdatePrelitMultitex
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdatePrelitMultitex (CCmdUI *pCmdUI)
-{
-	bool enable = (WW3D::Get_Prelit_Mode () == WW3D::PRELIT_MODE_LIGHTMAP_MULTI_TEXTURE);
-	pCmdUI->SetCheck (enable);
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnPrelitVertex
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnPrelitVertex ()
-{
-	if (WW3D::Get_Prelit_Mode () != WW3D::PRELIT_MODE_VERTEX) {
-
-		//
-		//	Change the loading mode
-		//
-		WW3D::Set_Prelit_Mode (WW3D::PRELIT_MODE_VERTEX);
-
-
-		//
-		//	Reload the lightmap models
-		//
-		CDataTreeView *data_tree = (CDataTreeView *)m_wndSplitter.GetPane (0, 0);
-		data_tree->Reload_Lightmap_Models ();
-		::GetCurrentDocument ()->Reload_Displayed_Object ();
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdatePrelitVertex
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdatePrelitVertex (CCmdUI *pCmdUI)
-{
-	bool enable = (WW3D::Get_Prelit_Mode () == WW3D::PRELIT_MODE_VERTEX);
-	pCmdUI->SetCheck (enable);
-}
-
 
 
 //////////////////////////////////////////////////////////////////////////
@@ -4668,84 +3806,6 @@ void CMainFrame::OnUpdateAddToLineup(CCmdUI* pCmdUI)
 
 //////////////////////////////////////////////////////////////////////////
 //
-//  OnImportFacialAnims
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnImportFacialAnims ()
-{
-	//
-	// Look up the currently selected hierarchy
-	//
-	CW3DViewDoc *doc			= ::GetCurrentDocument ();
-	const HTreeClass *htree = 	doc->Get_Current_HTree ();
-	ASSERT (htree != nullptr);
-	if (htree != nullptr) {
-
-		CFileDialog dialog (	TRUE,
-									".txt",
-									nullptr,
-									OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_ALLOWMULTISELECT | OFN_EXPLORER,
-									"Animation Description (*.txt)|*.txt||",
-									this);
-
-		TCHAR filename_list[MAX_PATH * 20] = { 0 };
-		dialog.m_ofn.lpstrFile	= filename_list;
-		dialog.m_ofn.nMaxFile	= sizeof (filename_list);
-
-		//
-		// Ask the user what files they want to import
-		//
-		if (dialog.DoModal () == IDOK) {
-			CWaitCursor wait_cursor;
-
-
-			//
-			// Loop over all the selected files
-			//
-			POSITION pos = dialog.GetStartPosition ();
-			while (pos != nullptr) {
-
-				// Ask the doc to load the assets from this file into memory
-				CString filename = dialog.GetNextPathName (pos);
-				doc->Import_Facial_Animation (htree->Get_Name (), filename);
-			}
-
-			//
-			// Re-load the data list to include all new assets
-			//
-			CDataTreeView *data_tree = doc->GetDataTreeView ();
-			if (data_tree != nullptr) {
-				data_tree->LoadAssetsIntoTree ();
-			}
-		}
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateImportFacialAnims
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateImportFacialAnims (CCmdUI *pCmdUI)
-{
-	CW3DViewDoc *doc = ::GetCurrentDocument ();
-	if (doc != nullptr) {
-
-		//
-		// Enable this command only if the user has an htree
-		// currently selected
-		//
-		const HTreeClass *htree = doc->Get_Current_HTree ();
-		pCmdUI->Enable (htree != nullptr);
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
 //  OnRestrictAnims
 //
 //////////////////////////////////////////////////////////////////////////
@@ -4781,49 +3841,6 @@ CMainFrame::OnUpdateRestrictAnims (CCmdUI *pCmdUI)
 
 //////////////////////////////////////////////////////////////////////////
 //
-//  OnBindSubobjectLod
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnBindSubobjectLod ()
-{
-	CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
-	if (doc != nullptr && doc->GetDisplayedObject () != nullptr) {
-
-		//
-		//	Toggle the state of the currently displayed object
-		//
-		RenderObjClass *render_obj = doc->GetDisplayedObject ();
-		bool is_enabled = (render_obj->Is_Sub_Objects_Match_LOD_Enabled () != 0);
-		render_obj->Set_Sub_Objects_Match_LOD (!is_enabled);
-		doc->Update_Aggregate_Prototype (*render_obj);
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateBindSubobjectLod
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateBindSubobjectLod (CCmdUI *pCmdUI)
-{
-	CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
-	if (doc != nullptr && doc->GetDisplayedObject () != nullptr) {
-
-		//
-		//	Set the check if we are currently forcing sub object matching
-		//
-		RenderObjClass *render_obj = doc->GetDisplayedObject ();
-		bool is_enabled = (render_obj->Is_Sub_Objects_Match_LOD_Enabled () != 0);
-		pCmdUI->SetCheck (is_enabled);
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
 //  OnSetCameraDistance
 //
 //////////////////////////////////////////////////////////////////////////
@@ -4832,98 +3849,6 @@ CMainFrame::OnSetCameraDistance ()
 {
 	CameraDistanceDialogClass dialog (this);
 	dialog.DoModal ();
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnObjectAlternateMaterials
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnObjectAlternateMaterials ()
-{
-	::GetCurrentDocument ()->Toggle_Alternate_Materials ();
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnCreateSoundObject
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnCreateSoundObject ()
-{
-	SoundEditDialogClass dialog (this);
-	dialog.DoModal ();
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnEditSoundObject
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnEditSoundObject ()
-{
-	//
-	// Get a pointer to the doc object
-	//
-	CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
-	if (doc != nullptr) {
-
-		//
-		//	Get a pointer to the currently displayed sound object
-		//
-		SoundRenderObjClass *sound_obj = (SoundRenderObjClass *)doc->GetDisplayedObject ();
-		if (sound_obj != nullptr) {
-
-			//
-			//	Display the sound edit dialog
-			//
-			SoundEditDialogClass dialog (this);
-			dialog.Set_Sound (sound_obj);
-			dialog.DoModal ();
-		}
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateEditSoundObject
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateEditSoundObject (CCmdUI *pCmdUI)
-{
-	pCmdUI->Enable (m_currentAssetType == TypeSound);
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnExportSoundObj
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnExportSoundObj ()
-{
-	((CW3DViewDoc *)GetActiveDocument ())->Save_Selected_Sound_Object ();
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateExportSoundObj
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateExportSoundObj (CCmdUI *pCmdUI)
-{
-	pCmdUI->Enable (m_currentAssetType == TypeSound);
 }
 
 
@@ -5076,198 +4001,6 @@ void CMainFrame::OnUpdateMsaa2x(CCmdUI* pCmdUI)   { pCmdUI->SetCheck(WW3D::Get_M
 void CMainFrame::OnUpdateMsaa4x(CCmdUI* pCmdUI)   { pCmdUI->SetCheck(WW3D::Get_MSAA_Mode() == WW3D::MULTISAMPLE_MODE_4X); }
 void CMainFrame::OnUpdateMsaa8x(CCmdUI* pCmdUI)   { pCmdUI->SetCheck(WW3D::Get_MSAA_Mode() == WW3D::MULTISAMPLE_MODE_8X); }
 
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnCameraBonePosX
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnCameraBonePosX()
-{
-   CGraphicView *pCGraphicView = (CGraphicView *)m_wndSplitter.GetPane (0, 1);
-	if (pCGraphicView != nullptr) {
-		pCGraphicView->Set_Camera_Bone_Pos_X(!pCGraphicView->Is_Camera_Bone_Pos_X());
-	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnUpdateCameraBonePosX
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnUpdateCameraBonePosX(CCmdUI* pCmdUI)
-{
-   CGraphicView *pCGraphicView = (CGraphicView *)m_wndSplitter.GetPane (0, 1);
-	if (pCGraphicView != nullptr) {
-		pCmdUI->SetCheck(pCGraphicView->Is_Camera_Bone_Pos_X());
-	}
-}
-
-
-void CMainFrame::OnViewPatchGapFill()
-{
-	// If gap-filling is on, turn it off. Otherwise turn it on.
-	if (WW3D::Get_NPatches_Gap_Filling_Mode() == WW3D::NPATCHES_GAP_FILLING_ENABLED)
-	{
-		WW3D::Set_NPatches_Gap_Filling_Mode(WW3D::NPATCHES_GAP_FILLING_DISABLED);
-		::AfxGetApp()->WriteProfileInt("Config", "NPatchesGapFilling", 0);
-	}
-	else
-	{
-		WW3D::Set_NPatches_Gap_Filling_Mode(WW3D::NPATCHES_GAP_FILLING_ENABLED);
-		::AfxGetApp()->WriteProfileInt("Config", "NPatchesGapFilling", 1);
-	}
-}
-
-void CMainFrame::OnUpdateViewPatchGapFill(CCmdUI* pCmdUI)
-{
-	// Check the menu item if gap-filling is turned on.
-	bool enabled = (WW3D::Get_NPatches_Gap_Filling_Mode() == WW3D::NPATCHES_GAP_FILLING_ENABLED);
-	pCmdUI->SetCheck((int)enabled);
-}
-
-void CMainFrame::OnViewSubdivision1()
-{
-	// Set the N-Patches Subdivision Level to 1.
-	WW3D::Set_NPatches_Level(1);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 1);
-}
-
-void CMainFrame::OnUpdateViewSubdivision1(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 1.
-	bool checked = (WW3D::Get_NPatches_Level() == 1);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnViewSubdivision2()
-{
-	// Set the N-Patches Subdivision Level to 2.
-	WW3D::Set_NPatches_Level(2);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 2);
-}
-
-void CMainFrame::OnUpdateViewSubdivision2(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 2.
-	bool checked = (WW3D::Get_NPatches_Level() == 2);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnViewSubdivision3()
-{
-	// Set the N-Patches Subdivision Level to 3.
-	WW3D::Set_NPatches_Level(3);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 3);
-}
-
-void CMainFrame::OnUpdateViewSubdivision3(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 3.
-	bool checked = (WW3D::Get_NPatches_Level() == 3);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnViewSubdivision4()
-{
-	// Set the N-Patches Subdivision Level to 4.
-	WW3D::Set_NPatches_Level(4);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 4);
-}
-
-void CMainFrame::OnUpdateViewSubdivision4(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 4.
-	bool checked = (WW3D::Get_NPatches_Level() == 4);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnViewSubdivision5()
-{
-	// Set the N-Patches Subdivision Level to 5.
-	WW3D::Set_NPatches_Level(5);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 5);
-}
-
-void CMainFrame::OnUpdateViewSubdivision5(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 5.
-	bool checked = (WW3D::Get_NPatches_Level() == 5);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnViewSubdivision6()
-{
-	// Set the N-Patches Subdivision Level to 6.
-	WW3D::Set_NPatches_Level(6);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 6);
-}
-
-void CMainFrame::OnUpdateViewSubdivision6(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 6.
-	bool checked = (WW3D::Get_NPatches_Level() == 6);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnViewSubdivision7()
-{
-	// Set the N-Patches Subdivision Level to 7.
-	WW3D::Set_NPatches_Level(7);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 7);
-}
-
-void CMainFrame::OnUpdateViewSubdivision7(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 7.
-	bool checked = (WW3D::Get_NPatches_Level() == 7);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnViewSubdivision8()
-{
-	// Set the N-Patches Subdivision Level to 8.
-	WW3D::Set_NPatches_Level(8);
-
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "NPatchesSubdivision", 8);
-}
-
-void CMainFrame::OnUpdateViewSubdivision8(CCmdUI* pCmdUI)
-{
-	// Check the menu item if the current N-Patch Subdivision Level is 8.
-	bool checked = (WW3D::Get_NPatches_Level() == 8);
-	pCmdUI->SetCheck((int)checked);
-}
-
-void CMainFrame::OnMungeSortOnLoad()
-{
-	bool setting=!WW3D::Is_Munge_Sort_On_Load_Enabled();
-	WW3D::Enable_Munge_Sort_On_Load(setting);
-	// Save the new value in the registry.
-	::AfxGetApp()->WriteProfileInt("Config", "MungeSortOnLoad", setting?1:0);
-}
-
-void CMainFrame::OnUpdateMungeSortOnLoad(CCmdUI* pCmdUI)
-{
-	pCmdUI->SetCheck(WW3D::Is_Munge_Sort_On_Load_Enabled() ? 1 : 0);
-}
 
 void CMainFrame::OnEnableGammaCorrection()
 {
@@ -5301,19 +4034,6 @@ void CMainFrame::OnSetGamma()
 	} else {
 		MessageBox("Gamma is disabled.\nEnable in File Menu.","Warning");
 	}
-}
-
-
-//////////////////////////////////////////////////////////////////////////
-//
-//  OnEditAnimatedSoundsOptions
-//
-//////////////////////////////////////////////////////////////////////////
-void
-CMainFrame::OnEditAnimatedSoundsOptions ()
-{
-	AnimatedSoundOptionsDialogClass dialog (this);
-	dialog.DoModal ();
 }
 
 
@@ -5383,6 +4103,9 @@ void CMainFrame::OnUpdateShowBonePivots(CCmdUI *pCmdUI)
 {
 	CW3DViewDoc *doc = ::GetCurrentDocument();
 	pCmdUI->SetCheck(doc != nullptr && doc->GetShowBonePivots());
+
+	// The pivots are drawn with the bones
+	pCmdUI->Enable(doc != nullptr && doc->GetShowBones());
 }
 
 static void SetBoneSize(int index)

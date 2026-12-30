@@ -1795,39 +1795,6 @@ ColorBarClass::Clear_Points ()
 
 /////////////////////////////////////////////////////////////////////////////
 //
-// Set_User_Data
-//
-bool
-ColorBarClass::Set_User_Data (int index, uintptr_t data)
-{
-	bool retval = false;
-	if ((index >= 0) && (index < m_iColorPoints)) {
-		m_ColorPoints[index].user_data = data;
-		retval = true;
-	}
-
-	return retval;
-}
-
-
-/////////////////////////////////////////////////////////////////////////////
-//
-// Get_User_Data
-//
-uintptr_t
-ColorBarClass::Get_User_Data (int index)
-{
-	uintptr_t data = 0;
-	if ((index >= 0) && (index < m_iColorPoints)) {
-		data = m_ColorPoints[index].user_data;
-	}
-
-	return data;
-}
-
-
-/////////////////////////////////////////////////////////////////////////////
-//
 // Set_Graph_Percent
 //
 bool

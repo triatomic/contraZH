@@ -88,16 +88,13 @@ IDI_AGGREGATE           ICON    DISCARDABLE     "res\\particle.ico"
 IDI_TEXTURE             ICON    DISCARDABLE     "res\\aggregat.ico"
 IDI_MESH_FOLDER         ICON    DISCARDABLE     "res\\ico00007.ico"
 IDI_DEF_TEXTURE         ICON    DISCARDABLE     "res\\ico00008.ico"
-IDI_RENAME              ICON    DISCARDABLE     "res\\ico00009.ico"
 IDI_VOLUME              ICON    DISCARDABLE     "res\\ico00010.ico"
 IDI_SIZE                ICON    DISCARDABLE     "res\\ico00011.ico"
 IDI_CAMERA              ICON    DISCARDABLE     "res\\ico00012.ico"
 IDI_ANIMATION_COMPRESSED ICON    DISCARDABLE     "res\\ico00013.ico"
 IDI_RESOLUTION          ICON    DISCARDABLE     "res\\ico00014.ico"
 IDI_ANIMATION_COMPRESSED_DELTA ICON    DISCARDABLE     "res\\ico00015.ico"
-IDI_SPHERE              ICON    DISCARDABLE     "res\\ico00016.ico"
 IDI_PRIMITIVES          ICON    DISCARDABLE     "res\\ico00017.ico"
-IDI_OPACITY_VECTOR      ICON    DISCARDABLE     "res\\ico00018.ico"
 IDI_LINEUP              ICON    DISCARDABLE     "res\\lineup.ico"
 IDI_SOUND               ICON    DISCARDABLE     "res\\sound.ico"
 IDI_LINE                ICON    DISCARDABLE     "res\\line.ico"
@@ -169,26 +166,15 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Material &Viewer...\tCtrl+M",  IDM_MATERIAL_VIEWER
         MENUITEM SEPARATOR
-        MENUITEM "&Munge Sort on Load",         IDM_MUNGE_SORT_ON_LOAD
         MENUITEM "&Enable Gamma Correction",    IDM_ENABLE_GAMMA_CORRECTION
         MENUITEM SEPARATOR
         MENUITEM "&Save Settings...\tCtrl+S",   IDM_SAVE_SETTINGS
         MENUITEM "Load Settings...",            IDM_LOAD_SETTINGS
         MENUITEM SEPARATOR
-        MENUITEM "&Import Facial Anims...",     IDM_IMPORT_FACIAL_ANIMS
-        POPUP "Ex&port..."
-        BEGIN
-            MENUITEM "&Aggregate...",               IDM_SAVE_AGGREGATE
-            MENUITEM "&Emitter...",                 IDM_SAVE_EMITTER
-            MENUITEM "&LOD...",                     IDM_LOD_SAVE
-            MENUITEM "&Primitive...",               IDM_EXPORT_PRIMITIVE
-            MENUITEM "&Sound Object...",            IDM_EXPORT_SOUND_OBJ
-        END
+        MENUITEM "Ex&port Emitter...",          IDM_SAVE_EMITTER
         MENUITEM SEPARATOR
         MENUITEM "&Texture Path...",            IDM_TEXTURE_PATH
         MENUITEM "Reload Assets\tCtrl+Shift+R", IDM_RELOAD_ASSETS
-        MENUITEM "&Animated Sound Options...",  IDM_EDIT_ANIMATED_SOUNDS_OPTIONS
-
         MENUITEM SEPARATOR
         MENUITEM "Recent File",                 ID_FILE_MRU_FILE1, GRAYED
         MENUITEM SEPARATOR
@@ -250,20 +236,6 @@ BEGIN
         END
         MENUITEM "Set &Gamma",                  IDM_SET_GAMMA
         MENUITEM SEPARATOR
-        POPUP "N-Patches Subdivision Level"
-        BEGIN
-            MENUITEM "1",                           ID_VIEW_SUBDIVISION_1
-            MENUITEM "2",                           ID_VIEW_SUBDIVISION_2
-            MENUITEM "3",                           ID_VIEW_SUBDIVISION_3
-            MENUITEM "4",                           ID_VIEW_SUBDIVISION_4
-            MENUITEM "5",                           ID_VIEW_SUBDIVISION_5
-            MENUITEM "6",                           ID_VIEW_SUBDIVISION_6
-            MENUITEM "7",                           ID_VIEW_SUBDIVISION_7
-            MENUITEM "8",                           ID_VIEW_SUBDIVISION_8
-        END
-        MENUITEM "N-Patches Gap Filling",       ID_VIEW_PATCH_GAP_FILL
-        MENUITEM SEPARATOR
-        MENUITEM "Show Sub-objects and Bones",  IDM_SHOW_BONES_AND_SUBOBJECTS
         POPUP "&Bones"
         BEGIN
             MENUITEM "&Bone Mode",                  IDM_BONE_MODE
@@ -272,7 +244,9 @@ BEGIN
             MENUITEM "B&iped Blocks, X-Ray Mesh",   IDM_BONE_LOOK_BIPED
             MENUITEM "&Sticks, Wireframe Mesh",     IDM_BONE_LOOK_STICKS
             MENUITEM SEPARATOR
+            MENUITEM "Show Sub-objects and Bones",  IDM_SHOW_BONES_AND_SUBOBJECTS
             MENUITEM "Show Bone Pivots",            IDM_SHOW_BONE_PIVOTS
+            MENUITEM "Show Bone Names",             IDM_SHOW_BONE_NAMES
             POPUP "Bone Size"
             BEGIN
                 MENUITEM "Tiny",                        IDM_BONE_SIZE_TINY
@@ -284,14 +258,13 @@ BEGIN
         END
         MENUITEM SEPARATOR
         MENUITEM "Show Sub-object Names",       IDM_SHOW_SUBOBJ_NAMES
-        MENUITEM "Show Bone Names",             IDM_SHOW_BONE_NAMES
         MENUITEM SEPARATOR
         MENUITEM "&Refresh Viewport\tF5",       IDM_REFRESH_VIEWPORT
     END
     POPUP "&Object"
     BEGIN
         MENUITEM "Rotate &X\tCtrl+X",           IDM_OBJECT_ROTATE_X
-        MENUITEM "Rotate &Y\tUp Arrow",         IDM_OBJECT_ROTATE_Y
+        MENUITEM "Rotate &Y\tCtrl+Y",           IDM_OBJECT_ROTATE_Y
         MENUITEM "Rotate &Z\tRt Arrow",         IDM_OBJECT_ROTATE_Z
         MENUITEM SEPARATOR
         MENUITEM "&Properties...\tEnter",       IDM_OBJECT_PROPERTIES
@@ -300,9 +273,6 @@ BEGIN
         MENUITEM "&Restrict Anims",             IDM_RESTRICT_ANIMS
         MENUITEM SEPARATOR
         MENUITEM "&Reset",                      IDM_OBJECT_RESET
-        MENUITEM SEPARATOR
-        MENUITEM "Toggle Alternate Materials",  IDM_OBJECT_ALTERNATE_MATERIALS
-
     END
     POPUP "&Emitters"
     BEGIN
@@ -314,19 +284,6 @@ BEGIN
         BEGIN
             MENUITEM SEPARATOR
         END
-    END
-    POPUP "&Primitives"
-    BEGIN
-        MENUITEM "Create &Sphere...",           IDM_CREATE_SPHERE
-        MENUITEM "Create &Ring...",             IDM_CREATE_RING
-        MENUITEM SEPARATOR
-        MENUITEM "&Edit Primitive...\tEnter",   IDM_EDIT_PRIMITIVE
-    END
-    POPUP "&Sound"
-    BEGIN
-        MENUITEM "&Create Sound Object...",     IDM_CREATE_SOUND_OBJECT
-        MENUITEM SEPARATOR
-        MENUITEM "&Edit Sound Object...\tEnter", IDM_EDIT_SOUND_OBJECT
     END
     POPUP "Ligh&ting"
     BEGIN
@@ -341,12 +298,7 @@ BEGIN
         MENUITEM "Inc Scene &Light Intensity\tCtrl+'+'", IDM_INC_LIGHT
         MENUITEM "De&c Scene Light Intensity\tCtrl+'-'", IDM_DEC_LIGHT
         MENUITEM SEPARATOR
-        MENUITEM "Expose Precalculated Lighting", IDM_LIGHTING_EXPOSE
         MENUITEM "Kill Scene Light\tCtrl+'*'",  IDM_KILL_SCENE_LIGHT
-        MENUITEM SEPARATOR
-        MENUITEM "&Vertex Lighting",            IDM_PRELIT_VERTEX
-        MENUITEM "Multi-&Pass Lighting",        IDM_PRELIT_MULTIPASS
-        MENUITEM "Multi-Te&xture Lighting",     IDM_PRELIT_MULTITEX
     END
     POPUP "&Camera"
     BEGIN
@@ -365,11 +317,8 @@ BEGIN
         MENUITEM "&Copy Screen Size To Clipboard",
                                                 IDM_COPY_SCREEN_SIZE
         MENUITEM SEPARATOR
-        MENUITEM "&Animate Camera\tF8",         IDM_CAMERA_ANIMATE
-        MENUITEM "+X Camera",                   IDM_CAMERA_BONE_POS_X
-        MENUITEM SEPARATOR
         MENUITEM "Settin&gs...",                IDM_CAMERA_SETTINGS
-        MENUITEM "&Set Distance...",            IDM_SET_CAMERA_DISTANCE
+        MENUITEM "&Set Distance...\tCtrl+D",    IDM_SET_CAMERA_DISTANCE
         MENUITEM SEPARATOR
         MENUITEM "Reset on &Display",           IDM_CAMERA_RESET_ON_LOAD
         MENUITEM "R&eset",                      IDM_CAMERA_RESET
@@ -380,7 +329,7 @@ BEGIN
         MENUITEM "&Bitmap...",                  IDM_BACKGROUND_BMP
         MENUITEM "&Object...",                  IDM_BACKGROUND_OBJECT
         MENUITEM SEPARATOR
-        MENUITEM "Fog (CTRL+ALT+F)",            IDM_BACKGROUND_FOG
+        MENUITEM "Fog\tCtrl+Alt+F",             IDM_BACKGROUND_FOG
     END
     POPUP "&Ground"
     BEGIN
@@ -468,21 +417,6 @@ BEGIN
     END
 END
 
-IDR_LOD_MENU MENU DISCARDABLE
-BEGIN
-    POPUP "&LOD"
-    BEGIN
-        MENUITEM "&Record Screen Area\tSpace",  IDM_LOD_RECORD_SCREEN_AREA
-        MENUITEM "Include &NULL Object",        IDM_LOD_INCLUDE_NULL
-        MENUITEM SEPARATOR
-        MENUITEM "&Prev Level\t[",              IDM_LOD_PREV_LEVEL
-        MENUITEM "&Next Level\t]",              IDM_LOD_NEXT_LEVEL
-        MENUITEM "&Auto Switching",             IDM_LOD_AUTOSWITCH
-        MENUITEM SEPARATOR
-        MENUITEM "&Make Aggregate...\tCtrl+A",  IDM_MAKE_AGGREGATE
-    END
-END
-
 IDR_ANI_MENU MENU DISCARDABLE
 BEGIN
     POPUP "&Animation"
@@ -500,29 +434,6 @@ BEGIN
     END
 END
 
-IDR_HIERARCHY_MENU MENU DISCARDABLE
-BEGIN
-    POPUP "&Hierarchy"
-    BEGIN
-        MENUITEM "&Generate LOD...",            IDM_LOD_GENERATE
-        MENUITEM "&Make Aggregate...\tCtrl+A",  IDM_MAKE_AGGREGATE
-    END
-END
-
-IDR_AGGREGATE_MENU MENU DISCARDABLE
-BEGIN
-    POPUP "&Aggregate"
-    BEGIN
-        MENUITEM "R&ename Aggregate...",        IDM_RENAME_AGGREGATE
-        MENUITEM SEPARATOR
-        MENUITEM "&Bone Mangement...",          IDM_BONE_MANAGEMENT
-        MENUITEM "&Auto Assign Bone Models",    IDM_BONE_AUTO_ASSIGN
-        MENUITEM SEPARATOR
-        MENUITEM "Bind &Subobject LOD",         IDM_BIND_SUBOBJECT_LOD
-        MENUITEM "&Generate LOD...",            IDM_LOD_GENERATE
-    END
-END
-
 
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -531,8 +442,6 @@ END
 
 IDR_MAINFRAME ACCELERATORS PRELOAD MOVEABLE PURE
 BEGIN
-    ",",            IDM_REMOVE_DAMAGE,      ASCII,  NOINVERT
-    ".",            IDM_ADD_DAMAGE,         ASCII,  NOINVERT
     "1",            IDM_SETTINGS1,          VIRTKEY, NOINVERT
     "2",            IDM_SETTINGS2,          VIRTKEY, NOINVERT
     "3",            IDM_SETTINGS3,          VIRTKEY, NOINVERT
@@ -542,7 +451,6 @@ BEGIN
     "7",            IDM_SETTINGS7,          VIRTKEY, NOINVERT
     "8",            IDM_SETTINGS8,          VIRTKEY, NOINVERT
     "9",            IDM_SETTINGS9,          VIRTKEY, NOINVERT
-    "A",            IDM_MAKE_AGGREGATE,     VIRTKEY, CONTROL, NOINVERT
     "B",            IDM_CAMERA_BACK,        VIRTKEY, CONTROL, NOINVERT
     "C",            IDM_COPY_MESH_NAME,     VIRTKEY, CONTROL, NOINVERT
     "D",            IDM_SET_CAMERA_DISTANCE, VIRTKEY, CONTROL, NOINVERT
@@ -568,7 +476,6 @@ BEGIN
     VK_F6,          ID_NEXT_PANE,           VIRTKEY, NOINVERT
     VK_F6,          ID_PREV_PANE,           VIRTKEY, SHIFT, NOINVERT
     VK_F7,          IDM_SAVE_SCREENSHOT,    VIRTKEY, NOINVERT
-    VK_F8,          IDM_CAMERA_ANIMATE,     VIRTKEY, NOINVERT
     VK_LEFT,        IDM_OBJECT_ROTATE_Z_BACK, VIRTKEY, NOINVERT
     VK_LEFT,        IDM_LIGHT_ROTATE_Z_BACK, VIRTKEY, CONTROL, NOINVERT
     VK_MULTIPLY,    IDM_KILL_SCENE_LIGHT,   VIRTKEY, CONTROL, NOINVERT
@@ -579,18 +486,13 @@ BEGIN
     VK_RETURN,      IDM_OBJECT_PROPERTIES,  VIRTKEY, NOINVERT
     VK_RIGHT,       IDM_OBJECT_ROTATE_Z,    VIRTKEY, NOINVERT
     VK_RIGHT,       IDM_LIGHT_ROTATE_Z,     VIRTKEY, CONTROL, NOINVERT
-    VK_SPACE,       IDM_LOD_RECORD_SCREEN_AREA, VIRTKEY, NOINVERT
     VK_SUBTRACT,    IDM_DEC_AMBIENT_LIGHT,  VIRTKEY, NOINVERT
     VK_SUBTRACT,    IDM_DEC_LIGHT,          VIRTKEY, CONTROL, NOINVERT
     VK_UP,          IDM_SLIDESHOW_UP,       VIRTKEY, NOINVERT
     VK_UP,          IDM_LIGHT_ROTATE_Y,     VIRTKEY, CONTROL, NOINVERT
     "X",            IDM_OBJECT_ROTATE_X,    VIRTKEY, CONTROL, NOINVERT
-    "X",            IDM_CRASH_APP,          VIRTKEY, SHIFT, CONTROL,
-                                                    NOINVERT
     "Y",            IDM_OBJECT_ROTATE_Y,    VIRTKEY, CONTROL, NOINVERT
     "Z",            IDM_OBJECT_ROTATE_Z,    VIRTKEY, CONTROL, NOINVERT
-    "[",            IDM_LOD_PREV_LEVEL,     ASCII,  NOINVERT
-    "]",            IDM_LOD_NEXT_LEVEL,     ASCII,  NOINVERT
 END
 
 
@@ -865,30 +767,6 @@ BEGIN
     PUSHBUTTON      "Cancel",IDCANCEL,98,133,50,14
 END
 
-IDD_EDIT_LOD DIALOG DISCARDABLE  0, 0, 207, 186
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Edit LOD"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_LOD,IDC_STATIC,7,7,21,20
-    LTEXT           "Select an LOD component from the list below.  Use the spin control to select a maximum screen area for the model.  To include an empty render object as the lowest level, check the 'Include NULL' box.",
-                    IDC_STATIC,37,7,163,35
-    LTEXT           "&Models:",IDC_STATIC,7,45,26,8
-    CONTROL         "List1",IDC_HIERARCHY_LIST,"SysListView32",LVS_REPORT |
-                    LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_SORTASCENDING |
-                    LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP,7,55,193,57
-    GROUPBOX        "Settings (CONEL1)",IDC_SETTINGS_GROUP,7,116,193,28
-    LTEXT           "Ma&ximum screen area:",IDC_STATIC,43,128,74,8
-    EDITTEXT        IDC_SWITCH_UP_EDIT,121,126,43,14,ES_AUTOHSCROLL
-    CONTROL         "Spin1",IDC_SWITCH_UP_SPIN,"msctls_updown32",
-                    UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS,167,126,
-                    11,14
-    CONTROL         "&Include NULL object",IDC_CHECK1,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,7,151,81,10
-    DEFPUSHBUTTON   "OK",IDOK,48,165,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,108,165,50,14
-END
-
 IDD_BACKGROUND_OBJECT DIALOG DISCARDABLE  0, 0, 194, 158
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Background Object"
@@ -1159,41 +1037,6 @@ BEGIN
     PUSHBUTTON      "Cancel",IDCANCEL,122,149,50,14
 END
 
-IDD_BONE_MANAGEMENT DIALOG DISCARDABLE  0, 0, 257, 311
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Bone Management"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_BONE,IDC_STATIC,7,7,21,20
-    LTEXT           "You can attach objects to bones using the controls below.  Highlight the bone you wish to modify and select a new object to add or an existing object to remove.",
-                    IDC_STATIC,38,7,212,26
-    LTEXT           "&Bones:",IDC_STATIC,7,34,23,8
-    CONTROL         "Tree1",IDC_BONE_TREE,"SysTreeView32",TVS_HASBUTTONS |
-                    TVS_HASLINES | TVS_LINESATROOT | TVS_DISABLEDRAGDROP |
-                    TVS_SHOWSELALWAYS | WS_BORDER | WS_TABSTOP,7,44,243,192
-    GROUPBOX        "Static",IDC_BONE_GROUPBOX,7,242,243,42
-    LTEXT           "&Render object:",IDC_STATIC,17,253,64,8
-    COMBOBOX        IDC_OBJECT_COMBO,16,263,168,221,CBS_DROPDOWNLIST |
-                    CBS_SORT | WS_VSCROLL | WS_TABSTOP
-    PUSHBUTTON      "&Attach",IDC_ATTACH_BUTTON,192,262,50,14
-    DEFPUSHBUTTON   "OK",IDOK,71,290,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,136,290,50,14
-END
-
-IDD_MAKE_AGGREGATE DIALOG DISCARDABLE  0, 0, 221, 103
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "New Aggregate"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_AGGREGATE,IDC_STATIC,7,7,20,20
-    LTEXT           "Please give the new aggregate a name using the controls below.  The aggregate will be refered to by this name from now on.  While this name is independent of the filename, for convention's sake they should be the same",
-                    IDC_STATIC,33,7,181,37
-    LTEXT           "&Aggregate Name:",IDC_STATIC,7,48,56,8
-    EDITTEXT        IDC_AGGREGATE_NAME,7,59,207,14,ES_AUTOHSCROLL
-    DEFPUSHBUTTON   "OK",IDOK,51,82,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,120,82,50,14
-END
-
 IDD_TEXTURE_MANAGMENT DIALOG DISCARDABLE  0, 0, 309, 242
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Texture Managment"
@@ -1279,20 +1122,6 @@ BEGIN
     PUSHBUTTON      "&Advanced...",IDC_ADVANCED,185,159,50,14
     PUSHBUTTON      "&Replace",IDC_REPLACE_TEXTURE,185,123,50,14
     PUSHBUTTON      "&Restore",IDC_RESTORE_TEXTURE,185,141,50,14
-END
-
-IDD_RENAME_AGGREGATE DIALOG DISCARDABLE  0, 0, 221, 95
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Rename Aggregate"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_RENAME,IDC_STATIC,7,7,20,20
-    LTEXT           "Please give the aggregate a new name using the controls below.  The aggregate will be refered to by this name from now on.",
-                    IDC_STATIC,33,7,181,28
-    LTEXT           "&New Name",IDC_STATIC,7,42,36,8
-    EDITTEXT        IDC_AGGREGATE_NAME,7,53,207,14,ES_AUTOHSCROLL
-    DEFPUSHBUTTON   "OK",IDOK,51,74,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,120,74,50,14
 END
 
 IDD_OPACITY DIALOG DISCARDABLE  0, 0, 172, 92
@@ -1594,98 +1423,6 @@ BEGIN
     PUSHBUTTON      "Cancel",IDCANCEL,125,153,50,14
 END
 
-IDD_PROP_PAGE_SPHERE_GEN DIALOG DISCARDABLE  0, 0, 220, 180
-STYLE WS_CHILD | WS_DISABLED | WS_CAPTION
-CAPTION "General"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_SPHERE,IDC_STATIC,7,7,20,20
-    LTEXT           "Use the controls below to modify the nature of the sphere.  These settings will not take affect until you apply the changes.",
-                    IDC_STATIC,40,7,159,28
-    LTEXT           "&Name:",IDC_STATIC,7,39,22,8
-    EDITTEXT        IDC_NAME_EDIT,32,37,167,14,ES_AUTOHSCROLL
-    LTEXT           "&Duration:",IDC_STATIC,7,60,29,8
-    EDITTEXT        IDC_LIFETIME_EDIT,42,57,40,14
-    CONTROL         "Spin1",IDC_LIFETIME_SPIN,"msctls_updown32",
-                    UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS |
-                    UDS_NOTHOUSANDS,106,58,11,14
-    LTEXT           "secs",IDC_STATIC,87,59,16,8
-    CONTROL         "&Camera Aligned",IDC_CAMERA_ALIGNED_CHECK,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,7,80,74,10
-    CONTROL         "&Looping",IDC_LOOPING_CHECK,"Button",BS_AUTOCHECKBOX |
-                    WS_TABSTOP,7,93,74,10
-    GROUPBOX        "&Visual",IDC_STATIC,7,110,206,62
-    LTEXT           "&Shader:",IDC_STATIC,16,126,26,8
-    COMBOBOX        IDC_SHADER_COMBO,49,124,140,115,CBS_DROPDOWNLIST |
-                    CBS_SORT | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "&Texure filename:",IDC_STATIC,13,141,53,8
-    EDITTEXT        IDC_FILENAME_EDIT,13,152,136,14,ES_AUTOHSCROLL
-    PUSHBUTTON      "&Browse...",IDC_BROWSE_BUTTON,155,152,50,14
-END
-
-IDD_PROP_PAGE_SPHERE_COLOR DIALOG DISCARDABLE  0, 0, 220, 180
-STYLE WS_CHILD | WS_DISABLED | WS_CAPTION
-CAPTION "Color"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_COLOR,IDC_STATIC,7,7,20,20
-    LTEXT           "Use the controls below to specify keyframes.  Hold the Ctrl key and click to insert a new key, double click a key to edit its value.",
-                    IDC_STATIC,36,7,177,27
-    CONTROL         "",IDC_STATIC,"Static",SS_ETCHEDHORZ,7,43,206,1
-    LTEXT           "&Color",IDC_STATIC,16,39,17,8
-    CONTROL         "color",IDC_COLOR_BAR,"WWCOLORBAR",WS_TABSTOP | 0x4c,14,
-                    52,191,17
-    CONTROL         "",IDC_STATIC,"Static",SS_ETCHEDHORZ,7,85,206,1
-    LTEXT           "&Opacity",IDC_STATIC,16,81,25,8
-    CONTROL         "opacity",IDC_OPACITY_BAR,"WWCOLORBAR",WS_TABSTOP | 0x4c,
-                    14,95,191,17
-    CONTROL         "",IDC_STATIC,"Static",SS_ETCHEDHORZ,7,126,206,1
-    CONTROL         "Opacity &Vector",IDC_OPACITY_VECTOR_CHECK,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,16,122,63,10
-    CONTROL         "&Invert Effect",IDC_INVERT_VECTOR_CHECK,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,27,135,55,10
-    CONTROL         "opacity",IDC_VECTOR_BAR,"WWCOLORBAR",WS_GROUP |
-                    WS_TABSTOP | 0x4c,14,150,191,17
-END
-
-IDD_PROP_PAGE_SPHERE_SCALE DIALOG DISCARDABLE  0, 0, 220, 180
-STYLE WS_CHILD | WS_DISABLED | WS_CAPTION
-CAPTION "Size"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_SIZE,IDC_STATIC,7,7,20,20
-    LTEXT           "Use the controls below to specify the initial size and relative x, y, and z scale keyframes.",
-                    IDC_STATIC,36,7,177,20
-    CONTROL         "",IDC_STATIC,"Static",SS_ETCHEDHORZ,7,35,206,1
-    LTEXT           "&Initial Size",IDC_STATIC,13,31,32,8
-    LTEXT           "&X:",IDC_STATIC,19,47,8,8
-    EDITTEXT        IDC_SIZE_X_EDIT,34,44,40,14,ES_AUTOHSCROLL
-    CONTROL         "Spin2",IDC_SIZE_X_SPIN,"msctls_updown32",UDS_ALIGNRIGHT |
-                    UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS,63,54,11,
-                    14
-    LTEXT           "&Y:",IDC_STATIC,83,47,8,8
-    EDITTEXT        IDC_SIZE_Y_EDIT,95,44,40,14,ES_AUTOHSCROLL
-    CONTROL         "Spin2",IDC_SIZE_Y_SPIN,"msctls_updown32",UDS_ALIGNRIGHT |
-                    UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS,127,53,
-                    11,14
-    LTEXT           "&Z:",IDC_STATIC,144,47,8,8
-    EDITTEXT        IDC_SIZE_Z_EDIT,156,44,40,14,ES_AUTOHSCROLL
-    CONTROL         "Spin2",IDC_SIZE_Z_SPIN,"msctls_updown32",UDS_ALIGNRIGHT |
-                    UDS_AUTOBUDDY | UDS_ARROWKEYS | UDS_NOTHOUSANDS,186,51,
-                    11,14
-    CONTROL         "",IDC_STATIC,"Static",SS_ETCHEDHORZ,7,66,206,1
-    LTEXT           "&Scale",IDC_STATIC,13,62,19,8
-    LTEXT           "&X-Axis",IDC_STATIC,7,75,42,8
-    CONTROL         "size",IDC_SCALE_BAR_X,"WWCOLORBAR",WS_TABSTOP | 0xcc,7,
-                    85,206,17
-    LTEXT           "&Y-Axis",IDC_STATIC,7,108,42,8
-    CONTROL         "size",IDC_SCALE_BAR_Y,"WWCOLORBAR",WS_TABSTOP | 0xcc,7,
-                    119,206,17
-    LTEXT           "&Z-Axis",IDC_STATIC,7,142,42,8
-    CONTROL         "size",IDC_SCALE_BAR_Z,"WWCOLORBAR",WS_TABSTOP | 0xcc,7,
-                    152,206,17
-END
-
 IDD_SCALE_KEY DIALOG DISCARDABLE  0, 0, 150, 87
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "Scale"
@@ -1702,132 +1439,6 @@ BEGIN
     LTEXT           "%",IDC_STATIC,104,40,8,8
     DEFPUSHBUTTON   "OK",IDOK,18,66,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,81,66,50,14
-END
-
-IDD_OPACITY_VECTOR DIALOG DISCARDABLE  0, 0, 215, 186
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Alpha Vector"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_OPACITY_VECTOR,IDC_STATIC,7,7,21,20
-    LTEXT           "Use the controls below to specify the Y and Z-axis rotations and the magnitude of the alpha vector.",
-                    IDC_STATIC,32,7,176,19
-    GROUPBOX        "&Rotation:",IDC_STATIC,7,29,201,80
-    LTEXT           "&Y-Axis:",IDC_STATIC,20,52,22,8
-    CONTROL         "Slider1",IDC_SLIDER_Y,"msctls_trackbar32",TBS_TOP |
-                    TBS_NOTICKS | WS_TABSTOP,47,51,147,12
-    LTEXT           "&Z-Axis:",IDC_STATIC,20,86,22,8
-    CONTROL         "Slider1",IDC_SLIDER_Z,"msctls_trackbar32",TBS_TOP |
-                    TBS_NOTICKS | WS_TABSTOP,47,85,147,12
-    GROUPBOX        "&Magnitude:",IDC_STATIC,7,115,201,44
-    CONTROL         "test",IDC_OPACITY_BAR,"WWCOLORBAR",WS_TABSTOP | 0x2c,18,
-                    138,179,14
-    DEFPUSHBUTTON   "OK",IDOK,47,166,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,117,166,50,14
-    LTEXT           "0 �",IDC_STATIC,49,41,10,8
-    LTEXT           "180 �",IDC_STATIC,177,41,18,8
-    LTEXT           "0 �",IDC_STATIC,49,75,10,8
-    LTEXT           "180 �",IDC_STATIC,177,75,18,8
-    LTEXT           "Transparent",IDC_STATIC,158,128,39,8
-    LTEXT           "Opaque",IDC_STATIC,18,128,26,8
-END
-
-IDD_PROP_PAGE_RING_SCALE DIALOG DISCARDABLE  0, 0, 220, 201
-STYLE WS_CHILD | WS_DISABLED | WS_CAPTION
-CAPTION "Size"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_SIZE,-1,7,7,20,20
-    LTEXT           "Use the controls below to specify the initial size and relative x, y, and z scale keyframes.",
-                    -1,36,7,177,20
-    CONTROL         "",-1,"Static",SS_ETCHEDHORZ,7,33,206,1
-    LTEXT           "&Inner Radii:",-1,13,29,37,8
-    LTEXT           "&X:",-1,50,43,8,8
-    EDITTEXT        IDC_INNER_SIZE_X_EDIT,65,40,40,14,ES_AUTOHSCROLL
-    CONTROL         "Spin2",IDC_INNER_SIZE_X_SPIN,"msctls_updown32",
-                    UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS |
-                    UDS_NOTHOUSANDS,100,43,11,14
-    LTEXT           "&Y:",-1,114,43,8,8
-    EDITTEXT        IDC_INNER_SIZE_Y_EDIT,126,40,40,14,ES_AUTOHSCROLL
-    CONTROL         "Spin2",IDC_INNER_SIZE_Y_SPIN,"msctls_updown32",
-                    UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS |
-                    UDS_NOTHOUSANDS,164,42,11,14
-    LTEXT           "&X-Axis",-1,7,53,42,8
-    CONTROL         "size",IDC_INNER_SCALE_BAR_X,"WWCOLORBAR",WS_TABSTOP |
-                    0xcc,7,63,206,15
-    LTEXT           "&Y-Axis",-1,7,81,42,8
-    CONTROL         "size",IDC_INNER_SCALE_BAR_Y,"WWCOLORBAR",WS_TABSTOP |
-                    0xcc,7,91,206,15
-    CONTROL         "",-1,"Static",SS_ETCHEDHORZ,7,118,206,1
-    LTEXT           "&Outer Radii:",-1,13,114,38,8
-    LTEXT           "&X:",-1,50,128,8,8
-    EDITTEXT        IDC_OUTER_SIZE_X_EDIT,65,125,40,14,ES_AUTOHSCROLL
-    CONTROL         "Spin2",IDC_OUTER_SIZE_X_SPIN,"msctls_updown32",
-                    UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS |
-                    UDS_NOTHOUSANDS,101,129,11,14
-    LTEXT           "&Y:",-1,114,128,8,8
-    EDITTEXT        IDC_OUTER_SIZE_Y_EDIT,126,125,40,14,ES_AUTOHSCROLL
-    CONTROL         "Spin2",IDC_OUTER_SIZE_Y_SPIN,"msctls_updown32",
-                    UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS |
-                    UDS_NOTHOUSANDS,163,129,11,14
-    LTEXT           "X-&Axis",-1,7,139,42,8
-    CONTROL         "size",IDC_OUTER_SCALE_BAR_X,"WWCOLORBAR",WS_TABSTOP |
-                    0xcc,7,149,206,15
-    LTEXT           "Y-Axi&s",-1,7,167,42,8
-    CONTROL         "size",IDC_OUTER_SCALE_BAR_Y,"WWCOLORBAR",WS_TABSTOP |
-                    0xcc,7,177,206,15
-END
-
-IDD_PROP_PAGE_RING_GEN DIALOG DISCARDABLE  0, 0, 220, 201
-STYLE WS_CHILD | WS_DISABLED | WS_CAPTION
-CAPTION "General"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_SPHERE,IDC_STATIC,7,7,20,20
-    LTEXT           "Use the controls below to modify the nature of the ring.  These settings will not take affect until you apply the changes.",
-                    IDC_STATIC,40,7,159,28
-    LTEXT           "&Name:",IDC_STATIC,7,39,22,8
-    EDITTEXT        IDC_NAME_EDIT,32,37,167,14,ES_AUTOHSCROLL
-    LTEXT           "&Duration:",IDC_STATIC,7,60,29,8
-    EDITTEXT        IDC_LIFETIME_EDIT,42,56,40,14
-    CONTROL         "Spin1",IDC_LIFETIME_SPIN,"msctls_updown32",
-                    UDS_ALIGNRIGHT | UDS_AUTOBUDDY | UDS_ARROWKEYS |
-                    UDS_NOTHOUSANDS,106,57,11,14
-    LTEXT           "secs",IDC_STATIC,87,58,16,8
-    CONTROL         "&Camera Aligned",IDC_CAMERA_ALIGNED_CHECK,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,7,80,74,10
-    CONTROL         "&Looping",IDC_LOOPING_CHECK,"Button",BS_AUTOCHECKBOX |
-                    WS_TABSTOP,7,93,74,10
-    GROUPBOX        "&Visual",IDC_STATIC,7,110,206,84
-    LTEXT           "&Shader:",IDC_STATIC,16,126,26,8
-    COMBOBOX        IDC_SHADER_COMBO,49,124,140,115,CBS_DROPDOWNLIST |
-                    CBS_SORT | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "&Texure filename:",IDC_STATIC,13,141,53,8
-    EDITTEXT        IDC_FILENAME_EDIT,13,152,136,14,ES_AUTOHSCROLL
-    PUSHBUTTON      "&Browse...",IDC_BROWSE_BUTTON,155,152,50,14
-    LTEXT           "Te&xture Tiling:",IDC_STATIC,14,176,47,8
-    EDITTEXT        IDC_TEXTURE_TILE_EDIT,61,173,40,14
-    CONTROL         "Spin1",IDC_TEXTURE_TILE_SPIN,"msctls_updown32",
-                    UDS_SETBUDDYINT | UDS_ALIGNRIGHT | UDS_AUTOBUDDY |
-                    UDS_ARROWKEYS | UDS_NOTHOUSANDS,108,174,11,14
-END
-
-IDD_PROP_PAGE_RING_COLOR DIALOG DISCARDABLE  0, 0, 220, 180
-STYLE WS_CHILD | WS_DISABLED | WS_CAPTION
-CAPTION "Color"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_COLOR,-1,7,7,20,20
-    LTEXT           "Use the controls below to specify keyframes.  Hold the Ctrl key and click to insert a new key, double click a key to edit its value.",
-                    -1,36,7,177,27
-    CONTROL         "",-1,"Static",SS_ETCHEDHORZ,7,43,206,1
-    LTEXT           "&Color",-1,16,39,17,8
-    CONTROL         "color",IDC_COLOR_BAR,"WWCOLORBAR",WS_TABSTOP | 0x4c,14,
-                    52,191,17
-    CONTROL         "",-1,"Static",SS_ETCHEDHORZ,7,85,206,1
-    LTEXT           "&Opacity",-1,16,81,25,8
-    CONTROL         "opacity",IDC_OPACITY_BAR,"WWCOLORBAR",WS_TABSTOP | 0x4c,
-                    14,95,191,17
 END
 
 IDD_ADD_TO_LINEUP DIALOG DISCARDABLE  0, 0, 168, 86
@@ -1861,68 +1472,6 @@ BEGIN
     LTEXT           "meters",IDC_STATIC,124,39,22,8
     DEFPUSHBUTTON   "OK",IDOK,22,68,50,14
     PUSHBUTTON      "Cancel",IDCANCEL,83,68,50,14
-END
-
-IDD_SOUND_EDIT DIALOG DISCARDABLE  0, 0, 236, 247
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Edit Sound"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_SOUND,IDC_STATIC,7,7,21,20
-    LTEXT           "Use the controls to configure the sound.  The file can be a WAV, VOC, or MP3 file.  True 3D sound only works with monoaural, uncompressed, WAV files.",
-                    IDC_STATIC,39,7,190,27
-    LTEXT           "&Name:",IDC_STATIC,7,33,33,8
-    EDITTEXT        IDC_NAME_EDIT,7,43,222,14,ES_AUTOHSCROLL
-    LTEXT           "&Filename:",IDC_STATIC,7,64,33,8
-    EDITTEXT        IDC_FILENAME_EDIT,7,74,163,14,ES_AUTOHSCROLL
-    PUSHBUTTON      "&Browse...",IDC_BROWSE,179,74,50,14,WS_GROUP
-    GROUPBOX        "",IDC_STATIC,7,94,123,35
-    CONTROL         "&2D or 2D Trigger",IDC_2D_RADIO,"Button",
-                    BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,14,94,70,10
-    LTEXT           "Trigger &Radius:",IDC_STATIC,14,110,51,8,NOT WS_GROUP
-    EDITTEXT        IDC_TRIGGER_RADIUS_EDIT,70,108,34,14,ES_AUTOHSCROLL
-    LTEXT           "m",IDC_STATIC,108,112,8,8,NOT WS_GROUP
-    GROUPBOX        "",IDC_STATIC,7,134,123,54
-    CONTROL         "&3D Sound",IDC_3D_RADIO,"Button",BS_AUTORADIOBUTTON |
-                    WS_TABSTOP,14,134,49,10
-    LTEXT           "&Dropoff at:",IDC_STATIC,14,151,37,8
-    EDITTEXT        IDC_DROP_OFF_EDIT,70,148,34,14,ES_AUTOHSCROLL
-    LTEXT           "m",IDC_STATIC,108,152,8,8
-    LTEXT           "Ma&x volume at:",IDC_STATIC,14,169,51,8
-    EDITTEXT        IDC_MAX_VOL_EDIT,70,166,34,14,ES_AUTOHSCROLL
-    LTEXT           "m",IDC_STATIC,108,170,8,8
-    CONTROL         "&Infinite loops",IDC_INFINITE_LOOPS_CHECK,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,7,194,58,10
-    CONTROL         "&Stop when hidden",IDC_STOP_WHEN_HIDDEN_CHECK,"Button",
-                    BS_AUTOCHECKBOX | WS_TABSTOP,7,209,76,10
-    CONTROL         "&Sound effect",IDC_SOUNDEFFECT_RADIO,"Button",
-                    BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP,141,99,58,10
-    CONTROL         "&Music",IDC_MUSIC_RADIO,"Button",BS_AUTORADIOBUTTON |
-                    WS_TABSTOP,141,112,37,10
-    LTEXT           "Priorit&y",IDC_STATIC,142,130,25,8
-    CONTROL         "Slider1",IDC_PRIORITY_SLIDER,"msctls_trackbar32",
-                    TBS_BOTH | TBS_NOTICKS | WS_TABSTOP,137,140,92,12
-    LTEXT           "&Volume",IDC_STATIC,142,156,27,8
-    CONTROL         "Slider1",IDC_VOLUME_SLIDER,"msctls_trackbar32",TBS_BOTH |
-                    TBS_NOTICKS | WS_TABSTOP,137,167,92,12
-    PUSHBUTTON      "&Play...",IDC_PLAY,156,183,50,14
-    DEFPUSHBUTTON   "OK",IDOK,60,226,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,121,226,50,14
-END
-
-IDD_PLAY_SOUND_EFFECT DIALOG DISCARDABLE  0, 0, 221, 85
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Play Sound"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    ICON            IDI_OPACITY_VECTOR,IDC_STATIC,7,7,21,20
-    LTEXT           "Click the play button to hear the sound effect.  Click the cancel button to exit the dialog.",
-                    IDC_STATIC,39,7,175,20
-    DEFPUSHBUTTON   "&Play",IDC_PLAY_SOUND_EFFECT,17,64,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,155,64,50,14
-    LTEXT           "&Filename:",IDC_STATIC,7,31,41,8
-    PUSHBUTTON      "&Stop",IDC_STOP_SOUND_EFFECT,86,64,50,14
-    EDITTEXT        IDC_FILENAME,7,42,207,14,ES_AUTOHSCROLL | ES_READONLY
 END
 
 IDD_PROP_PAGE_EMITTER_LINEPROPS DIALOG DISCARDABLE  0, 0, 220, 166
@@ -2221,24 +1770,6 @@ BEGIN
     LTEXT           "Instructions",IDC_INSTRUCTIONS,7,13,217,88
 END
 
-IDD_ANIMATED_SOUND_DIALOG DIALOG DISCARDABLE  0, 0, 286, 127
-STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
-CAPTION "Animated Sound Options"
-FONT 8, "MS Shell Dlg"
-BEGIN
-    LTEXT           "&Animated Sound INI Path:",IDC_STATIC,7,37,119,8
-    EDITTEXT        IDC_SOUND_INI_EDIT,7,47,217,14,ES_AUTOHSCROLL
-    PUSHBUTTON      "Bro&wse...",IDC_SOUND_INI_BROWSE_BUTTON,229,47,50,14
-    LTEXT           "Sound &File(s) Path:",IDC_STATIC,7,70,119,8
-    EDITTEXT        IDC_SOUND_FILE_PATH_EDIT,7,80,217,14,ES_AUTOHSCROLL
-    PUSHBUTTON      "B&rowse...",IDC_SOUND_PATH_BROWSE_BUTTON,229,80,50,14
-    DEFPUSHBUTTON   "OK",IDOK,82,106,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,153,106,50,14
-    ICON            IDI_SOUND,IDC_STATIC,7,7,21,20
-    LTEXT           "Use the controls below to configure the animation-triggered sound effect settings for the viewer.",
-                    IDC_STATIC,40,7,239,23
-END
-
 #ifndef _MAC
 /////////////////////////////////////////////////////////////////////////////
 //
@@ -2365,14 +1896,6 @@ BEGIN
         BOTTOMMARGIN, 147
     END
 
-    IDD_EDIT_LOD, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 200
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 179
-    END
-
     IDD_BACKGROUND_OBJECT, DIALOG
     BEGIN
         LEFTMARGIN, 7
@@ -2445,22 +1968,6 @@ BEGIN
         BOTTOMMARGIN, 163
     END
 
-    IDD_BONE_MANAGEMENT, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 250
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 304
-    END
-
-    IDD_MAKE_AGGREGATE, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 214
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 96
-    END
-
     IDD_TEXTURE_MANAGMENT, DIALOG
     BEGIN
         LEFTMARGIN, 7
@@ -2483,14 +1990,6 @@ BEGIN
         RIGHTMARGIN, 242
         TOPMARGIN, 7
         BOTTOMMARGIN, 199
-    END
-
-    IDD_RENAME_AGGREGATE, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 214
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 88
     END
 
     IDD_OPACITY, DIALOG
@@ -2572,68 +2071,12 @@ BEGIN
         BOTTOMMARGIN, 167
     END
 
-    IDD_PROP_PAGE_SPHERE_GEN, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 213
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 173
-    END
-
-    IDD_PROP_PAGE_SPHERE_COLOR, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 213
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 172
-    END
-
-    IDD_PROP_PAGE_SPHERE_SCALE, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 213
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 172
-    END
-
     IDD_SCALE_KEY, DIALOG
     BEGIN
         LEFTMARGIN, 7
         RIGHTMARGIN, 143
         TOPMARGIN, 7
         BOTTOMMARGIN, 80
-    END
-
-    IDD_OPACITY_VECTOR, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 208
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 179
-    END
-
-    IDD_PROP_PAGE_RING_SCALE, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 213
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 193
-    END
-
-    IDD_PROP_PAGE_RING_GEN, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 213
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 194
-    END
-
-    IDD_PROP_PAGE_RING_COLOR, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 213
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 172
     END
 
     IDD_ADD_TO_LINEUP, DIALOG
@@ -2650,22 +2093,6 @@ BEGIN
         RIGHTMARGIN, 149
         TOPMARGIN, 7
         BOTTOMMARGIN, 82
-    END
-
-    IDD_SOUND_EDIT, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 229
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 240
-    END
-
-    IDD_PLAY_SOUND_EFFECT, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 214
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 78
     END
 
     IDD_PROP_PAGE_EMITTER_LINEPROPS, DIALOG
@@ -2756,13 +2183,6 @@ BEGIN
         BOTTOMMARGIN, 263
     END
 
-    IDD_ANIMATED_SOUND_DIALOG, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 279
-        TOPMARGIN, 7
-        BOTTOMMARGIN, 120
-    END
 END
 #endif    // APSTUDIO_INVOKED
 
@@ -2960,8 +2380,6 @@ BEGIN
     IDS_MESH_PROP_TITLE     "Mesh Properties"
     IDS_HIERARCHY_PROP_DESC "Properties for %s"
     IDS_HIERARCHY_PROP_TITLE "Hierarchy Properties"
-    IDS_CANT_GEN_LOD_MSG    "Not enough levels of detail to generate LOD.  There must be at least 2 hierarchies to successfully build a LOD."
-    IDS_CANT_GEN_LOD_TITLE  "Insufficient Hierarchies"
     IDS_POLY_PANE           "Polys 123113"
     IDS_DISTANCE_PANE       "Camera Dist 1234"
     IDS_FRAME_PANE          "Frame XXXXXX at XXXXXXX"
@@ -2975,7 +2393,6 @@ BEGIN
     IDM_CREATE_EMITTER      "Create a new emitter.\nCreate emitter."
     IDM_EDIT_EMITTER        "Edit the current emitter.\nEdit emitter"
     IDM_SAVE_EMITTER        "Save selected emitter\nExport emitter"
-    IDM_SAVE_AGGREGATE      "Export Aggregate\nExport Aggregate"
     IDM_CAMERA_RESET_ON_LOAD
                             "Resets the camera's viewing distance on display\nReset on Display"
     IDM_CAMERA_INVERT_Y     "Invert the vertical direction of camera drag movement\nInvert Movement (Y)"
@@ -2983,11 +2400,7 @@ END
 
 STRINGTABLE DISCARDABLE
 BEGIN
-    IDM_MAKE_AGGREGATE      "Convert the selected model into an aggregate.\nMake Aggregate"
     IDM_REPLACE_TEXTURES    "Replace textures on a mesh basis.\nReplace Textures"
-    IDM_RENAME_AGGREGATE    "Rename the current aggregate.\nRename Aggregate"
-    IDM_LOD_RECORD_SCREEN_AREA
-                            "Sets the maximum screen area for the current LOD.\nRecord Screen Area (Space)"
 END
 
 STRINGTABLE DISCARDABLE
@@ -2997,17 +2410,11 @@ BEGIN
                             "System glide drivers are unacceptable for this application.  Please make sure you install the latest glide drivers on this machine before selecting this device."
     IDS_PARTICLE_PANE       "Particles 127127"
     IDS_FPS_PANE            "Frame Time: 22345"
-    IDS_SPHERE_PROP_TITLE   "Sphere Properties"
-    IDS_RING_PROP_TITLE     "Ring Properties"
     IDS_RESOLUTION_PANE     "wwwwwwwwwwww"
 END
 
 STRINGTABLE DISCARDABLE
 BEGIN
-    IDM_LOD_NEXT_LEVEL      "Switch to the next level of detail.\nNext LOD model"
-    IDM_LOD_INCLUDE_NULL    "Include a NULL render object as the lowest level.\nInclude NULL Object"
-    IDM_LOD_PREV_LEVEL      "Previous level of detail.\nPrevious LOD model"
-    IDM_LOD_AUTOSWITCH      "Allows the LOD to automatically switch between levels.\nLOD Auto Switching"
     IDM_MAKE_MOVIE          "Record a movie of the animation in 800x600.\nMake Movie"
     IDM_SAVE_SCREENSHOT     "Save a screen shot to file.\nScreen Shot"
 END
@@ -3026,28 +2433,14 @@ END
 
 STRINGTABLE DISCARDABLE
 BEGIN
-    IDM_LOD_SAVE            "Export LOD\nExport LOD"
-END
-
-STRINGTABLE DISCARDABLE
-BEGIN
-    IDM_EXPORT_PRIMITIVE    "Export Primitive\nExport Primitive"
-    ID_FILE_IMPORT_FACIAL_ANIMS
-                            "Importa facial animations from an ini file.\nImport facial animations"
     IDC_ADD_TO_LINEUP       "Add another object to the scene\nAdd To Scene"
     IDC_REMOVE_FROM_LINEUP  "Remove an object to the scene\nRemove From Scene"
     IDM_RESTRICT_ANIMS      "Restrict a heirarchy's animation list to those that match its skeleton.\nRestrict Anims"
-    IDM_BIND_SUBOBJECT_LOD  "Force all subobjects to match the LOD of the aggregate.\nBind Subobject LOD"
     IDM_SET_CAMERA_DISTANCE "Set camera distance\nSet Camera Distance"
-    IDM_OBJECT_ALTERNATE_MATERIALS
-                            "Toggle between alternate material if present."
-    IDM_CREATE_SOUND_OBJECT "Create a sound object that can be attached to bones.\nCreate Sound Object"
 END
 
 STRINGTABLE DISCARDABLE
 BEGIN
-    IDM_EDIT_SOUND_OBJECT   "Edit the currently displayed sound object.\nEdit Sound Object"
-    IDM_EXPORT_SOUND_OBJ    "Export Sound Object\nExport Sound Object"
     IDM_WIREFRAME_MODE      "Toggle wireframe rendering mode.\nWireframe Mode"
     IDM_BONE_MODE           "Shows the skeleton as bones and joints inside an x-ray of the mesh."
     IDM_BONE_MODE_NEXT      "Steps bone mode through its three looks, then turns it off.\nBone Mode"
@@ -3065,25 +2458,13 @@ BEGIN
     IDM_SHADER_DOUBLE_SIDED "Toggles double-sided rendering on/off.\nDouble-Sided"
     IDM_SHADER_BACKFACE_TINT "Toggles a tint on the normally-hidden back faces on/off.\nBack Faces Tinted"
     IDM_SHADER_BACKFACE_TINT_COLOR "Choose the colour used to tint the back faces.\nBack Face Tint Color"
-    IDM_CAMERA_BONE_POS_X   "Camera should look down +X axis"
-    ID_VIEW_SUBDIVISION_1   "Triangles are not sub-divided"
-    ID_VIEW_SUBDIVISION_2   "Each triangle is split into four triangles"
-    ID_VIEW_SUBDIVISION_3   "Each triangle is split into nine triangles"
-    ID_VIEW_SUBDIVISION_4   "Each triangle is split into sixteen triangles"
-    ID_VIEW_SUBDIVISION_5   "Each triangle is split into twenty-five triangles"
-    ID_VIEW_SUBDIVISION_6   "Each triangle is split into thirty-six triangles"
-    ID_VIEW_SUBDIVISION_7   "Each triangle is split into fourty-nine triangles"
-    ID_VIEW_SUBDIVISION_8   "Each triangle is split into sixty-four triangles"
 END
 
 STRINGTABLE DISCARDABLE
 BEGIN
-    IDM_MUNGE_SORT_ON_LOAD  "If enabled, will assign static sort levels to a mesh automatically on load. Required to be set if sorting is turned off."
     IDM_ENABLE_GAMMA_CORRECTION
                             "If checked, enables gamma correction in w3dview"
     IDM_SET_GAMMA           "Sets the gamma for the viewer"
-    IDM_EDIT_ANIMATED_SOUNDS_OPTIONS
-                            "Configure animated sounds for use with the viewer.\nConfigure Animated Sounds"
 END
 
 #endif    // English (U.S.) resources

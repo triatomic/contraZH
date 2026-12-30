@@ -186,8 +186,6 @@ protected:
 		  void					Snap_Camera_To_Cube_Region (const Vector3 &region, bool fit);
 		  void					Set_Camera_Transform (const Matrix3D &transform);
 
-		  void					Set_Camera_Bone_Pos_X (bool onoff)			{ m_CameraBonePosX = onoff; }
-		  BOOL					Is_Camera_Bone_Pos_X () const			{ return m_CameraBonePosX; }
 
 		  // Invert the vertical (pitch) direction of drag-to-orbit. Persisted to
 		  // the MFC profile so the preference survives restarts.
@@ -325,7 +323,6 @@ protected:
 		  int						m_UpdateCounter;
 		  float					m_CameraDistance;
 		  DWORD					m_ParticleCountUpdate;
-		  BOOL					m_CameraBonePosX;
 
         // Animation data
         DWORD					m_dwLastFrameUpdate;

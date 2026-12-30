@@ -109,7 +109,6 @@ CW3DViewDoc::CW3DViewDoc ()
       m_CurrentFrame (0),
       m_bAnimBlend (TRUE),
       m_bLoopAnimation (true),
-		m_bAnimateCamera (false),
 		m_bAutoCameraReset (true),
 		m_bOneTimeReset (true),
 		m_pCursor (nullptr),
@@ -135,7 +134,6 @@ CW3DViewDoc::CW3DViewDoc ()
 		m_selectedItemType(TypeUnknown)
 {
 	// Read the camera animation settings from the registry
-	m_bAnimateCamera = ((BOOL)theApp.GetProfileInt ("Config", "AnimateCamera", 0)) == TRUE;
 	m_bAutoCameraReset = ((BOOL)theApp.GetProfileInt ("Config", "ResetCamera", 1)) == TRUE;
 
 	// TheSuperHackers @feature Tria 18/04/2026 Load bone display settings from registry.
@@ -921,8 +919,6 @@ CW3DViewDoc::StepAnimation (int iFrameInc)
 		} else {
 			m_pCRenderObj->Set_Animation (m_pCAnimation.Peek(), m_CurrentFrame);
 		}
-
-		Update_Camera ();
 	}
 }
 
@@ -983,7 +979,6 @@ CW3DViewDoc::PlayAnimation
             }
         }
 
-		  Update_Camera ();
 		  Play_Animation_Sound ();
     }
 }
@@ -1096,73 +1091,8 @@ CW3DViewDoc::PlayAnimation
             }
         }
 
-		  Update_Camera ();
 		  Play_Animation_Sound ();
     }
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
-//  Get_Camera_Transform
-//
-////////////////////////////////////////////////////////////////////////////
-bool
-Get_Camera_Transform (RenderObjClass *render_obj, Matrix3D &tm)
-{
-	bool retval = false;
-
-	if (render_obj != nullptr) {
-		for (int index = 0; (index < render_obj->Get_Num_Sub_Objects ()) && !retval; index ++) {
-			RenderObjClass *psub_obj = render_obj->Get_Sub_Object (index);
-			if (psub_obj != nullptr) {
-				retval = Get_Camera_Transform (psub_obj, tm);
-			}
-			REF_PTR_RELEASE (psub_obj);
-		}
-
-		if (!retval) {
-			int index = render_obj->Get_Bone_Index ("CAMERA");
-			if (index > 0) {
-				tm = render_obj->Get_Bone_Transform (index);
-				retval = true;
-			}
-		}
-	}
-
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Update_Camera
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Update_Camera ()
-{
-	// Should we update the camera's position as well?
-	if (m_bAnimateCamera && m_pCRenderObj != nullptr) {
-
-		Matrix3D transform (1);
-		if (Get_Camera_Transform (m_pCRenderObj.Peek(), transform)) {
-
-			// Convert the bone's transform into a camera transform
-			//Matrix3D	transform = m_pCRenderObj->Get_Bone_Transform (index);
-			Matrix3D cam_transform (Vector3 (0, -1, 0), Vector3 (0, 0, 1), Vector3 (-1, 0, 0), Vector3 (0, 0, 0));
-#ifdef ALLOW_TEMPORARIES
-			Matrix3D new_transform = transform * cam_transform;
-#else
-			Matrix3D new_transform;
-			new_transform.mul(transform, cam_transform);
-#endif
-
-			// Pass the new transform onto the camera
-			CameraClass *pcamera = GetGraphicView()->GetCamera ();
-			pcamera->Set_Transform (new_transform);
-		}
-	}
 }
 
 
@@ -1220,7 +1150,6 @@ CW3DViewDoc::UpdateFrame (float relativeTimeSlice)
 			m_pCRenderObj->Set_Animation (m_pCAnimation.Peek(), (int)m_CurrentFrame);
 		}
 
-		Update_Camera ();
 	}
 }
 
@@ -1268,97 +1197,6 @@ CW3DViewDoc::GetGraphicView ()
 
     // Return a pointer to the graphic view
     return pCGrephicView;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  GenerateLOD
-//
-///////////////////////////////////////////////////////////////
-HLodPrototypeClass *
-CW3DViewDoc::GenerateLOD
-(
-	LPCTSTR pszLODBaseName,
-	LOD_NAMING_TYPE type
-)
-{
-	// Assume failure
-	HLodPrototypeClass *plod_prototype = nullptr;
-
-	// Get an iterator from the asset manager that we can
-	// use to enumerate the currently loaded assets
-	RenderObjIterator *pObjEnum = WW3DAssetManager::Get_Instance()->Create_Render_Obj_Iterator ();
-	ASSERT (pObjEnum);
-	if (pObjEnum)
-	{
-		int lod_count = 0;
-		int iStartingIndex = 0xFFFF;
-		char starting_char = 'Z';
-
-		// Loop through all the assets in the manager looking for hierarchies that match the
-		// naming convention
-		for (pObjEnum->First ();
-			  pObjEnum->Is_Done () == FALSE;
-			  pObjEnum->Next ())	{
-			LPCTSTR pszItemName = pObjEnum->Current_Item_Name ();
-
-			// Is this a hierarchy?
-			if (WW3DAssetManager::Get_Instance()->Render_Obj_Exists (pszItemName) &&
-				 (pObjEnum->Current_Item_Class_ID () == RenderObjClass::CLASSID_HLOD)) {
-
-				if (Is_Model_Part_of_LOD (pszItemName, pszLODBaseName, type)) {
-					lod_count ++;
-					if (type == TYPE_COMMANDO) {
-						iStartingIndex = std::min (::atoi (&pszItemName[::lstrlen (pszItemName)-1]), iStartingIndex);
-					} else {
-						starting_char = std::min ((char)::toupper (pszItemName[::lstrlen (pszItemName)-1]), starting_char);
-					}
-				}
-			}
-		}
-
-		// Create an array of LOD models
-		RenderObjClass **plod_array = new RenderObjClass *[lod_count];
-		ASSERT (plod_array != nullptr);
-		if (plod_array != nullptr) {
-
-			// Loop through all the levels-of-detail and add them to our array
-			int lod_index;
-			for (lod_index = 0; lod_index < lod_count; lod_index ++) {
-				CString lod_name;
-
-				if (type == TYPE_COMMANDO) {
-					lod_name.Format ("%sL%d", pszLODBaseName, iStartingIndex + lod_index);
-				} else {
-					lod_name.Format ("%s%c", pszLODBaseName, starting_char++);
-				}
-
-				// Add this lod to the array in reverse order (LOD 0 is the lowest-level LOD)
-				plod_array[lod_count - (lod_index+1)] = WW3DAssetManager::Get_Instance ()->Create_Render_Obj (lod_name);
-			}
-
-			// Create a new HLod prototype from the provided lod array
-			HLodClass *pnew_lod = new HLodClass (pszLODBaseName, plod_array, lod_count);
-			HLodDefClass *pdefinition = new HLodDefClass (*pnew_lod);
-			plod_prototype = new HLodPrototypeClass (pdefinition);
-
-			REF_PTR_RELEASE (pnew_lod);
-
-			// Loop through all the LOD definitions and free their names
-			for (lod_index = 0; lod_index < lod_count; lod_index ++) {
-				REF_PTR_RELEASE (plod_array[lod_index]);
-			}
-
-			// Free the LOD definition array
-			SAFE_DELETE_ARRAY (plod_array);
-		}
-
-		SAFE_DELETE (pObjEnum);
-	}
-
-	// Return the LOD prototype to the caller
-	return plod_prototype;
 }
 
 
@@ -1809,93 +1647,6 @@ CW3DViewDoc::SaveSettings
 
 ///////////////////////////////////////////////////////////////
 //
-//  Save_Selected_LOD
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Selected_LOD ()
-{
-	// Assume failure
-	bool retval = false;
-
-	// Is this an emitter?
-	if ((m_pCRenderObj != nullptr) &&
-		 m_pCRenderObj->Class_ID () == RenderObjClass::CLASSID_HLOD) {
-
-		// Build the default filename from the name of the LOD
-		CString default_filename = GetDataTreeView ()->GetCurrentSelectionName ();
-		default_filename += ".w3d";
-
-		RestrictedFileDialogClass dialog (FALSE,
-												  ".w3d",
-												  (LPCTSTR)default_filename,
-												  OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_EXPLORER,
-												  "Westwood 3D Files (*.w3d)|*.~xyzabc||",
-												  AfxGetMainWnd ());
-
-		// Ask the user what filename they wish to save as.
-		dialog.m_ofn.lpstrTitle = "Export LOD";
-		if (dialog.DoModal () == IDOK) {
-
-			// Save the LOD to the requested file
-			retval = Save_Current_LOD (dialog.GetPathName ());
-		}
-	}
-
-	// Return the true/false result code
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Save_Current_LOD
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Current_LOD (const CString &filename)
-{
-	// Assume failure
-	bool retval = false;
-
-	// Get the prototype for this aggregate
-	HLodPrototypeClass *proto = nullptr;
-	proto = (HLodPrototypeClass *)WW3DAssetManager::Get_Instance ()->Find_Prototype (m_pCRenderObj->Get_Name ());
-	ASSERT (proto != nullptr);
-	if (proto != nullptr) {
-
-		// Get the definition from the prototype
-		HLodDefClass *pdefinition = proto->Get_Definition ();
-		ASSERT (pdefinition != nullptr);
-		if (pdefinition != nullptr) {
-
-			// Get a file object for the new file
-			FileClass *pfile = _TheFileFactory->Get_File (filename);
-			if (pfile) {
-
-				// Open the file for writing
-				pfile->Open (FileClass::WRITE);
-
-				// Save the definition to the file
-				ChunkSaveClass save_chunk (pfile);
-				retval = (pdefinition->Save (save_chunk) == WW3D_ERROR_OK);
-
-				// Close the file
-				pfile->Close ();
-				_TheFileFactory->Return_File (pfile);
-			}
-		}
-	}
-
-	// Return the true/false result code
-	return retval;
-
-
-}
-
-
-///////////////////////////////////////////////////////////////
-//
 //  SetBackgroundObject
 //
 ///////////////////////////////////////////////////////////////
@@ -1996,142 +1747,6 @@ CW3DViewDoc::Remove_Object_From_Scene (RenderObjClass *prender_obj)
 
 ///////////////////////////////////////////////////////////////
 //
-//  Save_Selected_Primitive
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Selected_Primitive ()
-{
-	// Assume failure
-	bool retval = false;
-
-	// Is this an emitter?
-	if ((m_pCRenderObj != nullptr) &&
-		 (m_pCRenderObj->Class_ID () == RenderObjClass::CLASSID_SPHERE ||
-		  m_pCRenderObj->Class_ID () == RenderObjClass::CLASSID_RING)) {
-
-		// Build the default filename from the name of the emitter
-		CString default_filename = GetDataTreeView ()->GetCurrentSelectionName ();
-		default_filename += ".w3d";
-
-		RestrictedFileDialogClass dialog (FALSE,
-								  ".w3d",
-								  (LPCTSTR)default_filename,
-								  OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_EXPLORER,
-								  "Westwood 3D Files (*.w3d)|*.~xyzabc||",
-								  AfxGetMainWnd ());
-
-		if (m_pCRenderObj->Class_ID () == RenderObjClass::CLASSID_SPHERE) {
-			dialog.m_ofn.lpstrTitle = "Export Sphere";
-		} else {
-			dialog.m_ofn.lpstrTitle = "Export Ring";
-		}
-
-		// Ask the user what filename they wish to save as.
-		if (dialog.DoModal () == IDOK) {
-
-			// Save the emitter to the requested file
-			if (m_pCRenderObj->Class_ID () == RenderObjClass::CLASSID_SPHERE) {
-				retval = Save_Current_Sphere (dialog.GetPathName ());
-			} else {
-				retval = Save_Current_Ring (dialog.GetPathName ());
-			}
-		}
-	}
-
-	// Return the true/false result code
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Save_Current_Sphere
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Current_Sphere (const CString &filename)
-{
-	// Assume failure
-	bool retval = false;
-
-	//
-	// Get the prototype for this object
-	//
-	SpherePrototypeClass *proto = nullptr;
-	proto = (SpherePrototypeClass *)WW3DAssetManager::Get_Instance ()->Find_Prototype (m_pCRenderObj->Get_Name ());
-	ASSERT (proto != nullptr);
-	if (proto != nullptr) {
-
-		//
-		// Get a file object for the new file
-		//
-		FileClass *file = _TheFileFactory->Get_File (filename);
-		if (file) {
-
-			// Open the file for writing
-			file->Open (FileClass::WRITE);
-
-			// Save the definition to the file
-			ChunkSaveClass csave (file);
-			proto->Save (csave);
-			retval = true;
-
-			// Close the file
-			file->Close ();
-			_TheFileFactory->Return_File (file);
-		}
-	}
-
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Save_Current_Ring
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Current_Ring (const CString &filename)
-{
-	// Assume failure
-	bool retval = false;
-
-	//
-	// Get the prototype for this object
-	//
-	RingPrototypeClass *proto = nullptr;
-	proto = (RingPrototypeClass *)WW3DAssetManager::Get_Instance ()->Find_Prototype (m_pCRenderObj->Get_Name ());
-	ASSERT (proto != nullptr);
-	if (proto != nullptr) {
-
-		//
-		// Get a file object for the new file
-		//
-		FileClass *file = _TheFileFactory->Get_File (filename);
-		if (file) {
-
-			// Open the file for writing
-			file->Open (FileClass::WRITE);
-
-			// Save the definition to the file
-			ChunkSaveClass csave (file);
-			proto->Save (csave);
-			retval = true;
-
-			// Close the file
-			file->Close ();
-			_TheFileFactory->Return_File (file);
-		}
-	}
-
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
 //  Save_Selected_Emitter
 //
 ///////////////////////////////////////////////////////////////
@@ -2210,277 +1825,6 @@ CW3DViewDoc::Save_Current_Emitter (const CString &filename)
 	}
 	// Return the true/false result code
 	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Save_Selected_Sound_Object
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Selected_Sound_Object ()
-{
-	bool retval = false;
-
-	//
-	// Is this a sound render object?
-	//
-	if ((m_pCRenderObj != nullptr) &&
-		 m_pCRenderObj->Class_ID () == RenderObjClass::CLASSID_SOUND)
-	{
-		//
-		// Build the default filename from the name of the emitter
-		//
-		CString default_filename = GetDataTreeView ()->GetCurrentSelectionName ();
-		default_filename += ".w3d";
-
-		RestrictedFileDialogClass dialog (FALSE,
-								  ".w3d",
-								  (LPCTSTR)default_filename,
-								  OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_EXPLORER,
-								  "Westwood 3D Files (*.w3d)|*.~xyzabc||",
-								  AfxGetMainWnd ());
-
-		//
-		// Ask the user what filename they wish to save as.
-		//
-		dialog.m_ofn.lpstrTitle = "Export Sound Object";
-		if (dialog.DoModal () == IDOK) {
-
-			//
-			// Save the sound object to the requested file
-			//
-			retval = Save_Current_Sound_Object (dialog.GetPathName ());
-		}
-	}
-
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Save_Current_Sound_Object
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Current_Sound_Object (const CString &filename)
-{
-	bool retval = false;
-
-	//
-	// Get the prototype for this sound object
-	//
-	SoundRenderObjPrototypeClass *proto = nullptr;
-	proto = (SoundRenderObjPrototypeClass *)WW3DAssetManager::Get_Instance ()->Find_Prototype (m_pCRenderObj->Get_Name ());
-
-	ASSERT (proto != nullptr);
-	if (proto != nullptr) {
-
-		//
-		// Get the definition from the prototype
-		//
-		SoundRenderObjDefClass *definition = proto->Peek_Definition ();
-		ASSERT (definition != nullptr);
-		if (definition != nullptr) {
-
-			//
-			// Get a file object for the new file
-			//
-			FileClass *file = _TheFileFactory->Get_File (filename);
-			if (file) {
-
-				//
-				// Open the file for writing
-				//
-				file->Open (FileClass::WRITE);
-
-				//
-				// Save the definition to the file
-				//
-				ChunkSaveClass csave (file);
-				retval = (definition->Save_W3D (csave) == WW3D_ERROR_OK);
-
-				//
-				// Close the file
-				//
-				file->Close ();
-				_TheFileFactory->Return_File (file);
-			}
-		}
-	}
-
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Auto_Assign_Bones
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Auto_Assign_Bones ()
-{
-	if (m_pCRenderObj != nullptr) {
-		bool bupdate_prototype = false;
-
-		// Loop through all the bones in this render object
-		int bone_count = m_pCRenderObj->Get_Num_Bones ();
-		for (int index = 0; index < bone_count; index ++) {
-			const char *pbone_name = m_pCRenderObj->Get_Bone_Name (index);
-
-			// Attempt to find a render object with the same name as this bone
-			if (WW3DAssetManager::Get_Instance ()->Render_Obj_Exists (pbone_name)) {
-
-				// Add this render object to the bone
-				RenderObjClass *prender_obj = WW3DAssetManager::Get_Instance ()->Create_Render_Obj (pbone_name);
-				m_pCRenderObj->Add_Sub_Object_To_Bone (prender_obj, index);
-				REF_PTR_RELEASE (prender_obj);
-				bupdate_prototype = true;
-			}
-		}
-
-		if (bupdate_prototype) {
-			Update_Aggregate_Prototype (*m_pCRenderObj);
-		}
-	}
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Save_Selected_Aggregate
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Selected_Aggregate ()
-{
-	// Assume failure
-	bool retval = false;
-
-	// Do we have a valid render object?
-	if (m_pCRenderObj != nullptr) {
-
-		// Build the default filename from the name of render object
-		CString default_filename = GetDataTreeView ()->GetCurrentSelectionName ();
-		default_filename += ".w3d";
-
-		RestrictedFileDialogClass dialog (FALSE,
-								  ".w3d",
-								  (LPCTSTR)default_filename,
-								  OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_EXPLORER,
-								  "Westwood 3D Files (*.w3d)|*.~xyzabc||",
-								  AfxGetMainWnd ());
-
-		// Ask the user what filename they wish to save as.
-		dialog.m_ofn.lpstrTitle = "Export Aggregate";
-		if (dialog.DoModal () == IDOK) {
-
-			// Save the aggregate to the requested file
-			retval = Save_Current_Aggregate (dialog.GetPathName ());
-		}
-	}
-
-	// Return the true/false result code
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Save_Current_Aggregate
-//
-///////////////////////////////////////////////////////////////
-bool
-CW3DViewDoc::Save_Current_Aggregate (const CString &filename)
-{
-	// Assume failure
-	bool retval = false;
-	// Get the prototype for this aggregate
-	AggregatePrototypeClass *proto = nullptr;
-	proto = (AggregatePrototypeClass *)WW3DAssetManager::Get_Instance ()->Find_Prototype (m_pCRenderObj->Get_Name ());
-	ASSERT (proto != nullptr);
-	if (proto != nullptr) {
-
-		// Get the definition from the prototype
-		AggregateDefClass *pdefinition = proto->Get_Definition ();
-		ASSERT (pdefinition != nullptr);
-		if (pdefinition != nullptr) {
-
-			// Get a file object for the new file
-			FileClass *pfile = _TheFileFactory->Get_File (filename);
-			if (pfile) {
-
-				// Open the file for writing
-				pfile->Open (FileClass::WRITE);
-
-				// Save the definition to the file
-				ChunkSaveClass save_chunk (pfile);
-				retval = (pdefinition->Save_W3D (save_chunk) == WW3D_ERROR_OK);
-
-				// Close the file
-				pfile->Close ();
-				_TheFileFactory->Return_File (pfile);
-			}
-		}
-	}
-	// Return the true/false result code
-	return retval;
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Update_Aggregate_Prototype
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Update_Aggregate_Prototype (RenderObjClass &render_obj)
-{
-	// Build a definition object from the render object
-	AggregateDefClass *pdefinition = new AggregateDefClass (render_obj);
-	AggregatePrototypeClass *pprototype = new AggregatePrototypeClass (pdefinition);
-
-	// Add this prototype to the asset manager
-	WW3DAssetManager::Get_Instance ()->Remove_Prototype (pdefinition->Get_Name ());
-	WW3DAssetManager::Get_Instance ()->Add_Prototype (pprototype);
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Update_LOD_Prototype
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Update_LOD_Prototype (HLodClass &hlod)
-{
-	// Build a definition object from the render object
-	HLodDefClass *pdefinition = new HLodDefClass (hlod);
-	HLodPrototypeClass *pprototype = new HLodPrototypeClass (pdefinition);
-
-	// Add this prototype to the asset manager
-	WW3DAssetManager::Get_Instance ()->Remove_Prototype (pdefinition->Get_Name ());
-	WW3DAssetManager::Get_Instance ()->Add_Prototype (pprototype);
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Animate_Camera
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Animate_Camera (bool banimate)
-{
-	m_bAnimateCamera = banimate;
-
-	// Restore the camera if we are done animating it
-	if (m_bAnimateCamera == false) {
-		::AfxGetMainWnd ()->SendMessage (WM_COMMAND, MAKEWPARAM (IDM_CAMERA_RESET, 0));
-	}
 }
 
 
@@ -2569,27 +1913,6 @@ CW3DViewDoc::Make_Movie ()
 			}
 			else
 				m_pCRenderObj->Set_Animation (m_pCAnimation.Peek(), frame);
-
-			// Should we be updating the camera?
-			if (m_bAnimateCamera) {
-				int index = m_pCRenderObj->Get_Bone_Index ("CAMERA");
-				if (index != -1) {
-
-					// Convert the bone's transform into a camera transform
-					const Matrix3D& transform = m_pCRenderObj->Get_Bone_Transform (index);
-					Matrix3D cam_transform (Vector3 (0, -1, 0), Vector3 (0, 0, 1), Vector3 (-1, 0, 0), Vector3 (0, 0, 0));
-#ifdef ALLOW_TEMPORARIES
-					Matrix3D new_transform = transform * cam_transform;
-#else
-					Matrix3D new_transform;
-					new_transform.mul(transform, cam_transform);
-#endif
-
-					// Pass the new transform onto the camera
-					CameraClass *pcamera = GetGraphicView()->GetCamera ();
-					pcamera->Set_Transform (new_transform);
-				}
-			}
 
 			graphic_view->RepaintView (FALSE, ticks);
 			graphic_view->RepaintView (FALSE, 1);
@@ -2770,80 +2093,6 @@ CW3DViewDoc::Update_Particle_Count ()
 {
 	int particles = Count_Particles ();
 	((CMainFrame *)::AfxGetMainWnd ())->Update_Particle_Count (particles);
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Switch_LOD
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Switch_LOD (int increment, RenderObjClass *render_obj)
-{
-	//
-	// If the render object is null, then start from the current render object
-	//
-	if (render_obj == nullptr) {
-		render_obj = m_pCRenderObj.Peek();
-	}
-
-	//
-	// Recursively walk through the subobjects
-	//
-	if (render_obj != nullptr) {
-		for (int index = 0; index < render_obj->Get_Num_Sub_Objects (); index ++) {
-			RenderObjClass *psub_obj = render_obj->Get_Sub_Object (index);
-			if (psub_obj != nullptr) {
-				Switch_LOD (increment, psub_obj);
-			}
-			REF_PTR_RELEASE (psub_obj);
-		}
-
-		//
-		// If this is an HLOD then switch its LOD
-		//
-		if (render_obj->Class_ID () == RenderObjClass::CLASSID_HLOD) {
-			int current_lod = ((HLodClass *)render_obj)->Get_LOD_Level ();
-			((HLodClass *)render_obj)->Set_LOD_Level (current_lod + increment);
-		}
-	}
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Toggle_Alternate_Materials
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Toggle_Alternate_Materials(RenderObjClass * render_obj)
-{
-	//
-	// If the render object is null, start from the current render object
-	//
-	if (render_obj == nullptr) {
-		render_obj = m_pCRenderObj.Peek();
-	}
-
-	if (render_obj != nullptr) {
-
-		//
-		// If this is a mesh, toggle the materials
-		//
-		if (render_obj->Class_ID() == RenderObjClass::CLASSID_MESH) {
-			MeshModelClass * mdl = ((MeshClass *)render_obj)->Get_Model();
-			mdl->Enable_Alternate_Material_Description(!mdl->Is_Alternate_Material_Description_Enabled());
-		}
-
-		//
-		// Recurse into any children
-		//
-		for (int index = 0; index < render_obj->Get_Num_Sub_Objects(); index++) {
-			RenderObjClass * sub_obj = render_obj->Get_Sub_Object(index);
-			Toggle_Alternate_Materials(sub_obj);
-		}
-	}
 }
 
 
@@ -3071,80 +2320,6 @@ CW3DViewDoc::Refresh_File_Factory_Registrations (void)
 ///////////////////////////////////////////////////////////////
 //
 //  Import_Facial_Animation
-
-//
-///////////////////////////////////////////////////////////////
-void
-CW3DViewDoc::Import_Facial_Animation (const CString &heirarchy_name, const CString &filename)
-{
-	//
-	// Crate a new text file object that can be used to import the animation
-	//
-	TextFileClass *anim_desc_file = new TextFileClass (filename);
-	if (anim_desc_file->Open () == (int)true) {
-
-		//
-		// Create the new animation and import its data from the text file
-		//
-		HMorphAnimClass *new_anim = new HMorphAnimClass;
-		new_anim->Import (heirarchy_name, *anim_desc_file);
-
-		//
-		//	Give the new animation a name
-		//
-		CString new_name;
-		CString animation_name = ::Asset_Name_From_Filename (filename);
-		animation_name.MakeUpper ();
-		new_name.Format ("%s.%s", (LPCTSTR)heirarchy_name, (LPCTSTR)animation_name);
-		new_anim->Set_Name (new_name);
-
-		//
-		// Add this animation to the asset manager
-		//
-		WW3DAssetManager::Get_Instance ()->Add_Anim (new_anim);
-
-		//
-		// Save this animation to disk
-		//
-		CString directory = ::Strip_Filename_From_Path (filename);
-		::Delimit_Path (directory);
-		CString path = directory + animation_name + CString (".w3d");
-		RawFileClass *animation_file = new RawFileClass (path);
-		if (	animation_file->Create () == (int)true &&
-				animation_file->Open (FileClass::WRITE) == (int)true)
-		{
-			ChunkSaveClass csave (animation_file);
-			new_anim->Save_W3D (csave);
-			animation_file->Close ();
-		}
-		SAFE_DELETE (animation_file);
-
-		//
-		// Cleanup
-		//
-		anim_desc_file->Close ();
-		REF_PTR_RELEASE (new_anim);
-		SAFE_DELETE (anim_desc_file);
-	}
-}
-
-
-///////////////////////////////////////////////////////////////
-//
-//  Get_Current_HTree
-//
-///////////////////////////////////////////////////////////////
-const HTreeClass *
-CW3DViewDoc::Get_Current_HTree () const
-{
-	const HTreeClass *htree = nullptr;
-
-	if (m_pCRenderObj != nullptr) {
-		htree = m_pCRenderObj->Get_HTree ();
-	}
-
-	return htree;
-}
 
 
 ///////////////////////////////////////////////////////////////

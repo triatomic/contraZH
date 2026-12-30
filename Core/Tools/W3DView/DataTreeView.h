@@ -151,7 +151,6 @@ protected:
 		void					Display_Asset (HTREEITEM htree_item = nullptr);
 		void					Select_Next ();
 		void					Select_Prev ();
-		void					Reload_Lightmap_Models ();
 
 		//
 		// Information methods

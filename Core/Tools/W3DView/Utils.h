@@ -152,4 +152,3 @@ bool						Is_Aggregate (const char *asset_name);
 bool						Is_Real_LOD (const char *asset_name);
 
 // Prototype routines
-void						Rename_Aggregate_Prototype (const char *old_name, const char *new_name);

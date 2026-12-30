@@ -916,7 +916,6 @@ CGraphicView::CGraphicView ()
 		m_LightRotation (NoRotation),
 		m_bLightMeshInScene (false),
 		m_ParticleCountUpdate (0),
-		m_CameraBonePosX (false),
 		m_UpdateCounter (0),
       m_allowedCameraRotation (FreeRotation),
 		m_InvertCameraY (true),
@@ -2514,15 +2513,6 @@ CGraphicView::Reset_Camera_To_Display_Object (RenderObjClass &render_object)
 
 		// Convert the bone's transform into a camera transform
 		Matrix3D	transform = render_object.Get_Bone_Transform (index);
-		if (m_CameraBonePosX) {
-			Matrix3D tmp = transform;
-			Matrix3D cam_transform (Vector3 (0, -1, 0), Vector3 (0, 0, 1), Vector3 (-1, 0, 0), Vector3 (0, 0, 0));
-#ifdef ALLOW_TEMPORARIES
-			transform = tmp * cam_transform;
-#else
-			transform.mul(tmp, cam_transform);
-#endif
-		}
 
 		// Pass the new transform onto the camera
 		CameraClass *camera = GetCamera ();

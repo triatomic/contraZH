@@ -75,7 +75,6 @@ class ViewerSceneClass : public SimpleSceneClass
 		//
 		//	Inline accessors
 		//
-		virtual void				Allow_LOD_Switching (bool onoff)			{ m_AllowLODSwitching = onoff; }
 		virtual bool				Are_LODs_Switching ()					{ return m_AllowLODSwitching; }
 
 		// Leaves one object out of the scene render, because the view draws it by itself

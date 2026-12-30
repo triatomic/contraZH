@@ -3552,26 +3552,6 @@ CDataTreeView::Select_Prev ()
 
 ////////////////////////////////////////////////////////////////////////////
 //
-//  Reload_Lightmap_Models
-//
-////////////////////////////////////////////////////////////////////////////
-void
-CDataTreeView::Reload_Lightmap_Models ()
-{
-	// Every object node, and the mesh collections
-	CTreeCtrl &tree = GetTreeCtrl ();
-	for (HTREEITEM hitem = tree.GetRootItem (); hitem != nullptr; hitem = tree.GetNextSiblingItem (hitem))
-	{
-		if (tree.GetItemData (hitem) != 0 || hitem == m_hCategoryRoots[CATEGORY_COLLECTION])
-		{
-			Free_Child_Models (hitem);
-		}
-	}
-}
-
-
-////////////////////////////////////////////////////////////////////////////
-//
 //  Free_Child_Models
 //
 ////////////////////////////////////////////////////////////////////////////
