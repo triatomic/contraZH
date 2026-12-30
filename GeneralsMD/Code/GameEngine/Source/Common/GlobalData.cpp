@@ -59,6 +59,7 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/Weapon.h"
 #include "GameLogic/Module/BodyModule.h"
+#include "GameLogic/Module/PoisonedBehavior.h"
 
 #include "GameClient/Color.h"
 #include "GameClient/Display.h"
@@ -180,6 +181,19 @@ GlobalData* GlobalData::m_theOriginal = nullptr;
 }
 
 //-------------------------------------------------------------------------------------------------
+static void parseInfantryPoisonDefaults(INI* ini, void* /*instance*/, void* store, const void* /*userData*/)
+{
+	std::shared_ptr<PoisonedBehaviorModuleData>& defaults = *static_cast<std::shared_ptr<PoisonedBehaviorModuleData>*>(store);
+	PoisonedBehaviorModuleData* data = defaults.get();
+	data->m_upgradesResolved = FALSE;
+	data->m_hasAnyTierUpgrade = FALSE;
+	for (Int i = 0; i < POISON_TIER_COUNT; ++i)
+	{
+		data->m_tier[i].m_upgrade = nullptr;
+	}
+	ini->initFromINIMultiProc(data, PoisonedBehaviorModuleData::buildFieldParse);
+}
+
 /*static*/ void GlobalData::parseSubdualDamageDefaults(INI* ini, void* /*instance*/, void* store, const void* /*userData*/)
 {
 	static const FieldParse fieldParse[] =
@@ -1022,6 +1036,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{"ChronoDamageHealRate", INI::parseDurationUnsignedInt, NULL, offsetof(GlobalData, m_chronoDamageHealRate)},
 	{"ChronoDamageHealAmountPercent", INI::parsePercentToReal, NULL, offsetof(GlobalData, m_chronoDamageHealAmount) },
 	{ "SubdualDamageDefaults",	GlobalData::parseSubdualDamageDefaults,	nullptr,	offsetof( GlobalData, m_subdualDamageDefaults ) },
+	{ "InfantryPoisonDefaults",	parseInfantryPoisonDefaults,	nullptr,	offsetof( GlobalData, m_infantryPoisonDefaults ) },
 	{"ChronoDamageOpacityStart", INI::parsePercentToReal, NULL, offsetof(GlobalData, m_chronoDisableAlphaStart) },
 	{"ChronoDamageOpacityEnd", INI::parsePercentToReal, NULL, offsetof(GlobalData, m_chronoDisableAlphaEnd) },
 
@@ -1979,6 +1994,9 @@ GlobalData::GlobalData()
 	m_chronoDamageDisableThreshold = 0.1;
 	m_chronoDamageHealRate = 15;
 	m_chronoDamageHealAmount = 0.1;
+	m_infantryPoisonDefaults = std::make_shared<PoisonedBehaviorModuleData>();
+	m_infantryPoisonDefaults->m_tier[POISON_TIER_PLAIN].m_damageIntervalData = LOGICFRAMES_PER_SECOND / 10;
+	m_infantryPoisonDefaults->m_tier[POISON_TIER_PLAIN].m_durationData = LOGICFRAMES_PER_SECOND * 3;
 
 	m_chronoDisableAlphaStart = 1.0;
 	m_chronoDisableAlphaEnd = 1.0;
@@ -2063,6 +2081,7 @@ GlobalData *GlobalData::newOverride()
 	weaponBonusSet->copyFrom(*TheWritableGlobalData->m_weaponBonusSet);
 	*overrideData = *TheWritableGlobalData;
 	overrideData->m_weaponBonusSet = weaponBonusSet;
+	overrideData->m_infantryPoisonDefaults = std::make_shared<PoisonedBehaviorModuleData>(*m_infantryPoisonDefaults);
 
 	//
 	// link the override to the previously created one, the link order is important here
@@ -2081,6 +2100,7 @@ GlobalData *GlobalData::newOverride()
 //-------------------------------------------------------------------------------------------------
 void GlobalData::init()
 {
+	m_infantryPoisonDefaults->setModuleTagNameKey(NAMEKEY("ModuleTag_DefaultInfantryPoison"));
 	m_exeCRC = generateExeCRC();
 }
 

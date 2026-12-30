@@ -30,6 +30,8 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "Common/GlobalData.h"
+#include "Common/INIException.h"
 #include "Common/Player.h"
 #include "Common/PlayerList.h"
 #include "Common/Upgrade.h"
@@ -59,18 +61,36 @@ PoisonedBehaviorModuleData::PoisonedBehaviorModuleData()
 		m_tier[i].m_damageBonus = 1.0f;
 		m_tier[i].m_upgrade = nullptr;
 	}
+	m_plainDurationSet = FALSE;
 	m_upgradesResolved = FALSE;
 	m_hasAnyTierUpgrade = FALSE;
 }
 
 //-------------------------------------------------------------------------------------------------
+static void parsePoisonDamageInterval(INI* ini, void* instance, void* store, const void* userData)
+{
+	UnsignedInt interval;
+	INI::parseDurationUnsignedInt(ini, instance, &interval, userData);
+	if (interval == 0)
+	{
+		throw INIException("PoisonDamageInterval must be greater than zero.");
+	}
+	*static_cast<UnsignedInt*>(store) = interval;
+}
+
+static void parsePoisonDuration(INI* ini, void* instance, void* store, const void* userData)
+{
+	INI::parseDurationUnsignedInt(ini, instance, store, userData);
+	static_cast<PoisonedBehaviorModuleData*>(instance)->m_plainDurationSet = TRUE;
+}
+
 /*static*/ void PoisonedBehaviorModuleData::buildFieldParse(MultiIniFieldParse& p)
 {
 
 	static const FieldParse dataFieldParse[] =
 	{
-		{ "PoisonDamageInterval", INI::parseDurationUnsignedInt, nullptr, offsetof(PoisonedBehaviorModuleData, m_tier[POISON_TIER_PLAIN].m_damageIntervalData) },
-		{ "PoisonDuration", INI::parseDurationUnsignedInt, nullptr, offsetof(PoisonedBehaviorModuleData, m_tier[POISON_TIER_PLAIN].m_durationData) },
+		{ "PoisonDamageInterval", parsePoisonDamageInterval, nullptr, offsetof(PoisonedBehaviorModuleData, m_tier[POISON_TIER_PLAIN].m_damageIntervalData) },
+		{ "PoisonDuration", parsePoisonDuration, nullptr, offsetof(PoisonedBehaviorModuleData, m_tier[POISON_TIER_PLAIN].m_durationData) },
 		{ "PoisonBetaDamageInterval", INI::parseDurationUnsignedInt, nullptr, offsetof(PoisonedBehaviorModuleData, m_tier[POISON_TIER_BETA].m_damageIntervalData) },
 		{ "PoisonBetaDuration", INI::parseDurationUnsignedInt, nullptr, offsetof(PoisonedBehaviorModuleData, m_tier[POISON_TIER_BETA].m_durationData) },
 		{ "PoisonBetaDamageBonus", INI::parseReal, nullptr, offsetof(PoisonedBehaviorModuleData, m_tier[POISON_TIER_BETA].m_damageBonus) },
@@ -87,23 +107,33 @@ PoisonedBehaviorModuleData::PoisonedBehaviorModuleData()
 }
 
 //-------------------------------------------------------------------------------------------------
-UnsignedInt PoisonedBehaviorModuleData::getDamageInterval( PoisonTier tier ) const
+UnsignedInt PoisonedBehaviorModuleData::getDamageInterval( PoisonTier tier, const Object* victim ) const
 {
 	if( m_tier[tier].m_damageIntervalData != 0 )
 	{
 		return m_tier[tier].m_damageIntervalData;
 	}
-	return m_tier[POISON_TIER_PLAIN].m_damageIntervalData;
+	UnsignedInt interval = m_tier[POISON_TIER_PLAIN].m_damageIntervalData;
+	if (interval == 0 && victim->isKindOf(KINDOF_INFANTRY))
+	{
+		return TheGlobalData->m_infantryPoisonDefaults->m_tier[POISON_TIER_PLAIN].m_damageIntervalData;
+	}
+	return interval;
 }
 
 //-------------------------------------------------------------------------------------------------
-UnsignedInt PoisonedBehaviorModuleData::getDuration( PoisonTier tier ) const
+UnsignedInt PoisonedBehaviorModuleData::getDuration( PoisonTier tier, const Object* victim ) const
 {
 	if( m_tier[tier].m_durationData != 0 )
 	{
 		return m_tier[tier].m_durationData;
 	}
-	return m_tier[POISON_TIER_PLAIN].m_durationData;
+	UnsignedInt duration = m_tier[POISON_TIER_PLAIN].m_durationData;
+	if (duration == 0 && !m_plainDurationSet && victim->isKindOf(KINDOF_INFANTRY))
+	{
+		return TheGlobalData->m_infantryPoisonDefaults->m_tier[POISON_TIER_PLAIN].m_durationData;
+	}
+	return duration;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -208,7 +238,7 @@ UpdateSleepTime PoisonedBehavior::update()
 		getObject()->attemptDamage( &damage );
 		m_applyingTickDamage = FALSE;
 
-		m_poisonDamageFrame = now + d->getDamageInterval( m_activeTier );
+		m_poisonDamageFrame = now + d->getDamageInterval( m_activeTier, getObject() );
 	}
 
 	// If we are now at zero we need to turn off our special effects...
@@ -305,6 +335,12 @@ void PoisonedBehavior::startPoisonedEffects( const DamageInfo *damageInfo )
 	UnsignedInt now = TheGameLogic->getFrame();
 
 	PoisonTier tier = resolveTier( damageInfo );
+	UnsignedInt interval = d->getDamageInterval( tier, getObject() );
+	UnsignedInt duration = d->getDuration( tier, getObject() );
+	if (interval == 0 || duration == 0)
+	{
+		return;
+	}
 	// a weaker dose never dilutes or extends a stronger one that is still running
 	if( m_poisonOverallStopFrame != 0 && tier < m_activeTier )
 	{
@@ -328,9 +364,8 @@ void PoisonedBehavior::startPoisonedEffects( const DamageInfo *damageInfo )
 #endif
 #endif
 
-	m_poisonOverallStopFrame = now + d->getDuration( tier );
+	m_poisonOverallStopFrame = now + duration;
 
-	UnsignedInt interval = d->getDamageInterval( tier );
 	// If we are getting re-poisoned, don't reset the damage counter if running, but do set it if unset
 	if( m_poisonDamageFrame != 0 )
 		m_poisonDamageFrame = std::min( now + interval, m_poisonDamageFrame );
@@ -397,12 +432,12 @@ void PoisonedBehavior::xfer( Xfer *xfer )
 {
 
 	// version
-#if RETAIL_COMPATIBLE_XFER_SAVE
-	const XferVersion currentVersion = 2;
-#else
 	const XferVersion currentVersion = 4;
-#endif
+#if RETAIL_COMPATIBLE_XFER_SAVE
+	XferVersion version = m_activeTier == POISON_TIER_PLAIN ? 2 : currentVersion;
+#else
 	XferVersion version = currentVersion;
+#endif
 	xfer->xferVersion( &version, currentVersion );
 
 	// extend base class

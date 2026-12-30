@@ -98,6 +98,7 @@
 #include "GameLogic/Module/ObjectWeaponStatusHelper.h"
 #include "GameLogic/Module/OverchargeBehavior.h"
 #include "GameLogic/Module/PhysicsUpdate.h"
+#include "GameLogic/Module/PoisonedBehavior.h"
 #include "GameLogic/Module/SpikeTrapUpdate.h"
 #include "GameLogic/Module/PowerPlantUpgrade.h"
 #include "GameLogic/Module/ProductionUpdate.h"
@@ -379,7 +380,8 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 	// this at or near the end of the drawable construction so that we have
 	// all the valid data about the thing when we create the module
 	//
-	Int totalModules = tt->getBehaviorModuleInfo().getCount() + NUM_SLEEP_HELPERS;  // need to take into account all the helper modules
+	Bool addInfantryPoison = tt->isKindOf(KINDOF_INFANTRY) && !tt->isPoisonedBehaviorDisabled();
+	Int totalModules = tt->getBehaviorModuleInfo().getCount() + NUM_SLEEP_HELPERS + (addInfantryPoison ? 1 : 0);
 
 	// allocate the publicModule arrays
 // pool[]ify
@@ -516,6 +518,15 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		if (modName.isEmpty())
 			continue;
 
+		if (modName.compare("PoisonedBehavior") == 0)
+		{
+			if (tt->isPoisonedBehaviorDisabled())
+			{
+				continue;
+			}
+			addInfantryPoison = FALSE;
+		}
+
 		BehaviorModule* newMod = (BehaviorModule*)TheModuleFactory->newModule(this, modName, mi.getNthData(modIdx), MODULETYPE_BEHAVIOR);
 		*curB++ = newMod;
 
@@ -568,6 +579,11 @@ Object::Object( const ThingTemplate *tt, const ObjectStatusMaskType &objectStatu
 		{
 			m_stickyBomb = (StickyBombUpdate*)newMod;
 		}
+	}
+
+	if (addInfantryPoison)
+	{
+		*curB++ = newInstance(PoisonedBehavior)(this, TheGlobalData->m_infantryPoisonDefaults.get());
 	}
 
 	if (m_ai && !m_tempWeaponBonusHelper)

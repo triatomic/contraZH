@@ -47,12 +47,15 @@
 #include "Common/Money.h"
 #include "Common/KindOf.h"
 
+#include <memory>
+
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
 struct FieldParse;
 enum _TerrainLOD CPP_11(: Int);
 class CommandLine;
 class GlobalData;
 class INI;
+class PoisonedBehaviorModuleData;
 class ThingTemplate;
 class WeaponBonusSet;
 enum BodyDamageType CPP_11(: Int);
@@ -988,6 +991,7 @@ public:
 	Real m_chronoDamageHealAmount;
 
 	std::vector<SubdualDamageDefaults> m_subdualDamageDefaults;	///< later blocks win over earlier ones
+	std::shared_ptr<PoisonedBehaviorModuleData> m_infantryPoisonDefaults;
 
 	/// the last block matching the template's KindOf that sets the given field, or nullptr
 	const SubdualValue* findSubdualDefault( const ThingTemplate* tmpl, SubdualValue SubdualDamageDefaults::*field ) const;

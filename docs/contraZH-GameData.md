@@ -320,6 +320,21 @@ Precedence for each value on each unit:
 The same value forms are accepted on ActiveBody itself, and ActiveBody also accepts
 `ChronoDamageHealRate` and `ChronoDamageHealAmount`; see the [jamming](contraZH-Objects-and-Modules.md#jamming-activebody-fields) and [frozen](contraZH-Objects-and-Modules.md#frozen-activebody-fields) ActiveBody fields.
 
+## InfantryPoisonDefaults
+
+Put `InfantryPoisonDefaults` inside `GameData` to change the [poison profile](contraZH-Objects-and-Modules.md#poisonedbehavior) for infantry without an explicit module. The game uses the following values even if you omit the block.
+
+```ini
+GameData
+  InfantryPoisonDefaults
+    PoisonDamageInterval = 100
+    PoisonDuration = 3000
+  End
+End
+```
+
+Both timings use milliseconds. The interval must be positive. The duration runs from the last dose. Infantry with an explicit module use these timings for any omitted plain fields. The block accepts the same Beta and Gamma keys as `PoisonedBehavior`. Both tiers start disabled until you set their upgrade triggers.
+
 ## Subdual Overlay Textures
 
 A texture can be drawn over units taking jamming or frozen damage, or protected by an iron curtain. Each overlay has its own key
