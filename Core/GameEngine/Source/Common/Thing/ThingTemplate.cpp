@@ -172,6 +172,7 @@ const FieldParse ThingTemplate::s_objectFieldParseTable[] =
 	{ "SellDelay",					INI::parseDurationUnsignedInt,			nullptr,	   offsetof( ThingTemplate, m_sellDelay ) },
 	{ "SellDuration",					INI::parseDurationUnsignedInt,			nullptr,	   offsetof( ThingTemplate, m_sellDuration ) },
 	{ "OccupantsGrantExperience",	ThingTemplate::parseOccupantsGrantExperience,	nullptr,	offsetof( ThingTemplate, m_occupantsGrantExperience ) },
+	{ "DisablePoisonedBehavior",	INI::parseBool,				nullptr,	offsetof( ThingTemplate, m_disablePoisonedBehavior ) },
 #endif
 	{ "RefundValue",					INI::parseUnsignedShort,						nullptr,   offsetof( ThingTemplate, m_refundValue ) },
 	{ "BuildCompletion",			INI::parseByteSizedIndexList,				BuildCompletionNames,		offsetof( ThingTemplate, m_buildCompletion ) },
@@ -1278,6 +1279,7 @@ ThingTemplate::ThingTemplate() :
 #if defined(RTS_ZEROHOUR)
 	m_keepMoveLoop = FALSE;
 	m_keepReverseMoveLoop = FALSE;
+	m_disablePoisonedBehavior = FALSE;
 #endif
 	m_hasQuickGamePrereqs = FALSE;
 	m_enterGuard = FALSE;

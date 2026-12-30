@@ -1083,6 +1083,10 @@ search on every idle frame rather than never.
 
 ## PoisonedBehavior
 
+Objects with `KindOf = INFANTRY` take recurring poison damage by default. The game uses [InfantryPoisonDefaults](contraZH-GameData.md#infantrypoisondefaults) unless the object defines or inherits a `PoisonedBehavior` block. That block supplies the entire poison profile, including the upgrade triggers. Other objects need an explicit block.
+
+Set `DisablePoisonedBehavior = Yes` directly in the object definition to suppress recurring poison damage, including from an inherited module. The initial hit still uses the object's armor against `POISON`. A child can set the flag back to `No`.
+
 Added Beta and Gamma poison tiers, so the poison-over-time effect can be strengthened once the attacker owns an upgrade. The retail parameters keep working unchanged.
 
 * `PoisonBetaDamageInterval = 0` - tick interval while Beta poison is active. 0 uses `PoisonDamageInterval`

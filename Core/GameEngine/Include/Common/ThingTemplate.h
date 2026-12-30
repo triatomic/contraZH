@@ -529,6 +529,9 @@ public:
 	Bool isTrainable() const{return m_isTrainable; }
 	Bool isEnterGuard() const{return m_enterGuard; }
 	Bool isHijackGuard() const{return m_hijackGuard; }
+#if defined(RTS_ZEROHOUR)
+	Bool isPoisonedBehaviorDisabled() const { return m_disablePoisonedBehavior; }
+#endif
 
 	const AudioEventRTS *getVoiceSelect() const								{ return getAudio(TTAUDIO_voiceSelect); }
 	const AudioEventRTS *getVoiceGroupSelect() const					{ return getAudio(TTAUDIO_voiceGroupSelect); }
@@ -796,6 +799,7 @@ private:
 #if defined(RTS_ZEROHOUR)
 	Bool m_keepMoveLoop;
 	Bool m_keepReverseMoveLoop;
+	Bool m_disablePoisonedBehavior;
 #endif
 	ModuleInfo				m_behaviorModuleInfo;
 	ModuleInfo				m_drawModuleInfo;
