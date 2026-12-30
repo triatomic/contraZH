@@ -92,7 +92,7 @@ public:
 	void teamAboutToBeDeleted(Team* team);
 
 	/**
-		Add a computer player to the running match with the given relationship to the local player.
+		Add a computer player to the running match, as an enemy or an ally of the local player.
 		Returns null when the list is full. A save made afterwards does not load.
 	*/
 	Player *addPlayer(Relationship relationship);

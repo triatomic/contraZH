@@ -266,13 +266,16 @@ Player *PlayerList::addPlayer(Relationship relationship)
 	AsciiString playerName;
 	playerName.format("AddedPlayer%d", m_playerCount);
 	UnicodeString displayName;
-	displayName.format(L"%ls %d", relationship == ENEMIES ? L"Enemy" : relationship == ALLIES ? L"Ally" : L"Neutral", m_playerCount);
+	displayName.format(L"%ls %d", relationship == ENEMIES ? L"Enemy" : L"Ally", m_playerCount);
+
+	// A player with the observer faction counts as dead and cannot own objects.
+	const AsciiString faction = m_local->isPlayerObserver() ? AsciiString("FactionCivilian") : KEYNAME(m_local->getPlayerTemplate()->getNameKey());
 
 	Dict d;
 	d.setAsciiString(TheKey_playerName, playerName);
 	d.setBool(TheKey_playerIsHuman, FALSE);
 	d.setUnicodeString(TheKey_playerDisplayName, displayName);
-	d.setAsciiString(TheKey_playerFaction, KEYNAME(m_local->getPlayerTemplate()->getNameKey()));
+	d.setAsciiString(TheKey_playerFaction, faction);
 	if (color != nullptr)
 	{
 		d.setInt(TheKey_playerColor, color->getColor());
@@ -295,15 +298,10 @@ Player *PlayerList::addPlayer(Relationship relationship)
 	for (Int i = 0; i < m_playerCount - 1; ++i)
 	{
 		Player *other = m_players[i];
-		const Relationship localView = other == m_local ? ALLIES : m_local->getRelationship(other->getDefaultTeam());
-		Relationship view = NEUTRAL;
-		if (relationship == ALLIES)
+		Relationship view = other == m_local ? ALLIES : m_local->getRelationship(other->getDefaultTeam());
+		if (relationship == ENEMIES && view != NEUTRAL)
 		{
-			view = localView;
-		}
-		else if (relationship == ENEMIES && localView != NEUTRAL)
-		{
-			view = localView == ALLIES ? ENEMIES : ALLIES;
+			view = view == ALLIES ? ENEMIES : ALLIES;
 		}
 		player->setPlayerRelationship(other, view);
 		other->setPlayerRelationship(player, view);
