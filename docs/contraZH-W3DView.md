@@ -77,14 +77,15 @@ While an animation is on display, a bar under the viewport controls its playback
 | Animation list | Switches to another loaded animation of the model's skeleton. |
 | First, Back, Forward, Last | Moves to that frame and pauses. |
 | Play / Pause | Plays from the frame on display. |
-| Loop | On by default. When off, playback pauses on the last frame, and Play starts over. |
+| Loop | On by default. When off, playback pauses at the end, and Play starts over. |
+| Reverse | Off by default. When on, playback runs from the last frame to the first, and the arrow of the Play button points left. |
 | Frame ruler | A click or a drag shows that frame and pauses. |
 | Frame number | A click opens it for typing. Enter goes to the frame, Escape cancels. |
 | Speed | 0.1x to 2.0x. Animation > Settings sets the speeds in between. |
 
 * A narrow window drops the animation list first, then the speed, then the frame number.
 * View > Toolbars > Animation hides or shows the bar, and W3DView remembers the choice.
-* The Material Viewer has the same bar under its preview. It opens paused on the animation and frame of the main viewport, with its speed and looping. A narrow window drops the speed there first and keeps the animation list.
+* The Material Viewer has the same bar under its preview. It opens paused on the animation and frame of the main viewport, with its speed, looping and direction. A narrow window drops the speed there first and keeps the animation list.
 
 ## Selecting meshes in the viewport
 

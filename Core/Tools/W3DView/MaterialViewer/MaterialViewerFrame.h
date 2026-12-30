@@ -211,6 +211,7 @@ private:
 	virtual void Step(int frames) override;
 	virtual void Play(bool play) override;
 	virtual void Set_Looping(bool looping) override;
+	virtual void Set_Reversed(bool reversed) override;
 	virtual void Set_Speed(float speed) override;
 	virtual void Focus_View() override;
 	virtual bool Needs_Animation_List() const override { return true; }

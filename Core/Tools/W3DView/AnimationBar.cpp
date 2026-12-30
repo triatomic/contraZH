@@ -150,6 +150,7 @@ namespace
 			state.speed = view->GetAnimationSpeed ();
 			state.playing = (view->GetAnimationState () == CGraphicView::AnimPlaying);
 			state.looping = doc->Is_Animation_Looping ();
+			state.reversed = doc->Is_Animation_Reversed ();
 			return true;
 		}
 
@@ -191,6 +192,11 @@ namespace
 		virtual void Set_Looping (bool looping) override
 		{
 			::GetCurrentDocument ()->Set_Animation_Looping (looping);
+		}
+
+		virtual void Set_Reversed (bool reversed) override
+		{
+			::GetCurrentDocument ()->Set_Animation_Reversed (reversed);
 		}
 
 		virtual void Set_Speed (float speed) override
@@ -295,7 +301,8 @@ CAnimationBar::CAnimationBar ()
 	  m_LastFrame (0),
 	  m_Speed (1.0f),
 	  m_Playing (false),
-	  m_Looping (true)
+	  m_Looping (true),
+	  m_Reversed (false)
 {
 	Gdiplus::GdiplusStartupInput input;
 	Gdiplus::GdiplusStartup (&m_GdiPlusToken, &input, nullptr);
@@ -349,7 +356,8 @@ CAnimationBar::Create_Bar (CWnd *parent, AnimationSource *source)
 		{ PART_PLAY, "Play or pause" },
 		{ PART_FORWARD, "One frame forward" },
 		{ PART_LAST, "Last frame" },
-		{ PART_LOOP, "Loop. When off, playback stops on the last frame" },
+		{ PART_LOOP, "Loop. When off, playback stops at the end" },
+		{ PART_REVERSE, "Play backwards" },
 		{ PART_FRAME, "Click to type a frame" },
 		{ PART_SPEED, "Playback speed" },
 	};
@@ -374,7 +382,7 @@ CAnimationBar::Sync ()
 	const int last_frame = std::max (0, state.last_frame);
 	const int frame = std::min (std::max (0, state.frame), last_frame);
 	if (m_AnimationName == state.name && m_Frame == frame && m_LastFrame == last_frame &&
-		 m_Speed == state.speed && m_Playing == state.playing && m_Looping == state.looping)
+		 m_Speed == state.speed && m_Playing == state.playing && m_Looping == state.looping && m_Reversed == state.reversed)
 	{
 		return;
 	}
@@ -384,6 +392,7 @@ CAnimationBar::Sync ()
 	m_Speed = state.speed;
 	m_Playing = state.playing;
 	m_Looping = state.looping;
+	m_Reversed = state.reversed;
 	if (m_LastFrame != last_frame)
 	{
 		// The frame total takes more room for longer animations
@@ -416,9 +425,9 @@ CAnimationBar::Layout ()
 
 	// A narrow bar gives up the animation list and the speed first, then the frame number
 	const bool keep_list = m_Source->Needs_Animation_List ();
-	const bool show_animation = client.Width () >= (keep_list ? 510 : 640);
-	const bool show_speed = client.Width () >= (keep_list ? 640 : 500);
-	const bool show_frame = client.Width () >= 420;
+	const bool show_animation = client.Width () >= (keep_list ? 536 : 666);
+	const bool show_speed = client.Width () >= (keep_list ? 666 : 526);
+	const bool show_frame = client.Width () >= 446;
 
 	int left = client.left + 8;
 	if (show_animation)
@@ -427,7 +436,7 @@ CAnimationBar::Layout ()
 		left += 136;
 	}
 
-	for (int part = PART_FIRST; part <= PART_LOOP; part ++)
+	for (int part = PART_FIRST; part <= PART_REVERSE; part ++)
 	{
 		const int width = (part == PART_PLAY) ? 32 : 26;
 		if (part == PART_LOOP)
@@ -523,7 +532,7 @@ CAnimationBar::Draw_Shapes (CDC &dc, const Palette &colors) const
 		}
 	}
 
-	for (int part = PART_FIRST; part <= PART_LOOP; part ++)
+	for (int part = PART_FIRST; part <= PART_REVERSE; part ++)
 	{
 		const CRect &rect = m_Rects[part];
 		const bool hot = (m_Hot == part) && (m_Pressed == PART_NONE || m_Pressed == part);
@@ -534,7 +543,7 @@ CAnimationBar::Draw_Shapes (CDC &dc, const Palette &colors) const
 			Fill_Rounded (graphics, rect, 4.0f, fill, fill);
 			glyph_color = RGB (255, 255, 255);
 		}
-		else if (part == PART_LOOP && m_Looping)
+		else if ((part == PART_LOOP && m_Looping) || (part == PART_REVERSE && m_Reversed))
 		{
 			Fill_Rounded (graphics, rect, 3.0f, colors.toggled, colors.accent);
 			glyph_color = colors.accent;
@@ -571,6 +580,10 @@ CAnimationBar::Draw_Shapes (CDC &dc, const Palette &colors) const
 					graphics.FillRectangle (&brush, x - 5.5f, y - 5.5f, 4.0f, 11.0f);
 					graphics.FillRectangle (&brush, x + 1.5f, y - 5.5f, 4.0f, 11.0f);
 				}
+				else if (m_Reversed)
+				{
+					Fill_Triangle (graphics, brush, x + 4.0f, y - 6.5f, x - 7.0f, y, x + 4.0f, y + 6.5f);
+				}
 				else
 				{
 					Fill_Triangle (graphics, brush, x - 4.0f, y - 6.5f, x + 7.0f, y, x - 4.0f, y + 6.5f);
@@ -583,6 +596,10 @@ CAnimationBar::Draw_Shapes (CDC &dc, const Palette &colors) const
 				Fill_Triangle (graphics, brush, x + 1.5f, y - 3.8f, x + 7.3f, y - 5.2f, x + 6.2f, y + 0.6f);
 				break;
 			}
+			case PART_REVERSE:
+				Fill_Triangle (graphics, brush, x, y - 5.0f, x - 7.0f, y, x, y + 5.0f);
+				Fill_Triangle (graphics, brush, x + 7.0f, y - 5.0f, x, y, x + 7.0f, y + 5.0f);
+				break;
 		}
 	}
 
@@ -844,6 +861,9 @@ CAnimationBar::Activate (Part part)
 			break;
 		case PART_LOOP:
 			m_Source->Set_Looping (!m_Looping);
+			break;
+		case PART_REVERSE:
+			m_Source->Set_Reversed (!m_Reversed);
 			break;
 		case PART_FRAME:
 			Begin_Frame_Edit ();

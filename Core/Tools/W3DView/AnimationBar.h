@@ -36,6 +36,7 @@ public:
 		float				speed;
 		bool				playing;
 		bool				looping;
+		bool				reversed;
 	};
 
 	virtual ~AnimationSource () {}
@@ -51,6 +52,7 @@ public:
 
 	virtual void	Play (bool play) = 0;
 	virtual void	Set_Looping (bool looping) = 0;
+	virtual void	Set_Reversed (bool reversed) = 0;
 	virtual void	Set_Speed (float speed) = 0;
 
 	// Takes the keyboard back from the bar's frame box
@@ -103,6 +105,7 @@ private:
 		PART_FORWARD,
 		PART_LAST,
 		PART_LOOP,
+		PART_REVERSE,
 		PART_SLIDER,
 		PART_FRAME,
 		PART_TOTAL,
@@ -146,6 +149,7 @@ private:
 	float		m_Speed;
 	bool		m_Playing;
 	bool		m_Looping;
+	bool		m_Reversed;
 };
 
 

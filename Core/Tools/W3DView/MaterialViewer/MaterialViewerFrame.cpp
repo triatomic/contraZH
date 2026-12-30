@@ -773,6 +773,7 @@ CMaterialViewerFrame::OnCreate(LPCREATESTRUCT create_struct)
 	if (main_view != nullptr) {
 		m_Preview->Set_Animation_Speed(main_view->GetAnimationSpeed());
 		m_Preview->Set_Animation_Looping(main_doc->Is_Animation_Looping());
+		m_Preview->Set_Animation_Reversed(main_doc->Is_Animation_Reversed());
 	}
 
 #ifdef W3DVIEW_HAS_QT
@@ -1610,6 +1611,7 @@ CMaterialViewerFrame::Get_State(State &state)
 	state.speed = m_Preview->Get_Animation_Speed();
 	state.playing = m_Preview->Is_Animation_Playing();
 	state.looping = m_Preview->Is_Animation_Looping();
+	state.reversed = m_Preview->Is_Animation_Reversed();
 	return true;
 }
 
@@ -1658,6 +1660,12 @@ void
 CMaterialViewerFrame::Set_Looping(bool looping)
 {
 	m_Preview->Set_Animation_Looping(looping);
+}
+
+void
+CMaterialViewerFrame::Set_Reversed(bool reversed)
+{
+	m_Preview->Set_Animation_Reversed(reversed);
 }
 
 void

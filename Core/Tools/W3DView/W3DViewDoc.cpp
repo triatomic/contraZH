@@ -109,6 +109,7 @@ CW3DViewDoc::CW3DViewDoc ()
       m_CurrentFrame (0),
       m_bAnimBlend (TRUE),
       m_bLoopAnimation (true),
+      m_bReverseAnimation (false),
 		m_bAutoCameraReset (true),
 		m_bOneTimeReset (true),
 		m_pCursor (nullptr),
@@ -1113,11 +1114,16 @@ CW3DViewDoc::UpdateFrame (float relativeTimeSlice)
 		//
 		// Update the total elapsed animation time
 		//
-		m_animTime += relativeTimeSlice;
+		m_animTime += m_bReverseAnimation ? -relativeTimeSlice : relativeTimeSlice;
 		if (m_animTime > loop_time && m_bLoopAnimation) {
 
 			// The slice can span several loops after a stall
 			m_animTime = (loop_time > 0.0F) ? ::fmodf (m_animTime, loop_time) : 0.0F;
+		}
+		else if (m_animTime < 0.0F && m_bLoopAnimation) {
+
+			// Without a frame rate the loop has no length to count back from
+			m_animTime = (loop_time > 0.0F && frame_rate > 0.0F) ? loop_time - ::fmodf (-m_animTime, loop_time) : 0.0F;
 		}
 
 		// Adjust the current frame counter
@@ -1125,6 +1131,11 @@ CW3DViewDoc::UpdateFrame (float relativeTimeSlice)
 		if (m_animTime > loop_time) {
 			m_animTime = loop_time;
 			m_CurrentFrame = total_frames - 1;
+			::Get_Graphic_View ()->SetAnimationState (CGraphicView::AnimPaused);
+		}
+		else if (m_animTime < 0.0F) {
+			m_animTime = 0.0F;
+			m_CurrentFrame = 0;
 			::Get_Graphic_View ()->SetAnimationState (CGraphicView::AnimPaused);
 		}
 

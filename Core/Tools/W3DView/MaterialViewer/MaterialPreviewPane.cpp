@@ -110,6 +110,7 @@ CMaterialPreviewPane::CMaterialPreviewPane()
 	  m_Anim(nullptr),
 	  m_AnimPlaying(false),
 	  m_AnimLooping(true),
+	  m_AnimReversed(false),
 	  m_AnimSpeed(1.0F),
 	  m_AnimFrame(0.0F),
 	  m_BoneMode(false),
@@ -747,11 +748,11 @@ CMaterialPreviewPane::Set_Animation_Asset(HAnimClass *anim)
 		m_Anim->Release_Ref();
 	}
 	m_Anim = anim;
-	m_AnimFrame = 0.0F;
+	m_AnimFrame = (m_Anim != nullptr && m_AnimPlaying && m_AnimReversed) ? (float)(m_Anim->Get_Num_Frames() - 1) : 0.0F;
 
 	if (m_RenderObj != nullptr) {
 		if (m_Anim != nullptr) {
-			m_RenderObj->Set_Animation(m_Anim, 0.0F, RenderObjClass::ANIM_MODE_MANUAL);
+			m_RenderObj->Set_Animation(m_Anim, m_AnimFrame, RenderObjClass::ANIM_MODE_MANUAL);
 		} else {
 			m_AnimPlaying = false;
 			m_RenderObj->Set_Animation();	// back to the base pose
@@ -762,9 +763,14 @@ CMaterialPreviewPane::Set_Animation_Asset(HAnimClass *anim)
 void
 CMaterialPreviewPane::Play_Animation(bool play)
 {
-	// Without looping, playback that ended on the last frame starts over
-	if (play && m_Anim != nullptr && !m_AnimLooping && m_AnimFrame >= (float)(m_Anim->Get_Num_Frames() - 1)) {
-		m_AnimFrame = 0.0F;
+	// Without looping, playback that reached its end starts over
+	if (play && m_Anim != nullptr && !m_AnimLooping) {
+		const float last = (float)(m_Anim->Get_Num_Frames() - 1);
+		if (m_AnimReversed && m_AnimFrame <= 0.0F) {
+			m_AnimFrame = last;
+		} else if (!m_AnimReversed && m_AnimFrame >= last) {
+			m_AnimFrame = 0.0F;
+		}
 	}
 	m_AnimPlaying = play;
 }
@@ -1788,9 +1794,13 @@ CMaterialPreviewPane::Render()
 			if (m_AnimPlaying && frames > 1 && elapsed > 0) {
 				// The last frame is the first one of the next loop, as in the main viewport
 				const float last = (float)(frames - 1);
-				m_AnimFrame += m_Anim->Get_Frame_Rate() * m_AnimSpeed * ((float)elapsed * 0.001F);
+				const float step = m_Anim->Get_Frame_Rate() * m_AnimSpeed * ((float)elapsed * 0.001F);
+				m_AnimFrame += m_AnimReversed ? -step : step;
 				if (m_AnimFrame > last) {
 					m_AnimFrame = m_AnimLooping ? ::fmodf(m_AnimFrame, last) : last;
+					m_AnimPlaying = m_AnimLooping;
+				} else if (m_AnimFrame < 0.0F) {
+					m_AnimFrame = m_AnimLooping ? last - ::fmodf(-m_AnimFrame, last) : 0.0F;
 					m_AnimPlaying = m_AnimLooping;
 				}
 			}

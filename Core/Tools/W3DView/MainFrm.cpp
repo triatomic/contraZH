@@ -1817,12 +1817,17 @@ CMainFrame::OnAniStart ()
     ASSERT (pCGraphicView);
     if (pCGraphicView)
     {
-        // Without looping, playback that ended on the last frame starts over
+        // Without looping, playback that reached its end starts over
         CW3DViewDoc *doc = (CW3DViewDoc *)GetActiveDocument ();
-        if (doc != nullptr && doc->GetCurrentAnimation () != nullptr && !doc->Is_Animation_Looping () &&
-            doc->GetCurrentFrame () >= doc->GetCurrentAnimation ()->Get_Num_Frames () - 1)
+        if (doc != nullptr && doc->GetCurrentAnimation () != nullptr && !doc->Is_Animation_Looping ())
         {
-            doc->StepAnimation (-doc->GetCurrentFrame ());
+            const int last_frame = doc->GetCurrentAnimation ()->Get_Num_Frames () - 1;
+            const int start_frame = doc->Is_Animation_Reversed () ? last_frame : 0;
+            const int end_frame = last_frame - start_frame;
+            if (doc->GetCurrentFrame () == end_frame && start_frame != end_frame)
+            {
+                doc->StepAnimation (start_frame - end_frame);
+            }
         }
 
         // Start the animation

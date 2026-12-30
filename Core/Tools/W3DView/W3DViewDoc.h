@@ -133,6 +133,8 @@ public:
 	// Without looping, playback pauses on the last frame
 	bool					Is_Animation_Looping () const		{ return m_bLoopAnimation; }
 	void					Set_Animation_Looping (bool loop)	{ m_bLoopAnimation = loop; }
+	bool					Is_Animation_Reversed () const	{ return m_bReverseAnimation; }
+	void					Set_Animation_Reversed (bool reverse)	{ m_bReverseAnimation = reverse; }
 
 	//
 	// Creation/destruction methods
@@ -319,6 +321,7 @@ private:
 	void						Sync_Animation_Time ();
 	BOOL						m_bAnimBlend;
 	bool						m_bLoopAnimation;
+	bool						m_bReverseAnimation;
 	bool						m_bAutoCameraReset;
 	bool						m_bOneTimeReset;
 	bool						m_ManualFOV;

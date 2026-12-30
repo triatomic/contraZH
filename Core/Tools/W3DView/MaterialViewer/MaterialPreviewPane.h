@@ -138,6 +138,8 @@ public:
 	float Get_Animation_Frame() const { return m_AnimFrame; }
 	void Set_Animation_Looping(bool looping) { m_AnimLooping = looping; }
 	bool Is_Animation_Looping() const { return m_AnimLooping; }
+	void Set_Animation_Reversed(bool reversed) { m_AnimReversed = reversed; }
+	bool Is_Animation_Reversed() const { return m_AnimReversed; }
 	void Set_Animation_Speed(float speed) { m_AnimSpeed = speed; }
 	float Get_Animation_Speed() const { return m_AnimSpeed; }
 
@@ -273,6 +275,7 @@ private:
 	class HAnimClass	*m_Anim;
 	bool				m_AnimPlaying;
 	bool				m_AnimLooping;
+	bool				m_AnimReversed;
 	float				m_AnimSpeed;
 	float				m_AnimFrame;
 
