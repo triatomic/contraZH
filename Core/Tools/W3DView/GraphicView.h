@@ -299,6 +299,8 @@ protected:
         void                    Apply_Camera_Transform (const Matrix3D &transform, CW3DViewDoc *doc);
         void                    Update_View_Cube_Snap (CW3DViewDoc *doc);
         void                    Select_Part_At (CPoint point);
+        CString                 Get_Mesh_At (CPoint point);
+        void                    Show_Mesh_Menu_At (CPoint point);
 
         /////////////////////////////////////////////////
         //
@@ -334,7 +336,8 @@ protected:
 		  OBJECT_ROTATION		m_LightRotation;
         CAMERA_ROTATION		m_allowedCameraRotation;
         bool					m_InvertCameraY;
-        CPoint					m_ClickPoint;	// where the left button went down
+        CPoint					m_ClickPoint;	// where the left or right button went down
+        bool					m_RightClick;	// the right button is down alone and has not dragged
         ViewCubeClass			m_ViewCube;
 
         // Ground plane (Ground menu); height defaults to the displayed object's

@@ -906,6 +906,7 @@ CGraphicView::CGraphicView ()
       m_bRMouseDown (FALSE),
       m_bMMouseDown (FALSE),
       m_AltOnMDown (false),
+      m_RightClick (false),
       m_bActive (TRUE),
       m_animationSpeed (1.0F),
       m_dwLastFrameUpdate (0),
@@ -1751,6 +1752,7 @@ CGraphicView::OnLButtonDown
 
 	// Mouse button is down
 	m_bMouseDown = TRUE;
+	m_RightClick = false;
 	m_lastPoint = point;
 	m_ClickPoint = point;
 
@@ -1851,8 +1853,7 @@ CGraphicView::Select_Part_At (CPoint point)
 	}
 	if (name.IsEmpty ())
 	{
-		const bool both_sides = doc->GetBoneMode () || s_ShowBackfaceTint || ShaderClass::Is_Double_Sided_Forced ();
-		name = BoneView::Pick_Mesh (obj, *m_pCamera, point, rect.Width (), rect.Height (), both_sides);
+		name = Get_Mesh_At (point);
 	}
 	if (name.IsEmpty ())
 	{
@@ -1861,6 +1862,54 @@ CGraphicView::Select_Part_At (CPoint point)
 	}
 
 	doc->SelectPart (name, type);
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Get_Mesh_At
+//
+//  The short name of the mesh under the point, or an empty string.
+//
+////////////////////////////////////////////////////////////////////////////
+CString
+CGraphicView::Get_Mesh_At (CPoint point)
+{
+	CW3DViewDoc *doc = (CW3DViewDoc *)GetDocument ();
+	RenderObjClass *obj = (doc != nullptr) ? doc->GetDisplayedObject () : nullptr;
+	if (obj == nullptr || m_pCamera == nullptr || !BoneView::Can_Show (obj))
+	{
+		return CString ();
+	}
+
+	CRect rect;
+	GetClientRect (&rect);
+	const bool both_sides = doc->GetBoneMode () || s_ShowBackfaceTint || ShaderClass::Is_Double_Sided_Forced ();
+	return BoneView::Pick_Mesh (obj, *m_pCamera, point, rect.Width (), rect.Height (), both_sides);
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Show_Mesh_Menu_At
+//
+//  Selects the mesh under the point and shows its menu there.
+//
+////////////////////////////////////////////////////////////////////////////
+void
+CGraphicView::Show_Mesh_Menu_At (CPoint point)
+{
+	const CString name = Get_Mesh_At (point);
+	CW3DViewDoc *doc = (CW3DViewDoc *)GetDocument ();
+	CDataTreeView *tree = (doc != nullptr) ? doc->GetDataTreeView () : nullptr;
+	if (name.IsEmpty () || tree == nullptr)
+	{
+		return;
+	}
+
+	doc->SelectPart (name, TypeMesh);
+	ClientToScreen (&point);
+	tree->Show_Mesh_Menu (name, point);
 }
 
 
@@ -2027,6 +2076,11 @@ CGraphicView::OnMouseMove
 {
 	int iDeltaX = m_lastPoint.x-point.x;
 	int iDeltaY = m_lastPoint.y-point.y;
+
+	if (abs (point.x - m_ClickPoint.x) > 2 || abs (point.y - m_ClickPoint.y) > 2)
+	{
+		m_RightClick = false;
+	}
 
 	// Get the document to display
 	CW3DViewDoc* doc = (CW3DViewDoc *)GetDocument();
@@ -2559,6 +2613,12 @@ CGraphicView::OnRButtonUp
 
 	// Allow the base class to process this message
 	CView::OnRButtonUp(nFlags, point);
+
+	if (m_RightClick)
+	{
+		m_RightClick = false;
+		Show_Mesh_Menu_At (point);
+	}
 }
 
 ////////////////////////////////////////////////////////////////////////////
@@ -2579,6 +2639,8 @@ CGraphicView::OnRButtonDown
 
     // Mouse button is down
     m_bRMouseDown = TRUE;
+    m_RightClick = !m_bMouseDown && !m_bMMouseDown && !(nFlags & MK_CONTROL);
+    m_ClickPoint = point;
     m_lastPoint = point;
 
     if (m_bMouseDown)
@@ -2612,6 +2674,7 @@ CGraphicView::OnMButtonDown
     SetCapture ();
     Clip_Cursor_To_View ();
     m_bMMouseDown = TRUE;
+    m_RightClick = false;
     m_lastPoint = point;
     m_mButtonDownPoint = point;
     m_AltOnMDown = (::GetKeyState (VK_MENU) & 0x8000) != 0;

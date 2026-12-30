@@ -174,6 +174,9 @@ protected:
 
 		// The names of the meshes picked with Ctrl or Shift, when they belong to the object on display
 		std::vector<std::string>	Get_Picked_Mesh_Names () const;
+
+		// The menu of a mesh right-clicked in the viewport, which must be selected already
+		void					Show_Mesh_Menu (LPCTSTR name, CPoint screen_point);
 		HTREEITEM			FindChildItem (HTREEITEM hParentItem, RenderObjClass *prender_obj);
 		// Searches every asset root (Hierarchies, Meshes, LODs, etc.) for an item
 		// whose AssetInfo name matches. Used by Reload-Assets restore in MainFrm.cpp.

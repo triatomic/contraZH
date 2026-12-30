@@ -2113,6 +2113,51 @@ CDataTreeView::OnShowOnlyMesh ()
 
 ////////////////////////////////////////////////////////////////////////////
 //
+//  Show_Mesh_Menu
+//
+void
+CDataTreeView::Show_Mesh_Menu (LPCTSTR name, CPoint screen_point)
+{
+	// The filter can leave the mesh without a row, which the last two commands need
+	HTREEITEM hitem = GetTreeCtrl ().GetSelectedItem ();
+	if (!Is_Mesh_Sub_Object (hitem) || GetTreeCtrl ().GetItemText (hitem).CompareNoCase (name) != 0)
+	{
+		hitem = nullptr;
+	}
+
+	CString copy_text;
+	copy_text.Format ("Copy \"%s\"", name);
+	copy_text.Replace ("&", "&&");
+	const UINT row_flags = (hitem != nullptr) ? MF_STRING : (MF_STRING | MF_GRAYED);
+
+	CMenu menu;
+	menu.CreatePopupMenu ();
+	menu.AppendMenu (MF_STRING, IDM_COPY_MESH_NAME, copy_text + "\tCtrl+C");
+	menu.AppendMenu (MF_SEPARATOR);
+	menu.AppendMenu (row_flags, IDM_MATVIEWER_FROM_TREE, "Open in Material Viewer");
+	menu.AppendMenu (row_flags, IDM_SHOW_ONLY_MESH, (hitem != nullptr && m_hSoloItem == hitem) ? "Show All Meshes" : "Show Only This Mesh");
+
+	const UINT command = menu.TrackPopupMenu (TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_RIGHTBUTTON, screen_point.x, screen_point.y, this);
+	switch (command)
+	{
+		case IDM_COPY_MESH_NAME:
+			::AfxGetMainWnd ()->SendMessage (WM_COMMAND, IDM_COPY_MESH_NAME);
+			break;
+
+		case IDM_MATVIEWER_FROM_TREE:
+			m_hRightClickItem = hitem;
+			OnOpenInMaterialViewer ();
+			break;
+
+		case IDM_SHOW_ONLY_MESH:
+			Show_Only_Mesh (hitem);
+			break;
+	}
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
 //  Display_Asset
 //
 void
