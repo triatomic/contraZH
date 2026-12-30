@@ -450,6 +450,9 @@ CDataTreeView::Select_Animation (LPCTSTR name)
 bool
 CDataTreeView::Select_Part (LPCTSTR name)
 {
+	// The part can be the selected row already, which reports no change
+	m_selectedMeshItems.Delete_All ();
+
 	CTreeCtrl &tree = GetTreeCtrl ();
 	HTREEITEM hselected = tree.GetSelectedItem ();
 	HTREEITEM hobject = (hselected != nullptr) ? Get_Owner_Object (hselected) : nullptr;
@@ -480,6 +483,25 @@ CDataTreeView::Select_Part (LPCTSTR name)
 		}
 	}
 	return false;
+}
+
+
+////////////////////////////////////////////////////////////////////////////
+//
+//  Get_Picked_Mesh_Names
+//
+std::vector<std::string>
+CDataTreeView::Get_Picked_Mesh_Names () const
+{
+	std::vector<std::string> names;
+	for (int index = 0; index < m_selectedMeshItems.Count (); index ++)
+	{
+		if (Is_Owner_Shown (m_selectedMeshItems[index]))
+		{
+			names.push_back ((LPCTSTR)GetTreeCtrl ().GetItemText (m_selectedMeshItems[index]));
+		}
+	}
+	return names;
 }
 
 
@@ -2443,7 +2465,7 @@ CDataTreeView::OnLButtonDown (UINT nFlags, CPoint point)
 						inRange = !inRange;
 					if (inRange || isEndpoint)
 						range.Add (hSib);
-					if (isEndpoint && !inRange)
+					if (isEndpoint && (!inRange || hItem == m_hLastMultiSelectAnchor))
 						break;
 				}
 
@@ -2459,6 +2481,15 @@ CDataTreeView::OnLButtonDown (UINT nFlags, CPoint point)
 		if ((uFlags & TVHT_ONITEM) && (nFlags & MK_CONTROL)) {
 			// Ctrl+click on the item label: add/remove from multi-select set.
 			DynamicVectorClass<HTREEITEM> selected = m_selectedMeshItems;
+
+			// The mesh selected before the first Ctrl+click is part of the set
+			CW3DViewDoc *pdoc = (CW3DViewDoc *)GetDocument ();
+			HTREEITEM hcurrent = GetTreeCtrl ().GetSelectedItem ();
+			if (selected.Count () == 0 && hcurrent != hItem && Is_Mesh_Sub_Object (hcurrent) &&
+				 Get_Owner_Object (hcurrent) == Get_Owner_Object (hItem) && pdoc != nullptr && pdoc->GetSelectedItemType () == TypeMesh) {
+				selected.Add (hcurrent);
+			}
+
 			bool found = false;
 			for (int i = 0; i < selected.Count (); ++i) {
 				if (selected[i] == hItem) {
@@ -2471,7 +2502,7 @@ CDataTreeView::OnLButtonDown (UINT nFlags, CPoint point)
 				selected.Add (hItem);
 
 			// Selecting the row clears the set and the anchor, so both go back afterwards
-			GetTreeCtrl ().SelectItem (hItem);
+			GetTreeCtrl ().SelectItem ((found && selected.Count () > 0) ? selected[selected.Count () - 1] : hItem);
 			m_selectedMeshItems = selected;
 			m_hLastMultiSelectAnchor = hItem;
 			return;

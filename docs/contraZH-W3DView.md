@@ -81,6 +81,7 @@ A click on a mesh of a model with a skeleton selects its row in the asset tree a
 outline around it. A drag still turns the camera.
 
 * The outline is fainter where another mesh covers the selected one, and it also shows for a mesh selected in the tree.
+* Ctrl+click in the tree adds a mesh or takes it away, and Shift+click picks a range. All of the picked meshes get the outline.
 * A click on nothing takes the outline away. The row in the tree stays selected, and a click on it brings the outline back.
 * Ctrl+C, or **Object > Copy Mesh Name**, copies the name of the selected mesh or bone. A model that is a single mesh needs no selection. **Camera > Copy Screen Size To Clipboard** has no shortcut.
 * After a click in the viewport, the Up and Down keys still go to the previous and next object. With the focus in the tree they go from row to row.
@@ -97,7 +98,7 @@ hidden mesh keeps its box.
 The `7` key shows the counts at the top left of the view, in the main window and the Material Viewer.
 The status bar shows the same number, and a click on it switches between polys, vertices and triangles.
 
-* With a mesh selected, the counts are those of that mesh, and the panel adds its name and the totals of the model.
+* With a mesh selected, the counts are those of that mesh, and the panel adds its name and the totals of the model. With several picked, it shows their sum.
 * A poly counts once, however many passes draw it.
 * The totals leave out hidden meshes, collision boxes and the levels of detail that are not on display.
 

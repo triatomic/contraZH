@@ -51,6 +51,9 @@ namespace BoneView
 	// run on a short name.
 	const char *Get_Part_Name(const char *full_name);
 
+	// Whether name is one of the names, ignoring case
+	bool Is_Named(const char *name, const std::vector<std::string> &names);
+
 	// The pivot called name, or -1. Names in this file carry no "OBJECT." prefix.
 	int Find_Pivot(RenderObjClass *obj, const char *name);
 

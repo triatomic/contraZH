@@ -51,6 +51,9 @@ void End_Overlay(IDirect3DDevice8 *dev, OverlayStates &saved);
 // Vertex colour alone, or vertex colour with the texture's alpha as coverage
 void Set_Overlay_Texture(IDirect3DDevice8 *dev, IDirect3DTexture8 *texture);
 
+// Colour channels run from 0 to 255 and are clamped, alpha runs from 0 to 1
+DWORD Pack_Color(const Vector3 &color, float alpha = 1.0F);
+
 // Made per frame, so nothing has to survive a device reset. The caller releases it.
 IDirect3DTexture8 *Create_Overlay_Texture(IDirect3DDevice8 *dev, int width, int height, const DWORD *pixels);
 

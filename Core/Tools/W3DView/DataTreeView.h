@@ -27,6 +27,7 @@
 #include "WWLib/hashtemplate.h"
 #include "WWLib/wwstring.h"
 #include <map>
+#include <string>
 #include <vector>
 
 // Forward declarations
@@ -170,6 +171,9 @@ protected:
 		bool					Select_Animation (LPCTSTR name);
 		// Selects the row of a bone or a mesh of the displayed object. False when no row shows it.
 		bool					Select_Part (LPCTSTR name);
+
+		// The names of the meshes picked with Ctrl or Shift, when they belong to the object on display
+		std::vector<std::string>	Get_Picked_Mesh_Names () const;
 		HTREEITEM			FindChildItem (HTREEITEM hParentItem, RenderObjClass *prender_obj);
 		// Searches every asset root (Hierarchies, Meshes, LODs, etc.) for an item
 		// whose AssetInfo name matches. Used by Reload-Assets restore in MainFrm.cpp.

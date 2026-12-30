@@ -337,7 +337,15 @@ static std::vector<std::string> Get_Selected_Meshes (CW3DViewDoc *doc)
 	std::vector<std::string> names;
 	if (doc->GetSelectedItemType () == TypeMesh)
 	{
-		names.push_back ((const char *)doc->GetSelectedItemName ());
+		CDataTreeView *tree = doc->GetDataTreeView ();
+		if (tree != nullptr)
+		{
+			names = tree->Get_Picked_Mesh_Names ();
+		}
+		if (names.empty ())
+		{
+			names.push_back ((const char *)doc->GetSelectedItemName ());
+		}
 	}
 	return names;
 }

@@ -135,30 +135,10 @@ void Make_Frame(const Vector3 &x, const Vector3 &hint, Vector3 &y, Vector3 &z)
 	Vector3::Cross_Product(x, y, &z);
 }
 
-DWORD Pack(const Vector3 &color, float alpha = 1.0F)
-{
-	const int r = (int)min(max(color.X, 0.0F), 255.0F);
-	const int g = (int)min(max(color.Y, 0.0F), 255.0F);
-	const int b = (int)min(max(color.Z, 0.0F), 255.0F);
-	return D3DCOLOR_ARGB((int)(alpha * 255.0F + 0.5F), r, g, b);
-}
-
 
 //
 // Meshes
 //
-
-bool Is_Named(const MeshPart &part, const std::vector<std::string> &names)
-{
-	for (size_t i = 0; i < names.size(); i++)
-	{
-		if (::lstrcmpiA(part.name, names[i].c_str()) == 0)
-		{
-			return true;
-		}
-	}
-	return false;
-}
 
 // Headlight cones and muzzle flashes are effects, which would only cover what is behind them
 bool Is_Effect_Mesh(MeshClass *mesh, MeshModelClass *model)
@@ -499,7 +479,7 @@ private:
 	{
 		const float light = max(Vector3::Dot_Product(normal, m_Key), 0.0F);
 		const float shine = 60.0F * powf(light, 24.0F);
-		return Pack(color * (0.42F + 0.72F * light) + Vector3(shine, shine, shine));
+		return Pack_Color(color * (0.42F + 0.72F * light) + Vector3(shine, shine, shine));
 	}
 
 	void Add_Triangle(const Vector3 &a, const Vector3 &b, const Vector3 &c, const Vector3 &outward, const Vector3 &color, bool outline)
@@ -508,7 +488,7 @@ private:
 		{
 			return;
 		}
-		const DWORD packed = outline ? Pack(color * 0.22F) : Shade(color, outward);
+		const DWORD packed = outline ? Pack_Color(color * 0.22F) : Shade(color, outward);
 		const SolidVertex vertices[3] = { { a, packed }, { b, packed }, { c, packed } };
 		m_Vertices.insert(m_Vertices.end(), vertices, vertices + 3);
 	}
@@ -572,7 +552,7 @@ private:
 			}
 		}
 
-		const DWORD dark = Pack(color * 0.22F);
+		const DWORD dark = Pack_Color(color * 0.22F);
 		for (int stack = 0; stack < STACKS; stack++)
 		{
 			for (int slice = 0; slice < SLICES; slice++)
@@ -749,18 +729,18 @@ void Fill_Texture(BoneView::Look look, std::vector<DWORD> &pixels)
 			{
 				alpha = 0.06F + 0.55F * powf(1.0F - facing, 2.6F);
 			}
-			pixels[y * TEXTURE_SIZE + x] = Pack(shade, alpha);
+			pixels[y * TEXTURE_SIZE + x] = Pack_Color(shade, alpha);
 		}
 	}
 }
 
 void Color_Mesh(std::vector<MeshPart> &parts, const Vector3 &color, float alpha, int selected, const std::vector<std::string> &selected_meshes, float selected_alpha)
 {
-	const DWORD normal = Pack(color, alpha);
-	const DWORD highlight = Pack(COLOR_SELECTED_MESH, selected_alpha);
+	const DWORD normal = Pack_Color(color, alpha);
+	const DWORD highlight = Pack_Color(COLOR_SELECTED_MESH, selected_alpha);
 	for (size_t p = 0; p < parts.size(); p++)
 	{
-		const bool whole_mesh = Is_Named(parts[p], selected_meshes);
+		const bool whole_mesh = BoneView::Is_Named(parts[p].name, selected_meshes);
 		for (size_t i = 0; i < parts[p].vertices.size(); i++)
 		{
 			MeshVertex &vertex = parts[p].vertices[i];
@@ -953,7 +933,7 @@ void Add_Contour(const MeshPart &part, const CameraClass &camera, float width, s
 	}
 	std::sort(edges.begin(), edges.end());
 
-	const DWORD color = Pack(COLOR_SELECTED_MESH);
+	const DWORD color = Pack_Color(COLOR_SELECTED_MESH);
 	for (size_t first = 0; first < edges.size(); )
 	{
 		size_t last = first;
@@ -1015,6 +995,19 @@ const char *BoneView::Get_Part_Name(const char *full_name)
 }
 
 
+bool BoneView::Is_Named(const char *name, const std::vector<std::string> &names)
+{
+	for (size_t i = 0; i < names.size(); i++)
+	{
+		if (::lstrcmpiA(name, names[i].c_str()) == 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+
 int BoneView::Find_Pivot(RenderObjClass *obj, const char *name)
 {
 	if (!Can_Show(obj) || name == nullptr || name[0] == '\0')
@@ -1047,7 +1040,7 @@ void BoneView::Render(RenderObjClass *obj, const CameraClass &camera, int view_h
 	Build_Layout(obj, layout, &parts, &camera);
 	for (size_t p = parts.size(); p-- > 0; )
 	{
-		if (parts[p].is_effect && !Is_Named(parts[p], selected_meshes))
+		if (parts[p].is_effect && !BoneView::Is_Named(parts[p].name, selected_meshes))
 		{
 			parts.erase(parts.begin() + p);
 		}
@@ -1223,7 +1216,7 @@ void BoneView::Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camer
 	std::vector<SolidVertex> lines;
 	for (size_t p = 0; p < parts.size(); p++)
 	{
-		if (Is_Named(parts[p], names))
+		if (Is_Named(parts[p].name, names))
 		{
 			Add_Contour(parts[p], camera, width, lines);
 		}
@@ -1242,7 +1235,7 @@ void BoneView::Render_Mesh_Outline(RenderObjClass *obj, const CameraClass &camer
 	Renderer::Set_Render_State_Raw(D3DRS_ZENABLE, D3DZB_TRUE);
 	Draw_Triangles(dev, lines);
 
-	const DWORD covered = Pack(COLOR_SELECTED_MESH, 0.3F);
+	const DWORD covered = Pack_Color(COLOR_SELECTED_MESH, 0.3F);
 	for (size_t i = 0; i < lines.size(); i++)
 	{
 		lines[i].color = covered;

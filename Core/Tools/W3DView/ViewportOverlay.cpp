@@ -47,7 +47,7 @@ const int CUBE_PICTURE = 128;
 const float CUBE_ROUND = 0.16F;
 
 // Samples per pixel along each axis
-const int CUBE_SAMPLES = 3;
+const int CUBE_SAMPLES = 2;
 const float CUBE_OPACITY = 0.92F;
 
 // Face coordinate where the edge and corner regions begin
@@ -358,6 +358,14 @@ bool Rasterize_Text(int width, int height, const std::vector<TextItem> &items, i
 
 }	// namespace
 
+DWORD Pack_Color(const Vector3 &color, float alpha)
+{
+	const int r = (int)min(max(color.X + 0.5F, 0.0F), 255.0F);
+	const int g = (int)min(max(color.Y + 0.5F, 0.0F), 255.0F);
+	const int b = (int)min(max(color.Z + 0.5F, 0.0F), 255.0F);
+	return D3DCOLOR_ARGB((int)(alpha * 255.0F + 0.5F), r, g, b);
+}
+
 IDirect3DTexture8 *Create_Overlay_Texture(IDirect3DDevice8 *dev, int width, int height, const DWORD *pixels)
 {
 	IDirect3DTexture8 *texture = nullptr;
@@ -396,14 +404,6 @@ void Set_Vertex(OverlayVertex &vertex, float x, float y, DWORD color, float u, f
 	vertex.color = color;
 	vertex.u = u;
 	vertex.v = v;
-}
-
-DWORD Pack_Color(const Vector3 &color, float alpha)
-{
-	const int r = (int)min(max(color.X + 0.5F, 0.0F), 255.0F);
-	const int g = (int)min(max(color.Y + 0.5F, 0.0F), 255.0F);
-	const int b = (int)min(max(color.Z + 0.5F, 0.0F), 255.0F);
-	return D3DCOLOR_ARGB((int)(alpha * 255.0F + 0.5F), r, g, b);
 }
 
 // Blends a picture over the viewport, one texel per pixel
@@ -876,16 +876,13 @@ int Add_Named_Counts(RenderObjClass *obj, const std::vector<std::string> &names,
 	if (obj->Class_ID() == RenderObjClass::CLASSID_MESH)
 	{
 		const char *part_name = BoneView::Get_Part_Name(obj->Get_Name());
-		for (size_t i = 0; i < names.size(); i++)
+		if (!BoneView::Is_Named(part_name, names))
 		{
-			if (::lstrcmpiA(part_name, names[i].c_str()) == 0)
-			{
-				Add_Counts(obj, counts);
-				found = part_name;
-				return 1;
-			}
+			return 0;
 		}
-		return 0;
+		Add_Counts(obj, counts);
+		found = part_name;
+		return 1;
 	}
 
 	int total = 0;
