@@ -2115,7 +2115,13 @@ Real Drawable::calcVehicleTurnRoll(const Locomotor *locomotor, const Object *obj
 		return 0.0f;
 	}
 
+#if defined(GENONLINE)
+	const UnsignedInt frame = TheGameLogic->getFrameLegacy();
+	const Real samplesPerSecond = BaseFps;
+#else
 	const UnsignedInt frame = TheGameLogic->getFrame();
+	const Real samplesPerSecond = LOGICFRAMES_PER_SECONDS_REAL;
+#endif
 	if (m_locoInfo->m_turnRollFrame == frame)
 	{
 		return m_locoInfo->m_turnRoll;
@@ -2128,13 +2134,13 @@ Real Drawable::calcVehicleTurnRoll(const Locomotor *locomotor, const Object *obj
 		const Real headingDelta = WWMath::Normalize_Angle(heading - m_locoInfo->m_turnRollHeading);
 		const Real forwardSpeed = dir->x * velocity->x + dir->y * velocity->y;
 		// The drawable applies the inverse roll about its forward axis.
-		const Real roll = -factor * forwardSpeed * headingDelta * (LOGICFRAMES_PER_SECOND * LOGICFRAMES_PER_SECOND);
+		const Real roll = -factor * forwardSpeed * headingDelta * (LOGICFRAMES_PER_SECONDS_REAL * samplesPerSecond);
 		target = WWMath::Clamp(roll, -limit, limit);
 	}
 
 	m_locoInfo->m_turnRollHeading = heading;
 	m_locoInfo->m_turnRollFrame = frame;
-	m_locoInfo->m_turnRoll += (target - m_locoInfo->m_turnRoll) * (8.0f * SECONDS_PER_LOGICFRAME_REAL);
+	m_locoInfo->m_turnRoll += (target - m_locoInfo->m_turnRoll) * (8.0f / samplesPerSecond);
 	if (target == 0.0f && fabs(m_locoInfo->m_turnRoll) < 0.00001f)
 	{
 		m_locoInfo->m_turnRoll = 0.0f;
