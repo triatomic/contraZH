@@ -1941,8 +1941,13 @@ void W3DRadar::buildLayoutTerrain( TerrainLogic *terrain )
 		}
 	}
 
+	// only a color the map.ini changed replaces the layout's own water
+	const RGBColor &mapWater = TheWaterTransparency->m_radarColor;
+	const RGBColor &defaultWater = TheWaterTransparency.getNonOverloadedPointer()->m_radarColor;
+	const Bool isCustomWater = mapWater.getAsInt() != defaultWater.getAsInt();
+
 	std::vector<RGBColor> colors;
-	paintRadarTerrain( samples, m_layout, colors );
+	paintRadarTerrain( samples, m_layout, isCustomWater ? &mapWater : nullptr, colors );
 
 	SurfaceClass *surface = m_terrainTexture->Get_Surface_Level();
 	DEBUG_ASSERTCRASH( surface, ("W3DRadar: Can't get surface for terrain texture") );

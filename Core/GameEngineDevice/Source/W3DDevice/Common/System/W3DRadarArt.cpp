@@ -616,9 +616,16 @@ Int getRadarTerrainScale( RadarLayout layout )
 	return layout == RadarLayout_Tactical ? 2 : 1;
 }
 
-void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, std::vector<RGBColor> &out )
+void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, const RGBColor *waterColor, std::vector<RGBColor> &out )
 {
-	const Palette &palette = getPalette( layout );
+	Palette palette = getPalette( layout );
+	const Bool isCustomWater = waterColor != nullptr && layout != RadarLayout_Tactical;
+	if( isCustomWater )
+	{
+		palette.shallow = *waterColor;
+		palette.deep = scale( *waterColor, 0.6f );
+		palette.foamAmount = 0.0f;
+	}
 	const Int width = samples.width;
 	const Int height = samples.height;
 	const size_t count = samples.color.size();
@@ -698,7 +705,12 @@ void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, 
 			color = reliefGround( ground, i, treeCover, road, palette );
 		}
 
-		const RGBColor water = mix( palette.shallow, palette.deep, smoothStep( 0.5f, 1.0f, ground.waterWide[ i ] ) );
+		RGBColor water = mix( palette.shallow, palette.deep, smoothStep( 0.5f, 1.0f, ground.waterWide[ i ] ) );
+		if( isCustomWater )
+		{
+			// a dark outline keeps water visible on ground of the same color
+			water = mix( makeColor( 0.0f, 0.0f, 0.0f ), water, 0.40f + 0.60f * smoothStep( 0.80f, 0.98f, ground.waterEdge[ i ] ) );
+		}
 		color = mix( color, water, smoothStep( 0.35f, 0.65f, ground.water[ i ] ) );
 		const Real rim = saturate( 1.0f - fabsf( ground.waterEdge[ i ] - 0.5f ) / 0.30f );
 		color = mix( color, palette.foam, rim * palette.foamAmount );

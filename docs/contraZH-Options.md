@@ -132,7 +132,8 @@ waterline, flat ground in three tones (olive, tan for desert sand, grey for rock
 `NewRadar` radar, also the Radar look dropdown, which applies on Accept without a restart. `Relief`
 (Terrain in the menu) lights the hills over the flat ground tones, `RealGround` (Satellite in the
 menu) uses the map's own ground colors, and `Tactical` is dark ground with outlined cliffs and
-bright coastlines. All three draw roads, round units,
+bright coastlines. A `RadarWaterColor` in a map's `map.ini` that differs from `Water.ini` colors
+the water in every look but `Tactical`. All three draw roads, round units,
 square structures, a diamond on supplies, a triangle on tech buildings, a star on your heroes and
 rings on radar events.)
 * `Resolution = <width> <height>` - (Missing: the primary desktop's current resolution, or 800 x 600 when

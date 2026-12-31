@@ -52,7 +52,8 @@ Bool isSandTerrainColor( const RGBColor *color );	///< does this sample read as 
 /// Texels the painted terrain has per radar cell along each axis
 Int getRadarTerrainScale( RadarLayout layout );
 
-void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, std::vector<RGBColor> &out );
+/// A non-null waterColor replaces the layout's own water colors, except in Tactical.
+void paintRadarTerrain( const RadarTerrainSamples &samples, RadarLayout layout, const RGBColor *waterColor, std::vector<RGBColor> &out );
 
 enum
 {
