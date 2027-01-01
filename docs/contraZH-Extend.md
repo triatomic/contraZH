@@ -59,10 +59,12 @@ End
 ```
 
 Notes:
-* A `DEFAULT` line resets that value for every damage type, wiping the inherited ones. List it
-first, then the types that differ from it. It does not reset inherited entries for a
-[single status](#fx-per-status), and neither does a `STATUS` line. To change one of those, repeat
-its `STATUS_<Status>` line in the child, for example with `None` to silence it.
+* In `DamageFX`, list `DEFAULT` first because it sets that field for every damage type.
+* In `DamageFXExtend`, `DEFAULT` changes only the values that still use the default. Each
+  field and veterancy level keeps its own overrides. For example, `MajorFX = DEFAULT FX_StructureDamagedNoShake`
+  preserves an inherited `MajorFX = STATUS None`. To replace it, set `MajorFX = STATUS` explicitly.
+* To change an inherited entry for a [single status](#fx-per-status), repeat its
+  `STATUS_<Status>` line in the child.
 * A missing parent is an INI error.
 
 ### FX per status
