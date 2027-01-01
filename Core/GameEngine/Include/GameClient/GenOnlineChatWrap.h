@@ -21,6 +21,8 @@ typedef std::function<Int(const UnicodeString &)> GenOnlineMeasureText;
 // The sentence builder draws glyphs left to right in stored order, so text with right-to-left letters gets its Arabic
 // letters joined, is broken at spaces into lines no wider than maxWidth and has each line put in display order.
 // A maxWidth of 0 keeps one line. Without ICU the text keeps its stored order. Other text comes back unchanged.
+UnicodeString GenOnlineBreakLongWords(const UnicodeString &text, Int maxWidth, const GenOnlineMeasureText &measure);
+
 UnicodeString GenOnlineLayoutRtlText(const UnicodeString &text, Int maxWidth, const GenOnlineMeasureText &measure);
 // True when the first strong letter of text is right-to-left, so the text reads from the right.
 Bool GenOnlineIsRtlParagraph(const UnicodeString &text);

@@ -1864,10 +1864,12 @@ void ControlBar::update()
 	{
 #if defined(GENONLINE)
 		// GenOnline @bugfix arcticdolphin 19/12/2026 The update runs every drawn frame, so the observer panel refreshes once per matching logic frame.
-		static UnsignedInt lastObserverInfoFrame = ~0u;
-		if((TheGameLogic->getFrame() % (LOGICFRAMES_PER_SECOND/2)) == 0 && TheGameLogic->getFrame() != lastObserverInfoFrame)
+		// A drawn frame can skip logic frames, so the refresh follows the step and not an exact frame number.
+		static UnsignedInt lastObserverInfoStep = ~0u;
+		const UnsignedInt observerInfoStep = TheGameLogic->getFrame() / (LOGICFRAMES_PER_SECOND/2);
+		if(observerInfoStep != lastObserverInfoStep)
 		{
-			lastObserverInfoFrame = TheGameLogic->getFrame();
+			lastObserverInfoStep = observerInfoStep;
 #else
 		if((TheGameLogic->getFrame() % (LOGICFRAMES_PER_SECOND/2)) == 0)
 #endif

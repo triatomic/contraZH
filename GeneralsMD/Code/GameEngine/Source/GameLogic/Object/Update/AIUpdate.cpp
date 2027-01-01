@@ -1940,8 +1940,42 @@ static Bool isManualReverseForCollision(const Object *object)
 }
 
 //-------------------------------------------------------------------------------------------------
+// A strafing hovercraft drives straight at the steering point of its path while the hull still turns.
+static Bool getStrafeGoal(const Object *object, Coord3D *goal)
+{
+	const AIUpdateInterface *ai = object->getAIUpdateInterface();
+	const Locomotor *locomotor = ai ? ai->getCurLocomotor() : nullptr;
+	const Path *path = ai ? ai->getPath() : nullptr;
+	if (!locomotor || !locomotor->getHoverStrafe() || !path)
+	{
+		return FALSE;
+	}
+
+	// The point is zero until the unit first steers along the path.
+	path->peekCachedPointOnPath(*goal);
+	if (goal->x == 0.0f && goal->y == 0.0f)
+	{
+		return FALSE;
+	}
+
+	const Coord3D *pos = object->getPosition();
+	return goal->x != pos->x || goal->y != pos->y;
+}
+
+//-------------------------------------------------------------------------------------------------
+// The direction a unit travels, which is not where it faces when it reverses or strafes.
 static Coord3D getCollisionDirection(const Object *object)
 {
+	Coord3D goal;
+	if (getStrafeGoal(object, &goal))
+	{
+		goal.x -= object->getPosition()->x;
+		goal.y -= object->getPosition()->y;
+		goal.z = 0.0f;
+		goal.normalize();
+		return goal;
+	}
+
 	Coord3D direction = *object->getUnitDirectionVector2D();
 	if (isManualReverseForCollision(object))
 	{
@@ -1949,6 +1983,23 @@ static Coord3D getCollisionDirection(const Object *object)
 		direction.y = -direction.y;
 	}
 	return direction;
+}
+
+//-------------------------------------------------------------------------------------------------
+// The angle from the direction a unit travels to a position.
+static Real getCollisionAngle(const Object *object, const Coord3D *pos)
+{
+	const Real angle = ThePartitionManager->getRelativeAngle2D( object, pos );
+	Coord3D goal;
+	if (getStrafeGoal(object, &goal))
+	{
+		return stdAngleDiff(angle, ThePartitionManager->getRelativeAngle2D( object, &goal ));
+	}
+	if (isManualReverseForCollision(object))
+	{
+		return stdAngleDiff(angle, PI);
+	}
+	return angle;
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2121,16 +2172,8 @@ Bool AIUpdateInterface::blockedBy(Object *other)
 		}
 	}
 
-	Real collisionAngle = ThePartitionManager->getRelativeAngle2D( obj, &otherPos );
-	Real otherAngle = ThePartitionManager->getRelativeAngle2D( other, &pos );
-	if (isManualReverseForCollision(obj))
-	{
-		collisionAngle = stdAngleDiff(collisionAngle, PI);
-	}
-	if (isManualReverseForCollision(other))
-	{
-		otherAngle = stdAngleDiff(otherAngle, PI);
-	}
+	Real collisionAngle = getCollisionAngle( obj, &otherPos );
+	Real otherAngle = getCollisionAngle( other, &pos );
 	//DEBUG_LOG(("Collision angle %.2f, %.2f, %s, %x %s", collisionAngle*180/PI, otherAngle*180/PI, obj->getTemplate()->getName().str(), obj, other->getTemplate()->getName().str()));
 	Real angleLimit = PI/4; // 45 degrees.
 	if (collisionAngle>PI/2 || collisionAngle<-PI/2) {
@@ -2176,17 +2219,18 @@ Bool AIUpdateInterface::needToRotate()
 	if (this->getCurLocomotor() && this->getCurLocomotor()->getWanderWidthFactor()>0.0f)
 		return FALSE; // wanderers don't need to rotate.
 
+	if (getCurLocomotor() && getCurLocomotor()->getHoverStrafe())
+	{
+		return FALSE; // strafing units move in any direction.
+	}
+
 	Real deltaAngle = 0;
 	if (getPath())
 	{
 		ClosestPointOnPathInfo info;
 		CRCDEBUG_LOG(("AIUpdateInterface::needToRotate() - calling computePointOnPath() for object %d", getObject()->getID()));
 		getPath()->computePointOnPath(getObject(), m_locomotorSet, *getObject()->getPosition(), info);
-		deltaAngle = ThePartitionManager->getRelativeAngle2D( getObject(), &info.posOnPath );
-		if (isManualReverseForCollision(getObject()))
-		{
-			deltaAngle = stdAngleDiff(deltaAngle, PI);
-		}
+		deltaAngle = getCollisionAngle( getObject(), &info.posOnPath );
 	}
 
 	if (WWMath::Fabs(deltaAngle)>PI/30)
@@ -2238,6 +2282,19 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 	if (selfMoving)
 	{
 		Bool blocked = blockedBy(other);
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 30/12/2026 A unit that squeezes past a crossing unit keeps going for a second, because its blocked time restarts as soon as it is free.
+		if (!blocked && getNumFramesBlocked() > LOGICFRAMES_PER_SECOND)
+		{
+			const Coord3D ourDir = getCollisionDirection(getObject());
+			const Coord3D theirDir = getCollisionDirection(other);
+			const Bool isAhead = WWMath::Fabs(getCollisionAngle(getObject(), other->getPosition())) <= PI/4;	// a unit alongside blocks nothing
+			if (isAhead && ourDir.x*theirDir.x + ourDir.y*theirDir.y <= 0.0f)
+			{
+				setIgnoreCollisionTime(LOGICFRAMES_PER_SECOND);
+			}
+		}
+#endif
 		if (blocked)
 		{
 			if (m_blockedFrames == 0)
@@ -3268,7 +3325,14 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 			}
 		}
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 29/12/2026 A unit that stands still behind another unit keeps its blocked time, so it can squeeze past or find a new path.
+		const PhysicsBehavior *physics = getObject()->getPhysics();
+		const Bool isStanding = physics != nullptr && physics->getVelocityMagnitude() * LOGICFRAMES_PER_SECOND < 3.0f;
+		if (!blocked && !isStanding && m_blockedFrames>1)
+#else
 		if (!blocked && m_blockedFrames>1)
+#endif
 		{
 			m_blockedFrames = 1;
 		}

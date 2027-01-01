@@ -107,6 +107,16 @@ Stacked on `genonline-sync/v2026.12.6`, so the next re-sync counts them as taken
 - `e861f7b7a2` accepts replays of releases with the same logic generation. The service had no `replay_generations` route on 2026-12-24, and a replay matches only when the table lists the checksums of both builds.
 - `b38ca7fd10` with its base `d941bc3bae`, skipped before as a macOS commit. The 64-bit client sends the SHA-256 of its exe to `release_build` before it registers a session, and takes the release's exe checksum only when the service knows that hash. The x86 client sends nothing.
 
+Eight more on 2026-12-31. GenOnline's main carries the release branch again as squashed commits (#262 to #269), so four of them only add their last lines here.
+
+- `8d451c64fb`: a unit that stands still behind another keeps its blocked time, and a unit that squeezes past a crossing unit ignores collisions for a second. It sits beside the fork's `colhold` and exit pass rules in `AIUpdate.cpp`, and takes `getCollisionDirection` for the crossing test, because the fork's units can reverse. Only a unit ahead starts the pass, so traffic alongside no longer lets a unit drive into the one it waits behind.
+- `4346647b1b` and `fa68e32bd4` compare the score screen and Block button labels without case, because buttons store them in capitals.
+- `6973df93fd` walks the 64-bit stack for the throw site. Its ARM64 branch is left out.
+- `8a15f94981`: the half step keeps the size of its burst and emits nothing before the first visibility check. The observer panel and the radar overlay refresh by step, so a skipped logic frame does not skip a refresh.
+- `d3b947210a`: the translated chat icon follows the last line of a wrapped message.
+- `79bc5f05ff`: each new present result other than `S_OK` goes to the fork's render log through `RENDER_LOG`, because `DX8Wrapper::GenOnline_Log` belongs to the D3D9Ex backend and the fork's render thread reports a result once. Its bottom-up ASLR part stays out.
+- `4dc2a64206`: nothing left to take, `GenOnlineAssetWarmer.cpp` already seeks with `_fseeki64`.
+
 ## Not taken from release/2026.12.6
 
 GenOnline's `release/2026.12.6` at `6b27198c02` (untagged; `v2026.12.6-rc.1` is the newest tag) is v2026.12.5 plus 145 commits. 111 are on the stack. Left out: the bottom-up ASLR commit `f546adf5b7` (user's call), 8 bgfx, 17 web build, 3 CI and 5 macOS plugin platform commits. One of those five, `d941bc3bae`, was picked later. `build/genonline-port/2026.12.6/REPORT.md` lists every commit and how each conflict was resolved.

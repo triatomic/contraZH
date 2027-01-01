@@ -287,9 +287,17 @@ UnicodeString GenOnlineBreakLongWords(GameWindow *list, const UnicodeString &tex
 
 	DisplayString *measure = TheDisplayStringManager->newDisplayString();
 	measure->setFont(list->winGetFont());
+	const UnicodeString result = GenOnlineBreakLongWords(text, limit, [measure](const UnicodeString &piece) { return textWidth(measure, piece); });
+	TheDisplayStringManager->freeDisplayString(measure);
+	return result;
+}
+
+UnicodeString GenOnlineBreakLongWords(const UnicodeString &text, Int maxWidth, const GenOnlineMeasureText &measure)
+{
 	UnicodeString result;
 	UnicodeString piece;
 	const Int length = text.getLength();
+	const Int markStart = GenOnlineHasTranslatedLineMark(text) ? length - GenOnlineTranslatedLineMark().getLength() : -1;
 	Int i = 0;
 	while (i < length)
 	{
@@ -320,8 +328,22 @@ UnicodeString GenOnlineBreakLongWords(GameWindow *list, const UnicodeString &tex
 				j += span - 1;
 				continue;
 			}
+			// The mark of a translated line moves to the next line as a whole.
+			if (j == markStart)
+			{
+				UnicodeString marked = piece;
+				marked.concat(GenOnlineTranslatedLineMark());
+				if (!piece.isEmpty() && measure(marked) > maxWidth)
+				{
+					result.concat(piece);
+					result.concat(L' ');
+					marked = GenOnlineTranslatedLineMark();
+				}
+				piece = marked;
+				break;
+			}
 			piece.concat(text.getCharAt(j));
-			if (piece.getLength() > 1 && textWidth(measure, piece) > limit)
+			if (piece.getLength() > 1 && measure(piece) > maxWidth)
 			{
 				piece.removeLastChar();
 				result.concat(piece);
@@ -333,7 +355,6 @@ UnicodeString GenOnlineBreakLongWords(GameWindow *list, const UnicodeString &tex
 		result.concat(piece);
 		i = end;
 	}
-	TheDisplayStringManager->freeDisplayString(measure);
 	return result;
 }
 
@@ -612,12 +633,14 @@ void GenOnlineDrawChatListTranslatedIcons(GameWindow *list)
 		const Int rowHeight = data->listData[row].height + 1;
 		const Int rowTop = rowY;
 		rowY += rowHeight;
-		if (rowTop < top || rowTop + font->height > bottom || !GenOnlineHasTranslatedLineMark(GadgetListBoxGetText(list, row, 0)))
+		// The mark is at the end of the message, so the icon belongs to the last line of a wrapped row.
+		const Int lineTop = rowTop + std::max(0, data->listData[row].height - font->height);
+		if (lineTop < top || lineTop + font->height > bottom || !GenOnlineHasTranslatedLineMark(GadgetListBoxGetText(list, row, 0)))
 		{
 			continue;
 		}
 		// the kit glyph is white and takes the muted colour of the chat at part strength, so it reads as a hint
-		GenOnlineDrawChatTranslatedIcon(iconX, rowTop + (font->height - size) / 2, size, iconColor);
+		GenOnlineDrawChatTranslatedIcon(iconX, lineTop + (font->height - size) / 2, size, iconColor);
 	}
 }
 
