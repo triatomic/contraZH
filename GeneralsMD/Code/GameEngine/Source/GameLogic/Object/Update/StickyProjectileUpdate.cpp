@@ -143,6 +143,10 @@ Bool StickyProjectileUpdate::ignite( Object *victim )
 	}
 	m_firstShotFrame = TheGameLogic->getFrame() + d->m_initialDelay;
 	m_endFrame = m_firstShotFrame + lifetime;
+	if (victim && victim->isUndergroundTrain())
+	{
+		victim = nullptr;
+	}
 	m_victimID = victim ? victim->getID() : INVALID_ID;
 
 	// held stops physics from pulling the burn off its victim

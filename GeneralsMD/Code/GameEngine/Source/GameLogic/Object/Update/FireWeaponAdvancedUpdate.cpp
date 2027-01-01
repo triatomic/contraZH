@@ -137,6 +137,11 @@ public:
 		if (objOther->isKindOf(KINDOF_UNATTACKABLE))
 			return false;
 
+		if (objOther->isUndergroundTrain())
+		{
+			return false;
+		}
+
 		if (objOther->isAirborneTarget())
 			return false;
 

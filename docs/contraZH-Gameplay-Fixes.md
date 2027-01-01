@@ -3,6 +3,13 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Trains stop fighting underground
+
+Each locomotive and wagon stops firing and becomes untargetable while it runs below the terrain
+on a `Tunnel` segment. Weapon blasts above the tunnel cannot damage buried cars.
+Thermite and bombs already attached to a car can still damage it underground.
+Cars can fight again as they emerge. Trains on bridges can fire and be targeted normally.
+
 ## Clicks on a rebuilding GLA hole target the scaffold
 
 While a GLA hole rebuilds its structure, an order clicked on the hole goes to the scaffold
@@ -209,6 +216,14 @@ The target of an assist request can no longer be asked to assist against itself.
 
 This changes the simulation and can change older replay playback. Multiplayer clients need
 matching engine versions.
+
+## Disassembling parked jets skips crash effects
+
+`JetSlowDeathBehavior` now checks `DeathTypes` before playing ground crash effects or spawning
+wreckage. Air Force jets exclude `EXTRA_8`, so Disassemble skips the flames and hulk.
+Ordinary combat deaths still trigger both effects.
+
+This changes the simulation and can change older replay playback.
 
 ## Destroyed carrier aircraft fall to the ground
 

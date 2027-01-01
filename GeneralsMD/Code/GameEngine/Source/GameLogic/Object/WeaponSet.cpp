@@ -653,6 +653,11 @@ CanAttackResult WeaponSet::getAbleToAttackSpecificObject( AbleToAttackType attac
 			victim == source)
 		return ATTACKRESULT_NOT_POSSIBLE;
 
+	if (source->isUndergroundTrain() || victim->isUndergroundTrain())
+	{
+		return ATTACKRESULT_NOT_POSSIBLE;
+	}
+
 	Bool alliedForceAttack = isForcedAttack(attackType) &&
 		(source->getControllingPlayer() == victim->getControllingPlayer() ||
 		 source->getRelationship(victim) == ALLIES);
