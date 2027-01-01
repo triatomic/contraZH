@@ -2309,6 +2309,11 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 
 		for (; curVictim != nullptr; curVictim = iter ? iter->nextWithNumeric(&curVictimDistSqr) : nullptr)
 		{
+			if (curVictim->isUndergroundTrain())
+			{
+				continue;
+			}
+
 			Bool killSelf = false;
 			if (source != nullptr)
 			{

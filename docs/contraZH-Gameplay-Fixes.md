@@ -6,7 +6,8 @@ it changes the simulation (older replays no longer play back identically) or onl
 ## Trains stop fighting underground
 
 Each locomotive and wagon stops firing and becomes untargetable while it runs below the terrain
-on a `Tunnel` segment. Cars can fight again as they emerge. Trains on bridges can fire and be targeted normally.
+on a `Tunnel` segment. Weapon blasts above the tunnel cannot damage buried cars.
+Cars can fight again as they emerge. Trains on bridges can fire and be targeted normally.
 
 ## Clicks on a rebuilding GLA hole target the scaffold
 
