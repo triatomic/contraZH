@@ -344,6 +344,53 @@ void ControlBar::populateMultiSelect()
 
 	}
 
+#ifdef RTS_ZEROHOUR
+	const CommandButton *airGuard = nullptr;
+	Bool hasAirDefender = FALSE;
+	for (DrawableListCIt it = selectedDrawables->begin(); it != selectedDrawables->end(); ++it)
+	{
+		Object *object = (*it)->getObject();
+		if (!object || !object->canGuardAir() || !isSmartSelectionFocused(object))
+		{
+			continue;
+		}
+		hasAirDefender = TRUE;
+		const CommandSet *set = findCommandSet(object->getCommandSetString());
+		for (Int j = 0; set && j < MAX_COMMANDS_PER_SET; ++j)
+		{
+			const CommandButton *button = set->getCommandButton(j);
+			if (button && button->getCommandType() == GUI_COMMAND_GUARD_FLYING_UNITS_ONLY)
+			{
+				airGuard = button;
+			}
+		}
+	}
+	if (hasAirDefender && !airGuard)
+	{
+		airGuard = findCommandButton("Command_GuardFlyingUnitsOnly");
+	}
+	Bool airGuardPresent = FALSE;
+	for (Int j = 0; j < MAX_COMMANDS_PER_SET; ++j)
+	{
+		airGuardPresent = airGuardPresent || (m_commonCommands[j] &&
+			m_commonCommands[j]->getCommandType() == GUI_COMMAND_GUARD_FLYING_UNITS_ONLY);
+	}
+	if (airGuard && !airGuardPresent)
+	{
+		for (Int j = MAX_COMMANDS_PER_SET - 1; j >= 0; --j)
+		{
+			if (m_commandWindows[j] && !m_commonCommands[j])
+			{
+				m_commonCommands[j] = airGuard;
+				m_commandWindows[j]->winHide(FALSE);
+				m_commandWindows[j]->winEnable(TRUE);
+				setControlCommand(m_commandWindows[j], airGuard);
+				break;
+			}
+		}
+	}
+#endif
+
 	// ShigureUi 07/09/2026 check for common buildable production
 	for (i = 0; i < MAX_COMMANDS_PER_SET; i++)
 	{
