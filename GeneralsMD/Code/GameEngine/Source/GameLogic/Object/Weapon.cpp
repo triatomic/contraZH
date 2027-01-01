@@ -84,6 +84,8 @@
 #include "GameLogic/Module/LifetimeUpdate.h"
 #include "GameLogic/Module/ShieldFieldBehavior.h"
 #include "GameLogic/Module/SpawnBehavior.h"
+#include "GameLogic/Module/StickyBombUpdate.h"
+#include "GameLogic/Module/StickyProjectileUpdate.h"
 #include "GameLogic/TerrainLogic.h"
 #include <Utility/erase_adapter.h>
 
@@ -2168,6 +2170,30 @@ VeterancyLevel WeaponTemplate::getEffectiveFXVeterancy(const Object* sourceObj) 
 }
 
 //-------------------------------------------------------------------------------------------------
+static Bool isProtectedUndergroundTrain(const Object* source, const Object* victim)
+{
+	if (!victim || !victim->isUndergroundTrain())
+	{
+		return false;
+	}
+
+	if (!source)
+	{
+		return true;
+	}
+
+	const StickyBombUpdate* bomb = source->getStickyBombUpdate();
+	if (bomb && bomb->getTargetObject() == victim)
+	{
+		return false;
+	}
+
+	static const NameKeyType stickyKey = NAMEKEY("StickyProjectileUpdate");
+	const StickyProjectileUpdate* sticky = static_cast<const StickyProjectileUpdate*>(source->findUpdateModule(stickyKey));
+	return !sticky || !sticky->isAttachedTo(victim->getID());
+}
+
+//-------------------------------------------------------------------------------------------------
 static const Object* getEffectiveShooter(const Object* source)
 {
 	// a projectile is never contained, so it is the launcher's chain that matters
@@ -2309,7 +2335,7 @@ void WeaponTemplate::dealDamageInternal(ObjectID sourceID, ObjectID victimID, co
 
 		for (; curVictim != nullptr; curVictim = iter ? iter->nextWithNumeric(&curVictimDistSqr) : nullptr)
 		{
-			if (curVictim->isUndergroundTrain())
+			if (isProtectedUndergroundTrain(source, curVictim))
 			{
 				continue;
 			}
@@ -4034,7 +4060,7 @@ Bool Weapon::privateFireWeapon(
 	if (!m_template)
 		return false;
 
-	if (!isProjectileDetonation && (sourceObj->isUndergroundTrain() || (victimObj && victimObj->isUndergroundTrain())))
+	if (!isProjectileDetonation && (sourceObj->isUndergroundTrain() || isProtectedUndergroundTrain(sourceObj, victimObj)))
 	{
 		return false;
 	}
