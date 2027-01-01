@@ -339,6 +339,15 @@ out of blocked ground.
 * Several crashes in the LAN lobby, at sign out and in the Quickmatch menu are fixed.
 * Health bars, rank chevrons and the communicator key stay Contra's.
 
+### Changes after v2026.12.6-rc.1
+
+* Units that block each other no longer stand in a traffic jam for good.
+* The observer panel and the radar icons refresh on time when the game catches up on skipped frames.
+* Smoke trails of hidden units no longer show a first puff in the fog.
+* The translated icon in the chat stays on the last line of a wrapped message.
+* The score screen and the diplomacy menu no longer leak memory while they stay open.
+* Crash logs of the 64-bit game name the place where an error was thrown.
+
 ## Runtime requirements
 
 See [Requirements](contraZH-Requirements.md) for the files the game folder needs and the

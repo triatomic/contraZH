@@ -2282,6 +2282,19 @@ Bool AIUpdateInterface::processCollision(PhysicsBehavior *physics, Object *other
 	if (selfMoving)
 	{
 		Bool blocked = blockedBy(other);
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 30/12/2026 A unit that squeezes past a crossing unit keeps going for a second, because its blocked time restarts as soon as it is free.
+		if (!blocked && getNumFramesBlocked() > LOGICFRAMES_PER_SECOND)
+		{
+			const Coord3D ourDir = getCollisionDirection(getObject());
+			const Coord3D theirDir = getCollisionDirection(other);
+			const Bool isAhead = WWMath::Fabs(getCollisionAngle(getObject(), other->getPosition())) <= PI/4;	// a unit alongside blocks nothing
+			if (isAhead && ourDir.x*theirDir.x + ourDir.y*theirDir.y <= 0.0f)
+			{
+				setIgnoreCollisionTime(LOGICFRAMES_PER_SECOND);
+			}
+		}
+#endif
 		if (blocked)
 		{
 			if (m_blockedFrames == 0)
@@ -3312,7 +3325,14 @@ UpdateSleepTime AIUpdateInterface::doLocomotor()
 			}
 		}
 
+#if defined(GENONLINE)
+		// GenOnline @bugfix arcticdolphin 29/12/2026 A unit that stands still behind another unit keeps its blocked time, so it can squeeze past or find a new path.
+		const PhysicsBehavior *physics = getObject()->getPhysics();
+		const Bool isStanding = physics != nullptr && physics->getVelocityMagnitude() * LOGICFRAMES_PER_SECOND < 3.0f;
+		if (!blocked && !isStanding && m_blockedFrames>1)
+#else
 		if (!blocked && m_blockedFrames>1)
+#endif
 		{
 			m_blockedFrames = 1;
 		}
