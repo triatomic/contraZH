@@ -61,6 +61,7 @@ public:
 
 	/// Projectile modules call this from detonate(). True means the thermite now owns the object.
 	static Bool tryIgnite( Object *projectile, Object *victim );
+	Bool isAttachedTo( ObjectID victimID ) const { return m_victimID == victimID; }
 
 	virtual UpdateSleepTime update() override;
 

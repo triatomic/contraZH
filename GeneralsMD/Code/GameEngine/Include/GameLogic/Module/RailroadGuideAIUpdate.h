@@ -221,6 +221,7 @@ public:
 	// PhysicsBehavior methods
 	virtual void onCollide( Object *other, const Coord3D *loc, const Coord3D *normal ) override;
 	virtual Bool isRailroad() const override;
+	Bool isOnTunnelSegment() const { return m_inTunnel; }
 	virtual UpdateSleepTime update() override;
 
 
