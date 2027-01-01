@@ -91,6 +91,7 @@
 #include "GameLogic/Module/DieModule.h"
 #include "GameLogic/Module/OnKillModule.h"
 #include "GameLogic/Module/DozerAIUpdate.h"
+#include "GameLogic/Module/RailroadGuideAIUpdate.h"
 #include "GameLogic/Module/LifeTimeUpdate.h"
 #include "GameLogic/Module/ObjectDefectionHelper.h"
 #include "GameLogic/Module/ObjectRepulsorHelper.h"
@@ -3810,6 +3811,19 @@ void Object::createVeterancyLevelFX(VeterancyLevel oldLevel, VeterancyLevel newL
 }
 
 //-------------------------------------------------------------------------------------------------
+Bool Object::isUndergroundTrain() const
+{
+	if (getHeightAboveTerrain() >= 0.0f)
+	{
+		return false;
+	}
+
+	static const NameKeyType railroadKey = NAMEKEY("RailroadBehavior");
+	const RailroadBehavior* railroad = static_cast<const RailroadBehavior*>(findUpdateModule(railroadKey));
+	return railroad && railroad->isOnTunnelSegment();
+}
+
+//-------------------------------------------------------------------------------------------------
 /**
  * Returns true if object currently has some kind of attack capability
  */
@@ -3821,6 +3835,11 @@ Bool Object::isAbleToAttack() const
 	//******************************************************
 
 	// For things that may or may not be able to normally attack, but are under a status condition
+	if (isUndergroundTrain())
+	{
+		return false;
+	}
+
 	if( getStatusBits().test( OBJECT_STATUS_NO_ATTACK ) )
 		return false;
 

@@ -1041,6 +1041,10 @@ UpdateSleepTime PhysicsBehavior::update()
 			m_vel.z = 0.0f;
 		}
 		Real groundZ = TheTerrainLogic->getLayerHeight(mtx.Get_X_Translation(), mtx.Get_Y_Translation(), obj->getLayer());
+		if (oldPosZ < groundZ && obj->isUndergroundTrain())
+		{
+			groundZ = oldPosZ;
+		}
 		if( obj->getStatusBits().test( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) && !obj->isEffectivelyDead() )
 		{
 			groundZ += obj->getCarrierDeckHeight();

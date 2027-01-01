@@ -4029,6 +4029,11 @@ Bool Weapon::privateFireWeapon(
 	if (!m_template)
 		return false;
 
+	if (!isProjectileDetonation && (sourceObj->isUndergroundTrain() || (victimObj && victimObj->isUndergroundTrain())))
+	{
+		return false;
+	}
+
 	if (!isProjectileDetonation && !hasRequiredTransportOccupants(sourceObj))
 	{
 		return false;

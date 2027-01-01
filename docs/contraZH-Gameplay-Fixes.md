@@ -3,6 +3,11 @@
 Fixes are on by default unless an entry says otherwise. Each entry says whether
 it changes the simulation (older replays no longer play back identically) or only what is drawn.
 
+## Trains stop fighting underground
+
+Each locomotive and wagon stops firing and becomes untargetable while it runs below the terrain
+on a `Tunnel` segment. Cars can fight again as they emerge. Trains on bridges can fire and be targeted normally.
+
 ## Clicks on a rebuilding GLA hole target the scaffold
 
 While a GLA hole rebuilds its structure, an order clicked on the hole goes to the scaffold
