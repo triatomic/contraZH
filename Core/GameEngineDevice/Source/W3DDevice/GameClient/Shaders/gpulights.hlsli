@@ -2,7 +2,7 @@
 // cell lists the lights reaching it, lowest index first. Each light takes three texels:
 // - position, and the falloff's scale per unit of distance
 // - diffuse colour, and the falloff's offset
-// - ambient colour as a fraction of its diffuse, and the outer radius
+// - ambient colour as a fraction of its diffuse, or below zero a soft light's size as in pointlights.hlsli, and the outer radius
 //
 // The includer names GPU_LIGHTS_REGISTER and the samplers, so the textures can sit past its own stages.
 
@@ -59,13 +59,14 @@ float3 GpuLighting(float3 world, float3 normal)
         float4 place = GpuLightFetch(GpuLightData, texel, GpuLightGrid[2].zw);
         float4 color = GpuLightFetch(GpuLightData, texel + float2(1.0f, 0.0f), GpuLightGrid[2].zw);
         float ambient = GpuLightFetch(GpuLightData, texel + float2(2.0f, 0.0f), GpuLightGrid[2].zw).x;
+        float size = max(-ambient, 1e-3f);
 
         float3 toLight = place.xyz - world;
         float distance = length(toLight);
         float ramp = saturate(color.w - distance * place.w);
         float factor = ramp * ramp * (3.0f - 2.0f * ramp);
-        float shade = saturate(dot(normal, toLight) / max(distance, 1e-3f));
-        sum += color.rgb * (factor * (shade + ambient));
+        float shade = saturate((dot(normal, toLight) + size) / (distance + size * 2.0f));
+        sum += color.rgb * (factor * (shade + ambient + size));
     }
     return sum;
 }

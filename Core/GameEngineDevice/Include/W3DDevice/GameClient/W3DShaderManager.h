@@ -133,17 +133,20 @@ public:
 	struct PixelLight
 	{
 		PixelLight() : position(0.0f, 0.0f, 0.0f), innerRadius(0.0f), outerRadius(0.0f),
-			diffuse(0.0f, 0.0f, 0.0f), ambientScale(0.0f), terrainOnly(FALSE), objectsOnly(FALSE),
+			diffuse(0.0f, 0.0f, 0.0f), ambientScale(0.0f), softness(0.0f), terrainOnly(FALSE), objectsOnly(FALSE),
 			splitAtGround(FALSE), groundHeight(0.0f) {}
 		Vector3 position;
 		Real innerRadius;	///< full strength inside this
 		Real outerRadius;	///< nothing past this
 		Vector3 diffuse;
-		Real ambientScale;	///< ambient colour as a fraction of the diffuse
+		Real ambientScale;	///< ambient colour as a fraction of the diffuse, unused by a soft light
+		Real softness;	///< size of the patch the light glows from as a fraction of its falloff, up to 1, and 0 for a point
 		Bool terrainOnly;	///< lights the ground and nothing standing on it
 		Bool objectsOnly;	///< the ground gets its light from a laser's terrain pass or a fitted ground light
 		Bool splitAtGround;	///< the depth pass can part ground from objects at groundHeight
 		Real groundHeight;
+		/// The one number pointlights.hlsli reads both from. Below zero it is the patch's size in world units.
+		Real packedAmbient() const { return softness > 0.0f ? -min(softness, 1.0f) * (outerRadius - innerRadius) : ambientScale; }
 	};
 	/// Each lighting pass takes eight lights, or two under standing water.
 	enum { MAX_PIXEL_LIGHTS = 8, SEABED_PIXEL_LIGHTS = 2, MAX_UNIT_PIXEL_LIGHTS = 8, MAX_PIXEL_LIGHT_CANDIDATES = 64 };

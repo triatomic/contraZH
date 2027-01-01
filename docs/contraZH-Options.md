@@ -837,16 +837,20 @@ A surface point at `distance` from the light receives
 
 ```
 ramp = clamp((radius - distance) / (radius - 0.5), 0, 1)
-lit  = light * ramp * ramp * (3 - 2 * ramp) * (max(facing, 0) + 0.1)
+size = PathTracingLightSoftness * (radius - 0.5)
+lit  = light * ramp * ramp * (3 - 2 * ramp) * clamp((height + size) / (distance + 2 * size), 0, 1)
 ```
 
-where `facing` is the cosine between the surface normal and the direction to the light. The
-surface shows `lit` times its own texture colour.
+where `height` is how far the light stands in front of the surface's plane, negative behind it. The
+light shines from a patch of that `size` and not from a point, so a wall or pavement right beside a lamp
+gets an even glow without a bright spot. In `Fast`, or with a softness of `0`, the last factor is
+`max(height / distance, 0) + 0.1`. The surface shows `lit` times its own texture colour.
 
 `PathTracingLightMaxRadius` in `GameData.ini` caps large lights without shrinking
 smaller ones. It defaults to `25`; `0` means no cap. `PathTracingLightBrightness`
 scales brightness independently and defaults to `0.75`; zero disables the new light
-spill. See [Light radius and brightness](contraZH-GameData.md#path-tracing-light-radius-and-brightness).
+spill. `PathTracingLightSoftness` sets how evenly the light spreads and defaults to `0.4`.
+See [Light radius, brightness and softness](contraZH-GameData.md#path-tracing-light-radius-brightness-and-softness).
 
 In `Fast`, where the scene's depth can be read and the card instances draws, these lights
 are added in one screen-space draw after the opaque scene, so their count no longer adds

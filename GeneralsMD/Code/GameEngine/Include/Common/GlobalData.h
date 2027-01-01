@@ -315,6 +315,7 @@ public:
 	Real m_unitEmissiveNightIntensity;	///< GameData UnitEmissiveNightIntensity: the same at night
 	Real m_pathTracingLightMaxRadius;
 	Real m_pathTracingLightBrightness;
+	Real m_pathTracingLightSoftness;	///< 0 lights from points, and up to 1 from ever larger patches
 	Real m_softParticleDistance;		///< GameData SoftParticleDistance: how far in front of a surface a particle starts to fade, 0 for hard edges
 	Real m_flameWarp;					///< GameData FlameWarp and the keys below: flame shading and heat haze defaults, see FlameShaderTuning
 	Real m_flameHeat;

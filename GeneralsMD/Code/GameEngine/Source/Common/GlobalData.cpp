@@ -382,6 +382,7 @@ static const char *DistanceFogPresetNames[] = { "SUN", "DESERT", "FUTURISTIC", "
 	{ "UnitEmissiveNightIntensity",			INI::parseReal,				nullptr,			offsetof( GlobalData, m_unitEmissiveNightIntensity ) },
 	{ "PathTracingLightMaxRadius", INI::parseReal, nullptr, offsetof( GlobalData, m_pathTracingLightMaxRadius ) },
 	{ "PathTracingLightBrightness", INI::parseReal, nullptr, offsetof( GlobalData, m_pathTracingLightBrightness ) },
+	{ "PathTracingLightSoftness", INI::parseReal, nullptr, offsetof( GlobalData, m_pathTracingLightSoftness ) },
 	{ "SoftParticleDistance",				INI::parseReal,				nullptr,			offsetof( GlobalData, m_softParticleDistance ) },
 	{ "FlameWarp",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_flameWarp ) },
 	{ "FlameHeat",							INI::parseReal,				nullptr,			offsetof( GlobalData, m_flameHeat ) },
@@ -1274,6 +1275,7 @@ GlobalData::GlobalData()
 	m_unitEmissiveNightIntensity = 1.5f;
 	m_pathTracingLightMaxRadius = 25.0f;
 	m_pathTracingLightBrightness = 0.75f;
+	m_pathTracingLightSoftness = 0.4f;
 	m_softParticleDistance = 12.0f;
 	m_flameWarp = 0.04f;
 	m_flameHeat = 2.2f;
@@ -2152,7 +2154,7 @@ static const char *const LiveGameDataKeys[] =
 	"UnitSpecularIntensity", "UnitSpecularPower", "UnitBumpHeight", "UnitNormalMapStrength", "TerrainNormalMapStrength", "RoadBumpHeight",
 	"TerrainGlintIntensity", "TerrainGlintGloss", "TerrainGlintAlbedo",
 	"UnitEmissiveIntensity", "UnitEmissiveNightIntensity", "SoftParticleDistance",
-	"PathTracingLightMaxRadius", "PathTracingLightBrightness",
+	"PathTracingLightMaxRadius", "PathTracingLightBrightness", "PathTracingLightSoftness",
 	"DistanceFog", "DistanceFogPreset", "DistanceFogColor", "DistanceFogStart", "DistanceFogEnd",
 	"DistanceFogStrength", "DistanceFogSunInfluence",
 	"AmbientOcclusionRadius", "AmbientOcclusionStrength",

@@ -352,7 +352,7 @@ Bool W3DGpuLights::upload()
 		texel[5] = light.diffuse.Y;
 		texel[6] = light.diffuse.Z;
 		texel[7] = 1.0f + light.innerRadius * scale;
-		texel[8] = light.ambientScale;
+		texel[8] = light.packedAmbient();
 		texel[9] = light.outerRadius;
 		texel[10] = 0.0f;
 		texel[11] = 0.0f;

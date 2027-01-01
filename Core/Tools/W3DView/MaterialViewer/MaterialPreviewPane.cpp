@@ -359,7 +359,7 @@ const float LAMP_MIN_RADIUS = 24.0F;
 const float LAMP_MAX_RADIUS = 25.0F;
 const float LAMP_BRIGHTNESS = 0.75F;
 const float LAMP_INNER_RADIUS = 0.5F;
-const float LAMP_AMBIENT = 0.1F;
+const float LAMP_SOFTNESS = 0.4F;
 const int LAMP_TEXEL_SIZE = 16;
 
 MaterialPreviewLampTexel Average_Texture(TextureClass *texture)
@@ -498,6 +498,15 @@ void Collect_Meshes(RenderObjClass *obj, std::vector<MeshClass *> &meshes)
 	}
 }
 
+// The falloff and shading of pointlights.hlsli. Height is how far the lamp stands off the surface's plane.
+float Lamp_Light(const MaterialPreviewLamp &lamp, float height, float length)
+{
+	const float falloff = lamp.radius - LAMP_INNER_RADIUS;
+	const float ramp = WWMath::Clamp((lamp.radius - length) / falloff, 0.0F, 1.0F);
+	const float size = LAMP_SOFTNESS * falloff;
+	return ramp * ramp * (3.0F - 2.0F * ramp) * WWMath::Clamp((height + size) / (length + size * 2.0F), 0.0F, 1.0F);
+}
+
 // What the lamps give a surface point, as the game's light pass shades it.
 DWORD Lamp_Light_Color(const std::vector<MaterialPreviewLamp> &lamps, const Vector3 &position, const Vector3 &normal)
 {
@@ -509,9 +518,7 @@ DWORD Lamp_Light_Color(const std::vector<MaterialPreviewLamp> &lamps, const Vect
 		if (length >= lamp.radius) {
 			continue;
 		}
-		const float ramp = WWMath::Clamp((lamp.radius - length) / (lamp.radius - LAMP_INNER_RADIUS), 0.0F, 1.0F);
-		const float facing = length > 0.001F ? max(Vector3::Dot_Product(normal, reach) / length, 0.0F) : 1.0F;
-		light += lamp.color * (ramp * ramp * (3.0F - 2.0F * ramp) * (facing + LAMP_AMBIENT));
+		light += lamp.color * Lamp_Light(lamp, Vector3::Dot_Product(normal, reach), length);
 	}
 	const int r = min((int)(light.X * 255.0F + 0.5F), 255);
 	const int g = min((int)(light.Y * 255.0F + 0.5F), 255);
@@ -643,8 +650,7 @@ void Light_Mesh(MeshClass &mesh, const std::vector<MaterialPreviewLamp> &lamps, 
 DWORD Lamp_Pool_Color(const MaterialPreviewLamp &lamp, float height, float distance, float albedo)
 {
 	const float length = sqrtf(distance * distance + height * height);
-	const float ramp = WWMath::Clamp((lamp.radius - length) / (lamp.radius - LAMP_INNER_RADIUS), 0.0F, 1.0F);
-	const float light = ramp * ramp * (3.0F - 2.0F * ramp) * (height / length + LAMP_AMBIENT) * albedo;
+	const float light = Lamp_Light(lamp, height, length) * albedo;
 	const int r = min((int)(lamp.color.X * light * 255.0F + 0.5F), 255);
 	const int g = min((int)(lamp.color.Y * light * 255.0F + 0.5F), 255);
 	const int b = min((int)(lamp.color.Z * light * 255.0F + 0.5F), 255);

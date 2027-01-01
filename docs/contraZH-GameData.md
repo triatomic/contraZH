@@ -114,7 +114,7 @@ the simulation, so multiplayer clients and replay playback need matching values.
 Set it to `No` to use the mesh's shared direction. The game reads this setting at launch.
 See [Headlights](dx9-Environment.md#headlights) for the other headlight settings.
 
-## Path tracing light radius and brightness
+## Path tracing light radius, brightness and softness
 
 These settings control the light cast by particles, lasers and emissive meshes while
 the Graphics menu's `Path tracing` option is enabled. They affect drawing only.
@@ -123,9 +123,10 @@ the Graphics menu's `Path tracing` option is enabled. They affect drawing only.
 | --- | --- | --- |
 | `PathTracingLightMaxRadius` | `25.0` | Caps light radius in world units. Smaller lights keep their original radius; `0` means no cap. |
 | `PathTracingLightBrightness` | `0.75` | Multiplies emitted light. `0.25` gives one quarter of the brightness. |
+| `PathTracingLightSoftness` | `0.4` | Size of the glowing patch each light shines from, as a fraction of its radius, up to `1`. Higher spreads the light evenly and lowers its peak. `0` lights from a point, with a bright spot next to each lamp. `Fast` path tracing always does. |
 
 Zero or negative brightness disables this light spill. A negative radius cap means no cap.
-The cap and brightness are independent. These keys do not change the emitting sprites,
+The cap, brightness and softness are independent. These keys do not change the emitting sprites,
 lit windows or the legacy laser ground glow itself.
 
 Start with these values to limit large light pools and reduce brightness. Add the keys inside the
@@ -137,7 +138,7 @@ existing `GameData` block in `GameData.ini`.
 ```
 
 Cheat builds reload changes to these keys while a map runs. Other builds read them
-at launch. A radius cap of `0` and brightness of `1.0` preserve the original appearance.
+at launch. A radius cap of `0`, brightness of `1.0` and softness of `0` preserve the original appearance.
 
 ## Fluid defaults
 

@@ -23,6 +23,7 @@
 #include "Lib/BaseType.h"
 #include "WWLib/always.h"
 #include "W3DDevice/GameClient/W3DLaserGlow.h"
+#include "W3DDevice/GameClient/W3DEmissiveLights.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DSoftParticles.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
@@ -149,6 +150,7 @@ void W3DLaserGlow::appendObjectLights(std::vector<W3DShaderManager::PixelLight> 
 			const Real intensity = min(glow.reach / light.outerRadius, 1.0f);
 			light.diffuse = glow.color * (intensity * (count > 1 ? min(spacing / light.outerRadius, 1.0f) : 1.0f));
 			light.ambientScale = 0.0f;
+			light.softness = W3DEmissiveLights::getSoftness();
 			light.terrainOnly = FALSE;
 			light.objectsOnly = TheGlobalData->m_laserRef;
 			lights.push_back(light);

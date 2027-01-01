@@ -41,11 +41,14 @@ static const Real FIT_DARK = 0.03f;
 static const Real FIT_CLEAR = 0.97f;
 
 // What a light of this radius and height gives flat ground at this distance from the spot under it.
-static Real Ground_Light(Real radius, Real height, Real distance)
+static Real Ground_Light(Real radius, Real height, Real distance, Real softness)
 {
 	const Real length = sqrtf(distance * distance + height * height);
-	const Real ramp = WWMath::Clamp((radius - length) / (radius - EMISSIVE_INNER_RADIUS), 0.0f, 1.0f);
-	return ramp * ramp * (3.0f - 2.0f * ramp) * (height / length + EMISSIVE_AMBIENT);
+	const Real falloff = radius - EMISSIVE_INNER_RADIUS;
+	const Real ramp = WWMath::Clamp((radius - length) / falloff, 0.0f, 1.0f);
+	const Real size = softness * falloff;
+	const Real shade = softness > 0.0f ? (height + size) / (length + size * 2.0f) : height / length + EMISSIVE_AMBIENT;
+	return ramp * ramp * (3.0f - 2.0f * ramp) * shade;
 }
 
 static Bool Same_Pose(const Matrix3D &a, const Matrix3D &b)
@@ -63,13 +66,19 @@ static Bool Same_Pose(const Matrix3D &a, const Matrix3D &b)
 	return TRUE;
 }
 
+// Fast mode multiplies the finished picture, where a soft light would bleach the lamp's own wall.
+Real W3DEmissiveLights::getSoftness()
+{
+	return TheGlobalData->m_pathTracingFast ? 0.0f : TheGlobalData->m_pathTracingLightSoftness;
+}
+
 W3DEmissiveLights::W3DEmissiveLights()
 	: m_blockerRoot(nullptr), m_fitBudget(0), m_frame(0)
 {
 }
 
 W3DEmissiveLights::ObjectLights::ObjectLights()
-	: model(nullptr), alternate(FALSE), transform(true), maskIntensity(0.0f), frame(0), pose(true), maxRadius(0.0f), fitHeight(0.0f), fitFrame(0), refit(FALSE)
+	: model(nullptr), alternate(FALSE), transform(true), maskIntensity(0.0f), frame(0), pose(true), maxRadius(0.0f), softness(0.0f), fitHeight(0.0f), fitFrame(0), refit(FALSE)
 {
 }
 
@@ -445,14 +454,14 @@ void W3DEmissiveLights::fitGround(RenderObjClass &root, const ModelSamples &mode
 		{
 			return;
 		}
-		fitGroup(origin, radius, ground, fits[group]);
+		fitGroup(origin, radius, ground, getSoftness(), fits[group]);
 		Matrix3D::Inverse_Rotate_Vector(transform, fits[group].offset, &fits[group].offset);
 		fits[group].offset /= scale * scale;
 	}
 }
 
 // Fits a light whose radius reaches the ground, and leaves the offset in world space.
-void W3DEmissiveLights::fitGroup(const Vector3 &origin, Real radius, Real ground, GroundFit &fit) const
+void W3DEmissiveLights::fitGroup(const Vector3 &origin, Real radius, Real ground, Real softness, GroundFit &fit) const
 {
 	const Real height = origin.Z - ground;
 	const Real reach = sqrtf(radius * radius - height * height);
@@ -467,7 +476,7 @@ void W3DEmissiveLights::fitGroup(const Vector3 &origin, Real radius, Real ground
 	for (Int ring = 0; ring < FIT_RINGS; ring++)
 	{
 		const Real distance = reach * ((Real)ring + 0.5f) / (Real)FIT_RINGS;
-		const Real weight = Ground_Light(radius, height, distance) * distance;
+		const Real weight = Ground_Light(radius, height, distance, softness) * distance;
 		for (Int azimuth = 0; azimuth < FIT_AZIMUTHS; azimuth++)
 		{
 			const Real angle = ((Real)azimuth + 0.5f * (Real)(ring & 1)) * (2.0f * PI / (Real)FIT_AZIMUTHS);
@@ -509,7 +518,7 @@ void W3DEmissiveLights::fitGroup(const Vector3 &origin, Real radius, Real ground
 	for (Int ring = 0; ring < FIT_RINGS; ring++)
 	{
 		const Real distance = fitReach * ((Real)ring + 0.5f) / (Real)FIT_RINGS;
-		fitted += Ground_Light(fitRadius, height, distance) * distance * (Real)FIT_AZIMUTHS;
+		fitted += Ground_Light(fitRadius, height, distance, softness) * distance * (Real)FIT_AZIMUTHS;
 	}
 	fit.scale = fitted > 0.0f ? min(lit * reach / (fitted * fitReach), 1.0f) : 0.0f;
 	fit.offset.Set(middle.X, middle.Y, 0.0f);
@@ -741,6 +750,7 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 
 	// A mesh that stands still hands over the clusters of its last frame, so only moving ones walk their samples.
 	const Real maxRadius = TheGlobalData->m_pathTracingLightMaxRadius;
+	const Real softness = getSoftness();
 	std::map<RenderObjClass *, ObjectLights>::iterator stored = m_objects.find(&object);
 	if (stored == m_objects.end())
 	{
@@ -753,7 +763,7 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 	}
 	ObjectLights &lights = stored->second;
 	if (lights.model != model || lights.alternate != key.second || lights.maskIntensity != maskIntensity || lights.transform != transform ||
-		lights.maxRadius != maxRadius || lights.refit)
+		lights.maxRadius != maxRadius || lights.softness != softness || lights.refit)
 	{
 		Vector3 axis;
 		transform.Get_X_Vector(&axis);
@@ -773,7 +783,7 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 		const Bool unfitted = lights.model != model || lights.alternate != key.second || lights.fits.size() != groups.size();
 		const Bool moved = !Same_Pose(lights.pose, pose) || fabs(height - lights.fitHeight) > FIT_HEIGHT;
 		Bool fitted = TRUE;
-		if (unfitted || lights.maxRadius != maxRadius || (moved && m_frame - lights.fitFrame >= FIT_FRAMES))
+		if (unfitted || lights.maxRadius != maxRadius || lights.softness != softness || (moved && m_frame - lights.fitFrame >= FIT_FRAMES))
 		{
 			if (threaded)
 			{
@@ -786,6 +796,7 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 				fitGround(root, found->second, transform, lights.fits);
 				lights.pose = pose;
 				lights.maxRadius = maxRadius;
+				lights.softness = softness;
 				lights.fitHeight = height;
 				lights.fitFrame = m_frame;
 			}
@@ -840,6 +851,7 @@ const std::vector<W3DShaderManager::PixelLight> &W3DEmissiveLights::finish(Camer
 		light.diffuse = cluster.color * (strength / cluster.weight);
 		light.innerRadius = EMISSIVE_INNER_RADIUS;
 		light.ambientScale = EMISSIVE_AMBIENT;
+		light.softness = getSoftness();
 		light.terrainOnly = FALSE;
 
 		// A blocked cluster lights objects as before and the ground with its fitted light.

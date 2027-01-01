@@ -1893,7 +1893,7 @@ static Int Pack_Pixel_Lights(Vector4 *constants, Int slots, const Int *indices, 
 		const Real scale = 1.0f / (light.outerRadius - light.innerRadius);
 		constants[i * 2].Set(position.X, position.Y, position.Z, scale);
 		constants[i * 2 + 1].Set(light.diffuse.X, light.diffuse.Y, light.diffuse.Z, 1.0f + light.innerRadius * scale);
-		(&constants[slots * 2 + i / 4].X)[i % 4] = light.ambientScale;
+		(&constants[slots * 2 + i / 4].X)[i % 4] = light.packedAmbient();
 	}
 
 	return slots * 2 + (slots + 3) / 4;

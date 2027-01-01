@@ -3,7 +3,8 @@
 // From POINT_LIGHT_REGISTER on, each light takes two registers:
 // - position, and the falloff's scale per unit of distance
 // - diffuse colour, and the falloff's offset
-// One more register per four lights follows with each light's ambient colour as a fraction of its diffuse.
+// One more register per four lights follows with each light's ambient colour as a fraction of its diffuse,
+// or, below zero, the size of a light that glows from a patch and not a point.
 // An unused light has zero colour. Position and surface share one space, world or camera.
 
 #ifndef POINT_LIGHT_COUNT
@@ -21,27 +22,40 @@
 
 float4 PointLights[POINT_LIGHT_COUNT * 2 + (POINT_LIGHT_COUNT + 3) / 4] : register(POINT_LIGHT_REGISTER);
 
+// Four lights share each instruction where they can, because the seabed's shader is within a few slots of ps_2_a's limit.
 float3 PointLighting(float3 position, float3 normal)
 {
     float3 sum = float3(0.0f, 0.0f, 0.0f);
-    for (int i = 0; i < POINT_LIGHT_COUNT; i++)
+    for (int first = 0; first < POINT_LIGHT_COUNT; first += 4)
     {
-        float4 place = PointLights[i * 2];
-        float4 color = PointLights[i * 2 + 1];
-        float ambient = PointLights[POINT_LIGHT_COUNT * 2 + i / 4][i % 4];
+        float4 packed = PointLights[POINT_LIGHT_COUNT * 2 + first / 4];
+        float4 size = max(-packed, 1e-3f);
 
-        float3 toLight = place.xyz - position;
-        float distance = length(toLight);
-        float ramp = saturate(color.w - distance * place.w);
-        float square = ramp * ramp;
+        float4 distance = float4(0.0f, 0.0f, 0.0f, 0.0f);
+        float4 height = float4(0.0f, 0.0f, 0.0f, 0.0f);
+        float4 ramp = float4(0.0f, 0.0f, 0.0f, 0.0f);
+        int i;
+        for (i = 0; i < min(4, POINT_LIGHT_COUNT - first); i++)
+        {
+            float4 place = PointLights[(first + i) * 2];
+            float3 toLight = place.xyz - position;
+            distance[i] = length(toLight);
+            height[i] = dot(normal, toLight);
+            ramp[i] = saturate(PointLights[(first + i) * 2 + 1].w - distance[i] * place.w);
+        }
+
+        float4 square = ramp * ramp;
 #if POINT_LIGHT_NO_LITERALS
-        // Smoothstep with no literal but 1, for shaders with no register left. It costs one more slot a light.
-        float factor = square + (square + square) * (1.0f - ramp);
+        // Smoothstep with no literal but 1, for shaders with no register left. It costs one more slot.
+        float4 factor = square + (square + square) * (1.0f - ramp);
 #else
-        float factor = square * (3.0f - 2.0f * ramp);
+        float4 factor = square * (3.0f - 2.0f * ramp);
 #endif
-        float shade = saturate(dot(normal, toLight) / max(distance, 1e-3f));
-        sum += color.rgb * (factor * (shade + ambient));
+        float4 light = factor * (saturate((height + size) / (distance + size * 2.0f)) + packed + size);
+        for (i = 0; i < min(4, POINT_LIGHT_COUNT - first); i++)
+        {
+            sum += PointLights[(first + i) * 2 + 1].rgb * light[i];
+        }
     }
     return sum;
 }
