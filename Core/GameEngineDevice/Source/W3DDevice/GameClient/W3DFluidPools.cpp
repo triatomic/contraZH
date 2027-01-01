@@ -804,15 +804,6 @@ void W3DFluidPools::bindSurface()
 
 	W3DShroud *shroud = (TheTerrainRenderObject != nullptr) ? TheTerrainRenderObject->getShroud() : nullptr;
 	TextureClass *shroudTexture = (shroud != nullptr) ? shroud->getShroudTexture() : nullptr;
-	Vector4 shroudMap(0.0f, 0.0f, 0.0f, 0.0f);
-	if (shroudTexture != nullptr)
-	{
-		const Real cellWidth = shroud->getCellWidth();
-		const Real cellHeight = shroud->getCellHeight();
-		const Real scaleX = 1.0f / (cellWidth * shroud->getTextureWidth());
-		const Real scaleY = 1.0f / (cellHeight * shroud->getTextureHeight());
-		shroudMap.Set(scaleX, scaleY, (cellWidth - (Real)shroud->getDrawOriginX()) * scaleX, (cellHeight - (Real)shroud->getDrawOriginY()) * scaleY);
-	}
 
 	Vector4 constants[11];
 	constants[0] = m_fieldMap;
@@ -824,7 +815,7 @@ void W3DFluidPools::bindSurface()
 	constants[6].Set(min(ambient.red + diffuse.red, 1.0f), min(ambient.green + diffuse.green, 1.0f), min(ambient.blue + diffuse.blue, 1.0f), 0.0f);
 	constants[7].Set(std::clamp(tuning.level, 0.0f, 1.0f), std::clamp(tuning.murkiness, 0.0f, 1.0f), Flow_Rate(tuning), max(tuning.ripples, 0.0f));
 	constants[8].Set(max(tuning.bubbling, 0.0f), max(tuning.foam, 0.0f), max(tuning.gloss, 0.0f), max(tuning.light, 0.0f));
-	constants[9] = shroudMap;
+	constants[9] = W3DShaderManager::getShroudMapping(shroud);
 	constants[10].Set(std::clamp(tuning.particle, 0.0f, 1.0f), 0.0f, 0.0f, 0.0f);
 	Renderer::Set_Pixel_Shader_Constant(0, constants, 11);
 

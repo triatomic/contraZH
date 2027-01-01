@@ -185,12 +185,7 @@ void W3DAmbientOcclusion::render(RenderInfoClass &rinfo)
 	const Vector4 cameraMap = W3DShaderManager::getClipToTargetMapping(width, height);
 
 	// Texel uv to the camera's clip space, then back through the projection to camera space.
-	D3DMATRIX uvToClip;
-	Set_D3DMATRIX_Identity(uvToClip);
-	uvToClip.m[0][0] = 1.0f / cameraMap.X;
-	uvToClip.m[1][1] = 1.0f / cameraMap.Y;
-	uvToClip.m[3][0] = -cameraMap.Z / cameraMap.X;
-	uvToClip.m[3][1] = -cameraMap.W / cameraMap.Y;
+	const D3DMATRIX uvToClip = W3DShaderManager::getTargetToClipMatrix(cameraMap);
 	D3DMATRIX unproject;
 	float det;
 	Invert_D3DMATRIX(unproject, &det, projection);

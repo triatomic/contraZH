@@ -23,6 +23,7 @@
 #include "W3DDevice/GameClient/W3DNoiseTexture.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
+#include "W3DDevice/GameClient/W3DWater.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "Common/GlobalData.h"
 #include "WW3D2/dx8wrapper.h"
@@ -35,6 +36,7 @@
 #include "WW3D2/texture.h"
 #include "WW3D2/ww3d.h"
 #include <algorithm>
+#include <float.h>
 #include <vector>
 
 W3DDistanceFog *TheW3DDistanceFog = nullptr;
@@ -193,12 +195,7 @@ void W3DDistanceFog::render(CameraClass &camera)
 	const Vector4 screenMap = W3DShaderManager::getClipToTargetMapping((Real)sceneDesc.Width, (Real)sceneDesc.Height);
 
 	// Texel uv to clip space, then back through the projection and the view, less the camera's place to keep precision.
-	D3DMATRIX uvToClip;
-	Set_D3DMATRIX_Identity(uvToClip);
-	uvToClip.m[0][0] = 1.0f / screenMap.X;
-	uvToClip.m[1][1] = 1.0f / screenMap.Y;
-	uvToClip.m[3][0] = -screenMap.Z / screenMap.X;
-	uvToClip.m[3][1] = -screenMap.W / screenMap.Y;
+	const D3DMATRIX uvToClip = W3DShaderManager::getTargetToClipMatrix(screenMap);
 	D3DMATRIX unproject;
 	D3DMATRIX unview;
 	float det;
@@ -225,18 +222,12 @@ void W3DDistanceFog::render(CameraClass &camera)
 	constants[4].Set(eye.X, eye.Y, eye.Z, Usual_Ground_Height());
 	constants[5].Set(start, 1.0f / max(data->m_distanceFogEnd - start, 1.0f),
 		WWMath::Clamp(data->m_distanceFogStrength, 0.0f, 1.0f), (shroudTexture != nullptr) ? 1.0f : 0.0f);
-	constants[6].Set(color.X, color.Y, color.Z, 0.0f);
-	constants[7].Set(sun.red * influence, sun.green * influence, sun.blue * influence, 0.0f);
+	// The skybox writes depth like scenery. The margin takes in the rounding of depth that far out.
+	const Real skyReach = (TheWaterRenderObj != nullptr) ? TheWaterRenderObj->getSkyBoxReach() : 0.0f;
+	constants[6].Set(color.X, color.Y, color.Z, (skyReach > 0.0f) ? skyReach * 0.995f : FLT_MAX);
+	constants[7].Set(sun.red * influence, sun.green * influence, sun.blue * influence, data->m_skyBoxPositionZ);
 	constants[8].Set(sunSide.X, sunSide.Y, (Real)sceneDesc.Width, (Real)sceneDesc.Height);
-	constants[9].Set(0.0f, 0.0f, 0.0f, 0.0f);
-	if (shroudTexture != nullptr)
-	{
-		const Real cellWidth = shroud->getCellWidth();
-		const Real cellHeight = shroud->getCellHeight();
-		const Real scaleX = 1.0f / (cellWidth * shroud->getTextureWidth());
-		const Real scaleY = 1.0f / (cellHeight * shroud->getTextureHeight());
-		constants[9].Set(scaleX, scaleY, (cellWidth - (Real)shroud->getDrawOriginX()) * scaleX, (cellHeight - (Real)shroud->getDrawOriginY()) * scaleY);
-	}
+	constants[9] = W3DShaderManager::getShroudMapping(shroud);
 	constants[10].Set(Drift_Share(BANK_DRIFT_SECONDS[0]), Drift_Share(BANK_DRIFT_SECONDS[1]),
 		Drift_Share(WISP_DRIFT_SECONDS[0]), Drift_Share(WISP_DRIFT_SECONDS[1]));
 

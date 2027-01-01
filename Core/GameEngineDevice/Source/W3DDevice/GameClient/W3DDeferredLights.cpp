@@ -236,12 +236,7 @@ void W3DDeferredLights::render(RenderInfoClass &rinfo)
 	const Vector4 depthMap = W3DShaderManager::getClipToTargetMapping((Real)depthDesc.Width, (Real)depthDesc.Height);
 
 	// Depth texture uv to the camera's clip space, then back through the projection to camera space.
-	D3DMATRIX uvToClip;
-	Set_D3DMATRIX_Identity(uvToClip);
-	uvToClip.m[0][0] = 1.0f / depthMap.X;
-	uvToClip.m[1][1] = 1.0f / depthMap.Y;
-	uvToClip.m[3][0] = -depthMap.Z / depthMap.X;
-	uvToClip.m[3][1] = -depthMap.W / depthMap.Y;
+	const D3DMATRIX uvToClip = W3DShaderManager::getTargetToClipMatrix(depthMap);
 	D3DMATRIX unproject;
 	float det;
 	Invert_D3DMATRIX(unproject, &det, projection);

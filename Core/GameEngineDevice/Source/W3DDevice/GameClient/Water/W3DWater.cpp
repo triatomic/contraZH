@@ -1341,15 +1341,7 @@ void WaterRenderObjClass::setupShaderWater(Bool river)
 	// The ps_3_0 water is far clearer and loses red much sooner, which turns the shallows turquoise.
 	const Vector4 absorption(rich ? 0.114f : 1.5f, rich ? 0.0333f : 1.0f, rich ? 0.0267f : 0.8f, shadowed ? 1.0f : 0.0f);
 
-	Vector4 shroudMapping(0.0f, 0.0f, 0.0f, 0.0f);
-	if (shroud != nullptr)
-	{
-		const Real cellWidth = shroud->getCellWidth();
-		const Real cellHeight = shroud->getCellHeight();
-		const Real scaleX = 1.0f / (cellWidth * shroud->getTextureWidth());
-		const Real scaleY = 1.0f / (cellHeight * shroud->getTextureHeight());
-		shroudMapping.Set(scaleX, scaleY, (cellWidth - (Real)shroud->getDrawOriginX()) * scaleX, (cellHeight - (Real)shroud->getDrawOriginY()) * scaleY);
-	}
+	const Vector4 shroudMapping = W3DShaderManager::getShroudMapping(shroud);
 
 	float shadowColumns[4][4];
 	for (Int column=0; column<4; column++)
@@ -1671,6 +1663,17 @@ TextureClass *WaterRenderObjClass::peekSkyboxFace(Int face)
 	TextureClass *texture = (material != nullptr && face < material->Texture_Count()) ? material->Peek_Texture(face) : nullptr;
 	REF_PTR_RELEASE(material);
 	return texture;
+}
+
+Real WaterRenderObjClass::getSkyBoxReach()
+{
+	if (m_skyBox == nullptr || !TheGlobalData->m_drawSkyBox)
+	{
+		return 0.0f;
+	}
+	AABoxClass box;
+	m_skyBox->Get_Obj_Space_Bounding_Box(box);
+	return box.Extent.X;
 }
 
 // The skybox faces sit past the fixed-function stages, on samplers only a pixel shader reads.

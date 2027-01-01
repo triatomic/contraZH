@@ -573,7 +573,7 @@ deck hides targets from every ground unit.
 The D3D9 game can blend distant scenery into a haze tinted by the map's current sun and ambient
 light. Nearby surfaces stay clear, and a smooth fade reaches full strength around the end distance.
 Fog draws before colour grading and the interface. Black shroud stays black, and fog over ground out
-of sight dims with it.
+of sight dims with it. A visible sky box takes the fog's colour as well.
 
 The fog lies thickest at the map's usual ground height and below, and thins over hills, tall
 buildings and aircraft. Slow banks and wisps drift through it, so the fade has no straight edge. It
@@ -597,7 +597,9 @@ GameData override lifetime, so the next map returns to the mod's settings.
 | `DistanceFogSunInfluence` | `0.5` | Blends the preset or custom colour toward the map's current sun plus ambient light, from 0 to 1. `Sun` always takes the full light colour. It also scales the glow on the sun's side. |
 
 `Desert` gives a sandy tan, `Futuristic` a blue-green haze, `DarkHorse` a dark blue-grey haze,
-and `Apocalyptic` a dusty olive haze. Setting sun influence to zero keeps the chosen colour fixed.
+and `Apocalyptic` a dusty olive haze. Setting sun influence to zero keeps the chosen hue
+fixed. The fog shows its colour at about 65 to 85% brightness, brightest toward the sun and in the
+thick banks.
 
 For example, a desert map's `map.ini` can contain
 

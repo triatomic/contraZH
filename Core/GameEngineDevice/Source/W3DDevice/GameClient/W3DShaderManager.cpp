@@ -6863,6 +6863,31 @@ Vector4 W3DShaderManager::getClipToTargetMapping(Real width, Real height)
 		(viewport.X + 0.5f * viewport.Width + 0.5f) / width, (viewport.Y + 0.5f * viewport.Height + 0.5f) / height);
 }
 
+D3DMATRIX W3DShaderManager::getTargetToClipMatrix(const Vector4 &clipToTarget)
+{
+	D3DMATRIX matrix;
+	Set_D3DMATRIX_Identity(matrix);
+	matrix.m[0][0] = 1.0f / clipToTarget.X;
+	matrix.m[1][1] = 1.0f / clipToTarget.Y;
+	matrix.m[3][0] = -clipToTarget.Z / clipToTarget.X;
+	matrix.m[3][1] = -clipToTarget.W / clipToTarget.Y;
+	return matrix;
+}
+
+Vector4 W3DShaderManager::getShroudMapping(W3DShroud *shroud)
+{
+	if (shroud == nullptr || shroud->getShroudTexture() == nullptr)
+	{
+		return Vector4(0.0f, 0.0f, 0.0f, 0.0f);
+	}
+	const Real cellWidth = shroud->getCellWidth();
+	const Real cellHeight = shroud->getCellHeight();
+	const Real scaleX = 1.0f / (cellWidth * shroud->getTextureWidth());
+	const Real scaleY = 1.0f / (cellHeight * shroud->getTextureHeight());
+	// The map starts one cell in, past the border texels.
+	return Vector4(scaleX, scaleY, (cellWidth - (Real)shroud->getDrawOriginX()) * scaleX, (cellHeight - (Real)shroud->getDrawOriginY()) * scaleY);
+}
+
 void W3DShaderManager::drawClipQuad(const Vector4 &clipToTarget, DWORD vertexShader)
 {
 	static const Real cornerX[4] = { -1.0f, 1.0f, -1.0f, 1.0f };

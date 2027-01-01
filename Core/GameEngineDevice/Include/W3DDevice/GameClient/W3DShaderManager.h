@@ -47,6 +47,7 @@ enum GraphicsVenderID CPP_11(: Int);
 class TextureClass;	///forward reference
 class MaterialPassClass;	///forward reference
 class AABoxClass;	///forward reference
+class W3DShroud;	///forward reference
 /** System for managing complex rendering settings which are either not handled by
 	WW3D2 or need custom paths depending on the video card.  This system will determine
 	the proper shader given video card limitations and also allow the app to query the
@@ -243,6 +244,10 @@ public:
 	static void releaseTargets(Int count, IDirect3DTexture8 **textures, IDirect3DSurface8 **surfaces);
 	/// Scale in xy and offset in zw from clip space to the texel centres of a width by height copy of the render target.
 	static Vector4 getClipToTargetMapping(Real width, Real height);
+	/// The matrix that undoes a mapping from getClipToTargetMapping, for a row vector of uv and depth.
+	static D3DMATRIX getTargetToClipMatrix(const Vector4 &clipToTarget);
+	/// Scale in xy and offset in zw from world xy to the shroud texture, or zero without one.
+	static Vector4 getShroudMapping(W3DShroud *shroud);
 	/// Target pixels per screen pixel, above 1 while the scene renders larger than the screen for supersampling.
 	static Real getScreenToTargetScale();
 	/// Draws a quad over the viewport through identity transforms, its uv mapped from clip space by clipToTarget.
