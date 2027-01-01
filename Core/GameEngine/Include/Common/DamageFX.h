@@ -75,7 +75,7 @@ public:
 
 	DamageFX();
 
-	void clear();
+	void initFromINI(INI* ini, const DamageFX* parent);
 
 	/**
 		This is the main public access point to the system: when you want to execute the
@@ -83,6 +83,8 @@ public:
 		victim to be null, but you should pass them when available.)
 	*/
 	void doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
+
+	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
 
 	UnsignedInt getDamageFXThrottleTime(DamageType t, const Object* source, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
 
@@ -93,12 +95,8 @@ public:
 
 private:
 
-	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source, ObjectStatusTypes status) const;
-
-	static void parseAmount( INI* ini, void *instance, void*, const void* );
-	static void parseMajorFXList( INI* ini, void *instance, void*, const void* );
-	static void parseMinorFXList( INI* ini, void *instance, void*, const void* );
-	static void parseTime( INI* ini, void *instance, void*, const void* );
+	void clear();
+	static void parseField(INI* ini, void* instance, void* store, const void* userData);
 
 	DamageFXEntry getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
 
@@ -108,6 +106,7 @@ private:
 		it's not worth more effort at this time...
 	*/
 	enum { DFX_COUNT = DAMAGE_NUM_TYPES + OBJECT_STATUS_COUNT };
+	bool m_isExtension;
 	DamageFXEntry m_dfx[DFX_COUNT][LEVEL_COUNT];		///< one entry per damage type, then one per status for STATUS damage
 };
 

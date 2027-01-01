@@ -63,10 +63,23 @@ DamageFXStore *TheDamageFXStore = nullptr;					///< the DamageFX store definitio
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 //-------------------------------------------------------------------------------------------------
-DamageFX::DamageFX()
+DamageFX::DamageFX() : m_isExtension(false)
 {
-	// not necessary.
-	//clear();
+}
+
+//-------------------------------------------------------------------------------------------------
+void DamageFX::initFromINI(INI* ini, const DamageFX* parent)
+{
+	if (parent)
+	{
+		*this = *parent;
+	}
+	else
+	{
+		clear();
+	}
+	m_isExtension = parent != nullptr;
+	ini->initFromINI(this, getFieldParse());
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -144,33 +157,46 @@ ConstFXListPtr DamageFX::getDamageFXList(DamageType t, Real damageAmount, const 
 }
 
 //-------------------------------------------------------------------------------------------------
+struct DamageFXField
+{
+	Int field;
+	ConstCharPtrArray names;
+};
+
 const FieldParse* DamageFX::getFieldParse() const
 {
+	static const DamageFXField amount = { DamageFXEntry::AMOUNT_FOR_MAJOR_FX, nullptr };
+	static const DamageFXField major = { DamageFXEntry::MAJOR_FX, nullptr };
+	static const DamageFXField minor = { DamageFXEntry::MINOR_FX, nullptr };
+	static const DamageFXField throttle = { DamageFXEntry::THROTTLE_TIME, nullptr };
+	static const DamageFXField vetAmount = { DamageFXEntry::AMOUNT_FOR_MAJOR_FX, TheVeterancyNames };
+	static const DamageFXField vetMajor = { DamageFXEntry::MAJOR_FX, TheVeterancyNames };
+	static const DamageFXField vetMinor = { DamageFXEntry::MINOR_FX, TheVeterancyNames };
+	static const DamageFXField vetThrottle = { DamageFXEntry::THROTTLE_TIME, TheVeterancyNames };
 	static const FieldParse myFieldParse[] =
 	{
-		{ "AmountForMajorFX",						parseAmount,			nullptr, 0 },
-		{ "MajorFX",										parseMajorFXList,	nullptr, 0 },
-		{ "MinorFX",										parseMinorFXList,	nullptr, 0 },
-		{ "ThrottleTime",								parseTime,				nullptr, 0 },
-		{ "VeterancyAmountForMajorFX",	parseAmount,			TheVeterancyNames, 0 },
-		{ "VeterancyMajorFX",						parseMajorFXList,	TheVeterancyNames, 0 },
-		{ "VeterancyMinorFX",						parseMinorFXList,	TheVeterancyNames, 0 },
-		{ "VeterancyThrottleTime",			parseTime,				TheVeterancyNames, 0 },
+		{ "AmountForMajorFX",						parseField,				&amount, 0 },
+		{ "MajorFX",										parseField,				&major, 0 },
+		{ "MinorFX",										parseField,				&minor, 0 },
+		{ "ThrottleTime",								parseField,				&throttle, 0 },
+		{ "VeterancyAmountForMajorFX",	parseField,				&vetAmount, 0 },
+		{ "VeterancyMajorFX",						parseField,				&vetMajor, 0 },
+		{ "VeterancyMinorFX",						parseField,				&vetMinor, 0 },
+		{ "VeterancyThrottleTime",			parseField,				&vetThrottle, 0 },
 		{ nullptr, nullptr, nullptr,0 }
 	};
 	return myFieldParse;
 }
 
 //-------------------------------------------------------------------------------------------Static
-static void parseCommonStuff(
-	INI* ini,
-	ConstCharPtrArray names,
-	VeterancyLevel& vetFirst,
-	VeterancyLevel& vetLast,
-	Int& damageFirst,
-	Int& damageLast
-)
+/*static*/ void DamageFX::parseField(INI* ini, void* instance, void* /*store*/, const void* userData)
 {
+	DamageFX* self = (DamageFX*)instance;
+	const DamageFXField& spec = *(const DamageFXField*)userData;
+	ConstCharPtrArray names = spec.names;
+	const Int field = spec.field;
+	VeterancyLevel vetFirst, vetLast;
+	Int damageFirst, damageLast;
 	if (names)
 	{
 		vetFirst = (VeterancyLevel)INI::scanIndexList(ini->getNextToken(), names);
@@ -183,7 +209,8 @@ static void parseCommonStuff(
 	}
 
 	const char* damageName = ini->getNextToken();
-	if (stricmp(damageName, "Default") == 0)
+	const bool isDefault = stricmp(damageName, "Default") == 0;
+	if (isDefault)
 	{
 		damageFirst = 0;
 		damageLast = DAMAGE_NUM_TYPES - 1;
@@ -204,91 +231,49 @@ static void parseCommonStuff(
 		damageFirst = INI::scanIndexList(damageName, DamageTypeFlags::getBitNames());
 		damageLast = damageFirst;
 	}
-}
 
-//-------------------------------------------------------------------------------------------Static
-/*static*/ void DamageFX::parseAmount( INI* ini, void* instance, void* /*store*/, const void* userData )
-{
-	DamageFX* self = (DamageFX*)instance;
-	ConstCharPtrArray names = (ConstCharPtrArray)userData;
-
-	VeterancyLevel vetFirst, vetLast;
-	Int damageFirst, damageLast;
-	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
-
-	Real amt = INI::scanReal(ini->getNextToken());
-
-	for (Int dt = damageFirst; dt <= damageLast; ++dt)
+	DamageFXEntry fields;
+	switch (field)
 	{
-		for (Int v = vetFirst; v <= vetLast; ++v)
+		case DamageFXEntry::AMOUNT_FOR_MAJOR_FX:
+			fields.setAmountForMajorFX(INI::scanReal(ini->getNextToken()));
+			break;
+		case DamageFXEntry::MAJOR_FX:
+		case DamageFXEntry::MINOR_FX:
 		{
-			self->m_dfx[dt][v].setAmountForMajorFX(amt);
+			ConstFXListPtr fx;
+			INI::parseFXList(ini, nullptr, &fx, nullptr);
+			if (field == DamageFXEntry::MAJOR_FX)
+			{
+				fields.setMajorFX(fx);
+			}
+			else
+			{
+				fields.setMinorFX(fx);
+			}
+			break;
+		}
+		case DamageFXEntry::THROTTLE_TIME:
+		{
+			UnsignedInt t;
+			INI::parseDurationUnsignedInt(ini, nullptr, &t, nullptr);
+			fields.setThrottleTime(t);
+			break;
 		}
 	}
-}
-
-//-------------------------------------------------------------------------------------------Static
-/*static*/ void DamageFX::parseMajorFXList( INI* ini, void* instance, void* /*store*/, const void* userData )
-{
-	DamageFX* self = (DamageFX*)instance;
-	ConstCharPtrArray names = (ConstCharPtrArray)userData;
-
-	VeterancyLevel vetFirst, vetLast;
-	Int damageFirst, damageLast;
-	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
-
-	ConstFXListPtr fx;
-	INI::parseFXList(ini, nullptr, &fx, nullptr);
 
 	for (Int dt = damageFirst; dt <= damageLast; ++dt)
 	{
 		for (Int v = vetFirst; v <= vetLast; ++v)
 		{
-			self->m_dfx[dt][v].setMajorFX(fx);
-		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------Static
-/*static*/ void DamageFX::parseMinorFXList( INI* ini, void* instance, void* /*store*/, const void* userData )
-{
-	DamageFX* self = (DamageFX*)instance;
-	ConstCharPtrArray names = (ConstCharPtrArray)userData;
-
-	VeterancyLevel vetFirst, vetLast;
-	Int damageFirst, damageLast;
-	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
-
-	ConstFXListPtr fx;
-	INI::parseFXList(ini, nullptr, &fx, nullptr);
-
-	for (Int dt = damageFirst; dt <= damageLast; ++dt)
-	{
-		for (Int v = vetFirst; v <= vetLast; ++v)
-		{
-			self->m_dfx[dt][v].setMinorFX(fx);
-		}
-	}
-}
-
-//-------------------------------------------------------------------------------------------Static
-/*static*/ void DamageFX::parseTime( INI* ini, void* instance, void* /*store*/, const void* userData )
-{
-	DamageFX* self = (DamageFX*)instance;
-	ConstCharPtrArray names = (ConstCharPtrArray)userData;
-
-	VeterancyLevel vetFirst, vetLast;
-	Int damageFirst, damageLast;
-	parseCommonStuff(ini, names, vetFirst, vetLast, damageFirst, damageLast);
-
-	UnsignedInt t;
-	INI::parseDurationUnsignedInt(ini, nullptr, &t, nullptr);
-
-	for (Int dt = damageFirst; dt <= damageLast; ++dt)
-	{
-		for (Int v = vetFirst; v <= vetLast; ++v)
-		{
-			self->m_dfx[dt][v].setThrottleTime(t);
+			if (isDefault)
+			{
+				self->m_dfx[dt][v].applyDefault(fields, self->m_isExtension);
+			}
+			else
+			{
+				self->m_dfx[dt][v].applySetFields(fields);
+			}
 		}
 	}
 }
@@ -356,8 +341,7 @@ void DamageFXStore::update()
 	const char *c = ini->getNextToken();
 	NameKeyType key = TheNameKeyGenerator->nameToKey(c);
 	DamageFX& dfx = TheDamageFXStore->m_dfxmap[key];
-	dfx.clear();
-	ini->initFromINI(&dfx, dfx.getFieldParse());
+	dfx.initFromINI(ini, nullptr);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -374,6 +358,5 @@ void DamageFXStore::update()
 
 	NameKeyType key = TheNameKeyGenerator->nameToKey(c);
 	DamageFX& dfx = TheDamageFXStore->m_dfxmap[key];
-	dfx = *parent;
-	ini->initFromINI(&dfx, dfx.getFieldParse());
+	dfx.initFromINI(ini, parent);
 }

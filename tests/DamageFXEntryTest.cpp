@@ -33,8 +33,40 @@ static void check(const DamageFXEntry& own, float amount, const FXList* major, c
 	assert(entry.m_damageFXThrottleTime == time);
 }
 
+static void checkInheritedDefaults()
+{
+	DamageFXEntry defaults = makeStatus();
+	DamageFXEntry parent;
+	parent.applyDefault(defaults, false);
+	parent.setMajorFX(nullptr);
+	parent.setThrottleTime(0);
+
+	DamageFXEntry child = parent;
+	defaults.setMajorFX(&s_ownMajor);
+	defaults.setMinorFX(&s_ownMinor);
+	defaults.setAmountForMajorFX(1.0f);
+	child.applyDefault(defaults, true);
+	assert(child.m_majorDamageFXList == nullptr);
+	assert(child.m_minorDamageFXList == &s_ownMinor);
+	assert(child.m_amountForMajorFX == 1.0f);
+	assert(child.m_damageFXThrottleTime == 0);
+
+	child.setMajorFX(&s_major);
+	DamageFXEntry grandchild = child;
+	grandchild.applyDefault(makeStatus(), true);
+	assert(grandchild.m_majorDamageFXList == &s_major);
+	assert(grandchild.m_minorDamageFXList == &s_minor);
+	assert(grandchild.m_amountForMajorFX == 2000.0f);
+
+	parent.applyDefault(defaults, false);
+	assert(parent.m_majorDamageFXList == &s_ownMajor);
+	assert(parent.m_setFields == 0);
+}
+
 int main()
 {
+	checkInheritedDefaults();
+
 	DamageFXEntry own;
 	assert(own.m_setFields == 0);
 	check(own, 2000.0f, &s_major, &s_minor, 3);

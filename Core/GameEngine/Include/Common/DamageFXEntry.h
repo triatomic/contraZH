@@ -37,7 +37,7 @@ struct DamageFXEntry
 	const FXList*					m_majorDamageFXList;			///< fx to make
 	const FXList*					m_minorDamageFXList;			///< fx to make
 	unsigned int					m_damageFXThrottleTime;
-	unsigned int					m_setFields;							///< the fields the INI sets
+	unsigned int					m_setFields;							///< fields set for this damage type or status
 
 	DamageFXEntry()
 	{
@@ -75,6 +75,17 @@ struct DamageFXEntry
 	{
 		m_damageFXThrottleTime = time;
 		m_setFields |= THROTTLE_TIME;
+	}
+
+	void applyDefault(const DamageFXEntry& fields, bool preserveOverrides)
+	{
+		DamageFXEntry defaults = fields;
+		if (preserveOverrides)
+		{
+			defaults.m_setFields &= ~m_setFields;
+		}
+		applySetFields(defaults);
+		m_setFields &= ~defaults.m_setFields;
 	}
 
 	/// Takes over the fields that the other entry sets and keeps the rest.
