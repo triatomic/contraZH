@@ -210,6 +210,14 @@ The target of an assist request can no longer be asked to assist against itself.
 This changes the simulation and can change older replay playback. Multiplayer clients need
 matching engine versions.
 
+## Disassembling parked jets skips crash effects
+
+`JetSlowDeathBehavior` now checks `DeathTypes` before playing ground crash effects or spawning
+wreckage. Air Force jets exclude `EXTRA_8`, so Disassemble skips the flames and hulk.
+Ordinary combat deaths still trigger both effects.
+
+This changes the simulation and can change older replay playback.
+
 ## Destroyed carrier aircraft fall to the ground
 
 Dead aircraft no longer treat their carrier's deck height as a floor. Aircraft using

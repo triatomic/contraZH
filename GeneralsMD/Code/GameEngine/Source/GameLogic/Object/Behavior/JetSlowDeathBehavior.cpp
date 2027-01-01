@@ -151,6 +151,11 @@ void JetSlowDeathBehavior::onDie( const DamageInfo *damageInfo )
 	// if the jet is on the ground we do just our ground fx death
 	if( us->isSignificantlyAboveTerrain() == FALSE || us->getStatusBits().test( OBJECT_STATUS_DECK_HEIGHT_OFFSET ) )
 	{
+		if (!isDieApplicable(damageInfo))
+		{
+			return;
+		}
+
 		const JetSlowDeathBehaviorModuleData *modData = getJetSlowDeathBehaviorModuleData();
 
 		// execute fx
