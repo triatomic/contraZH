@@ -23,6 +23,7 @@
 #include "Lib/BaseType.h"
 #include "WWLib/always.h"
 #include "Common/GlobalData.h"
+#include "W3DDevice/GameClient/BaseHeightMap.h"
 #include "W3DDevice/GameClient/W3DGpuLights.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "WW3D2/dx8wrapper.h"
@@ -71,14 +72,18 @@ enum
 };
 static const Real MIN_CELL = 32.0f;
 
-static Bool Reaches_Grid(const W3DShaderManager::PixelLight &light)
+static Bool Reaches_Grid(const W3DShaderManager::PixelLight &light, Bool ground)
 {
-	return !light.terrainOnly && light.outerRadius > 0.0f;
+	if (light.outerRadius <= 0.0f || (ground ? light.objectsOnly : light.terrainOnly))
+	{
+		return FALSE;
+	}
+
+	// A lamp high on a tower lights no ground, and would fill the cells under it.
+	return !ground || TheTerrainRenderObject == nullptr || light.position.Z - light.outerRadius < TheTerrainRenderObject->getMaxHeight();
 }
 
 static IDirect3DTexture8 *LightTexture = nullptr;
-static IDirect3DTexture8 *CellTexture = nullptr;
-static IDirect3DTexture8 *IndexTexture = nullptr;
 
 // Makes the texture again when it has fewer rows than needed, with room to grow.
 static Bool Ensure_Texture(IDirect3DTexture8 *&texture, Int &rows, Int needed, Int width, D3DFORMAT format)
@@ -102,16 +107,23 @@ static Bool Ensure_Texture(IDirect3DTexture8 *&texture, Int &rows, Int needed, I
 	return TRUE;
 }
 
+W3DGpuLights::Grid::Grid()
+	: width(0),
+	  height(0),
+	  cell(0.0f),
+	  minX(0.0f),
+	  minY(0.0f),
+	  cellRows(0),
+	  indexRows(0),
+	  uploaded(FALSE),
+	  cellTexture(nullptr),
+	  indexTexture(nullptr)
+{
+}
+
 W3DGpuLights::W3DGpuLights()
 	: m_lightCount(0),
-	  m_gridWidth(0),
-	  m_gridHeight(0),
-	  m_cell(0.0f),
-	  m_minX(0.0f),
-	  m_minY(0.0f),
 	  m_lightRows(0),
-	  m_indexRows(0),
-	  m_uploaded(FALSE),
 	  m_loaded(FALSE),
 	  m_failed(FALSE),
 	  m_debugVertexShader(0),
@@ -119,6 +131,8 @@ W3DGpuLights::W3DGpuLights()
 	  m_frames(0),
 	  m_buildSeconds(0.0)
 {
+	m_groundVertexShaders[0] = 0;
+	m_groundVertexShaders[1] = 0;
 }
 
 W3DGpuLights::~W3DGpuLights()
@@ -129,20 +143,29 @@ W3DGpuLights::~W3DGpuLights()
 void W3DGpuLights::ReleaseResources()
 {
 	SAFE_RELEASE(LightTexture);
-	SAFE_RELEASE(CellTexture);
-	SAFE_RELEASE(IndexTexture);
+	for (Int type = 0; type < GRID_COUNT; type++)
+	{
+		Grid &grid = m_grids[type];
+		SAFE_RELEASE(grid.cellTexture);
+		SAFE_RELEASE(grid.indexTexture);
+		grid.cellRows = 0;
+		grid.indexRows = 0;
+		grid.uploaded = FALSE;
+	}
 
 	IDirect3DDevice8 *device = DX8Wrapper::_Get_D3D_Device8();
 	if (device != nullptr)
 	{
 		DX8_DELETE_VERTEX_SHADER(device, m_debugVertexShader);
 		DX8_DELETE_PIXEL_SHADER(device, m_debugPixelShader);
+		DX8_DELETE_VERTEX_SHADER(device, m_groundVertexShaders[0]);
+		DX8_DELETE_VERTEX_SHADER(device, m_groundVertexShaders[1]);
 	}
+	m_groundVertexShaders[0] = 0;
+	m_groundVertexShaders[1] = 0;
 	m_debugVertexShader = 0;
 	m_debugPixelShader = 0;
 	m_lightRows = 0;
-	m_indexRows = 0;
-	m_uploaded = FALSE;
 	m_loaded = FALSE;
 	m_failed = FALSE;
 }
@@ -158,15 +181,23 @@ Bool W3DGpuLights::loadResources()
 			m_failed = TRUE;
 			return FALSE;
 		}
+		// The draws keep their fixed-function vertex format bound, so the declaration only has to be valid.
+		DWORD declaration[] =
+		{
+			D3DVSD_STREAM(0),
+			D3DVSD_REG(0, D3DVSDT_FLOAT3),
+			D3DVSD_END()
+		};
+		static const char *const groundFiles[2] = { "shaders\\groundlightsroad.vso", "shaders\\groundlights.vso" };
+		for (Int i = 0; i < 2; i++)
+		{
+			if (FAILED(W3DShaderManager::LoadAndCreateD3DShader(groundFiles[i], declaration, 0, true, &m_groundVertexShaders[i])))
+			{
+				m_groundVertexShaders[i] = 0;
+			}
+		}
 		if (GpuLightsMode >= 2)
 		{
-			// The quad keeps its fixed-function vertex format bound, so the declaration only has to be valid.
-			DWORD declaration[] =
-			{
-				D3DVSD_STREAM(0),
-				D3DVSD_REG(0, D3DVSDT_FLOAT3),
-				D3DVSD_END()
-			};
 			if (FAILED(W3DShaderManager::LoadAndCreateD3DShader("shaders\\gpulightsdebug.vso", declaration, 0, true, &m_debugVertexShader)))
 			{
 				m_debugVertexShader = 0;
@@ -182,12 +213,13 @@ Bool W3DGpuLights::loadResources()
 
 void W3DGpuLights::update()
 {
-	m_uploaded = FALSE;
+	m_grids[GRID_OBJECTS].uploaded = FALSE;
+	m_grids[GRID_GROUND].uploaded = FALSE;
 	Bool quality = FALSE;
 #if defined(RTS_ZEROHOUR)
 	quality = TheGlobalData->m_usePathTracing && !TheGlobalData->m_pathTracingFast;
 #endif
-	// Only Quality's per-mesh lit pass reads the grid, unless the heat map shows it.
+	// Only Quality's per-mesh lit pass and ground read the grids, unless the heat map shows one.
 	if (GpuLightsMode == 0 || (!quality && GpuLightsMode < 2) || !loadResources())
 	{
 		return;
@@ -197,10 +229,13 @@ void W3DGpuLights::update()
 	LARGE_INTEGER end;
 	LARGE_INTEGER frequency;
 	QueryPerformanceCounter(&start);
-	buildGrid();
-	if (m_gridWidth > 0)
+	m_lightCount = W3DShaderManager::getPixelLightCount();
+	const Bool lightsUploaded = m_lightCount > 0 && uploadLights();
+	for (Int type = 0; type < GRID_COUNT; type++)
 	{
-		m_uploaded = upload();
+		Grid &grid = m_grids[type];
+		buildGrid((GridType)type);
+		grid.uploaded = lightsUploaded && grid.width > 0 && uploadGrid(grid);
 	}
 	QueryPerformanceCounter(&end);
 	QueryPerformanceFrequency(&frequency);
@@ -208,40 +243,42 @@ void W3DGpuLights::update()
 
 	if (++m_frames >= LOG_INTERVAL)
 	{
-		logCells();
+		logCells(GRID_OBJECTS);
+		logCells(GRID_GROUND);
 		m_frames = 0;
 		m_buildSeconds = 0.0;
 	}
 }
 
-Int W3DGpuLights::column(Real x) const
+Int W3DGpuLights::column(const Grid &grid, Real x)
 {
-	return (Int)min(max((Real)floor((x - m_minX) / m_cell), 0.0f), (Real)(m_gridWidth - 1));
+	return (Int)min(max((Real)floor((x - grid.minX) / grid.cell), 0.0f), (Real)(grid.width - 1));
 }
 
-Int W3DGpuLights::row(Real y) const
+Int W3DGpuLights::row(const Grid &grid, Real y)
 {
-	return (Int)min(max((Real)floor((y - m_minY) / m_cell), 0.0f), (Real)(m_gridHeight - 1));
+	return (Int)min(max((Real)floor((y - grid.minY) / grid.cell), 0.0f), (Real)(grid.height - 1));
 }
 
 // Whether the light's circle on the ground overlaps the cell, which every point it reaches lies above.
-Bool W3DGpuLights::reachesCell(const W3DShaderManager::PixelLight &light, Int x, Int y) const
+Bool W3DGpuLights::reachesCell(const Grid &grid, const W3DShaderManager::PixelLight &light, Int x, Int y)
 {
-	const Real cellMinX = m_minX + x * m_cell;
-	const Real cellMinY = m_minY + y * m_cell;
-	const Real dx = max(max(cellMinX - light.position.X, light.position.X - (cellMinX + m_cell)), 0.0f);
-	const Real dy = max(max(cellMinY - light.position.Y, light.position.Y - (cellMinY + m_cell)), 0.0f);
+	const Real cellMinX = grid.minX + x * grid.cell;
+	const Real cellMinY = grid.minY + y * grid.cell;
+	const Real dx = max(max(cellMinX - light.position.X, light.position.X - (cellMinX + grid.cell)), 0.0f);
+	const Real dy = max(max(cellMinY - light.position.Y, light.position.Y - (cellMinY + grid.cell)), 0.0f);
 	return dx * dx + dy * dy <= light.outerRadius * light.outerRadius;
 }
 
 // Bins each light into every cell its reach overlaps. Lights go in by index, so each cell lists the most important first.
-void W3DGpuLights::buildGrid()
+void W3DGpuLights::buildGrid(GridType type)
 {
-	m_lightCount = W3DShaderManager::getPixelLightCount();
-	m_gridWidth = 0;
-	m_gridHeight = 0;
-	m_cellStarts.clear();
-	m_cellIndexes.clear();
+	Grid &grid = m_grids[type];
+	grid.takes.assign(m_lightCount, FALSE);
+	grid.width = 0;
+	grid.height = 0;
+	grid.cellStarts.clear();
+	grid.cellIndexes.clear();
 
 	Bool found = FALSE;
 	Real minX = 0.0f;
@@ -251,7 +288,8 @@ void W3DGpuLights::buildGrid()
 	for (Int i = 0; i < m_lightCount; i++)
 	{
 		const W3DShaderManager::PixelLight &light = W3DShaderManager::getPixelLight(i);
-		if (!Reaches_Grid(light))
+		grid.takes[i] = Reaches_Grid(light, type == GRID_GROUND);
+		if (!grid.takes[i])
 		{
 			continue;
 		}
@@ -268,53 +306,53 @@ void W3DGpuLights::buildGrid()
 	}
 
 	// One cell short of the cap, so the far edge still lands inside the grid.
-	m_minX = minX;
-	m_minY = minY;
-	m_cell = max(MIN_CELL, max(maxX - minX, maxY - minY) / (Real)(MAX_GRID_SIDE - 1));
-	m_gridWidth = min((Int)((maxX - minX) / m_cell) + 1, (Int)MAX_GRID_SIDE);
-	m_gridHeight = min((Int)((maxY - minY) / m_cell) + 1, (Int)MAX_GRID_SIDE);
+	grid.minX = minX;
+	grid.minY = minY;
+	grid.cell = max(MIN_CELL, max(maxX - minX, maxY - minY) / (Real)(MAX_GRID_SIDE - 1));
+	grid.width = min((Int)((maxX - minX) / grid.cell) + 1, (Int)MAX_GRID_SIDE);
+	grid.height = min((Int)((maxY - minY) / grid.cell) + 1, (Int)MAX_GRID_SIDE);
 
 	// Counted first, so each cell's lights lie together in one array.
-	m_cellStarts.assign(m_gridWidth * m_gridHeight + 1, 0);
+	grid.cellStarts.assign(grid.width * grid.height + 1, 0);
 	for (Int pass = 0; pass < 2; pass++)
 	{
 		static std::vector<Int> next;
 		if (pass == 1)
 		{
-			for (size_t cell = 1; cell < m_cellStarts.size(); cell++)
+			for (size_t cell = 1; cell < grid.cellStarts.size(); cell++)
 			{
-				m_cellStarts[cell] += m_cellStarts[cell - 1];
+				grid.cellStarts[cell] += grid.cellStarts[cell - 1];
 			}
-			m_cellIndexes.resize(m_cellStarts.back());
-			next.assign(m_cellStarts.begin(), m_cellStarts.end() - 1);
+			grid.cellIndexes.resize(grid.cellStarts.back());
+			next.assign(grid.cellStarts.begin(), grid.cellStarts.end() - 1);
 		}
 		for (Int i = 0; i < m_lightCount; i++)
 		{
 			const W3DShaderManager::PixelLight &light = W3DShaderManager::getPixelLight(i);
-			if (!Reaches_Grid(light))
+			if (!grid.takes[i])
 			{
 				continue;
 			}
-			const Int x0 = column(light.position.X - light.outerRadius);
-			const Int x1 = column(light.position.X + light.outerRadius);
-			const Int y0 = row(light.position.Y - light.outerRadius);
-			const Int y1 = row(light.position.Y + light.outerRadius);
+			const Int x0 = column(grid, light.position.X - light.outerRadius);
+			const Int x1 = column(grid, light.position.X + light.outerRadius);
+			const Int y0 = row(grid, light.position.Y - light.outerRadius);
+			const Int y1 = row(grid, light.position.Y + light.outerRadius);
 			for (Int y = y0; y <= y1; y++)
 			{
 				for (Int x = x0; x <= x1; x++)
 				{
-					if (!reachesCell(light, x, y))
+					if (!reachesCell(grid, light, x, y))
 					{
 						continue;
 					}
-					const Int cell = y * m_gridWidth + x;
+					const Int cell = y * grid.width + x;
 					if (pass == 0)
 					{
-						m_cellStarts[cell + 1]++;
+						grid.cellStarts[cell + 1]++;
 					}
 					else
 					{
-						m_cellIndexes[next[cell]++] = (float)i;
+						grid.cellIndexes[next[cell]++] = (float)i;
 					}
 				}
 			}
@@ -322,14 +360,10 @@ void W3DGpuLights::buildGrid()
 	}
 }
 
-Bool W3DGpuLights::upload()
+Bool W3DGpuLights::uploadLights()
 {
 	const Int lightRows = max((m_lightCount + LIGHTS_PER_ROW - 1) / LIGHTS_PER_ROW, 1);
-	const Int indexRows = max(((Int)m_cellIndexes.size() + INDEXES_PER_ROW - 1) / INDEXES_PER_ROW, 1);
-	Int cellRows = (CellTexture != nullptr) ? MAX_GRID_SIDE : 0;
-	if (!Ensure_Texture(LightTexture, m_lightRows, lightRows, LIGHTS_PER_ROW * LIGHT_TEXELS, D3DFMT_A32B32G32R32F) ||
-		!Ensure_Texture(CellTexture, cellRows, MAX_GRID_SIDE, MAX_GRID_SIDE, D3DFMT_G32R32F) ||
-		!Ensure_Texture(IndexTexture, m_indexRows, indexRows, INDEXES_PER_ROW, D3DFMT_R32F))
+	if (!Ensure_Texture(LightTexture, m_lightRows, lightRows, LIGHTS_PER_ROW * LIGHT_TEXELS, D3DFMT_A32B32G32R32F))
 	{
 		m_failed = TRUE;
 		RENDER_LOG(("GPU lights: could not make the light textures"));
@@ -357,48 +391,60 @@ Bool W3DGpuLights::upload()
 		texel[10] = 0.0f;
 		texel[11] = 0.0f;
 	}
-	if (!Update_Dynamic_Texture(LightTexture, &texels[0], LIGHTS_PER_ROW * LIGHT_TEXELS * 4 * sizeof(float), lightRows))
+	return Update_Dynamic_Texture(LightTexture, &texels[0], LIGHTS_PER_ROW * LIGHT_TEXELS * 4 * sizeof(float), lightRows);
+}
+
+Bool W3DGpuLights::uploadGrid(Grid &grid)
+{
+	const Int indexRows = max(((Int)grid.cellIndexes.size() + INDEXES_PER_ROW - 1) / INDEXES_PER_ROW, 1);
+	if (!Ensure_Texture(grid.cellTexture, grid.cellRows, MAX_GRID_SIDE, MAX_GRID_SIDE, D3DFMT_G32R32F) ||
+		!Ensure_Texture(grid.indexTexture, grid.indexRows, indexRows, INDEXES_PER_ROW, D3DFMT_R32F))
 	{
+		m_failed = TRUE;
+		RENDER_LOG(("GPU lights: could not make the grid textures"));
 		return FALSE;
 	}
 
-	texels.resize(max(m_gridWidth * m_gridHeight, 1) * 2);
-	for (Int y = 0; y < m_gridHeight; y++)
+	std::vector<float> &texels = m_texels;
+	texels.resize(max(grid.width * grid.height, 1) * 2);
+	for (Int y = 0; y < grid.height; y++)
 	{
-		float *texel = &texels[y * m_gridWidth * 2];
-		for (Int x = 0; x < m_gridWidth; x++)
+		float *texel = &texels[y * grid.width * 2];
+		for (Int x = 0; x < grid.width; x++)
 		{
-			const Int cell = y * m_gridWidth + x;
-			texel[x * 2] = (float)m_cellStarts[cell];
-			texel[x * 2 + 1] = (float)(m_cellStarts[cell + 1] - m_cellStarts[cell]);
+			const Int cell = y * grid.width + x;
+			texel[x * 2] = (float)grid.cellStarts[cell];
+			texel[x * 2 + 1] = (float)(grid.cellStarts[cell + 1] - grid.cellStarts[cell]);
 		}
 	}
-	if (!Update_Dynamic_Texture(CellTexture, &texels[0], m_gridWidth * 2 * sizeof(float), m_gridHeight))
+	if (!Update_Dynamic_Texture(grid.cellTexture, &texels[0], grid.width * 2 * sizeof(float), grid.height))
 	{
 		return FALSE;
 	}
 
-	texels.assign(m_cellIndexes.begin(), m_cellIndexes.end());
+	texels.assign(grid.cellIndexes.begin(), grid.cellIndexes.end());
 	texels.resize(indexRows * INDEXES_PER_ROW, 0.0f);
-	return Update_Dynamic_Texture(IndexTexture, &texels[0], INDEXES_PER_ROW * sizeof(float), indexRows);
+	return Update_Dynamic_Texture(grid.indexTexture, &texels[0], INDEXES_PER_ROW * sizeof(float), indexRows);
 }
 
 // Logs how full the cells run, and checks against every light at sample points that no cell misses a light reaching them.
-void W3DGpuLights::logCells()
+void W3DGpuLights::logCells(GridType type)
 {
-	if (m_gridWidth == 0)
+	const Grid &grid = m_grids[type];
+	const char *receiver = (type == GRID_GROUND) ? "ground" : "objects";
+	if (grid.width == 0)
 	{
-		RENDER_LOG(("GPU lights: %d lights, none reach objects", m_lightCount));
+		RENDER_LOG(("GPU lights: %d lights, none reach %s", m_lightCount, receiver));
 		return;
 	}
 
-	const Int cells = m_gridWidth * m_gridHeight;
+	const Int cells = grid.width * grid.height;
 	Int used = 0;
 	Int most = 0;
 	Int over = 0;
 	for (Int cell = 0; cell < cells; cell++)
 	{
-		const Int count = m_cellStarts[cell + 1] - m_cellStarts[cell];
+		const Int count = grid.cellStarts[cell + 1] - grid.cellStarts[cell];
 		used += (count > 0) ? 1 : 0;
 		most = max(most, count);
 		over += (count > MAX_CELL_LIGHTS) ? 1 : 0;
@@ -412,7 +458,7 @@ void W3DGpuLights::logCells()
 	for (Int i = 0; i < m_lightCount && samples < CHECK_SAMPLES; i += stride)
 	{
 		const W3DShaderManager::PixelLight &source = W3DShaderManager::getPixelLight(i);
-		if (!Reaches_Grid(source))
+		if (!grid.takes[i])
 		{
 			continue;
 		}
@@ -427,19 +473,19 @@ void W3DGpuLights::logCells()
 			for (Int j = 0; j < m_lightCount; j++)
 			{
 				const W3DShaderManager::PixelLight &light = W3DShaderManager::getPixelLight(j);
-				expected += (Reaches_Grid(light) && (light.position - point).Length2() < light.outerRadius * light.outerRadius) ? 1 : 0;
+				expected += (grid.takes[j] && (light.position - point).Length2() < light.outerRadius * light.outerRadius) ? 1 : 0;
 			}
 
-			const Int cell = row(point.Y) * m_gridWidth + column(point.X);
+			const Int cell = row(grid, point.Y) * grid.width + column(grid, point.X);
 			Int found = 0;
 			Int walked = 0;
-			for (Int k = m_cellStarts[cell]; k < m_cellStarts[cell + 1]; k++)
+			for (Int k = grid.cellStarts[cell]; k < grid.cellStarts[cell + 1]; k++)
 			{
-				const W3DShaderManager::PixelLight &light = W3DShaderManager::getPixelLight((Int)m_cellIndexes[k]);
+				const W3DShaderManager::PixelLight &light = W3DShaderManager::getPixelLight((Int)grid.cellIndexes[k]);
 				if ((light.position - point).Length2() < light.outerRadius * light.outerRadius)
 				{
 					found++;
-					walked += (k - m_cellStarts[cell] < MAX_CELL_LIGHTS) ? 1 : 0;
+					walked += (k - grid.cellStarts[cell] < MAX_CELL_LIGHTS) ? 1 : 0;
 				}
 			}
 			missed += expected - found;
@@ -447,33 +493,59 @@ void W3DGpuLights::logCells()
 		}
 	}
 
-	RENDER_LOG(("GPU lights: %d lights, grid %dx%d of %.0f, %d indexes, %d cells used, most %d, mean %.1f, %d over %d; "
+	RENDER_LOG(("GPU lights: %d lights, %s grid %dx%d of %.0f, %d indexes, %d cells used, most %d, mean %.1f, %d over %d; "
 		"%d samples, %d lights missed, %d past the cap; %.3f ms a frame",
-		m_lightCount, m_gridWidth, m_gridHeight, m_cell, (Int)m_cellIndexes.size(), used, most,
-		(used > 0) ? (double)m_cellIndexes.size() / used : 0.0, over, (Int)MAX_CELL_LIGHTS,
+		m_lightCount, receiver, grid.width, grid.height, grid.cell, (Int)grid.cellIndexes.size(), used, most,
+		(used > 0) ? (double)grid.cellIndexes.size() / used : 0.0, over, (Int)MAX_CELL_LIGHTS,
 		samples, missed, dropped, m_buildSeconds * 1000.0 / max(m_frames, 1)));
 }
 
-void W3DGpuLights::gridConstants(Vector4 *constants) const
+void W3DGpuLights::gridConstants(const Grid &grid, Vector4 *constants) const
 {
-	constants[0].Set(m_minX, m_minY, 1.0f / m_cell, 0.0f);
-	constants[1].Set((Real)m_gridWidth, (Real)m_gridHeight, 1.0f / (Real)MAX_GRID_SIDE, 1.0f / (Real)MAX_GRID_SIDE);
+	constants[0].Set(grid.minX, grid.minY, 1.0f / grid.cell, 0.0f);
+	constants[1].Set((Real)grid.width, (Real)grid.height, 1.0f / (Real)MAX_GRID_SIDE, 1.0f / (Real)MAX_GRID_SIDE);
 	constants[2].Set((Real)LIGHTS_PER_ROW, 1.0f / (Real)LIGHTS_PER_ROW, 1.0f / (Real)(LIGHTS_PER_ROW * LIGHT_TEXELS), 1.0f / m_lightRows);
-	constants[3].Set((Real)INDEXES_PER_ROW, 1.0f / (Real)INDEXES_PER_ROW, 1.0f / m_indexRows, 0.0f);
+	constants[3].Set((Real)INDEXES_PER_ROW, 1.0f / (Real)INDEXES_PER_ROW, 1.0f / grid.indexRows, 0.0f);
 }
 
-Bool W3DGpuLights::bindLights(Int firstStage, Int constantRegister)
+Bool W3DGpuLights::hasGround() const
 {
-	if (!m_uploaded)
+	return m_grids[GRID_GROUND].uploaded && m_groundVertexShaders[0] != 0 && m_groundVertexShaders[1] != 0;
+}
+
+Bool W3DGpuLights::reachesGround(Real minX, Real minY, Real maxX, Real maxY) const
+{
+	const Grid &grid = m_grids[GRID_GROUND];
+	if (grid.width == 0 || maxX < grid.minX || maxY < grid.minY || minX > grid.minX + grid.width * grid.cell || minY > grid.minY + grid.height * grid.cell)
+	{
+		return FALSE;
+	}
+	const Int x0 = column(grid, minX);
+	const Int x1 = column(grid, maxX);
+	const Int y1 = row(grid, maxY);
+	for (Int y = row(grid, minY); y <= y1; y++)
+	{
+		if (grid.cellStarts[y * grid.width + x1 + 1] > grid.cellStarts[y * grid.width + x0])
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+Bool W3DGpuLights::bindLights(GridType type, const Int *stages, Int constantRegister)
+{
+	const Grid &grid = m_grids[type];
+	if (!grid.uploaded)
 	{
 		return FALSE;
 	}
 
 	// The stages lie past the wrapper's, so the device is set directly and keeps nothing it would restore.
-	IDirect3DTexture8 *textures[3] = { LightTexture, CellTexture, IndexTexture };
-	for (Int i = 0; i < 3; i++)
+	IDirect3DTexture8 *textures[LIGHT_STAGES] = { LightTexture, grid.cellTexture, grid.indexTexture };
+	for (Int i = 0; i < LIGHT_STAGES; i++)
 	{
-		const DWORD stage = (DWORD)(firstStage + i);
+		const DWORD stage = (DWORD)stages[i];
 		Renderer::Bind_Texture_Raw(stage, textures[i]);
 		Renderer::Set_Sampler_State_Raw(stage, D3DSAMP_MINFILTER, D3DTEXF_POINT);
 		Renderer::Set_Sampler_State_Raw(stage, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
@@ -482,23 +554,24 @@ Bool W3DGpuLights::bindLights(Int firstStage, Int constantRegister)
 		Renderer::Set_Sampler_State_Raw(stage, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
 	}
 	Vector4 constants[4];
-	gridConstants(constants);
+	gridConstants(grid, constants);
 	Renderer::Set_Pixel_Shader_Constant(constantRegister, constants, 4);
 	return TRUE;
 }
 
-void W3DGpuLights::unbindLights(Int firstStage)
+void W3DGpuLights::unbindLights(const Int *stages)
 {
-	for (Int i = 0; i < 3; i++)
+	for (Int i = 0; i < LIGHT_STAGES; i++)
 	{
-		Renderer::Bind_Texture_Raw((DWORD)(firstStage + i), nullptr);
+		Renderer::Bind_Texture_Raw((DWORD)stages[i], nullptr);
 	}
 }
 
 void W3DGpuLights::renderDebug(RenderInfoClass &rinfo)
 {
 	IDirect3DTexture8 *depthTexture = DX8Wrapper::Peek_Scene_Depth_Texture();
-	if (GpuLightsMode < 2 || !m_uploaded || m_debugVertexShader == 0 || m_debugPixelShader == 0 || depthTexture == nullptr)
+	const Grid &grid = m_grids[GRID_OBJECTS];
+	if (GpuLightsMode < 2 || !grid.uploaded || m_debugVertexShader == 0 || m_debugPixelShader == 0 || depthTexture == nullptr)
 	{
 		return;
 	}
@@ -546,7 +619,7 @@ void W3DGpuLights::renderDebug(RenderInfoClass &rinfo)
 	const D3DMATRIX toWorld = uvToClip * unproject * unview;
 
 	Vector4 constants[4];
-	gridConstants(constants);
+	gridConstants(grid, constants);
 
 	Renderer::Set_Texture(0, nullptr);
 	Renderer::Set_Texture(1, nullptr);
@@ -586,8 +659,8 @@ void W3DGpuLights::renderDebug(RenderInfoClass &rinfo)
 		Renderer::Set_Viewport_Raw(cameraViewport);
 		Renderer::Bind_Texture_Raw(0, depthTexture);
 		Renderer::Bind_Texture_Raw(1, LightTexture);
-		Renderer::Bind_Texture_Raw(2, CellTexture);
-		Renderer::Bind_Texture_Raw(3, IndexTexture);
+		Renderer::Bind_Texture_Raw(2, grid.cellTexture);
+		Renderer::Bind_Texture_Raw(3, grid.indexTexture);
 		Renderer::Set_Pixel_Shader(m_debugPixelShader);
 		Renderer::Set_Pixel_Shader_Constant(0, &toWorld, 4);
 		Renderer::Set_Pixel_Shader_Constant(4, constants, 4);

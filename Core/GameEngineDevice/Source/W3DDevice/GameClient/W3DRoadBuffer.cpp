@@ -61,6 +61,7 @@
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
+#include "W3DDevice/GameClient/W3DGpuLights.h"
 #include "WW3D2/camera.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/Renderer.h"
@@ -3352,6 +3353,24 @@ static void Pick_Road_Lights(RoadSegment *roads, Int numRoads, Int uniqueID, std
 	}
 }
 
+// Whether any light of the ground's grid comes near a visible segment of a road type.
+static Bool Road_Reached(RoadSegment *roads, Int numRoads, Int uniqueID)
+{
+	for (Int road = 0; road < numRoads; road++)
+	{
+		if (roads[road].m_uniqueID == uniqueID && roads[road].m_visible)
+		{
+			const SphereClass &bounds = roads[road].getBounds();
+			if (TheW3DGpuLights->reachesGround(bounds.Center.X - bounds.Radius, bounds.Center.Y - bounds.Radius,
+				bounds.Center.X + bounds.Radius, bounds.Center.Y + bounds.Radius))
+			{
+				return TRUE;
+			}
+		}
+	}
+	return FALSE;
+}
+
 //=============================================================================
 // W3DRoadBuffer::drawRoads
 //=============================================================================
@@ -3431,12 +3450,24 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 			//DX8Wrapper::Set_Shader(detailShader); // shows clipping.
 	#endif
 			static std::vector<Int> lights;
-			Pick_Road_Lights(m_roads, m_numRoads, m_curUniqueID, lights);
+			const Bool grid = W3DShaderManager::usesGroundGrid();
+			const Bool reached = grid && Road_Reached(m_roads, m_numRoads, m_curUniqueID);
+			if (!grid)
+			{
+				Pick_Road_Lights(m_roads, m_numRoads, m_curUniqueID, lights);
+			}
 			for (Int pass=0; pass < devicePasses; pass++)
 			{
 				if (!wireframe)
 		 			W3DShaderManager::setShader(st, pass);
-				W3DShaderManager::setDrawPixelLights(lights.empty() ? nullptr : &lights[0], (Int)lights.size());
+				if (grid)
+				{
+					W3DShaderManager::setDrawGroundGrid(reached);
+				}
+				else
+				{
+					W3DShaderManager::setDrawPixelLights(lights.empty() ? nullptr : &lights[0], (Int)lights.size());
+				}
 				//Draw all this road type.
 				Renderer::Draw_Triangles(	0, m_roadTypes[i].getNumIndices()/3, 0,	m_roadTypes[i].getNumVertices());
 #ifdef LOG_STATS

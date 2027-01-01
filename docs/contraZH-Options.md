@@ -872,7 +872,9 @@ on a wall, lights a smaller pool on its open side. The lamp still lights models 
 including its own, and one model's meshes never block another model's lamps. Meshes that blend, skinned meshes and particles block
 nothing. `Fast` tells ground from models by height, so on a slope the split is rough.
 Nearby emitters share lights within 24 world units. All visible lights are kept, and
-surfaces draw additional batches of eight lights, or two under standing water. Models
+surfaces draw additional batches of eight lights, or two under standing water. On shader model 3
+cards, `Quality` draws terrain, roads and copies of models once for all their lights instead, through the
+[GPU light grid](dx9-Performance.md#gpu-light-grid). Models
 take twelve lights in each additional batch.
 Extra passes add only light and do not repeat sunlight, glow masks or shadow darkening.
 On detailed terrain, roads and bridges, local lights retain surface textures, normals and

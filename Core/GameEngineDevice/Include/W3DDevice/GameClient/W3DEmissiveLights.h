@@ -95,7 +95,21 @@ private:
 	};
 	typedef std::pair<Int, std::pair<Int, Int> > Cell;
 	typedef std::pair<MeshModelClass *, Bool> ModelKey;
-	typedef std::map<Cell, Cluster> ClusterMap;
+	/// Clusters by cell. It keeps its memory when cleared, since the threads filling one each would wait for each other in the allocator.
+	class ClusterMap
+	{
+	public:
+		typedef std::pair<Cell, Cluster> Entry;
+		Cluster &operator[](const Cell &cell);
+		void clear();
+		void swap(ClusterMap &other);
+		const std::vector<Entry> &entries() const { return m_entries; }
+
+	private:
+		size_t findSlot(const Cell &cell) const;
+		std::vector<Entry> m_entries;
+		std::vector<Int> m_slots;	///< open addressing, an entry's index plus one or 0
+	};
 
 	/// A mesh's clusters at full opacity, good while its model, placement and mask intensity stay as they were.
 	struct ObjectLights

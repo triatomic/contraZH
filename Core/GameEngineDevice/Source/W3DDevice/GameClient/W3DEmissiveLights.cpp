@@ -97,6 +97,50 @@ W3DEmissiveLights::Cluster::Cluster()
 {
 }
 
+// The cell's slot, or the empty one it would take.
+size_t W3DEmissiveLights::ClusterMap::findSlot(const Cell &cell) const
+{
+	const size_t mask = m_slots.size() - 1;
+	size_t slot = ((UnsignedInt)cell.first * 73856093u ^ (UnsignedInt)cell.second.first * 19349663u ^ (UnsignedInt)cell.second.second * 83492791u) & mask;
+	while (m_slots[slot] != 0 && m_entries[m_slots[slot] - 1].first != cell)
+	{
+		slot = (slot + 1) & mask;
+	}
+	return slot;
+}
+
+W3DEmissiveLights::Cluster &W3DEmissiveLights::ClusterMap::operator[](const Cell &cell)
+{
+	// At most half full, and a power of two in size.
+	if ((m_entries.size() + 1) * 2 > m_slots.size())
+	{
+		m_slots.assign(max(m_slots.size() * 2, (size_t)64), 0);
+		for (size_t i = 0; i < m_entries.size(); i++)
+		{
+			m_slots[findSlot(m_entries[i].first)] = (Int)i + 1;
+		}
+	}
+	const size_t slot = findSlot(cell);
+	if (m_slots[slot] == 0)
+	{
+		m_entries.push_back(Entry(cell, Cluster()));
+		m_slots[slot] = (Int)m_entries.size();
+	}
+	return m_entries[m_slots[slot] - 1].second;
+}
+
+void W3DEmissiveLights::ClusterMap::clear()
+{
+	m_entries.clear();
+	std::fill(m_slots.begin(), m_slots.end(), 0);
+}
+
+void W3DEmissiveLights::ClusterMap::swap(ClusterMap &other)
+{
+	m_entries.swap(other.m_entries);
+	m_slots.swap(other.m_slots);
+}
+
 void W3DEmissiveLights::reset()
 {
 	m_models.clear();
@@ -661,9 +705,10 @@ void W3DEmissiveLights::addSources(CameraClass &camera, const std::vector<Source
 		}
 		else
 		{
-			for (ClusterMap::const_iterator it = gather.clusters.begin(); it != gather.clusters.end(); ++it)
+			const std::vector<ClusterMap::Entry> &entries = gather.clusters.entries();
+			for (size_t i = 0; i < entries.size(); ++i)
 			{
-				merge(m_clusters[it->first], it->second, 1.0f);
+				merge(m_clusters[entries[i].first], entries[i].second, 1.0f);
 			}
 		}
 	}
@@ -828,7 +873,7 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 		lights.alternate = key.second;
 		lights.transform = transform;
 		lights.maskIntensity = maskIntensity;
-		lights.clusters.assign(gather.objectClusters.begin(), gather.objectClusters.end());
+		lights.clusters = gather.objectClusters.entries();
 	}
 	lights.frame = m_frame;
 
@@ -841,9 +886,10 @@ void W3DEmissiveLights::addObject(RenderObjClass &object, Real opacity, RenderOb
 const std::vector<W3DShaderManager::PixelLight> &W3DEmissiveLights::finish(CameraClass &camera)
 {
 	const Real maxRadius = TheGlobalData->m_pathTracingLightMaxRadius;
-	for (std::map<Cell, Cluster>::const_iterator it = m_clusters.begin(); it != m_clusters.end(); ++it)
+	const std::vector<ClusterMap::Entry> &entries = m_clusters.entries();
+	for (size_t i = 0; i < entries.size(); i++)
 	{
-		const Cluster &cluster = it->second;
+		const Cluster &cluster = entries[i].second;
 		W3DShaderManager::PixelLight light;
 		light.position = cluster.position / cluster.weight;
 		light.outerRadius = cluster.radius;

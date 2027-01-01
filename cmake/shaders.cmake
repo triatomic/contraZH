@@ -95,6 +95,27 @@ function(rts_add_shader SOURCE PROFILE ENTRY OUTPUT)
             )
             list(APPEND outputs "${extraDst}")
         endforeach()
+
+        # Terrain and roads past their first lights draw the rest from the ground's light grid in one pass.
+        if("${SOURCE}" MATCHES "(terrain|road)shadow\\.hlsl$")
+            foreach(debug 0 1)
+                if(debug)
+                    set(gridSuffix "gridlightsdebug.pso")
+                else()
+                    set(gridSuffix "gridlights.pso")
+                endif()
+                string(REGEX REPLACE "\\.pso$" "${gridSuffix}" gridOutput "${OUTPUT}")
+                set(gridDst "${RTS_SHADER_OUTPUT_DIR}/${gridOutput}")
+                add_custom_command(
+                    OUTPUT "${gridDst}"
+                    COMMAND "${RTS_FXC_EXECUTABLE}" /nologo /T ps_3_0 /E ${ENTRY} ${defines} /D CLUSTERED=1 /D LIGHTS_ONLY=1 /D LIGHTS_DEBUG=${debug} /Fo "${gridDst}" "${src}"
+                    DEPENDS "${src}" ${RTS_SHADER_INCLUDES}
+                    COMMENT "Compiling ${gridOutput} (ps_3_0)"
+                    VERBATIM
+                )
+                list(APPEND outputs "${gridDst}")
+            endforeach()
+        endif()
     endif()
 
     set(RTS_SHADER_OUTPUTS ${RTS_SHADER_OUTPUTS} ${outputs} PARENT_SCOPE)
@@ -390,6 +411,8 @@ rts_add_shader("${RTS_SHADER_DIR}/ambientocclusion.hlsl" ps_2_a main ambientoccl
 rts_add_shader("${RTS_SHADER_DIR}/deferredlights.hlsl" vs_2_0 mainVS deferredlights.vso         VERTEX=1)
 rts_add_shader("${RTS_SHADER_DIR}/deferredlights.hlsl" ps_2_a mainPS deferredlights.pso         VERTEX=0)
 rts_add_shader("${RTS_SHADER_DIR}/gpulightsdebug.hlsl" vs_3_0 mainVS gpulightsdebug.vso         VERTEX=1)
+rts_add_shader("${RTS_SHADER_DIR}/groundlights.hlsl"   vs_3_0 main groundlights.vso             SECOND_UV=1)
+rts_add_shader("${RTS_SHADER_DIR}/groundlights.hlsl"   vs_3_0 main groundlightsroad.vso         SECOND_UV=0)
 rts_add_shader("${RTS_SHADER_DIR}/gpulightsdebug.hlsl" ps_3_0 mainPS gpulightsdebug.pso         VERTEX=0)
 rts_add_shader("${RTS_SHADER_DIR}/screenshadow.hlsl"   ps_2_a main screenshadow.pso             PACKED=0 CLOUD=0)
 rts_add_shader("${RTS_SHADER_DIR}/screenshadow.hlsl"   ps_2_a main screenshadowcloud.pso        PACKED=0 CLOUD=1)

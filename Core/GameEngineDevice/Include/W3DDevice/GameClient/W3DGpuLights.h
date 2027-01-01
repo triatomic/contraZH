@@ -27,8 +27,8 @@
 
 class RenderInfoClass;
 
-// The frame's pixel lights as textures a ps_3_0 shader walks: every light, a world xy grid of cells,
-// and each cell's light indexes, lowest first.
+// The frame's pixel lights as textures a ps_3_0 shader walks: every light, then for objects and for the ground
+// a world xy grid of cells and each cell's light indexes, lowest first.
 class W3DGpuLights
 {
 public:
@@ -44,39 +44,59 @@ public:
 	/// Lays the debug heat map of lights per pixel over the opaque scene.
 	void renderDebug(RenderInfoClass &rinfo);
 
-	/// Binds the light textures on three stages from firstStage and gpulights.hlsli's four constants from
-	/// constantRegister, for a pass walking the grid. Fails when this frame has no grid.
-	Bool bindLights(Int firstStage, Int constantRegister);
-	void unbindLights(Int firstStage);
+	enum GridType { GRID_OBJECTS, GRID_GROUND, GRID_COUNT };
+	enum { LIGHT_STAGES = 3 };
+
+	/// Binds the lights, cells and indexes of a grid on three stages and gpulights.hlsli's four constants from
+	/// constantRegister, for a pass walking the grid. Fails when this frame has no such grid.
+	Bool bindLights(GridType type, const Int *stages, Int constantRegister);
+	void unbindLights(const Int *stages);
+
+	/// Whether terrain and roads can draw the ground's grid this frame.
+	Bool hasGround() const;
+	Bool reachesGround(Real minX, Real minY, Real maxX, Real maxY) const;	///< whether a ground light's cell touches the rectangle
+	DWORD getGroundVertexShader(Bool secondUV) const { return m_groundVertexShaders[secondUV ? 1 : 0]; }
 
 	void ReleaseResources();	///< drops the textures and shaders before a device reset; the next update makes them again
 
 private:
-	Bool loadResources();
-	void buildGrid();
-	Bool upload();
-	void logCells();
-	Int column(Real x) const;
-	Int row(Real y) const;
-	Bool reachesCell(const W3DShaderManager::PixelLight &light, Int x, Int y) const;
-	void gridConstants(Vector4 *constants) const;
+	struct Grid
+	{
+		Grid();
+		std::vector<Bool> takes;	///< whether each light goes in
+		std::vector<Int> cellStarts;
+		std::vector<float> cellIndexes;
+		Int width;
+		Int height;
+		Real cell;
+		Real minX;
+		Real minY;
+		Int cellRows;	///< rows the cell texture was made with
+		Int indexRows;	///< rows the index texture was made with
+		Bool uploaded;
+		IDirect3DTexture8 *cellTexture;
+		IDirect3DTexture8 *indexTexture;
+	};
 
-	std::vector<Int> m_cellStarts;
+	Bool loadResources();
+	void buildGrid(GridType type);
+	Bool uploadLights();
+	Bool uploadGrid(Grid &grid);
+	void logCells(GridType type);
+	static Int column(const Grid &grid, Real x);
+	static Int row(const Grid &grid, Real y);
+	static Bool reachesCell(const Grid &grid, const W3DShaderManager::PixelLight &light, Int x, Int y);
+	void gridConstants(const Grid &grid, Vector4 *constants) const;
+
+	Grid m_grids[GRID_COUNT];
 	std::vector<float> m_texels;				///< scratch memory of the uploads
-	std::vector<float> m_cellIndexes;
 	Int m_lightCount;
-	Int m_gridWidth;
-	Int m_gridHeight;
-	Real m_cell;
-	Real m_minX;
-	Real m_minY;
 	Int m_lightRows;	///< rows the light texture was made with
-	Int m_indexRows;	///< rows the index texture was made with
-	Bool m_uploaded;
 	Bool m_loaded;
 	Bool m_failed;
 	DWORD m_debugVertexShader;
 	DWORD m_debugPixelShader;
+	DWORD m_groundVertexShaders[2];	///< roads, then terrain with its second UV set
 	Int m_frames;	///< frames since the last log line
 	double m_buildSeconds;	///< spent binning and uploading over those frames
 };

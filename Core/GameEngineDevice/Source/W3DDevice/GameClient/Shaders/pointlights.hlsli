@@ -6,6 +6,8 @@
 // One more register per four lights follows with each light's ambient colour as a fraction of its diffuse,
 // or, below zero, the size of a light that glows from a patch and not a point.
 // An unused light has zero colour. Position and surface share one space, world or camera.
+//
+// CLUSTERED takes the lights of the ground's light grid instead, for one ps_3_0 pass however many there are.
 
 #ifndef POINT_LIGHT_COUNT
 #define POINT_LIGHT_COUNT 8
@@ -19,6 +21,26 @@
 #ifndef LIGHTS_DEBUG
 #define LIGHTS_DEBUG 0
 #endif
+
+#ifndef CLUSTERED
+#define CLUSTERED 0
+#endif
+
+#if CLUSTERED
+
+// The stages lit-only ground shaders leave free. W3DShaderManager's GROUND_GRID_STAGES and GROUND_GRID_REGISTER must match.
+#define GPU_LIGHTS_LIGHT_SAMPLER s7
+#define GPU_LIGHTS_CELL_SAMPLER s11
+#define GPU_LIGHTS_INDEX_SAMPLER s12
+#define GPU_LIGHTS_REGISTER c28
+#include "gpulights.hlsli"
+
+float3 PointLighting(float3 position, float3 normal)
+{
+    return GpuLighting(position, normal);
+}
+
+#else
 
 float4 PointLights[POINT_LIGHT_COUNT * 2 + (POINT_LIGHT_COUNT + 3) / 4] : register(POINT_LIGHT_REGISTER);
 
@@ -59,3 +81,5 @@ float3 PointLighting(float3 position, float3 normal)
     }
     return sum;
 }
+
+#endif

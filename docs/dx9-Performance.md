@@ -107,8 +107,12 @@ and handed to the card, and each group of copies draws its lights in one pass. B
 picked lights for every mesh piece and drew them twelve at a time. Needs the Direct3D 9 build and a
 shader model 3 card; other cards draw as before.
 
+Terrain and roads have a grid of their own. Roads, and terrain tiles with more than eight lamp lights
+(two under standing water), draw once more for all of them. Before, they drew once more for every eight
+lights, or every two under standing water. The picture is the same.
+
 Notes:
-* Models drawn one at a time, such as infantry, still take their lights from the CPU.
+* Models drawn one at a time, such as infantry, still take their lights from the CPU. So do bridges, flat terrain and the ground in water reflections.
 * A grid cell holds at most 64 lights, the most important ones.
 * The `CONTRA_GPULIGHTS` environment variable, or the `-gpulights` command-line option, set to `0`
 returns to the CPU's lights, and `2` shades the ground by how many lights reach each cell.

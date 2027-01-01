@@ -1733,9 +1733,12 @@ static Bool LightsDebugAvailable = FALSE;
 
 struct AdditionalLightShaders
 {
-	AdditionalLightShaders() : normal(nullptr), debug(nullptr) {}
+	AdditionalLightShaders() : normal(nullptr), debug(nullptr), grid(nullptr), gridDebug(nullptr), secondUV(FALSE) {}
 	IDirect3DPixelShader9 *normal;
 	IDirect3DPixelShader9 *debug;
+	IDirect3DPixelShader9 *grid;		///< ground shaders only: every light at once from the ground's light grid
+	IDirect3DPixelShader9 *gridDebug;
+	Bool secondUV;						///< whether its draws carry the terrain's second UV set
 };
 static std::map<DWORD, AdditionalLightShaders> AdditionalShaders;
 
@@ -1748,6 +1751,10 @@ static void Attach_Additional_Light_Shaders(const char *path, DWORD handle)
 		SAFE_RELEASE(old->second.normal);
 		Set_D3D9_Shader_Name(old->second.debug, nullptr);
 		SAFE_RELEASE(old->second.debug);
+		Set_D3D9_Shader_Name(old->second.grid, nullptr);
+		SAFE_RELEASE(old->second.grid);
+		Set_D3D9_Shader_Name(old->second.gridDebug, nullptr);
+		SAFE_RELEASE(old->second.gridDebug);
 		AdditionalShaders.erase(old);
 	}
 	const size_t length = strlen(path);
@@ -1772,6 +1779,19 @@ static void Attach_Additional_Light_Shaders(const char *path, DWORD handle)
 	}
 	if (shaders.normal != nullptr)
 	{
+		for (Int debug = 0; debug < 2 && Renderer::Supports_Pixel_Shader_Model(3); debug++)
+		{
+			char gridPath[_MAX_PATH];
+			snprintf(gridPath, sizeof(gridPath), "%.*sgridlights%s.pso", (Int)length - 4, path, debug ? "debug" : "");
+			const void *data = nullptr;
+			DWORD size = 0;
+			IDirect3DPixelShader9 **shader = debug ? &shaders.gridDebug : &shaders.grid;
+			if (Find_Embedded_Shader(gridPath, data, size) && SUCCEEDED(Renderer::Create_Pixel_Shader_Raw((const DWORD *)data, shader)))
+			{
+				Set_D3D9_Shader_Name(*shader, gridPath);
+			}
+		}
+		shaders.secondUV = strstr(path, "road") == nullptr;
 		AdditionalShaders[handle] = shaders;
 	}
 	else
@@ -1977,6 +1997,41 @@ static bool Additional_Light_Screen_Rect(size_t first, RECT &rectangle)
 	return rectangle.left < rectangle.right && rectangle.top < rectangle.bottom;
 }
 
+// The blend states of a pass that only adds light, over what the base pass left on the device.
+static void Save_Additional_Light_States()
+{
+	for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
+	{
+		SavedLightStates[i] = Renderer::Get_Sent_Render_State(AdditionalLightStates[i]);
+	}
+}
+
+static void Set_Additional_Light_States()
+{
+	// Opaque draws leave their source blend factor unspecified, and blended ones keep theirs.
+	const DWORD wanted[ARRAY_SIZE(AdditionalLightStates)] = { TRUE, D3DBLEND_ONE, FALSE, 0, D3DBLENDOP_ADD,
+		SavedLightStates[0] ? SavedLightStates[5] : (DWORD)D3DBLEND_ONE };
+	for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
+	{
+		ChangedLightStates[i] = SavedLightStates[i] != wanted[i];
+		if (ChangedLightStates[i])
+		{
+			Renderer::Set_Render_State_Raw(AdditionalLightStates[i], wanted[i]);
+		}
+	}
+}
+
+static void Restore_Additional_Light_States()
+{
+	for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
+	{
+		if (ChangedLightStates[i])
+		{
+			Renderer::Set_Render_State_Raw(AdditionalLightStates[i], SavedLightStates[i]);
+		}
+	}
+}
+
 static bool Draw_Additional_Light_Pass(unsigned pass)
 {
 	const Int registers = AdditionalLightSlots * 2 + (AdditionalLightSlots + 3) / 4;
@@ -1987,10 +2042,7 @@ static bool Draw_Additional_Light_Pass(unsigned pass)
 		{
 			return false;
 		}
-		for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
-		{
-			SavedLightStates[i] = Renderer::Get_Sent_Render_State(AdditionalLightStates[i]);
-		}
+		Save_Additional_Light_States();
 		AdditionalLightScissor = (Renderer::Get_Sent_Render_State(D3DRS_COLORWRITEENABLE) & D3DCOLORWRITEENABLE_ALPHA) == 0;
 		if (AdditionalLightScissor)
 		{
@@ -2026,13 +2078,7 @@ static bool Draw_Additional_Light_Pass(unsigned pass)
 		{
 			Renderer::Set_Pixel_Shader_Raw(Peek_D3D9_Pixel_Shader(DX8Wrapper::Get_Pixel_Shader()));
 			Renderer::Set_Pixel_Shader_Constant_Raw(AdditionalLightRegister, &DX8Wrapper::Peek_Pixel_Shader_Constants(AdditionalLightRegister)->X, registers);
-			for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
-			{
-				if (ChangedLightStates[i])
-				{
-					Renderer::Set_Render_State_Raw(AdditionalLightStates[i], SavedLightStates[i]);
-				}
-			}
+			Restore_Additional_Light_States();
 		}
 
 		// No other draw scissors, so off is the state to leave behind.
@@ -2045,17 +2091,7 @@ static bool Draw_Additional_Light_Pass(unsigned pass)
 	}
 	if (pass == 1)
 	{
-		// Opaque draws leave their source blend factor unspecified, and blended ones keep theirs.
-		const DWORD wanted[ARRAY_SIZE(AdditionalLightStates)] = { TRUE, D3DBLEND_ONE, FALSE, 0, D3DBLENDOP_ADD,
-			SavedLightStates[0] ? SavedLightStates[5] : (DWORD)D3DBLEND_ONE };
-		for (Int i = 0; i < ARRAY_SIZE(AdditionalLightStates); i++)
-		{
-			ChangedLightStates[i] = SavedLightStates[i] != wanted[i];
-			if (ChangedLightStates[i])
-			{
-				Renderer::Set_Render_State_Raw(AdditionalLightStates[i], wanted[i]);
-			}
-		}
+		Set_Additional_Light_States();
 		const AdditionalLightShaders &shaders = AdditionalShaders.find(AdditionalLightShader)->second;
 		Renderer::Set_Pixel_Shader_Raw(Get_Lights_Debug() && shaders.debug != nullptr ? shaders.debug : shaders.normal);
 	}
@@ -2202,10 +2238,16 @@ static void Set_Terrain_Sun(Int reg)
 	Renderer::Set_Pixel_Shader_Constant(reg + 1, &sunDiffuse, 1);
 }
 
+// The maps bound to the glint's samplers, which the ground's grid pass borrows and puts back.
+static TextureClass *BoundGlintNormals = nullptr;
+static TextureClass *BoundGlintMaterials = nullptr;
+
 static void Unbind_Glint_Maps()
 {
 	Renderer::Bind_Texture_Raw(GLINT_NORMAL_SAMPLER, nullptr);
 	Renderer::Bind_Texture_Raw(GLINT_MATERIAL_SAMPLER, nullptr);
+	BoundGlintNormals = nullptr;
+	BoundGlintMaterials = nullptr;
 }
 
 // Past the fixed-function stages, the maps only a pixel shader reads.
@@ -2248,10 +2290,119 @@ static void Bind_Terrain_Glint(Int sunRegister, Bool on, Bool materials)
 	}
 
 	Bind_Glint_Map(GLINT_NORMAL_SAMPLER, TerrainGlintNormals, D3DTEXF_LINEAR);
+	BoundGlintNormals = TerrainGlintNormals;
 	if (materials)
 	{
 		Bind_Glint_Map(GLINT_MATERIAL_SAMPLER, TerrainGlintMaterials, D3DTEXF_POINT);
+		BoundGlintMaterials = TerrainGlintMaterials;
 	}
+}
+
+// pointlights.hlsli's samplers and registers for the ground's light grid.
+static const Int GROUND_GRID_STAGES[W3DGpuLights::LIGHT_STAGES] = { 7, GLINT_NORMAL_SAMPLER, GLINT_MATERIAL_SAMPLER };
+#define GROUND_GRID_REGISTER 28
+
+// groundlights.hlsl's constants: the clip columns, then three columns for each of stages 1 to 6.
+enum { GROUND_GRID_TEXTURE_STAGES = 6, GROUND_GRID_CONSTANTS = 4 + GROUND_GRID_TEXTURE_STAGES * 3 };
+
+static DWORD GroundGridShader = 0;
+
+static void Set_Columns(Vector4 *constants, const D3DMATRIX &matrix, Int columns)
+{
+	for (Int column = 0; column < columns; column++)
+	{
+		constants[column].Set(matrix.m[0][column], matrix.m[1][column], matrix.m[2][column], matrix.m[3][column]);
+	}
+}
+
+// Draws the ground once more for every light in its grid. The vertex shader stands in for the fixed-function stages.
+static bool Draw_Ground_Grid_Pass(unsigned pass)
+{
+	if (pass > 1)
+	{
+		Renderer::Bind_Vertex_Shader_Raw(nullptr);
+		Renderer::Set_Pixel_Shader_Raw(Peek_D3D9_Pixel_Shader(DX8Wrapper::Get_Pixel_Shader()));
+		Renderer::Set_Depth_Bias(0.0f, 0.0f);
+		Restore_Additional_Light_States();
+		TheW3DGpuLights->unbindLights(GROUND_GRID_STAGES);
+		if (BoundGlintNormals != nullptr)
+		{
+			Bind_Glint_Map(GLINT_NORMAL_SAMPLER, BoundGlintNormals, D3DTEXF_LINEAR);
+		}
+		if (BoundGlintMaterials != nullptr)
+		{
+			Bind_Glint_Map(GLINT_MATERIAL_SAMPLER, BoundGlintMaterials, D3DTEXF_POINT);
+		}
+		return false;
+	}
+
+	if (!TheW3DGpuLights->bindLights(W3DGpuLights::GRID_GROUND, GROUND_GRID_STAGES, GROUND_GRID_REGISTER))
+	{
+		return false;
+	}
+	Save_Additional_Light_States();
+	Set_Additional_Light_States();
+
+	Matrix4x4 objectToWorld;
+	D3DMATRIX view;
+	D3DMATRIX projection;
+	Renderer::Get_Transform(RenderTransform_World, objectToWorld);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, view);
+	Renderer::Get_Legacy_Transform(D3DTS_PROJECTION, projection);
+	const D3DMATRIX objectToView = To_D3DMATRIX(objectToWorld) * view;
+	Vector4 constants[GROUND_GRID_CONSTANTS];
+	Set_Columns(constants, objectToView * projection, 4);
+	for (Int stage = 1; stage <= GROUND_GRID_TEXTURE_STAGES; stage++)
+	{
+		D3DMATRIX texture;
+		Renderer::Get_Legacy_Transform(D3DTS_TEXTURE0 + stage, texture);
+		Set_Columns(&constants[4 + (stage - 1) * 3], objectToView * texture, 3);
+	}
+	Renderer::Set_Vertex_Shader_Constant(0, constants, GROUND_GRID_CONSTANTS);
+
+	// The vertex shader can land a hair behind the fixed-function depth, and nothing but ground has drawn yet.
+	Renderer::Set_Depth_Bias(-1e-6f, -0.25f);
+	const AdditionalLightShaders &shaders = AdditionalShaders.find(GroundGridShader)->second;
+	Renderer::Bind_Vertex_Shader_Raw(Peek_D3D9_Vertex_Shader(TheW3DGpuLights->getGroundVertexShader(shaders.secondUV)));
+	Renderer::Set_Pixel_Shader_Raw(Get_Lights_Debug() && shaders.gridDebug != nullptr ? shaders.gridDebug : shaders.grid);
+	return true;
+}
+
+// Reflections and fog keep the batches, whose fixed-function vertices clip and fog by themselves.
+Bool W3DShaderManager::usesGroundGrid()
+{
+#if defined(RTS_ZEROHOUR)
+	return TheGlobalData->m_usePathTracing && TheW3DGpuLights != nullptr && TheW3DGpuLights->hasGround() &&
+		!ShaderClass::Is_Backface_Culling_Inverted() && Renderer::Get_Sent_Render_State(D3DRS_CLIPPLANEENABLE) == 0 &&
+		Renderer::Get_Sent_Render_State(D3DRS_FOGENABLE) == 0;
+#else
+	return FALSE;
+#endif
+}
+
+// Binds the unlit shader and has the draws that follow add every light from the ground's grid.
+static Bool Begin_Ground_Grid(DWORD unlit, DWORD lit)
+{
+	const std::map<DWORD, AdditionalLightShaders>::const_iterator shaders = AdditionalShaders.find(lit);
+	if (unlit == 0 || shaders == AdditionalShaders.end() || shaders->second.grid == nullptr || !W3DShaderManager::usesGroundGrid())
+	{
+		return FALSE;
+	}
+	if (Get_Lights_Debug())
+	{
+		// The lit shader's lights-only twin with no light paints the ground black first.
+		Vector4 constants[PIXEL_LIGHT_REGISTERS];
+		const Int registers = Pack_Pixel_Lights(constants, W3DShaderManager::MAX_PIXEL_LIGHTS, nullptr, 0, nullptr);
+		Renderer::Set_Pixel_Shader_Constant(GROUND_POINT_LIGHT_REGISTER, constants, registers);
+		Renderer::Set_Pixel_Shader(lit);
+	}
+	else
+	{
+		Renderer::Set_Pixel_Shader(unlit);
+	}
+	GroundGridShader = lit;
+	DX8Wrapper::Set_Additional_Pass_Callback(Draw_Ground_Grid_Pass);
+	return TRUE;
 }
 
 static void Release_Ground_Variants(DWORD shaders[2][3])
@@ -2692,7 +2843,7 @@ protected:
 	Bool m_lightsOnly;							///<whether it adds nothing else
 	Bool m_receiving;							///<whether it does the shadow receiver's work
 	Bool m_clouds;								///<whether that work includes the cloud map, bound on SPECULAR_CLOUD_STAGE
-	Bool m_clustered;							///<whether its instanced draws walk the GPU light grid, bound from SPECULAR_GPU_LIGHT_STAGE
+	Bool m_clustered;							///<whether its instanced draws walk the GPU light grid, bound on SPECULAR_GPU_LIGHT_STAGES
 	Real m_bumpHeight;							///<the derived bumps' rise of full brightness in the current pass
 
 	const DWORD *pickShaders(Bool instanced = FALSE) const;
@@ -2715,7 +2866,7 @@ W3DShaderInterface *SpecularShaderList[]=
 // The cloud map takes no texcoords, since the shader finds its UVs from the position.
 #define SPECULAR_CLOUD_STAGE		6
 // The GPU light grid takes three stages past the wrapper's, and its constants follow the cloud map's.
-#define SPECULAR_GPU_LIGHT_STAGE			8
+static const Int SPECULAR_GPU_LIGHT_STAGES[W3DGpuLights::LIGHT_STAGES] = { 8, 9, 10 };
 #define SPECULAR_GPU_LIGHT_REGISTER			28
 #define SPECULAR_VIEW_TO_WORLD_REGISTER		32
 
@@ -2948,7 +3099,7 @@ Int SpecularShader::set(Int pass)
 
 	// Objects sharing a lit pass take every light from the GPU light grid in their instanced draws.
 	m_clustered = m_lit && passLights->perMesh && SpecularClusteredLoaded && DX8InstancingClass::Has_World_Position_Shader() &&
-		TheW3DGpuLights != nullptr && TheW3DGpuLights->bindLights(SPECULAR_GPU_LIGHT_STAGE, SPECULAR_GPU_LIGHT_REGISTER);
+		TheW3DGpuLights != nullptr && TheW3DGpuLights->bindLights(W3DGpuLights::GRID_OBJECTS, SPECULAR_GPU_LIGHT_STAGES, SPECULAR_GPU_LIGHT_REGISTER);
 	if (m_clustered)
 	{
 		Vector4 viewToWorld[3];
@@ -3201,7 +3352,7 @@ void SpecularShader::reset()
 	m_clouds = FALSE;
 	if (m_clustered && TheW3DGpuLights != nullptr)
 	{
-		TheW3DGpuLights->unbindLights(SPECULAR_GPU_LIGHT_STAGE);
+		TheW3DGpuLights->unbindLights(SPECULAR_GPU_LIGHT_STAGES);
 	}
 	m_clustered = FALSE;
 
@@ -3722,11 +3873,24 @@ void W3DShaderManager::setDrawPixelLights(const Int *indices, Int count)
 		return;
 	}
 
+	if (count > MAX_PIXEL_LIGHTS && Begin_Ground_Grid(DrawUnlitShader, DrawLitShader))
+	{
+		return;
+	}
+
 	Vector4 constants[PIXEL_LIGHT_REGISTERS];
 	const Int registers = Pack_Pixel_Lights(constants, MAX_PIXEL_LIGHTS, indices, count, nullptr);
 	Renderer::Set_Pixel_Shader_Constant(GROUND_POINT_LIGHT_REGISTER, constants, registers);
 	Renderer::Set_Pixel_Shader(DrawLitShader);
 	Set_Additional_Pixel_Lights(DrawLitShader, indices, count, MAX_PIXEL_LIGHTS, MAX_PIXEL_LIGHTS, GROUND_POINT_LIGHT_REGISTER, nullptr);
+}
+
+void W3DShaderManager::setDrawGroundGrid(Bool lit)
+{
+	if (!lit || !Begin_Ground_Grid(DrawUnlitShader, DrawLitShader))
+	{
+		setDrawPixelLights(nullptr, lit ? PixelLightCount : 0);
+	}
 }
 
 void W3DShaderManager::setTerrainSeabed(TextureClass *classMap, TextureClass *waterMask, TextureClass *painted, const Vector4 *constants)
@@ -3752,6 +3916,10 @@ void W3DShaderManager::setDrawTerrain(const Int *indices, Int count, Bool seabed
 	{
 		// Point lights for other draws overwrite the seabed's registers, so they go back each draw.
 		Renderer::Set_Pixel_Shader_Constant(SEABED_REGISTER, SeabedConstants, SEABED_CONSTANTS);
+		if (count > SEABED_PIXEL_LIGHTS && DrawLitShader != 0 && Begin_Ground_Grid(DrawSeabedUnlitShader, DrawSeabedLitShader))
+		{
+			return;
+		}
 		if ((count > 0 || Get_Lights_Debug()) && DrawLitShader != 0 && DrawSeabedLitShader != 0)
 		{
 			Vector4 constants[PIXEL_LIGHT_REGISTERS];
