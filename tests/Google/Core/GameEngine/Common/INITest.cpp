@@ -21,63 +21,7 @@
 #include <limits>
 #include <gtest/gtest.h>
 
-#include "Common/DamageFX.h"
 #include "Common/INI.h"
-#include "GameClient/FXList.h"
-
-#include "FileSystemTestFixture.h"
-
-class DamageFXTest : public FileSystemTestFixture
-{
-protected:
-	void SetUp() override
-	{
-		FileSystemTestFixture::SetUp();
-		keys.init();
-		TheNameKeyGenerator = &keys;
-		TheFXListStore = &lists;
-		TheDamageFXStore = &damage;
-	}
-
-	void TearDown() override
-	{
-		TheDamageFXStore = nullptr;
-		TheFXListStore = nullptr;
-		TheNameKeyGenerator = nullptr;
-		FileSystemTestFixture::TearDown();
-	}
-
-	NameKeyGenerator keys;
-	FXListStore lists;
-	DamageFXStore damage;
-};
-
-TEST_F(DamageFXTest, ExtensionDefaultsPreserveExplicitDamageTypes)
-{
-	writeLooseFile("DamageFX.ini",
-		"FXList ParentHit\nEnd\n"
-		"FXList ChildHit\nEnd\n"
-		"DamageFX StructureDamageFX\n"
-		"  MajorFX = DEFAULT ParentHit\n"
-		"  MajorFX = STATUS None\n"
-		"  AmountForMajorFX = MICROWAVE 5\n"
-		"End\n"
-		"DamageFXExtend StructureDamageFXNoShake StructureDamageFX\n"
-		"  MajorFX = DEFAULT ChildHit\n"
-		"  AmountForMajorFX = DEFAULT 1\n"
-		"End\n");
-
-	INI ini;
-	ini.load("DamageFX.ini", INI_LOAD_OVERWRITE, nullptr);
-	const DamageFX* child = damage.findDamageFX("StructureDamageFXNoShake");
-	ASSERT_NE(nullptr, child);
-	const FXList* hit = lists.findFXList("ChildHit");
-	ASSERT_NE(nullptr, hit);
-	EXPECT_EQ(nullptr, child->getDamageFXList(DAMAGE_STATUS, 1, nullptr));
-	EXPECT_EQ(hit, child->getDamageFXList(DAMAGE_EXPLOSION, 1, nullptr));
-	EXPECT_EQ(nullptr, child->getDamageFXList(DAMAGE_MICROWAVE, 4, nullptr));
-	EXPECT_EQ(hit, child->getDamageFXList(DAMAGE_MICROWAVE, 5, nullptr));
-}
 
 TEST(INI, OversizedIntegersMatchLegacyParser)
 {

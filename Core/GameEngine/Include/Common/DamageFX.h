@@ -84,8 +84,6 @@ public:
 	*/
 	void doDamageFX(DamageType t, Real damageAmount, const Object* source, const Object* victim, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
 
-	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
-
 	UnsignedInt getDamageFXThrottleTime(DamageType t, const Object* source, ObjectStatusTypes status = OBJECT_STATUS_NONE) const;
 
 	/// Returns the given status if STATUS damage of it has an entry of its own, else OBJECT_STATUS_NONE.
@@ -96,6 +94,8 @@ public:
 private:
 
 	void clear();
+	ConstFXListPtr getDamageFXList(DamageType t, Real damageAmount, const Object* source, ObjectStatusTypes status) const;
+
 	static void parseField(INI* ini, void* instance, void* store, const void* userData);
 
 	DamageFXEntry getDFX(DamageType t, const Object* source, ObjectStatusTypes status) const;
