@@ -571,8 +571,14 @@ deck hides targets from every ground unit.
 ## Distance fog
 
 The D3D9 game can blend distant scenery into a haze tinted by the map's current sun and ambient
-light. Nearby surfaces stay clear, and a smooth fade reaches full strength at the end distance.
-Fog draws before colour grading and the interface. Black shroud stays black.
+light. Nearby surfaces stay clear, and a smooth fade reaches full strength around the end distance.
+Fog draws before colour grading and the interface. Black shroud stays black, and fog over ground out
+of sight dims with it.
+
+The fog lies thickest at the map's usual ground height and below, and thins over hills, tall
+buildings and aircraft. Slow banks and wisps drift through it, so the fade has no straight edge. It
+takes on some of the sun's colour on the sun's side of the view.
+
 WorldBuilder Qt exposes the same map settings under File > Map.ini > Water tuning > Fog, with a
 live viewport preview.
 
@@ -585,10 +591,10 @@ GameData override lifetime, so the next map returns to the mod's settings.
 | `DistanceFog` | `No` | Activates distance fog. |
 | `DistanceFogPreset` | `Sun` | Chooses `Sun`, `Desert`, `Futuristic`, `DarkHorse`, `Apocalyptic`, or `Custom`. |
 | `DistanceFogColor` | `R:166 G:184 B:191` | Sets the base colour when the preset is `Custom`. |
-| `DistanceFogStart` | `500` | Starts the fade at this camera depth, in world units. Negative values become zero. |
-| `DistanceFogEnd` | `1800` | Reaches full strength at this camera depth. A value at or below the start disables fog. |
+| `DistanceFogStart` | `500` | Starts the fade at this distance from the camera, in world units. Negative values become zero. |
+| `DistanceFogEnd` | `1800` | Reaches full strength at about this distance from the camera, farther over high ground. A value at or below the start disables fog. |
 | `DistanceFogStrength` | `0.65` | Sets the maximum blend, clamped from 0 to 1. |
-| `DistanceFogSunInfluence` | `0.5` | Blends the preset or custom colour toward the map's current sun plus ambient light, from 0 to 1. `Sun` always takes the full light colour. |
+| `DistanceFogSunInfluence` | `0.5` | Blends the preset or custom colour toward the map's current sun plus ambient light, from 0 to 1. `Sun` always takes the full light colour. It also scales the glow on the sun's side. |
 
 `Desert` gives a sandy tan, `Futuristic` a blue-green haze, `DarkHorse` a dark blue-grey haze,
 and `Apocalyptic` a dusty olive haze. Setting sun influence to zero keeps the chosen colour fixed.
@@ -610,9 +616,9 @@ For a colour of your own, use `DistanceFogPreset = Custom` and, for example,
 `DistanceFogColor = R:100 G:150 B:145`. A map can explicitly turn global fog off with
 `DistanceFog = No`. Cheat builds also reload these keys from the mod's `GameData.ini` while running.
 
-The pass needs shader model 2 and a readable INTZ depth buffer. It is inactive with MSAA
+The pass needs pixel shader 2.a and a readable INTZ depth buffer. It is inactive with MSAA
 or when readable depth is unavailable. Supersampling works. Translucent effects take the depth of
-the opaque surface behind them. Very dark pixels receive less haze to preserve the black shroud.
+the opaque surface behind them.
 Health bars, icons and captions draw over the fog.
 
 ## Map override cleanup

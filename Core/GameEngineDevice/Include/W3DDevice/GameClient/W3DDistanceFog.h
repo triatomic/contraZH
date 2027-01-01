@@ -22,6 +22,7 @@
 #include "WW3D2/dx8compat.h"
 
 class CameraClass;
+class TextureClass;
 
 class W3DDistanceFog
 {
@@ -32,7 +33,10 @@ public:
 	void ReleaseResources();
 
 private:
+	static TextureClass *createBanks();
+
 	IDirect3DTexture8 *m_sceneCopy;
+	TextureClass *m_banks;
 	DWORD m_shader;
 	Bool m_loaded;
 };
