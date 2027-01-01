@@ -60,63 +60,38 @@ function(rts_add_shader SOURCE PROFILE ENTRY OUTPUT)
 
     set(outputs "${dst}")
 
-    # Every lit shader gets a twin that draws only the lights, which W3DShaderManager loads under DynamicLightsDebug.
+    # A lit shader's twins, each a name suffix, a profile and the defines it adds.
+    set(twins "")
     if("LIGHTS=1" IN_LIST ARGN)
-        string(REGEX REPLACE "\\.pso$" "lightsdebug.pso" debugOutput "${OUTPUT}")
-        set(debugDst "${RTS_SHADER_OUTPUT_DIR}/${debugOutput}")
-        add_custom_command(
-            OUTPUT "${debugDst}"
-            COMMAND "${RTS_FXC_EXECUTABLE}" /nologo /T ${PROFILE} /E ${ENTRY} ${defines} /D LIGHTS_DEBUG=1 /Fo "${debugDst}" "${src}"
-            DEPENDS "${src}" ${RTS_SHADER_INCLUDES}
-            COMMENT "Compiling ${debugOutput} (${PROFILE})"
-            VERBATIM
-        )
-        list(APPEND outputs "${debugDst}")
+        # Draws only the lights. W3DShaderManager loads it under DynamicLightsDebug.
+        set(twins "lightsdebug,${PROFILE},LIGHTS_DEBUG=1")
 
         # A clustered shader takes every light in one pass, so it has no extra light passes.
-        set(extraDebugs 0 1)
-        if("CLUSTERED=1" IN_LIST ARGN)
-            set(extraDebugs "")
+        if(NOT "CLUSTERED=1" IN_LIST ARGN)
+            list(APPEND twins "extralights,${PROFILE},LIGHTS_ONLY=1,LIGHTS_DEBUG=0" "extralightsdebug,${PROFILE},LIGHTS_ONLY=1,LIGHTS_DEBUG=1")
         endif()
-        foreach(debug IN LISTS extraDebugs)
-            if(debug)
-                set(extraSuffix "extralightsdebug.pso")
-            else()
-                set(extraSuffix "extralights.pso")
-            endif()
-            string(REGEX REPLACE "\\.pso$" "${extraSuffix}" extraOutput "${OUTPUT}")
-            set(extraDst "${RTS_SHADER_OUTPUT_DIR}/${extraOutput}")
-            add_custom_command(
-                OUTPUT "${extraDst}"
-                COMMAND "${RTS_FXC_EXECUTABLE}" /nologo /T ${PROFILE} /E ${ENTRY} ${defines} /D LIGHTS_ONLY=1 /D LIGHTS_DEBUG=${debug} /Fo "${extraDst}" "${src}"
-                DEPENDS "${src}" ${RTS_SHADER_INCLUDES}
-                COMMENT "Compiling ${extraOutput} (${PROFILE})"
-                VERBATIM
-            )
-            list(APPEND outputs "${extraDst}")
-        endforeach()
 
-        # Terrain and roads past their first lights draw the rest from the ground's light grid in one pass.
-        if("${SOURCE}" MATCHES "(terrain|road)shadow\\.hlsl$")
-            foreach(debug 0 1)
-                if(debug)
-                    set(gridSuffix "gridlightsdebug.pso")
-                else()
-                    set(gridSuffix "gridlights.pso")
-                endif()
-                string(REGEX REPLACE "\\.pso$" "${gridSuffix}" gridOutput "${OUTPUT}")
-                set(gridDst "${RTS_SHADER_OUTPUT_DIR}/${gridOutput}")
-                add_custom_command(
-                    OUTPUT "${gridDst}"
-                    COMMAND "${RTS_FXC_EXECUTABLE}" /nologo /T ps_3_0 /E ${ENTRY} ${defines} /D CLUSTERED=1 /D LIGHTS_ONLY=1 /D LIGHTS_DEBUG=${debug} /Fo "${gridDst}" "${src}"
-                    DEPENDS "${src}" ${RTS_SHADER_INCLUDES}
-                    COMMENT "Compiling ${gridOutput} (ps_3_0)"
-                    VERBATIM
-                )
-                list(APPEND outputs "${gridDst}")
-            endforeach()
+        # Terrain and roads draw the ground's light grid in one pass. Cards that pack their shadow depth keep the extra passes.
+        if("${SOURCE}" MATCHES "(terrain|road)shadow\\.hlsl$" AND NOT "PACKED=1" IN_LIST ARGN)
+            list(APPEND twins "gridlights,ps_3_0,CLUSTERED=1,LIGHTS_ONLY=1,LIGHTS_DEBUG=0" "gridlightsdebug,ps_3_0,CLUSTERED=1,LIGHTS_ONLY=1,LIGHTS_DEBUG=1")
         endif()
     endif()
+
+    foreach(twin IN LISTS twins)
+        string(REPLACE "," ";" twinDefines "${twin}")
+        list(POP_FRONT twinDefines suffix twinProfile)
+        list(TRANSFORM twinDefines PREPEND "/D;")
+        string(REGEX REPLACE "\\.pso$" "${suffix}.pso" twinOutput "${OUTPUT}")
+        set(twinDst "${RTS_SHADER_OUTPUT_DIR}/${twinOutput}")
+        add_custom_command(
+            OUTPUT "${twinDst}"
+            COMMAND "${RTS_FXC_EXECUTABLE}" /nologo /T ${twinProfile} /E ${ENTRY} ${defines} ${twinDefines} /Fo "${twinDst}" "${src}"
+            DEPENDS "${src}" ${RTS_SHADER_INCLUDES}
+            COMMENT "Compiling ${twinOutput} (${twinProfile})"
+            VERBATIM
+        )
+        list(APPEND outputs "${twinDst}")
+    endforeach()
 
     set(RTS_SHADER_OUTPUTS ${RTS_SHADER_OUTPUTS} ${outputs} PARENT_SCOPE)
 endfunction()

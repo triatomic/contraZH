@@ -109,6 +109,7 @@ protected:
 	Int	m_numBlockColumnsInLastVB;///<a VB tile may be partially filled, this indicates how many 2x2 vertex blocks are filled.
 	Int	m_numBlockRowsInLastVB;///<a VB tile may be partially filled, this indicates how many 2x2 vertex blocks are filled.
 	std::vector<std::vector<Int> > m_tilePixelLights;	///<each VB tile's per-pixel lights
+	Bool m_tileLightsOnDemand;	///<whether this frame's tiles list their lights only when a draw asks
 	std::vector<Int> m_tilePixelLightCounts;	///<how many of its slots each VB tile fills
 	std::vector<Bool> m_tileSeabed;	///<whether each VB tile has standing water, so it draws through the seabed shaders
 	/// What m_tileSeabed was worked out from; it is worked out again only when one of these changes.

@@ -161,8 +161,8 @@ public:
 	static void setDrawPixelLights(const Int *indices, Int count);
 	/// Whether ground draws can take their lights from W3DGpuLights' ground grid, in one pass however many there are.
 	static Bool usesGroundGrid();
-	/// Lights the draws that follow from the ground's grid, or leaves them unlit.
-	static void setDrawGroundGrid(Bool lit);
+	/// Lights the draws that follow from the ground's grid, or leaves them unlit. Seabed is setDrawTerrain's.
+	static void setDrawGroundGrid(Bool lit, Bool seabed = FALSE);
 	/// The registers the terrain's seabed hex tiling reads, as terrainshadow.hlsl lays them out.
 	enum { SEABED_CONSTANTS = 5 };
 	/// Sets, once a frame, the atlas slot lookup, standing water mask, painted stochastic terrain and

@@ -1742,19 +1742,22 @@ struct AdditionalLightShaders
 };
 static std::map<DWORD, AdditionalLightShaders> AdditionalShaders;
 
+static void Release_Additional_Light_Shaders(AdditionalLightShaders &shaders)
+{
+	IDirect3DPixelShader9 **const all[] = { &shaders.normal, &shaders.debug, &shaders.grid, &shaders.gridDebug };
+	for (Int i = 0; i < ARRAY_SIZE(all); i++)
+	{
+		Set_D3D9_Shader_Name(*all[i], nullptr);
+		SAFE_RELEASE(*all[i]);
+	}
+}
+
 static void Attach_Additional_Light_Shaders(const char *path, DWORD handle)
 {
 	std::map<DWORD, AdditionalLightShaders>::iterator old = AdditionalShaders.find(handle);
 	if (old != AdditionalShaders.end())
 	{
-		Set_D3D9_Shader_Name(old->second.normal, nullptr);
-		SAFE_RELEASE(old->second.normal);
-		Set_D3D9_Shader_Name(old->second.debug, nullptr);
-		SAFE_RELEASE(old->second.debug);
-		Set_D3D9_Shader_Name(old->second.grid, nullptr);
-		SAFE_RELEASE(old->second.grid);
-		Set_D3D9_Shader_Name(old->second.gridDebug, nullptr);
-		SAFE_RELEASE(old->second.gridDebug);
+		Release_Additional_Light_Shaders(old->second);
 		AdditionalShaders.erase(old);
 	}
 	const size_t length = strlen(path);
@@ -1796,8 +1799,7 @@ static void Attach_Additional_Light_Shaders(const char *path, DWORD handle)
 	}
 	else
 	{
-		Set_D3D9_Shader_Name(shaders.debug, nullptr);
-		SAFE_RELEASE(shaders.debug);
+		Release_Additional_Light_Shaders(shaders);
 	}
 }
 
@@ -2368,11 +2370,13 @@ static bool Draw_Ground_Grid_Pass(unsigned pass)
 	return true;
 }
 
-// Reflections and fog keep the batches, whose fixed-function vertices clip and fog by themselves.
+// Reflections and fog keep the batches, whose fixed-function vertices clip and fog by themselves. So do cards
+// whose shadow map packs its depth, since the build makes no grid shaders for them.
 Bool W3DShaderManager::usesGroundGrid()
 {
 #if defined(RTS_ZEROHOUR)
 	return TheGlobalData->m_usePathTracing && TheW3DGpuLights != nullptr && TheW3DGpuLights->hasGround() &&
+		(TheW3DShadowMap == nullptr || TheW3DShadowMap->getDepthMode() != W3DShadowMap::DEPTH_MODE_PACKED) &&
 		!ShaderClass::Is_Backface_Culling_Inverted() && Renderer::Get_Sent_Render_State(D3DRS_CLIPPLANEENABLE) == 0 &&
 		Renderer::Get_Sent_Render_State(D3DRS_FOGENABLE) == 0;
 #else
@@ -2380,26 +2384,19 @@ Bool W3DShaderManager::usesGroundGrid()
 #endif
 }
 
-// Binds the unlit shader and has the draws that follow add every light from the ground's grid.
-static Bool Begin_Ground_Grid(DWORD unlit, DWORD lit)
+// Has the draws that follow add every light from the ground's grid. They draw first through the lit shader with its
+// slots empty, since the unlit one cuts sunlight off at full brightness and would show a seam.
+static Bool Begin_Ground_Grid(DWORD lit, Int slots)
 {
 	const std::map<DWORD, AdditionalLightShaders>::const_iterator shaders = AdditionalShaders.find(lit);
-	if (unlit == 0 || shaders == AdditionalShaders.end() || shaders->second.grid == nullptr || !W3DShaderManager::usesGroundGrid())
+	if (shaders == AdditionalShaders.end() || shaders->second.grid == nullptr)
 	{
 		return FALSE;
 	}
-	if (Get_Lights_Debug())
-	{
-		// The lit shader's lights-only twin with no light paints the ground black first.
-		Vector4 constants[PIXEL_LIGHT_REGISTERS];
-		const Int registers = Pack_Pixel_Lights(constants, W3DShaderManager::MAX_PIXEL_LIGHTS, nullptr, 0, nullptr);
-		Renderer::Set_Pixel_Shader_Constant(GROUND_POINT_LIGHT_REGISTER, constants, registers);
-		Renderer::Set_Pixel_Shader(lit);
-	}
-	else
-	{
-		Renderer::Set_Pixel_Shader(unlit);
-	}
+	Vector4 constants[PIXEL_LIGHT_REGISTERS];
+	const Int registers = Pack_Pixel_Lights(constants, slots, nullptr, 0, nullptr);
+	Renderer::Set_Pixel_Shader_Constant(GROUND_POINT_LIGHT_REGISTER, constants, registers);
+	Renderer::Set_Pixel_Shader(lit);
 	GroundGridShader = lit;
 	DX8Wrapper::Set_Additional_Pass_Callback(Draw_Ground_Grid_Pass);
 	return TRUE;
@@ -3873,11 +3870,6 @@ void W3DShaderManager::setDrawPixelLights(const Int *indices, Int count)
 		return;
 	}
 
-	if (count > MAX_PIXEL_LIGHTS && Begin_Ground_Grid(DrawUnlitShader, DrawLitShader))
-	{
-		return;
-	}
-
 	Vector4 constants[PIXEL_LIGHT_REGISTERS];
 	const Int registers = Pack_Pixel_Lights(constants, MAX_PIXEL_LIGHTS, indices, count, nullptr);
 	Renderer::Set_Pixel_Shader_Constant(GROUND_POINT_LIGHT_REGISTER, constants, registers);
@@ -3885,11 +3877,14 @@ void W3DShaderManager::setDrawPixelLights(const Int *indices, Int count)
 	Set_Additional_Pixel_Lights(DrawLitShader, indices, count, MAX_PIXEL_LIGHTS, MAX_PIXEL_LIGHTS, GROUND_POINT_LIGHT_REGISTER, nullptr);
 }
 
-void W3DShaderManager::setDrawGroundGrid(Bool lit)
+void W3DShaderManager::setDrawGroundGrid(Bool lit, Bool seabed)
 {
-	if (!lit || !Begin_Ground_Grid(DrawUnlitShader, DrawLitShader))
+	// Without lights this binds the unlit shaders, and the seabed's constants in any case.
+	setDrawTerrain(nullptr, 0, seabed);
+	if (lit && DrawLitShader != 0)
 	{
-		setDrawPixelLights(nullptr, lit ? PixelLightCount : 0);
+		const Bool wet = seabed && DrawSeabedUnlitShader != 0;
+		Begin_Ground_Grid(wet ? DrawSeabedLitShader : DrawLitShader, wet ? SEABED_PIXEL_LIGHTS : MAX_PIXEL_LIGHTS);
 	}
 }
 
@@ -3916,10 +3911,6 @@ void W3DShaderManager::setDrawTerrain(const Int *indices, Int count, Bool seabed
 	{
 		// Point lights for other draws overwrite the seabed's registers, so they go back each draw.
 		Renderer::Set_Pixel_Shader_Constant(SEABED_REGISTER, SeabedConstants, SEABED_CONSTANTS);
-		if (count > SEABED_PIXEL_LIGHTS && DrawLitShader != 0 && Begin_Ground_Grid(DrawSeabedUnlitShader, DrawSeabedLitShader))
-		{
-			return;
-		}
 		if ((count > 0 || Get_Lights_Debug()) && DrawLitShader != 0 && DrawSeabedLitShader != 0)
 		{
 			Vector4 constants[PIXEL_LIGHT_REGISTERS];
@@ -6613,10 +6604,7 @@ void W3DShaderManager::shutdown()
 	DX8Wrapper::Set_Additional_Pass_Callback(nullptr);
 	for (std::map<DWORD, AdditionalLightShaders>::iterator it = AdditionalShaders.begin(); it != AdditionalShaders.end(); ++it)
 	{
-		Set_D3D9_Shader_Name(it->second.normal, nullptr);
-		SAFE_RELEASE(it->second.normal);
-		Set_D3D9_Shader_Name(it->second.debug, nullptr);
-		SAFE_RELEASE(it->second.debug);
+		Release_Additional_Light_Shaders(it->second);
 	}
 	AdditionalShaders.clear();
 	SAFE_RELEASE(m_newRenderSurface);

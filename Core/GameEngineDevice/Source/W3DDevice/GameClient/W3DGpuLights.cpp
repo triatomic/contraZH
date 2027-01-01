@@ -72,15 +72,31 @@ enum
 };
 static const Real MIN_CELL = 32.0f;
 
+// A lamp high on a tower lights no ground, and would fill the cells under it. The corners of its reach find a cliff beside it.
+static Bool Reaches_Ground(const W3DShaderManager::PixelLight &light)
+{
+	static const Real corners[5][2] = { { 0.0f, 0.0f }, { -1.0f, -1.0f }, { 1.0f, -1.0f }, { -1.0f, 1.0f }, { 1.0f, 1.0f } };
+	WorldHeightMap *map = (TheTerrainRenderObject != nullptr) ? TheTerrainRenderObject->getMap() : nullptr;
+	if (map == nullptr)
+	{
+		return TRUE;
+	}
+	const Real lowest = light.position.Z - light.outerRadius;
+	for (Int i = 0; i < ARRAY_SIZE(corners) && lowest < TheTerrainRenderObject->getMaxHeight(); i++)
+	{
+		const Int x = (Int)((light.position.X + corners[i][0] * light.outerRadius) / MAP_XY_FACTOR) + map->getBorderSizeInline();
+		const Int y = (Int)((light.position.Y + corners[i][1] * light.outerRadius) / MAP_XY_FACTOR) + map->getBorderSizeInline();
+		if (lowest < map->getHeight(min(max(x, 0), map->getXExtent() - 1), min(max(y, 0), map->getYExtent() - 1)) * MAP_HEIGHT_SCALE)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
 static Bool Reaches_Grid(const W3DShaderManager::PixelLight &light, Bool ground)
 {
-	if (light.outerRadius <= 0.0f || (ground ? light.objectsOnly : light.terrainOnly))
-	{
-		return FALSE;
-	}
-
-	// A lamp high on a tower lights no ground, and would fill the cells under it.
-	return !ground || TheTerrainRenderObject == nullptr || light.position.Z - light.outerRadius < TheTerrainRenderObject->getMaxHeight();
+	return light.outerRadius > 0.0f && (ground ? !light.objectsOnly && Reaches_Ground(light) : !light.terrainOnly);
 }
 
 static IDirect3DTexture8 *LightTexture = nullptr;

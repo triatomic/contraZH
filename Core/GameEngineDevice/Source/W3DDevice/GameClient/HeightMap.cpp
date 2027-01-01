@@ -81,6 +81,7 @@
 #include "W3DDevice/GameClient/W3DWaypointBuffer.h"
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "W3DDevice/GameClient/W3DShaderManager.h"
+#include "W3DDevice/GameClient/W3DGpuLights.h"
 #include "W3DDevice/GameClient/W3DSkyClouds.h"
 #include "W3DDevice/GameClient/W3DSlopeMap.h"
 #include "W3DDevice/GameClient/W3DShadow.h"
@@ -370,6 +371,19 @@ void HeightMapRenderObjClass::assignPixelLights(RefRenderObjListIterator &lights
 
 	const Bool enabled = W3DShaderManager::supportsTerrainPixelLights() && m_numVertexBufferTiles > 0;
 	const Int count = enabled ? W3DShaderManager::getPixelLightCount() : 0;
+
+	// The ground's grid needs no list per tile, and a reflection, which does, makes its own.
+	m_tileLightsOnDemand = count > 0 && !m_tileBounds.empty() && W3DShaderManager::usesGroundGrid();
+	if (m_tileLightsOnDemand)
+	{
+		for (lights.First(); !lights.Is_Done(); lights.Next())
+		{
+			W3DDynamicLight *pLight = (W3DDynamicLight*)lights.Peek_Obj();
+			pLight->m_pixelLit = pLight->m_enabled && pLight->getPixelIndex() >= 0;
+		}
+		return;
+	}
+
 	std::vector<W3DDynamicLight *> byIndex(count);
 	for (Int index = 0; index < count; index++)
 	{
@@ -472,8 +486,20 @@ void HeightMapRenderObjClass::setTilePixelLights(Int tile)
 	{
 		// The mirror draws flat terrain, so it leaves the seabed out.
 		const Bool seabed = m_tileSeabed[tile] && !ShaderClass::Is_Backface_Culling_Inverted();
+		const Bool bounded = tile < (Int)m_tileBounds.size() && !m_tileBoundsStale[tile];
+		if (W3DShaderManager::usesGroundGrid())
+		{
+			const AABoxClass box = bounded ? m_tileBounds[tile] : AABoxClass();
+			W3DShaderManager::setDrawGroundGrid(!bounded || TheW3DGpuLights->reachesGround(box.Center.X - box.Extent.X, box.Center.Y - box.Extent.Y,
+				box.Center.X + box.Extent.X, box.Center.Y + box.Extent.Y), seabed);
+			return;
+		}
 		std::vector<Int> &lights = m_tilePixelLights[tile];
-		if (tile < (Int)m_tileBounds.size() && !m_tileBoundsStale[tile])
+		if (bounded && m_tileLightsOnDemand)
+		{
+			W3DShaderManager::pickPixelLights(m_tileBounds[tile], lights);
+		}
+		else if (bounded)
 		{
 			W3DShaderManager::filterPixelLights(m_tileBounds[tile], lights);
 		}
@@ -1372,6 +1398,7 @@ m_numVBTilesY(0),
 m_numVertexBufferTiles(0),
 m_numBlockColumnsInLastVB(0),
 m_numBlockRowsInLastVB(0),
+m_tileLightsOnDemand(FALSE),
 m_seabedTilesValid(FALSE),
 m_cullingTiles(FALSE),
 m_numCulledTiles(0)
