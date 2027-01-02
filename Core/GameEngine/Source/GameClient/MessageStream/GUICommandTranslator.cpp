@@ -46,6 +46,12 @@
 #include "Common/Geometry.h"
 #include "GameClient/GUICommandTranslator.h"
 #include "GameClient/CommandXlat.h"
+#ifdef RTS_ZEROHOUR
+#include "Common/GlobalData.h"
+#include "GameClient/GameClient.h"
+#include "GameClient/SelectionInfo.h"
+#include "GameClient/Shell.h"
+#endif
 
 
 // PRIVATE ////////////////////////////////////////////////////////////////////////////////////////
@@ -395,6 +401,76 @@ GameMessageDisposition GUICommandTranslator::translateGameMessage(const GameMess
 {
 	GameMessageDisposition disp = KEEP_MESSAGE;
 
+#ifdef RTS_ZEROHOUR
+	if (msg->getType() == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP && m_consumeRelease)
+	{
+		m_consumeRelease = FALSE;
+        GameMessage *click = const_cast<GameMessage *>(msg->next());
+        if (click && (click->getType() == GameMessage::MSG_MOUSE_LEFT_CLICK ||
+            click->getType() == GameMessage::MSG_MOUSE_LEFT_DOUBLE_CLICK))
+        {
+            deleteInstance(click);
+        }
+		return DESTROY_MESSAGE;
+	}
+	if (msg->getType() == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN ||
+		msg->getType() == GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK)
+	{
+		m_consumeRelease = FALSE;
+		if (!TheInGameUI->getInputEnabled() || TheInGameUI->isQuitMenuVisible() ||
+            (TheShell && TheShell->isShellActive()) || TheInGameUI->getPendingPlaceType())
+		{
+			return KEEP_MESSAGE;
+		}
+		const ICoord2D pixel = msg->getArgument(0)->pixel;
+		const CommandButton *armed = TheInGameUI->getGUICommand();
+        if (armed && armed->getCommandType() == GUI_COMMAND_SET_RALLY_POINT)
+        {
+            return KEEP_MESSAGE;
+        }
+        Bool commit = armed != nullptr;
+		Coord3D position;
+		if (!commit && !TheGlobalData->m_useAlternateMouse &&
+			TheInGameUI->areSelectedObjectsControllable() &&
+			TheTacticalView->screenToTerrain(&pixel, &position))
+		{
+			Drawable *target = TheTacticalView->pickDrawable(&pixel, FALSE, (PickType)getPickTypesForContext(true));
+			const GameMessage::Type type = TheGameClient->evaluateContextCommand(target, &position, CommandTranslator::EVALUATE_ONLY);
+			// Resolved actions bypass selection dragging; ordinary selection and ground movement do not.
+			switch (type)
+			{
+				case GameMessage::MSG_DOCK:
+				case GameMessage::MSG_GET_REPAIRED:
+				case GameMessage::MSG_GET_HEALED:
+				case GameMessage::MSG_DO_REPAIR:
+				case GameMessage::MSG_RESUME_CONSTRUCTION:
+				case GameMessage::MSG_ENTER:
+				case GameMessage::MSG_DO_SMART_GARRISON:
+				case GameMessage::MSG_DO_SALVAGE:
+				case GameMessage::MSG_DO_ATTACK_OBJECT:
+				case GameMessage::MSG_DO_FORCE_ATTACK_OBJECT:
+				case GameMessage::MSG_DO_SPECIAL_POWER_AT_OBJECT:
+				case GameMessage::MSG_DO_SPECIAL_POWER_AT_LOCATION:
+				case GameMessage::MSG_DO_SPECIAL_POWER_AT_MULTIPLE_LOCATIONS:
+				case GameMessage::MSG_DO_SPECIAL_POWER_OVERRIDE_DESTINATION:
+					commit = TRUE;
+					break;
+				default:
+					break;
+			}
+		}
+		if (commit)
+		{
+			IRegion2D point;
+			point.lo = point.hi = pixel;
+			GameMessage *click = TheMessageStream->insertMessage(GameMessage::MSG_MOUSE_LEFT_CLICK, const_cast<GameMessage *>(msg));
+			click->appendPixelRegionArgument(point);
+			click->appendIntegerArgument(msg->getArgument(1)->integer);
+			m_consumeRelease = TRUE;
+			return DESTROY_MESSAGE;
+		}
+	}
+#endif
 	// only pay attention to clicks in this translator if there is a pending GUI command
 	const CommandButton *command = TheInGameUI->getGUICommand();
 	if( command == nullptr )
