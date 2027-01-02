@@ -69,7 +69,11 @@
 #include "GameClient/GameClient.h"
 #include "GameClient/InGameUI.h"
 
-#include "GameLogic/CommandSequence.h">
+#include "GameLogic/CommandSequence.h"
+#include "GameLogic/TerrainLogic.h"
+#include "GameClient/Keyboard.h"
+#include "GameClient/Shell.h"
+#include "Common/Player.h"
 #include "GameLogic/Object.h"
 
 #include "GameLogic/Module/AIUpdate.h"
@@ -145,6 +149,54 @@ void W3DWaypointBuffer::setDefaultLineStyle()
 }
 
 
+// Render in bounded batches so long routes keep their final point.
+static void drawGroundRoute(SegmentedLineClass *line, RenderInfoClass &info, const Vector3 *points, Int count)
+{
+	Vector3 samples[MAX_DISPLAY_NODES + 1];
+	Int used = 0;
+	for (Int i = 1; i < count; ++i)
+	{
+		const Vector3 delta = points[i] - points[i - 1];
+		const Int steps = max(1, (Int)ceilf(sqrtf(delta.X * delta.X + delta.Y * delta.Y) / 8.0f));
+		for (Int j = i == 1 ? 0 : 1; j <= steps; ++j)
+		{
+			const Vector3 point = points[i - 1] + delta * ((Real)j / steps);
+			Coord3D sample = {point.X, point.Y, point.Z};
+			const PathfindLayerEnum layer = TheTerrainLogic->getLayerForDestination(&sample);
+			samples[used++].Set(point.X, point.Y, TheTerrainLogic->getLayerHeight(point.X, point.Y, layer) + 0.8f);
+			if (used == MAX_DISPLAY_NODES + 1)
+			{
+				line->Set_Points(used, samples);
+				line->Render(info);
+				samples[0] = samples[used - 1];
+				used = 1;
+			}
+		}
+	}
+	if (used > 1)
+	{
+		line->Set_Points(used, samples);
+		line->Render(info);
+	}
+}
+
+static Vector3 orderColor(CommandSequence::CommandType type)
+{
+	switch (type)
+	{
+		case CommandSequence::COMMAND_DO_MOVETO:
+		case CommandSequence::COMMAND_DO_REVERSE_MOVETO:
+			return Vector3(0.25f, 1.0f, 0.35f);
+		case CommandSequence::COMMAND_DO_ATTACK_MOVETO:
+		case CommandSequence::COMMAND_DO_ATTACK_OBJECT:
+		case CommandSequence::COMMAND_DO_FORCE_ATTACK_OBJECT:
+		case CommandSequence::COMMAND_DO_WEAPON_AT_LOCATION:
+			return Vector3(1.0f, 0.25f, 0.20f);
+		default:
+			return Vector3(1.0f, 1.0f, 1.0f);
+	}
+}
+
 //=============================================================================
 // W3DWaypointBuffer::drawWaypoints
 //=============================================================================
@@ -157,124 +209,56 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
     return;
 
 
+  if (TheInGameUI->isQuitMenuVisible() || (TheShell && TheShell->isShellActive()))
+    return;
   setDefaultLineStyle();
+  ShaderClass groundShader = ShaderClass::_PresetAdditiveShader;
+  groundShader.Set_Depth_Compare(ShaderClass::PASS_LEQUAL);
+  groundShader.Set_Depth_Mask(ShaderClass::DEPTH_WRITE_DISABLE);
+  m_line->Set_Shader(groundShader);
 
-
-
-	if( TheInGameUI->isInWaypointMode() )
+	const Bool plotting = TheInGameUI->isInWaypointMode();
+	const Bool inspecting = TheKeyboard && (TheKeyboard->getModifierFlags() & (KEY_STATE_LALT | KEY_STATE_RALT));
+	if (plotting || inspecting)
 	{
-		//Create a default light environment with no lights and only full ambient.
-		//@todo: Fix later by copying default scene light environment from W3DScene.cpp.
-		LightEnvironmentClass lightEnv;
-		lightEnv.Reset(Vector3(0,0,0), Vector3(1.0f,1.0f,1.0f));
-		lightEnv.Pre_Render_Update(rinfo.Camera.Get_Transform());
-		RenderInfoClass localRinfo(rinfo.Camera);
-		localRinfo.light_environment=&lightEnv;
-		Vector3 points[ MAX_DISPLAY_NODES + 1 ]; //Lines have nodes + 1 points.
-
-		// ShigureUi 13/10/2026 edge set prevent same edge render multiple times
-		typedef std::set<std::pair<UnsignedInt, UnsignedInt>> EDGESET;
-		EDGESET edgeSet;
-
+		Player *viewer = rts::getObservedOrLocalPlayer();
 		const DrawableList *selected = TheInGameUI->getAllSelectedDrawables();
-		Drawable *draw;
-		for( DrawableListCIt it = selected->begin(); it != selected->end(); ++it )
+		std::set<std::pair<UnsignedInt, UnsignedInt>> edges;
+		std::set<UnsignedInt> nodes;
+		for (DrawableListCIt it = selected->begin(); viewer && it != selected->end(); ++it)
 		{
-			draw = *it;
-			Object *obj = draw->getObject();
-			Int numPoints = 1, totalPoints = 1;
-			if( obj && ! obj->isKindOf( KINDOF_IGNORED_IN_GUI ))//so mobs and stuff sont make a gazillion lines
+			Object *object = (*it)->getObject();
+			if (!object || object->getControllingPlayer() != viewer || object->isKindOf(KINDOF_IGNORED_IN_GUI))
+				continue;
+			const Coord3D &origin = *object->getPosition();
+			Vector3 segment[2];
+			segment[0].Set(origin.x, origin.y, origin.z);
+			UnsignedInt previous = 0;
+			for (UnsignedInt id = TheCommandSequence->getFirstLocatableCommand(object); id;
+				id = TheCommandSequence->getNextLocatableCommand(object, id))
 			{
-				const Coord3D *pos = obj->getPosition();
-				points[0].Set(Vector3(pos->x, pos->y, pos->z));
-
-				UnsignedInt prevCmd = TheCommandSequence->getFirstLocatableCommand(obj), nextCmd;
-				Coord3D pos1, pos2;
-
-				if (prevCmd)
+				Coord3D destination;
+				CommandSequence::CommandType type;
+				if (!TheCommandSequence->getCommandLoc(id, destination, viewer, &type))
+					continue;
+				segment[1].Set(destination.x, destination.y, destination.z);
+				if (!previous || edges.insert(std::make_pair(previous, id)).second)
 				{
-					TheCommandSequence->getCommandLoc(prevCmd, pos1);
-					points[1].Set(Vector3(pos1.x, pos1.y, pos1.z));
-					numPoints++, totalPoints++;
-					m_waypointNodeRobj->Set_Position(points[1]);
-					WW3D::Render(*m_waypointNodeRobj, localRinfo);
-
-					while ((nextCmd = TheCommandSequence->getNextLocatableCommand(obj, prevCmd)) != 0)
-					{
-						TheCommandSequence->getCommandLoc(nextCmd, pos2);
-
-						EDGESET::iterator it = edgeSet.find(std::make_pair(prevCmd, nextCmd));
-
-						if (it != edgeSet.end())
-						{
-							if (numPoints > 1)
-							{
-								m_line->Set_Points(numPoints, points);
-								m_line->Render(localRinfo);
-							}
-							numPoints = 1;
-							points[0].Set(Vector3(pos2.x, pos2.y, pos2.z));
-						}
-						else
-						{
-							if (totalPoints < MAX_DISPLAY_NODES + 1)
-							{
-								points[numPoints].Set(Vector3(pos2.x, pos2.y, pos2.z));
-								numPoints++;
-								edgeSet.insert(std::make_pair(prevCmd, nextCmd));
-							}
-						}
-
-						totalPoints++;
-
-						m_waypointNodeRobj->Set_Position(Vector3(pos2.x, pos2.y, pos2.z));
-						WW3D::Render(*m_waypointNodeRobj, localRinfo);
-
-						prevCmd = nextCmd;
-					}
-
-					if (numPoints > 1)
-					{
-						m_line->Set_Points(numPoints, points);
-						m_line->Render(localRinfo);
-					}
+					m_line->Set_Color(orderColor(type));
+					drawGroundRoute(m_line, rinfo, segment, 2);
 				}
-
-				/*
-				AIUpdateInterface *ai = obj->getAI();
-				Int goalSize = ai ? ai->friend_getWaypointGoalPathSize() : 0;
-				Int gpIdx = ai ? ai->friend_getCurrentGoalPathIndex() : 0;
-				if( ai && gpIdx >= 0 && gpIdx < goalSize )
+				if (plotting && m_waypointNodeRobj && nodes.insert(id).second)
 				{
-					const Coord3D *pos = obj->getPosition();
-					points[ 0 ].Set( Vector3( pos->x, pos->y, pos->z ) );
-
-					for( int i = gpIdx; i < goalSize; i++ )
-					{
-						const Coord3D *waypoint = ai->friend_getGoalPathPosition( i );
-						if( waypoint )
-						{
-							//Render line from previous point to current node.
-
-							if( numPoints < MAX_DISPLAY_NODES + 1 )
-							{
-								points[ numPoints ].Set( Vector3( waypoint->x, waypoint->y, waypoint->z ) );
-								numPoints++;
-							}
-
-							m_waypointNodeRobj->Set_Position(Vector3(waypoint->x,waypoint->y,waypoint->z));
-							WW3D::Render(*m_waypointNodeRobj,localRinfo);
-						}
-					}
-					//Now render the lines in one pass!
-					m_line->Set_Points( numPoints, points );
-					m_line->Render( localRinfo );
+					m_waypointNodeRobj->Set_Position(segment[1]);
+					WW3D::Render(*m_waypointNodeRobj, rinfo);
 				}
-				*/
+				previous = id;
+				segment[0] = segment[1];
 			}
 		}
 	}
-	else // maybe we want to draw rally points, then?
+
+	if (!plotting)
 	{
 		//Create a default light environment with no lights and only full ambient.
 		//@todo: Fix later by copying default scene light environment from W3DScene.cpp.
@@ -369,6 +353,7 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
                     {
 					            //Now render the lines in one pass!
 
+                      setDefaultLineStyle();
                       m_line->Set_Color( Vector3( 0.95f, 0.5f, 0.0f ) );
                       m_line->Set_Width( 3.0f );
 
@@ -584,8 +569,8 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
 					WW3D::Render(*m_waypointNodeRobj,localRinfo); //The little hockey puck
 
 
-					m_line->Set_Points( numPoints, points );
-					m_line->Render( localRinfo );
+					m_line->Set_Color(Vector3(1.0f, 1.0f, 1.0f));
+					drawGroundRoute(m_line, localRinfo, points, numPoints);
 
 				}
 
