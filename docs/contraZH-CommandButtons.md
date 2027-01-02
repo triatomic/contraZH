@@ -403,3 +403,7 @@ End
 `RadiusCursor <name>` blocks inside `InGameUI.ini`. Existing cursor names keep their behavior.
 See [INI-defined identities and announcements](contraZH-SpecialPowers.md#ini-defined-identities-and-announcements)
 for complete power, EVA event and cursor examples.
+
+### Cancel an armed world command on right-button press
+
+A right press cancels an armed attack, ability or building placement immediately. Its matching release is consumed, so it cannot clear a new command armed while the button is down. Ordinary right-click selection and movement retain their existing handling.
