@@ -59,7 +59,7 @@
 
 #include "GameLogic/Module/ContainModule.h"
 #include "GameLogic/Object.h"
-#include "GameLogic/PartitionManager.h"
+#include "GameLogic/AreaBonus.h"
 #include "GameLogic/Weapon.h"
 #include "GameClient/TintStatus.h"
 
@@ -121,7 +121,7 @@ WeaponBonusUpdate::~WeaponBonusUpdate()
 static void applyBonuses(Object* target, const WeaponBonusUpdateModuleData* data)
 {
 	if (!target->isKindOfMulti(data->m_requiredAffectKindOf, data->m_forbiddenAffectKindOf) ||
-		(!data->m_isAffectAirborne && target->isAirborneTarget()))
+		(!data->m_isAffectAirborne && AreaBonus::location(target)->isAirborneTarget()))
 	{
 		return;
 	}
@@ -134,12 +134,6 @@ static void applyBonuses(Object* target, const WeaponBonusUpdateModuleData* data
 	{
 		target->applyTempLocomotor(data->m_tempLocomotorLevel, data->m_tempLocomotorSpeed, data->m_bonusDuration);
 	}
-}
-
-static void applyBonusesToPassenger(Object* passenger, void* context)
-{
-	const WeaponBonusUpdateModuleData* const* data = static_cast<const WeaponBonusUpdateModuleData* const*>(context);
-	applyBonuses(passenger, *data);
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -158,27 +152,14 @@ UpdateSleepTime WeaponBonusUpdate::update()
 	PartitionFilterSameMapStatus filterMapStatus(me);
 	PartitionFilterAlive filterAlive;
 
-	// Leaving this here commented out to show that I need to reach valid contents of invalid transports.
-	// So these checks are on an individual basis, not in the Partition query
-//	PartitionFilterAcceptByKindOf filterKindof(data->m_requiredAffectKindOf,data->m_forbiddenAffectKindOf);
-	PartitionFilter *filters[] = { &relationship, &filterAlive, &filterMapStatus, nullptr };
-
-	// scan objects in our region
-	ObjectIterator *iter = ThePartitionManager->iterateObjectsInRange( me->getPosition(),
-																																			data->m_bonusRange,
-																																			FROM_CENTER_2D,
-																																			filters );
-	MemoryPoolObjectHolder hold( iter );
-
-	for( Object *currentObj = iter->first(); currentObj != nullptr; currentObj = iter->next() )
+	AreaBonus::forEachInRange(me, data->m_bonusRange, FROM_CENTER_2D, [&](Object *target)
 	{
-		applyBonuses(currentObj, data);
-
-		if( currentObj->getContain() )
+		if (relationship.allow(target) && static_cast<PartitionFilter &>(filterMapStatus).allow(target) &&
+			static_cast<PartitionFilter &>(filterAlive).allow(target))
 		{
-			currentObj->getContain()->iterateContained(applyBonusesToPassenger, &data, FALSE);
+			applyBonuses(target, data);
 		}
-	}
+	});
 
 	return UPDATE_SLEEP(data->m_bonusDelay); // Only need an internal timer if there are external hooks for wakning us up, or a second thing we can do
 }
