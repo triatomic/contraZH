@@ -80,6 +80,7 @@ public:
 	ProductionType getProductionType() const { return m_type; }
 
 	/// how much progress is done on this entry
+	Int getCompletedBuildFrames() const { return m_framesUnderConstruction; }
 	Real getPercentComplete() const { return m_percentComplete; }
 
 	/// get the unique (to the producer object) production ID
