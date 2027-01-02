@@ -74,9 +74,10 @@ Bool GadgetCheckLikeButtonIsChecked( GameWindow *g );
 void GadgetButtonEnableCheckLike( GameWindow *g, Bool makeCheckLike, Bool initiallyChecked );
 
 void GadgetButtonSetText( GameWindow *g, UnicodeString text );
-void GadgetButtonDrawClock( GameWindow *g, Int percent, Color color ); //Darkens the progress
-void GadgetButtonDrawInverseClock( GameWindow *g, Int percent, Color color ); //Darkens the remaining portion.
+void GadgetButtonDrawClock( GameWindow *g, Real percent, Color color ); //Darkens the progress
+void GadgetButtonDrawInverseClock( GameWindow *g, Real percent, Color color ); //Darkens the remaining portion.
 // TheSuperHackers @feature Remaining time in seconds, drawn over the cameo. One shot, like the clocks.
+const Int BUTTON_COUNTDOWN_WAITING = -2;
 void GadgetButtonDrawCountdown( GameWindow *g, Int seconds );
 void GadgetButtonDrawHealthBar( GameWindow *g, Real ratio );
 void GadgetButtonDrawAmmoBar( GameWindow *g, Int ammoInClip, Int clipSize );
