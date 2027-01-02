@@ -281,6 +281,7 @@ public:
 		IGNORE_ATTACK_PRIORITY_DISTANCE = 1 << 6,
 		CLEAR_ATTACK_VIEW									= 1 << 7
 	};
+	Object *findAttackMoveTarget(const Object *me, const Coord3D &destination, Real range);
 	Object *findClosestEnemy( const Object *me, Real range, UnsignedInt qualifiers,
 		const AttackPriorityInfo *info=nullptr, PartitionFilter *optionalFilter=nullptr, const Vector3 *aimDirection=nullptr, const TurretAI *scanningTurret=nullptr);
 
