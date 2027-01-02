@@ -79,8 +79,15 @@ static Bool tryQuickCast( const CommandButton *commandButton )
 	if( commandButton == nullptr || TheGlobalData == nullptr )
 		return FALSE;
 
-	if( TheGlobalData->m_castMode == CastMode_Normal )
-		return FALSE;
+    if (TheGlobalData->m_castMode == CastMode_Normal)
+    {
+#ifdef RTS_ZEROHOUR
+        const auto type = commandButton->getCommandType();
+        if (type != GUI_COMMAND_GUARD && type != GUI_COMMAND_GUARD_WITHOUT_PURSUIT &&
+            type != GUI_COMMAND_GUARD_FLYING_UNITS_ONLY)
+#endif
+            return FALSE;
+    }
 
 	// only from a hotkey -- see the note above
 	if( !HotKeyManager::isExecutingHotKey() )
