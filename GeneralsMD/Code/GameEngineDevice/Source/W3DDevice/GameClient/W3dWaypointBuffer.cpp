@@ -421,7 +421,7 @@ void W3DWaypointBuffer::drawWaypoints(RenderInfoClass &rinfo)
 					else
 						continue; //next drawable
 
-					const Coord3D *rallyPoint = exitInterface->getRallyPoint();
+					const Coord3D *rallyPoint = TheControlBar ? TheControlBar->displayedRallyPoint(obj) : exitInterface->getRallyPoint();
 					if( rallyPoint )
 					{
 						if( boxWrap )

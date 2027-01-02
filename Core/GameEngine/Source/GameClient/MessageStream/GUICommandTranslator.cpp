@@ -361,6 +361,9 @@ static CommandStatus doSetRallyPointCommand( const CommandButton *command, const
 	GameMessage *msg = TheMessageStream->appendMessage( GameMessage::MSG_SET_RALLY_POINT );
 	msg->appendObjectIDArgument( draw->getObject()->getID() );
 	msg->appendLocationArgument( world );
+#ifdef RTS_ZEROHOUR
+	TheControlBar->previewRallyPoint(draw->getObject(), world);
+#endif
 
 	return COMMAND_COMPLETE;
 
