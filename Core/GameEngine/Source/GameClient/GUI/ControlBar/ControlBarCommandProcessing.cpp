@@ -82,6 +82,17 @@ static Bool tryQuickCast( const CommandButton *commandButton )
 	if( TheGlobalData->m_castMode == CastMode_Normal )
 		return FALSE;
 
+#if RTS_ZEROHOUR
+	if (commandButton->getCommandType() != GUI_COMMAND_ATTACK_MOVE &&
+		(commandButton->getRadiusCursorType() != RADIUSCURSOR_NONE ||
+		 commandButton->getEffectiveTargetDecalRadius() > 0.0f ||
+		 (commandButton->getCommandType() == GUI_COMMAND_FIRE_WEAPON && BitIsSet(commandButton->getOptions(), NEED_TARGET_POS)) ||
+		 (commandButton->getSpecialPowerTemplate() && commandButton->getSpecialPowerTemplate()->getRadiusCursorRadius() > 0.0f)))
+	{
+		return FALSE;
+	}
+#endif
+
 	// only from a hotkey -- see the note above
 	if( !HotKeyManager::isExecutingHotKey() )
 		return FALSE;
