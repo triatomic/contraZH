@@ -46,6 +46,11 @@ float4 main(PsIn input) : COLOR
     float slantSide = dot(quadrant - float2(Shape.z, 0.0f), Shape.xy);
     float edge = max(flatSide, slantSide);
     float fromCut = (flatSide > slantSide) ? quadrant.x : Shape.z;
+    if (Glow.z == 1.0f)
+    {
+        float2 corner = abs(position) - float2(Shape.z, Extent.w) + Glow.w;
+        edge = length(max(corner, 0.0f)) + min(max(corner.x, corner.y), 0.0f) - Glow.w;
+    }
 #endif
 
     // The line keeps a pixel and a half of width when the camera pulls back.
@@ -55,6 +60,7 @@ float4 main(PsIn input) : COLOR
 
     // Two cuts open the outline around the middle of its sides, which leaves it as two brackets.
     float linked = saturate((fromCut - Glow.y) / pixel + 0.5f);
+    if (Glow.z == 1.0f) linked = 1.0f;
     outline *= linked;
 
     // The glow near the outline opens with it, and deeper inside it stays whole.
