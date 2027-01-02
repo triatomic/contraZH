@@ -301,8 +301,14 @@ void ControlBar::populateMultiSelect()
 			ProductionUpdateInterface *pu = draw->getObject()->getProductionUpdateInterface();
 			if (pu)
 			{
+#ifdef RTS_ZEROHOUR
+				if (nextVisibleProduction(draw->getObject(), nullptr))
+#else
 				if (pu->firstProduction())
+#endif
+				{
 					anyOngoingProduction = true;
+				}
 				producerList.push_back(draw->getObject());
 			}
 			else
@@ -420,6 +426,11 @@ void ControlBar::populateMultiSelectBuildQueue(ObjectVector *producerList)
 
 		//Clear any potential veterancy rank, or else we'll see it when it's empty!
 		GadgetButtonDrawOverlayImage(m_queueData[i].control, nullptr);
+#ifdef RTS_ZEROHOUR
+		GadgetButtonDrawCountdown(m_queueData[i].control, -1);
+		PushButtonData *buttonData = (PushButtonData *)m_queueData[i].control->winGetUserData();
+		buttonData->drawClock = NO_CLOCK;
+#endif
 
 	}
 
@@ -461,6 +472,9 @@ void ControlBar::populateMultiSelectBuildQueue(ObjectVector *producerList)
 		signature.count = pu->getProductionCount();
 		signature.isDisabled = (*producerList)[i]->isDisabled();
 		m_displayedQueueSignature.push_back(signature);
+#ifdef RTS_ZEROHOUR
+		productionPointer[i] = nextVisibleProduction((*producerList)[i], nullptr);
+#endif
 		currentBuildTime[i] = 1e9;
 
 		if (productionPointer[i])
@@ -577,7 +591,11 @@ void ControlBar::populateMultiSelectBuildQueue(ObjectVector *producerList)
 
 		m_queueData[windowIndex].producer = (*producerList)[minTimeOwner];
 
+#ifdef RTS_ZEROHOUR
+		productionPointer[minTimeOwner] = nextVisibleProduction((*producerList)[minTimeOwner], productionPointer[minTimeOwner]);
+#else
 		productionPointer[minTimeOwner] = allPU[minTimeOwner]->nextProduction(productionPointer[minTimeOwner]);
+#endif
 
 		// ShigureUi 13/9/2026 if no production set it to 1e9, otherwise calculate next production time
 		if (!productionPointer[minTimeOwner])
@@ -675,8 +693,14 @@ void ControlBar::updateContextMultiSelect()
 		{
 			producerList.push_back(obj);
 			producerCount++;
+#ifdef RTS_ZEROHOUR
+			if (nextVisibleProduction(obj, nullptr))
+#else
 			if (pu->firstProduction())
+#endif
+			{
 				anyProductionExist = true;
+			}
 		}
 		else
 			everyHasPU = false;
@@ -913,7 +937,11 @@ void ControlBar::updateContextMultiSelect()
 
 				if (!pu)
 					break;
+#ifdef RTS_ZEROHOUR
+				pe = nextVisibleProduction(m_queueData[i].producer, nullptr);
+#else
 				pe = pu->firstProduction();
+#endif
 
 				// this producer's queue may have drained without changing the summed count
 				if (!pe)
