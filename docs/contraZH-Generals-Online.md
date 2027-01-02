@@ -17,6 +17,7 @@ Notes:
 * Untested against the live service. The service checks the exe and INI checksums, and whether it admits Contra's is unknown.
 * Contra's builds do not update themselves, send no hardware fingerprint and send no crash reports. The anti-cheat check is a stub.
 * Contra's builds never use Easy Anti-Cheat, even when the official launcher has turned it on in the shared `settings.client.json`. They cannot join a lobby that requires it. The official client keeps its setting.
+* Contra's builds load only their own GenOnline data pack. They ignore the packs and hidden files (`data.include` and `data.exclude`) that the official launcher lists in the same file. `-mod` still works.
 * See `PORT_NOTES.md` beside the sources in `Core/GameEngine/Source/GameNetwork/GenOnline/` for details and deviations.
 
 ## Build options

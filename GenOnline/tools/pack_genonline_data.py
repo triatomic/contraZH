@@ -10,8 +10,8 @@ An overlay names another folder of GenOnline/data whose files replace those of t
 An overlay listed in OVERLAY_OMITS also leaves those files out of the pack.
 Entries are sorted by path and carry no timestamps, so packing the same files again gives the same bytes.
 
-The pack ships in the game folder, next to the executable. The client mounts the files listed
-in the data.include list of settings.client.json, first listed wins, or this pack alone when the list is absent.
+The pack ships in the game folder, next to the executable. The fork's client mounts this pack
+alone. It ignores the data.include list of settings.client.json, which the official client follows.
 """
 import os
 import re

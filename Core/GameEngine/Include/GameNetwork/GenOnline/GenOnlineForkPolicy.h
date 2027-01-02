@@ -16,3 +16,6 @@
 
 // 1 lets a plugin of settings.client.json be the anticheat, which needs an exe started through Easy Anti-Cheat
 #define GENONLINE_FORK_PLUGIN_ANTICHEAT 0
+
+// 1 follows data.include and data.exclude, which the official launcher writes for its own client into the shared settings.client.json
+#define GENONLINE_FORK_LAUNCHER_DATA_LISTS 0

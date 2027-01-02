@@ -68,6 +68,7 @@ Switches are in `Include/GameNetwork/GenOnline/GenOnlineForkPolicy.h`; CMake opt
 | Ignore Options.ini texture filter and anisotropy | `GENONLINE_FORK_NO_TEXTURE_FILTER_OPTIONS` | 0 |
 | Quickmatch button of the welcome screen | `GENONLINE_FORK_QUICKMATCH` | 0, button disabled |
 | A plugin as the anti-cheat (Easy Anti-Cheat) | `GENONLINE_FORK_PLUGIN_ANTICHEAT` | 0, the built-in one always serves |
+| Follow `data.include` and `data.exclude` of the shared `settings.client.json`, which the official launcher writes | `GENONLINE_FORK_LAUNCHER_DATA_LISTS` | 0, `BIGFileSystem::loadMods` mounts only the fork's own pack |
 | Crash reports to GenOnline's server | cache `GENONLINE_SENTRY_DSN` | empty, reporting off |
 | VC++ runtime check that can download the redistributable | option `GENONLINE_FORK_VCRUNTIME_CHECK` | OFF |
 | GameMath deterministic math | option `RTS_GENERALS_ONLINE_DETERMINISTIC_MATH` | OFF, CPU float math |

@@ -515,16 +515,25 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 void BIGFileSystem::loadMods()
 {
 	const GenOnlineSettings& settings = GenOnlineServicesManager::Settings;
+#if GENONLINE_FORK_LAUNCHER_DATA_LISTS
 	// The excludes take effect here and not at settings load, so the reads before loadMods, like GameData.ini, see the game folder and the retail archives in full.
 	applyDataExcludes(settings.Data_ExcludePaths());
+	const std::vector<std::string>* include = settings.Data_HasInclude() ? &settings.Data_Include() : nullptr;
+#else
+	const std::vector<std::string>* include = nullptr;
+	if (settings.Data_HasInclude() || !settings.Data_Exclude().empty())
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "Ignoring data.include and data.exclude of settings.client.json, they are for the official client");
+	}
+#endif
 
-	// Order, highest first: loose files of the game folder, the GO menu layouts of the genonline_ data packs, the -mod archives, the BIGs of the game folders that are not retail (data.exclude removes some),
-	// the data packs of data.include or the baseline pack, the retail archives. The mods and the BIGs of the game folders were mounted by init().
+	// Order, highest first: loose files of the game folder, the GO menu layouts of the genonline_ data packs, the -mod archives, the BIGs of the game folders that are not retail,
+	// the baseline pack, the retail archives. The mods and the BIGs of the game folders were mounted by init().
 	for (const std::string& line : GenOnlineGameFolder::SelectionLog())
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "%s", line.c_str());
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "Generals data: %s", m_generalsBaseSource.isEmpty() ? "none" : m_generalsBaseSource.str());
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "Game folder archives above the data packs: %d", static_cast<int>(m_gameFolderArchives.size()));
 
-	mountDataPacks(settings.Data_HasInclude() ? &settings.Data_Include() : nullptr);
+	mountDataPacks(include);
 }
 #endif
