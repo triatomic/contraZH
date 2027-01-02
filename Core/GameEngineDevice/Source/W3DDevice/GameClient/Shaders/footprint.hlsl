@@ -46,6 +46,13 @@ float4 main(PsIn input) : COLOR
     float slantSide = dot(quadrant - float2(Shape.z, 0.0f), Shape.xy);
     float edge = max(flatSide, slantSide);
     float fromCut = (flatSide > slantSide) ? quadrant.x : Shape.z;
+    if (Glow.z == 2.0f)
+    {
+        float front = dot(float2(position.x - Shape.z, abs(position.y)), Shape.xy);
+        float rear = -position.x - Glow.w;
+        edge = max(flatSide, max(front, rear));
+        fromCut = (flatSide > max(front, rear)) ? abs(position.x) : Shape.z;
+    }
 #endif
 
     // The line keeps a pixel and a half of width when the camera pulls back.
