@@ -141,6 +141,12 @@ public:
 	virtual UpdateSleepTime update() override;
 	virtual DisabledMaskType getDisabledTypesToProcess() const override { return MAKE_DISABLED_MASK( DISABLED_HELD ); }
 
+	Real getLocalHealingRadius() const
+	{
+		const AutoHealBehaviorModuleData *data = getAutoHealBehaviorModuleData();
+		return !m_stopped && isUpgradeActive() && !data->m_affectsWholePlayer ? data->m_radius : 0.0f;
+	}
+
 	void stopHealing();
 	void undoUpgrade(); ///<pretend like we have not been activated yet, so we can be reactivated later
 
