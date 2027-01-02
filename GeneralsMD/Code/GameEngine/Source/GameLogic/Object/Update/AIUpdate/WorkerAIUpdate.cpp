@@ -149,6 +149,26 @@ Bool WorkerAIUpdate::isCurrentlyFerryingSupplies() const
 }
 
 //-------------------------------------------------------------------------------------------------
+const Object *WorkerAIUpdate::getActiveDeliveryCenter() const
+{
+	Object *worker = TheGameLogic->findObjectByID(getObject()->getID());
+	if (!worker || worker->isDisabled() || worker->isContained() || m_forcedBusyPending ||
+		!m_workerMachine || m_workerMachine->getCurrentStateID() != AS_SUPPLY_TRUCK || !isCurrentlyFerryingSupplies())
+	{
+		return nullptr;
+	}
+	if (getAIStateType() == AI_DOCK)
+	{
+		const Object *goal = getStateMachine()->getGoalObject();
+		if (goal && goal->findUpdateModule(NAMEKEY("SupplyCenterDockUpdate")))
+		{
+			return goal;
+		}
+	}
+	ResourceGatheringManager *manager = worker->getControllingPlayer()->getResourceGatheringManager();
+	return manager ? manager->findBestSupplyCenter(worker, TRUE) : nullptr;
+}
+
 Bool WorkerAIUpdate::isOnSupplyAutopilot() const
 {
 	return isCurrentlyFerryingSupplies() ||
