@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
-    [string]$ExePath = 'C:\Games\contra\contraprerelease\generalszh_c.exe'
+    [string]$ExePath = 'C:\Games\contra\contraprerelease\generalszh_c.exe',
+    [string]$InstallRelease,
+    [switch]$RestoreRelease
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +12,17 @@ function Start-Contra([string]$Executable, [string]$CommandLine, [hashtable]$Env
     if (-not (Test-Path -LiteralPath $Executable -PathType Leaf))
     {
         throw "Executable not found at '$Executable'."
+    }
+
+    if ($InstallRelease -and $RestoreRelease) { throw 'Choose either InstallRelease or RestoreRelease.' }
+    if ($InstallRelease -or $RestoreRelease)
+    {
+        $python = Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1
+        $updateArgs = @((Join-Path $PSScriptRoot 'install_contra_release.py'), '--game', (Split-Path -Parent (Get-Item -LiteralPath $Executable).FullName))
+        if ($RestoreRelease) { $updateArgs += '--restore' }
+        else { $updateArgs += @('--release', $InstallRelease) }
+        & $python.Source @updateArgs
+        if ($LASTEXITCODE -ne 0) { throw 'The local release update failed. See the updater output.' }
     }
 
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
