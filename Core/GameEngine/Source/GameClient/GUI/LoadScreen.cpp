@@ -493,6 +493,7 @@ void LoadScreen::submitOpeningUnitOrders(unsigned orders)
 	{
 		GameMessage *message = TheMessageStream->appendMessage(GameMessage::MSG_QUEUE_UNIT_CREATE);
 		message->appendIntegerArgument(unit->getTemplateID());
+		message->appendObjectIDArgument(factory->getID());
 		message->appendIntegerArgument(production->requestUniqueUnitID());
 	}
 }
