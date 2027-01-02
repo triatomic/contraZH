@@ -1,0 +1,1 @@
+Copy the art and data directories into the game data overlay, retaining their directory structure. The atlas contains the statistic icons used by the command and portrait hover cards. See LICENSE for attribution.
