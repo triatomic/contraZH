@@ -55,6 +55,9 @@
 //-----------------------------------------------------------------------------
 #include "Common/SubsystemInterface.h"
 #include "Common/MessageStream.h"
+#ifdef RTS_ZEROHOUR
+#include <set>
+#endif
 //-----------------------------------------------------------------------------
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 //-----------------------------------------------------------------------------
@@ -69,6 +72,10 @@ class HotKeyTranslator : public GameMessageTranslator
 public:
 	virtual GameMessageDisposition translateGameMessage(const GameMessage *msg) override;
 	virtual ~HotKeyTranslator() override { }
+#ifdef RTS_ZEROHOUR
+private:
+    std::set<Int> m_pressedCommandKeys;
+#endif
 };
 
 //-----------------------------------------------------------------------------
