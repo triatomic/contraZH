@@ -637,6 +637,9 @@ public:
 	void draw();
 
 	void skip ();
+#ifdef RTS_ZEROHOUR
+	void finishReverse();
+#endif
 	AsciiString getName() { return m_name; }
 	void setName( AsciiString name){ m_name = name;	}
 	void addWindow( TransitionWindow *transWin );
