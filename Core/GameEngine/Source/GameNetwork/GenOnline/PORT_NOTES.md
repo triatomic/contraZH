@@ -117,6 +117,14 @@ Eight more on 2026-12-31. GenOnline's main carries the release branch again as s
 - `79bc5f05ff`: each new present result other than `S_OK` goes to the fork's render log through `RENDER_LOG`, because `DX8Wrapper::GenOnline_Log` belongs to the D3D9Ex backend and the fork's render thread reports a result once. Its bottom-up ASLR part stays out.
 - `4dc2a64206`: nothing left to take, `GenOnlineAssetWarmer.cpp` already seeks with `_fseeki64`.
 
+On 2027-01-02, the late fixes of four more squashes and one fix that GenOnline had not merged yet. The stack holds the fixes as their single commits, because taking whole squashes would drop release code that main does not have yet.
+
+- `144a5b6284` (#270): saved accounts survive a failed connection and a rejected login, a removed login is revoked, device codes stay out of the log, and the modal window that takes the input is in front (`GameWindowManager.cpp`).
+- `a882b7fb4f` (#266): `WindowXlat.cpp` takes ping wheel clicks ahead of the windows, and a modifier no longer hides the release that closes the wheel. The fork does that with `s_pingWheelKey` in `MetaEvent.cpp`: the press that opens the wheel owns its key up to the release, because plain ` opens the Special Powers menu on key up, also when Alt went up first. It undoes Caps Lock only when the wheel is bound to it (`isPingWheelOnCapsLock`).
+- `18f3029e86` (#274): the own fields lock at once and for the whole start countdown, and a skirmish layout with fewer slots clears the old start markers. The LAN menu half is left out with the rest of the LAN ready lock.
+- `548f142da9` (#276): not taken, `s_isRefreshingControls` already stops the LAN check box from clearing the ready state.
+- `293ac23202` (open branch `arctic/feature/rc2-gameplay-rules`): `GameLogic::tryStartNewGame` calls `GenOnlineGameplayFixesRefresh`, without which a match ignored the gameplay fixes the service set for it. Skirmish and Generals Challenge keep the built in ones (`SkirmishGameInfo::getGameplayFixes`), because a save does not hold them. `contraZH-tests\tools\test_genonline_signin.py` fails when a re-sync loses either.
+
 ## Not taken from release/2026.12.6
 
 GenOnline's `release/2026.12.6` at `6b27198c02` (untagged; `v2026.12.6-rc.1` is the newest tag) is v2026.12.5 plus 145 commits. 111 are on the stack. Left out: the bottom-up ASLR commit `f546adf5b7` (user's call), 8 bgfx, 17 web build, 3 CI and 5 macOS plugin platform commits. One of those five, `d941bc3bae`, was picked later. `build/genonline-port/2026.12.6/REPORT.md` lists every commit and how each conflict was resolved.

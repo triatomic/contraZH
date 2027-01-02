@@ -455,7 +455,7 @@ protected:
 	UnsignedInt					m_gameStartTime;
 #if defined(GENONLINE)
 	std::vector<UnsignedInt>	m_keptOut;	///< the addresses the host of this game refuses
-	UnsignedInt					m_startTimerHeard = 0;	///< when a client last heard the start timer of the host
+	UnsignedInt					m_startTimerEnd = 0;	///< when the start countdown a client last heard of ends
 #endif
 	Int									m_gameStartSeconds;
 	UnsignedInt					m_lastStartTimerHeard;	///< When the last countdown second arrived, for clients

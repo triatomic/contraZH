@@ -566,7 +566,11 @@ Int GenOnlineReadyFieldLockMs(const GameInfo *game)
 		return -1;
 	const Int localNum = game->getLocalSlotNum();
 	const GameSlot *local = localNum >= 0 ? game->getConstSlot(localNum) : nullptr;
-	const Int leftMs = (Int)(lan ? s_lanLock : s_lock).Update(local != nullptr && local->isAccepted(), NowMs());
+	const bool ready = local != nullptr && local->isAccepted();
+	const Int leftMs = (Int)(lan ? s_lanLock : s_lock).Update(ready, NowMs());
+	// A cancelled start takes the ready state of every client, so its countdown does not hold the next ready state.
+	if (lan && !ready && !TheLAN->AmIHost())
+		TheLAN->ResetGameStartTimer();
 	// The start countdown holds every client to its ready state, so the fields stay locked until it ends.
 	const bool starting = lan ? TheLAN->IsStartCountdown() : TheGenOnlineGame->GetStartPhase() != EStartPhase::Idle;
 	return starting ? -1 : leftMs;

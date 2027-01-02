@@ -512,10 +512,17 @@ void GenOnlineLoginMenuInit( WindowLayout *layout, void *userData )
 	}
 
 	// Now we can begin login
-	pAuthInterface->SelectDefaultAccount();
+	const bool serverApplied = pAuthInterface->SelectDefaultAccount();
 	pAuthInterface->RegisterForLoginCallback(GenOnlineLoginMenuLoginCallback);
 	pAuthInterface->SetSignInScreen(signInScreen);
-	pAuthInterface->BeginLogin();
+	if (serverApplied)
+	{
+		pAuthInterface->BeginLogin();
+	}
+	else
+	{
+		pAuthInterface->OnLoginComplete(ELoginResult::Failed, "");
+	}
 	updateSignInScreen(TRUE);
 
 

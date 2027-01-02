@@ -169,7 +169,8 @@ Allies and observers see a marker on the ground with your name.
 | Left | Danger |
 
 * It works on the radar too, when you have one.
-* Letting go in the middle of the wheel sends nothing.
+* A left click on a ping sends it too, and gives no order to your units.
+* Letting go or clicking in the middle of the wheel sends nothing.
 * A player can send three pings in nine seconds.
 * With the wheel rebound to Caps Lock, Caps Lock goes back to the state it had before the wheel opened. In chat it works as usual.
 
@@ -347,6 +348,11 @@ out of blocked ground.
 * The translated icon in the chat stays on the last line of a wrapped message.
 * The score screen and the diplomacy menu no longer leak memory while they stay open.
 * Crash logs of the 64-bit game name the place where an error was thrown.
+* A saved account stays in the list after a failed connection or a rejected login.
+* Your own fields in an online lobby lock as soon as you are ready and stay locked during the start countdown.
+* A message box over another window shows in front of it.
+* An online or LAN match uses the gameplay fixes the GenOnline service sets for its host. Before, it always used the built-in ones, as skirmish still does.
+* Releasing Alt before `` ` `` after a ping no longer opens the Special Powers menu.
 
 ## Runtime requirements
 

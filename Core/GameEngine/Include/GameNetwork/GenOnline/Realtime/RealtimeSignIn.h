@@ -23,6 +23,7 @@
 #include "GameNetwork/GenOnline/Realtime/RealtimeMessages.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -614,7 +615,7 @@ constexpr const char* DEVICE_CODE_GRANT_TYPE = "urn:ietf:params:oauth:grant-type
 constexpr int DEVICE_DEFAULT_INTERVAL_SECONDS = 5;
 // RFC 8628 adds five seconds to the interval for every slow_down.
 constexpr int DEVICE_SLOW_DOWN_SECONDS = 5;
-constexpr int DEVICE_MAX_INTERVAL_SECONDS = 60;
+constexpr int DEVICE_MAX_INTERVAL_SECONDS = 3600;
 constexpr size_t DEVICE_MAX_USER_CODE_BYTES = 32;
 constexpr size_t DEVICE_MAX_CODE_BYTES = 1024;
 constexpr size_t DEVICE_MAX_URI_BYTES = 512;
@@ -717,7 +718,16 @@ inline bool ParseDeviceAuthorization(const std::string& body, const std::string&
 	out.expires_in = static_cast<int64_t>(expires->get<double>());
 	auto interval = j.find("interval");
 	if (interval != j.end() && interval->is_number())
-		out.interval = static_cast<int>(std::min<double>(std::max<double>(interval->get<double>(), 1), DEVICE_MAX_INTERVAL_SECONDS));
+	{
+		// Polling sooner than the server allows breaks RFC 8628, so an interval past the limit is refused and not shortened.
+		const double seconds = std::ceil(interval->get<double>());
+		if (seconds > DEVICE_MAX_INTERVAL_SECONDS)
+		{
+			error = "the device authorization asks for an unusable polling interval";
+			return false;
+		}
+		out.interval = static_cast<int>(std::max<double>(seconds, 1));
+	}
 	// A complete address on another origin than the plain one could send the phone elsewhere, so the QR code then shows the plain one.
 	if (text("verification_uri_complete", out.verification_uri_complete) &&
 		(!IsShowableVerificationUri(out.verification_uri_complete, origin) || OriginOfUri(out.verification_uri_complete) != OriginOfUri(out.verification_uri)))
@@ -728,8 +738,9 @@ inline bool ParseDeviceAuthorization(const std::string& body, const std::string&
 enum class DevicePollAction
 {
 	Succeeded,
-	// authorization_pending, or an answer that did not arrive. The game asks again after the interval.
+	// authorization_pending or a server error. The game asks again after the interval.
 	Wait,
+	// slow_down, or a connection that failed or timed out, which RFC 8628 asks to back off from as well.
 	SlowDown,
 	// The player declined the sign-in on the other device.
 	Denied,
@@ -748,9 +759,10 @@ struct DevicePollResult
 inline DevicePollResult DecideDevicePoll(bool transportOk, int statusCode, const std::string& body)
 {
 	DevicePollResult result;
-	if (!transportOk || statusCode == 0 || statusCode >= 500)
+	const bool answered = transportOk && statusCode != 0;
+	if (!answered || statusCode >= 500)
 	{
-		result.action = DevicePollAction::Wait;
+		result.action = answered ? DevicePollAction::Wait : DevicePollAction::SlowDown;
 		result.error = "the token endpoint did not answer";
 		return result;
 	}
@@ -802,7 +814,13 @@ inline int NextDeviceInterval(int intervalSeconds, DevicePollAction action)
 {
 	if (action != DevicePollAction::SlowDown)
 		return intervalSeconds;
-	return std::min(intervalSeconds + DEVICE_SLOW_DOWN_SECONDS, DEVICE_MAX_INTERVAL_SECONDS);
+	return intervalSeconds + DEVICE_SLOW_DOWN_SECONDS;
+}
+
+// A server that did not answer or failed may be a mirror that went down, so the next sign-in looks for one that answers.
+inline bool ShouldDiscoverAgain(bool transportOk, int statusCode)
+{
+	return !transportOk || statusCode >= 500;
 }
 
 } // namespace GenOnlineRealtime

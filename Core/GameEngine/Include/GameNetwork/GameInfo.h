@@ -232,7 +232,7 @@ public:
 	void setTwelveSlotLobby( Int twelveSlotLobby ) { m_twelveSlotLobby = twelveSlotLobby; }
 	void setAllowObservers( Bool allow ) { m_allowObservers = allow; }
 	// GenOnline @feature arcticdolphin 17/12/2026 The gameplay fixes of the host, a set bit keeps the original behavior of its GenOnlineGameplayFix.
-	UnsignedInt getGameplayFixes() const { return m_gameplayFixes; }
+	virtual UnsignedInt getGameplayFixes() const { return m_gameplayFixes; }
 	void setGameplayFixes( UnsignedInt rules ) { m_gameplayFixes = rules; }
 #endif
 
@@ -398,6 +398,10 @@ public:
 			setSlotPointer(i, &m_skirmishSlot[i]);
 	}
 	virtual ~SkirmishGameInfo() override {}
+
+#if defined(GENONLINE)
+	virtual UnsignedInt getGameplayFixes() const override;	///< always the built in fixes, so a save plays the same signed in or not
+#endif
 };
 
 extern SkirmishGameInfo *TheSkirmishGameInfo;

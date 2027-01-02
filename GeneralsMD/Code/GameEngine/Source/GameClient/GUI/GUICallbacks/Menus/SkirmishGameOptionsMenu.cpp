@@ -1280,6 +1280,13 @@ static void setSkirmishRule( GameWindow *check, void (GameInfo::*set)( Bool ) )
 //-------------------------------------------------------------------------------------------------
 void InitSkirmishGameGadgets()
 {
+#if defined(GENONLINE)
+	// GenOnline @bugfix arcticdolphin 01/01/2027 A layout with fewer slots than the last one leaves no markers of the destroyed layout behind.
+	for (Int marker = 0; marker < MAX_SLOTS; ++marker)
+	{
+		buttonMapStartPosition[marker] = nullptr;
+	}
+#endif
 	//Initialize the gadget IDs
 	parentSkirmishGameOptionsID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:SkirmishGameOptionsMenuParent" );
 	buttonExitID = TheNameKeyGenerator->nameToKey( "SkirmishGameOptionsMenu.wnd:ButtonBack" );

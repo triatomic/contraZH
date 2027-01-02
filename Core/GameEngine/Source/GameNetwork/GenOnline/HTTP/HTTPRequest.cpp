@@ -311,10 +311,7 @@ void HTTPRequest::Threaded_SetComplete(CURLcode result)
 				seedPos = valueStart;
 			}
 
-			std::string strResponseLower = strResponse;
-			std::transform(strResponseLower.begin(), strResponseLower.end(), strResponseLower.begin(),
-				[](unsigned char c) { return std::tolower(c); });
-			if (strResponseLower.find("token") != std::string::npos)
+			if (ServiceConnection::HoldsCredential(strResponse))
 			{
 				strResponse = "<redacted>";
 			}

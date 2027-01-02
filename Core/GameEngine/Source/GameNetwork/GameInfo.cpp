@@ -2063,6 +2063,13 @@ void SkirmishGameInfo::restoreOriginalSetup()
 	}
 }
 
+#if defined(GENONLINE)
+UnsignedInt SkirmishGameInfo::getGameplayFixes() const
+{
+	return GenOnlineGameplayFixesDefault();
+}
+
+#endif
 // ------------------------------------------------------------------------------------------------
 /** CRC */
 // ------------------------------------------------------------------------------------------------

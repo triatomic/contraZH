@@ -1910,6 +1910,7 @@ void GameLogic::tryStartNewGame( Bool loadingSaveGame )
 #endif
 
 #if defined(GENONLINE)
+	GenOnlineGameplayFixesRefresh();
 	checkForDuplicateColors(game);
 #else
 	checkForDuplicateColors( TheGameInfo );

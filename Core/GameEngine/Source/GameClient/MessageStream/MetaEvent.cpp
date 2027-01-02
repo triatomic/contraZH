@@ -553,11 +553,6 @@ static Bool isMessageUsable(CommandUsableInType usableIn, GameMessage::Type type
 	return false;
 }
 
-#if defined(GENONLINE)
-extern void GenOnlineClickPingWheel();
-static Bool s_pingWheelClickHeld = FALSE;
-
-#endif
 //-------------------------------------------------------------------------------------------------
 Bool MetaEventTranslator::isDebugCheatKey(Int systemKey, Int systemKeyState)
 {
@@ -585,23 +580,6 @@ GameMessageDisposition MetaEventTranslator::translateGameMessage(const GameMessa
 	GameMessageDisposition disp = KEEP_MESSAGE;
 	const GameMessage::Type t = msg->getType();
 
-#if defined(GENONLINE)
-	// GenOnline @feature arcticdolphin 20/12/2026 A left click on the shown ping wheel belongs to the wheel and gives no order, up to its release.
-	if ((t == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_DOWN || t == GameMessage::MSG_RAW_MOUSE_LEFT_DOUBLE_CLICK)
-		&& TheInGameUI != nullptr && TheInGameUI->isPingWheelVisible())
-	{
-		GenOnlineClickPingWheel();
-		s_pingWheelClickHeld = TRUE;
-		return DESTROY_MESSAGE;
-	}
-	if (s_pingWheelClickHeld && (t == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP || t == GameMessage::MSG_RAW_MOUSE_LEFT_DRAG))
-	{
-		if (t == GameMessage::MSG_RAW_MOUSE_LEFT_BUTTON_UP)
-			s_pingWheelClickHeld = FALSE;
-		return DESTROY_MESSAGE;
-	}
-
-#endif
 	if (t == GameMessage::MSG_RAW_KEY_DOWN || t == GameMessage::MSG_RAW_KEY_UP)
 	{
 		onKeyEvent(msg, disp);
@@ -819,12 +797,38 @@ void MetaEventTranslator::onKeyModStateRemoved(GameMessageDisposition &disp, Map
 	}
 }
 
+#if defined(GENONLINE)
+static MappableKeyType s_pingWheelKey = MK_NONE;	///< held key whose press opened the ping wheel
+
+#endif
 //-------------------------------------------------------------------------------------------------
 void MetaEventTranslator::onKeyPressed(GameMessageDisposition &disp, KeyState systemKeyState, MappableKeyType keyType, MappableKeyModState keyModState)
 {
 	// TheSuperHackers @info The regular key handler only triggers events when the mapped key is pressed,
 	// not when the modifier (CTRL, ALT, SHIFT) is pressed, unless the key is MK_NONE.
 
+#if defined(GENONLINE)
+	// The press that opens the ping wheel owns its key up to the release, whatever the modifiers do meanwhile.
+	// Else a release after Alt would fire the Special Powers hotkey.
+	if (keyType != MK_NONE && keyType == s_pingWheelKey)
+	{
+		if (systemKeyState & KEY_STATE_UP)
+		{
+			s_pingWheelKey = MK_NONE;
+			m_keyDownInfos[keyType] = KeyDownInfo();
+			TheMessageStream->appendMessage(GameMessage::MSG_META_END_PING_WHEEL);
+			disp = DESTROY_MESSAGE;
+			return;
+		}
+		if (systemKeyState & KEY_STATE_AUTOREPEAT)
+		{
+			disp = DESTROY_MESSAGE;
+			return;
+		}
+		s_pingWheelKey = MK_NONE;	// the release never arrived
+	}
+
+#endif
 	for (const MetaMapRec *map = TheMetaMap->getFirstMetaMapRec(); map; map = map->m_next)
 	{
 		if (!isMessageUsable(map->m_usableIn, map->m_meta))
@@ -901,6 +905,12 @@ void MetaEventTranslator::onKeyPressed(GameMessageDisposition &disp, KeyState sy
 				else if (map->m_meta == GameMessage::MSG_META_END_FACING_DRAG)
 				{
 					m_keyDownInfos[keyType].clearKeyModState(map->m_modState);
+				}
+#endif
+#if defined(GENONLINE)
+				if (map->m_meta == GameMessage::MSG_META_BEGIN_PING_WHEEL)
+				{
+					s_pingWheelKey = keyType;
 				}
 #endif
 				/*GameMessage *metaMsg =*/ TheMessageStream->appendMessage(map->m_meta);
