@@ -262,6 +262,13 @@ void ForgetPermissionTicket()
 	GenOnlineAuthInterface::DeleteSavedPermissionTicket();
 }
 
+void ReloadPermissionTicket()
+{
+	++s_ticketGeneration;
+	s_hasTicket = false;
+	s_ticketLoaded = false;
+}
+
 namespace
 {
 	std::mutex s_tagsMutex;

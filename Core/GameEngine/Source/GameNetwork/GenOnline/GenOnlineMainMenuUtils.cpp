@@ -235,6 +235,13 @@ void GenOnlineStartPatchCheck()
         return;
 	}
 
+	GenOnlineCheckVersion();
+}
+
+void GenOnlineCheckVersion()
+{
+	timeThroughOnline++;
+
 	if (GOSignInDialogIsOpen())
 	{
 		GOSignInDialogShowChecking(GenOnlineCancelPatchCheckCallbackAndReopenDropdown);
@@ -281,6 +288,14 @@ void GenOnlineStartPatchCheck()
 
 			if (!bSuccess)
 			{
+				// The dialog keeps the services up, so the player can change the connection and check again.
+				if (GOSignInDialogIsOpen())
+				{
+					GenOnlineSignInDialogShowCheckFailed(TheGameText->fetch("GUI:CannotConnectToServservTitle"),
+						TheGameText->fetch("GUI:CannotConnectToServserv"), GenOnlineCancelPatchCheckCallbackAndReopenDropdown);
+					return;
+				}
+
 				GenOnlineServicesManager::RequestFullTeardown(EGOTearDownReason::USER_REQUESTED_SILENT);
 
 				showOnlineError(TheGameText->fetch("GUI:CannotConnectToServservTitle"),

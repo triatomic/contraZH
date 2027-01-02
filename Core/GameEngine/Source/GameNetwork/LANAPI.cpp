@@ -917,6 +917,9 @@ void LANAPI::ResetGameStartTimer()
 {
 	m_gameStartTime = 0;
 	m_gameStartSeconds = 0;
+#if defined(GENONLINE)
+	m_startTimerEnd = 0;
+#endif
 }
 
 // The host sends a countdown second every 1000 ms, so a client counts it as running until one is overdue
@@ -930,14 +933,14 @@ Bool LANAPI::IsGameStartCountdownRunning()
 }
 
 #if defined(GENONLINE)
-// GenOnline @feature arcticdolphin 20/12/2026 The start countdown runs on the host timer and on a client until the timer messages stop.
+// GenOnline @feature arcticdolphin 20/12/2026 The start countdown runs on the host timer and on a client for the seconds the last timer message announced.
 Bool LANAPI::IsStartCountdown()
 {
 	if (AmIHost())
 	{
 		return m_gameStartTime != 0;
 	}
-	return m_startTimerHeard != 0 && timeGetTime() - m_startTimerHeard < 2500;
+	return m_startTimerEnd != 0 && (Int)(m_startTimerEnd - timeGetTime()) > 0;
 }
 
 #endif

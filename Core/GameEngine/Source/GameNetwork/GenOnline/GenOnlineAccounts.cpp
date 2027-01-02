@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <limits>
 
 namespace GenOnlineAccounts
 {
@@ -40,7 +41,17 @@ int NextId(const AccountList& list)
 	{
 		id = std::max(id, account.id);
 	}
-	return id + 1;
+	if (id < std::numeric_limits<int>::max())
+	{
+		return id + 1;
+	}
+	// Only a damaged file holds the highest id, so any free one serves.
+	id = 1;
+	while (Find(list, id) != nullptr)
+	{
+		++id;
+	}
+	return id;
 }
 
 bool SameUser(const SavedAccount& a, const SavedAccount& b)
@@ -172,6 +183,15 @@ void SetDefault(AccountList& list, int id)
 	}
 }
 
+void DropLogin(AccountList& list, int id)
+{
+	if (SavedAccount* account = Find(list, id))
+	{
+		account->refreshToken.clear();
+		account->permissionTicket.clear();
+	}
+}
+
 bool ChangeServer(AccountList& list, int id, const ServerChoice& server)
 {
 	SavedAccount* account = Find(list, id);
@@ -180,8 +200,7 @@ bool ChangeServer(AccountList& list, int id, const ServerChoice& server)
 		return false;
 	}
 	account->server = server;
-	account->refreshToken.clear();
-	account->permissionTicket.clear();
+	DropLogin(list, id);
 	return true;
 }
 
@@ -199,6 +218,10 @@ std::string ToJson(const AccountList& list)
 			{ "server_mode", account.server.mode },
 			{ "server_address", account.server.address },
 		};
+		if (account.refreshToken.empty() && account.userId == 0)
+		{
+			entry["sign_in_pending"] = true;
+		}
 		if (!account.permissionTicket.empty())
 		{
 			entry["permission_ticket"] = account.permissionTicket;
@@ -237,7 +260,10 @@ AccountList FromJson(const std::string& text)
 		account.permissionTicket = Text(entry, "permission_ticket");
 		account.server.mode = Text(entry, "server_mode");
 		account.server.address = Text(entry, "server_address");
-		if ((account.refreshToken.empty() && account.userId == 0) || (account.server.mode != "automatic" && account.server.mode != "custom"))
+		// A carried over login that changed its server before its first sign-in has neither a token nor a user.
+		const auto pending = entry.find("sign_in_pending");
+		const bool signInPending = pending != entry.end() && pending->is_boolean() && pending->get<bool>();
+		if ((account.refreshToken.empty() && account.userId == 0 && !signInPending) || (account.server.mode != "automatic" && account.server.mode != "custom"))
 		{
 			continue;
 		}
@@ -257,6 +283,28 @@ AccountList FromJson(const std::string& text)
 		list.defaultId = 0;
 	}
 	return list;
+}
+
+bool ReplaceRefreshToken(AccountList& list, const std::string& oldToken, const std::string& newToken)
+{
+	for (SavedAccount& account : list.accounts)
+	{
+		if (!oldToken.empty() && account.refreshToken == oldToken)
+		{
+			account.refreshToken = newToken;
+			return true;
+		}
+	}
+	return false;
+}
+
+int CalendarDaysBetween(const std::tm& from, const std::tm& to)
+{
+	const auto day = [](const std::tm& date)
+	{
+		return std::chrono::sys_days(std::chrono::year(date.tm_year + 1900) / (date.tm_mon + 1) / date.tm_mday);
+	};
+	return static_cast<int>((day(to) - day(from)).count());
 }
 
 ServerChoice ServerOf(const ServiceConnectionSettings& settings)

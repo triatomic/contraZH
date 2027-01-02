@@ -132,6 +132,73 @@ std::vector<uint8_t> Sha256(const std::string& data)
 	return digest;
 }
 
+// The configuration is null when no host answered with a valid one.
+typedef std::function<void(const OpenIdConfiguration* configuration, const std::string& error)> DiscoveredFn;
+
+void Discover(const std::string& origin, const std::vector<std::string>& hosts, size_t index, DiscoveredFn done)
+{
+	const std::string host = hosts[index];
+	const std::string url = ServiceConnection::SignInDiscoveryURL(host);
+	std::map<std::string, std::string> headers;
+	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendGETRequest(url.c_str(), EIPProtocolVersion::DONT_CARE, headers,
+		[origin, hosts, index, host, done](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+		{
+			std::string error;
+			const std::string issuer = ServiceConnection::SignInIssuer(origin);
+			OpenIdConfiguration configuration;
+			if (!bSuccess || statusCode != 200)
+			{
+				error = "the discovery document on " + host + " answered " + std::to_string(statusCode);
+			}
+			else if (ParseOpenIdConfiguration(strBody, issuer, issuer, configuration, error))
+			{
+				// Only the game calls through the base that answered, the browser keeps the issuer host where the providers send the player back.
+				configuration.token_endpoint = ServiceConnection::ThroughSignInHost(configuration.token_endpoint, issuer, host);
+				configuration.revocation_endpoint = ServiceConnection::ThroughSignInHost(configuration.revocation_endpoint, issuer, host);
+				configuration.device_authorization_endpoint = ServiceConnection::ThroughSignInHost(configuration.device_authorization_endpoint, issuer, host);
+				done(&configuration, std::string());
+				return;
+			}
+			if (index + 1 < hosts.size())
+			{
+				Discover(origin, hosts, index + 1, done);
+				return;
+			}
+			done(nullptr, error);
+		});
+}
+
+void SendRevoke(const std::string& endpoint, const std::string& refreshToken, std::function<void()> done, std::function<void()> onSend)
+{
+	const std::string body = EncodeForm(RevokeTokenForm(GENONLINE_CLIENT_ID, refreshToken));
+	// Revoking the old token is safe at any time, so the retry needs no wanted check.
+	GenOnlineRealtimeBridge::SendWithStandbyRetry("POST revoke",
+		[endpoint, body, onSend](GenOnlineRealtimeBridge::HTTPDoneCallback fnAnswer)
+		{
+			if (onSend != nullptr)
+			{
+				onSend();
+			}
+			GenOnlineServicesManager* pManager = GenOnlineServicesManager::GetInstance();
+			if (pManager == nullptr || pManager->GetHTTPManager() == nullptr)
+			{
+				fnAnswer(false, 0, std::string(), nullptr);
+				return;
+			}
+			std::map<std::string, std::string> headers;
+			headers["Content-Type"] = "application/x-www-form-urlencoded";
+			pManager->GetHTTPManager()->SendPOSTRequest(endpoint.c_str(), EIPProtocolVersion::DONT_CARE, headers, body.c_str(), fnAnswer, nullptr, -1, true);
+		},
+		[done](bool, int statusCode, std::string, HTTPRequest*)
+		{
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[SignIn] Revoke answered %d", statusCode);
+			if (done != nullptr)
+			{
+				done();
+			}
+		});
+}
+
 } // namespace
 
 // Waits on 127.0.0.1 for the browser to return from the sign-in. Only the loopback interface is
@@ -324,55 +391,50 @@ void GenOnlineSignIn::StartOnDevice(const std::string& origin, DeviceCodeFn code
 		});
 }
 
-void GenOnlineSignIn::Refresh(const std::string& origin, const std::string& refreshToken, DoneFn done)
+void GenOnlineSignIn::Refresh(const std::string& origin, const std::string& refreshToken, DoneFn done, LateTokensFn lateTokens)
 {
 	Cancel();
 	const int attempt = m_attempt;
 	m_done = done;
 	m_viaBrowser = false;
-	WithDiscovery(origin, attempt, [this, attempt, refreshToken]()
+	WithDiscovery(origin, attempt, [this, attempt, refreshToken, lateTokens]()
 		{
-			PostTokenForm(RefreshTokenForm(GENONLINE_CLIENT_ID, refreshToken), attempt);
+			PostTokenForm(RefreshTokenForm(GENONLINE_CLIENT_ID, refreshToken), attempt, refreshToken, lateTokens);
 		});
 }
 
 void GenOnlineSignIn::Revoke(const std::string& origin, const std::string& refreshToken, std::function<void()> done, std::function<void()> onSend)
 {
-	if (refreshToken.empty() || origin != m_discoveredOrigin || m_discovery.revocation_endpoint.empty())
+	auto fnRevoke = [refreshToken, done, onSend](const std::string& endpoint)
 	{
-		if (done != nullptr)
+		if (!endpoint.empty())
+		{
+			SendRevoke(endpoint, refreshToken, done, onSend);
+		}
+		else if (done != nullptr)
 		{
 			done();
 		}
+	};
+	GenOnlineServicesManager* pManager = GenOnlineServicesManager::GetInstance();
+	if (refreshToken.empty() || origin.empty() || pManager == nullptr || pManager->GetHTTPManager() == nullptr)
+	{
+		fnRevoke(std::string());
 		return;
 	}
-	const std::string endpoint = m_discovery.revocation_endpoint;
-	const std::string body = EncodeForm(RevokeTokenForm(GENONLINE_CLIENT_ID, refreshToken));
-	// Revoking the old token is safe at any time, so the retry needs no wanted check.
-	GenOnlineRealtimeBridge::SendWithStandbyRetry("POST revoke",
-		[endpoint, body, onSend](GenOnlineRealtimeBridge::HTTPDoneCallback fnAnswer)
+	if (origin == m_discoveredOrigin)
+	{
+		fnRevoke(m_discovery.revocation_endpoint);
+		return;
+	}
+	// A player who removes a saved account before any sign-in has no endpoints yet.
+	Discover(origin, ServiceConnection::SignInHosts(origin), 0, [fnRevoke](const OpenIdConfiguration* configuration, const std::string& error)
 		{
-			if (onSend != nullptr)
+			if (configuration == nullptr)
 			{
-				onSend();
+				NetworkLog(ELogVerbosity::LOG_RELEASE, "[SignIn] The removed login was not revoked, %s", error.c_str());
 			}
-			GenOnlineServicesManager* pManager = GenOnlineServicesManager::GetInstance();
-			if (pManager == nullptr || pManager->GetHTTPManager() == nullptr)
-			{
-				fnAnswer(false, 0, std::string(), nullptr);
-				return;
-			}
-			std::map<std::string, std::string> headers;
-			headers["Content-Type"] = "application/x-www-form-urlencoded";
-			pManager->GetHTTPManager()->SendPOSTRequest(endpoint.c_str(), EIPProtocolVersion::DONT_CARE, headers, body.c_str(), fnAnswer, nullptr, -1, true);
-		},
-		[done](bool, int statusCode, std::string, HTTPRequest*)
-		{
-			NetworkLog(ELogVerbosity::LOG_RELEASE, "[SignIn] Revoke answered %d", statusCode);
-			if (done != nullptr)
-			{
-				done();
-			}
+			fnRevoke(configuration != nullptr ? configuration->revocation_endpoint : std::string());
 		});
 }
 
@@ -427,7 +489,7 @@ void GenOnlineSignIn::Tick()
 
 void GenOnlineSignIn::WithDiscovery(const std::string& origin, int attempt, std::function<void()> next)
 {
-	if (!origin.empty() && origin == m_discoveredOrigin)
+	if (!origin.empty() && origin == m_discoveredOrigin && !m_discoverAgain)
 	{
 		next();
 		return;
@@ -440,45 +502,23 @@ void GenOnlineSignIn::WithDiscovery(const std::string& origin, int attempt, std:
 		return;
 	}
 
-	Discover(origin, ServiceConnection::SignInHosts(origin), 0, attempt, next);
-}
-
-void GenOnlineSignIn::Discover(const std::string& origin, const std::vector<std::string>& hosts, size_t index, int attempt, std::function<void()> next)
-{
-	const std::string host = hosts[index];
-	const std::string url = ServiceConnection::SignInDiscoveryURL(host);
-	std::map<std::string, std::string> headers;
-	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendGETRequest(url.c_str(), EIPProtocolVersion::DONT_CARE, headers,
-		[this, attempt, origin, hosts, index, host, next](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+	Discover(origin, ServiceConnection::SignInHosts(origin), 0, [this, attempt, origin, next](const OpenIdConfiguration* configuration, const std::string& error)
 		{
 			if (attempt != m_attempt)
 			{
 				return;
 			}
-			Result result;
-			const std::string issuer = ServiceConnection::SignInIssuer(origin);
-			OpenIdConfiguration configuration;
-			if (!bSuccess || statusCode != 200)
+			if (configuration == nullptr)
 			{
-				result.error = "the discovery document on " + host + " answered " + std::to_string(statusCode);
-			}
-			else if (ParseOpenIdConfiguration(strBody, issuer, issuer, configuration, result.error))
-			{
-				// Only the game calls through the base that answered, the browser keeps the issuer host where the providers send the player back.
-				configuration.token_endpoint = ServiceConnection::ThroughSignInHost(configuration.token_endpoint, issuer, host);
-				configuration.revocation_endpoint = ServiceConnection::ThroughSignInHost(configuration.revocation_endpoint, issuer, host);
-				configuration.device_authorization_endpoint = ServiceConnection::ThroughSignInHost(configuration.device_authorization_endpoint, issuer, host);
-				m_discovery = configuration;
-				m_discoveredOrigin = origin;
-				next();
+				Result result;
+				result.error = error;
+				Finish(attempt, result);
 				return;
 			}
-			if (index + 1 < hosts.size())
-			{
-				Discover(origin, hosts, index + 1, attempt, next);
-				return;
-			}
-			Finish(attempt, result);
+			m_discovery = *configuration;
+			m_discoveredOrigin = origin;
+			m_discoverAgain = false;
+			next();
 		});
 }
 
@@ -563,6 +603,7 @@ void GenOnlineSignIn::RequestDeviceCode(int attempt, DeviceCodeFn codeReady)
 	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendPOSTRequest(m_discovery.device_authorization_endpoint.c_str(), EIPProtocolVersion::DONT_CARE, headers, body.c_str(),
 		[this, attempt, codeReady, origin](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
 		{
+			m_discoverAgain |= ShouldDiscoverAgain(bSuccess, statusCode);
 			if (attempt != m_attempt)
 			{
 				return;
@@ -640,6 +681,7 @@ void GenOnlineSignIn::PollDevice(int attempt)
 	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendPOSTRequest(m_discovery.token_endpoint.c_str(), EIPProtocolVersion::DONT_CARE, headers, body.c_str(),
 		[this, attempt](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
 		{
+			m_discoverAgain |= ShouldDiscoverAgain(bSuccess, statusCode);
 			if (attempt != m_attempt)
 			{
 				return;
@@ -678,8 +720,21 @@ void GenOnlineSignIn::ExchangeCode(const std::string& code, int attempt)
 	PostTokenForm(CodeTokenForm(GENONLINE_CLIENT_ID, code, m_codeVerifier, m_redirectUri), attempt);
 }
 
+static bool ParseTokens(const std::string& body, TokenResponse& tokens)
+{
+	try
+	{
+		tokens = nlohmann::json::parse(body).get<TokenResponse>();
+	}
+	catch (const std::exception&)
+	{
+		return false;
+	}
+	return !tokens.access_token.empty() && !tokens.refresh_token.empty();
+}
+
 // A public client sends no secret, and the session token never goes to the token endpoint.
-void GenOnlineSignIn::PostTokenForm(const FormFields& form, int attempt)
+void GenOnlineSignIn::PostTokenForm(const FormFields& form, int attempt, const std::string& refreshToken, LateTokensFn lateTokens)
 {
 	if (attempt != m_attempt)
 	{
@@ -688,11 +743,26 @@ void GenOnlineSignIn::PostTokenForm(const FormFields& form, int attempt)
 	std::map<std::string, std::string> headers;
 	headers["Content-Type"] = "application/x-www-form-urlencoded";
 	const std::string body = EncodeForm(form);
+	if (!refreshToken.empty())
+	{
+		m_refreshTokensInFlight.insert(refreshToken);
+	}
 	GenOnlineServicesManager::GetInstance()->GetHTTPManager()->SendPOSTRequest(m_discovery.token_endpoint.c_str(), EIPProtocolVersion::DONT_CARE, headers, body.c_str(),
-		[this, attempt](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
+		[this, attempt, refreshToken, lateTokens](bool bSuccess, int statusCode, std::string strBody, HTTPRequest*)
 		{
+			const auto spent = m_refreshTokensInFlight.find(refreshToken);
+			if (spent != m_refreshTokensInFlight.end())
+			{
+				m_refreshTokensInFlight.erase(spent);
+			}
+			m_discoverAgain |= ShouldDiscoverAgain(bSuccess, statusCode);
 			if (attempt != m_attempt)
 			{
+				TokenResponse tokens;
+				if (lateTokens != nullptr && bSuccess && statusCode == 200 && ParseTokens(strBody, tokens))
+				{
+					lateTokens(tokens);
+				}
 				return;
 			}
 			Result result;

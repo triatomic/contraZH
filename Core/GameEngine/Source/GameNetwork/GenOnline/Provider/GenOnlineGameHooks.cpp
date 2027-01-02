@@ -142,7 +142,8 @@ void SignalGenOnlineShellLogin()
 // Switch account reopens the sign-in once the services are down and the main menu is back, or gives up after a while.
 static bool g_bReopenSignIn = false;
 static int64_t g_reopenSignInDeadline = 0;
-static const int64_t REOPEN_SIGN_IN_MAX_MS = 20000;
+// Covers the logout with its standby retries, the wait for match uploads and the shutdown of the services.
+static const int64_t REOPEN_SIGN_IN_MAX_MS = 60000;
 
 void GenOnlineSwitchAccount()
 {
@@ -151,7 +152,7 @@ void GenOnlineSwitchAccount()
 		return;
 	g_bReopenSignIn = true;
 	g_reopenSignInDeadline = NowMs() + REOPEN_SIGN_IN_MAX_MS;
-	GOSignInDialogRequestAccounts();
+	GenOnlineSignInDialogRequestAccounts();
 	// The teardown waits for the logout, because it cancels the requests that end the session.
 	pAuth->LogoutOfMyAccount([]()
 		{

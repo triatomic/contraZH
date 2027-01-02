@@ -3136,7 +3136,7 @@ bool GameLogic::onPingLocation(MAYBE_UNUSED GameMessage *msg)
 	// player names are untrusted, so never let them reach a format string
 	TheInGameUI->messageNoFormat(message);
 
-	// Pings speak the beacon line of EVA, in the voice of the faction of the receiving player.
+	// GenOnline @tweak arcticdolphin 20/12/2026 Pings speak the beacon line of EVA, in the voice of the faction of the receiving player.
 	TheEva->setShouldPlay(EVA_BeaconDetected);
 
 	return true;

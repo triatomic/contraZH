@@ -42,6 +42,8 @@ bool IsTrustedServiceURL(const std::string& url, const std::string& base, bool w
 // wss address of the realtime hub on the host of a service base, ws for a loopback http base, empty for any other base
 std::string RealtimeHubURLForBase(const std::string& base);
 std::string RequestURLForLog(const std::string& url, const std::string& serviceBase);
+// A response body with a token or a device code, which never goes to the log.
+bool HoldsCredential(std::string body);
 // The anonymous compatibility GET of this build, which every route check sends
 std::string CompatibilityProbePath();
 // Verified TLS (not in _DEBUG builds), no redirects, no embedded credentials, direct connection, HTTPS or WSS only, or HTTP or WS on a loopback host.

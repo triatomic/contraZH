@@ -300,6 +300,12 @@ std::string RequestURLForLog(const std::string& value, const std::string& servic
 	return origin + GenOnlineRealtime::RestPathForLog(path);
 }
 
+bool HoldsCredential(std::string body)
+{
+	std::transform(body.begin(), body.end(), body.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+	return body.find("token") != std::string::npos || body.find("device_code") != std::string::npos;
+}
+
 std::string CompatibilityProbePath()
 {
 	return GenOnlineRealtime::RestCompatibilityPath(GENONLINE_CLIENT_ID, GenOnlineRealtime::CompatibilityVersion(GitReleaseTag, GitCommitDate));

@@ -22,6 +22,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -80,13 +81,20 @@ int Upsert(AccountList& list, const SavedAccount& account, int intoId);
 // A removed default passes to the most recently used account left.
 void Remove(AccountList& list, int id);
 void SetDefault(AccountList& list, int id);
+// Drops the refresh token and permission ticket of an account the service no longer accepts. The account and its server stay for the next sign-in.
+void DropLogin(AccountList& list, int id);
 // Moves an account to another server and drops its refresh token and permission ticket, which only the old server accepts.
 // False when the account is missing or already on that server.
 bool ChangeServer(AccountList& list, int id, const ServerChoice& server);
 
 std::string ToJson(const AccountList& list);
-// Entries without a refresh token or a user, with an unknown server mode or past the limit are dropped.
+// Entries without a refresh token or a user that are not marked as waiting for their first sign-in, with an unknown server mode or past the limit are dropped.
 AccountList FromJson(const std::string& text);
+
+// Gives the account that holds oldToken the token the service replaced it with. False when no account holds it.
+bool ReplaceRefreshToken(AccountList& list, const std::string& oldToken, const std::string& newToken);
+// The number of midnights between two local times, negative when to is on an earlier day.
+int CalendarDaysBetween(const std::tm& from, const std::tm& to);
 
 ServerChoice ServerOf(const ServiceConnectionSettings& settings);
 // settings with the server of choice, the proxy stays as it is

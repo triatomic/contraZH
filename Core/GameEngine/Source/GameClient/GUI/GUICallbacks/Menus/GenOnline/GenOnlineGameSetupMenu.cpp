@@ -3815,23 +3815,23 @@ static void UpdateStartControls()
 	// A client presses this button to be ready and stays pressed while ready. The own fields lock for 3 seconds, shown on the button, and an edit of a field then cancels the ready state.
 	const GameSlot *localSlot = TheGenOnlineGame->getConstSlot(TheGenOnlineGame->getLocalSlotNum());
 	const bool accepted = !isHost && localSlot != nullptr && localSlot->isAccepted();
-	static Int s_shownLockSeconds = 0;
+	static Int s_shownLock = 0;
 	// The lock follows the ready state on every frame, so a cancelled ready state starts the next lock from zero.
-	const Int lockMs = GenOnlineReadyFieldLockMs(TheGenOnlineGame);
-	const Int lockSeconds = accepted && lockMs > 0 ? GenOnlineReadyLockSeconds(lockMs) : 0;
-	if (lockSeconds != s_shownLockSeconds)
+	const Int lockShown = GenOnlineReadyLockShown(accepted, GenOnlineReadyFieldLockMs(TheGenOnlineGame));
+	if (lockShown != s_shownLock)
 	{
-		// The fields unlock when the countdown ends, so the slot list is drawn again.
-		s_shownLockSeconds = lockSeconds;
-		if (lockSeconds == 0)
+		// The fields lock and unlock with the slot list, so it is drawn again on every change except a tick of the seconds.
+		const bool tick = lockShown > 0 && s_shownLock > 0;
+		s_shownLock = lockShown;
+		if (!tick)
 		{
 			GenOnlineDisplaySlotList();
 		}
 	}
 	UnicodeString readyLabel = TheGameText->fetch(isHost ? "GUI:Start" : "GUI:Accept");
-	if (lockSeconds > 0)
+	if (lockShown > 0)
 	{
-		readyLabel.format(L"%ls (%d)", TheGameText->fetch("GUI:Accept").str(), lockSeconds);
+		readyLabel.format(L"%ls (%d)", TheGameText->fetch("GUI:Accept").str(), lockShown);
 	}
 	const UnicodeString startLabel = failed ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GORetryConnections", L"RETRY CONNECTIONS")
 		: !peersConnected ? TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOConnecting", L"CONNECTING\u2026")

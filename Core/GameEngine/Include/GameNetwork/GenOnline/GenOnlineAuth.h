@@ -45,14 +45,18 @@ public:
 	const GenOnlineAccounts::AccountList& GetSavedAccounts() const { return m_accounts; }
 	// The account the next login signs in with, 0 for a new account.
 	int GetSelectedAccountId() const { return m_selectedAccountId; }
-	// Picks the account of the next login and applies its server, 0 for a new account on the server of SetSelectedServer.
+	// Picks the account of the next login and applies its server, 0 for a new account on the server of SaveConnection.
 	// False with a reason when the server could not be applied.
 	bool SelectAccount(int accountId, std::string& error);
 	// Loads the saved accounts and selects the default one, or a new account when there is none.
-	void SelectDefaultAccount();
+	// False when the server of that account could not be applied.
+	bool SelectDefaultAccount();
+	// Forgets which account was picked, so the offline permissions follow the default account again.
+	void ClearSelectedAccount();
 	const GenOnlineAccounts::ServerChoice& GetNewAccountServer() const { return m_newAccountServer; }
-	// Sets and applies the server of the selected account, or of a new account. A saved account on another server signs in again.
-	bool SetSelectedServer(const GenOnlineAccounts::ServerChoice& server, std::string& error);
+	// Saves the connection with the server of the selected account, or of a new account. A saved account on another server signs in again.
+	// False with a reason when nothing was saved, the account and its login then stay as they are.
+	bool SaveConnection(const ServiceConnectionSettings& connection, std::string& error);
 	// Removes a saved account and revokes its login when the service of this session issued it.
 	void ForgetSavedAccount(int accountId);
 
@@ -149,16 +153,26 @@ private:
 
 	bool GetCredentials();
 	void DeleteSavedCredentials();
+	// The service rejected the saved login. The account stays selected, so a retry signs in again on its server.
+	void DropSavedLogin();
 	// Saves the signed in account into the selected entry once the session named the user, and makes it the default.
 	void RememberSignedInAccount();
 	void SaveAccounts();
+	// Stores the refresh token that replaced a spent one after the login that asked for it was left.
+	void KeepLateTokens(const std::string& strOrigin, const std::string& strSpentToken, const GenOnlineRealtime::TokenResponse& tokens);
 
 	// promptLogin shows the sign-in form even when the browser is still signed in: no saved login, or the player chose another account.
 	void StartInteractiveSignIn(int loginAttempt, bool promptLogin);
 	void StartBrowserSignIn(int loginAttempt, bool promptLogin);
 	void StartDeviceSignIn(int loginAttempt);
-	void CompleteSignIn(const GenOnlineRealtime::TokenResponse& tokens, int loginAttempt);
-	void ApplyTokens(const GenOnlineRealtime::TokenResponse& tokens);
+	// Where a set of tokens comes from. Only a refresh is known to belong to the user of the selected account.
+	enum class ETokenSource
+	{
+		Refresh,
+		Interactive
+	};
+	void CompleteSignIn(const GenOnlineRealtime::TokenResponse& tokens, ETokenSource source, int loginAttempt);
+	void ApplyTokens(const GenOnlineRealtime::TokenResponse& tokens, ETokenSource source);
 	void RegisterSession(std::function<void(int statusCode, const std::string& strBody)> fnDone);
 	void SendSessionRegistration(std::function<void(int statusCode, const std::string& strBody)> fnDone);
 	void RefreshTokens(std::function<void(bool bRefreshed)> fnDone);
@@ -176,6 +190,8 @@ private:
 	ELoginStage m_loginStage = ELoginStage::None;
 	// GenOnline @feature arcticdolphin 08/11/2026 Bumped by each login start so replies to an abandoned attempt are dropped.
 	int m_loginAttempt = 0;
+	// The login attempt that waits until an earlier refresh with its token is answered, -1 for none.
+	int m_loginAwaitingRefresh = -1;
 
 	std::string m_strToken = std::string();
 	int64_t m_userID = -1;
@@ -197,6 +213,9 @@ private:
 	std::vector<std::function<void(bool)>> m_refreshWaiters;
 	std::function<void()> m_logoutDone;
 	int64_t m_logoutDeadline = -1;
+	bool m_bLogoutKeepsAccount = false;
+	// Only the answer of a running refresh of a kept account is missing.
+	bool m_bLogoutAwaitsRefresh = false;
 
 	GenOnlineAccounts::AccountList m_accounts;
 	int m_selectedAccountId = 0;

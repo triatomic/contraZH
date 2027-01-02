@@ -51,6 +51,7 @@
 #if defined(GENONLINE)
 #include "Common/LocalApiLive.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
+#include "GameNetwork/GenOnline/GenOnlineReadyLock.h"
 #endif
 #endif
 
@@ -210,7 +211,7 @@ void LANAPI::OnGameStartTimer( Int seconds )
 	m_lastStartTimerHeard = timeGetTime();
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 20/12/2026 A client notes the start timer so the own fields stay locked until the countdown ends.
-	m_startTimerHeard = timeGetTime();
+	m_startTimerEnd = timeGetTime() + GenOnlineStartTimerLockMs(seconds);
 #endif
 	UnicodeString text;
 	if (seconds == 1)

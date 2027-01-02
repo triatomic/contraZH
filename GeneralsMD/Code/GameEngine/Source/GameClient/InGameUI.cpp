@@ -9419,7 +9419,6 @@ void InGameUI::drawPings()
 			continue;
 
 		const Real elapsedFrames = (Real)(now - ping->m_startFrame);
-		// fade out over the last second of the lifetime or of the time in view, whichever ends first
 		const UnsignedInt lifeLeft = ping->m_expireFrame > now ? ping->m_expireFrame - now : 0;
 		const UnsignedInt viewLeft = PING_FRAMES_IN_VIEW > ping->m_seenFrames ? PING_FRAMES_IN_VIEW - ping->m_seenFrames : 0;
 		const UnsignedInt framesLeft = lifeLeft < viewLeft ? lifeLeft : viewLeft;
@@ -9538,12 +9537,12 @@ void InGameUI::openPingWheel(const Coord3D* worldPos, const ICoord2D* screenAnch
 //-------------------------------------------------------------------------------------------------
 /** Stop holding the radial ping selector open and report the highlighted segment, if any */
 //-------------------------------------------------------------------------------------------------
-Bool InGameUI::closePingWheel(UiPingType* selectedType, Coord3D* worldPos)
+Bool InGameUI::closePingWheel(UiPingType* selectedType, Coord3D* worldPos, const ICoord2D& cursorPos)
 {
 	if (!m_pingWheelOpen)
 		return FALSE;
 
-	const Int segment = getPingWheelSelection();
+	const Int segment = getPingWheelSelection(cursorPos);
 	const Bool shown = isPingWheelVisible();
 	m_pingWheelOpen = FALSE;
 	if (m_pingWheelHighlighted >= 0)
@@ -9578,14 +9577,13 @@ Bool InGameUI::isPingWheelVisible() const
 //-------------------------------------------------------------------------------------------------
 /** Which of the four segments the cursor is pointing at, or -1 when it is still in the dead zone */
 //-------------------------------------------------------------------------------------------------
-Int InGameUI::getPingWheelSelection() const
+Int InGameUI::getPingWheelSelection(const ICoord2D& cursorPos) const
 {
 	if (!isPingWheelVisible())
 		return -1;
 
-	const ICoord2D& mousePos = TheMouse->getMouseStatus()->pos;
-	const Real dx = (Real)(mousePos.x - m_pingWheelCenter.x);
-	const Real dy = (Real)(mousePos.y - m_pingWheelCenter.y);
+	const Real dx = (Real)(cursorPos.x - m_pingWheelCenter.x);
+	const Real dy = (Real)(cursorPos.y - m_pingWheelCenter.y);
 
 	if ((dx * dx) + (dy * dy) < (PING_WHEEL_DEAD_ZONE * PING_WHEEL_DEAD_ZONE))
 		return -1;
@@ -9606,7 +9604,8 @@ void InGameUI::drawPingWheel()
 
 	// a click means the player is giving an order, not pinging, and Alt+Tab takes the focus away with the key still down
 	const MouseIO* mouse = TheMouse->getMouseStatus();
-	if (mouse->leftState == MBS_Down || mouse->rightState == MBS_Down || mouse->middleState == MBS_Down
+	// GenOnline @bugfix arcticdolphin 31/12/2026 A left click on the shown wheel picks a wedge, and this draw runs before the click is handled.
+	if ((mouse->leftState == MBS_Down && !isPingWheelVisible()) || mouse->rightState == MBS_Down || mouse->middleState == MBS_Down
 		|| (TheGameEngine != nullptr && !TheGameEngine->isActive()))
 	{
 		if (!m_pingWheelCancelled && m_pingWheelHighlighted >= 0)
@@ -9621,7 +9620,7 @@ void InGameUI::drawPingWheel()
 
 	const Int cx = m_pingWheelCenter.x;
 	const Int cy = m_pingWheelCenter.y;
-	const Int selected = getPingWheelSelection();
+	const Int selected = getPingWheelSelection(mouse->pos);
 	// a click for each quarter the cursor moves onto, as the menu buttons click
 	if (selected != m_pingWheelHighlighted)
 	{
@@ -9661,7 +9660,7 @@ void InGameUI::drawPingWheel()
 		}
 	}
 
-	// A line from the hub to the cursor shows the pick, gold while it is on a wedge.
+	// GenOnline @feature arcticdolphin 20/12/2026 The line to the cursor turns gold on a wedge, so the pick is clear before the click.
 	{
 		const ICoord2D& mousePos = TheMouse->getMouseStatus()->pos;
 		const Real dx = (Real)(mousePos.x - cx);
@@ -9677,7 +9676,7 @@ void InGameUI::drawPingWheel()
 		}
 	}
 
-	// A cross in the hub shows that a click or a release there dismisses the wheel, gold while the cursor is on it.
+	// GenOnline @feature arcticdolphin 20/12/2026 The cross in the hub shows that a click or a release there dismisses the wheel.
 	{
 		static const Real CROSS_HALF = 0.11f;
 		const Int half = REAL_TO_INT(CROSS_HALF * PING_WHEEL_RADIUS);

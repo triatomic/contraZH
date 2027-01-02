@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -82,10 +83,18 @@ public:
 	// then the game polls the token endpoint until the player confirmed, declined or the code ran out.
 	void StartOnDevice(const std::string& origin, DeviceCodeFn codeReady, DoneFn done);
 
-	// Exchanges a refresh token for new tokens. The refresh token rotates on every use.
-	void Refresh(const std::string& origin, const std::string& refreshToken, DoneFn done);
+	typedef std::function<void(const GenOnlineRealtime::TokenResponse& tokens)> LateTokensFn;
 
-	// Revokes a refresh token. Best effort. The done callback runs once the service answered, or at once when nothing is sent.
+	// Exchanges a refresh token for new tokens. The refresh token rotates on every use.
+	// lateTokens runs instead of done when the tokens arrive after Cancel, because the old refresh token is spent by then.
+	void Refresh(const std::string& origin, const std::string& refreshToken, DoneFn done, LateTokensFn lateTokens);
+	// True while the service may still answer a refresh, cancelled or not.
+	bool HasRefreshInFlight() const { return !m_refreshTokensInFlight.empty(); }
+	// True while the service may still answer a refresh with this token. A second refresh would spend the token twice.
+	bool IsRefreshing(const std::string& refreshToken) const { return m_refreshTokensInFlight.count(refreshToken) > 0; }
+
+	// Revokes a refresh token. Best effort. The done callback runs once the service answered, or once nothing can be sent.
+	// An origin without known endpoints is discovered first, apart from the running sign-in.
 	// A standby answer sends the request again. The send callback runs before each send.
 	void Revoke(const std::string& origin, const std::string& refreshToken, std::function<void()> done = nullptr, std::function<void()> onSend = nullptr);
 
@@ -97,18 +106,20 @@ public:
 
 private:
 	void WithDiscovery(const std::string& origin, int attempt, std::function<void()> next);
-	void Discover(const std::string& origin, const std::vector<std::string>& hosts, size_t index, int attempt, std::function<void()> next);
 	void OpenBrowser(int attempt);
 	void RequestDeviceCode(int attempt, DeviceCodeFn codeReady);
 	void PollDevice(int attempt);
 	void TickDevice();
 	void ExchangeCode(const std::string& code, int attempt);
-	void PostTokenForm(const GenOnlineRealtime::FormFields& form, int attempt);
+	void PostTokenForm(const GenOnlineRealtime::FormFields& form, int attempt, const std::string& refreshToken = std::string(), LateTokensFn lateTokens = nullptr);
 	void Finish(int attempt, const Result& result);
 
 	int m_attempt = 0;
+	std::multiset<std::string> m_refreshTokensInFlight;
 	DoneFn m_done;
 	std::string m_discoveredOrigin;
+	// The endpoints did not answer, so the next attempt discovers again. A revoke still uses the known endpoint.
+	bool m_discoverAgain = false;
 	GenOnlineRealtime::OpenIdConfiguration m_discovery;
 	std::unique_ptr<LoopbackListener> m_listener;
 	std::string m_state;
