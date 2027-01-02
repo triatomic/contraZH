@@ -144,7 +144,13 @@ void ControlBar::addCommonCommands( Drawable *draw, Bool firstDrawable )
 					command->getCommandType() == GUI_COMMAND_OBJECT_UPGRADE ||
 					// ShigureUi 08/11/2026 Smart cast: allows dozer construct command button OK_FOR_MULTI_SELECT by default.
 					command->getCommandType() == GUI_COMMAND_DOZER_CONSTRUCT
-				))
+#ifdef RTS_ZEROHOUR
+                    // TheSuperHackers @feature Unit abilities use the same common-button check as production.
+                    || (command->getCommandType() == GUI_COMMAND_SPECIAL_POWER &&
+                        command->getSpecialPowerTemplate() && obj->getSpecialPowerModule(command->getSpecialPowerTemplate()))
+                    || command->getCommandType() == GUI_COMMAND_FIRE_WEAPON
+#endif
+                ))
 			{
 
 				// put it in the common command set
