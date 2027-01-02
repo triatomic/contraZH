@@ -1491,6 +1491,9 @@ Int Mouse::getCursorIndex(const AsciiString& name)
 #endif
 		"SmartGarrison",
 		"ReverseMove",
+#ifdef RTS_ZEROHOUR
+		"GuardLocal",
+#endif
 
 	};
 	static_assert(ARRAY_SIZE(CursorININames) == NUM_MOUSE_CURSORS, "Incorrect array size");
