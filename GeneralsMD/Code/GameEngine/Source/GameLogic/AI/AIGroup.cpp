@@ -3692,6 +3692,20 @@ void AIGroup::groupDoSpecialPower( UnsignedInt specialPowerID, UnsignedInt comma
 			SpecialPowerModuleInterface* mod = object->getSpecialPowerModule(spTemplate);
 			if (mod)
 			{
+                if (isWaypoint && object->getAIUpdateInterface() && !mod->isReadyForCommand(commandOptions) &&
+                    (mod->getReadyFrame() > TheGameLogic->getFrame() || mod->isWaitingForShots()) &&
+                    TheActionManager->canDoSpecialPower(object, spTemplate, CMD_FROM_PLAYER, commandOptions, false))
+                {
+                    const Bool first = !TheCommandSequence->hasAnyCommand(object);
+                    const Bool added = TheCommandSequence->includeUnitInCommand(cmdNode, object);
+                    if (added && first)
+                    {
+                        object->setCommandVerifyStatus(STATUS_WAITING_FOR_POWER_RECHARGE);
+                        object->getAIUpdateInterface()->wakeForQueuedPower();
+                    }
+                    continue;
+                }
+
 				if (TheActionManager->canDoSpecialPower(object, spTemplate, CMD_FROM_PLAYER, commandOptions))
 				{
 					if (!isWaypoint)
@@ -3771,6 +3785,25 @@ void AIGroup::groupDoSpecialPowerAtLocation( UnsignedInt specialPowerID, const C
 			SpecialPowerModuleInterface *mod = object->getSpecialPowerModule( spTemplate );
 			if (mod)
 			{
+                if (isWaypoint && object->getAIUpdateInterface() && !mod->isReadyForCommand(commandOptions) &&
+                    (mod->getReadyFrame() > TheGameLogic->getFrame() || mod->isWaitingForShots()) &&
+                    TheActionManager->canDoSpecialPowerAtLocation(object, location, CMD_FROM_PLAYER, spTemplate, objectInWay, commandOptions, false))
+                {
+                    const Bool first = !TheCommandSequence->hasAnyCommand(object);
+                    Coord3D pendingLocation = *location;
+                    if (isMovingSpecial)
+                    {
+                        computeIndividualDestination(&pendingLocation, location, object, &fCenter, isFormation);
+                    }
+                    const Bool added = isMovingSpecial ? TheCommandSequence->includeUnitInTypicalMovingCommand(cmdNode, object, pendingLocation) : TheCommandSequence->includeUnitInCommand(cmdNode, object);
+                    if (added && first)
+                    {
+                        object->setCommandVerifyStatus(STATUS_WAITING_FOR_POWER_RECHARGE);
+                        object->getAIUpdateInterface()->wakeForQueuedPower();
+                    }
+                    continue;
+                }
+
 				// Validity/range is still checked against the shared click point.
 				if (TheActionManager->canDoSpecialPowerAtLocation(object, location, CMD_FROM_PLAYER, spTemplate, objectInWay, commandOptions))
 				{
@@ -3895,6 +3928,20 @@ void AIGroup::groupDoSpecialPowerAtObject( UnsignedInt specialPowerID, Object *t
 			SpecialPowerModuleInterface *mod = object->getSpecialPowerModule( spTemplate );
 			if( mod )
 			{
+                if (isWaypoint && object->getAIUpdateInterface() && !mod->isReadyForCommand(commandOptions) &&
+                    (mod->getReadyFrame() > TheGameLogic->getFrame() || mod->isWaitingForShots()) &&
+                    TheActionManager->canDoSpecialPowerAtObject(object, target, CMD_FROM_PLAYER, spTemplate, commandOptions, false))
+                {
+                    const Bool first = !TheCommandSequence->hasAnyCommand(object);
+                    const Bool added = TheCommandSequence->includeUnitInCommand(cmdNode, object);
+                    if (added && first)
+                    {
+                        object->setCommandVerifyStatus(STATUS_WAITING_FOR_POWER_RECHARGE);
+                        object->getAIUpdateInterface()->wakeForQueuedPower();
+                    }
+                    continue;
+                }
+
 				if( TheActionManager->canDoSpecialPowerAtObject( object, target, CMD_FROM_PLAYER, spTemplate, commandOptions ) )
 				{
 					if (!isWaypoint)
