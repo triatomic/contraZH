@@ -154,6 +154,7 @@ public:
 	/** return a dock point for the action and task (if valid) ... note it can return nullptr
 	if no point has been set for the combination of task and point */
 	virtual const Coord3D* getDockPoint( DozerTask task, DozerDockPoint point ) = 0;
+	virtual Bool refreshBuildPosition(DozerTask task) = 0;
 
 	virtual void setBuildSubTask( DozerBuildSubTask subTask ) = 0;
 	virtual DozerBuildSubTask getBuildSubTask() = 0;
@@ -222,6 +223,7 @@ class DozerAIUpdate : public AIUpdateInterface, public DozerAIInterface
 	MAKE_STANDARD_MODULE_MACRO_WITH_MODULE_DATA( DozerAIUpdate, DozerAIUpdateModuleData )
 
 public:
+	static Bool findAlternateBuildPosition(Object *me, Object *target, const Coord3D *previous, Coord3D &position);
 	static Bool findGoodBuildOrRepairPosition(const Object* me, const Object* target, Coord3D& positionOut);
 	static Object* findGoodBuildOrRepairPositionAndTarget(Object* me, Object* target, Coord3D& positionOut);
 
@@ -278,6 +280,7 @@ public:
 	/** return a dock point for the action and task (if valid) ... note it can return nullptr
 	if no point has been set for the combination of task and point */
 	virtual const Coord3D* getDockPoint( DozerTask task, DozerDockPoint point ) override;
+	virtual Bool refreshBuildPosition(DozerTask task) override;
 
 	virtual void setBuildSubTask( DozerBuildSubTask subTask ) override { m_buildSubTask = subTask; };
 	virtual DozerBuildSubTask getBuildSubTask() override { return m_buildSubTask; }

@@ -178,6 +178,7 @@ public:
 	/** return a dock point for the action and task (if valid) ... note it can return nullptr
 	if no point has been set for the combination of task and point */
 	virtual const Coord3D* getDockPoint( DozerTask task, DozerDockPoint point ) override;
+	virtual Bool refreshBuildPosition(DozerTask task) override;
 
 	virtual void setBuildSubTask( DozerBuildSubTask subTask ) override { m_buildSubTask = subTask; };
 	virtual DozerBuildSubTask getBuildSubTask() override { return m_buildSubTask; }
