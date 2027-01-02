@@ -1,0 +1,13 @@
+--- a/data/generals.str
++++ b/data/generals.str
+@@ -6038,2 +6038,10 @@
+ "Cancels previously installed disabling devices."
++END
++
++TOOLTIP:RemoteChargePlacementTime
++"Planting time: %.1f seconds."
++END
++
++TOOLTIP:RemoteChargeNoCooldown
++"No cooldown after detonation."
+ END
