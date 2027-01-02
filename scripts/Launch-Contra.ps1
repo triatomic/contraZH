@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$ExePath = 'C:\Games\contra\contraprerelease\generalszh_c.exe'
+    [string]$ExePath = 'C:\Games\contra\contraprerelease\generalszh_c.exe',
+    [string]$ExtractedDataRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +11,11 @@ function Start-Contra([string]$Executable, [string]$CommandLine, [hashtable]$Env
     if (-not (Test-Path -LiteralPath $Executable -PathType Leaf))
     {
         throw "Executable not found at '$Executable'."
+    }
+
+    if ($ExtractedDataRoot)
+    {
+        & (Join-Path $PSScriptRoot 'Test-ContraCommandSets.ps1') -DataRoot $ExtractedDataRoot
     }
 
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
