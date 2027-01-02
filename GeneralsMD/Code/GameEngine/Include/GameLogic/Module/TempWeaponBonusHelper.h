@@ -52,6 +52,9 @@ class TempWeaponBonusHelper : public ObjectHelper
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(TempWeaponBonusHelper, "TempWeaponBonusHelper" )
 
 public:
+    WeaponBonusConditionType getBonus() const { return m_currentBonus; }
+    UnsignedInt getExpiryFrame() const { return m_frameToRemove; }
+
 
 	TempWeaponBonusHelper( Thing *thing, const ModuleData *modData );
 	// virtual destructor prototype provided by memory pool object

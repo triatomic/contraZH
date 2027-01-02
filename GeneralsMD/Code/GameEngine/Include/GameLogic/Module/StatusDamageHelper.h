@@ -48,6 +48,9 @@ class StatusDamageHelper : public ObjectHelper
 	MEMORY_POOL_GLUE_WITH_USERLOOKUP_CREATE(StatusDamageHelper, "StatusDamageHelper" )
 
 public:
+    ObjectStatusTypes getStatus() const { return m_statusToHeal; }
+    UnsignedInt getExpiryFrame() const { return m_frameToHeal; }
+
 
 	StatusDamageHelper( Thing *thing, const ModuleData *modData );
 	// virtual destructor prototype provided by memory pool object
